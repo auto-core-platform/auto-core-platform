@@ -188,6 +188,35 @@ export class PlannerBookingDto {
   tyreSets?: PlannerTyreSetDto[];
 }
 
+export class PlannerUnassignedOrderDto {
+  @ApiProperty()
+  orderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
+  status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  mechanicId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  mechanicName!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  scheduledStartAt!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  scheduledEndAt!: string | null;
+
+  @ApiPropertyOptional({ type: PlannerCustomerDto, nullable: true })
+  customer!: PlannerCustomerDto | null;
+
+  @ApiPropertyOptional({ type: PlannerVehicleDto, nullable: true })
+  vehicle!: PlannerVehicleDto | null;
+}
+
 export class PlannerGridResponseDto {
   @ApiProperty()
   timezone!: string;
@@ -215,6 +244,18 @@ export class PlannerGridResponseDto {
 
   @ApiProperty({ type: [PlannerOnlineRequestDto] })
   onlineRequests!: PlannerOnlineRequestDto[];
+
+  @ApiProperty({
+    type: [PlannerUnassignedOrderDto],
+    description:
+      'Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal.',
+  })
+  unassignedOrders!: PlannerUnassignedOrderDto[];
+
+  @ApiProperty({
+    description: 'Number of all matching unassigned orders (not limited).',
+  })
+  unassignedTotal!: number;
 }
 
 export class PlannerQueryDto {

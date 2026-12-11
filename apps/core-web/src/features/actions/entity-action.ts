@@ -111,6 +111,7 @@ export const ENTITY_ACTION_IDS = {
   loanerBookingHandOver: 'loanerBooking.handOver',
   loanerBookingReturn: 'loanerBooking.return',
   loanerBookingExtend: 'loanerBooking.extend',
+  loanerBookingEdit: 'loanerBooking.edit',
   loanerBookingProtocol: 'loanerBooking.protocol',
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingNoShow: 'loanerBooking.noShow',

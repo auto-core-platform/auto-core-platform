@@ -9,6 +9,7 @@ import {
   pickSourceBinMissingError,
   pickSourceLocationUnavailableError,
   pickSourceStockUnavailableError,
+  pickQuantityNotWholeError,
   pickStagingIncompleteError,
   pickStockMissingError,
   pickToteMismatchError,
@@ -30,6 +31,15 @@ describe('workshop-pick-errors', () => {
         itemNo: 'OIL-1',
         requested: '2',
         available: '1',
+      },
+    ],
+    [
+      pickQuantityNotWholeError({ itemNo: 'OIL-1', unit: 'pcs' }),
+      422,
+      {
+        code: 'WORKSHOP_PICK_QUANTITY_NOT_WHOLE',
+        itemNo: 'OIL-1',
+        unit: 'pcs',
       },
     ],
     [

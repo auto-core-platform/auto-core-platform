@@ -58,6 +58,7 @@ describe('loaner registry actions', () => {
       'RESERVED',
       [
         ENTITY_ACTION_IDS.loanerBookingHandOver,
+        ENTITY_ACTION_IDS.loanerBookingEdit,
         ENTITY_ACTION_IDS.loanerBookingNoShow,
         ENTITY_ACTION_IDS.loanerBookingCancel,
       ],

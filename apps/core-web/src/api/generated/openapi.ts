@@ -3058,6 +3058,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/pick-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051) */
+        get: operations["WorkshopController_pickList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/last-odometer": {
         parameters: {
             query?: never;
@@ -10611,7 +10628,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -12870,6 +12887,18 @@ export interface components {
             /** Format: date-time */
             end: string;
         };
+        PlannerUnassignedOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            mechanicId?: string | null;
+            mechanicName?: string | null;
+            scheduledStartAt?: string | null;
+            scheduledEndAt?: string | null;
+            customer?: components["schemas"]["PlannerCustomerDto"] | null;
+            vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
+        };
         PlannerGridResponseDto: {
             timezone: string;
             slotMinutes: number;
@@ -12880,6 +12909,10 @@ export interface components {
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
+            /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal. */
+            unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
+            /** @description Number of all matching unassigned orders (not limited). */
+            unassignedTotal: number;
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -13574,6 +13607,8 @@ export interface components {
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
+            /** @description Unit of the catalog item (order detail only); decides whether fractional quantities can be picked. */
+            unit?: string;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             laborOperationId?: string | null;
@@ -13691,6 +13726,10 @@ export interface components {
             reportedIssue?: string | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            mechanic_id?: string | null;
+            /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
+            mechanic_name?: string | null;
+            scheduled_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
             staging_location_id?: string | null;
@@ -15520,6 +15559,8 @@ export interface components {
             reportedComplaint?: string | null;
             vehicle: components["schemas"]["MechanicVehicleDto"];
             bay?: components["schemas"]["MechanicBayDto"] | null;
+            /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
+            stagingToteCode?: string | null;
             sequence: number;
             scheduledDate?: string | null;
             /** @description Order appointment start (ISO instant). No customer data. */
@@ -15599,6 +15640,8 @@ export interface components {
             odometer: number | null;
             vehicle: components["schemas"]["MechanicTaskVehicleDto"];
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
+            /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
+            stagingToteCode?: string | null;
             sequence: number;
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
@@ -26891,6 +26934,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_pickList: {
+        parameters: {
+            query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Items per page (max 100) */
+                pageSize?: number;
+                /** @description Free-text search: order number, customer, plate or vehicle */
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description orderNo, customer, vehicle, status, partLines, requiredQty; default createdAt */
+                sortField?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                        data?: components["schemas"]["WorkshopOrderResponseDto"][];
+                    };
                 };
             };
         };

@@ -2066,6 +2066,9 @@
       },
       "WORKSHOP_PART_REQUESTED": {
         "label": "Part requested"
+      },
+      "WORKSHOP_PARTS_READY": {
+        "label": "Parts ready"
       }
     },
     "quietHours": {
