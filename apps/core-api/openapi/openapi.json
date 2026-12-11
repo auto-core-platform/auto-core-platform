@@ -45617,6 +45617,34 @@
           "catalogItemId"
         ]
       },
+      "WorkshopPickAvailabilityLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "A-01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Regal A, Fach 01"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the parent location (warehouse or shelf)."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName"
+        ]
+      },
       "WorkshopPickAvailabilityLineDto": {
         "type": "object",
         "properties": {
@@ -45633,12 +45661,35 @@
             "type": "string",
             "example": "1",
             "description": "Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered."
+          },
+          "reserved": {
+            "type": "string",
+            "example": "2",
+            "description": "Quantity an open reservation already holds for the line."
+          },
+          "available": {
+            "type": "string",
+            "example": "5",
+            "description": "Free stock of the article at the active site."
+          },
+          "location": {
+            "nullable": true,
+            "description": "Source bin: the reservation bin, else the bin with the most free stock. Null without stock.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickAvailabilityLocationDto"
+              }
+            ]
           }
         },
         "required": [
           "workshopTaskLineItemId",
           "remaining",
-          "shortage"
+          "shortage",
+          "reserved",
+          "available",
+          "location"
         ]
       },
       "WorkshopPickAvailabilityResponseDto": {

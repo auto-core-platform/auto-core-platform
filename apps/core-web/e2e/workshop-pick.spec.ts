@@ -172,7 +172,16 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        lines: [{ workshopTaskLineItemId: 'line-1', remaining: '2', shortage: '0' }],
+        lines: [
+          {
+            workshopTaskLineItemId: 'line-1',
+            remaining: '2',
+            shortage: '0',
+            reserved: '2',
+            available: '4',
+            location: { id: 'loc-bin-001', code: 'BIN-001', name: 'Fach 01', parentName: 'Regal A' },
+          },
+        ],
       }),
     });
   });
@@ -633,7 +642,16 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            lines: [{ workshopTaskLineItemId: 'line-1', remaining: '2', shortage: '1' }],
+            lines: [
+              {
+                workshopTaskLineItemId: 'line-1',
+                remaining: '2',
+                shortage: '1',
+                reserved: '0',
+                available: '1',
+                location: { id: 'loc-bin-001', code: 'BIN-001', name: 'Fach 01', parentName: 'Regal A' },
+              },
+            ],
           }),
         });
       },
@@ -643,12 +661,136 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await page.waitForLoadState('networkidle');
     await page.getByText(mockedOrder.order_number).first().click();
 
-    const marker = page.getByTestId('pick-line-shortage');
+    const marker = page.getByTestId('pick-line-blocked');
     await expect(marker).toBeVisible();
-    await expect(marker).toHaveText(PICK.drawer.shortage.replace('{{qty}}', '1'));
+    await expect(marker).toHaveText(
+      `${PICK.drawer.shortage.replace('{{qty}}', '1')} · ${PICK.drawer.reason.partialStock}`,
+    );
     await testInfo.attach('pick-drawer-line-shortage-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
+    });
+  });
+
+  test.describe('stock facts per line', () => {
+    async function mockTwoLines(page: Page, secondLocation: unknown = null) {
+      const secondStock = secondLocation ? { shortage: '0', available: '3' } : { shortage: '1', available: '0' };
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const [task] = mockedOrder.tasks;
+      const twoLineOrder = {
+        ...mockedOrder,
+        tasks: [
+          {
+            ...task,
+            lineItems: [
+              ...task.lineItems,
+              {
+                id: 'line-2',
+                type: 'PART',
+                catalogItemId: 'catalog-brake-pad',
+                itemNo: 'WB-1034-BOS',
+                description: 'Brake Pad',
+                qty: 1,
+                unitPrice: 30,
+              },
+            ],
+          },
+        ],
+      };
+      // Registered last, so these win over the base mocks.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([twoLineOrder])),
+        });
+      });
+      await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(twoLineOrder) });
+      });
+      await page.route(
+        new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`),
+        async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              lines: [
+                {
+                  workshopTaskLineItemId: 'line-1',
+                  remaining: '2',
+                  shortage: '0',
+                  reserved: '2',
+                  available: '4',
+                  location: { id: 'bin-b', code: 'B-02', name: 'Fach 02', parentName: 'Regal B' },
+                },
+                {
+                  workshopTaskLineItemId: 'line-2',
+                  remaining: '1',
+                  shortage: secondStock.shortage,
+                  reserved: '0',
+                  available: secondStock.available,
+                  location: secondLocation,
+                },
+              ],
+            }),
+          });
+        },
+      );
+      return mockedOrder;
+    }
+
+    test('shows bin, reserved and available quantity and marks the unpickable line with a reason', async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const flowErrors = trackFlowErrors(page);
+      const order = await mockTwoLines(page);
+
+      await page.goto('/workshop/pick-list');
+      await page.getByText(order.order_number).first().click();
+
+      const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
+      const locations = drawer.getByTestId('pick-line-location');
+      await expect(locations.first()).toHaveText('Regal B · Fach 02');
+      await expect(locations.nth(1)).toHaveText(PICK.drawer.locationNone);
+      await expect(drawer.getByText(`${PICK.drawer.reserved}: 2 · ${PICK.drawer.available}: 4`)).toBeVisible();
+      await expect(drawer.getByTestId('pick-line-blocked')).toHaveCount(1);
+      await expect(drawer.getByTestId('pick-line-blocked')).toHaveText(
+        `${PICK.drawer.shortage.replace('{{qty}}', '1')} · ${PICK.drawer.reason.noStock}`,
+      );
+      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors.failedResponses).toEqual([]);
+      await testInfo.attach('pick-drawer-stock-facts-blocked-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('sorts the lines by bin for the walking order', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const order = await mockTwoLines(page, {
+        id: 'bin-a',
+        code: 'A-01',
+        name: 'Fach 01',
+        parentName: 'Regal A',
+      });
+
+      await page.goto('/workshop/pick-list');
+      await page.getByText(order.order_number).first().click();
+
+      const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
+      const sortButton = drawer.getByRole('button', { name: PICK.drawer.sortByLocation });
+      await expect(sortButton).toHaveAttribute('aria-pressed', 'false');
+      await sortButton.click();
+      await expect(sortButton).toHaveAttribute('aria-pressed', 'true');
+      const rows = drawer.getByRole('row');
+      await expect(rows.nth(1)).toContainText('WB-1034-BOS');
+      await expect(rows.nth(2)).toContainText('06J-115-403-Q');
+      await testInfo.attach('pick-drawer-sorted-by-location-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 
