@@ -5,3 +5,6 @@ export const PlannerPendingMovesContext = createContext<ReadonlySet<string>>(new
 
 /** Order ids planned for a mechanic who is away on a visible day (AUT-2067). */
 export const PlannerAwayOrdersContext = createContext<ReadonlySet<string>>(new Set())
+
+/** Order ids matching the planner search; their cards are highlighted (AUT-2082). */
+export const PlannerHighlightContext = createContext<ReadonlySet<string>>(new Set())

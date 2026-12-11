@@ -35,6 +35,7 @@ vi.mock('@/api/tyre-storage', () => ({
 }))
 vi.mock('@/features/tyre-storage/receipt/use-tyre-receipt-enabled', () => ({ useTyreReceiptEnabled: () => state.flag }))
 vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => false }))
+vi.mock('@/api/tyre-measurements', () => ({ useTyreSetMediaList: () => ({ data: undefined }) }))
 vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
 // jsdom has no canvas: the stub keeps the pad's contract (legal text, name field, PNG blob).
 vi.mock('@/features/workshop/check-in/CheckInSignaturePad', () => ({

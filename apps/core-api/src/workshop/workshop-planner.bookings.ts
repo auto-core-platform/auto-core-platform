@@ -17,6 +17,7 @@ export type PlannerBookableOrder = {
   bay_id: string | null;
   mechanic_id: string | null;
   mechanic: { name: string } | null;
+  reported_issue?: string | null;
   customer: {
     id: string;
     first_name: string;
@@ -124,6 +125,9 @@ function toPlannerBooking(
     scheduledEndAt: span.end.toISOString(),
     customer: toPlannerCustomer(order.customer),
     vehicle: toPlannerVehicle(order.vehicle),
+    ...(order.reported_issue?.trim()
+      ? { reportedIssue: order.reported_issue.trim() }
+      : {}),
   };
 }
 

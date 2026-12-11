@@ -220,6 +220,87 @@ test.describe('Blueprint: Workshop Planner', () => {
     await mockJson(page, '/api/saved-views', [])
   }
 
+  const huberBooking: PlannerBooking = {
+    ...layoutBooking('0031', monday, '07:00', '09:00'),
+    bayId: BAY_ID,
+    customer: { id: 'cust-huber', displayName: 'Johanna Huber' },
+    reportedIssue: 'Bremsen quietschen',
+    mechanicName: 'Lukas Hofer',
+  }
+  const meierBooking: PlannerBooking = {
+    ...layoutBooking('0032', monday, '10:00', '11:00'),
+    bayId: BAY_ID,
+    customer: { id: 'cust-meier', displayName: 'Karl Meier' },
+  }
+
+  for (const [mode, width] of [['day', 1280], ['week', 375]] as const) {
+    test(`AUT-2082: ${mode} card shows customer and model, peek opens before the order at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await openLayout(page, mode, [huberBooking, meierBooking])
+
+      const card = page.getByTestId('planner-booking-0031')
+      await expect(card).toContainText('Johanna Huber')
+      await expect(card).toContainText('VW Golf')
+      await card.click()
+
+      const peek = page.getByTestId('planner-peek-0031')
+      await expect(peek).toContainText('Bremsen quietschen')
+      await expect(peek).toContainText('Lukas Hofer')
+      await expect(page).toHaveURL(/\/workshop\/planner/)
+      expect((await visibleBox(page.getByTestId('planner-peek-open-0031'))).height).toBeGreaterThanOrEqual(44)
+      await expectNoPageOverflow(page)
+      await testInfo.attach(`aut-2082-peek-${mode}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByTestId('planner-peek-open-0031').click()
+      await expect(page).toHaveURL(/\/workshop\/orders\/0031/)
+      expect(problems.filter((problem) => !problem.includes('/api/workshop/orders'))).toEqual([])
+    })
+  }
+
+  test('AUT-2082: search finds a booking folded into the week "+N" chip', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const crowded = [
+      { ...layoutBooking('0041', monday, '05:30', '06:30'), bayId: BAY_ID, customer: { id: 'c-41', displayName: 'Anna Aigner' } },
+      { ...layoutBooking('0042', monday, '07:00', '08:00'), bayId: BAY_ID, customer: { id: 'c-42', displayName: 'Berta Bauer' } },
+      { ...layoutBooking('0043', monday, '09:00', '10:00'), bayId: BAY_ID, customer: { id: 'c-43', displayName: 'Cäcilia Christ' } },
+    ]
+    await openLayout(page, 'week', crowded)
+    await expect(page.getByTestId('planner-booking-0043')).toHaveCount(0)
+
+    await page.getByTestId('planner-booking-search').fill('christ')
+
+    await expect(page.getByTestId('planner-booking-search-count')).toHaveText('1 Treffer')
+    const hit = page.getByTestId('planner-booking-0043')
+    await expect(hit).toBeVisible()
+    await expect(hit).toHaveClass(/ring-primary/)
+    await testInfo.attach('aut-2082-search-overflow-match-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2082: search highlights matches, reports no match and clears', async ({ page }, testInfo) => {
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 1280, height: 812 })
+    await openLayout(page, 'week', [huberBooking, meierBooking])
+
+    const search = page.getByTestId('planner-booking-search')
+    await search.fill('huber')
+    await expect(page.getByTestId('planner-booking-search-count')).toHaveText('1 Treffer')
+    await expect(page.getByTestId('planner-booking-0031')).toHaveClass(/ring-primary/)
+    await expect(page.getByTestId('planner-booking-0032')).not.toHaveClass(/ring-primary/)
+    await testInfo.attach('aut-2082-search-match-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await search.fill('W-0032A')
+    await expect(page.getByTestId('planner-booking-0032')).toHaveClass(/ring-primary/)
+
+    await search.fill('zzz')
+    await expect(page.getByTestId('planner-booking-search-count')).toHaveText(P.search.none)
+    await testInfo.attach('aut-2082-search-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   const overlapWarning = (orderId: string) => ({
     type: 'MECHANIC_OVERLAP' as const,
     orderId,
@@ -558,6 +639,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(errors).toEqual([])
 
     await page.getByTestId('planner-booking-0003').click()
+    await page.getByTestId('planner-peek-open-0003').click()
     await expect(page).toHaveURL(/\/workshop\/orders\/0003/)
     await page.goBack()
     await expect(page).toHaveURL(/date=2026-08-24/)
@@ -2127,7 +2209,7 @@ test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
     })
   })
 
-  test('WHEN a user taps a scheduled booking THEN it opens the order detail without rescheduling', async ({
+  test('WHEN a user taps a scheduled booking THEN the peek opens the order detail without rescheduling', async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -2138,6 +2220,7 @@ test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
     await expect(booking).toBeVisible()
 
     await booking.tap()
+    await page.getByTestId(`planner-peek-open-${ORDER_ID}`).tap()
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
     await expect(page.getByRole('heading', { name: 'WO-2026-0301' })).toBeVisible()
     await expect(page.getByText('Max Mustermann', { exact: true })).toBeVisible()
