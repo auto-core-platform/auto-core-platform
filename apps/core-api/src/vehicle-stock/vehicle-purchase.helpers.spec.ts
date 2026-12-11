@@ -387,7 +387,9 @@ describe('vehicle-purchase.helpers', () => {
       const tx = {
         vehiclePurchase: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest.fn().mockResolvedValue({ id: 'p1', vehicle_id: 'v1' }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'p1', vehicle_id: 'v1' }),
         },
       } as any;
 
@@ -405,6 +407,8 @@ describe('vehicle-purchase.helpers', () => {
   describe('updateExistingStockVehicleHelper', () => {
     it('throws ConflictException when updateMany returns count 0', async () => {
       const tx = {
+        brand: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
@@ -501,6 +505,8 @@ describe('vehicle-purchase.helpers', () => {
 
     it('overwrites with the flag, scoped by tenant_id', async () => {
       const tx = {
+        brand: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       } as any;
 
@@ -528,9 +534,48 @@ describe('vehicle-purchase.helpers', () => {
     });
   });
 
+  describe('updateExistingStockVehicleHelper make brand (AUT-2148)', () => {
+    it('re-resolves make_brand_id from the purchase make', async () => {
+      const tx = {
+        brand: { findFirst: jest.fn().mockResolvedValue({ id: 9 }) },
+        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      } as any;
+
+      await expect(
+        updateExistingStockVehicleHelper({
+          tx,
+          tenantId: 't1',
+          existing: {
+            id: 'veh-1',
+            make: 'VW',
+            model: 'Golf',
+            year: 2018,
+            plate: 'AA-123',
+          } as any,
+          purchase: {
+            make: 'Cupra',
+            model: 'Born',
+            year: 2018,
+            plate: 'AA-123',
+          } as any,
+          vin: 'VIN123',
+          confirmStockDataOverwrite: true,
+        }),
+      ).rejects.toBeDefined();
+      expect(tx.vehicle.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ make: 'Cupra', make_brand_id: 9 }),
+        }),
+      );
+    });
+  });
+
   describe('createNewStockVehicleHelper', () => {
     it('maps a P2002 race to the VIN-in-stock code without querying the aborted transaction', async () => {
       const tx = {
+        brand: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
           create: jest.fn().mockRejectedValue(
             new Prisma.PrismaClientKnownRequestError('duplicate', {
@@ -543,7 +588,7 @@ describe('vehicle-purchase.helpers', () => {
       } as any;
 
       await expect(
-        createNewStockVehicleHelper(tx, 't1', {} as any, 'VIN123'),
+        createNewStockVehicleHelper(tx, 't1', { make: 'VW' } as any, 'VIN123'),
       ).rejects.toMatchObject({
         response: { code: 'VEHICLE_PURCHASE_VIN_IN_STOCK' },
       });
@@ -702,9 +747,7 @@ describe('vehicle-purchase.helpers', () => {
     });
 
     it('throws NotFoundException when purchase is null', () => {
-      expect(() => assertCanDeletePurchase(null, 0, 'p1')).toThrow(
-        'not found',
-      );
+      expect(() => assertCanDeletePurchase(null, 0, 'p1')).toThrow('not found');
     });
 
     it('throws ConflictException when purchase is not DRAFT', () => {

@@ -1211,6 +1211,8 @@ describe('workshop-intake.helpers', () => {
   describe('updateExistingIntakeVehicle and createNewIntakeVehicle', () => {
     // What setOwnerInTx reads and writes besides the vehicle row: the tenant's customer and the OWNER timeline.
     const ownerSyncMocks = () => ({
+      brand: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
       customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([]),

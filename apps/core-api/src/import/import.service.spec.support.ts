@@ -49,7 +49,8 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
   tenantMember: ['findFirst'],
   vendor: ['findFirst', 'findMany'],
   marginRule: ['findMany'],
-  brand: ['findMany'],
+  brand: ['findMany', 'findFirst'],
+  revenueGroup: ['findFirst'],
   financeSettings: ['findFirst'],
   catalogItem: [
     'findMany',
@@ -65,6 +66,7 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
   customerCommunicationState: ['upsert'],
   customerConsent: ['create', 'createMany'],
   vehicle: ['findMany', 'findFirst', 'create', 'update', 'updateMany'],
+  vehicleMakeAlias: ['findFirst'],
   vehicleParty: ['findMany', 'create'],
   externalIdMapping: ['findMany', 'findFirst', 'create', 'upsert'],
   importJob: ['create', 'findFirst', 'findMany', 'updateMany', 'update'],

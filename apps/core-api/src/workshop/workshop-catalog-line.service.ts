@@ -1,3 +1,4 @@
+import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
@@ -501,6 +502,7 @@ export class WorkshopCatalogLineService {
     const createData = {
       tenant_id: tenantId,
       sku,
+      revenue_group_id: await resolveRevenueGroupId(tx, tenantId, undefined),
       ...mutableData,
       source_system: claims.sourceSystem,
       external_article_id: claims.externalId,

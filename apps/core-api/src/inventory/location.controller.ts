@@ -5,10 +5,11 @@ import {
   Body,
   Patch,
   Param,
+  Query,
   Delete,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiCreatedResponse } from '@nestjs/swagger';
+import { ApiOkResponse, ApiCreatedResponse, ApiQuery } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { LocationService } from './location.service.js';
 
@@ -25,9 +26,10 @@ export class LocationController {
   constructor(private readonly locationService: LocationService) {}
 
   @Get('tree')
+  @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
   @ApiOkResponse({ type: [LocationTreeNodeDto] })
-  getTree() {
-    return this.locationService.getTree();
+  getTree(@Query('includeInactive') includeInactive?: string) {
+    return this.locationService.getTree(includeInactive === 'true');
   }
 
   @Get('bins')
@@ -43,9 +45,10 @@ export class LocationController {
   }
 
   @Get()
+  @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
   @ApiOkResponse({ type: [LocationResponseDto] })
-  findAll() {
-    return this.locationService.findAll();
+  findAll(@Query('includeInactive') includeInactive?: string) {
+    return this.locationService.findAll(includeInactive === 'true');
   }
 
   @Post()

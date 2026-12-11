@@ -85,6 +85,10 @@ export const SCANNER_OPERATION_TABLE = {
     'purchase.order.receive',
   ),
   GetArticleStoringContainers: read('ARTICLE_STORING', 'purchase.order.read'),
+  GetArticleStoringContainerSummaries: read(
+    'ARTICLE_STORING',
+    'purchase.order.read',
+  ),
   PutArticleIntoStorageForLineItem: write('ARTICLE_STORING', 'stock.move'),
   PutArticlesIntoStorages: write('ARTICLE_STORING', 'stock.move'),
   GetInventoryAcquisition: read('INVENTORY', 'stock.count'),

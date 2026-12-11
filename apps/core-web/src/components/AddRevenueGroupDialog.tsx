@@ -17,7 +17,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useCreateRevenueGroup } from "@/api/useFinance"
+import { useCreateRevenueGroup, useRevenueGroups } from "@/api/useFinance"
+import { getErrorMessage } from "@/api/api-error"
+import { RevenueGroupAccountField, RevenueGroupNameField } from "@/components/revenue-group-fields"
+import { accountNumberOwner, blankFieldErrors, revenueGroupFieldErrorsFromApi, type RevenueGroupFieldErrors } from "@/components/revenue-group-form"
 import { STANDARD_TAX_RATES, parseTaxRateInput } from "@/components/revenue-group-tax-rate"
 
 const OTHER_RATE = 'other'
@@ -30,6 +33,13 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
     const { t } = useTranslation(['settings', 'common'])
     const [open, setOpen] = React.useState(false)
     const createMutation = useCreateRevenueGroup()
+    const { data: groups } = useRevenueGroups()
+    const [fieldErrors, setFieldErrors] = React.useState<RevenueGroupFieldErrors>({})
+    const [accountNumber, setAccountNumber] = React.useState('')
+    const accountOwner = accountNumberOwner(groups, accountNumber)
+    const fieldError = (code?: string) => (code ? getErrorMessage({ data: { code } }) : null)
+    const nameError = fieldError(fieldErrors.name)
+    const accountError = fieldError(fieldErrors.account_number)
     const [rateChoice, setRateChoice] = React.useState<string>('20')
     const [customRate, setCustomRate] = React.useState('')
     const [confirmed, setConfirmed] = React.useState(false)
@@ -45,6 +55,8 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
             setRateChoice('20')
             setCustomRate('')
             setConfirmed(false)
+            setFieldErrors({})
+            setAccountNumber('')
         }
     }
 
@@ -55,12 +67,16 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
         e.preventDefault()
         if (taxRate === null || !canSubmit) return
         const formData = new FormData(e.currentTarget)
+        const name = String(formData.get("name") ?? "")
+        const blank = blankFieldErrors({ name, account_number: accountNumber })
+        setFieldErrors(blank)
+        if (Object.keys(blank).length > 0) return
 
         try {
             await createMutation.mutateAsync({
-                name: formData.get("name") as string,
+                name: name.trim(),
                 tax_rate: parseFloat(String(taxRate)),
-                account_number: formData.get("account_number") as string,
+                account_number: accountNumber.trim(),
                 is_default: formData.get("is_default") === "on",
             })
 
@@ -75,7 +91,9 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
             )
             handleOpenChange(false)
         } catch (error) {
-            toast.error(t('revenueGroups.toast.createFailed'))
+            const fromApi = revenueGroupFieldErrorsFromApi(error)
+            setFieldErrors(fromApi)
+            if (Object.keys(fromApi).length === 0) toast.error(getErrorMessage(error, t('revenueGroups.toast.createFailed')))
         }
     }
 
@@ -92,10 +110,7 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
                         <DialogTitle>{t('revenueGroups.addDialog.title')}</DialogTitle>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="name">{t('revenueGroups.addDialog.name')}</Label>
-                            <Input id="name" name="name" placeholder={t('revenueGroups.addDialog.namePlaceholder')} required />
-                        </div>
+                        <RevenueGroupNameField error={nameError} onEdit={() => setFieldErrors((prev) => ({ ...prev, name: undefined }))} />
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="tax_rate">{t('revenueGroups.addDialog.taxRate')}</Label>
@@ -111,10 +126,12 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="account_number">{t('revenueGroups.addDialog.accountNumber')}</Label>
-                                <Input id="account_number" name="account_number" placeholder={t('revenueGroups.addDialog.accountPlaceholder')} required />
-                            </div>
+                            <RevenueGroupAccountField
+                                value={accountNumber}
+                                error={accountError}
+                                ownerName={accountOwner}
+                                onChange={(value) => { setAccountNumber(value); setFieldErrors((prev) => ({ ...prev, account_number: undefined })) }}
+                            />
                         </div>
                         {isOther ? (
                             <div className="grid gap-2">

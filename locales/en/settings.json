@@ -196,6 +196,7 @@
       "defaultCheckbox": "Set as default for new items",
       "creating": "Creating...",
       "create": "Create Group",
+      "accountInUse": "Also used by “{{name}}”",
       "taxRateOther": "Other rate…",
       "taxRateCustom": "Custom rate (%)",
       "taxRateConfirm": "Confirm non-standard rate",
@@ -309,7 +310,9 @@
       "created": "Location created successfully",
       "createFailed": "Failed to create location",
       "deleted": "Location deleted",
-      "deleteFailed": "Failed to delete location"
+      "deleteFailed": "Failed to delete location",
+      "updated": "Location saved",
+      "updateFailed": "Failed to save location"
     },
     "series": {
       "toggle": "Create as series",
@@ -323,7 +326,19 @@
       },
       "created": "Totes created: {{count}}",
       "failed": "Already created: {{count}}"
-    }
+    },
+    "edit": {
+      "title": "Edit location",
+      "save": "Save",
+      "active": "Active",
+      "activeHint": "Inactive locations are hidden from pickers. Sub-locations are deactivated too.",
+      "activeHintAria": "About active"
+    },
+    "editAria": "Edit storage location {{name}} ({{code}})",
+    "inactive": "Inactive",
+    "deleteTitle": "Delete location?",
+    "deleteAction": "Delete",
+    "cancel": "Cancel"
   },
   "marginRules": {
     "createButton": "Margin rule",
@@ -2402,5 +2417,32 @@
         "RETRY_BUDGET_EXHAUSTED": "All attempts used"
       }
     }
+  },
+  "scopeNote": {
+    "site": "Applies to site:",
+    "tenant": "Applies to all sites",
+    "switchAria": "Switch site",
+    "switchFailed": "Could not switch site"
+  },
+  "copyFromSite": {
+    "button": "Copy from site",
+    "sourceLabel": "Source site",
+    "sourcePlaceholder": "Select site",
+    "cancel": "Cancel",
+    "confirm": "Copy",
+    "hours": {
+      "title": "Copy opening hours",
+      "effect": "Slot size and weekly hours of the selected site replace this site's values."
+    },
+    "holidays": {
+      "title": "Copy holidays",
+      "effect": "Holidays of the selected site are added. Existing days stay unchanged."
+    },
+    "toast": {
+      "hoursCopied": "Opening hours copied from {{site}}",
+      "holidaysCopied": "{{copied}} holidays copied from {{site}} ({{skipped}} skipped)",
+      "failed": "Copy failed"
+    },
+    "hintLabel": "About copying"
   }
 }

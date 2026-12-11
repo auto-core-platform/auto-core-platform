@@ -158,12 +158,25 @@ vi.mock('@/api/locations', () => ({
   useLocationTree: () => locationTreeResult,
   useCreateLocation: () => createLocationResult,
   useDeleteLocation: () => deleteLocationResult,
+  useUpdateLocation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
-export const authSessionResult: { data?: { customFieldsEnabled?: boolean }; isLoading: boolean } = {
-  data: {},
+export const authSessionResult: { data?: { customFieldsEnabled?: boolean; activeSiteId?: string }; isLoading: boolean } = {
+  data: { activeSiteId: 'site-graz' },
   isLoading: false,
 }
+
+export const mySitesResult = {
+  data: [
+    { id: 'site-wien', code: 'WIEN', name: 'Wien Werkstatt', legalEntityId: 'le-1' },
+    { id: 'site-graz', code: 'GRAZ', name: 'Graz Workshop', legalEntityId: 'le-1' },
+  ],
+}
+
+vi.mock('@/api/sites', () => ({
+  useMySites: () => mySitesResult,
+  useSetActiveSite: () => ({ mutate: vi.fn(), isPending: false }),
+}))
 
 export const accessState: { role: FixtureRole | null; without: readonly PermissionId[] } = { role: 'ADMIN', without: [] }
 

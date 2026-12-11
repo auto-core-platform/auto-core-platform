@@ -26,6 +26,29 @@ describe('LocationService', () => {
           site_id: 'site-wien',
           is_system: false,
           deletedAt: null,
+          is_active: true,
+        },
+      }),
+    );
+  });
+
+  it('lists inactive locations too when the settings page asks for them', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new LocationService(
+      { storageLocation: { findMany } } as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-wien') } as never,
+    );
+
+    await service.findAll(true);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          site_id: 'site-wien',
+          is_system: false,
+          deletedAt: null,
         },
       }),
     );

@@ -509,7 +509,8 @@
     },
     "locations": {
       "createFailed": "Failed to create location",
-      "deleteFailed": "Failed to delete location"
+      "deleteFailed": "Failed to delete location",
+      "updateFailed": "Failed to save location"
     },
     "nova": {
       "calculateFailed": "NoVA calculation failed"

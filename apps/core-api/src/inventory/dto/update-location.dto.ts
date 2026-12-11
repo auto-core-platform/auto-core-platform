@@ -1,6 +1,7 @@
 import {
   IsString,
   IsNotEmpty,
+  IsBoolean,
   IsEnum,
   IsOptional,
   IsUUID,
@@ -25,4 +26,8 @@ export class UpdateLocationDto {
   @IsUUID()
   @IsOptional()
   parentId?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isActive?: boolean;
 }

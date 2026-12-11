@@ -509,7 +509,8 @@
     },
     "locations": {
       "createFailed": "Lagerort konnte nicht erstellt werden",
-      "deleteFailed": "Lagerort konnte nicht gelöscht werden"
+      "deleteFailed": "Lagerort konnte nicht gelöscht werden",
+      "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "nova": {
       "calculateFailed": "NoVA-Berechnung fehlgeschlagen"

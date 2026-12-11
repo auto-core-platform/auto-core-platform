@@ -16,6 +16,7 @@ import {
 } from '@/api/workshop'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useCalendarImpactGuard } from '@/components/settings/calendar-impact-guard'
+import { WorkshopCopyFromSite } from '@/components/settings/workshop-copy-from-site'
 import { WorkshopHolidayDialog } from '@/components/settings/WorkshopHolidayDialog'
 import {
   buildWorkshopHolidayColumns,
@@ -301,7 +302,13 @@ export function WorkshopHoursSettingsPanel() {
   return (
     <div className='space-y-8'>
       <form onSubmit={handleSaveSettings} className='space-y-6'>
-        <SettingsTabPanel title={t('workshopHours.title')}>
+        <SettingsTabPanel
+          title={t('workshopHours.title')}
+          headerActions={canManage ? <WorkshopCopyFromSite
+              kind='hours'
+              onHoursCopied={(copied) => setFormState(settingsToFormState(copied))}
+            /> : null}
+        >
           <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-4'>
             <div className='space-y-2'>
               <Label htmlFor='workshop-timezone'>{t('workshopHours.timezone')}</Label>
@@ -467,6 +474,7 @@ export function WorkshopHoursSettingsPanel() {
         headerActions={
           canManage ? (
             <div className='flex items-center gap-2 max-sm:flex-wrap'>
+              <WorkshopCopyFromSite kind='holidays' />
               <Button
                 type='button'
                 variant='outline'
