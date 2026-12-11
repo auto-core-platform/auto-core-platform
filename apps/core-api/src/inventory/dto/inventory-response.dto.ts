@@ -117,6 +117,9 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   brand_id?: number | null;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  revenue_group_id?: number | null;
+
   @ApiProperty({
     type: [InventoryBrandVendorDto],
     required: false,

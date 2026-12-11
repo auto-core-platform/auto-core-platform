@@ -5,6 +5,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   ApplyRowStaleError,
@@ -137,6 +138,11 @@ async function createPart(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const specs = buildCoreSpecs(null, payload, false);
+  const revenueGroupId = await resolveRevenueGroupId(
+    tx,
+    ctx.tenantId,
+    payload.revenue_group_id as number | null,
+  );
   const created = await tx.catalogItem.create({
     data: {
       tenant_id: ctx.tenantId,
@@ -148,7 +154,7 @@ async function createPart(
       retail_price: Number(payload.retail_price),
       ean: (payload.ean as string | null) ?? null,
       brand_id: (payload.brand_id as number | null) ?? null,
-      revenue_group_id: (payload.revenue_group_id as number | null) ?? null,
+      revenue_group_id: revenueGroupId,
       source_system: ctx.job.source_system,
       external_article_id: externalId,
       ...(specs ? { specs } : {}),
