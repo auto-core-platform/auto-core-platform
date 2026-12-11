@@ -1104,7 +1104,21 @@
     "resending": "Wird gesendet …",
     "resend": "Erneut senden",
     "queued": "Versand läuft …",
-    "sent": "Zugestellt oder in der Warteschlange beim Provider."
+    "sent": "Zugestellt oder in der Warteschlange beim Provider.",
+    "notice": {
+      "BLOCKED_NO_CUSTOMER": "Kunde zuordnen, damit die Abholbenachrichtigung gesendet werden kann.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.",
+      "BLOCKED_EMAIL_MISSING": "Beim Kunden ist keine E-Mail-Adresse hinterlegt.",
+      "BLOCKED_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist ungültig.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "Am Fahrzeug fehlen Marke und Modell.",
+      "BLOCKED_SELLER_INCOMPLETE": "Die Verkäuferangaben sind unvollständig.",
+      "NOT_QUEUED": "Keine Abholbenachrichtigung eingereiht. Kontaktdaten korrigieren und erneut senden.",
+      "QUEUED": "Abholbenachrichtigung wartet auf Versand.",
+      "SENT": "Abholbenachrichtigung wurde gesendet.",
+      "FAILED": "Abholbenachrichtigung konnte nicht zugestellt werden.",
+      "SUPPRESSED": "Abholbenachrichtigung wurde nicht gesendet.",
+      "unknown": "Status der Abholbenachrichtigung unbekannt."
+    }
   },
   "mechanicFinding": {
     "title": "Mechaniker-Befunde",

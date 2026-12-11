@@ -1104,7 +1104,21 @@
     "resending": "Sending…",
     "resend": "Resend",
     "queued": "Sending in progress…",
-    "sent": "Delivered or queued with the provider."
+    "sent": "Delivered or queued with the provider.",
+    "notice": {
+      "BLOCKED_NO_CUSTOMER": "Assign a customer to send the pickup notice.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "Confirm the customer email for order communication.",
+      "BLOCKED_EMAIL_MISSING": "The customer has no email address.",
+      "BLOCKED_EMAIL_INVALID": "The customer email address is invalid.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "The vehicle needs a make and model.",
+      "BLOCKED_SELLER_INCOMPLETE": "Seller details are incomplete.",
+      "NOT_QUEUED": "No pickup notice queued. Fix contact details and resend.",
+      "QUEUED": "Pickup notice is waiting to be sent.",
+      "SENT": "Pickup notice was sent.",
+      "FAILED": "Pickup notice could not be delivered.",
+      "SUPPRESSED": "Pickup notice was not sent.",
+      "unknown": "Pickup notice status unknown."
+    }
   },
   "mechanicFinding": {
     "title": "Mechanic findings",
