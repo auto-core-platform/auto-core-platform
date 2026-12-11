@@ -90,6 +90,19 @@ describe('Workshop KPI reports (e2e)', () => {
     await report(token).expect(200);
   });
 
+  it('returns attendance figures to OWNER and ADMIN (hr.attendance.read) and null to SALES', async () => {
+    for (const token of [ownerToken, adminToken]) {
+      const { body } = await report(token).expect(200);
+      expect(body.totals).toMatchObject({ attended_hours: '0.00', missing_attendance_days: 0 });
+    }
+    const { body } = await report(salesToken).expect(200);
+    expect(body.totals).toMatchObject({
+      attended_hours: null,
+      presence_utilisation_percent: null,
+      missing_attendance_days: null,
+    });
+  });
+
   it('denies TECH', async () => {
     await report(techToken).expect(403);
   });
