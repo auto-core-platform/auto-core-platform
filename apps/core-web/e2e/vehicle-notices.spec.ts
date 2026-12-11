@@ -507,45 +507,51 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-due-overdue-de-375')
   })
 
-  for (const [slug, term] of [
+  const SEARCHES = [
     ['plate', 'W12345AB'],
     ['plate-dashed', 'w-12345ab'],
     ['vin', 'WVWZZZ1KZ'],
     ['customer', 'Mustermann'],
-  ] as const) {
-    test(`375px: "Offene Aktionen" finds the case by ${slug} search`, async ({ page }, testInfo) => {
-      const errors: string[] = []
-      page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
-      page.on('pageerror', (error) => errors.push(error.message))
-      page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
-      const seen: string[] = []
-      await mockJson(page, '/api/vehicle-notices/open/makes', { data: [{ key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 }] })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
-        seen.push(route.request().url())
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'VW', model: 'Golf', plate: 'W-12345AB', vin: 'WVWZZZ1KZAW000001' } }],
-            total: 1,
-            page: 1,
-            limit: 25,
-          }),
-        })
-      })
-      await page.goto('/vehicles/open-campaigns')
+  ] as const
 
-      await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
-      await page.getByRole('option', { name: 'Volkswagen (27)' }).click()
-      await page.getByLabel(deVehicles.openCampaigns.filters.search).fill(term)
-      await expect.poll(() => seen.some((url) => url.includes(`search=${term}`) && url.includes('make=VOLKSWAGEN'))).toBe(true)
-      await expect(page.getByText(campaign.title)).toBeVisible()
-      await expect(page.getByText('VW Golf')).toBeVisible()
-      await expectNoPageScroll(page)
-      await attach(page, testInfo, `open-campaigns-search-${slug}-de-375`)
-      expect(errors).toEqual([])
+  test('375px: "Offene Aktionen" finds the case by plate, dashed plate, VIN and customer search', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
+    const seen: string[] = []
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [{ key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 }] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      seen.push(route.request().url())
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'VW', model: 'Golf', plate: 'W-12345AB', vin: 'WVWZZZ1KZAW000001' } }],
+          total: 1,
+          page: 1,
+          limit: 25,
+        }),
+      })
     })
-  }
+    await page.goto('/vehicles/open-campaigns')
+
+    await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+    await page.getByRole('option', { name: 'Volkswagen (27)' }).click()
+
+    for (const [slug, term] of SEARCHES) {
+      await test.step(`search by ${slug} finds the case`, async () => {
+        seen.length = 0
+        await page.getByLabel(deVehicles.openCampaigns.filters.search).fill(term)
+        await expect.poll(() => seen.some((url) => url.includes(`search=${term}`) && url.includes('make=VOLKSWAGEN'))).toBe(true)
+        await expect(page.getByText(campaign.title)).toBeVisible()
+        await expect(page.getByText('VW Golf')).toBeVisible()
+        await expectNoPageScroll(page)
+        await attach(page, testInfo, `open-campaigns-search-${slug}-de-375`)
+        expect(errors).toEqual([])
+      })
+    }
+  })
 
   test('375px: the order warns about the open campaign and adds the campaign task', async ({ page }, testInfo) => {
     const order = createMockWorkshopOrder({ id: 'ws-notices', order_number: 'WO-642-0001', vehicle: vehicle as never })

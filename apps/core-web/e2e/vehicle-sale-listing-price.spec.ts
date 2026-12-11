@@ -57,25 +57,44 @@ test.describe('Vehicle sale listing price', () => {
   test('prefills the listing price and shows discount and margin', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle);
     await mockNewSale(page, { price_display: { price_gross_eur: 24990 } });
-    await corePage.navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
 
-    await expect(priceField(page)).toHaveValue('24990');
-    await expect(page.getByText(deVehicleStock.sale.priceInsight.fromListing)).toBeVisible();
-    await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('sale-price-insight')).toContainText('4.990');
-    await testInfo.attach('sale-price-prefilled-from-listing-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+    await test.step('desktop prefills the listing price, then shows discount and margin', async () => {
+      await corePage.navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
+
+      await expect(priceField(page)).toHaveValue('24990');
+      await expect(page.getByText(deVehicleStock.sale.priceInsight.fromListing)).toBeVisible();
+      await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded();
+      await expect(page.getByTestId('sale-price-insight')).toContainText('4.990');
+      await testInfo.attach('sale-price-prefilled-from-listing-de', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await priceField(page).fill('23990');
+      await expect(page.getByText(deVehicleStock.sale.priceInsight.fromListing)).toHaveCount(0);
+      await expect(page.getByTestId('sale-price-insight')).toContainText(deVehicleStock.sale.priceInsight.discount);
+      await expect(page.getByTestId('sale-price-insight')).toContainText('1.000');
+      await testInfo.attach('sale-price-discount-margin-de', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
 
-    await priceField(page).fill('23990');
-    await expect(page.getByText(deVehicleStock.sale.priceInsight.fromListing)).toHaveCount(0);
-    await expect(page.getByTestId('sale-price-insight')).toContainText(deVehicleStock.sale.priceInsight.discount);
-    await expect(page.getByTestId('sale-price-insight')).toContainText('1.000');
-    await testInfo.attach('sale-price-discount-margin-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
+    const errors = trackErrors(page);
+    for (const width of PHONE_WIDTHS) {
+      await test.step(`fits ${width}px with prefilled price`, async () => {
+        await page.setViewportSize({ width, height: 800 });
+        await corePage.navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
+        await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded();
+        await expect(page.getByTestId('sale-price-insight')).toBeVisible();
+        await expectNoPageScroll(page);
+        await testInfo.attach(`sale-price-prefilled-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+        expect(errors).toEqual([]);
+      });
+    }
   });
 
   test('leaves the price empty without a listing', async ({ page }, testInfo) => {
@@ -90,22 +109,4 @@ test.describe('Vehicle sale listing price', () => {
       contentType: 'image/png',
     });
   });
-
-  for (const width of PHONE_WIDTHS) {
-    test(`fits ${width}px with prefilled price`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 800 });
-      const corePage = new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle);
-      const errors = trackErrors(page);
-      await mockNewSale(page, { price_display: { price_gross_eur: 24990 } });
-      await corePage.navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
-      await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded();
-      await expect(page.getByTestId('sale-price-insight')).toBeVisible();
-      await expectNoPageScroll(page);
-      await testInfo.attach(`sale-price-prefilled-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-      expect(errors).toEqual([]);
-    });
-  }
 });

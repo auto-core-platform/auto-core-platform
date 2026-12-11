@@ -15,29 +15,6 @@ import { expectListPeekForRecord, openListPeekInFull } from './helpers/peek-list
  * Blueprint Validation Suite — Vehicles Module
  */
 test.describe('Blueprint: Vehicles Module', () => {
-  test('row link on the vehicle list keeps a 24px minimum hit area', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
-
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          createMockListResponse([
-            createMockVehicleListItem({ make: 'Honda', model: 'Civic', plate: 'HD-1234' }),
-          ])
-        ),
-      });
-    });
-
-    await corePage.navigate('/vehicles');
-    await expect(corePage.dataTable).toBeVisible();
-
-    const rowLink = page.getByRole('link', { name: deVehicleListRowAria('Honda Civic') });
-    const box = await rowLink.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
-  });
-
   test('row link on the Gewährleistung list keeps a 24px minimum hit area', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
 
@@ -89,20 +66,31 @@ test.describe('Blueprint: Vehicles Module', () => {
       });
     });
 
-    await corePage.navigate('/vehicles');
+    await test.step('renders header, table and no critical a11y violations', async () => {
+      await corePage.navigate('/vehicles');
 
-    // Verify header and create button
-    await corePage.verifyHeaderConsistency(DE_VEHICLES.list.title);
+      // Verify header and create button
+      await corePage.verifyHeaderConsistency(DE_VEHICLES.list.title);
 
-    // Verify data table exists
-    await expect(corePage.dataTable).toBeVisible();
+      // Verify data table exists
+      await expect(corePage.dataTable).toBeVisible();
 
-    await expectNoCriticalA11yViolations(page);
-    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Honda Civic' }).first();
-    await row.locator('[data-column-id="plate"]').click();
-    await expectListPeekForRecord(page, listVehicle.id, 'Honda Civic');
-    await openListPeekInFull(page);
-    await expect(page).toHaveURL(new RegExp(`/vehicles/${listVehicle.id}$`));
+      await expectNoCriticalA11yViolations(page);
+    });
+
+    await test.step('vehicle row link keeps a 24px minimum hit area', async () => {
+      const rowLink = page.getByRole('link', { name: deVehicleListRowAria('Honda Civic') });
+      const box = await rowLink.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+    });
+
+    await test.step('plate click opens the peek and then the full detail', async () => {
+      const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Honda Civic' }).first();
+      await row.locator('[data-column-id="plate"]').click();
+      await expectListPeekForRecord(page, listVehicle.id, 'Honda Civic');
+      await openListPeekInFull(page);
+      await expect(page).toHaveURL(new RegExp(`/vehicles/${listVehicle.id}$`));
+    });
   });
 
   test('detail page header and customer info renders correctly', async ({ page }) => {
