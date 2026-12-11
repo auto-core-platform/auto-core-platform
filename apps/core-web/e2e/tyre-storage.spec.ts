@@ -744,6 +744,84 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     })
   })
 
+  test('WHEN a customer name is typed into the list search THEN the API gets it as search and the match is listed', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    const gruber = { ...mockTyreSet, customerName: 'Markus Gruber', label: 'Octavia Winter' }
+    const requests = await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows: [gruber, { ...mockTyreSet, id: 'tyre-set-2', number: 'TS-000043', customerName: 'Anna Berger' }],
+      filterRows: (rows, params) =>
+        rows.filter((row) => (row as typeof gruber).customerName.includes(params.get('search') ?? '')),
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    const search = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
+    expect(await placeholderFits(search), 'search placeholder fits at 375px').toBe(true)
+    await search.fill('Gruber')
+    await expect(page).toHaveURL(/plate=Gruber/)
+    await expect(page.getByText('Markus Gruber').first()).toBeVisible()
+    await expect(page.getByText('Anna Berger')).toHaveCount(0)
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'Gruber')).toBe(true)
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2094-list-search-customer-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the list search matches nothing THEN the empty state shows', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    const requests = await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?plate=Nobody')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByText(/Keine/).first()).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'Nobody')).toBe(true)
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2094-list-search-empty-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('WHEN status Eingelagert and plate W-1130QA are in the URL THEN reload keeps both', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
@@ -798,7 +876,7 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
 })
 
 test.describe('AUT-2093: Reifenlager single search field', () => {
-  test('WHEN G-482UA is searched THEN only the plate/VIN field exists, vehicleSearch=G-482UA is requested, one row shows, and reload keeps it', async ({ page }, testInfo) => {
+  test('WHEN G-482UA is searched THEN only the plate/VIN field exists, search=G-482UA is requested, one row shows, and reload keeps it', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const flowErrors = trackFlowErrors(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
@@ -812,7 +890,7 @@ test.describe('AUT-2093: Reifenlager single search field', () => {
       path: '/api/tyre-sets',
       rows,
       filterRows: (all, params) => {
-        const search = params.get('vehicleSearch')
+        const search = params.get('search')
         return search ? all.filter((row) => row.vehiclePlate.includes(search)) : all
       },
     })
@@ -828,7 +906,7 @@ test.describe('AUT-2093: Reifenlager single search field', () => {
     await plate.fill('G-482UA')
     await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
     await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
-    expect(requests.list.some((url) => url.searchParams.get('vehicleSearch') === 'G-482UA')).toBe(true)
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'G-482UA')).toBe(true)
     await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
 
     await page.reload()
@@ -837,7 +915,7 @@ test.describe('AUT-2093: Reifenlager single search field', () => {
     await expect(plate).toHaveValue('G-482UA')
     await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
     await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
-    expect(requests.list.at(-1)?.searchParams.get('vehicleSearch')).toBe('G-482UA')
+    expect(requests.list.at(-1)?.searchParams.get('search')).toBe('G-482UA')
     await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
     await waitForRouteFade(page)
     await testInfo.attach('aut-2093-single-search-reload-1280-de', {

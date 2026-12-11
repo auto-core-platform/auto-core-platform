@@ -40,6 +40,33 @@ describe('buildTyreSetListParams', () => {
   })
 })
 
+describe('buildTyreSetListParams sorting', () => {
+  const filters = {
+    search: '',
+    season: TYRE_STORAGE_FILTER_ALL,
+    status: TYRE_STORAGE_FILTER_ALL,
+    locationId: TYRE_STORAGE_FILTER_ALL,
+    dueFrom: '',
+    dueTo: '',
+  }
+
+  it('WHEN a column sort is active THEN sortField and sortDirection reach the API params', () => {
+    const params = buildTyreSetListParams(filters, {
+      page: 1,
+      pageSize: 25,
+      sortField: 'plannedSwapOn',
+      sortDirection: 'desc',
+    })
+    expect(params).toMatchObject({ sortField: 'plannedSwapOn', sortDirection: 'desc' })
+  })
+
+  it('WHEN no sort is active THEN no sort params are sent', () => {
+    const params = buildTyreSetListParams(filters, { page: 1, pageSize: 25 })
+    expect(params.sortField).toBeUndefined()
+    expect(params.sortDirection).toBeUndefined()
+  })
+})
+
 describe('filterCustomerStorageLocations', () => {
   it('keeps only customer_storage locations', () => {
     expect(

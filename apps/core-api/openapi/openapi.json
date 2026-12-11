@@ -10459,6 +10459,16 @@
             }
           },
           {
+            "name": "pickState",
+            "required": false,
+            "in": "query",
+            "description": "Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)",
+            "schema": {
+              "example": "open,partial",
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -10935,6 +10945,39 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/pick-shortages": {
+      "get": {
+        "operationId": "WorkshopController_getPickShortages",
+        "parameters": [
+          {
+            "name": "orderIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated workshop order ids (1 to 100) of the visible pick queue page.",
+            "schema": {
+              "example": "3f1c2d0e-7b1a-4c53-9a54-0d9a1a2b3c4d",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orders of the given ids that have a Fehlmenge at the active site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickShortagesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
         "tags": [
           "Workshop"
         ]
@@ -24931,8 +24974,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -24963,7 +25007,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },
@@ -25099,8 +25151,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -25131,7 +25184,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },
@@ -45867,6 +45928,22 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "WorkshopPickShortagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "shortageOrderIds": {
+            "description": "Subset of the requested orders with at least one line in Fehlmenge at the active site.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "shortageOrderIds"
         ]
       },
       "WorkshopPickAvailabilityLocationDto": {

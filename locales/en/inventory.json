@@ -663,8 +663,8 @@
       "title": "Tyre storage",
       "description": "Customer tyre sets, storage locations, and seasonal swap planning (manual outreach only).",
       "filters": {
-        "plateVin": "Plate / VIN",
-        "searchPlateVin": "Plate, VIN, TS no.",
+        "plateVin": "Search",
+        "searchPlateVin": "Plate, customer, bin …",
         "customer": "Customer",
         "season": "Season",
         "status": "Status",

@@ -132,6 +132,7 @@ export class WorkshopOrdersController {
       ...parsePaginationParams(query.page, query.pageSize),
       sortField: query.sortField,
       sortDirection: query.sortDirection,
+      pickState: query.pickState,
     });
   }
 
