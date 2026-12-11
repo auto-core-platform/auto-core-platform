@@ -5,7 +5,10 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import type { WorkshopKpiUnbilledWorkDto } from './dto/workshop-kpi-reports.dto.js';
+import type {
+  WorkshopKpiReportQueryDto,
+  WorkshopKpiUnbilledWorkDto,
+} from './dto/workshop-kpi-reports.dto.js';
 
 /**
  * AUT-1983: completed customer-repair orders of the site that have no invoice
@@ -15,13 +18,13 @@ import type { WorkshopKpiUnbilledWorkDto } from './dto/workshop-kpi-reports.dto.
 export async function loadUnbilledWork(
   prisma: PrismaService,
   tenantId: string,
-  siteId: string,
+  query: WorkshopKpiReportQueryDto,
   rangeEnd: Date,
 ): Promise<WorkshopKpiUnbilledWorkDto> {
   const orders = await prisma.workshopOrder.findMany({
     where: {
       tenant_id: tenantId,
-      site_id: siteId,
+      site_id: query.siteId,
       status: WorkshopOrderStatus.COMPLETED,
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       invoices: { none: { tenant_id: tenantId } },

@@ -1109,13 +1109,7 @@ export class WorkshopKpiReportsService {
       rangeStart,
       rangeEnd,
     );
-
-    const unbilledWork = await loadUnbilledWork(
-      this.prisma,
-      tenantId,
-      query.siteId,
-      rangeEnd,
-    );
+    const unbilled = loadUnbilledWork(this.prisma, tenantId, query, rangeEnd);
 
     return {
       data: entries.map(rowFromAccumulator),
@@ -1132,7 +1126,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
-      unbilled_work: unbilledWork,
+      unbilled_work: await unbilled,
       open_labor_entries: openLaborEntries,
     };
   }
