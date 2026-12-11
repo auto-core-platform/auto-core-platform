@@ -593,6 +593,61 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-no-recount-without-adjust-de-1280')
   })
 
+  test('AUT-2123 scenario 1: ACCOUNTING sees the list with a nav entry, read-only', async ({ page }, testInfo) => {
+    await setRole(page, 'ACCOUNTING')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('POSTED'))
+    await page.goto('/inventory-counts')
+
+    await expect(page.getByRole('heading', { name: T.list.title, exact: true })).toBeVisible()
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(1)
+    await expect(page.locator('a[href="/inventory-counts"]').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: T.list.newCount })).toHaveCount(0)
+    expect(flow.errors).toEqual([])
+    await attach(page, testInfo, 'inventory-counts-accounting-list-de-1280')
+  })
+
+  test('AUT-2123 scenario 2: ACCOUNTING sees a posted count with its differences but no write actions', async ({ page }, testInfo) => {
+    await setRole(page, 'ACCOUNTING')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    const mock = await mockCounts(page, countIn('POSTED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await expect(page.getByText(T.detail.notFound)).toHaveCount(0)
+    for (const name of [T.actions.post, T.actions.cancel, T.actions.open, T.actions.complete]) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+    }
+    await expect(page.getByRole('button', { name: T.detail.enter })).toHaveCount(0)
+    expect(mock.calls.filter((call) => call.startsWith('POST'))).toEqual([])
+    expect(flow.errors).toEqual([])
+    await attach(page, testInfo, 'inventory-count-accounting-detail-de-1280')
+  })
+
+  test('AUT-2123 scenario 3: ACCOUNTING detail at 375 px has no overflow', async ({ page }, testInfo) => {
+    await setRole(page, 'ACCOUNTING')
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-accounting-detail-de-375')
+  })
+
+  test('AUT-2123 error state: a failing read shows not found and no write buttons appear', async ({ page }, testInfo) => {
+    await setRole(page, 'ACCOUNTING')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('POSTED'), { fail: true })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByText(T.detail.notFound)).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-accounting-error-de-1280')
+  })
+
   test('AUT-2115 error state: a refused recount shows an error and the count stays completed', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const mock = await mockCounts(page, countIn('COMPLETED'), { failRecount: true })
