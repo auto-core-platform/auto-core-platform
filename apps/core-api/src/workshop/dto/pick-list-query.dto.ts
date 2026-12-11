@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches } from 'class-validator';
 
 /** Query of `GET /workshop/pick-list` (AUT-2051). */
 export class WorkshopPickListQueryDto {
@@ -35,4 +35,15 @@ export class WorkshopPickListQueryDto {
   @IsOptional()
   @IsIn(['asc', 'desc'])
   sortDirection?: 'asc' | 'desc';
+
+  @ApiPropertyOptional({
+    description:
+      'Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)',
+    example: 'open,partial',
+  })
+  @IsOptional()
+  @Matches(/^(open|partial)(,(open|partial))*$/, {
+    message: 'pickState must be open, partial or both comma-separated',
+  })
+  pickState?: string;
 }

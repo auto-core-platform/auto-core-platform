@@ -628,6 +628,43 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2066-move-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2084: WHEN a booking is moved with the keyboard THEN ArrowUp moves it to the neighbouring bay and the German live region names order, bay and time without ids', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    const bookings = overlapping.map((booking) => ({ ...booking }))
+    const consoleErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') Object.assign(bookings[1]!, route.request().postDataJSON())
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await openLayout(page, 'day', bookings)
+    const card = page.getByTestId('planner-booking-0011')
+    await card.focus()
+    await page.keyboard.press('Space')
+    const liveRegion = page.locator('[aria-live]')
+    await expect(liveRegion.filter({ hasText: /WO-2026-0011 befindet sich über Planner Bay/ })).toHaveCount(1)
+    const move = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    // One ArrowUp = the neighbouring bay (Planner Bay 01), not a pixel step.
+    await page.keyboard.press('ArrowUp')
+    await expect(liveRegion.filter({ hasText: /WO-2026-0011 befindet sich über Planner Bay 01/ })).toHaveCount(1)
+    await page.keyboard.press('Space')
+    const body = (await move).postDataJSON()
+    expect(body).toEqual({
+      bayId: BAY_ID,
+      scheduledStartAt: `${monday}T05:30:00.000Z`,
+      scheduledEndAt: `${monday}T07:00:00.000Z`,
+    })
+
+    const texts = (await liveRegion.allInnerTexts()).join(' ')
+    expect(texts).toContain('WO-2026-0011 abgelegt auf Planner Bay 01, Mo., 17. Aug. 2026 07:30.')
+    expect(texts).not.toMatch(/Draggable|droppable|planner-(week-)?slot|[0-9a-f]{8}-[0-9a-f]{4}/)
+    await expect(page.getByText(/WO-2026-0011 verschoben:/)).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2084-keyboard-move-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   for (const width of [375, 1280]) {
     test(`AUT-2073: WHEN a planned booking is extended by 1 h THEN the end moves and the start stays at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })

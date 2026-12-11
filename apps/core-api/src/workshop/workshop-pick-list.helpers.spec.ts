@@ -29,6 +29,22 @@ describe('workshop pick list (AUT-2051)', () => {
     expect(JSON.stringify(where.tasks)).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
   });
 
+  it.each([
+    ['partial', true],
+    ['open', false],
+  ])('narrows to the %s pick state (AUT-2043)', (pickState, hasStaged) => {
+    const where = buildPickListWhere('tenant-1', 'site-1', undefined, pickState);
+    const facet = JSON.stringify(where.AND);
+    expect(facet).toContain('"in":["STAGED","CONSUMED"]');
+    expect(facet.includes('"NOT"')).toBe(!hasStaged);
+    // The open-line rule of the queue stays in place.
+    expect(JSON.stringify(where.tasks)).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
+  });
+
+  it.each([undefined, '', 'open,partial'])('keeps every order for the pick state %p', (pickState) => {
+    expect(buildPickListWhere('tenant-1', 'site-1', undefined, pickState).AND).toBeUndefined();
+  });
+
   it('answers one page with a single list query and a count', async () => {
     const { prisma, findMany, count } = makePrisma(
       [{ id: 'o-1', tasks: [], customer: null, vehicle: null }],

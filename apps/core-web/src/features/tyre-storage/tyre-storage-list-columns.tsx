@@ -21,6 +21,7 @@ function dueContactColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
   return [
     {
       accessorKey: 'customerPhone',
+      enableSorting: false,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.phone')} />
       ),
@@ -28,6 +29,7 @@ function dueContactColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
     },
     {
       accessorKey: 'customerEmail',
+      enableSorting: false,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.email')} />
       ),
@@ -97,6 +99,7 @@ export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<
   const columns: ColumnDef<TyreSet>[] = [
     {
       accessorKey: 'label',
+      enableSorting: false,
       meta: { mobile: 'title' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.label')} />
@@ -135,5 +138,8 @@ export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<
     columns.push(...dueContactColumns(options))
   }
   columns.push(...sharedTyreSetColumns(options))
-  return columns
+  // The due view is a fixed, unpaged list: no sort arrows that would do nothing.
+  return options.viewMode === 'due'
+    ? columns.map((column) => ({ ...column, enableSorting: false }))
+    : columns
 }

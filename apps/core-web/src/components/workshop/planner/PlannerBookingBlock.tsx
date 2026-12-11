@@ -16,6 +16,7 @@ import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
+import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 
 interface PlannerBookingBlockProps {
   booking: PlannerBooking
@@ -29,6 +30,8 @@ interface PlannerBookingBlockProps {
   /** Drag overlay only: the drop window is already taken by another order (AUT-2065). */
   blockedLabel?: string | null
   week?: { date: string; timezone: string }
+  /** Mechanic rows: moving between cells is not a bay move, so the card stays put. */
+  noDrag?: boolean
 }
 
 function BookingStatus({
@@ -78,6 +81,20 @@ function MechanicAwayMarker() {
 function MechanicLine({ name, isAway }: { name?: string | null; isAway: boolean }) {
   if (isAway) return <MechanicAwayMarker />
   return name ? <p className="max-w-full truncate text-muted-foreground">{name}</p> : null
+}
+
+function MechanicInitialsChip({ booking }: { booking: PlannerBooking }) {
+  const initials = mechanicInitials(booking.mechanicName)
+  if (!initials) return null
+  return (
+    <span
+      title={booking.mechanicName ?? undefined}
+      data-testid={`planner-mechanic-initials-${booking.orderId}`}
+      className="shrink-0 rounded bg-muted px-1 text-xs font-semibold leading-4 text-muted-foreground"
+    >
+      {initials}
+    </span>
+  )
 }
 
 function OverlapMarker({ booking }: { booking: PlannerBooking }) {
@@ -149,9 +166,11 @@ function BookingHeader({
   isMoving,
   isConflict,
   reserveTrigger,
+  showInitials,
   children,
 }: {
   booking: PlannerBooking
+  showInitials: boolean
   isMoving: boolean
   isConflict: boolean
   /** Day cards with the extend trigger keep its 44px top-right corner free (AUT-2073). */
@@ -166,6 +185,7 @@ function BookingHeader({
       <div className="flex max-w-full items-center gap-1">
         {isMoving && <Spinner className="size-2.5 shrink-0" />}
         <span className="block truncate font-medium">{booking.orderNumber}</span>
+        {showInitials && <MechanicInitialsChip booking={booking} />}
         <OverlapMarker booking={booking} />
       </div>
       {booking.customer && <p className="max-w-full truncate font-medium">{booking.customer.displayName}</p>}
@@ -203,7 +223,7 @@ function BookingDetails({
   showMenu: boolean
 }) {
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const header = { booking, isMoving, isConflict, reserveTrigger }
+  const header = { booking, isMoving, isConflict, reserveTrigger, showInitials: !!week }
 
   if (week) {
     return (
@@ -307,6 +327,7 @@ export function PlannerBookingBlock({
   timezone,
   blockedLabel,
   week,
+  noDrag = false,
 }: PlannerBookingBlockProps) {
   const isHighlighted = React.useContext(PlannerHighlightContext).has(booking.orderId)
   const hasMenu = React.useContext(PlannerMechanicContext) !== null
@@ -315,7 +336,7 @@ export function PlannerBookingBlock({
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
   const reserveTrigger = canExtend && !week && !isDragging && hasExtendTrigger(booking)
   const isDraggable =
-    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
+    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging && !noDrag
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
