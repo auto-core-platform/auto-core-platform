@@ -1016,8 +1016,6 @@
       "hintLabel": "Hinweis zum auszulagernden Satz",
       "note": "Nur der hier gewählte Satz kommt auf den Greiferschein. Ein Saison-Treffer allein genügt nicht. Ist ein Satz auf mehreren Aufträgen gewählt, muss die Zuordnung hier geklärt werden.",
       "choose": "Satz wählen",
-      "none": "Kein Satz zugeordnet",
-      "ready": "Greifbereit am Termin",
       "conflict": "Satz auch auf Auftrag {{orders}} gewählt",
       "unavailable": "Satz nicht mehr eingelagert",
       "remove": "Zuordnung entfernen",
