@@ -60,6 +60,8 @@ import {
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
+import { LoanerDamageSection } from './LoanerDamageSection'
+import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { LoanerDailyRateField } from './LoanerDailyRateField'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
@@ -120,6 +122,7 @@ export default function LoanerVehiclesPage() {
   const [handOverLicenceChecked, setHandOverLicenceChecked] = useState(false)
   const [handOverDamageNotes, setHandOverDamageNotes] = useState('')
   const [handOverErrors, setHandOverErrors] = useState<LoanerProtocolErrors>({})
+  const handOverDamage = useLoanerHandoverDamage(handOverBooking?.loanerVehicleId)
 
 
   const createBooking = useCreateLoanerBooking()
@@ -275,7 +278,8 @@ export default function LoanerVehiclesPage() {
       licenceChecked: handOverLicenceChecked,
     })
     setHandOverErrors(errors)
-    return !hasLoanerProtocolErrors(errors)
+    const damageOk = handOverDamage.validate()
+    return !hasLoanerProtocolErrors(errors) && damageOk
   }
 
   async function handleHandOver() {
@@ -288,6 +292,7 @@ export default function LoanerVehiclesPage() {
           fuelOut: Number(handOverFuel),
           driverLicenceChecked: handOverLicenceChecked,
           damageNotesOut: handOverDamageNotes.trim() || undefined,
+          newDamages: handOverDamage.payload(),
         },
       })
       toast.success(t('loaner.toast.handOverSuccess'))
@@ -302,6 +307,7 @@ export default function LoanerVehiclesPage() {
     setHandOverFuel('')
     setHandOverLicenceChecked(false)
     setHandOverDamageNotes('')
+    handOverDamage.reset()
     setHandOverErrors({})
     setHandOverBooking(booking)
   }
@@ -573,6 +579,13 @@ export default function LoanerVehiclesPage() {
               label={t('loaner.licenceChecked')}
               error={handOverErrors.licence}
               onChange={setHandOverLicenceChecked}
+            />
+            <LoanerDamageSection
+              vehicleId={handOverBooking?.loanerVehicleId}
+              drafts={handOverDamage.drafts}
+              onDraftsChange={handOverDamage.setDrafts}
+              confirm={handOverDamage.confirm}
+              newTitleKey='loaner.damage.newAtHandover'
             />
             <div className='space-y-2'>
               <Label htmlFor='handover-damage'>{t('loaner.damageOut')}</Label>

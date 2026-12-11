@@ -36,6 +36,9 @@ export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBook
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
 export type ReturnLoanerBookingPayload = components['schemas']['ReturnLoanerBookingDto']
 
+export type LoanerDamage = components['schemas']['LoanerDamageResponseDto']
+export type LoanerDamageInput = components['schemas']['LoanerDamageInputDto']
+
 export type LoanerReturnCostPreview = components['schemas']['LoanerReturnCostPreviewDto']
 
 export type ListLoanerFleetOptions = {
@@ -52,6 +55,7 @@ export const loanerKeys = {
   bookings: (loanerVehicleId?: string) =>
     [...loanerKeys.all, 'bookings', loanerVehicleId ?? 'all'] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
+  damages: (vehicleId: string) => [...loanerKeys.all, 'damages', vehicleId] as const,
   returnCost: (id: string) => [...loanerKeys.all, 'return-cost', id] as const,
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
   notPickedUp: (asOf?: string) => [...loanerKeys.all, 'not-picked-up', asOf ?? ''] as const,
@@ -148,6 +152,20 @@ export function useDeleteLoanerVehicle() {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+    },
+  });
+}
+
+/** Known damages of a loaner vehicle, shown at hand-over and return. */
+export function useLoanerVehicleDamages(vehicleId: string | null | undefined) {
+  return useQuery<{ data: LoanerDamage[] }>({
+    queryKey: loanerKeys.damages(vehicleId ?? ''),
+    enabled: Boolean(vehicleId),
+    queryFn: async () => {
+      return fetchJsonWithAuth(
+        `/api/workshop/loaner-vehicles/${vehicleId}/damages`,
+        "Failed to fetch loaner damages",
+      );
     },
   });
 }

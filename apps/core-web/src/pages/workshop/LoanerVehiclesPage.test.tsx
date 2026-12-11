@@ -223,7 +223,23 @@ describe('LoanerVehiclesPage', () => {
       mutateAsync: returnMutate,
       isPending: false,
     } as unknown as ReturnType<typeof loanerApi.useReturnLoanerBooking>)
+
+    mockKnownDamages([])
   })
+
+  function mockKnownDamages(data: Array<Record<string, unknown>>) {
+    vi.mocked(loanerApi.useLoanerVehicleDamages).mockReturnValue({
+      data: { data },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerVehicleDamages>)
+  }
+
+  function addNewDamage(zone: string, note: string) {
+    fireEvent.click(screen.getByRole('button', { name: zone }))
+    fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: note } })
+    fireEvent.click(screen.getByRole('button', { name: 'Schaden hinzufügen' }))
+  }
 
   afterEach(() => {
     cleanup()
@@ -329,6 +345,65 @@ describe('LoanerVehiclesPage', () => {
         }),
       })
     })
+  })
+
+  it('WHEN the vehicle has known damage THEN hand-over shows it and needs the confirmation', async () => {
+    mockKnownDamages([
+      { id: 'd-1', zone: 'REAR_RIGHT', note: 'Kratzer Stoßstange', photoDataUrl: null, createdAt: '2026-12-01T08:00:00.000Z' },
+    ])
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+    expect(screen.getByTestId('loaner-damage-known')).toHaveTextContent('Kratzer Stoßstange')
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
+    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
+    fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+
+    expect(screen.getByText('Bekannte Schäden bestätigen')).toBeInTheDocument()
+    expect(handOverMutate).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByLabelText('Bekannte Schäden geprüft'))
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+    await waitFor(() => expect(handOverMutate).toHaveBeenCalled())
+  })
+
+  it('WHEN the vehicle has no known damage THEN hand-over shows the empty state without a confirmation', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+    expect(screen.getByTestId('loaner-damage-empty')).toHaveTextContent('Keine bekannten Schäden')
+    expect(screen.queryByLabelText('Bekannte Schäden geprüft')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a new damage is added at return THEN it is sent with its position and follow-up actions are offered', async () => {
+    returnMutate.mockResolvedValue({ id: 'booking-handed', loanerVehicleId: 'loaner-1', newDamageCount: 1 })
+    openReturnDialog()
+
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1100' } })
+    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '60' } })
+    addNewDamage('Hinten rechts', 'Kratzer Stoßstange')
+    expect(screen.getByTestId('loaner-damage-drafts')).toHaveTextContent('Kratzer Stoßstange')
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    await waitFor(() => {
+      expect(returnMutate).toHaveBeenCalledWith({
+        id: 'booking-handed',
+        data: expect.objectContaining({ newDamages: [{ zone: 'REAR_RIGHT', note: 'Kratzer Stoßstange', photoDataUrl: undefined }] }),
+      })
+    })
+    const followUp = await screen.findByTestId('loaner-damage-followup')
+    fireEvent.click(within(followUp).getByRole('button', { name: 'Wagen in Werkstatt' }))
+    await waitFor(() => expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { status: 'MAINTENANCE' } }))
+  })
+
+  it('WHEN a damage has no position or description THEN it is rejected without adding', () => {
+    openReturnDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Schaden hinzufügen' }))
+    expect(screen.getByText('Position wählen')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Dach' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Schaden hinzufügen' }))
+    expect(screen.getByText('Beschreibung eingeben')).toBeInTheDocument()
+    expect(screen.queryByTestId('loaner-damage-drafts')).not.toBeInTheDocument()
   })
 
   it('WHEN hand-over is empty THEN km, fuel and licence errors are reported together', () => {

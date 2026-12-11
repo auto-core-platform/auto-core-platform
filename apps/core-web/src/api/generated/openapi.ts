@@ -3842,6 +3842,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-vehicles/{id}/damages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerVehiclesController_damages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-vehicles/{id}": {
         parameters: {
             query?: never;
@@ -14634,6 +14650,22 @@ export interface components {
             to: string;
             asOf?: string;
         };
+        LoanerDamageResponseDto: {
+            id: string;
+            loanerVehicleId: string;
+            bookingId: string;
+            /** @enum {string} */
+            phase: "HANDOVER" | "RETURN";
+            /** @enum {string} */
+            zone: "FRONT" | "FRONT_LEFT" | "FRONT_RIGHT" | "LEFT" | "RIGHT" | "REAR" | "REAR_LEFT" | "REAR_RIGHT" | "ROOF" | "GLASS" | "WHEELS" | "INTERIOR";
+            note: string;
+            photoDataUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LoanerDamageListResponseDto: {
+            data: components["schemas"]["LoanerDamageResponseDto"][];
+        };
         CreateLoanerVehicleDto: {
             vehicleId: string;
             displayName: string;
@@ -14727,6 +14759,8 @@ export interface components {
              * @enum {string}
              */
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
+            /** @description Set on return: number of new damages recorded. */
+            newDamageCount?: number;
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
             workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
@@ -14753,7 +14787,15 @@ export interface components {
             customerId?: string;
             notes?: Record<string, never>;
         };
+        LoanerDamageInputDto: {
+            /** @enum {string} */
+            zone: "FRONT" | "FRONT_LEFT" | "FRONT_RIGHT" | "LEFT" | "RIGHT" | "REAR" | "REAR_LEFT" | "REAR_RIGHT" | "ROOF" | "GLASS" | "WHEELS" | "INTERIOR";
+            note: string;
+            /** @description Downscaled camera photo as image data URL (jpeg, png or webp). */
+            photoDataUrl?: string;
+        };
         HandOverLoanerBookingDto: {
+            newDamages?: components["schemas"]["LoanerDamageInputDto"][];
             odometerOut: number;
             fuelOut: number;
             driverLicenceChecked: boolean;
@@ -14773,6 +14815,7 @@ export interface components {
             splitInvoicingEnabled: boolean;
         };
         ReturnLoanerBookingDto: {
+            newDamages?: components["schemas"]["LoanerDamageInputDto"][];
             odometerIn: number;
             fuelIn: number;
             damageNotesIn?: string;
@@ -28217,6 +28260,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamageListResponseDto"];
                 };
             };
         };

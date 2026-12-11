@@ -60,9 +60,11 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   }
 
   let availabilityFree = true
+  let knownDamages: Array<Record<string, unknown>> = []
 
   test.beforeEach(() => {
     availabilityFree = true
+    knownDamages = []
   })
 
   async function mockBookingsList(page: Page, data: unknown[]) {
@@ -101,6 +103,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         body: JSON.stringify({ data: mockFleet }),
       })
     })
+
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/damages'),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: knownDamages }),
+        })
+      },
+    )
 
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'),
@@ -252,6 +265,137 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 20 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
+  })
+
+  const PIXEL_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  const knownScratch = {
+    id: 'damage-1',
+    loanerVehicleId: 'loaner-1',
+    bookingId: 'booking-0',
+    phase: 'RETURN',
+    zone: 'REAR_RIGHT',
+    note: 'Kratzer Stoßstange hinten rechts',
+    photoDataUrl: null,
+    createdAt: '2026-12-01T08:00:00.000Z',
+  }
+
+  test('AUT-2014: hand-over shows the known damage and needs its confirmation (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    knownDamages = [knownScratch]
+    let handOverBody: Record<string, unknown> | undefined
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+      handOverBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], status: 'HANDED_OVER' }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await expect(page.getByTestId('loaner-damage-known')).toContainText('Kratzer Stoßstange hinten rechts')
+    await page.getByLabel('Kilometerstand').fill('15000')
+    await page.getByLabel('Tankfüllung (%)').fill('80')
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect(page.getByText('Bekannte Schäden bestätigen')).toBeVisible()
+    expect(handOverBody).toBeUndefined()
+    await page.getByTestId('loaner-damage-section').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-handover-known-damage-confirm-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByLabel('Bekannte Schäden geprüft').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect.poll(() => handOverBody?.odometerOut).toBe(15000)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2014: hand-over of a vehicle without known damage shows the empty state (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await expect(page.getByTestId('loaner-damage-empty')).toHaveText('Keine bekannten Schäden')
+    await page.getByTestId('loaner-damage-section').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-handover-no-known-damage-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2014: return with new damage and photo offers follow-ups, the next hand-over shows it (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      knownDamages = [{ ...knownScratch, id: 'damage-2', bookingId: 'booking-1', note: 'Kratzer Stoßstange' }]
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED', newDamageCount: 1 } }
+    })
+    let maintenanceBody: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.fallback()
+        return
+      }
+      maintenanceBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...mockFleet[0], status: 'MAINTENANCE' }) })
+    })
+    await page.getByRole('button', { name: 'Hinten rechts' }).click()
+    await page.getByLabel('Beschreibung').fill('Kratzer Stoßstange')
+    await page.getByTestId('loaner-damage-photo-input').setInputFiles({ name: 'schaden.png', mimeType: 'image/png', buffer: PIXEL_PNG })
+    await expect(page.getByTestId('loaner-damage-add').getByRole('img', { name: 'Schadensfoto' })).toBeVisible()
+    await page.getByRole('button', { name: 'Schaden hinzufügen' }).click()
+    await expect(page.getByTestId('loaner-damage-drafts')).toContainText('Kratzer Stoßstange')
+    await page.getByTestId('loaner-damage-drafts').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-new-damage-photo-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect(page.getByTestId('loaner-damage-followup')).toBeVisible()
+    expect(returnBody?.newDamages).toEqual([
+      { zone: 'REAR_RIGHT', note: 'Kratzer Stoßstange', photoDataUrl: expect.stringMatching(/^data:image\/jpeg;base64,/) },
+    ])
+    await testInfo.attach('loaner-return-damage-followup-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('button', { name: 'Wagen in Werkstatt' }).click()
+    await expect.poll(() => maintenanceBody).toEqual({ status: 'MAINTENANCE' })
+    expect(problems).toEqual([])
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockBookings) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await expect(page.getByTestId('loaner-damage-known')).toContainText('Kratzer Stoßstange')
+    await page.getByTestId('loaner-damage-section').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-next-handover-shows-new-damage-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2014: a damage without position or description is rejected (error state, de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupReturnRoutes(page, costPreview, () => ({ status: 201, body: {} }))
+    await page.getByRole('button', { name: 'Schaden hinzufügen' }).click()
+    await expect(page.getByText('Position wählen')).toBeVisible()
+    await page.getByRole('button', { name: 'Dach' }).click()
+    await page.getByRole('button', { name: 'Schaden hinzufügen' }).click()
+    await expect(page.getByText('Beschreibung eingeben')).toBeVisible()
+    await testInfo.attach('loaner-damage-incomplete-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('return dialog shows hand-over values, differences and rejects lower km (de, 375px)', async ({ page }, testInfo) => {

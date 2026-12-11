@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
@@ -28,6 +29,7 @@ export function LoanerReturnDialog({ booking, onClose }: Props) {
 function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { t } = useTranslation('workshop')
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
+  const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
@@ -36,10 +38,13 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
     values: form,
     validate: form.validate,
     onClose,
+    onDamageRecorded: offer,
   })
 
   return (
-    <Dialog open={Boolean(booking)} onOpenChange={(open) => !open && onClose()}>
+    <>
+      <LoanerDamageFollowUpDialog vehicleId={followUp?.vehicleId ?? null} count={followUp?.count ?? 0} onClose={onClose} />
+    <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='max-w-lg'>
         <DialogHeader>
           <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
@@ -62,5 +67,6 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
         </form>
       </DialogContent>
     </Dialog>
+    </>
   )
 }

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
+import type { LoanerDamageDraft } from './loaner-damage'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
@@ -12,6 +13,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [odometer, setOdometer] = useState('')
   const [fuel, setFuel] = useState('')
   const [damageNotes, setDamageNotes] = useState('')
+  const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [costForm, setCostForm] = useState<LoanerReturnCostForm | null>(null)
 
@@ -40,5 +42,5 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, errors, costForm, setCostForm, diff, validate }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, costForm, setCostForm, diff, validate }
 }

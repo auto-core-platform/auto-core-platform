@@ -1673,6 +1673,45 @@
         "WARRANTY": "Manufacturer"
       },
       "previewFailed": "Cost could not be calculated."
+    },
+    "damage": {
+      "knownTitle": "Known damage",
+      "loading": "Loading…",
+      "loadFailed": "Could not load damage",
+      "none": "No known damage",
+      "confirm": "Known damage checked",
+      "confirmRequired": "Confirm known damage",
+      "newAtHandover": "Additional damage at hand-over",
+      "newAtReturn": "New damage at return",
+      "sketchLabel": "Position on vehicle",
+      "noteLabel": "Description",
+      "zoneRequired": "Select a position",
+      "noteRequired": "Enter a description",
+      "photoAdd": "Take photo",
+      "photoReplace": "Replace photo",
+      "photoInput": "Photo",
+      "photoAlt": "Damage photo",
+      "photoFailed": "Photo could not be processed",
+      "add": "Add damage",
+      "remove": "Remove damage",
+      "followUpTitle": "New damage recorded: {{count}}",
+      "followUpWorkshop": "Send car to workshop",
+      "followUpOrder": "Create damage order",
+      "followUpLater": "Later",
+      "zone": {
+        "FRONT": "Front",
+        "FRONT_LEFT": "Front left",
+        "FRONT_RIGHT": "Front right",
+        "LEFT": "Left",
+        "RIGHT": "Right",
+        "REAR": "Rear",
+        "REAR_LEFT": "Rear left",
+        "REAR_RIGHT": "Rear right",
+        "ROOF": "Roof",
+        "GLASS": "Glass",
+        "WHEELS": "Wheels",
+        "INTERIOR": "Interior"
+      }
     }
   },
   "taskList": {

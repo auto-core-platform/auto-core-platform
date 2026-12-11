@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
+import { LoanerDamageListResponseDto } from './dto/loaner-damage.dto.js';
 import {
   CreateLoanerVehicleDto,
   ListLoanerVehiclesQueryDto,
@@ -55,6 +56,13 @@ export class LoanerVehiclesController {
   @ApiOkResponse({ type: LoanerAvailabilityResponseDto })
   availability(@Query() query: LoanerAvailabilityQueryDto) {
     return this.loanerService.getAvailability(query);
+  }
+
+  @Get(':id/damages')
+  @MechanicAccessible()
+  @ApiOkResponse({ type: LoanerDamageListResponseDto })
+  damages(@Param('id', ParseUUIDPipe) id: string) {
+    return this.loanerService.listVehicleDamages(id);
   }
 
   @Get(':id')

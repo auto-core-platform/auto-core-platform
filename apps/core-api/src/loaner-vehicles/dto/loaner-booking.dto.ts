@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CostBearer, LoanerBookingStatus } from '@prisma/client';
+import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
 
 export const LOANER_RETURN_COST_BEARERS = [
   CostBearer.CUSTOMER,
@@ -80,7 +81,7 @@ export class UpdateLoanerBookingDto {
   notes?: string | null;
 }
 
-export class HandOverLoanerBookingDto {
+export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @ApiProperty()
   @IsInt()
   @Min(0)
@@ -107,7 +108,7 @@ export class HandOverLoanerBookingDto {
   damageNotesOut?: string;
 }
 
-export class ReturnLoanerBookingDto {
+export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
   @ApiProperty()
   @IsInt()
   @Min(0)
@@ -369,6 +370,11 @@ export class LoanerBookingResponseDto {
     description: 'Set on return: what happened with the loaner cost.',
   })
   feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
+
+  @ApiPropertyOptional({
+    description: 'Set on return: number of new damages recorded.',
+  })
+  newDamageCount?: number;
 
   @ApiPropertyOptional({ type: () => LoanerBookingCustomerSummaryDto })
   customer?: LoanerBookingCustomerSummaryDto;
