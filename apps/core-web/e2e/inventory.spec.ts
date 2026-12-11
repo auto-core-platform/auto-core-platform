@@ -527,28 +527,6 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       expect((await fence.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     });
 
-    test('WHEN the viewport is 375px THEN rows are selectable through a visible 44px control without long-press', async ({ page }) => {
-      await openParts(page);
-
-      const cards = page.locator('li[data-table-row="true"]');
-      await expect(cards.first()).toBeVisible();
-      const control = cards.first().locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) });
-      const box = await control.boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-      await control.click();
-      const toolbar = page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label });
-      await expect(toolbar).toContainText(selectedCount(1));
-
-      const selectAll = toolbar.getByRole('button', { name: 'Alle geladenen auswählen (50)' });
-      expect((await selectAll.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect((await toolbar.getByRole('button', { name: DE_COMMON.dataTable.actionBar.clear }).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
-      await selectAll.click();
-      await expect(toolbar).toContainText(selectedCount(50));
-      expect(await pageOverflow(page)).toBe(0);
-    });
-
     test('guarded price at 375px: WHEN the viewport is 375px THEN the preview, the states and the "mark not applied" action are visible with >= 44 px targets', async ({
       page,
     }) => {
@@ -637,47 +615,71 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
 
       await openParts(page);
 
-      const showDetails = page.getByRole('button', { name: bulk.discovery.showDetails });
-      if (await showDetails.isVisible()) await showDetails.click();
+      await test.step('phone rows are selectable through a visible 44px control without long-press', async () => {
+        const cards = page.locator('li[data-table-row="true"]');
+        await expect(cards.first()).toBeVisible();
+        const control = cards.first().locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) });
+        const box = await control.boundingBox();
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-      // 1. Discovery panel: Unresolved + "Als nicht angewendet markieren" >= 44px
-      const fenceButton = page.getByRole('button', { name: bulk.markNotApplied });
-      await expect(fenceButton).toBeVisible();
-      expect((await fenceButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await fenceButton.click();
-      await expect(page.getByText(bulk.states.notApplied)).toBeVisible();
-      expect(await pageOverflow(page)).toBe(0);
+        await control.click();
+        const toolbar = page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label });
+        await expect(toolbar).toContainText(selectedCount(1));
 
-      // 2. Select two items and open guarded bulk price dialog
-      const cards = page.locator('li[data-table-row="true"]');
-      await cards.nth(0).locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) }).click();
-      await cards.nth(1).locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) }).click();
-      const toolbar = page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label });
-      const actionBtn = toolbar.getByRole('button', { name: bulk.action });
-      expect((await actionBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await actionBtn.click();
+        const selectAll = toolbar.getByRole('button', { name: 'Alle geladenen auswählen (50)' });
+        expect((await selectAll.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect((await toolbar.getByRole('button', { name: DE_COMMON.dataTable.actionBar.clear }).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+        await selectAll.click();
+        await expect(toolbar).toContainText(selectedCount(50));
+        expect(await pageOverflow(page)).toBe(0);
+        await toolbar.getByRole('button', { name: DE_COMMON.dataTable.actionBar.clear }).click();
+        await expect(toolbar).toHaveCount(0);
+      });
 
-      const dialog = page.getByRole('dialog');
-      const percentInput = dialog.getByLabel(bulk.percentLabel);
-      expect((await percentInput.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await percentInput.fill('10');
-      const previewBtn = dialog.getByRole('button', { name: bulk.preview });
-      expect((await previewBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await previewBtn.click();
+      await test.step('guarded price: preview, states and "mark not applied" with >= 44 px targets', async () => {
+        const showDetails = page.getByRole('button', { name: bulk.discovery.showDetails });
+        if (await showDetails.isVisible()) await showDetails.click();
 
-      // 3. Preview step
-      await expect(dialog.getByText(bulk.previewHeading)).toBeVisible();
-      const confirmBtn = dialog.getByRole('button', { name: bulk.confirm });
-      expect((await confirmBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(await pageOverflow(page)).toBe(0);
-      await confirmBtn.click();
+        // 1. Discovery panel: Unresolved + "Als nicht angewendet markieren" >= 44px
+        const fenceButton = page.getByRole('button', { name: bulk.markNotApplied });
+        await expect(fenceButton).toBeVisible();
+        expect((await fenceButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await fenceButton.click();
+        await expect(page.getByText(bulk.states.notApplied)).toBeVisible();
+        expect(await pageOverflow(page)).toBe(0);
 
-      // 4. Result states: Conflict + Outcome unavailable
-      await expect(dialog.getByText(bulk.states.conflict)).toBeVisible();
-      await expect(dialog.getByText(bulk.states.outcomeUnavailable)).toBeVisible();
-      const newPreviewBtn = dialog.getByRole('button', { name: bulk.newPreview });
-      expect((await newPreviewBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(await pageOverflow(page)).toBe(0);
+        // 2. Select two items and open guarded bulk price dialog
+        const cards = page.locator('li[data-table-row="true"]');
+        await cards.nth(0).locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) }).click();
+        await cards.nth(1).locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) }).click();
+        const toolbar = page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label });
+        const actionBtn = toolbar.getByRole('button', { name: bulk.action });
+        expect((await actionBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await actionBtn.click();
+
+        const dialog = page.getByRole('dialog');
+        const percentInput = dialog.getByLabel(bulk.percentLabel);
+        expect((await percentInput.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await percentInput.fill('10');
+        const previewBtn = dialog.getByRole('button', { name: bulk.preview });
+        expect((await previewBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await previewBtn.click();
+
+        // 3. Preview step
+        await expect(dialog.getByText(bulk.previewHeading)).toBeVisible();
+        const confirmBtn = dialog.getByRole('button', { name: bulk.confirm });
+        expect((await confirmBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(await pageOverflow(page)).toBe(0);
+        await confirmBtn.click();
+
+        // 4. Result states: Conflict + Outcome unavailable
+        await expect(dialog.getByText(bulk.states.conflict)).toBeVisible();
+        await expect(dialog.getByText(bulk.states.outcomeUnavailable)).toBeVisible();
+        const newPreviewBtn = dialog.getByRole('button', { name: bulk.newPreview });
+        expect((await newPreviewBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(await pageOverflow(page)).toBe(0);
+      });
     });
 
     test('AUT-1030: WHEN a single guarded price change is applied at 375px THEN the updated price is visible and readable without Liste aktualisieren', async ({
@@ -990,40 +992,95 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
 
   test('AUT-966: WHEN an admin opens a bare item URL THEN its ledger is usable on desktop and phones', async ({ page }, testInfo) => {
     await mockLedger(page);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}`);
+    await test.step('AUT-966: bare item URL opens the ledger on desktop and phones', async () => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}`);
 
-    await expect(page).toHaveURL(`/inventory/${ledgerItem.id}/ledger`);
-    await expect(page.getByText(ledgerItem.name, { exact: true })).toBeVisible();
-    await expect(page.getByTestId('inventory-ledger-table').getByText('PO-2026-0042')).toBeVisible();
-    await expect(page.getByText(DE_COMMON.notFound.title, { exact: true })).toHaveCount(0);
-    await testInfo.attach('aut-966-ledger-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    for (const width of [375, 390]) {
-      await page.setViewportSize({ width, height: 812 });
-      await expect(page.getByTestId('inventory-ledger-mobile-list').getByText('PO-2026-0042')).toBeVisible();
-      for (const name of [DE_INVENTORY.actions.receive, DE_INVENTORY.actions.adjust, DE_INVENTORY.actions.edit]) {
-        const button = page.getByRole('button', { name, exact: true });
-        await expect(button).toBeEnabled();
-        const box = (await button.boundingBox())!;
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x + box.width).toBeLessThanOrEqual(width);
-      }
-      await expectNoPageScroll(page);
-      await testInfo.attach(`aut-966-ledger-${width}`, {
+      await expect(page).toHaveURL(`/inventory/${ledgerItem.id}/ledger`);
+      await expect(page.getByText(ledgerItem.name, { exact: true })).toBeVisible();
+      await expect(page.getByTestId('inventory-ledger-table').getByText('PO-2026-0042')).toBeVisible();
+      await expect(page.getByText(DE_COMMON.notFound.title, { exact: true })).toHaveCount(0);
+      await testInfo.attach('aut-966-ledger-desktop', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-    }
 
-    const back = page.getByRole('link', { name: DE_INVENTORY.ledger.backToInventory });
-    await back.focus();
-    await expect(back).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL('/inventory');
+      for (const width of [375, 390]) {
+        await page.setViewportSize({ width, height: 812 });
+        await expect(page.getByTestId('inventory-ledger-mobile-list').getByText('PO-2026-0042')).toBeVisible();
+        for (const name of [DE_INVENTORY.actions.receive, DE_INVENTORY.actions.adjust, DE_INVENTORY.actions.edit]) {
+          const button = page.getByRole('button', { name, exact: true });
+          await expect(button).toBeEnabled();
+          const box = (await button.boundingBox())!;
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x + box.width).toBeLessThanOrEqual(width);
+        }
+        await expectNoPageScroll(page);
+        await testInfo.attach(`aut-966-ledger-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
+    });
+
+    await test.step('Scenario 3: header actions sit on one row and are >=44px at 375px', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const actionButtons = [
+        page.getByRole('button', { name: DE_INVENTORY.actions.receive }),
+        page.getByRole('button', { name: DE_INVENTORY.actions.adjust }),
+        page.getByRole('button', { name: DE_INVENTORY.actions.edit }),
+      ];
+      const boxes = [];
+      for (const button of actionButtons) {
+        await expect(button).toBeVisible();
+        const box = (await button.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width).toBeLessThanOrEqual(375);
+        boxes.push(box);
+      }
+      const rowTops = new Set(boxes.map((box) => Math.round(box.y)));
+      expect(rowTops.size, 'all three actions sit on one row').toBe(1);
+      await expectNoPageScroll(page);
+    });
+
+    await test.step('Scenario 4: Auf Lager (11 Stk.) stays on one line at 375px', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const units = page.getByText('(11 Stk.)');
+      await expect(units).toBeVisible();
+      const unitsBox = (await units.boundingBox())!;
+      const badge = units.locator('..').getByText('Auf Lager');
+      await expect(badge).toBeVisible();
+      const badgeBox = (await badge.boundingBox())!;
+      const unitsCenterY = unitsBox.y + unitsBox.height / 2;
+      const badgeCenterY = badgeBox.y + badgeBox.height / 2;
+      expect(Math.abs(badgeCenterY - unitsCenterY), 'badge and unit count share one line').toBeLessThanOrEqual(4);
+      expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(unitsBox.x);
+      expect(unitsBox.height, 'unit count does not wrap onto two lines').toBeLessThanOrEqual(28);
+      expect(unitsBox.x + unitsBox.width).toBeLessThanOrEqual(375);
+      await expectNoPageScroll(page);
+    });
+
+    await test.step('Scenario 5: Bestandsbuch shows Referenz without clipped inner horizontal scroll at 375 and 390px', async () => {
+      for (const width of [375, 390]) {
+        await page.setViewportSize({ width, height: 812 });
+        const mobileList = page.getByTestId('inventory-ledger-mobile-list');
+        await expect(mobileList).toBeVisible();
+        const refValue = mobileList.getByText('PO-2026-0042');
+        await expect(refValue).toBeVisible();
+        const refBox = (await refValue.boundingBox())!;
+        expect(refBox.x).toBeGreaterThanOrEqual(0);
+        expect(refBox.x + refBox.width).toBeLessThanOrEqual(width);
+        await expectNoPageScroll(page);
+      }
+    });
+
+    await test.step('AUT-966: Zurück zum Lager by keyboard returns to /inventory', async () => {
+      const back = page.getByRole('link', { name: DE_INVENTORY.ledger.backToInventory });
+      await back.focus();
+      await expect(back).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/inventory');
+    });
   });
 
   test('AUT-1455: WHEN a correction with note is booked THEN the ledger shows author, note and balance after', async ({ page }, testInfo) => {
@@ -1203,66 +1260,6 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       contentType: 'image/png',
     });
   });
-
-  test('Scenario 3: header actions sit on one row and are >=44px at 375px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await mockLedger(page);
-    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
-
-    const actionButtons = [
-      page.getByRole('button', { name: DE_INVENTORY.actions.receive }),
-      page.getByRole('button', { name: DE_INVENTORY.actions.adjust }),
-      page.getByRole('button', { name: DE_INVENTORY.actions.edit }),
-    ];
-    const boxes = [];
-    for (const button of actionButtons) {
-      await expect(button).toBeVisible();
-      const box = (await button.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.x + box.width).toBeLessThanOrEqual(375);
-      boxes.push(box);
-    }
-    const rowTops = new Set(boxes.map((box) => Math.round(box.y)));
-    expect(rowTops.size, 'all three actions sit on one row').toBe(1);
-    await expectNoPageScroll(page);
-  });
-
-  test('Scenario 4: Auf Lager (11 Stk.) stays on one line at 375px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await mockLedger(page);
-    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
-
-    const units = page.getByText('(11 Stk.)');
-    await expect(units).toBeVisible();
-    const unitsBox = (await units.boundingBox())!;
-    const badge = units.locator('..').getByText('Auf Lager');
-    await expect(badge).toBeVisible();
-    const badgeBox = (await badge.boundingBox())!;
-    const unitsCenterY = unitsBox.y + unitsBox.height / 2;
-    const badgeCenterY = badgeBox.y + badgeBox.height / 2;
-    expect(Math.abs(badgeCenterY - unitsCenterY), 'badge and unit count share one line').toBeLessThanOrEqual(4);
-    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(unitsBox.x);
-    expect(unitsBox.height, 'unit count does not wrap onto two lines').toBeLessThanOrEqual(28);
-    expect(unitsBox.x + unitsBox.width).toBeLessThanOrEqual(375);
-    await expectNoPageScroll(page);
-  });
-
-  for (const width of [375, 390]) {
-    test(`Scenario 5: Bestandsbuch shows Referenz without clipped inner horizontal scroll at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 812 });
-      await mockLedger(page);
-      await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
-
-      const mobileList = page.getByTestId('inventory-ledger-mobile-list');
-      await expect(mobileList).toBeVisible();
-      const refValue = mobileList.getByText('PO-2026-0042');
-      await expect(refValue).toBeVisible();
-      const refBox = (await refValue.boundingBox())!;
-      expect(refBox.x).toBeGreaterThanOrEqual(0);
-      expect(refBox.x + refBox.width).toBeLessThanOrEqual(width);
-      await expectNoPageScroll(page);
-    });
-  }
 
   test('Scenario 6: EN copy fits at 375px and desktop renders the full ledger table', async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
