@@ -2135,6 +2135,10 @@
     "abort": "Abbrechen",
     "delete": "Löschen"
   },
+  "orderMeasurements": {
+    "title": "Messungen",
+    "emptyHint": "Reifen erfassen · Bremsen importieren"
+  },
   "measurementsSection": {
     "title": "Geräteergebnis Bremsen",
     "description": "Externe Bremsmessung prüfen und als Nachweis übernehmen.",
