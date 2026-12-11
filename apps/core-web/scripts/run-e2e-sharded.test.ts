@@ -34,12 +34,10 @@ describe('run-e2e-sharded', () => {
     const weights = loadShardWeights()
     const shards = assignBalancedShards(allSpecs, 4, weights)
 
-    const heaviest = [
-      'e2e/operational-compact-texts-phone.spec.ts',
-      'e2e/tyre-storage.spec.ts',
-      'e2e/settings.spec.ts',
-      'e2e/a11y-smoke.spec.ts',
-    ]
+    const heaviest = Object.entries(weights)
+      .sort(([fileA, a], [fileB, b]) => b - a || fileA.localeCompare(fileB))
+      .slice(0, 4)
+      .map(([file]) => file)
 
     const assignedBins = heaviest.map((spec) => shards.findIndex((shard) => shard.includes(spec)))
     expect(new Set(assignedBins).size).toBe(4)

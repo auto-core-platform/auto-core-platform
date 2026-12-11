@@ -3,6 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 const isCI = !!process.env.CI
 /* Optional local override for agent VMs whose preinstalled Chromium differs from @playwright/test. Unset in CI. */
 const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+const blobFileName = process.env.PLAYWRIGHT_BLOB_FILE || 'attempt-1.zip'
+/* Set by the full E2E run: per-attempt JSON timings that scripts/update-e2e-shard-weights.mjs turns into shard weights. */
+const timingsDir = process.env.PLAYWRIGHT_TIMINGS_DIR
 
 /* Project routing. Each spec runs in exactly one project; chromium excludes the files the other projects own. */
 /** login.spec.ts and friends rewrite dev-server modules (or need the real login form), so they run on the dev server. */
@@ -30,7 +33,10 @@ export default defineConfig({
     ? [
         ['list'],
         ['html', { open: 'never' }],
-        ['blob', { outputDir: 'blob-report', fileName: process.env.PLAYWRIGHT_BLOB_FILE || 'attempt-1.zip' }],
+        ['blob', { outputDir: 'blob-report', fileName: blobFileName }],
+        ...(timingsDir
+          ? [['json', { outputFile: `${timingsDir}/${blobFileName.replace(/\.zip$/, '')}.json` }] as const]
+          : []),
       ]
     : 'html',
   /* Only the visual project calls toHaveScreenshot. 1% pixel tolerance absorbs anti-aliasing noise, not layout changes. */
