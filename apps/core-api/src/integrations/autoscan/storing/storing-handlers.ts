@@ -15,6 +15,7 @@ import type { ScannerStoringReadService } from './storing-read.service.js';
 import {
   serializeStoringContainer,
   serializeStoringLine,
+  serializeStoringSummary,
   type StoringTexts,
 } from './storing-serializer.js';
 import type { ScannerStoringWriteService } from './storing-write.service.js';
@@ -69,6 +70,16 @@ export function createStoringHandlers(
             ),
           ];
         }),
+    },
+    {
+      operation: 'GetArticleStoringContainerSummaries',
+      handle: (call) =>
+        inSite(call, async (target) => [
+          serializeGroup(
+            'ArticleStoringContainerSummaries',
+            (await reader.summaries(target)).map(serializeStoringSummary),
+          ),
+        ]),
     },
     {
       operation: 'PutArticleIntoStorageForLineItem',

@@ -352,6 +352,19 @@
       "ITEM_LIST": "Artikelliste"
     },
     "progress": "{{counted}} von {{total}} gezählt",
+    "addLine": {
+      "title": "Position hinzufügen",
+      "item": "Artikel",
+      "itemSearchPlaceholder": "Artikel suchen oder scannen…",
+      "bin": "Lagerplatz",
+      "pickBin": "Lagerplatz wählen",
+      "quantity": "Gezählte Menge",
+      "submit": "Hinzufügen und erfassen",
+      "pickItem": "Artikel wählen.",
+      "pickBinFirst": "Lagerplatz wählen.",
+      "invalidQuantity": "Menge als Zahl ab 0 eingeben.",
+      "changeItem": "Artikel ändern"
+    },
     "create": {
       "title": "Inventur anlegen",
       "scope": "Umfang",
@@ -369,6 +382,7 @@
       "pickWarehouse": "Lager wählen"
     },
     "actions": {
+      "addLine": "Position hinzufügen",
       "open": "Öffnen",
       "complete": "Abschließen",
       "post": "Buchen",
@@ -391,6 +405,13 @@
       "linesHint": "Eine Neuzählung ergänzt einen Eintrag; frühere Einträge bleiben erhalten.",
       "emptyDraft": "Nach dem Öffnen erscheinen die Positionen.",
       "emptyLines": "Keine Positionen.",
+      "emptyOpen": "Kein Fachbestand in dieser Auswahl. Gefundene Ware hier nachtragen.",
+      "addedWeb": "Nachgetragen (Web)",
+      "addedScanner": "Nachgetragen (Scanner)",
+      "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
+      "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
+      "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
+      "itemsWithoutStock_other": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",
       "movedSinceOpen": "{{delta}} seit Öffnen",
@@ -433,7 +454,18 @@
         "AVG": "Ø-EK",
         "LAST_EK": "Letzter EK",
         "MANUAL": "Manuell"
-      }
+      },
+      "history": {
+        "title": "Verlauf",
+        "created": "Angelegt",
+        "opened": "Geöffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "cancelled": "Storniert",
+        "by": "von {{name}}",
+        "at": "am {{date}}"
+      },
+      "cancelReason": "Grund der Stornierung"
     },
     "post": {
       "title": "Differenzen buchen",
@@ -459,9 +491,13 @@
     "print": {
       "title": "Zählliste {{number}}",
       "location": "Lagerplatz",
-      "item": "Artikel"
+      "item": "Artikel",
+      "page": "Seite",
+      "counter": "Zähler",
+      "signature": "Unterschrift"
     },
     "errors": {
+      "addLineFailed": "Position konnte nicht hinzugefügt werden.",
       "listLoadFailed": "Inventuren konnten nicht geladen werden.",
       "detailLoadFailed": "Inventur konnte nicht geladen werden.",
       "createFailed": "Inventur konnte nicht angelegt werden.",
@@ -475,8 +511,12 @@
     },
     "cancelConfirm": {
       "title": "Inventur abbrechen?",
-      "description": "Nicht gebuchte Zählungen entfallen.",
-      "confirm": "Inventur abbrechen"
+      "discardInfo": "Nicht gebuchte Zählungen entfallen.",
+      "confirm": "Inventur abbrechen",
+      "reasonLabel": "Grund",
+      "reasonRequired": "Bitte einen Grund angeben.",
+      "back": "Zurück",
+      "hintLabel": "Hinweis zum Abbrechen"
     }
   },
   "stockTransfers": {
@@ -671,7 +711,7 @@
   "tyreStorage": {
     "list": {
       "title": "Reifenlager",
-      "description": "Kundenreifensätze, Lagerorte und saisonale Wechselplanung (nur manuelle Kontaktaufnahme).",
+      "description": "Kundenreifensätze, Lagerorte und saisonale Wechselplanung.",
       "filters": {
         "plateVin": "Suche",
         "searchPlateVin": "Kennz., Kunde, Fach …",
@@ -719,7 +759,38 @@
         },
         "appointment": "Termin {{date}}",
         "swapOn": "Wechsel {{date}}",
-        "empty": "Nichts fällig."
+        "empty": "Nichts fällig.",
+        "reminder": {
+          "selectAll": "Alle auswählen",
+          "selectRow": "{{label}} auswählen",
+          "selected_one": "{{count}} ausgewählt",
+          "selected_other": "{{count}} ausgewählt",
+          "send": "Erinnerung senden",
+          "tooMany": "Max. {{max}} pro Versand",
+          "remindedAt": "Erinnert am {{date}}",
+          "dialogTitle": "Erinnerung senden",
+          "hintLabel": "Hinweis zum Versand",
+          "consentNote": "Nur Kunden mit Einwilligung erhalten die Mail.",
+          "loading": "Vorschau wird erstellt…",
+          "previewError": "Vorschau nicht möglich.",
+          "summary_one": "{{count}} Kunde wird benachrichtigt.",
+          "summary_other": "{{count}} Kunden werden benachrichtigt.",
+          "skippedTitle": "Übersprungen ({{count}})",
+          "reasons": {
+            "NO_EMAIL": "Keine E-Mail-Adresse",
+            "NO_CONSENT": "Keine Einwilligung",
+            "NOT_AVAILABLE": "Nicht mehr eingelagert",
+            "SELLER_INCOMPLETE": "Betriebsdaten fehlen"
+          },
+          "sampleTitle": "Beispielnachricht",
+          "confirm": "Senden ({{count}})",
+          "sending": "Wird gesendet…",
+          "sendError": "Versand fehlgeschlagen.",
+          "done_one": "{{count}} Erinnerung versendet.",
+          "done_other": "{{count}} Erinnerungen versendet.",
+          "close": "Fertig",
+          "cancel": "Abbrechen"
+        }
       }
     },
     "detail": {
@@ -788,6 +859,7 @@
       "dispose": "Entsorgen",
       "location": "Lagerort",
       "selectRack": "Regal wählen",
+      "bin": "Fach",
       "noRack": "Noch kein Reifenregal angelegt.",
       "noRackLink": "Lagerort anlegen",
       "noOtherRack": "Kein anderes Reifenregal vorhanden.",
@@ -932,6 +1004,12 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    },
+    "binOccupancy": {
+      "occupied": "Belegt durch {{occupants}}",
+      "confirm": "Trotzdem belegen",
+      "suggest": "Nächstes freies Fach: {{bin}}",
+      "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
     "swap": {
       "title": "Räderwechsel",

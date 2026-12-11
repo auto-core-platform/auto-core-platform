@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
@@ -143,6 +144,11 @@ function slotDroppableId(bayId: string, startIso: string) {
   return `planner-slot-${bayId}__${startIso}`
 }
 
+function slotAriaLabel(t: TFunction<'workshop'>, slot: PlannerSlot, isPast: boolean): string {
+  if (slot.isBreak) return t('planner.grid.breakSlot', { label: slot.label })
+  return isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })
+}
+
 function DroppableSlot({
   bayId,
   slot,
@@ -160,7 +166,8 @@ function DroppableSlot({
   const { t } = useTranslation('workshop')
   const startIso = slot.start.toISOString()
   const droppableId = slotDroppableId(bayId, startIso)
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast || isInactiveBay })
+  const isBlocked = isPast || isInactiveBay || slot.isBreak
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isBlocked })
 
   return (
     <button
@@ -168,12 +175,13 @@ function DroppableSlot({
       ref={setNodeRef}
       data-testid={droppableId}
       data-past={isPast ? 'true' : undefined}
-      disabled={isPast || isInactiveBay}
+      data-break={slot.isBreak ? 'true' : undefined}
+      disabled={isBlocked}
       className={`h-full border-r border-border transition-colors disabled:cursor-not-allowed ${
-        isPast || isInactiveBay ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
+        isBlocked ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
       }`}
       onClick={() => onSlotClick(bayId, startIso)}
-      aria-label={isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })}
+      aria-label={slotAriaLabel(t, slot, isPast)}
     />
   )
 }

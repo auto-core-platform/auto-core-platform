@@ -1,11 +1,18 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BrandTable } from './BrandTable'
 import type { Brand } from '@/api/types'
 import deSettings from '../../../../locales/de/settings.json'
 
+const deleteBrand = vi.hoisted(() => vi.fn())
+const access = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(access.role as never) }
+})
+
 vi.mock('@/api/brands', () => ({
-  useDeleteBrand: () => ({ mutateAsync: vi.fn() }),
+  useDeleteBrand: () => ({ mutateAsync: deleteBrand, isPending: false }),
 }))
 
 const brand = (overrides: Partial<Brand>): Brand => ({
@@ -24,6 +31,16 @@ const deleteLabel = (name: string) => deSettings.brands.table.deleteAria.replace
 describe('BrandTable row actions', () => {
   afterEach(() => {
     cleanup()
+    access.role = 'ADMIN'
+  })
+
+  it('WHEN the member holds no brand write permission THEN no edit or delete button is rendered', () => {
+    access.role = 'ACCOUNTING'
+    render(<BrandTable brands={[brand({ name: 'Acme' })]} onEdit={vi.fn()} />)
+
+    expect(screen.getByText('Acme')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: editLabel('Acme') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deleteLabel('Acme') })).not.toBeInTheDocument()
   })
 
   it('names the edit and delete icon buttons after the brand they act on', () => {
@@ -56,5 +73,38 @@ describe('BrandTable row actions', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(editLabel('Acme')) }))
 
     expect(onEdit).toHaveBeenCalledWith(acme)
+  })
+})
+
+describe('BrandTable delete dialog (AUT-2149)', () => {
+  afterEach(() => {
+    cleanup()
+    deleteBrand.mockReset()
+  })
+
+  it('asks in an app dialog, not window.confirm, and deletes after confirming', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm')
+    deleteBrand.mockResolvedValue({})
+    render(<BrandTable brands={[brand({ name: 'Acme' })]} onEdit={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: deleteLabel('Acme') }))
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+    expect(deleteBrand).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.brands.table.deleteAction }))
+
+    await waitFor(() => expect(deleteBrand).toHaveBeenCalledWith(1))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(confirmSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not delete when the dialog is cancelled', async () => {
+    render(<BrandTable brands={[brand({ name: 'Acme' })]} onEdit={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: deleteLabel('Acme') }))
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.brands.table.deleteCancel }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(deleteBrand).not.toHaveBeenCalled()
   })
 })

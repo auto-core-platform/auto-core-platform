@@ -27,6 +27,11 @@ type CountBody = {
   status: string;
   blindCount: boolean;
   finishedCounterIds: string[];
+  createdByName: string | null;
+  openedByName: string | null;
+  completedByName: string | null;
+  postedByName: string | null;
+  cancelledByName: string | null;
   lines: {
     id: string;
     sku: string;
@@ -37,6 +42,7 @@ type CountBody = {
     bookingDifference: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
+    addedOnWeb: boolean;
     recountRequested: boolean;
     entries: { quantity: string }[];
   }[];
@@ -83,6 +89,7 @@ describe('Inventory count (e2e)', () => {
     const res = await http()
       .post(`/api/inventory-counts/${id}/${action}`)
       .set('Authorization', authorization)
+      .send(action === 'cancel' ? { reason: 'Test cancel' } : undefined)
       .expect(expected);
     return res.body as CountBody;
   }
@@ -468,6 +475,165 @@ describe('Inventory count (e2e)', () => {
     expect((detail.body as CountBody).status).toBe('COMPLETED');
   });
 
+  async function setFourEyes(enabled: boolean): Promise<void> {
+    await runWithTenantContext(tenantId, async () => {
+      await prisma.financeSettings.upsert({
+        where: { tenant_id: tenantId },
+        update: { inventory_count_four_eyes: enabled },
+        create: {
+          tenant_id: tenantId,
+          workshop_order_prefix: 'WO-2026-',
+          inventory_count_four_eyes: enabled,
+        },
+      });
+    });
+  }
+
+  it('AUT-2122: the detail names who created, opened, completed and posted the count', async () => {
+    const completed = await countedAndCompleted(8);
+    const posted = await act(completed.id, 'post', 200);
+
+    expect(posted.createdByName).toEqual(expect.any(String));
+    expect(posted.openedByName).toBe(posted.createdByName);
+    expect(posted.completedByName).toBe(posted.createdByName);
+    expect(posted.postedByName).toBe(posted.createdByName);
+    expect(posted.cancelledByName).toBeNull();
+  });
+
+  it('AUT-2122: the detail names who cancelled the count', async () => {
+    const created = await createCount();
+
+    const cancelled = await act(created.id, 'cancel', 200);
+
+    expect(cancelled.cancelledByName).toBe(cancelled.createdByName);
+    expect(cancelled.postedByName).toBeNull();
+  });
+
+  it('AUT-2122: four-eyes on refuses the completer with INVENTORY_COUNT_FOUR_EYES_REQUIRED, a second person posts', async () => {
+    await setFourEyes(true);
+    const completed = await countedAndCompleted(8);
+
+    const refused = await http()
+      .post(`/api/inventory-counts/${completed.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+    expect(refused.body).toMatchObject({
+      code: 'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
+    });
+    expect(await countAdjustments()).toHaveLength(0);
+
+    const owner = await memberBearer(TenantMemberRole.OWNER);
+    const posted = await act(completed.id, 'post', 200, owner);
+    expect(posted.status).toBe('POSTED');
+    expect(posted.postedByName).not.toBe(posted.completedByName);
+  });
+
+  it('AUT-2122: four-eyes off lets the completer post', async () => {
+    await setFourEyes(false);
+    const completed = await countedAndCompleted(8);
+
+    const posted = await act(completed.id, 'post', 200);
+
+    expect(posted.status).toBe('POSTED');
+  });
+
+  it('AUT-2121: SALES cannot cancel a COMPLETED count, can cancel before review; stock.adjust can cancel it', async () => {
+    const completed = await countedAndCompleted(8);
+    const sales = await memberBearer(TenantMemberRole.SALES);
+    const refused = await http()
+      .post(`/api/inventory-counts/${completed.id}/cancel`)
+      .set('Authorization', sales)
+      .send({ reason: 'Zählung verworfen' })
+      .expect(403);
+    expect((refused.body as { message: string }).message).toBe(
+      'Only users who may post stock adjustments can cancel a completed stocktake.',
+    );
+    const stillCompleted = await http()
+      .get(`/api/inventory-counts/${completed.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((stillCompleted.body as CountBody).status).toBe('COMPLETED');
+    const cancelled = await http()
+      .post(`/api/inventory-counts/${completed.id}/cancel`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: '  Falscher Standort gezählt  ' })
+      .expect(200);
+    const cancelledBody = cancelled.body as CountBody & {
+      cancelReason: string | null;
+    };
+    expect(cancelledBody.status).toBe('CANCELLED');
+    expect(cancelledBody.cancelReason).toBe('Falscher Standort gezählt');
+    const audit = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).auditLog.findFirst({
+      where: {
+        entity_type: 'INVENTORY_COUNT',
+        entity_id: completed.id,
+        source: 'inventory_count.cancel',
+      },
+    });
+    expect(audit?.after).toMatchObject({ reason: 'Falscher Standort gezählt' });
+
+    const draft = await createCount({}, sales);
+    expect((await act(draft.id, 'cancel', 200, sales)).status).toBe(
+      'CANCELLED',
+    );
+  });
+
+  it('AUT-2121: cancel needs a non-blank reason and changes nothing without it', async () => {
+    const created = await createCount();
+    for (const body of [{}, { reason: '   ' }, { reason: 'x'.repeat(501) }]) {
+      await http()
+        .post(`/api/inventory-counts/${created.id}/cancel`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body)
+        .expect(400);
+    }
+    const detail = await http()
+      .get(`/api/inventory-counts/${created.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((detail.body as CountBody).status).toBe('DRAFT');
+  });
+
+  it('AUT-2121: a stock.adjust user cannot cancel a COMPLETED count of another site', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const mainSite = await tenantPrisma.site.findFirstOrThrow({
+      where: { id: siteId },
+    });
+    const otherSite = await tenantPrisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'OTHER-2121',
+        name: 'Other site',
+        timezone: mainSite.timezone,
+        holiday_country_iso: mainSite.holiday_country_iso,
+        is_active: true,
+      },
+    });
+    const foreign = await tenantPrisma.inventoryCount.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: otherSite.id,
+        count_number: 'IV-OTHER-2121',
+        scope: 'SITE',
+        effective_date: new Date(isoDaysFromNow(0)),
+        status: 'COMPLETED',
+      },
+    });
+    await act(foreign.id, 'cancel', 404);
+    const after = await tenantPrisma.inventoryCount.findFirstOrThrow({
+      where: { id: foreign.id },
+    });
+    expect([after.status, after.version, after.cancel_reason]).toEqual([
+      'COMPLETED',
+      1,
+      null,
+    ]);
+  });
+
   it('scenario 5: only stock.adjust roles complete and post; SALES counts, TECH cannot', async () => {
     const completed = await countedAndCompleted(8);
     const sales = await memberBearer(TenantMemberRole.SALES);
@@ -823,6 +989,87 @@ describe('Inventory count (e2e)', () => {
     const rows = await countAdjustments();
     expect(rows[0].quantity.toString()).toBe('4');
     expect((await stockRow()).quantity_on_hand.toString()).toBe('4');
+  });
+
+  it('AUT-2119: a web addition is marked, counted and refused for roles without stock.count', async () => {
+    const created = await createCount();
+    await act(created.id, 'open', 200);
+    const tech = await memberBearer(TenantMemberRole.TECH);
+    await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', tech)
+      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .expect(403);
+
+    const added = await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .expect(201);
+    const line = (added.body as CountBody).lines[0];
+    expect(line).toMatchObject({
+      addedOnWeb: true,
+      addedOnScanner: false,
+      expectedQtySnapshot: '0',
+    });
+    const counted = await enter(created.id, line.id, 2);
+    expect(counted.lines[0]).toMatchObject({ addedOnWeb: true, countedQty: '2' });
+  });
+
+  it('AUT-2118: lines come back in walking order (bin natural, then part number) on open and on every reload', async () => {
+    const tp = createTenantAwarePrisma(prisma, tenantId);
+    // Created in a non-walking order on purpose: GEN, A10, A2 (twice, SKU descending), A2.
+    const rows = [
+      { bin: 'W-GEN', sku: 'W-5' },
+      { bin: 'W-A10', sku: 'W-1' },
+      { bin: 'W-A2', sku: 'W-4' },
+      { bin: 'W-A2', sku: 'W-2' },
+    ];
+    const binIds = new Map<string, string>();
+    const itemIds: string[] = [];
+    for (const row of rows) {
+      if (!binIds.has(row.bin)) {
+        const bin = await tp.storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            code: row.bin,
+            name: row.bin,
+            type: LocationType.bin,
+            site_id: siteId,
+          },
+        });
+        binIds.set(row.bin, bin.id);
+      }
+      const item = await tp.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku: row.sku,
+          name: `Part ${row.sku}`,
+          cost_price: 5,
+          retail_price: 9,
+        },
+      });
+      itemIds.push(item.id);
+      await http()
+        .post(`/api/inventory/${item.id}/receive`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ locationId: binIds.get(row.bin), quantity: 3 })
+        .expect(204);
+    }
+    const created = await createCount({ scope: 'ITEM_LIST', itemIds });
+    const opened = await act(created.id, 'open', 200);
+    const expected = ['W-2', 'W-4', 'W-1', 'W-5']; // A2 (W-2, W-4), A10, GEN
+
+    expect(opened.lines.map((line) => line.sku)).toEqual(expected);
+    for (let reload = 0; reload < 2; reload += 1) {
+      const res = await http()
+        .get(`/api/inventory-counts/${created.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect((res.body as CountBody).lines.map((line) => line.sku)).toEqual(
+        expected,
+      );
+    }
   });
 
   it('scopes a count to a location subtree or an item list and rejects inconsistent input', async () => {

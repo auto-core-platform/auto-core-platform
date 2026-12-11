@@ -267,6 +267,10 @@ Then update status, or cancel the phase if the product dropped it.
 | Broader delete restoration | Entity-specific deletion/retention rules remain usable; no global soft-delete migration | An approved entity lifecycle change defines restore authorization, conflicts, retention and deletion-policy amendments |
 | Durable multi-step or cross-device Undo history | One in-memory eligible action plus ordinary inverse registry actions meets the initial scope | Observed workflows require retained history and a reviewed contract defines storage, expiry, privacy and concurrency |
 
+### autoscan task list follow-ons (ADR-0044)
+
+**Deferred on 2026-12-11.** Supplier-first receiving (`GetVendorSummaries`), generic parts picking lists and packing wait until a pilot needs one of those workflows and confirms its ACP source documents and permissions. The [autoscan task spec](../02-Feature-Specs/Inventory/scanner-task-lists.md) covers the existing warehouse modules and tyre hotel picking. Branch supply follows its [existing implementation issue](https://linear.app/auto-core-platform/issue/AUT-1207/as-6b-branch-supply-on-the-scanner-implementation-to-be-cut-after).
+
 ## Metrics
 
 Reset 2026-08-18. Counts below are **product deferrals only**. Twenty-two framework-meta items were archived that day and are not in these numbers.

@@ -145,6 +145,8 @@ function toOpeningDto(hour: WorkshopOpeningHour): WorkshopOpeningHourDto {
     isClosed: hour.is_closed,
     openTime: hour.open_time,
     closeTime: hour.close_time,
+    breakStart: hour.break_start,
+    breakEnd: hour.break_end,
   };
 }
 

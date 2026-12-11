@@ -41,6 +41,17 @@ describe('planner-hours', () => {
     expect(slots[1].label).toBe('11:00')
   })
 
+  it('marks the slots inside the break (AUT-2154)', () => {
+    const hours = getEffectiveHours(
+      '2026-08-21',
+      [{ ...weekdayOpenings[0], breakStart: '12:00', breakEnd: '12:30' }],
+      [],
+    )
+    const slots = buildSlots(hours, 30, 'Europe/Vienna', '2026-08-21')
+    expect(slots.filter((slot) => slot.isBreak).map((slot) => slot.label)).toEqual(['12:00'])
+    expect(slots.find((slot) => slot.label === '12:30')?.isBreak).toBe(false)
+  })
+
   it('has no closing time on a closed day, so "until closing" is not offered (AUT-2073)', () => {
     const sunday = getEffectiveHours('2026-12-06', weekdayOpenings, [])
     expect(sunday.isClosed).toBe(true)

@@ -76,6 +76,7 @@ export class VehicleIdentityService {
       },
       data: {
         ...VEHICLE_IDENTITY_RESET,
+        make_brand_id: null,
         identity_resolution_generation: resolutionToken,
         identity_resolution_token: resolutionToken,
       },

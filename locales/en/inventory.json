@@ -352,6 +352,19 @@
       "ITEM_LIST": "Item list"
     },
     "progress": "{{counted}} of {{total}} counted",
+    "addLine": {
+      "title": "Add line",
+      "item": "Item",
+      "itemSearchPlaceholder": "Search or scan item…",
+      "bin": "Bin",
+      "pickBin": "Pick a bin",
+      "quantity": "Counted quantity",
+      "submit": "Add and enter",
+      "pickItem": "Pick an item.",
+      "pickBinFirst": "Pick a bin.",
+      "invalidQuantity": "Enter a number from 0.",
+      "changeItem": "Change item"
+    },
     "create": {
       "title": "New stocktake",
       "scope": "Scope",
@@ -369,6 +382,7 @@
       "pickWarehouse": "Pick a warehouse"
     },
     "actions": {
+      "addLine": "Add line",
       "open": "Open",
       "complete": "Complete",
       "post": "Post",
@@ -391,6 +405,13 @@
       "linesHint": "A recount adds an entry; earlier entries stay.",
       "emptyDraft": "Lines appear once the stocktake is open.",
       "emptyLines": "No lines.",
+      "emptyOpen": "No bin stock in this selection. Add found goods here.",
+      "addedWeb": "Added (web)",
+      "addedScanner": "Added (scanner)",
+      "itemsWithoutStock_one": "{{count}} item without bin stock. Pick a bin.",
+      "itemsWithoutStockMore_one": "+{{count}} more item",
+      "itemsWithoutStockMore_other": "+{{count}} more items",
+      "itemsWithoutStock_other": "{{count}} items without bin stock. Pick a bin.",
       "expected": "Expected",
       "onHandAtCount": "On hand at count",
       "movedSinceOpen": "{{delta}} since opening",
@@ -433,7 +454,18 @@
         "AVG": "Avg cost",
         "LAST_EK": "Last cost",
         "MANUAL": "Manual"
-      }
+      },
+      "history": {
+        "title": "History",
+        "created": "Created",
+        "opened": "Opened",
+        "completed": "Completed",
+        "posted": "Posted",
+        "cancelled": "Cancelled",
+        "by": "by {{name}}",
+        "at": "on {{date}}"
+      },
+      "cancelReason": "Cancellation reason"
     },
     "post": {
       "title": "Post differences",
@@ -459,9 +491,13 @@
     "print": {
       "title": "Count sheet {{number}}",
       "location": "Location",
-      "item": "Item"
+      "item": "Item",
+      "page": "Page",
+      "counter": "Counter",
+      "signature": "Signature"
     },
     "errors": {
+      "addLineFailed": "Could not add the line.",
       "listLoadFailed": "Could not load stocktakes.",
       "detailLoadFailed": "Could not load the stocktake.",
       "createFailed": "Could not create the stocktake.",
@@ -475,8 +511,12 @@
     },
     "cancelConfirm": {
       "title": "Cancel stocktake?",
-      "description": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake"
+      "discardInfo": "Unposted counts are discarded.",
+      "confirm": "Cancel stocktake",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "back": "Back",
+      "hintLabel": "Cancel hint"
     }
   },
   "stockTransfers": {
@@ -671,7 +711,7 @@
   "tyreStorage": {
     "list": {
       "title": "Tyre storage",
-      "description": "Customer tyre sets, storage locations, and seasonal swap planning (manual outreach only).",
+      "description": "Customer tyre sets, storage locations, and seasonal swap planning.",
       "filters": {
         "plateVin": "Search",
         "searchPlateVin": "Plate, customer, bin …",
@@ -719,7 +759,38 @@
         },
         "appointment": "Appt. {{date}}",
         "swapOn": "Swap {{date}}",
-        "empty": "Nothing due."
+        "empty": "Nothing due.",
+        "reminder": {
+          "selectAll": "Select all",
+          "selectRow": "Select {{label}}",
+          "selected_one": "{{count}} selected",
+          "selected_other": "{{count}} selected",
+          "send": "Send reminder",
+          "tooMany": "Max. {{max}} per send",
+          "remindedAt": "Reminded {{date}}",
+          "dialogTitle": "Send reminder",
+          "hintLabel": "Note on sending",
+          "consentNote": "Only customers with consent get the email.",
+          "loading": "Preparing preview…",
+          "previewError": "Preview not possible.",
+          "summary_one": "{{count}} customer will be notified.",
+          "summary_other": "{{count}} customers will be notified.",
+          "skippedTitle": "Skipped ({{count}})",
+          "reasons": {
+            "NO_EMAIL": "No email address",
+            "NO_CONSENT": "No consent",
+            "NOT_AVAILABLE": "No longer in storage",
+            "SELLER_INCOMPLETE": "Company details missing"
+          },
+          "sampleTitle": "Sample message",
+          "confirm": "Send ({{count}})",
+          "sending": "Sending…",
+          "sendError": "Sending failed.",
+          "done_one": "{{count}} reminder sent.",
+          "done_other": "{{count}} reminders sent.",
+          "close": "Done",
+          "cancel": "Cancel"
+        }
       }
     },
     "detail": {
@@ -788,6 +859,7 @@
       "dispose": "Dispose",
       "location": "Location",
       "selectRack": "Select rack",
+      "bin": "Bin",
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
       "noOtherRack": "No other tyre rack available.",
@@ -932,6 +1004,12 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    },
+    "binOccupancy": {
+      "occupied": "Occupied by {{occupants}}",
+      "confirm": "Use anyway",
+      "suggest": "Next free bin: {{bin}}",
+      "loadFailed": "Could not load bin occupancy."
     },
     "swap": {
       "title": "Wheel swap",

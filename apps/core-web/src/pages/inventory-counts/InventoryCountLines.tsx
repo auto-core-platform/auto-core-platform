@@ -166,28 +166,23 @@ function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean
   return <Stat label={t('inventoryCounts.detail.value')} value={text} testId="inventory-count-value" />
 }
 
-const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
-const activeAttr = (active: boolean) => (active ? 'true' : undefined)
+/** Marks lines that were not in the snapshot: added in the web app or on the scanner. */
+function AddedMark({ line }: { line: Pick<InventoryCountLine, 'addedOnWeb' | 'addedOnScanner'> }) {
+  const { t } = useTranslation('inventory')
+  if (!line.addedOnWeb && !line.addedOnScanner) return null
+  return (
+    <p className="text-sm font-medium text-muted-foreground" data-testid="inventory-count-added">
+      {line.addedOnWeb ? t('inventoryCounts.detail.addedWeb') : t('inventoryCounts.detail.addedScanner')}
+    </p>
+  )
+}
 
-function LineCard({ line, actions, valued, active, onEntered }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void }) {
+function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
-  const moved = movedSinceOpen(line)
   return (
-    <li
-      className={lineCardClass(active)}
-      data-testid="inventory-count-line"
-      data-line-id={line.id}
-      aria-current={activeAttr(active)}
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="font-medium">
-          {line.sku} <span className="font-normal text-muted-foreground">{line.itemName}</span>
-        </p>
-        <p className="text-sm text-muted-foreground">{line.locationCode}</p>
-      </div>
-      <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
+    <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}
           value={line.expectedQtySnapshot == null ? t('inventoryCounts.detail.hidden') : formatNumber(line.expectedQtySnapshot)}
@@ -203,7 +198,48 @@ function LineCard({ line, actions, valued, active, onEntered }: { line: Inventor
           testId="inventory-count-difference"
         />
         <ValueStat line={line} valued={valued} />
-      </dl>
+    </dl>
+  )
+}
+
+function TrailToggle({ entries }: { entries: InventoryCountEntry[] }) {
+  const { t } = useTranslation('inventory')
+  if (entries.length === 0) return null
+  return (
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2">
+          {t('inventoryCounts.detail.showTrail', { count: entries.length })}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-2">
+        <EntryTrail entries={entries} />
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
+const activeAttr = (active: boolean) => (active ? 'true' : undefined)
+
+function LineCard({ line, actions, valued, active, onEntered }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void }) {
+  const { t } = useTranslation('inventory')
+  const moved = movedSinceOpen(line)
+  return (
+    <li
+      className={lineCardClass(active)}
+      data-testid="inventory-count-line"
+      data-line-id={line.id}
+      aria-current={activeAttr(active)}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <p className="font-medium">
+          {line.sku} <span className="font-normal text-muted-foreground">{line.itemName}</span>
+        </p>
+        <p className="text-sm text-muted-foreground">{line.locationCode}</p>
+      </div>
+      <AddedMark line={line} />
+      <LineStats line={line} valued={valued} />
       {moved == null ? null : (
         <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
           {t('inventoryCounts.detail.movedSinceOpen', { delta: formatNumber(moved, { signDisplay: 'exceptZero' }) })}
@@ -217,18 +253,7 @@ function LineCard({ line, actions, valued, active, onEntered }: { line: Inventor
       <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
       {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} onEntered={onEntered} /> : null}
-      {line.entries.length > 0 ? (
-        <Collapsible>
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2">
-              {t('inventoryCounts.detail.showTrail', { count: line.entries.length })}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-2">
-            <EntryTrail entries={line.entries} />
-          </CollapsibleContent>
-        </Collapsible>
-      ) : null}
+      <TrailToggle entries={line.entries} />
     </li>
   )
 }

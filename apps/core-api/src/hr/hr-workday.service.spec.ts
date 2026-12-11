@@ -33,6 +33,8 @@ function createOpeningHours(): WorkshopOpeningHour[] {
       is_closed: false,
       open_time: '08:00',
       close_time: '17:00',
+      break_start: null,
+      break_end: null,
     },
     {
       id: '2',
@@ -42,6 +44,8 @@ function createOpeningHours(): WorkshopOpeningHour[] {
       is_closed: false,
       open_time: '08:00',
       close_time: '17:00',
+      break_start: null,
+      break_end: null,
     },
     {
       id: '3',
@@ -51,6 +55,8 @@ function createOpeningHours(): WorkshopOpeningHour[] {
       is_closed: false,
       open_time: '08:00',
       close_time: '17:00',
+      break_start: null,
+      break_end: null,
     },
     {
       id: '4',
@@ -60,6 +66,8 @@ function createOpeningHours(): WorkshopOpeningHour[] {
       is_closed: false,
       open_time: '08:00',
       close_time: '17:00',
+      break_start: null,
+      break_end: null,
     },
     {
       id: '5',
@@ -69,6 +77,8 @@ function createOpeningHours(): WorkshopOpeningHour[] {
       is_closed: false,
       open_time: '08:00',
       close_time: '17:00',
+      break_start: null,
+      break_end: null,
     },
     {
       id: '6',
@@ -78,6 +88,8 @@ function createOpeningHours(): WorkshopOpeningHour[] {
       is_closed: true,
       open_time: '07:30',
       close_time: '17:00',
+      break_start: null,
+      break_end: null,
     },
     {
       id: '7',
@@ -87,6 +99,8 @@ function createOpeningHours(): WorkshopOpeningHour[] {
       is_closed: true,
       open_time: '07:30',
       close_time: '17:00',
+      break_start: null,
+      break_end: null,
     },
   ];
 }

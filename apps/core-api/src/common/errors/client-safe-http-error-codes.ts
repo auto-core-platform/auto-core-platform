@@ -145,6 +145,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).
   'VENDOR_FIELD_BLANK',
   'VENDOR_FIELD_TOO_LONG',
+  // AUT-2167: revenue group create (blank/too long field issues, duplicate name).
+  'REVENUE_GROUP_VALIDATION_FAILED',
+  'REVENUE_GROUP_FIELD_BLANK',
+  'REVENUE_GROUP_FIELD_TOO_LONG',
+  'REVENUE_GROUP_NAME_TAKEN',
   // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
   'WORKSHOP_REGISTER_VALIDATION_FAILED',
   'WORKSHOP_REGISTER_FIELD_BLANK',
@@ -326,6 +331,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SALES_PICK_INSUFFICIENT_AVAILABLE',
   'SALES_PICK_ORDER_CLOSED',
   'DEFAULT_LOCATION_HOLDS_STOCK',
+  // Storage-location rejections: the locations settings tab shows the reason and the way out.
+  'LOCATION_PARENT_TYPE_INVALID',
+  'LOCATION_HAS_STOCK',
+  'LOCATION_HAS_CHILDREN',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
@@ -443,6 +452,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_STATEMENT_ACCOUNT_MISSING',
   'BANK_STATEMENT_EMPTY',
   'BANK_STATEMENT_INVALID_ENTRY',
+  'LABOR_PACKAGE_OPERATION_NOT_FOUND',
+  'LABOR_PACKAGE_PART_NOT_FOUND',
   'BANK_STATEMENT_UNKNOWN_ACCOUNT',
   'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'FISCAL_PERIOD_LOCKED',
@@ -758,6 +769,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it.
+  'BRAND_NAME_EXISTS',
+  'BRAND_IN_USE_CATALOG_ITEMS',
+  'BRAND_IN_USE_VENDORS',
+  'BRAND_IN_USE_MARGIN_RULES',
+  'BRAND_IN_USE_LABOR_OPERATIONS',
+  'BRAND_IN_USE_VEHICLES',
+  'BRAND_IN_USE_MAKE_ALIASES',
+  'BRAND_IN_USE_OEM_CONCERNS',
+  'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',
   'PURCHASE_INVOICE_HAS_PAYMENTS',
@@ -782,6 +803,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
   // Completing a stocktake with lines nobody counted (AUT-2114).
   'INVENTORY_COUNT_UNCOUNTED_LINES',
+  // Four-eyes rule: the completer may not post a stocktake (AUT-2122).
+  'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -857,6 +880,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
+  REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
@@ -884,6 +908,16 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // Brand master data (AUT-2149).
+  BRAND_NAME_EXISTS: ['existingName'],
+  BRAND_IN_USE_CATALOG_ITEMS: ['brandName', 'count'],
+  BRAND_IN_USE_VENDORS: ['brandName', 'count'],
+  BRAND_IN_USE_MARGIN_RULES: ['brandName', 'count'],
+  BRAND_IN_USE_LABOR_OPERATIONS: ['brandName', 'count'],
+  BRAND_IN_USE_VEHICLES: ['brandName', 'count'],
+  BRAND_IN_USE_MAKE_ALIASES: ['brandName', 'count'],
+  BRAND_IN_USE_OEM_CONCERNS: ['brandName', 'count'],
+  BRAND_IN_USE_PARTS_REQUISITIONS: ['brandName', 'count'],
   // AUT-1895: names the online request that holds the bay, so the client can link it.
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
     'bookingRequestId',
@@ -992,8 +1026,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the number of stock lines so the copy can say what blocks the action.
+  LOCATION_HAS_STOCK: ['stockCount'],
   // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
   BANK_STATEMENT_INVALID_ENTRY: ['entry'],
+  // Names the 1-based package position and the code/SKU that matched nothing.
+  LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
+  LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.

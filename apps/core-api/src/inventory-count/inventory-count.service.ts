@@ -17,6 +17,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { STOCK_ENABLED_LOCATION_TYPES } from '../inventory/ledger.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import type {
@@ -43,6 +44,7 @@ import {
 } from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
 import {
+  INVENTORY_COUNT_ACTOR_INCLUDE,
   INVENTORY_COUNT_INCLUDE,
   lineCostKey,
   serializeInventoryCount,
@@ -90,6 +92,8 @@ export class InventoryCountService {
     private readonly posting: InventoryCountPostingService,
     @Inject(InventoryCountCostService)
     private readonly costs: InventoryCountCostService,
+    @Inject(PermissionResolver)
+    private readonly permissions: PermissionResolver,
   ) {}
 
   async list(): Promise<InventoryCountResponseDto[]> {
@@ -97,6 +101,7 @@ export class InventoryCountService {
     const counts = await this.prisma.inventoryCount.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: INVENTORY_COUNT_ACTOR_INCLUDE,
       take: 200,
     });
     const ids = counts.map((count) => count.id);
@@ -174,9 +179,11 @@ export class InventoryCountService {
 
   async open(id: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
+    const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       await transitionInventoryCount(tx, access, id, [DRAFT], OPEN, {
         opened_at: new Date(),
+        opened_by_user_id: userId,
       });
       const count = await tx.inventoryCount.findFirstOrThrow({
         where: { id, tenant_id: access.tenantId, site_id: access.siteId },
@@ -282,6 +289,7 @@ export class InventoryCountService {
             onHand.get(`${line.catalogItemId}|${line.locationId}`) ??
             new Decimal(0),
           added_on_scanner: line.addedOnScanner ?? false,
+          added_on_web: line.addedOnWeb ?? false,
         })),
       });
     });
@@ -341,7 +349,7 @@ export class InventoryCountService {
     dto: CompleteInventoryCountDto = {},
   ): Promise<InventoryCountResponseDto> {
     const access = await this.access();
-    const userId = dto.uncountedAsZero ? await this.resolveUserId() : null;
+    const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       await this.requireStatus(tx, access, id, [COUNTING]);
       const uncounted = await tx.inventoryCountLine.findMany({
@@ -363,10 +371,11 @@ export class InventoryCountService {
       }
       await recordZeroEntries(tx, access, {
         lineIds: uncounted.map((line) => line.id),
-        userId,
+        userId: dto.uncountedAsZero ? userId : null,
       });
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
         completed_at: new Date(),
+        completed_by_user_id: userId,
       });
       // Lines sent back but not recounted lose the mark, so the reviewer can ask for them again.
       await tx.inventoryCountLine.updateMany({
@@ -411,6 +420,7 @@ export class InventoryCountService {
       }
       await transitionInventoryCount(tx, access, id, [COMPLETED], COUNTING, {
         completed_at: null,
+        completed_by_user_id: null,
         finished_counter_ids: [],
       });
       await tx.inventoryCountLine.updateMany({
@@ -435,20 +445,45 @@ export class InventoryCountService {
     return this.load(this.prisma, access, id);
   }
 
-  async cancel(id: string): Promise<InventoryCountResponseDto> {
+  async cancel(id: string, reason: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
+    const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
+      const count = await this.requireStatus(tx, access, id, [
+        DRAFT,
+        OPEN,
+        COUNTING,
+        COMPLETED,
+      ]);
+      if (count.status === COMPLETED) {
+        await this.assertMayCancelCompleted();
+      }
       await transitionInventoryCount(
         tx,
         access,
         id,
-        [DRAFT, OPEN, COUNTING, COMPLETED],
+        [count.status],
         CANCELLED,
-        { cancelled_at: new Date() },
+        {
+          cancelled_at: new Date(),
+          cancel_reason: reason,
+          cancelled_by_user_id: userId,
+        },
       );
-      await this.auditCount(tx, id, 'inventory_count.cancel', {});
+      await this.auditCount(tx, id, 'inventory_count.cancel', { reason });
     });
     return this.load(this.prisma, access, id);
+  }
+
+  /** A count that waits for review and posting is the stock.adjust holder's to cancel, like completing and posting. */
+  private async assertMayCancelCompleted(): Promise<void> {
+    const user = this.tenantContext.getAuthenticatedUser();
+    const effective = await this.permissions.resolveUser(user);
+    if (!effective?.permissions.has('stock.adjust')) {
+      throw new ForbiddenException(
+        'Only users who may post stock adjustments can cancel a completed stocktake.',
+      );
+    }
   }
 
   private async access(): Promise<CountAccess> {

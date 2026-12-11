@@ -10,6 +10,7 @@ import {
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 import {
+  breakWindow,
   syntheticWindow,
   windowOverlaps,
   type PlannerRange,
@@ -151,6 +152,20 @@ function slotFits(
   return !occupancies.some((occupied) => halfOpenOverlaps(candidate, occupied));
 }
 
+/** The bay's occupancies plus the day's break, which no slot may overlap. */
+function withBreak(
+  occupancies: TimeWindow[],
+  input: FindWorkshopSlotsInput,
+  isoDate: string,
+): TimeWindow[] {
+  const pause = breakWindow(
+    input.timeZone,
+    isoDate,
+    effectiveHours(isoDate, input.holidays, input.openingHours),
+  );
+  return pause ? [...occupancies, pause] : occupancies;
+}
+
 function addHoldOccupancies(
   occupanciesByBay: Map<string, TimeWindow[]>,
   holds: { bayId: string; start: Date; end: Date }[] = [],
@@ -226,12 +241,13 @@ export function findWorkshopSlots(
       if (!searchable) {
         continue;
       }
+      const dayOccupancies = withBreak(occupancies, input, isoDate);
       let cursor = firstGridAlignedSlotStart(dayOpening, searchable, stepMs);
       const lastStart = searchable.end.getTime() - durationMs;
       while (cursor <= lastStart) {
         const start = new Date(cursor);
         if (
-          slotFits(start, durationMs, dayOpening, occupancies) &&
+          slotFits(start, durationMs, dayOpening, dayOccupancies) &&
           start >= input.range.from &&
           new Date(cursor + durationMs) <= input.range.to
         ) {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { PermissionId } from '@/access/access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 
@@ -159,17 +160,34 @@ vi.mock('@/api/locations', () => ({
   useDeleteLocation: () => deleteLocationResult,
 }))
 
-export const authSessionResult: { data?: { customFieldsEnabled?: boolean }; isLoading: boolean } = {
-  data: {},
+export const authSessionResult: { data?: { customFieldsEnabled?: boolean; activeSiteId?: string }; isLoading: boolean } = {
+  data: { activeSiteId: 'site-graz' },
   isLoading: false,
 }
 
-export const accessState: { role: FixtureRole | null } = { role: 'ADMIN' }
+export const mySitesResult = {
+  data: [
+    { id: 'site-wien', code: 'WIEN', name: 'Wien Werkstatt', legalEntityId: 'le-1' },
+    { id: 'site-graz', code: 'GRAZ', name: 'Graz Workshop', legalEntityId: 'le-1' },
+  ],
+}
+
+vi.mock('@/api/sites', () => ({
+  useMySites: () => mySitesResult,
+  useSetActiveSite: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+
+export const accessState: { role: FixtureRole | null; without: readonly PermissionId[] } = { role: 'ADMIN', without: [] }
 
 vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
   useSettingsSetupStatus: () => ({ steps: [], hints: {} }),
 }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessState.role) }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => {
+    const access = accessForRole(accessState.role)
+    return { ...access, permissions: new Set([...access.permissions].filter((permission) => !accessState.without.includes(permission))) }
+  },
+}))
 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => authSessionResult,

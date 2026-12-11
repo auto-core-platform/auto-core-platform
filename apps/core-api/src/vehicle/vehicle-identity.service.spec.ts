@@ -152,6 +152,7 @@ describe('VehicleIdentityService', () => {
       },
       data: {
         ...VEHICLE_IDENTITY_RESET,
+        make_brand_id: null,
         identity_resolution_generation: expect.any(String),
         identity_resolution_token: expect.any(String),
       },
@@ -547,6 +548,7 @@ describe('VehicleIdentityService', () => {
       },
       data: {
         ...VEHICLE_IDENTITY_RESET,
+        make_brand_id: null,
         identity_resolution_generation: expect.any(String),
         identity_resolution_token: expect.any(String),
       },

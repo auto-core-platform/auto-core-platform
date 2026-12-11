@@ -231,10 +231,72 @@
       "public": true,
       "params": []
     },
+    "BRAND_IN_USE_CATALOG_ITEMS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_LABOR_OPERATIONS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_MAKE_ALIASES": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_MARGIN_RULES": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_OEM_CONCERNS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_PARTS_REQUISITIONS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_VEHICLES": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_VENDORS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
     "BRAND_LOGO_TOO_LARGE": {
       "public": true,
       "params": [
         "maxMiB"
+      ]
+    },
+    "BRAND_NAME_EXISTS": {
+      "public": true,
+      "params": [
+        "existingName"
       ]
     },
     "BRAND_PDF_ACTIONS": {
@@ -1558,6 +1620,10 @@
       "public": false,
       "params": []
     },
+    "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_COUNT_INVALID_STATE": {
       "public": true,
       "params": []
@@ -1710,6 +1776,20 @@
     "LABOR_PACKAGE_ITEMS_INVALID": {
       "public": false,
       "params": []
+    },
+    "LABOR_PACKAGE_OPERATION_NOT_FOUND": {
+      "public": true,
+      "params": [
+        "position",
+        "reference"
+      ]
+    },
+    "LABOR_PACKAGE_PART_NOT_FOUND": {
+      "public": true,
+      "params": [
+        "position",
+        "reference"
+      ]
     },
     "LABOR_PACKAGE_VERSION_OVERLAP": {
       "public": false,
@@ -2059,6 +2139,20 @@
       "params": []
     },
     "LOCALE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_HAS_CHILDREN": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_HAS_STOCK": {
+      "public": true,
+      "params": [
+        "stockCount"
+      ]
+    },
+    "LOCATION_PARENT_TYPE_INVALID": {
       "public": true,
       "params": []
     },
@@ -2767,6 +2861,22 @@
     },
     "RESULT_UNCONFIRMED": {
       "public": false,
+      "params": []
+    },
+    "REVENUE_GROUP_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "REVENUE_GROUP_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "REVENUE_GROUP_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "REVENUE_GROUP_VALIDATION_FAILED": {
+      "public": true,
       "params": []
     },
     "REVIEW_REQUIRED": {

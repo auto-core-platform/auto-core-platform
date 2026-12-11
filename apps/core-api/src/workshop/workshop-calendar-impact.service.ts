@@ -97,6 +97,8 @@ export class WorkshopCalendarImpactService {
             is_closed: hour.isClosed,
             open_time: hour.openTime,
             close_time: hour.closeTime,
+            break_start: hour.isClosed ? null : (hour.breakStart ?? null),
+            break_end: hour.isClosed ? null : (hour.breakEnd ?? null),
           }))
         : settings.openingHours,
     };

@@ -1,4 +1,5 @@
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
+import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import {
   BadRequestException,
   ConflictException,
@@ -400,7 +401,14 @@ export async function updateExistingStockVehicleHelper(
         { stock_status: { notIn: ACTIVE_STOCK_STATUSES } },
       ],
     },
-    data: stockData,
+    data: {
+      ...stockData,
+      make_brand_id: await resolveVehicleMakeBrandId(
+        params.tx,
+        params.tenantId,
+        params.purchase.make,
+      ),
+    },
   });
   if (flipped.count === 0) {
     throw vinInStockException(params.existing.id);
@@ -516,6 +524,11 @@ export async function createNewStockVehicleHelper(
         tenant_id: tenantId,
         vin,
         ...stockData,
+        make_brand_id: await resolveVehicleMakeBrandId(
+          tx,
+          tenantId,
+          stockData.make,
+        ),
       },
     });
     return created.id;

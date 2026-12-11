@@ -17,6 +17,9 @@ export type TyreSetListResponse = {
   meta?: components['schemas']['PaginationMetaDto']
 }
 
+export type TyreBinOccupancy = components['schemas']['TyreBinOccupancyResponseDto']
+export type TyreBinOccupancyParams = { locationId: string; binLabel: string; excludeSetId?: string }
+
 export const tyreStorageKeys = {
   all: ['tyre-sets'] as const,
   lists: () => [...tyreStorageKeys.all, 'list'] as const,
@@ -35,6 +38,8 @@ export const tyreStorageKeys = {
     [...tyreStorageKeys.all, 'by-vehicle', vehicleId] as const,
   due: () => [...tyreStorageKeys.all, 'due-for-swap'] as const,
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
+  binOccupancy: (params: TyreBinOccupancyParams) =>
+    [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
 }
 
 export type TyreSetOffsetListParams = {
@@ -123,6 +128,39 @@ export function useDueTyreSets(enabled = true) {
       if (!response.ok) throw new Error('Failed to load due tyre sets')
       return response.json()
     },
+  })
+}
+
+export type TyreSwapReminderPreview = components['schemas']['TyreSwapReminderPreviewResponseDto']
+export type TyreSwapReminderSendResult = components['schemas']['TyreSwapReminderSendResponseDto']
+
+async function postSwapReminders<T>(path: 'reminders/preview' | 'reminders', tyreSetIds: string[]): Promise<T> {
+  const response = await fetchWithAuth(`/api/tyre-sets/due-for-swap/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tyreSetIds } satisfies components['schemas']['TyreSwapReminderRequestDto']),
+  })
+  if (!response.ok) {
+    await throwHttpError(response, 'Failed to process tyre swap reminders')
+  }
+  return response.json() as Promise<T>
+}
+
+/** Who would be mailed for these due sets and who is skipped (no write). */
+export function usePreviewTyreSwapReminders() {
+  return useMutation({
+    mutationKey: ['tyre-sets', 'swap-reminders', 'preview'],
+    mutationFn: (tyreSetIds: string[]) => postSwapReminders<TyreSwapReminderPreview>('reminders/preview', tyreSetIds),
+  })
+}
+
+/** Mails the season-swap reminder to the due sets' customers with consent (AUT-2100). */
+export function useSendTyreSwapReminders() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['tyre-sets', 'swap-reminders', 'send'],
+    mutationFn: (tyreSetIds: string[]) => postSwapReminders<TyreSwapReminderSendResult>('reminders', tyreSetIds),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all }),
   })
 }
 
@@ -232,6 +270,25 @@ export function useTyreSetAction() {
 
 export type TyreStorageSettings = components['schemas']['TyreStorageSettingsResponseDto']
 export type UpdateTyreStorageSettingsPayload = components['schemas']['UpdateTyreStorageSettingsDto']
+
+/** Sets already stored in the bin of a rack (same tenant and site) and the next free bin. */
+export function useTyreBinOccupancy(params: TyreBinOccupancyParams) {
+  const query = new URLSearchParams({ locationId: params.locationId })
+  if (params.binLabel) query.set('binLabel', params.binLabel)
+  if (params.excludeSetId) query.set('excludeSetId', params.excludeSetId)
+  return useQuery<TyreBinOccupancy>({
+    queryKey: tyreStorageKeys.binOccupancy(params),
+    enabled: Boolean(params.locationId),
+    /** A soft warning: a failed lookup must not hold the save back with retries. */
+    retry: false,
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<TyreBinOccupancy>(
+        `/api/tyre-sets/bin-occupancy?${query.toString()}`,
+        i18n.t('inventory:tyreStorage.binOccupancy.loadFailed'),
+        { signal },
+      ),
+  })
+}
 
 export function useTyreStorageSettings() {
   return useQuery<TyreStorageSettings>({

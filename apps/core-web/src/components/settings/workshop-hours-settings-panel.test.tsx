@@ -63,6 +63,10 @@ vi.mock('sonner', () => ({
   },
 }))
 
+vi.mock('@/components/settings/workshop-copy-from-site', () => ({
+  WorkshopCopyFromSite: ({ kind }: { kind: string }) => <button type='button'>{`copy-from-site-${kind}`}</button>,
+}))
+
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(mocks.role),
 }))
@@ -153,6 +157,8 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.getByRole('button', { name: deSettings.workshopHours.holidays.createButton })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import })).toBeInTheDocument()
     expect(screen.getByLabelText(deSettings.workshopHours.timezone)).toHaveValue('Europe/Vienna')
+    expect(screen.getByRole('button', { name: 'copy-from-site-hours' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'copy-from-site-holidays' })).toBeInTheDocument()
   })
 
   it('saves timezone and weekday hours for admins', async () => {
@@ -186,6 +192,61 @@ describe('WorkshopHoursSettingsPanel', () => {
     })
   })
 
+  it('saves a break for a weekday', async () => {
+    renderTab()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Pause hinzufügen Mittwoch' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.saveHours }))
+
+    await waitFor(() => {
+      expect(mocks.updateSettingsMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          openingHours: expect.arrayContaining([
+            expect.objectContaining({ weekday: 3, breakStart: '12:00', breakEnd: '12:30' }),
+            expect.objectContaining({ weekday: 4, breakStart: null, breakEnd: null }),
+          ]),
+        }),
+      )
+    })
+  })
+
+  it('applies Monday hours and break to Monday to Friday', async () => {
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause hinzufügen Montag' }))
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.copyToWeekdays }))
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.saveHours }))
+
+    await waitFor(() => {
+      const payload = mocks.updateSettingsMutateAsync.mock.calls[0][0] as {
+        openingHours: { weekday: number; breakStart: string | null }[]
+      }
+      const withBreak = payload.openingHours.filter((hour) => hour.breakStart === '12:00').map((hour) => hour.weekday)
+      expect(withBreak).toEqual([1, 2, 3, 4, 5])
+    })
+  })
+
+  it('rejects a break outside the opening hours', async () => {
+    mocks.settings = {
+      ...defaultSettings,
+      openingHours: defaultSettings.openingHours.map((hour) =>
+        hour.weekday === 1 ? { ...hour, breakStart: '18:00', breakEnd: '18:30' } : hour,
+      ),
+    } as typeof defaultSettings
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.saveHours }))
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'Die Pause am Montag muss innerhalb der Öffnungszeit liegen',
+      )
+    })
+    expect(mocks.updateSettingsMutateAsync).not.toHaveBeenCalled()
+  })
+
   it('hides write controls and disables fields for SALES', () => {
     mocks.role = 'SALES'
     renderTab()
@@ -193,6 +254,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.saveHours })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.holidays.createButton })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.holidays.import })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /copy-from-site/ })).not.toBeInTheDocument()
     expect(screen.getByLabelText(deSettings.workshopHours.timezone)).toBeDisabled()
   })
 

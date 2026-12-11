@@ -31,6 +31,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'WorkshopHolidayController.copyHolidaysFromSite': op(
+    'workshop.holiday.manage',
+    ADMINS,
+    'site',
+  ),
   'WorkshopHolidayController.updateHoliday': op(
     'workshop.holiday.manage',
     ADMINS,
@@ -47,6 +52,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopSettingsController.updateSettings': op(
+    'workshop.settings.update',
+    ADMINS,
+    'site',
+  ),
+  'WorkshopSettingsController.copyFromSite': op(
     'workshop.settings.update',
     ADMINS,
     'site',
@@ -677,6 +687,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'TyreStorageController.previewSwapReminders': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'TyreStorageController.sendSwapReminders': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.prepareList': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.tickPreparation': op(
     'tyre.set.inspect',
@@ -697,6 +718,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'TyreStorageController.cappedCount': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.binOccupancy': op(
+    'tyre.set.read',
+    BACK_OFFICE,
+    'site',
+  ),
   'TyreStorageController.findOne': op(
     'tyre.set.detail.read',
     BACK_OFFICE_TECH,

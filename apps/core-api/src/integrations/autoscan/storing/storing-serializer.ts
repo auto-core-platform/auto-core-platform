@@ -1,7 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { serializeLineArticle } from '../orders/order-serializer.js';
 import { serializeField, serializeGroup } from '../soap/soap-response.js';
-import type { StoringLineView, StoringView } from './storing-view.js';
+import type {
+  StoringLineView,
+  StoringSummaryView,
+  StoringView,
+} from './storing-view.js';
 
 /** Contract quantities are decimals with the 3 places of `Decimal(10,3)`. */
 const quantity = (value: Prisma.Decimal): string => value.toFixed(3);
@@ -80,5 +84,26 @@ export function serializeStoringContainer(
       ),
     ),
     serializeGroup('Notices', warnings),
+  ]);
+}
+
+const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+
+/** An absent value of a nillable contract field. */
+const nilField = (name: string) =>
+  `<${name} xmlns:xsi="${XSI}" xsi:nil="true"/>`;
+
+const optionalQuantity = (name: string, value: Prisma.Decimal | null) =>
+  value === null ? nilField(name) : serializeField(name, quantity(value));
+
+/** WSDL `ArticleStoringContainerSummary`: one purchase order with put-away still open. */
+export function serializeStoringSummary(view: StoringSummaryView): string {
+  return serializeGroup('ArticleStoringContainerSummary', [
+    serializeField('Number', view.number),
+    serializeField('DescriptiveNumber', view.number),
+    serializeField('Date', view.date),
+    optionalQuantity('ActualQuantity', view.stored),
+    optionalQuantity('TargetQuantity', view.received),
+    serializeField('Unit', view.unit),
   ]);
 }

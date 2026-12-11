@@ -283,6 +283,61 @@ describe('autoscan inventory acquisition (e2e, AUT-1198)', () => {
     ).toBe(after.version);
   });
 
+  it('AUT-2118: init returns the lines in walking order (bin natural, then part number)', async () => {
+    const stamp = randomUUID().slice(0, 8);
+    // Created in a non-walking order on purpose: GEN, A10, A2.
+    const specs = [
+      { code: `GEN-${stamp}`, sku: `AS3C-W-${stamp}-3` },
+      { code: `A10-${stamp}`, sku: `AS3C-W-${stamp}-2` },
+      { code: `A2-${stamp}`, sku: `AS3C-W-${stamp}-1` },
+    ];
+    const itemIds: string[] = [];
+    for (const spec of specs) {
+      const binId = await bin(spec.code);
+      const item = await tp().catalogItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          sku: spec.sku,
+          name: spec.sku,
+          cost_price: 5,
+          retail_price: 9,
+        },
+      });
+      itemIds.push(item.id);
+      await tp().inventoryStock.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          catalog_item_id: item.id,
+          site_id: mainSiteId,
+          location_id: binId,
+          quantity_on_hand: 2,
+        },
+      });
+    }
+    const created = await web('post', '', {
+      scope: 'ITEM_LIST',
+      itemIds,
+      effectiveDate: today(),
+    }).expect(201);
+    await web('post', `/${created.body.id}/open`).expect(200);
+
+    const skusOf = (result: Result) =>
+      asList<Result>(
+        result['InventoryAcquisition']?.InventoryAcquisitionLineItems
+          ?.InventoryAcquisitionLineItem,
+      ).map((line) => line['Article']?.Number);
+    const expected = [specs[2].sku, specs[1].sku, specs[0].sku];
+
+    const init = await call(counterA, 'InitInventoryAcquisition', {
+      Id: created.body.id,
+    });
+    expect(skusOf(init)).toEqual(expected);
+    const again = await call(counterB, 'InitInventoryAcquisition', {
+      Id: created.body.id,
+    });
+    expect(skusOf(again)).toEqual(expected);
+  });
+
   it('2: a counter sends 7 then 8: two entries exist and the line shows 8', async () => {
     const f = await openCount();
 

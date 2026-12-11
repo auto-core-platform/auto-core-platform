@@ -16,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import {
   AddInventoryCountLinesDto,
+  CancelInventoryCountDto,
   CompleteInventoryCountDto,
   CreateInventoryCountDto,
   RequestInventoryRecountDto,
@@ -142,7 +143,7 @@ export class InventoryCountController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cancel a stocktake that is not posted' })
   @ApiOkResponse({ type: InventoryCountResponseDto })
-  cancel(@Param('id') id: string) {
-    return this.service.cancel(id);
+  cancel(@Param('id') id: string, @Body() dto: CancelInventoryCountDto) {
+    return this.service.cancel(id, dto.reason);
   }
 }

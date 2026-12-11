@@ -943,6 +943,52 @@
         "ArticleAcceptingContainerSummary": "ArticleAcceptingContainerSummary"
       }
     },
+    "ArticleStoringContainerSummary": {
+      "sequence": [
+        "Number",
+        "DescriptiveNumber",
+        "Date",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit",
+        "NoticeSummary"
+      ],
+      "mandatory": [
+        "Number",
+        "DescriptiveNumber",
+        "Date",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit"
+      ],
+      "children": {
+        "NoticeSummary": "DocumentNoticeSummary"
+      }
+    },
+    "ArrayOfArticleStoringContainerSummary": {
+      "sequence": ["ArticleStoringContainerSummary"],
+      "mandatory": ["ArticleStoringContainerSummary"],
+      "children": {
+        "ArticleStoringContainerSummary": "ArticleStoringContainerSummary"
+      }
+    },
+    "GetArticleStoringContainerSummariesResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleStoringContainerSummaries"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleStoringContainerSummaries"
+      ],
+      "children": {
+        "ArticleStoringContainerSummaries": "ArrayOfArticleStoringContainerSummary"
+      }
+    },
     "AcceptingRecord": {
       "sequence": ["LineItemId", "Quantity"],
       "mandatory": ["LineItemId", "Quantity"]

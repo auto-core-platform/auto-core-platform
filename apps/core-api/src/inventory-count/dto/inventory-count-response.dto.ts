@@ -45,6 +45,7 @@ export class InventoryCountLineResponseDto {
   })
   unitCostSource!: StockAdjustmentValueSource | null;
   @ApiProperty() addedOnScanner!: boolean;
+  @ApiProperty() addedOnWeb!: boolean;
   @ApiProperty({
     description: 'A reviewer asked for this line to be counted again.',
   })
@@ -97,7 +98,19 @@ export class InventoryCountResponseDto {
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) cancelledAt!:
     string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) cancelReason!:
+    string | null;
   @ApiProperty() createdAt!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) createdByName!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) openedByName!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) completedByName!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) postedByName!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) cancelledByName!:
+    string | null;
   @ApiProperty() lineCount!: number;
   @ApiProperty() countedLineCount!: number;
   @ApiProperty({ type: [InventoryCountLineResponseDto] })

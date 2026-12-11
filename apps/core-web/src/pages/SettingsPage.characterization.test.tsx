@@ -3,6 +3,7 @@ import {
   authSessionResult,
   brandsResult,
   financeSettingsResult,
+  locationTreeResult,
   revenueGroupsResult,
   updateFinanceSettingsResult,
 } from './SettingsPage.test.support.test'
@@ -99,6 +100,8 @@ function submitFinanceForm() {
 beforeEach(() => {
   vi.clearAllMocks()
   setRole('ADMIN')
+  accessState.without = []
+  Object.assign(locationTreeResult, { data: [], isLoading: false })
   authSessionResult.isLoading = false
   Object.assign(financeSettingsResult, { data: { ...defaultFinanceData }, isLoading: false })
   Object.assign(updateFinanceSettingsResult, { isPending: false })
@@ -161,19 +164,15 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     ])
   })
 
-  it.each([['SALES', true], ['TECH', false]] as const)('hides the admin-only tiles from %s (tyre tile: %s)', (role, tyreTile) => {
+  it.each([['SALES', true], ['TECH', false]] as const)('hides the admin-only tiles from %s (tyre tile: %s); permission-gated tiles follow the read permission (AUT-2142)', (role, tyreTile) => {
     setRole(role)
     renderSettings()
 
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual([
-      '/settings/brands',
+      ...(tyreTile ? ['/settings/brands'] : []),
       '/settings/employees',
-      '/settings/bays',
-      '/settings/hours',
-      '/settings/labor',
-      '/settings/locations',
-      ...(tyreTile ? ['/settings/tyre-storage'] : []),
+      ...(tyreTile ? ['/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations', '/settings/tyre-storage'] : []),
       '/settings/finance',
       '/settings/revenue-groups',
       '/settings/voice-translation',
@@ -186,6 +185,31 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     renderSettings()
 
     expect(screen.queryByRole('link', { name: new RegExp(tabNames.team) })).not.toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage scope note (AUT-2155)', () => {
+  it.each(['hours', 'bays', 'locations'])('names the active site on /settings/%s', (value) => {
+    setRole('ADMIN')
+    renderSettings(`/${value}`)
+
+    const note = screen.getByTestId('settings-scope-note')
+    expect(note).toHaveTextContent(deSettings.scopeNote.site)
+    expect(within(note).getByLabelText(deSettings.scopeNote.switchAria)).toBeInTheDocument()
+  })
+
+  it.each(['brands', 'labor'])('says /settings/%s applies to all sites', (value) => {
+    setRole('ADMIN')
+    renderSettings(`/${value}`)
+
+    expect(screen.getByTestId('settings-scope-note')).toHaveTextContent(deSettings.scopeNote.tenant)
+  })
+
+  it('shows no scope note on tenant-neutral sections', () => {
+    setRole('ADMIN')
+    renderSettings('/finance')
+
+    expect(screen.queryByTestId('settings-scope-note')).not.toBeInTheDocument()
   })
 })
 
@@ -567,5 +591,31 @@ describe('SettingsPage characterization: accounting export sub tab', () => {
 
     expect(await screen.findByText('Accounting export tab content')).toBeVisible()
     expect(screen.queryByLabelText(deSettings.finance.invoicing.prefix)).not.toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142)', () => {
+  const location = { id: 'loc-1', name: 'Hauptlager', code: 'HL', type: 'warehouse', children: [] as never[] }
+
+  it('WHEN the member reads but cannot manage locations THEN no create card, no delete button, read-only hint', () => {
+    setRole('SALES')
+    accessState.without = ['stock.location.manage']
+    Object.assign(locationTreeResult, { data: [location] })
+    renderSettings('/locations')
+
+    expect(screen.getByText('Hauptlager')).toBeVisible()
+    expect(screen.queryByText(deSettings.storageLocations.add.title)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lagerort Hauptlager/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('settings-read-only-hint')).toHaveTextContent(deSettings.page.readOnly)
+  })
+
+  it('WHEN the member can manage locations THEN create card and delete button show without hint', () => {
+    setRole('SALES')
+    Object.assign(locationTreeResult, { data: [location] })
+    renderSettings('/locations')
+
+    expect(screen.getAllByText(deSettings.storageLocations.add.title).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Lagerort Hauptlager/ })).toBeVisible()
+    expect(screen.queryByTestId('settings-read-only-hint')).not.toBeInTheDocument()
   })
 })

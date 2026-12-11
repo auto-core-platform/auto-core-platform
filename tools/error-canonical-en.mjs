@@ -189,6 +189,10 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
+  REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',
+  REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
+  REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
+  REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
@@ -422,6 +426,10 @@ export const CANONICAL_EN_MESSAGES = {
     "The validity period overlaps another version of this package.",
   LABOR_PACKAGE_ITEMS_INVALID:
     "The package items are invalid. Check operation, part, quantity and text.",
+  LABOR_PACKAGE_OPERATION_NOT_FOUND:
+    "Item {{position}}: labor operation \"{{reference}}\" was not found.",
+  LABOR_PACKAGE_PART_NOT_FOUND:
+    "Item {{position}}: part \"{{reference}}\" was not found.",
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
   WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',
@@ -476,6 +484,15 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  BRAND_NAME_EXISTS: 'The brand "{{existingName}}" already exists.',
+  BRAND_IN_USE_CATALOG_ITEMS: '{{brandName}} is used by {{count}} catalog items and cannot be deleted.',
+  BRAND_IN_USE_VENDORS: '{{brandName}} is used by {{count}} vendors and cannot be deleted.',
+  BRAND_IN_USE_MARGIN_RULES: '{{brandName}} is used by {{count}} margin rules and cannot be deleted.',
+  BRAND_IN_USE_LABOR_OPERATIONS: '{{brandName}} is used by {{count}} labor operations and cannot be deleted.',
+  BRAND_IN_USE_VEHICLES: '{{brandName}} is used by {{count}} vehicles and cannot be deleted.',
+  BRAND_IN_USE_MAKE_ALIASES: '{{brandName}} is used by {{count}} make aliases and cannot be deleted.',
+  BRAND_IN_USE_OEM_CONCERNS: '{{brandName}} is used by {{count}} OEM concern assignments and cannot be deleted.',
+  BRAND_IN_USE_PARTS_REQUISITIONS: '{{brandName}} is used by {{count}} parts requisitions and cannot be deleted.',
   EMPLOYEE_NOT_FOUND:
     'This employee was not found.',
   EMPLOYEE_HAS_WORKSHOP_ORDERS:
@@ -523,6 +540,8 @@ export const CANONICAL_EN_MESSAGES = {
   INVENTORY_ITEM_SKU_EXISTS: '{{sku}} already exists.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_FOUR_EYES_REQUIRED:
+    'Cannot post: a second person must post a count completed by you.',
   INVENTORY_COUNT_UNCOUNTED_LINES:
     'Cannot complete: {{uncountedCount}} uncounted.',
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
@@ -541,6 +560,12 @@ export const CANONICAL_EN_MESSAGES = {
     'Use the current or previous due month of this vehicle.',
   PICK_STOCK_SHORTAGE:
     '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
+  LOCATION_PARENT_TYPE_INVALID:
+    'This type is not allowed under the chosen location.',
+  LOCATION_HAS_STOCK:
+    'Location still holds stock ({{stockCount}} lines). Move it first.',
+  LOCATION_HAS_CHILDREN:
+    'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:

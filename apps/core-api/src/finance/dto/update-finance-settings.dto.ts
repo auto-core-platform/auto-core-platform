@@ -56,4 +56,12 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   dunning_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  inventory_count_four_eyes?: boolean;
 }

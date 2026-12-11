@@ -25,8 +25,11 @@ import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
-import { canEnterCounts, defaultLineFilter, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
+import { InventoryCountHistory } from './InventoryCountHistory'
+import { InventoryCountCancelDialog } from './InventoryCountCancelDialog'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
 import { InventoryCountPrintSheet } from './InventoryCountPrintSheet'
@@ -58,6 +61,11 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
             {t(`inventoryCounts.scope.${count.scope}`)} · {formatIsoDateOnly(count.effectiveDate)}
             {count.blindCount ? ` · ${t('inventoryCounts.detail.blind')}` : ''}
           </p>
+          {count.status === 'CANCELLED' && count.cancelReason ? (
+            <p className="text-sm" data-testid="inventory-count-cancel-reason">
+              {t('inventoryCounts.detail.cancelReason')}: {count.cancelReason}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {button(ENTITY_ACTION_IDS.inventoryCountOpen, 'default')}
@@ -65,9 +73,25 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
           {button(ENTITY_ACTION_IDS.inventoryCountPost, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPrint)}
           {button(ENTITY_ACTION_IDS.inventoryCountCancel)}
+          {button(ENTITY_ACTION_IDS.inventoryCountCancelCompleted)}
         </div>
       </div>
     </div>
+  )
+}
+
+/** Above the lines: the item-list items still needing a bin, or, with no lines at all, why the list is empty. */
+function LinesNotice({ count, canEnter }: { count: InventoryCount; canEnter: boolean }) {
+  const { t } = useTranslation('inventory')
+  const withoutStock = canEnter ? itemListItemsWithoutLines(count) : []
+  if (withoutStock.length > 0) return <InventoryCountItemsWithoutStock itemIds={withoutStock} />
+  if (count.lines.length > 0) return null
+  const key = emptyLinesKey(count.status, canEnter)
+  const text = key === 'draft' ? t('inventoryCounts.detail.emptyDraft') : key === 'open' ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="inventory-count-empty">
+      {text}
+    </p>
   )
 }
 
@@ -84,17 +108,20 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
     [count.id, count.status, count.countNumber],
   )
   return (
+    <InventoryCountAddLineProvider count={count}>
     <Card>
-      <CardHeader className="flex-row items-center gap-2 space-y-0">
+      <CardHeader className="flex-row flex-wrap items-center gap-2 space-y-0">
         <CardTitle className="text-base font-semibold">{t('inventoryCounts.detail.lines')}</CardTitle>
         <InfoHint label={t('inventoryCounts.detail.linesHintLabel')}>{t('inventoryCounts.detail.linesHint')}</InfoHint>
+        {canEnter ? (
+          <div className="ml-auto max-sm:w-full">
+            <InventoryCountAddLineButton count={count} />
+          </div>
+        ) : null}
       </CardHeader>
-      <CardContent>
-        {count.lines.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {count.status === 'DRAFT' ? t('inventoryCounts.detail.emptyDraft') : t('inventoryCounts.detail.emptyLines')}
-          </p>
-        ) : (
+      <CardContent className="space-y-3">
+        <LinesNotice count={count} canEnter={canEnter} />
+        {count.lines.length > 0 ? (
           <InventoryCountLines
             lines={count.lines}
             status={count.status}
@@ -109,9 +136,10 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
               onEnter: (lineId, quantity) => write.mutateAsync({ lineId, quantity }),
             }}
           />
-        )}
+        ) : null}
       </CardContent>
     </Card>
+    </InventoryCountAddLineProvider>
   )
 }
 
@@ -125,6 +153,7 @@ export default function InventoryCountDetail() {
   useDocumentTitle(count?.countNumber)
   const [postOpen, setPostOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
   const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
   const actionMutation = useInventoryCountAction(id)
 
@@ -135,6 +164,7 @@ export default function InventoryCountDetail() {
       }),
     openComplete: () => setCompleteOpen(true),
     openPost: () => setPostOpen(true),
+    openCancel: () => setCancelOpen(true),
     print: () => window.print(),
   }
 
@@ -152,6 +182,7 @@ export default function InventoryCountDetail() {
   return (
     <div className="space-y-6">
       <CountHeader count={count} context={context} />
+      <InventoryCountHistory count={count} />
       <InventoryCountProgress count={count} />
       <LinesCard count={count} filter={lineFilter} onFilterChange={setLineFilter} />
       <InventoryCountCompleteDialog
@@ -161,6 +192,7 @@ export default function InventoryCountDetail() {
         onShowUncounted={() => setLineFilter('uncounted')}
         onCompleteAsZero={() => actionMutation.mutateAsync({ action: 'complete', uncountedAsZero: true })}
       />
+      <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={postOpen} onOpenChange={setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
       <InventoryCountPrintSheet count={count} />
     </div>

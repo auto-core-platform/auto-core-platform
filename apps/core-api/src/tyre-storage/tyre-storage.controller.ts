@@ -39,6 +39,10 @@ import {
   TyreSetPaginatedResponseDto,
 } from './dto/tyre-set-list-response.dto.js';
 import {
+  TyreBinOccupancyQueryDto,
+  TyreBinOccupancyResponseDto,
+} from './dto/tyre-bin-occupancy.dto.js';
+import {
   CreateTyreSetDto,
   TyreSetLocationActionDto,
   TyreSetResponseDto,
@@ -53,6 +57,12 @@ import {
   TyrePrepareTickDto,
   TyrePrepareUntickQueryDto,
 } from './dto/tyre-prepare.dto.js';
+import {
+  TyreSwapReminderPreviewResponseDto,
+  TyreSwapReminderRequestDto,
+  TyreSwapReminderSendResponseDto,
+} from './dto/tyre-swap-reminder.dto.js';
+import { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
@@ -70,6 +80,7 @@ export class TyreStorageController {
     private readonly tyreSetCursorList: TyreSetCursorListService,
     private readonly tyreSetResolveService: TyreSetResolveService,
     private readonly tyrePrepareService: TyrePrepareService,
+    private readonly tyreSwapReminder: TyreSwapReminderService,
   ) {}
 
   @Get('settings')
@@ -114,6 +125,28 @@ export class TyreStorageController {
     );
   }
 
+  @Post('due-for-swap/reminders/preview')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Preview the season-swap reminder: who is sendable, who is skipped and why (AUT-2100)',
+  })
+  @ApiOkResponse({ type: TyreSwapReminderPreviewResponseDto })
+  previewSwapReminders(@Body() dto: TyreSwapReminderRequestDto) {
+    return this.tyreSwapReminder.preview(dto);
+  }
+
+  @Post('due-for-swap/reminders')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Mail the season-swap reminder with booking link to customers with consent (AUT-2100)',
+  })
+  @ApiOkResponse({ type: TyreSwapReminderSendResponseDto })
+  sendSwapReminders(@Body() dto: TyreSwapReminderRequestDto) {
+    return this.tyreSwapReminder.send(dto);
+  }
+
   @Get('prepare')
   @MechanicAccessible()
   @ApiOperation({ summary: 'Tyre jobs of the target day (Morgen vorbereiten)' })
@@ -132,6 +165,15 @@ export class TyreStorageController {
   @ApiOkResponse({ type: TyreSetListEnvelopeDto })
   byVehicle(@Param('vehicleId') vehicleId: string) {
     return this.tyreStorageService.findByVehicle(vehicleId);
+  }
+
+  @Get('bin-occupancy')
+  @ApiOperation({
+    summary: 'Sets stored in a bin and the next free bin of the rack',
+  })
+  @ApiOkResponse({ type: TyreBinOccupancyResponseDto })
+  binOccupancy(@Query() query: TyreBinOccupancyQueryDto) {
+    return this.tyreStorageService.binOccupancy(query);
   }
 
   @Get('capped-count')

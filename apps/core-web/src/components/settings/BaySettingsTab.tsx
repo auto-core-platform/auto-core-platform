@@ -4,6 +4,8 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { type Bay, useBays, useCreateBay, useDeleteBay, useUpdateBay } from '@/api/bays'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -127,6 +129,8 @@ export function BaySettingsTab() {
   const updateMutation = useUpdateBay()
   const deleteMutation = useDeleteBay()
 
+  const access = useAccess()
+  const canUpdate = can(access, 'bay.update')
   const [createOpen, setCreateOpen] = React.useState(false)
   const [formState, setFormState] = React.useState<BayFormState>(defaultFormState)
 
@@ -228,6 +232,7 @@ export function BaySettingsTab() {
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('bays.columns.name')} />,
         cell: ({ row }) => (
           <InlineEdit
+            readOnly={!canUpdate}
             value={row.original.name}
             onSave={async (nextName) => {
               const normalizedName = nextName.trim()
@@ -270,6 +275,7 @@ export function BaySettingsTab() {
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('bays.columns.sortOrder')} />,
         cell: ({ row }) => (
           <InlineEdit
+            readOnly={!canUpdate}
             value={String(row.original.sortOrder)}
             onSave={async (nextSortOrder) => {
               const parsedSortOrder = Number(nextSortOrder.trim())
@@ -289,14 +295,16 @@ export function BaySettingsTab() {
         ),
       },
     ],
-    [runUpdate, t],
+    [canUpdate, runUpdate, t],
   )
 
   return (
     <div className='space-y-4'>
-      <div className='flex justify-end'>
-        <Button type='button' onClick={() => setCreateOpen(true)}>{t('bays.createButton')}</Button>
-      </div>
+      {can(access, 'bay.create') ? (
+        <div className='flex justify-end'>
+          <Button type='button' onClick={() => setCreateOpen(true)}>{t('bays.createButton')}</Button>
+        </div>
+      ) : null}
 
       <DataTable
         columns={columns}
@@ -307,23 +315,31 @@ export function BaySettingsTab() {
         setPagination={setPagination}
         rowBehaviour={{
           getRowContextActions: (row) => [
-            {
-              label: row.isActive ? t('legalEntities.table.deactivate') : t('legalEntities.table.reactivate'),
-              onClick: () => {
-                if (row.isActive) {
-                  void deactivation.requestDeactivation(row)
-                  return
-                }
-                void runUpdate(row.id, { isActive: true }, t('bays.toast.activated'), t('bays.toast.updateStatusFailed'))
-              },
-            },
-            {
-              label: t('bays.delete'),
-              destructive: true,
-              onClick: () => {
-                void handleDelete(row.id)
-              },
-            },
+            ...(canUpdate
+              ? [
+                  {
+                    label: row.isActive ? t('legalEntities.table.deactivate') : t('legalEntities.table.reactivate'),
+                    onClick: () => {
+                      if (row.isActive) {
+                        void deactivation.requestDeactivation(row)
+                        return
+                      }
+                      void runUpdate(row.id, { isActive: true }, t('bays.toast.activated'), t('bays.toast.updateStatusFailed'))
+                    },
+                  },
+                ]
+              : []),
+            ...(can(access, 'bay.delete')
+              ? [
+                  {
+                    label: t('bays.delete'),
+                    destructive: true,
+                    onClick: () => {
+                      void handleDelete(row.id)
+                    },
+                  },
+                ]
+              : []),
           ],
         }}
         {...tableState}

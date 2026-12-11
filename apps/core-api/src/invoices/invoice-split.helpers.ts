@@ -1,6 +1,10 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
+import {
+  toIsoDate,
+  validRateSelect,
+} from '../labor/labor-price-group-rate.helpers.js';
 
 /** AUT-640: a workshop line as the split planner sees it. */
 type SplitSourceLine = DraftInvoiceLineItemInput & {
@@ -179,7 +183,11 @@ export interface CostBearerPayerResolution {
 type PayerRow = {
   brand_id: number | null;
   payer_customer_id: string;
-  labor_price_group: { hourly_rate: Prisma.Decimal; is_active: boolean } | null;
+  labor_price_group: {
+    hourly_rate: Prisma.Decimal;
+    is_active: boolean;
+    rates?: { hourly_rate: Prisma.Decimal }[];
+  } | null;
 };
 
 /** Brand-specific payer wins over the default (brand-less) payer; none = blocked, never guessed. */
@@ -210,7 +218,9 @@ export function pickCostBearerPayer(
   const group = payer.labor_price_group;
   return {
     payerCustomerId: payer.payer_customer_id,
-    laborHourlyRate: group?.is_active ? group.hourly_rate : null,
+    laborHourlyRate: group?.is_active
+      ? (group.rates?.[0]?.hourly_rate ?? group.hourly_rate)
+      : null,
   };
 }
 
@@ -232,7 +242,13 @@ export async function resolveCostBearerPayer(
     select: {
       brand_id: true,
       payer_customer_id: true,
-      labor_price_group: { select: { hourly_rate: true, is_active: true } },
+      labor_price_group: {
+        select: {
+          hourly_rate: true,
+          is_active: true,
+          rates: validRateSelect(toIsoDate(new Date())),
+        },
+      },
     },
   });
   return pickCostBearerPayer(rows, bearer, vehicleBrandId);

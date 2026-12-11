@@ -2865,6 +2865,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/holidays/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyHolidaysFromSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays/{id}": {
         parameters: {
             query?: never;
@@ -2891,6 +2907,22 @@ export interface paths {
         get: operations["WorkshopController_getSettings"];
         put: operations["WorkshopController_updateSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/settings/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyOpeningHoursFromSite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5464,6 +5496,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labor/price-groups/{id}/rate-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_priceGroupRateImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/price-groups/{id}": {
         parameters: {
             query?: never;
@@ -7578,6 +7626,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/due-for-swap/reminders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the season-swap reminder: who is sendable, who is skipped and why (AUT-2100) */
+        post: operations["TyreStorageController_previewSwapReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/due-for-swap/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mail the season-swap reminder with booking link to customers with consent (AUT-2100) */
+        post: operations["TyreStorageController_sendSwapReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/prepare": {
         parameters: {
             query?: never;
@@ -7619,6 +7701,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["TyreStorageController_byVehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/bin-occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sets stored in a bin and the next free bin of the rack */
+        get: operations["TyreStorageController_binOccupancy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11871,6 +11970,7 @@ export interface components {
             bank_reconciliation_enabled: boolean;
             split_invoicing_enabled: boolean;
             dunning_enabled: boolean;
+            inventory_count_four_eyes: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -11881,6 +11981,8 @@ export interface components {
             /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
             split_invoicing_enabled?: boolean;
             dunning_enabled?: boolean;
+            /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
+            inventory_count_four_eyes?: boolean;
         };
         CostBearerPayerResponseDto: {
             id: string;
@@ -12795,6 +12897,10 @@ export interface components {
             openTime: string;
             /** @example 17:00 */
             closeTime: string;
+            /** @example 12:00 */
+            breakStart?: string | null;
+            /** @example 12:30 */
+            breakEnd?: string | null;
         };
         CalendarImpactRequestDto: {
             holiday?: components["schemas"]["CalendarImpactHolidayDto"];
@@ -12829,6 +12935,14 @@ export interface components {
             skipped: number;
             yearFrom: number;
             yearTo: number;
+        };
+        CopyFromSiteDto: {
+            /** Format: uuid */
+            sourceSiteId: string;
+        };
+        CopyHolidaysFromSiteResponseDto: {
+            copied: number;
+            skipped: number;
         };
         UpdateWorkshopHolidayDto: {
             name?: string;
@@ -16481,13 +16595,23 @@ export interface components {
             /** @description Whether the category is active */
             is_active?: boolean;
         };
+        LaborPriceGroupRateResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Hourly rate with two decimals */
+            hourly_rate: number;
+            /** @description First day the rate applies (YYYY-MM-DD) */
+            valid_from: string;
+        };
         LaborPriceGroupResponseDto: {
             /** Format: uuid */
             id: string;
             code: string;
             name: string;
-            /** @description Hourly rate with two decimals */
+            /** @description Hourly rate valid today, two decimals */
             hourly_rate: number;
+            /** @description Rate history and planned changes, newest first */
+            rates: components["schemas"]["LaborPriceGroupRateResponseDto"][];
             is_active: boolean;
             /** Format: date-time */
             created_at: string;
@@ -16504,10 +16628,16 @@ export interface components {
             hourly_rate: number;
             is_active?: boolean;
         };
+        LaborPriceGroupRateImpactResponseDto: {
+            /** @description Open labor lines of the group customers whose stored rate differs from the new rate */
+            open_positions: number;
+        };
         UpdateLaborPriceGroupDto: {
             code?: string;
             name?: string;
             hourly_rate?: number;
+            /** @description First day the new hourly rate applies (YYYY-MM-DD); default today */
+            valid_from?: string;
             is_active?: boolean;
         };
         LaborPackageItemResponseDto: {
@@ -18267,6 +18397,7 @@ export interface components {
              */
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
+            addedOnWeb: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
             /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
@@ -18297,7 +18428,13 @@ export interface components {
             completedAt?: string | null;
             postedAt?: string | null;
             cancelledAt?: string | null;
+            cancelReason?: string | null;
             createdAt: string;
+            createdByName?: string | null;
+            openedByName?: string | null;
+            completedByName?: string | null;
+            postedByName?: string | null;
+            cancelledByName?: string | null;
             lineCount: number;
             countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
@@ -18323,6 +18460,11 @@ export interface components {
             locationId: string;
             /** @default false */
             addedOnScanner: boolean;
+            /**
+             * @description Line was added in the web app (marked as a later addition).
+             * @default false
+             */
+            addedOnWeb: boolean;
         };
         AddInventoryCountLinesDto: {
             lines: components["schemas"]["AddInventoryCountLineDto"][];
@@ -18353,6 +18495,10 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+        };
+        CancelInventoryCountDto: {
+            /** @description Why the count is cancelled; kept on the count and in the audit trail. */
+            reason: string;
         };
         PlatformTenantOnboardingStepsDto: {
             adminInvited: boolean;
@@ -19322,6 +19468,11 @@ export interface components {
             status: components["schemas"]["TyreSetStatus"];
             storedSince?: string | null;
             plannedSwapOn?: string | null;
+            /**
+             * Format: date-time
+             * @description When the season-swap reminder was last mailed (AUT-2100).
+             */
+            swapRemindedAt?: string | null;
             binLabel?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
@@ -19339,6 +19490,29 @@ export interface components {
         };
         TyreSetListEnvelopeDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
+        };
+        TyreSwapReminderRequestDto: {
+            tyreSetIds: string[];
+        };
+        TyreSwapReminderSkippedDto: {
+            /** Format: uuid */
+            tyreSetId: string;
+            /** @enum {string} */
+            reason: "NO_EMAIL" | "NO_CONSENT" | "NOT_AVAILABLE" | "SELLER_INCOMPLETE";
+        };
+        TyreSwapReminderSampleDto: {
+            subject: string;
+            text: string;
+        };
+        TyreSwapReminderPreviewResponseDto: {
+            sendableIds: string[];
+            skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
+            /** @description The message of the first sendable set; null when none is. */
+            sample: components["schemas"]["TyreSwapReminderSampleDto"] | null;
+        };
+        TyreSwapReminderSendResponseDto: {
+            sentIds: string[];
+            skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
         };
         TyrePrepareItemDto: {
             workshopOrderId: string;
@@ -19371,6 +19545,19 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreBinOccupantDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example TS-000004 */
+            number: string;
+            customerName: string;
+        };
+        TyreBinOccupancyResponseDto: {
+            /** @description Sets with status IN_STORAGE in the same bin of the rack */
+            occupants: components["schemas"]["TyreBinOccupantDto"][];
+            /** @description Next free numbered bin of the rack */
+            suggestedBinLabel: string;
         };
         TyreSetPaginatedResponseDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
@@ -26653,6 +26840,29 @@ export interface operations {
             };
         };
     };
+    WorkshopController_copyHolidaysFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyHolidaysFromSiteResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_deleteHoliday: {
         parameters: {
             query?: never;
@@ -26726,6 +26936,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateWorkshopSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_copyOpeningHoursFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
             };
         };
         responses: {
@@ -31406,6 +31639,8 @@ export interface operations {
             query?: {
                 /** @description Customer whose price group selects the hourly rate */
                 customerId?: string;
+                /** @description Service date (YYYY-MM-DD) that selects the price-group rate; default today */
+                date?: string;
                 /** @description Vehicle that selects the fitment time */
                 vehicleId?: string;
             };
@@ -31574,6 +31809,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_priceGroupRateImpact: {
+        parameters: {
+            query: {
+                hourly_rate: number;
+                /** @description First day the new rate applies (YYYY-MM-DD) */
+                valid_from: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupRateImpactResponseDto"];
                 };
             };
         };
@@ -34631,7 +34891,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -35679,6 +35943,52 @@ export interface operations {
             };
         };
     };
+    TyreStorageController_previewSwapReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreSwapReminderRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSwapReminderPreviewResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_sendSwapReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreSwapReminderRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSwapReminderSendResponseDto"];
+                };
+            };
+        };
+    };
     TyreStorageController_prepareList: {
         parameters: {
             query?: {
@@ -35741,6 +36051,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_binOccupancy: {
+        parameters: {
+            query: {
+                binLabel?: string;
+                /** @description Set that is being moved or re-stored; never counts as occupant */
+                excludeSetId?: string;
+                /** @description Rack (storage location) */
+                locationId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreBinOccupancyResponseDto"];
                 };
             };
         };

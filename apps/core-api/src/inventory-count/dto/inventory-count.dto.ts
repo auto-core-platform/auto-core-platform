@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { InventoryCountScope } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -9,6 +9,7 @@ import {
   IsBoolean,
   IsEnum,
   IsISO8601,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -75,6 +76,14 @@ export class AddInventoryCountLineDto {
   @IsOptional()
   @IsBoolean()
   addedOnScanner?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Line was added in the web app (marked as a later addition).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  addedOnWeb?: boolean;
 }
 
 export class AddInventoryCountLinesDto {
@@ -113,6 +122,21 @@ export class RequestInventoryRecountDto {
   @ArrayMaxSize(500)
   @IsUUID(undefined, { each: true })
   lineIds!: string[];
+}
+
+export class CancelInventoryCountDto {
+  @ApiProperty({
+    maxLength: 500,
+    description:
+      'Why the count is cancelled; kept on the count and in the audit trail.',
+  })
+  @IsString()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
 }
 
 export class CompleteInventoryCountDto {

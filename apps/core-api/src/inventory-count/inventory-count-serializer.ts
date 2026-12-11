@@ -8,12 +8,26 @@ import type {
   InventoryCountLineResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import { compareCountLineOrder } from './inventory-count-line-order.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
 import { isCountImplausible } from './inventory-count-plausibility.js';
 
+const ACTOR_SELECT = {
+  select: { firstName: true, lastName: true, email: true },
+} as const;
+
+/** AUT-2122: who created, opened, completed, posted and cancelled a count. */
+export const INVENTORY_COUNT_ACTOR_INCLUDE = {
+  created_by: ACTOR_SELECT,
+  opened_by: ACTOR_SELECT,
+  completed_by: ACTOR_SELECT,
+  posted_by: ACTOR_SELECT,
+  cancelled_by: ACTOR_SELECT,
+} satisfies Prisma.InventoryCountInclude;
+
 export const INVENTORY_COUNT_INCLUDE = {
+  ...INVENTORY_COUNT_ACTOR_INCLUDE,
   lines: {
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
       catalog_item: { select: { sku: true, name: true } },
       location: { select: { code: true } },
@@ -63,6 +77,12 @@ function userLabel(user: {
   return name || user.email;
 }
 
+function actorLabel(
+  user: Parameters<typeof userLabel>[0] | null,
+): string | null {
+  return user ? userLabel(user) : null;
+}
+
 function serializeEntry(
   entry: LineRow['entries'][number],
 ): InventoryCountEntryResponseDto {
@@ -97,6 +117,7 @@ function serializeLine(
     unitCost: cost?.unitCost ?? null,
     unitCostSource: cost?.valueSource ?? null,
     addedOnScanner: line.added_on_scanner,
+    addedOnWeb: line.added_on_web,
     recountRequested: line.recount_requested,
     implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,
@@ -136,13 +157,34 @@ export function serializeInventoryCount(
     completedAt: count.completed_at?.toISOString() ?? null,
     postedAt: count.posted_at?.toISOString() ?? null,
     cancelledAt: count.cancelled_at?.toISOString() ?? null,
+    createdByName: actorLabel(count.created_by),
+    openedByName: actorLabel(count.opened_by),
+    completedByName: actorLabel(count.completed_by),
+    postedByName: actorLabel(count.posted_by),
+    cancelledByName: actorLabel(count.cancelled_by),
+    cancelReason: count.cancel_reason,
     createdAt: count.createdAt.toISOString(),
     lineCount: progress?.lineCount ?? count.lines.length,
     countedLineCount:
       progress?.countedLineCount ??
       count.lines.filter((line) => line.counted_qty !== null).length,
-    lines: count.lines.map((line) =>
-      serializeLine(line, hideExpected, states?.get(line.id), costs),
-    ),
+    lines: [...count.lines]
+      .sort((left, right) =>
+        compareCountLineOrder(
+          {
+            id: left.id,
+            binCode: left.location.code,
+            sku: left.catalog_item.sku,
+          },
+          {
+            id: right.id,
+            binCode: right.location.code,
+            sku: right.catalog_item.sku,
+          },
+        ),
+      )
+      .map((line) =>
+        serializeLine(line, hideExpected, states?.get(line.id), costs),
+      ),
   };
 }
