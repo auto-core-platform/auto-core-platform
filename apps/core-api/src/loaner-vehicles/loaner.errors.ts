@@ -12,6 +12,8 @@ import {
   LOANER_FORBIDDEN_WRITE,
   LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
+  LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
+  LOANER_ODOMETER_OUT_BELOW_LAST,
   LOANER_ORDER_CUSTOMER_MISMATCH,
   LOANER_ORDER_NOT_OPEN,
   LOANER_RETURN_BEFORE_HANDOVER,
@@ -101,6 +103,28 @@ export function loanerOdometerInInvalidException(
     message:
       'Return odometer must be greater than or equal to handover odometer.',
     ...(minOdometer !== undefined && { minOdometer: String(minOdometer) }),
+  });
+}
+
+export function loanerOdometerOutBelowLastException(
+  lastOdometer: number,
+): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_ODOMETER_OUT_BELOW_LAST,
+    message:
+      'Handover odometer must not be below the last known odometer of the vehicle.',
+    minOdometer: String(lastOdometer),
+  });
+}
+
+export function loanerOdometerJumpConfirmRequiredException(
+  lastOdometer: number,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
+    message:
+      'Handover odometer is far above the last known odometer; confirm to proceed.',
+    lastOdometer: String(lastOdometer),
   });
 }
 

@@ -90,6 +90,14 @@ export class WorkshopKpiPartsTurnoverDto {
   slow_movers!: WorkshopKpiSlowMoverDto[];
 }
 
+export class WorkshopKpiUnbilledWorkDto {
+  @ApiProperty() order_count!: number;
+  @ApiProperty({ description: 'Labor hours on the orders, 2 decimals.' })
+  labor_hours!: string;
+  @ApiProperty({ description: 'Estimated net value of all order lines.' })
+  estimated_net!: string;
+}
+
 export class WorkshopKpiUnassignedOrderDto {
   @ApiProperty() id!: string;
   @ApiProperty() order_number!: string;
@@ -141,4 +149,10 @@ export class WorkshopKpiReportResponseDto {
       'Labor entries without end that started before the range end, including entries started before `from`.',
   })
   open_labor_entries!: WorkshopKpiOpenLaborEntryDto[];
+  @ApiProperty({
+    type: WorkshopKpiUnbilledWorkDto,
+    description:
+      'Completed, not yet invoiced orders of the site up to the end of the range.',
+  })
+  unbilled_work!: WorkshopKpiUnbilledWorkDto;
 }
