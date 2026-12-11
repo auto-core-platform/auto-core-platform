@@ -630,6 +630,8 @@
       "title": "Werkstattplaner",
       "previous": "Zurück",
       "next": "Weiter",
+      "today": "Heute",
+      "jumpToDate": "Datum wählen",
       "createOrder": "+ Werkstattauftrag",
       "noBaysTitle": "Keine Hebebühnen konfiguriert",
       "noBaysDescription": "Hebebühnen in den Einstellungen anlegen, um Aufträge zu planen.",

@@ -10,7 +10,7 @@ import {
   type EffectiveHours,
 } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
-import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
+import { addLocalDays, formatDateLabel, formatLocalDate, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
 import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
@@ -133,6 +133,7 @@ export function PlannerWeekGrid({
   now = new Date(),
 }: PlannerWeekGridProps) {
   const { t } = useTranslation('workshop')
+  const todayDate = formatLocalDate(now, timezone)
   const days = dates.map((date) => {
     const hours = getEffectiveHours(date, openings, holidays)
     const { from, to } = localDateRangeToUtc(date, addLocalDays(date, 1), timezone)
@@ -158,7 +159,11 @@ export function PlannerWeekGrid({
         {dates.map((date) => (
           <div
             key={date}
-            className="border-b border-l border-border bg-muted/50 px-2 py-2 text-center text-xs font-medium text-muted-foreground"
+            data-today={date === todayDate ? 'true' : undefined}
+            aria-current={date === todayDate ? 'date' : undefined}
+            className={`border-b border-l border-border px-2 py-2 text-center text-xs font-medium ${
+              date === todayDate ? 'bg-primary text-primary-foreground' : 'bg-muted/50 text-muted-foreground'
+            }`}
           >
             {formatDateLabel(date, timezone)}
           </div>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
-import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
+import { Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -17,6 +17,7 @@ import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/wo
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
+import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
 import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCreateUrlOpener'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
@@ -68,6 +69,7 @@ type WorkshopPlannerPageViewProps = {
   showDay: (date: string) => void
   anchorDate: string
   shiftAnchor: (days: number) => void
+  setAnchorDate: (date: string) => void
   pendingMoves: ReadonlySet<string>
   extendBooking?: PlannerExtendHandler
   isLoading: boolean
@@ -105,6 +107,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     showDay,
     anchorDate,
     shiftAnchor,
+    setAnchorDate,
     pendingMoves,
     extendBooking,
     isLoading,
@@ -133,24 +136,13 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         description={subtitle}
         actions={
           <>
-            <Button
-              variant="outline"
-              size="icon"
-              className="max-md:size-11"
-              onClick={() => shiftAnchor(viewMode === 'day' ? -1 : -7)}
-              aria-label={t('planner.page.previous')}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="max-md:size-11"
-              onClick={() => shiftAnchor(viewMode === 'day' ? 1 : 7)}
-              aria-label={t('planner.page.next')}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+            <PlannerDateNav
+              anchorDate={anchorDate}
+              viewMode={viewMode}
+              timezone={plannerTimezone}
+              shiftAnchor={shiftAnchor}
+              setAnchorDate={setAnchorDate}
+            />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             <Button
               className="max-md:min-h-11"

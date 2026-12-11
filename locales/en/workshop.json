@@ -630,6 +630,8 @@
       "title": "Workshop Planner",
       "previous": "Previous",
       "next": "Next",
+      "today": "Today",
+      "jumpToDate": "Jump to date",
       "createOrder": "+ Workshop Order",
       "noBaysTitle": "No bays configured",
       "noBaysDescription": "Add bays in Settings to start scheduling workshop orders.",

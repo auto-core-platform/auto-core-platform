@@ -1485,3 +1485,76 @@ test.describe('AUT-1160: planner Tag/Woche toggle touch targets', () => {
   })
 })
 
+
+test.describe('AUT-2081: planner Heute button and date jump', () => {
+  async function setupRoutes(page: Page) {
+    const bay = createMockBay({ id: 'bay-aut2081', name: 'Bay 1', isActive: true, sortOrder: 1 })
+    const openings = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, isClosed: false, openTime: '07:30', closeTime: '17:00' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: openings }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          timezone: 'Europe/Vienna',
+          slotMinutes: 60,
+          range: { from: '2026-08-17T05:30:00.000Z', to: '2026-08-24T05:30:00.000Z' },
+          bays: [bay],
+          openings,
+          holidays: [],
+          employeesAway: [],
+          bookings: [],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [bay] }) }),
+    )
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-08-19T08:00:00.000Z'))
+    await setupRoutes(page)
+  })
+
+  for (const width of [375, 1280]) {
+    test(`WHEN the user jumps to a date and presses Heute THEN the planner shows that date and returns to today at ${width}`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner')
+      await page.getByRole('radio', { name: P.viewMode.week, exact: true }).click()
+
+      const jump = page.getByTestId('planner-date-jump')
+      const today = page.getByRole('button', { name: P.page.today, exact: true })
+      await expect(jump).toHaveValue('19.08.2026')
+      await expect(today).toBeDisabled()
+      await expect(page.locator('[data-today="true"]')).toHaveCount(1)
+      await testInfo.attach(`planner-today-marked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await jump.fill('15.09.2026')
+      await expect(jump).toHaveValue('15.09.2026')
+      await expect(page.locator('[data-today="true"]')).toHaveCount(0)
+      await expect(today).toBeEnabled()
+      expect((await today.boundingBox())!.height).toBeGreaterThanOrEqual(width === 375 ? 44 : 0)
+      await testInfo.attach(`planner-date-jumped-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await today.click()
+      await expect(jump).toHaveValue('19.08.2026')
+      await expect(page.locator('[data-today="true"]')).toHaveCount(1)
+    })
+  }
+
+  test('WHEN T is pressed after paging THEN the planner returns to today', async ({ page }) => {
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner')
+    const jump = page.getByTestId('planner-date-jump')
+    await page.getByRole('button', { name: P.page.next, exact: true }).click()
+    await expect(jump).toHaveValue('20.08.2026')
+    await page.locator('body').press('t')
+    await expect(jump).toHaveValue('19.08.2026')
+  })
+})
