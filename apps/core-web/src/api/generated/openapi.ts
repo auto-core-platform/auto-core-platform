@@ -35492,7 +35492,7 @@ export interface operations {
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
-                sortField?: "updatedAt";
+                sortField?: "updatedAt" | "label" | "number" | "customerName" | "vehiclePlate" | "season" | "status" | "binLabel" | "plannedSwapOn";
                 status?: components["schemas"]["TyreSetStatus"];
                 vehicleSearch?: string;
             };
@@ -35533,7 +35533,7 @@ export interface operations {
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
-                sortField?: "updatedAt";
+                sortField?: "updatedAt" | "label" | "number" | "customerName" | "vehiclePlate" | "season" | "status" | "binLabel" | "plannedSwapOn";
                 status?: components["schemas"]["TyreSetStatus"];
                 vehicleSearch?: string;
             };

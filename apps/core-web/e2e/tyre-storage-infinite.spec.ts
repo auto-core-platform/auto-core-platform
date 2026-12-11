@@ -108,4 +108,26 @@ test.describe('Reifenlager infinite list (AUT-962)', () => {
     await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toBeVisible()
     await attach(testInfo, 'tyre-storage-offset-sort-unchanged-de-1280', page)
   })
+
+  // AUT-2092
+  test('a column header click sends the sort to the API', async ({ page }, testInfo) => {
+    await mockSupportRoutes(page)
+    const requests = await mockCursorList(page, { path: '/api/tyre-sets', rows: tyreSetRows() })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, TITLE).navigate(`${PATH}?sortField=plannedSwapOn&sortDirection=asc`)
+
+    await expect(rowLocator(page, 1280).first()).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('sortField') === 'plannedSwapOn')).toBe(true)
+    expect(requests.list.at(-1)?.searchParams.get('sortDirection')).toBe('asc')
+
+    await page.getByRole('button', { name: 'Nummer' }).click()
+    await expect(async () => {
+      const last = requests.list.at(-1)
+      expect(last?.searchParams.get('sortField')).toBe('number')
+      expect(last?.searchParams.get('sortDirection')).toBe('asc')
+    }).toPass()
+    // Label has no sort arrow: not sortable.
+    await expect(page.getByRole('button', { name: 'Bezeichnung' })).toHaveCount(0)
+    await attach(testInfo, 'tyre-storage-column-sort-number-de-1280', page)
+  })
 })
