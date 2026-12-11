@@ -34614,7 +34614,8 @@
           "CUSTOMER_ESTIMATE_DECIDED",
           "WORKSHOP_TASK_WAITING_CUSTOMER",
           "WORKSHOP_ORDER_READY",
-          "WORKSHOP_PART_REQUESTED"
+          "WORKSHOP_PART_REQUESTED",
+          "WORKSHOP_PARTS_READY"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -44687,6 +44688,11 @@
             "type": "number",
             "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
           },
+          "ean": {
+            "type": "string",
+            "nullable": true,
+            "description": "EAN of the linked catalog item (order detail only); used to match scanner input."
+          },
           "unitPrice": {
             "type": "number"
           },
@@ -45157,6 +45163,19 @@
             "type": "string",
             "nullable": true
           },
+          "mechanic_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Assigned mechanic name; only set on list rows (AUT-2049)."
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "nullable": true
+          },
           "callback_phone": {
             "type": "string",
             "nullable": true
@@ -45617,6 +45636,34 @@
           "catalogItemId"
         ]
       },
+      "WorkshopPickAvailabilityLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "A-01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Regal A, Fach 01"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the parent location (warehouse or shelf)."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName"
+        ]
+      },
       "WorkshopPickAvailabilityLineDto": {
         "type": "object",
         "properties": {
@@ -45633,12 +45680,35 @@
             "type": "string",
             "example": "1",
             "description": "Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered."
+          },
+          "reserved": {
+            "type": "string",
+            "example": "2",
+            "description": "Quantity an open reservation already holds for the line."
+          },
+          "available": {
+            "type": "string",
+            "example": "5",
+            "description": "Free stock of the article at the active site."
+          },
+          "location": {
+            "nullable": true,
+            "description": "Source bin: the reservation bin, else the bin with the most free stock. Null without stock.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickAvailabilityLocationDto"
+              }
+            ]
           }
         },
         "required": [
           "workshopTaskLineItemId",
           "remaining",
-          "shortage"
+          "shortage",
+          "reserved",
+          "available",
+          "location"
         ]
       },
       "WorkshopPickAvailabilityResponseDto": {
@@ -51639,6 +51709,11 @@
               }
             ]
           },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the staging tote that holds the order parts (Teileausgabe), when picked."
+          },
           "sequence": {
             "type": "number"
           },
@@ -51931,6 +52006,11 @@
                 "$ref": "#/components/schemas/MechanicTaskBayDto"
               }
             ]
+          },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the staging tote that holds the order parts (Teileausgabe), when picked."
           },
           "sequence": {
             "type": "number"

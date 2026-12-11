@@ -72,6 +72,15 @@ export class MechanicQueueItemDto {
   @ApiProperty({ type: () => MechanicBayDto, required: false, nullable: true })
   bay?: MechanicBayDto | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Code of the staging tote that holds the order parts (Teileausgabe), when picked.',
+  })
+  stagingToteCode?: string | null;
+
   @ApiProperty()
   sequence!: number;
 

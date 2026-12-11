@@ -6,11 +6,19 @@ import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 
 vi.mock('@/api/workshop')
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 describe('usePlannerPendingReschedule', () => {
   const mutateAsync = vi.fn()
   const t = ((key: string) => key) as never
+  const booking = {
+    orderId: 'order-1',
+    orderNumber: 'WO-1',
+    bayId: 'bay-0',
+    scheduledStartAt: '2026-08-20T08:00:00.000Z',
+    scheduledEndAt: '2026-08-20T10:00:00.000Z',
+  }
+  const context = { bookings: [booking] as never, bays: [{ id: 'bay-1', name: 'Bay 1' }], plannerTimezone: 'Europe/Vienna' }
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -22,7 +30,7 @@ describe('usePlannerPendingReschedule', () => {
     let resolve!: () => void
     mutateAsync.mockReturnValue(new Promise<void>((r) => { resolve = r }))
 
-    const { result } = renderHook(() => usePlannerPendingReschedule(t))
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
 
     act(() => {
       result.current.performReschedule(
@@ -48,7 +56,7 @@ describe('usePlannerPendingReschedule', () => {
 
   it('ignores duplicate drops while pending', async () => {
     mutateAsync.mockReturnValue(new Promise(() => {}))
-    const { result } = renderHook(() => usePlannerPendingReschedule(t))
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
 
     act(() => {
       result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
@@ -64,7 +72,7 @@ describe('usePlannerPendingReschedule', () => {
 
   it('toasts on failure', async () => {
     mutateAsync.mockRejectedValue(new Error('fail'))
-    const { result } = renderHook(() => usePlannerPendingReschedule(t))
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
 
     await act(async () => {
       result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
@@ -73,5 +81,51 @@ describe('usePlannerPendingReschedule', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('planner.page.rescheduleFailed'),
     )
+  })
+
+  it('toasts the new slot and undo restores the previous bay, start and end', async () => {
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
+
+    await act(async () => {
+      result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
+    })
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ]
+    expect(message).toBe('planner.page.rescheduled')
+    expect(options.action.label).toBe('planner.page.undo')
+
+    mutateAsync.mockClear()
+    await act(async () => options.action.onClick())
+
+    expect(mutateAsync).toHaveBeenCalledWith({
+      id: 'order-1',
+      bayId: 'bay-0',
+      scheduledStartAt: '2026-08-20T08:00:00.000Z',
+      scheduledEndAt: '2026-08-20T10:00:00.000Z',
+    })
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('planner.page.rescheduleUndone'))
+  })
+
+  it('toasts an error when the undo fails', async () => {
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
+    await act(async () => {
+      result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
+    })
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'planner.page.rescheduled',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'planner.page.undo' }) }),
+      ),
+    )
+    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as { action: { onClick: () => void } }
+
+    mutateAsync.mockRejectedValue(new Error('fail'))
+    await act(async () => options.action.onClick())
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('planner.page.rescheduleFailed'))
   })
 })

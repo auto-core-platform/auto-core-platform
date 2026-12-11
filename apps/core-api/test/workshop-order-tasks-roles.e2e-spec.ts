@@ -664,6 +664,9 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             workshopTaskLineItemId: fixture.lineId,
             remaining: '1',
             shortage: '1',
+            reserved: '0',
+            available: '0',
+            location: null,
           },
         ]);
       },
@@ -682,6 +685,9 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           workshopTaskLineItemId: fixture.lineId,
           remaining: '1',
           shortage: '0',
+          reserved: '0',
+          available: '3',
+          location: expect.objectContaining({ id: expect.any(String) }),
         },
       ]);
     });

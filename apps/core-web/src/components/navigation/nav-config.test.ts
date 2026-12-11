@@ -59,6 +59,10 @@ const UNGATED_ROUTES = [
   '/settings/finance',
 ]
 
+/** Teile-Kommissionierung follows `workshop.order.read`: TECH does not hold it (AUT-2053). */
+const PICK_LIST = '/workshop/pick-list'
+const PICK_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING']
+
 const AGENT = '/agent/supervision'
 const CAMPAIGNS = '/vehicles/open-campaigns'
 const KPI = '/workshop/reports/kpis'
@@ -178,7 +182,7 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 7)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 8)
   })
 })
 
@@ -240,8 +244,9 @@ describe('nav config: visibility per role (ticket table)', () => {
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
+    const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...roleCase.gated].sort(),
     )
   })
 
@@ -320,7 +325,8 @@ describe('nav config: active state carried over from the former list', () => {
     ['/vehicle-stock/42', ['vehicle-stock']],
     ['/vehicle-stock/reports', ['vehicle-stock-reports']],
     ['/workshop/intake', ['workshop-orders']],
-    ['/workshop/pick', ['workshop-orders']],
+    ['/workshop/pick', ['workshop-pick']],
+    ['/workshop/pick-list', ['workshop-pick']],
     ['/workshop/orders/wo-1', ['workshop-orders']],
     ['/purchase-invoices/new', ['purchase-bills']],
     ['/sales/invoices/inv-1', ['sales-invoices']],

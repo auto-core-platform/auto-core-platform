@@ -66,6 +66,7 @@
     "vehicleStockReports": "Stock reports",
     "salesOrders": "Sales Orders",
     "salesInvoices": "Invoices",
+    "workshopPick": "Parts Picking",
     "workshopOrders": "Workshop Orders",
     "workshopBoard": "Workshop Board",
     "workshopPlanner": "Workshop Planner",
@@ -92,6 +93,7 @@
     "workshopBookingRequests": "Booking requests"
   },
   "navKeywords": {
+    "workshopPick": "Pick list picking parts staging commission parts service",
     "openCampaigns": "recall campaign manufacturer action recall code"
   },
   "search": {

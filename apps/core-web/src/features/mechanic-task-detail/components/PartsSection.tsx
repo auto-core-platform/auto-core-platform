@@ -10,6 +10,7 @@ type PartLine = MechanicTaskDetail['lineItems'][number]
 
 type PartsSectionProps = {
   partItems: PartLine[]
+  stagingToteCode?: string | null
   isDone: boolean
   blockedByParts: boolean
   onRequestPart: () => void
@@ -19,12 +20,25 @@ type PartsSectionProps = {
 
 type PartLineRowProps = {
   lineItem: PartLine
+  stagingToteCode?: string | null
   isDone: boolean
   onReceivePart: (lineItemId: string) => void
   receivingLineId: string | null
 }
 
-function PartLineRow({ lineItem, isDone, onReceivePart, receivingLineId }: PartLineRowProps) {
+function PartLineName({ description, toteCode }: { description: string; toteCode?: string | null }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="flex min-w-0 flex-col">
+      <span className="text-sm font-medium">{description}</span>
+      {toteCode ? (
+        <span className="text-sm font-medium text-success">{t('mechanic.taskDetail.parts.tote', { code: toteCode })}</span>
+      ) : null}
+    </div>
+  )
+}
+
+function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivingLineId }: PartLineRowProps) {
   const { t } = useTranslation('workshop')
   const isStaged = lineItem.partExecutionStatus === 'STAGED'
   const canReceive = isStaged && lineItem.blocksCompletion && !isDone
@@ -33,7 +47,7 @@ function PartLineRow({ lineItem, isDone, onReceivePart, receivingLineId }: PartL
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-      <span className="text-sm font-medium">{lineItem.description}</span>
+      <PartLineName description={lineItem.description} toteCode={isStaged ? stagingToteCode : null} />
       <div className="flex flex-wrap items-center gap-3 shrink-0">
         <span className="text-sm text-muted-foreground">
           {t('mechanic.taskDetail.parts.qty', { qty: lineItem.qty })}
@@ -63,6 +77,7 @@ function PartLineRow({ lineItem, isDone, onReceivePart, receivingLineId }: PartL
 
 export function PartsSection({
   partItems,
+  stagingToteCode,
   isDone,
   blockedByParts,
   onRequestPart,
@@ -103,6 +118,7 @@ export function PartsSection({
               <PartLineRow
                 key={lineItem.id}
                 lineItem={lineItem}
+                stagingToteCode={stagingToteCode}
                 isDone={isDone}
                 onReceivePart={onReceivePart}
                 receivingLineId={receivingLineId}
