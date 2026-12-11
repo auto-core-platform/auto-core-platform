@@ -72,6 +72,7 @@
     }
   },
   "tyreReport": {
+    "backToTask": "Back to task",
     "title": "Tyre report",
     "record": "Record tyre measurement",
     "save": "Save measurement",
@@ -342,6 +343,7 @@
         "title": "Customer Complaint"
       },
       "refreshTask": "Refresh task",
+      "measureTyres": "Measure tyres",
       "siblings": {
         "title": "More tasks on this vehicle",
         "open": "Open"
@@ -737,6 +739,16 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "moveMechanic": {
+      "awayTitle": "{{name}} is away on {{date}}",
+      "overlapTitle": "{{name}} is already booked on {{date}}",
+      "awayDescription": "Move order {{orderNumber}}?",
+      "overlapDescription": "Overlaps order {{other}}. Move {{orderNumber}} anyway?",
+      "change": "Change mechanic",
+      "without": "Without mechanic",
+      "anyway": "Move anyway",
+      "cancel": "Cancel"
     },
     "rows": {
       "label": "Rows",

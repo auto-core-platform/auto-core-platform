@@ -214,6 +214,7 @@ model Tenant {
   tyreSetEvents                    TyreSetEvent[]
   tyreSetPreparations              TyreSetPreparation[]
   tyreMeasurements                 TyreMeasurement[]
+  tyreStorageMedia                 TyreStorageMedia[]
   tyreWheelReadings                TyreWheelReading[]
   tyreStorageSettings              TyreStorageSettings?
   documentBrandExtractions         DocumentBrandExtraction[]
@@ -1156,6 +1157,7 @@ model Site {
   tyreSets                       TyreSet[]
   tyreSetPreparations            TyreSetPreparation[]
   tyre_measurements              TyreMeasurement[]
+  tyre_storage_media             TyreStorageMedia[]
   invoices                       Invoice[]
   creditNotes                    CreditNote[]
   workshopEstimates              WorkshopEstimate[]
@@ -5739,13 +5741,37 @@ model TyreWheelReading {
   winter_marking  TyreWinterMarking @default(NONE)
   media_id        String?
   media           WorkshopMedia?    @relation(fields: [tenant_id, media_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  /// Photo taken at the counter (Einlagern without a work order); `media_id` is the work-order photo.
+  storage_media_id String?
+  storage_media    TyreStorageMedia? @relation(fields: [tenant_id, storage_media_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
   evaluation      Json
   damages         String[]          @default([])
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, measurement_id, position])
+  @@unique([tenant_id, storage_media_id])
   @@index([tenant_id, media_id])
   @@map("tyre_wheel_readings")
+}
+
+/// Wheel photo taken while storing a tyre set at the counter; not tied to a work order.
+model TyreStorageMedia {
+  id                  String             @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  site_id             String
+  site                Site               @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  uploaded_by_user_id String?
+  storage_bucket      String
+  storage_key         String
+  mime_type           String
+  size_bytes          Int
+  createdAt           DateTime           @default(now())
+  wheel_readings      TyreWheelReading[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, site_id, createdAt])
+  @@map("tyre_storage_media")
 }
 
 model TyreStorageSettings {

@@ -50,6 +50,11 @@ export class InventoryCountLineResponseDto {
     description: 'A reviewer asked for this line to be counted again.',
   })
   recountRequested!: boolean;
+  @ApiProperty({
+    description:
+      'The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself.',
+  })
+  implausible!: boolean;
   @ApiPropertyOptional({ type: String, nullable: true }) countedQty!:
     string | null;
   @ApiPropertyOptional({

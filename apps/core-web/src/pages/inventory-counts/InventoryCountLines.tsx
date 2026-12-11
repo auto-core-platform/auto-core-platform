@@ -142,6 +142,18 @@ function usePublishRecountPaletteActions(lines: readonly InventoryCountLine[], a
   usePublishMountedRecordActions('inventory_count', records, definitions, context, access, actions.count.countNumber)
 }
 
+/** Server-flagged count far off the expected quantity (without naming it, so blind counts stay blind); counters learn how to confirm. */
+function ImplausibleNotice({ implausible, canEnter }: { implausible: boolean; canEnter: boolean }) {
+  const { t } = useTranslation('inventory')
+  if (!implausible) return null
+  return (
+    <div className="text-sm" data-testid="inventory-count-implausible" role="status">
+      <p className="font-medium text-warning">{t('inventoryCounts.detail.implausibleBadge')}</p>
+      {canEnter ? <p className="text-muted-foreground">{t('inventoryCounts.detail.implausibleConfirm')}</p> : null}
+    </div>
+  )
+}
+
 /** Value of the difference with its source; "unvalued" only where the server values differences (completed, posted). */
 function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
@@ -228,6 +240,7 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
           {t('inventoryCounts.detail.recountBadge')}
         </p>
       ) : null}
+      <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
       {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
       <TrailToggle entries={line.entries} />
@@ -235,7 +248,7 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
   )
 }
 
-const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount']
+const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount', 'implausible']
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({

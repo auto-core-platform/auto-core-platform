@@ -1130,6 +1130,7 @@ export const createMockInventoryCountLine = (
   addedOnScanner: false,
     addedOnWeb: false,
   recountRequested: false,
+  implausible: false,
   countedQty: null,
   onHandAtCount: null,
   bookingDifference: null,
