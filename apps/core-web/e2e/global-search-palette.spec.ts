@@ -427,7 +427,9 @@ test.describe('AUT-663: global search palette', () => {
 
     const detailHeading = page.getByRole('heading', { name: 'Winterräder T-1130QA' });
     await expect(detailHeading).toBeVisible();
-    await expect(page.getByText('Erika Musterfrau · W-1130QA')).toBeVisible();
+    const linkedRecords = page.getByTestId('tyre-set-linked-records');
+    await expect(linkedRecords.getByRole('link', { name: 'Erika Musterfrau' })).toBeVisible();
+    await expect(linkedRecords.getByRole('link', { name: 'W-1130QA' })).toBeVisible();
     await expect(page.getByText('Eingelagert', { exact: true })).toBeVisible();
     await expect(detailHeading).toBeInViewport();
     await testInfo.attach('tyre-set-detail-de-1280', {
