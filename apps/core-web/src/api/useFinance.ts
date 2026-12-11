@@ -77,6 +77,7 @@ export type UpdateRevenueGroupPayload = {
 export function useUpdateRevenueGroup() {
     const queryClient = useQueryClient()
     return useMutation({
+        mutationKey: ['finance', 'revenue-group', 'update'],
         mutationFn: async ({ id, ...data }: UpdateRevenueGroupPayload): Promise<RevenueGroup> => {
             const response = await fetchWithAuth(`/api/finance/revenue-groups/${id}`, {
                 method: 'PATCH',
