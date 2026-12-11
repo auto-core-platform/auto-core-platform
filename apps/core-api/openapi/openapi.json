@@ -231,7 +231,16 @@
     "/api/inventory/locations/tree": {
       "get": {
         "operationId": "LocationController_getTree",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -312,7 +321,16 @@
     "/api/inventory/locations": {
       "get": {
         "operationId": "LocationController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -26610,6 +26628,16 @@
             }
           },
           {
+            "name": "item_id",
+            "required": false,
+            "in": "query",
+            "description": "Existing item: brand and revenue group are taken from it, like in the price list import",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "revenue_group_id",
             "required": false,
             "in": "query",
@@ -30462,6 +30490,9 @@
             "type": "string",
             "nullable": true
           },
+          "is_active": {
+            "type": "boolean"
+          },
           "parent": {
             "$ref": "#/components/schemas/LocationParentResponseDto"
           },
@@ -30488,6 +30519,7 @@
           "name",
           "code",
           "type",
+          "is_active",
           "createdAt",
           "updatedAt",
           "children"
@@ -30522,6 +30554,9 @@
             "type": "string",
             "nullable": true
           },
+          "is_active": {
+            "type": "boolean"
+          },
           "parent": {
             "$ref": "#/components/schemas/LocationParentResponseDto"
           },
@@ -30542,6 +30577,7 @@
           "name",
           "code",
           "type",
+          "is_active",
           "createdAt",
           "updatedAt"
         ]
@@ -31455,6 +31491,10 @@
             "type": "number",
             "nullable": true
           },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
@@ -31797,6 +31837,10 @@
             "type": "string"
           },
           "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "revenue_group_id": {
             "type": "number",
             "nullable": true
           },

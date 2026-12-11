@@ -571,7 +571,8 @@ describe('ImportService supplier price list (characterization)', () => {
       });
     });
 
-    it('creates a catalog item with defaults, a price history row and links the import row', async () => {
+    it('creates a catalog item with defaults, a price history row and links the import row (tenant default revenue group, AUT-2168)', async () => {
+      h.prisma.revenueGroup.findFirst.mockResolvedValue({ id: 5 });
       arrangeApply(h, SUP_JOB, [
         jobRowRecord({
           row_no: 1,
@@ -602,6 +603,7 @@ describe('ImportService supplier price list (characterization)', () => {
           unit: 'pcs',
           brand_id: null,
           ean: null,
+          revenue_group_id: 5,
           source_system: VENDOR_ID,
         },
       });

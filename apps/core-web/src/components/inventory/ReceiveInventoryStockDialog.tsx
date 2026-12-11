@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ReceiveRetailHint } from './ReceiveRetailHint'
+import { ReceiveRetailHint, useApplyReceiveRetail, useReceiveRetailOffer } from './ReceiveRetailHint'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
@@ -134,18 +134,34 @@ function ReceiveCostFields({
   )
 }
 
+async function runAfterReceive(
+  afterReceive: (() => Promise<void>) | undefined,
+  messages: { applied: string; failed: string },
+) {
+  if (!afterReceive) return
+  try {
+    await afterReceive()
+    toast.success(messages.applied)
+  } catch (error: unknown) {
+    toast.error(getErrorMessage(error, messages.failed))
+  }
+}
+
 function useReceiveSubmit({
   itemId,
   locationId,
   parsedUnitCost,
   onDone,
   onQuantityError,
+  afterReceive,
 }: {
   itemId: string
   locationId: string
   parsedUnitCost: number | null | undefined
   onDone: () => void
   onQuantityError: (message: string | null) => void
+  /** Runs once the receipt is booked, e.g. the retail price adjustment. */
+  afterReceive?: () => Promise<void>
 }) {
   const { t } = useTranslation('inventory')
   const receiveMutation = useReceiveInventoryStock(itemId)
@@ -167,6 +183,10 @@ function useReceiveSubmit({
     try {
       await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference))
       toast.success(t('dialogs.receiveStock.success'))
+      await runAfterReceive(afterReceive, {
+        applied: t('retailSuggestion.receiveApplied'),
+        failed: t('retailSuggestion.receiveFailed'),
+      })
       onDone()
     } catch (error: unknown) {
       const message = getErrorMessage(error, t('dialogs.receiveStock.failed'))
@@ -261,6 +281,12 @@ export function ReceiveInventoryStockDialog({
     if (!open) setQuantityError(null)
   }, [open])
   const { locationId, parsedUnitCost, averageCost, valuation } = form
+  const offer = useReceiveRetailOffer(itemId, open, typeof parsedUnitCost === 'number' ? parsedUnitCost : null)
+  const applyRetail = useApplyReceiveRetail(itemId)
+  const [adjustRetail, setAdjustRetail] = React.useState(false)
+  React.useEffect(() => {
+    if (!open) setAdjustRetail(false)
+  }, [open])
 
   const handleSubmit = useReceiveSubmit({
     itemId,
@@ -268,6 +294,7 @@ export function ReceiveInventoryStockDialog({
     parsedUnitCost,
     onDone: () => onOpenChange(false),
     onQuantityError: setQuantityError,
+    afterReceive: offer && adjustRetail ? () => applyRetail(offer) : undefined,
   })
 
   return (
@@ -312,7 +339,7 @@ export function ReceiveInventoryStockDialog({
               onUnitCostChange={form.setUnitCostText}
               averageCost={averageCost}
             />
-            <ReceiveRetailHint itemId={itemId} open={open} enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : null} />
+            {offer ? <ReceiveRetailHint offer={offer} checked={adjustRetail} onCheckedChange={setAdjustRetail} /> : null}
             {locationId ? (
               <ReceiveValueSummary
                 averageCost={averageCost}

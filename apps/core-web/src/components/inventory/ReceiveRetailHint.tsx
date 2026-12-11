@@ -1,18 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useInventoryItem, useUpdateInventoryItem } from '@/api/inventory'
 import { usePriceJumpThreshold, useRetailSuggestion } from '@/api/margin-rules'
-import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { formatCurrency } from '@/lib/format'
-import { getErrorMessage } from '@/lib/error-utils'
 import { useDebouncedCost } from './RetailSuggestion'
 
-type ReceiveRetailHintProps = {
-  itemId: string
-  open: boolean
-  /** Unit cost typed into the receipt; null while empty or invalid. */
-  enteredCost: number | null
-}
+export type RetailOffer = { suggested: number; current: number }
 
 /** True when the rule price moves the current retail price by more than the price jump threshold. */
 export function exceedsPriceJump(current: number, suggested: number, thresholdPercent: number): boolean {
@@ -20,48 +13,57 @@ export function exceedsPriceJump(current: number, suggested: number, thresholdPe
   return (Math.abs(suggested - current) / current) * 100 > thresholdPercent
 }
 
-/** Goods receipt with a new unit cost: offers the retail price per margin rule when it jumps past the threshold. */
-export function ReceiveRetailHint({ itemId, open, enteredCost }: ReceiveRetailHintProps) {
-  const { t } = useTranslation('inventory')
+/** Rule retail price for the unit cost of a goods receipt; null unless it jumps past the threshold. */
+export function useReceiveRetailOffer(itemId: string, open: boolean, enteredCost: number | null): RetailOffer | null {
   const { data: item } = useInventoryItem(open ? itemId : '')
   const { data: threshold } = usePriceJumpThreshold()
   const cost = useDebouncedCost(enteredCost === null ? '' : String(enteredCost))
-  const { data } = useRetailSuggestion({ cost, brandId: item?.brand_id }, open)
-  const update = useUpdateInventoryItem(itemId)
+  const { data } = useRetailSuggestion({ cost, brandId: item?.brand_id, itemId }, open)
   const suggested = data?.retail_price
   if (!item || suggested == null || cost === null || cost === item.cost_price) return null
-  const limit = threshold?.price_jump_threshold_percent ?? 0
-  if (!exceedsPriceJump(item.price, suggested, limit)) return null
+  if (!exceedsPriceJump(item.price, suggested, threshold?.price_jump_threshold_percent ?? 0)) return null
+  return { suggested, current: item.price }
+}
 
-  const apply = async () => {
-    try {
-      await update.mutateAsync({
-        sku: item.sku,
-        name: item.name,
-        cost_price: item.cost_price,
-        retail_price: suggested,
-        brandId: item.brand_id ?? undefined,
-      })
-      toast.success(t('retailSuggestion.receiveApplied'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('retailSuggestion.receiveFailed')))
-    }
+/** Saves the offered retail price; called only after the receipt was booked. */
+export function useApplyReceiveRetail(itemId: string) {
+  const { data: item } = useInventoryItem(itemId)
+  const update = useUpdateInventoryItem(itemId)
+  return async (offer: RetailOffer) => {
+    if (!item) return
+    await update.mutateAsync({
+      sku: item.sku,
+      name: item.name,
+      cost_price: item.cost_price,
+      retail_price: offer.suggested,
+      brandId: item.brand_id ?? undefined,
+    })
   }
+}
 
+/** Choice to adjust the retail price with the receipt; nothing is saved until the receipt is booked. */
+export function ReceiveRetailHint({
+  offer,
+  checked,
+  onCheckedChange,
+}: {
+  offer: RetailOffer
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  const { t } = useTranslation('inventory')
   return (
-    <div
-      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 p-2 text-sm"
+    <label
+      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-muted/40 p-2 text-sm"
       data-testid="receive-retail-hint"
     >
+      <Checkbox checked={checked} onCheckedChange={(next) => onCheckedChange(next === true)} />
       <span>
         {t('retailSuggestion.receiveText', {
-          price: formatCurrency(suggested),
-          current: formatCurrency(item.price),
+          price: formatCurrency(offer.suggested),
+          current: formatCurrency(offer.current),
         })}
       </span>
-      <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={update.isPending} onClick={() => void apply()}>
-        {t('retailSuggestion.receiveApply')}
-      </Button>
-    </div>
+    </label>
   )
 }

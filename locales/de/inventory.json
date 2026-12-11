@@ -109,7 +109,8 @@
     "location": "Lagerort",
     "transferWorkflowHint": "Verwenden Sie eine Umlagerung, um Mengen zu verschieben und Buchungen zu erzeugen.",
     "notAvailable": "k. A.",
-    "onOrder": "Bestellt / unterwegs"
+    "onOrder": "Bestellt / unterwegs",
+    "revenueGroup": "Erlösgruppe"
   },
   "partsList": {
     "title": "Lager",
@@ -1047,9 +1048,8 @@
   "retailSuggestion": {
     "text": "VK laut Regel „{{rule}}“: {{price}}",
     "apply": "Übernehmen",
-    "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}})",
-    "receiveApply": "VK anpassen",
+    "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}}) – mit dem Wareneingang anpassen",
     "receiveApplied": "Verkaufspreis angepasst",
-    "receiveFailed": "Verkaufspreis konnte nicht angepasst werden"
+    "receiveFailed": "Wareneingang gebucht, Verkaufspreis konnte nicht angepasst werden"
   }
 }

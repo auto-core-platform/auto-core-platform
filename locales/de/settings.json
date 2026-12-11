@@ -302,7 +302,9 @@
       "created": "Lagerort angelegt",
       "createFailed": "Lagerort konnte nicht angelegt werden",
       "deleted": "Lagerort gelöscht",
-      "deleteFailed": "Lagerort konnte nicht gelöscht werden"
+      "deleteFailed": "Lagerort konnte nicht gelöscht werden",
+      "updated": "Lagerort gespeichert",
+      "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
       "toggle": "Als Serie anlegen",
@@ -316,7 +318,19 @@
         "tooMany": "Maximal {{max}} pro Serie",
         "missingPrefix": "Name und Code angeben"
       }
-    }
+    },
+    "edit": {
+      "title": "Lagerort bearbeiten",
+      "save": "Speichern",
+      "active": "Aktiv",
+      "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
+      "activeHintAria": "Hinweis zu Aktiv"
+    },
+    "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
+    "inactive": "Inaktiv",
+    "deleteTitle": "Lagerort löschen?",
+    "deleteAction": "Löschen",
+    "cancel": "Abbrechen"
   },
   "marginRules": {
     "createButton": "Margenregel",
@@ -331,7 +345,7 @@
       "title": "Aktive Regeln",
       "description": "Regeln werden von oben nach unten (niedrigste Priorität zuerst) ausgewertet. Die erste passende Regel greift.",
       "infoAria": "Auswertungsregel anzeigen",
-      "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Wareneingang."
+      "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Lager-Wareneingang."
     },
     "columns": {
       "sortPriorityAria": "Priorität sortieren",

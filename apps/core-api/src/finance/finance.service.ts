@@ -347,12 +347,20 @@ export class FinanceService {
     });
     if (existing) throw taken();
     try {
-      return await this.prisma.revenueGroup.create({
-        data: {
-          tenant_id: tenantId,
-          ...data,
-          tax_rate: new Prisma.Decimal(data.tax_rate),
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        if (data.is_default) {
+          await tx.revenueGroup.updateMany({
+            where: { tenant_id: tenantId, is_default: true },
+            data: { is_default: false },
+          });
+        }
+        return tx.revenueGroup.create({
+          data: {
+            tenant_id: tenantId,
+            ...data,
+            tax_rate: new Prisma.Decimal(data.tax_rate),
+          },
+        });
       });
     } catch (error) {
       if (

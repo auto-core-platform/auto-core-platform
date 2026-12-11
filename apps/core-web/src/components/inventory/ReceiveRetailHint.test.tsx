@@ -1,25 +1,18 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ReceiveRetailHint, exceedsPriceJump } from './ReceiveRetailHint'
+import { exceedsPriceJump, useReceiveRetailOffer } from './ReceiveRetailHint'
 import * as inventoryApi from '@/api/inventory'
 import * as marginApi from '@/api/margin-rules'
-import { deInventory } from '@/test/de-inventory'
 
 vi.mock('@/api/inventory')
 vi.mock('@/api/margin-rules')
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const item = { id: 'i1', sku: 'S1', name: 'Filter', price: 10, cost_price: 6, brand_id: 3 }
-const mutateAsync = vi.fn().mockResolvedValue({})
 
-function setup(suggested: number | null, threshold = 20) {
+function setup(suggested: number | null, threshold: number) {
   vi.mocked(inventoryApi.useInventoryItem).mockReturnValue({ data: item } as unknown as ReturnType<
     typeof inventoryApi.useInventoryItem
   >)
-  vi.mocked(inventoryApi.useUpdateInventoryItem).mockReturnValue({
-    mutateAsync,
-    isPending: false,
-  } as unknown as ReturnType<typeof inventoryApi.useUpdateInventoryItem>)
   vi.mocked(marginApi.usePriceJumpThreshold).mockReturnValue({
     data: { price_jump_threshold_percent: threshold },
   } as unknown as ReturnType<typeof marginApi.usePriceJumpThreshold>)
@@ -28,41 +21,40 @@ function setup(suggested: number | null, threshold = 20) {
   } as unknown as ReturnType<typeof marginApi.useRetailSuggestion>)
 }
 
-describe('ReceiveRetailHint', () => {
+describe('exceedsPriceJump', () => {
+  it.each([
+    [10, 13, 20, true],
+    [10, 11, 20, false],
+    [10, 7, 20, true],
+    [0, 5, 20, true],
+  ])('current %s, suggested %s, threshold %s -> %s', (current, suggested, threshold, expected) => {
+    expect(exceedsPriceJump(current, suggested, threshold)).toBe(expected)
+  })
+})
+
+describe('useReceiveRetailOffer', () => {
   beforeEach(() => vi.clearAllMocks())
   afterEach(() => cleanup())
 
-  it('compares the rule price with the price jump threshold', () => {
-    expect(exceedsPriceJump(10, 13, 20)).toBe(true)
-    expect(exceedsPriceJump(10, 11, 20)).toBe(false)
-    expect(exceedsPriceJump(0, 5, 20)).toBe(true)
+  it.each([
+    { name: 'above the threshold', suggested: 13.9, cost: 8.4, offer: { suggested: 13.9, current: 10 } },
+    { name: 'below the threshold', suggested: 11, cost: 8.4, offer: null },
+    { name: 'no matching rule', suggested: null, cost: 8.4, offer: null },
+    { name: 'no cost entered', suggested: 13.9, cost: null, offer: null },
+    { name: 'cost unchanged', suggested: 13.9, cost: 6, offer: null },
+  ])('offer per case: $name', async ({ suggested, cost, offer }) => {
+    setup(suggested, 20)
+    const { result } = renderHook(() => useReceiveRetailOffer('i1', true, cost))
+    // The entered cost settles after a short debounce.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await waitFor(() => expect(result.current).toEqual(offer))
   })
 
-  it('offers the new retail price above the threshold and applies it', async () => {
-    setup(13.9)
-    render(<ReceiveRetailHint itemId="i1" open enteredCost={8.4} />)
-    expect(screen.getByTestId('receive-retail-hint')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: deInventory.retailSuggestion.receiveApply }))
+  it('passes the item id so the server uses its revenue group', async () => {
+    setup(13.9, 20)
+    renderHook(() => useReceiveRetailOffer('i1', true, 8.4))
     await waitFor(() =>
-      expect(mutateAsync).toHaveBeenCalledWith({
-        sku: 'S1',
-        name: 'Filter',
-        cost_price: 6,
-        retail_price: 13.9,
-        brandId: 3,
-      }),
+      expect(marginApi.useRetailSuggestion).toHaveBeenLastCalledWith({ cost: 8.4, brandId: 3, itemId: 'i1' }, true),
     )
-  })
-
-  it('stays hidden below the threshold', () => {
-    setup(11)
-    render(<ReceiveRetailHint itemId="i1" open enteredCost={8.4} />)
-    expect(screen.queryByTestId('receive-retail-hint')).not.toBeInTheDocument()
-  })
-
-  it('stays hidden without a matching rule', () => {
-    setup(null)
-    render(<ReceiveRetailHint itemId="i1" open enteredCost={8.4} />)
-    expect(screen.queryByTestId('receive-retail-hint')).not.toBeInTheDocument()
   })
 })

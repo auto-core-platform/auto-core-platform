@@ -157,6 +157,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
             <RetailSuggestion
               costText={costText === String(item.cost_price) ? '' : costText}
               brandId={brandId}
+              itemId={item.id}
               currentRetail={parseDecimalInput(retailText)}
               onApply={(price) => setRetailText(String(price))}
             />

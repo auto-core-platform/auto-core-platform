@@ -109,7 +109,8 @@
     "location": "Location",
     "transferWorkflowHint": "Use a stock transfer workflow to move quantity and create ledger entries.",
     "notAvailable": "N/A",
-    "onOrder": "On order / in transit"
+    "onOrder": "On order / in transit",
+    "revenueGroup": "Revenue group"
   },
   "partsList": {
     "title": "Inventory",
@@ -1047,9 +1048,8 @@
   "retailSuggestion": {
     "text": "Retail per rule “{{rule}}”: {{price}}",
     "apply": "Apply",
-    "receiveText": "New retail per rule: {{price}} (now {{current}})",
-    "receiveApply": "Update retail",
+    "receiveText": "New retail per rule: {{price}} (now {{current}}) – update with the receipt",
     "receiveApplied": "Retail price updated",
-    "receiveFailed": "Retail price could not be updated"
+    "receiveFailed": "Receipt booked, retail price could not be updated"
   }
 }

@@ -302,7 +302,9 @@
       "created": "Location created successfully",
       "createFailed": "Failed to create location",
       "deleted": "Location deleted",
-      "deleteFailed": "Failed to delete location"
+      "deleteFailed": "Failed to delete location",
+      "updated": "Location saved",
+      "updateFailed": "Failed to save location"
     },
     "series": {
       "toggle": "Create as series",
@@ -316,7 +318,19 @@
       },
       "created": "Totes created: {{count}}",
       "failed": "Already created: {{count}}"
-    }
+    },
+    "edit": {
+      "title": "Edit location",
+      "save": "Save",
+      "active": "Active",
+      "activeHint": "Inactive locations are hidden from pickers. Sub-locations are deactivated too.",
+      "activeHintAria": "About active"
+    },
+    "editAria": "Edit storage location {{name}} ({{code}})",
+    "inactive": "Inactive",
+    "deleteTitle": "Delete location?",
+    "deleteAction": "Delete",
+    "cancel": "Cancel"
   },
   "marginRules": {
     "createButton": "Margin rule",
@@ -331,7 +345,7 @@
       "title": "Active rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
       "infoAria": "Show evaluation rule",
-      "appliesTo": "Applies to: price list import, creating/editing items, goods receipt."
+      "appliesTo": "Applies to: price list import, creating/editing items, stock receipt."
     },
     "columns": {
       "sortPriorityAria": "Sort by priority",

@@ -158,6 +158,7 @@ vi.mock('@/api/locations', () => ({
   useLocationTree: () => locationTreeResult,
   useCreateLocation: () => createLocationResult,
   useDeleteLocation: () => deleteLocationResult,
+  useUpdateLocation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 export const authSessionResult: { data?: { customFieldsEnabled?: boolean; activeSiteId?: string }; isLoading: boolean } = {

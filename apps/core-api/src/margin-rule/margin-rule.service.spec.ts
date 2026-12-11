@@ -19,6 +19,9 @@ describe('MarginRuleService', () => {
     brand: {
       findFirst: jest.fn(),
     },
+    catalogItem: {
+      findFirst: jest.fn(),
+    },
     revenueGroup: {
       findFirst: jest.fn(),
     },
@@ -81,6 +84,34 @@ describe('MarginRuleService', () => {
           where: { tenant_id: 'tenant-1', is_active: true },
         }),
       );
+    });
+
+    it('uses the revenue group of the item, like the import', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([
+        {
+          ...rule,
+          id: 'rule-oil',
+          name: 'Öle',
+          priority: 0,
+          revenue_group_id: 7,
+          markup_percent: new Prisma.Decimal('30.00'),
+          rounding: MarginRoundingStrategy.NONE,
+        },
+        { ...rule, priority: 1 },
+      ]);
+      mockPrisma.catalogItem.findFirst.mockResolvedValue({
+        brand_id: null,
+        revenue_group_id: 7,
+      });
+      const result = await service.suggestRetail({
+        cost_price: 8.4,
+        item_id: 'item-1',
+      });
+      expect(result).toEqual({ retail_price: 10.92, rule_name: 'Öle' });
+      expect(mockPrisma.catalogItem.findFirst).toHaveBeenCalledWith({
+        where: { id: 'item-1', tenant_id: 'tenant-1' },
+        select: { brand_id: true, revenue_group_id: true },
+      });
     });
 
     it('returns no suggestion when no rule matches the cost', async () => {

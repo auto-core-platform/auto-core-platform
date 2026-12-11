@@ -90,9 +90,15 @@ export class MarginRuleService {
       rounding: rule.rounding,
       is_active: rule.is_active,
     }));
+    const item = query.item_id
+      ? await this.prisma.catalogItem.findFirst({
+          where: { id: query.item_id, tenant_id: tenantId },
+          select: { brand_id: true, revenue_group_id: true },
+        })
+      : null;
     const context = {
-      brandId: query.brand_id ?? null,
-      revenueGroupId: query.revenue_group_id ?? null,
+      brandId: query.brand_id ?? item?.brand_id ?? null,
+      revenueGroupId: query.revenue_group_id ?? item?.revenue_group_id ?? null,
     };
     const matched = findMatchingMarginRule(query.cost_price, items, context);
     const retail = retailFromCost(query.cost_price, null, items, context);

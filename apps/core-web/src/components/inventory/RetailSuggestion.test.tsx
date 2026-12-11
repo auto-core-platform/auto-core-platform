@@ -25,21 +25,18 @@ describe('RetailSuggestion', () => {
     expect(onApply).toHaveBeenCalledWith(13.9)
   })
 
-  it('shows nothing without a matching rule (empty state)', () => {
-    mockSuggestion({ retail_price: null, rule_name: null })
-    render(<RetailSuggestion costText="8.4" currentRetail={null} onApply={vi.fn()} />)
-    expect(screen.queryByTestId('retail-suggestion')).not.toBeInTheDocument()
-  })
-
-  it('shows nothing when the entered retail price already equals the suggestion', () => {
-    mockSuggestion({ retail_price: 13.9, rule_name: 'Kleinteile' })
-    render(<RetailSuggestion costText="8.4" currentRetail={13.9} onApply={vi.fn()} />)
-    expect(screen.queryByTestId('retail-suggestion')).not.toBeInTheDocument()
-  })
-
-  it('shows nothing for an empty cost (error-free no-input state)', () => {
-    mockSuggestion(undefined)
-    render(<RetailSuggestion costText="" currentRetail={null} onApply={vi.fn()} />)
+  it.each([
+    { name: 'no matching rule', data: { retail_price: null, rule_name: null }, costText: '8.4', currentRetail: null },
+    {
+      name: 'retail already equals the suggestion',
+      data: { retail_price: 13.9, rule_name: 'K' },
+      costText: '8.4',
+      currentRetail: 13.9,
+    },
+    { name: 'empty cost', data: undefined, costText: '', currentRetail: null },
+  ])('shows nothing: $name', ({ data, costText, currentRetail }) => {
+    mockSuggestion(data)
+    render(<RetailSuggestion costText={costText} currentRetail={currentRetail} onApply={vi.fn()} />)
     expect(screen.queryByTestId('retail-suggestion')).not.toBeInTheDocument()
   })
 })

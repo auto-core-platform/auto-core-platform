@@ -9394,6 +9394,7 @@ export interface components {
             /** @enum {string} */
             type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
             parent_id?: string | null;
+            is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
             _count?: components["schemas"]["LocationCountsDto"];
             /** Format: date-time */
@@ -9409,6 +9410,7 @@ export interface components {
             /** @enum {string} */
             type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
             parent_id?: string | null;
+            is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
             _count?: components["schemas"]["LocationCountsDto"];
             /** Format: date-time */
@@ -9659,6 +9661,7 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            revenue_group_id?: number | null;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
@@ -9750,6 +9753,7 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            revenue_group_id?: number | null;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
@@ -21540,7 +21544,9 @@ export interface operations {
     };
     LocationController_getTree: {
         parameters: {
-            query?: never;
+            query?: {
+                includeInactive?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21599,7 +21605,9 @@ export interface operations {
     };
     LocationController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                includeInactive?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -36847,6 +36855,8 @@ export interface operations {
                 brand_id?: number;
                 /** @description Purchase (cost) price */
                 cost_price: number;
+                /** @description Existing item: brand and revenue group are taken from it, like in the price list import */
+                item_id?: string;
                 revenue_group_id?: number;
             };
             header?: never;
