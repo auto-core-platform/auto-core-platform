@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
@@ -36,6 +37,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: SEARCH_RESULT }))
+  await mockEmptyLastOdometer(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({ status: 201, json: order })
@@ -44,6 +46,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) => route.fulfill({ json: SEARCH_RESULT.data.vehicles[0] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cus-1'), (route) => route.fulfill({ json: { id: 'cus-1', phone: null } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/notices'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockVehicle({ id: 'veh-123' }) }))

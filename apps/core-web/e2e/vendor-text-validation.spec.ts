@@ -47,6 +47,8 @@ for (const { width, height } of viewports) {
         route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })),
       )
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}/bank-history`), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}/payables`), (route) => route.fulfill({ json: { open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 } }))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}/invoices`), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 0 } } }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}`), (route) => route.fulfill(json(detail)))
       await new AutoCorePage(page, VENDOR.name).navigate(`/vendors/${VENDOR.id}`)
 

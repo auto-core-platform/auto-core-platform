@@ -27,6 +27,7 @@ function estimateRow(
     total_net: null,
     total_gross: null,
     approvals: [],
+    overruns: [],
     estimate: {
       estimate_number: 'EST-1',
       workshop_order_id: '00000000-0000-4000-8000-000000000001',

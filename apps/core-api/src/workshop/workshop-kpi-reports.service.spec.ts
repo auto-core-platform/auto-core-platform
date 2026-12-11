@@ -232,10 +232,7 @@ describe('WorkshopKpiReportsService', () => {
           started_at: new Date('2026-01-03T01:00:00.000Z'),
           ended_at: new Date('2026-01-03T07:00:00.000Z'),
         }])
-        .mockResolvedValueOnce([{
-          employee_id: 'employee-1',
-          started_at: new Date('2026-01-03T08:00:00.000Z'),
-        }]) },
+        .mockResolvedValueOnce([openEntry('employee-1', '2026-01-03T08:00:00.000Z')]) },
       invoice: { findMany: jest.fn().mockResolvedValue([
         {
           id: 'invoice-1',
@@ -328,6 +325,8 @@ describe('WorkshopKpiReportsService', () => {
       productivity_percent: '50.00',
       closed_orders: 1,
       average_net_revenue_per_order: '110.00',
+      effective_hourly_rate: '20.00',
+      revenue_per_clocked_hour: '10.00',
       open_labor_entry_count: 1,
     });
     expect(report.parts_turnover).toMatchObject({
@@ -425,13 +424,15 @@ describe('WorkshopKpiReportsService', () => {
       activeSchedule,
       formerSchedule,
     ]);
-    prisma.laborEntry.findMany.mockResolvedValue([
-      {
-        employee_id: 'former-mechanic',
-        started_at: new Date('2026-01-05T08:00:00.000Z'),
-        ended_at: new Date('2026-01-05T10:00:00.000Z'),
-      },
-    ]);
+    prisma.laborEntry.findMany
+      .mockResolvedValueOnce([
+        {
+          employee_id: 'former-mechanic',
+          started_at: new Date('2026-01-05T08:00:00.000Z'),
+          ended_at: new Date('2026-01-05T10:00:00.000Z'),
+        },
+      ])
+      .mockResolvedValueOnce([]);
 
     const report = await service.getReport({
       siteId: 'site-1',
@@ -489,6 +490,18 @@ type ReportFixture = {
   invoices?: unknown[];
   creditNotes?: unknown[];
 };
+
+function openEntry(employeeId: string, startedAt: string) {
+  return {
+    id: `open-${employeeId}`,
+    employee_id: employeeId,
+    started_at: new Date(startedAt),
+    workshop_task: {
+      title: 'Brake job',
+      workshop_order: { id: 'order-1', order_number: 'WO-1' },
+    },
+  };
+}
 
 function reportService(fixture: ReportFixture) {
   const prisma = {
@@ -714,8 +727,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         { employee_id: 'm1', started_at: new Date('2026-01-30T08:00:00.000Z'), ended_at: null },
       ],
       openEntries: [
-        { employee_id: 'm1', started_at: new Date('2026-02-02T23:30:00.000Z') },
-        { employee_id: 'ghost', started_at: new Date('2026-01-30T08:00:00.000Z') },
+        openEntry('m1', '2026-02-02T23:30:00.000Z'),
+        openEntry('ghost', '2026-01-30T08:00:00.000Z'),
       ],
       invoices: [
         {
@@ -758,14 +771,14 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           available_hours: '12.00', clocked_hours: '3.50', sold_hours: '2.00',
           labor_net_revenue: '100.00', parts_net_revenue: '30.00', fees_net_revenue: '0.00',
           utilisation_percent: '29.17', productivity_percent: '57.14',
-          closed_orders: 1, average_net_revenue_per_order: '130.00', open_labor_entry_count: 0,
+          closed_orders: 1, average_net_revenue_per_order: '130.00', effective_hourly_rate: '50.00', revenue_per_clocked_hour: '28.57', open_labor_entry_count: 0,
         },
         {
           key: '2026-W06', period: '2026-W06', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
           available_hours: '8.00', clocked_hours: '2.00', sold_hours: '0.50',
           labor_net_revenue: '40.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
           utilisation_percent: '25.00', productivity_percent: '25.00',
-          closed_orders: 1, average_net_revenue_per_order: '40.00', open_labor_entry_count: 1,
+          closed_orders: 1, average_net_revenue_per_order: '40.00', effective_hourly_rate: '80.00', revenue_per_clocked_hour: '20.00', open_labor_entry_count: 1,
         },
       ],
       meta: {
@@ -778,9 +791,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         available_hours: '20.00', clocked_hours: '5.50', sold_hours: '2.50',
         labor_net_revenue: '140.00', parts_net_revenue: '30.00', fees_net_revenue: '0.00',
         utilisation_percent: '27.50', productivity_percent: '45.45',
-        closed_orders: 1, average_net_revenue_per_order: '170.00', open_labor_entry_count: 1,
+        closed_orders: 1, average_net_revenue_per_order: '170.00', effective_hourly_rate: '56.00', revenue_per_clocked_hour: '25.45', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      open_labor_entries: [
+        {
+          id: 'open-m1', period: '2026-W06', mechanic_id: 'm1', mechanic_name: 'Mechanic One', started_at: '2026-02-02T23:30:00.000Z',
+          task_title: 'Brake job', workshop_order_id: 'order-1', order_number: 'WO-1',
+        },
+      ],
     });
 
     const rangeStart = new Date('2026-01-28T23:00:00.000Z');
@@ -825,10 +844,21 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       where: {
         tenant_id: 'tenant-1',
         ended_at: null,
-        started_at: { gte: rangeStart, lt: rangeEnd },
+        started_at: { lt: rangeEnd },
         workshop_task: scopedTask,
       },
-      select: { employee_id: true, started_at: true },
+      orderBy: { started_at: 'asc' },
+      select: {
+        id: true,
+        employee_id: true,
+        started_at: true,
+        workshop_task: {
+          select: {
+            title: true,
+            workshop_order: { select: { id: true, order_number: true } },
+          },
+        },
+      },
     });
     expect(prisma.invoice.findMany).toHaveBeenCalledWith({
       where: {
@@ -1004,7 +1034,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         // Entirely before the range: no hours, but the mechanic is still listed.
         { employee_id: 'm4', started_at: new Date('2026-03-01T20:00:00.000Z'), ended_at: new Date('2026-03-01T21:00:00.000Z') },
       ],
-      openEntries: [{ employee_id: 'm2', started_at: new Date('2026-03-02T09:00:00.000Z') }],
+      openEntries: [openEntry('m2', '2026-03-02T09:00:00.000Z')],
       invoices: [
         {
           id: 'invoice-1',
@@ -1066,28 +1096,28 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           available_hours: '8.00', clocked_hours: '4.00', sold_hours: '2.25',
           labor_net_revenue: '72.50', parts_net_revenue: '17.50', fees_net_revenue: '0.00',
           utilisation_percent: '50.00', productivity_percent: '56.25',
-          closed_orders: 2, average_net_revenue_per_order: '45.00', open_labor_entry_count: 0,
+          closed_orders: 2, average_net_revenue_per_order: '45.00', effective_hourly_rate: '32.22', revenue_per_clocked_hour: '18.13', open_labor_entry_count: 0,
         },
         {
           key: 'm2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two', mechanic_inactive: false,
           available_hours: '8.00', clocked_hours: '0.00', sold_hours: '6.75',
           labor_net_revenue: '197.50', parts_net_revenue: '52.50', fees_net_revenue: '0.00',
           utilisation_percent: '0.00', productivity_percent: null,
-          closed_orders: 2, average_net_revenue_per_order: '125.00', open_labor_entry_count: 1,
+          closed_orders: 2, average_net_revenue_per_order: '125.00', effective_hourly_rate: '29.26', revenue_per_clocked_hour: null, open_labor_entry_count: 1,
         },
         {
           key: 'm3', period: '2026-03-02–2026-03-02', mechanic_id: 'm3', mechanic_name: 'Other site', mechanic_inactive: false,
           available_hours: '0.00', clocked_hours: '1.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: '0.00',
-          closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
+          closed_orders: 0, average_net_revenue_per_order: null, effective_hourly_rate: null, revenue_per_clocked_hour: '0.00', open_labor_entry_count: 0,
         },
         {
           key: 'm4', period: '2026-03-02–2026-03-02', mechanic_id: 'm4', mechanic_name: 'Clock only', mechanic_inactive: false,
           available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: null,
-          closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
+          closed_orders: 0, average_net_revenue_per_order: null, effective_hourly_rate: null, revenue_per_clocked_hour: null, open_labor_entry_count: 0,
         },
       ],
       meta: {
@@ -1100,9 +1130,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         available_hours: '16.00', clocked_hours: '5.00', sold_hours: '10.00',
         labor_net_revenue: '270.00', parts_net_revenue: '70.00', fees_net_revenue: '0.00',
         utilisation_percent: '31.25', productivity_percent: '200.00',
-        closed_orders: 2, average_net_revenue_per_order: '172.50', open_labor_entry_count: 1,
+        closed_orders: 2, average_net_revenue_per_order: '172.50', effective_hourly_rate: '27.00', revenue_per_clocked_hour: '54.00', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      open_labor_entries: [
+        {
+          id: 'open-m2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two', started_at: '2026-03-02T09:00:00.000Z',
+          task_title: 'Brake job', workshop_order_id: 'order-1', order_number: 'WO-1',
+        },
+      ],
     });
   });
 
@@ -1114,7 +1150,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         { id: 'o1', name: 'Open only', is_active: true },
       ],
       schedules: [siteSchedule('m1')],
-      openEntries: [{ employee_id: 'o1', started_at: new Date('2026-03-02T09:00:00.000Z') }],
+      openEntries: [openEntry('o1', '2026-03-02T09:00:00.000Z')],
       invoices: [{
         id: 'invoice-1',
         date: new Date('2026-03-02T15:00:00.000Z'),
@@ -1143,24 +1179,53 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         available_hours: '8.00', clocked_hours: '0.00', sold_hours: '2.00',
         labor_net_revenue: '40.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
         utilisation_percent: '0.00', productivity_percent: null,
-        closed_orders: 1, average_net_revenue_per_order: '40.00', open_labor_entry_count: 0,
+        closed_orders: 1, average_net_revenue_per_order: '40.00', effective_hourly_rate: '20.00', revenue_per_clocked_hour: null, open_labor_entry_count: 0,
       },
       {
         key: 't1', period: '2026-03-02–2026-03-02', mechanic_id: 't1', mechanic_name: 'Task only', mechanic_inactive: false,
         available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
-        closed_orders: 1, average_net_revenue_per_order: '0.00', open_labor_entry_count: 0,
+        closed_orders: 1, average_net_revenue_per_order: '0.00', effective_hourly_rate: null, revenue_per_clocked_hour: null, open_labor_entry_count: 0,
       },
       {
         key: 'o1', period: '2026-03-02–2026-03-02', mechanic_id: 'o1', mechanic_name: 'Open only', mechanic_inactive: false,
         available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
-        closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 1,
+        closed_orders: 0, average_net_revenue_per_order: null, effective_hourly_rate: null, revenue_per_clocked_hour: null, open_labor_entry_count: 1,
       },
     ]);
     expect(report.meta.unassigned_mechanic_count).toBe(2);
+  });
+
+  it.each(['mechanic', 'week', 'month'] as const)('AUT-1970: counts and lists an open entry that started before the range, scoped by tenant and site (%s)', async (groupBy) => {
+    const { service, prisma } = reportService({
+      employees: [{ id: 'm1', name: 'Florian', is_active: true }],
+      schedules: [siteSchedule('m1')],
+      openEntries: [openEntry('m1', '2026-10-01T08:00:00.000Z')],
+    });
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-11-07', to: '2026-12-06', groupBy,
+    });
+
+    expect(report.data[0].open_labor_entry_count).toBe(1);
+    expect(report.totals.open_labor_entry_count).toBe(1);
+    expect(report.open_labor_entries[0].period).toBe(report.data[0].period);
+    expect(report.open_labor_entries).toEqual([
+      {
+        id: 'open-m1', period: report.data[0].period, mechanic_id: 'm1', mechanic_name: 'Florian',
+        started_at: '2026-10-01T08:00:00.000Z', task_title: 'Brake job',
+        workshop_order_id: 'order-1', order_number: 'WO-1',
+      },
+    ]);
+    const where = prisma.laborEntry.findMany.mock.calls
+      .map(([args]) => args.where)
+      .find((w: { ended_at: unknown }) => w.ended_at === null);
+    expect(where.started_at).toEqual({ lt: expect.any(Date) });
+    expect(where.tenant_id).toBe('tenant-1');
+    expect(where.workshop_task.workshop_order).toEqual({ tenant_id: 'tenant-1', site_id: 'site-1' });
   });
 
   describe('invoiced work without a mechanic', () => {
@@ -1350,6 +1415,8 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       sold_hours: '0.00',
       closed_orders: 0,
       average_net_revenue_per_order: null,
+      effective_hourly_rate: null,
+      revenue_per_clocked_hour: null,
     });
     expect(report.data[0]).toMatchObject({
       labor_net_revenue: '0.00',

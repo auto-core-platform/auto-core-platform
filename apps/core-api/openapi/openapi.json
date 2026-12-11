@@ -4405,6 +4405,31 @@
         ]
       }
     },
+    "/api/vendors/payables": {
+      "get": {
+        "operationId": "VendorController_payablesByVendor",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorPayablesRowDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open and overdue amount per supplier (AUT-1841)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/vendors/duplicates": {
       "get": {
         "operationId": "VendorController_findDuplicates",
@@ -4545,6 +4570,92 @@
             "description": "Vendor not found."
           }
         },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/payables": {
+      "get": {
+        "operationId": "VendorController_getPayables",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPayablesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open and overdue amount of one supplier (AUT-1841)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/invoices": {
+      "get": {
+        "operationId": "VendorController_getInvoices",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "openOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorInvoicePageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Paged bill history of one supplier (AUT-1841)",
         "tags": [
           "Vendor"
         ]
@@ -10299,6 +10410,38 @@
         ]
       }
     },
+    "/api/workshop/orders/last-odometer": {
+      "get": {
+        "operationId": "WorkshopController_lastOdometer",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "description": "Vehicle whose last known odometer is wanted.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastOdometerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Last known odometer of a vehicle (order history, else vehicle record)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}": {
       "get": {
         "operationId": "WorkshopController_findOne",
@@ -11269,6 +11412,15 @@
             }
           },
           {
+            "name": "deviating",
+            "required": false,
+            "in": "query",
+            "description": "Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -11542,6 +11694,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "deviating",
+            "required": false,
+            "in": "query",
+            "description": "Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -34414,6 +34575,35 @@
           "meta"
         ]
       },
+      "VendorPayablesRowDto": {
+        "type": "object",
+        "properties": {
+          "open_amount": {
+            "type": "string",
+            "description": "Open amount of all posted bills"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Part of the open amount past its due date"
+          },
+          "open_count": {
+            "type": "number"
+          },
+          "overdue_count": {
+            "type": "number"
+          },
+          "vendor_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "open_amount",
+          "overdue_amount",
+          "open_count",
+          "overdue_count",
+          "vendor_id"
+        ]
+      },
       "VendorDuplicateCandidateDto": {
         "type": "object",
         "properties": {
@@ -34455,6 +34645,103 @@
             }
           }
         }
+      },
+      "VendorPayablesDto": {
+        "type": "object",
+        "properties": {
+          "open_amount": {
+            "type": "string",
+            "description": "Open amount of all posted bills"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Part of the open amount past its due date"
+          },
+          "open_count": {
+            "type": "number"
+          },
+          "overdue_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "open_amount",
+          "overdue_amount",
+          "open_count",
+          "overdue_count"
+        ]
+      },
+      "VendorInvoiceRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_invoice_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "POSTED",
+              "PAID",
+              "CANCELLED"
+            ]
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "open_amount": {
+            "type": "string",
+            "description": "Decimal string; 0.00 unless the bill is posted"
+          },
+          "is_overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_number",
+          "vendor_invoice_number",
+          "status",
+          "invoice_date",
+          "due_date",
+          "total_amount",
+          "open_amount",
+          "is_overdue"
+        ]
+      },
+      "VendorInvoicePageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorInvoiceRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
       },
       "VendorArticleCatalogItemDto": {
         "type": "object",
@@ -44067,6 +44354,18 @@
           "scheduledEndAt": {
             "type": "string"
           },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer (ISO 8601)."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "description": "Extra work up to this amount (cents) needs no callback."
+          },
           "odometer": {
             "type": "number"
           },
@@ -44718,6 +45017,18 @@
             "type": "string",
             "nullable": true
           },
+          "pickup_promised_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "callback_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval_limit_cents": {
+            "type": "number",
+            "nullable": true
+          },
           "staging_location_id": {
             "type": "string",
             "nullable": true
@@ -44842,6 +45153,37 @@
           "meta"
         ]
       },
+      "LastOdometerResponseDto": {
+        "type": "object",
+        "properties": {
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "recordedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the reading was recorded (last write of the order, i.e. intake for a taken-over appointment); null for a vehicle-record value."
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ORDER",
+              "VEHICLE"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "odometer",
+          "recordedAt",
+          "orderNumber"
+        ]
+      },
       "UpdateWorkshopOrderDto": {
         "type": "object",
         "properties": {
@@ -44850,6 +45192,11 @@
           },
           "notes": {
             "type": "string"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (ISO 8601); null clears it."
           },
           "bayId": {
             "type": "string",
@@ -45633,6 +45980,16 @@
             "type": "string",
             "nullable": true
           },
+          "effective_hourly_rate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Labour net revenue / sold (invoiced) hours; null at 0 hours."
+          },
+          "revenue_per_clocked_hour": {
+            "type": "string",
+            "nullable": true,
+            "description": "Labour net revenue / clocked hours; null at 0 hours."
+          },
           "open_labor_entry_count": {
             "type": "number"
           }
@@ -45653,6 +46010,8 @@
           "productivity_percent",
           "closed_orders",
           "average_net_revenue_per_order",
+          "effective_hourly_rate",
+          "revenue_per_clocked_hour",
           "open_labor_entry_count"
         ]
       },
@@ -45796,6 +46155,47 @@
           "slow_movers"
         ]
       },
+      "WorkshopKpiOpenLaborEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "mechanic_id": {
+            "type": "string"
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "task_title": {
+            "type": "string"
+          },
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "period",
+          "mechanic_id",
+          "mechanic_name",
+          "started_at",
+          "task_title",
+          "workshop_order_id",
+          "order_number"
+        ]
+      },
       "WorkshopKpiReportResponseDto": {
         "type": "object",
         "properties": {
@@ -45813,13 +46213,21 @@
           },
           "parts_turnover": {
             "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
+          },
+          "open_labor_entries": {
+            "description": "Labor entries without end that started before the range end, including entries started before `from`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiOpenLaborEntryDto"
+            }
           }
         },
         "required": [
           "data",
           "meta",
           "totals",
-          "parts_turnover"
+          "parts_turnover",
+          "open_labor_entries"
         ]
       },
       "WorkshopMechanicFindingMediaDto": {
@@ -46902,6 +47310,17 @@
             "type": "string",
             "nullable": true
           },
+          "current_total_gross": {
+            "type": "string",
+            "nullable": true
+          },
+          "deviation_pct": {
+            "type": "string",
+            "nullable": true
+          },
+          "deviates": {
+            "type": "boolean"
+          },
           "customer_phone": {
             "type": "string",
             "nullable": true
@@ -46933,6 +47352,9 @@
           "valid_until",
           "decided_at",
           "total_gross",
+          "current_total_gross",
+          "deviation_pct",
+          "deviates",
           "customer_phone",
           "phone_consent_allowed",
           "follow_up"

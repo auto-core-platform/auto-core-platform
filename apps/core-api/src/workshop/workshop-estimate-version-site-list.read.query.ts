@@ -20,6 +20,10 @@ export const ESTIMATE_VERSION_SITE_LIST_SELECT = {
   valid_until: true,
   total_net: true,
   total_gross: true,
+  overruns: {
+    take: 1,
+    select: { notified_at: true, notified_amount_gross: true },
+  },
   approvals: {
     orderBy: [{ decided_at: 'desc' }],
     take: 1,
@@ -70,6 +74,7 @@ export function mapEstimateVersionListRow(
     channel: row.approvals[0]?.channel ?? null,
     total_net: row.total_net,
     total_gross: row.total_gross,
+    overrun: row.overruns[0] ?? null,
     estimate: row.estimate,
   };
 }

@@ -10,6 +10,8 @@ import {
   IsUUID,
   IsEnum,
   IsIn,
+  IsISO8601,
+  MaxLength,
   ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -100,6 +102,28 @@ export class CreateWorkshopOrderDto {
   @IsOptional()
   @IsString()
   scheduledEndAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Pickup time promised to the customer (ISO 8601).',
+  })
+  @IsOptional()
+  @IsISO8601()
+  pickupPromisedAt?: string;
+
+  @ApiPropertyOptional({ maxLength: 40 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  callbackPhone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Extra work up to this amount (cents) needs no callback.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  approvalLimitCents?: number;
 
   @ApiPropertyOptional()
   @ValidateIf(

@@ -1,5 +1,12 @@
 {
   "workshopKpi": {
+    "openEntries": {
+      "title": "Offene Zeiten",
+      "trigger_one": "{{count}} offene Zeit anzeigen",
+      "trigger_other": "{{count}} offene Zeiten anzeigen",
+      "since": "läuft seit {{when}}",
+      "stale": "über 24 h"
+    },
     "untilToday": "Kennzahlen bis heute ({{date}})",
     "pageTitle": "Werkstatt-KPIs",
     "pageDescription": "Auslastung, Leistungsgrad und Lagerumschlag.",
@@ -23,6 +30,8 @@
     },
     "never": "Nie",
     "laborPerformance": {
+      "rateHintLabel": "Erklärung Stundensätze",
+      "rateHint": "Ø Stundensatz = Arbeit netto ÷ fakturierte Std. Erlös/Std. gestempelt = Arbeit netto ÷ gestempelte Std. — bei 0 Std.",
       "title": "Arbeitsleistung",
       "empty": "Keine Daten für den ausgewählten Zeitraum.",
       "metaFooter": "Zeitzone: {{- timezone}} · {{count}} ohne Standort",
@@ -39,6 +48,8 @@
         "productivity": "Leistungsgrad",
         "orders": "Aufträge",
         "avgNetPerOrder": "Ø Netto/Auftrag",
+        "effectiveHourlyRate": "Ø Stundensatz",
+        "revenuePerClockedHour": "Erlös/Std. gestempelt",
         "openTimes": "Offene Zeiten"
       }
     },
@@ -72,6 +83,8 @@
         "productivityPercent": "Leistungsgrad (%)",
         "closedOrders": "Abgeschlossene Aufträge",
         "avgNetRevenuePerOrderEur": "Nettoerlös je Auftrag (EUR)",
+        "effectiveHourlyRateEur": "Ø Stundensatz fakturiert (EUR)",
+        "revenuePerClockedHourEur": "Erlös je gestempelter Stunde (EUR)",
         "openLaborEntries": "Offene Zeiteinträge",
         "issuedCostEur": "Abgangskosten (EUR)",
         "averageStockValueEur": "Durchschnittlicher Lagerwert (EUR)",

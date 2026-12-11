@@ -1371,6 +1371,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and overdue amount per supplier (AUT-1841) */
+        get: operations["VendorController_payablesByVendor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/duplicates": {
         parameters: {
             query?: never;
@@ -1399,6 +1416,40 @@ export interface paths {
         put: operations["VendorController_update"];
         post?: never;
         delete: operations["VendorController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{id}/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and overdue amount of one supplier (AUT-1841) */
+        get: operations["VendorController_getPayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paged bill history of one supplier (AUT-1841) */
+        get: operations["VendorController_getInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2999,6 +3050,23 @@ export interface paths {
         };
         /** Bounded match count for the workshop order list (ADR-0035) */
         get: operations["WorkshopController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/last-odometer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last known odometer of a vehicle (order history, else vehicle record) */
+        get: operations["WorkshopController_lastOdometer"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10487,6 +10555,15 @@ export interface components {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        VendorPayablesRowDto: {
+            /** @description Open amount of all posted bills */
+            open_amount: string;
+            /** @description Part of the open amount past its due date */
+            overdue_amount: string;
+            open_count: number;
+            overdue_count: number;
+            vendor_id: string;
+        };
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
@@ -10495,6 +10572,34 @@ export interface components {
         };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+        };
+        VendorPayablesDto: {
+            /** @description Open amount of all posted bills */
+            open_amount: string;
+            /** @description Part of the open amount past its due date */
+            overdue_amount: string;
+            open_count: number;
+            overdue_count: number;
+        };
+        VendorInvoiceRowDto: {
+            id: string;
+            invoice_number: string | null;
+            vendor_invoice_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
+            /** Format: date-time */
+            invoice_date: string;
+            /** Format: date-time */
+            due_date: string;
+            /** @description Decimal string */
+            total_amount: string;
+            /** @description Decimal string; 0.00 unless the bill is posted */
+            open_amount: string;
+            is_overdue: boolean;
+        };
+        VendorInvoicePageDto: {
+            data: components["schemas"]["VendorInvoiceRowDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
         };
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -13323,6 +13428,11 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /** @description Pickup time promised to the customer (ISO 8601). */
+            pickupPromisedAt?: string;
+            callbackPhone?: string;
+            /** @description Extra work up to this amount (cents) needs no callback. */
+            approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
             reportedIssue?: string;
@@ -13498,6 +13608,9 @@ export interface components {
             reported_issue?: string | null;
             reportedIssue?: string | null;
             notes?: string | null;
+            pickup_promised_at?: string | null;
+            callback_phone?: string | null;
+            approval_limit_cents?: number | null;
             staging_location_id?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
@@ -13524,9 +13637,19 @@ export interface components {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        LastOdometerResponseDto: {
+            odometer: number | null;
+            /** @description When the reading was recorded (last write of the order, i.e. intake for a taken-over appointment); null for a vehicle-record value. */
+            recordedAt: string | null;
+            orderNumber: string | null;
+            /** @enum {string|null} */
+            source?: "ORDER" | "VEHICLE" | null;
+        };
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
             notes?: string;
+            /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
+            pickupPromisedAt?: string | null;
             /** Format: uuid */
             bayId?: string;
             /** Format: uuid */
@@ -13780,6 +13903,10 @@ export interface components {
             productivity_percent: string | null;
             closed_orders: number;
             average_net_revenue_per_order: string | null;
+            /** @description Labour net revenue / sold (invoiced) hours; null at 0 hours. */
+            effective_hourly_rate: string | null;
+            /** @description Labour net revenue / clocked hours; null at 0 hours. */
+            revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
         WorkshopKpiUnassignedOrderDto: {
@@ -13821,11 +13948,24 @@ export interface components {
             unvalued_stock_item_count: number;
             slow_movers: components["schemas"]["WorkshopKpiSlowMoverDto"][];
         };
+        WorkshopKpiOpenLaborEntryDto: {
+            id: string;
+            period: string;
+            mechanic_id: string;
+            mechanic_name: string | null;
+            /** Format: date-time */
+            started_at: string;
+            task_title: string;
+            workshop_order_id: string;
+            order_number: string;
+        };
         WorkshopKpiReportResponseDto: {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
             parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            /** @description Labor entries without end that started before the range end, including entries started before `from`. */
+            open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */
@@ -14114,6 +14254,9 @@ export interface components {
             /** Format: date-time */
             decided_at: string | null;
             total_gross: string | null;
+            current_total_gross: string | null;
+            deviation_pct: string | null;
+            deviates: boolean;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
@@ -23244,6 +23387,25 @@ export interface operations {
             };
         };
     };
+    VendorController_payablesByVendor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPayablesRowDto"][];
+                };
+            };
+        };
+    };
     VendorController_findDuplicates: {
         parameters: {
             query?: {
@@ -23344,6 +23506,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VendorController_getPayables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPayablesDto"];
+                };
+            };
+        };
+    };
+    VendorController_getInvoices: {
+        parameters: {
+            query?: {
+                openOnly?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorInvoicePageDto"];
+                };
             };
         };
     };
@@ -26492,6 +26700,28 @@ export interface operations {
             };
         };
     };
+    WorkshopController_lastOdometer: {
+        parameters: {
+            query: {
+                /** @description Vehicle whose last known odometer is wanted. */
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastOdometerResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_findOne: {
         parameters: {
             query?: never;
@@ -27070,6 +27300,8 @@ export interface operations {
             query?: {
                 cursor?: string;
                 customerId?: string;
+                /** @description Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928). */
+                deviating?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 orderId?: string;
@@ -27222,6 +27454,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928). */
+                deviating?: boolean;
                 orderId?: string;
                 search?: string;
                 sentFrom?: string;

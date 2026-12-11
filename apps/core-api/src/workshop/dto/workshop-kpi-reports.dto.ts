@@ -52,6 +52,18 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() closed_orders!: number;
   @ApiProperty({ type: String, nullable: true })
   average_net_revenue_per_order!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Labour net revenue / sold (invoiced) hours; null at 0 hours.',
+  })
+  effective_hourly_rate!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Labour net revenue / clocked hours; null at 0 hours.',
+  })
+  revenue_per_clocked_hour!: string | null;
   @ApiProperty() open_labor_entry_count!: number;
 }
 
@@ -103,6 +115,17 @@ export class WorkshopKpiReportMetaDto {
   unassigned_orders!: WorkshopKpiUnassignedOrderDto[];
 }
 
+export class WorkshopKpiOpenLaborEntryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() period!: string;
+  @ApiProperty() mechanic_id!: string;
+  @ApiProperty({ type: String, nullable: true }) mechanic_name!: string | null;
+  @ApiProperty({ format: 'date-time' }) started_at!: string;
+  @ApiProperty() task_title!: string;
+  @ApiProperty() workshop_order_id!: string;
+  @ApiProperty() order_number!: string;
+}
+
 export class WorkshopKpiReportResponseDto {
   @ApiProperty({ type: [WorkshopKpiReportRowDto] })
   data!: WorkshopKpiReportRowDto[];
@@ -112,4 +135,10 @@ export class WorkshopKpiReportResponseDto {
   totals!: WorkshopKpiReportRowDto;
   @ApiProperty({ type: WorkshopKpiPartsTurnoverDto })
   parts_turnover!: WorkshopKpiPartsTurnoverDto;
+  @ApiProperty({
+    type: [WorkshopKpiOpenLaborEntryDto],
+    description:
+      'Labor entries without end that started before the range end, including entries started before `from`.',
+  })
+  open_labor_entries!: WorkshopKpiOpenLaborEntryDto[];
 }

@@ -42,6 +42,7 @@ async function mockJson(page: Page, path: string, body: unknown) {
 
 async function openStartService(page: Page, createStatus: number, createBody: unknown) {
   await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+  await mockJson(page, `/api/customers/${vehicle.customer.id}`, vehicle.customer)
   await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
   await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
   await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
@@ -50,6 +51,7 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, [])
   await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
   await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
+  await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })

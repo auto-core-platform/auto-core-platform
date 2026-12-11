@@ -86,10 +86,14 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
       [`/api/vehicles/${created.id}/pickerl-open-order`, null],
       [`/api/vehicles/${created.id}/notices`, { data: [] }],
       ['/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } }],
+      // "Service starten" puts the vehicle's plate into the intake search field, which searches it.
+      ['/api/workshop/search', { data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 0, totalPages: 0 } }],
       [`/api/vehicles/${created.id}/notices?status=OPEN`, { data: [] }],
       ['/api/inspection-source-connections', { data: [] }],
+      ['/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null }],
       [`/api/tyre-sets/by-vehicle/${created.id}`, []],
       [`/api/tyre-sets/by-customer/${customer.id}`, []],
+      [`/api/customers/${customer.id}`, customer],
     ] as const) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
         route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback(),

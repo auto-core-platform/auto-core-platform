@@ -14,6 +14,8 @@ async function openDialog(page: Page, posts: Array<Record<string, unknown>>) {
     route.fulfill(json({ count: posts.length, isCapped: false })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill(json(createMockListResponse([]))))
+  // Offen/Überfällig list columns (AUT-1841).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/payables'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), async (route) => {
     if (route.request().method() === 'POST') {
       posts.push(route.request().postDataJSON() as Record<string, unknown>)

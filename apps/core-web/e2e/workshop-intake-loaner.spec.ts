@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 
 /** AUT-1953: the intake dialog books a free loaner for the new order without leaving the module. */
 const SEARCH_RESULT = {
@@ -43,6 +44,7 @@ async function openDialog(page: Page, permissions: string[], viewport = { width:
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: SEARCH_RESULT }))
   await page.route(/\/api\/workshop\/loaner-vehicles\/availability/, (route) => route.fulfill({ json: AVAILABILITY }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) => route.fulfill({ json: SEARCH_RESULT.data.vehicles[0] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cus-1'), (route) => route.fulfill({ json: { id: 'cus-1', phone: null } }))
   await page.route(/\/api\/vehicles\/veh-1\/notices/, (route) => route.fulfill({ json: { data: [] } }))
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Skoda')
@@ -62,6 +64,7 @@ test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
       booking = route.request().postDataJSON() as Record<string, unknown>
       return route.fulfill({ status: 201, json: { id: 'booking-1' } })
     })
+    await mockEmptyLastOdometer(page)
     await openDialog(page, OPERATOR)
     await page.getByLabel('Ersatzwagen benötigt').click()
     await expect(page.getByText('Heute', { exact: true })).toBeVisible()

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-1956: the intake page lists today's appointments before any search. */
@@ -139,6 +140,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
       route.fulfill({ json: { id: 'veh-1001', year: 2020, make: 'VW', model: 'Golf', vin: 'WVW1', plate: 'W-1001', customer: { id: 'cus-1001', first_name: 'Anna', last_name: 'Muster' } } }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1001/notices'), (route) => route.fulfill({ json: { data: [] } }))
+    await mockEmptyLastOdometer(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
       created = route.request().postDataJSON() as Record<string, unknown>

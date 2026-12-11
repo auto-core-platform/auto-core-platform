@@ -1,0 +1,37 @@
+import { addLocalDays, formatLocalDateInZone, formatTimeInZone, zonedWallClockToUtc } from '@/lib/format'
+
+/** Default pickup hour offered by the quick picks. */
+export const DEFAULT_PICKUP_TIME = '17:00'
+
+/** `YYYY-MM-DDTHH:mm` (datetime-local value) of an instant on the wall clock of the zone. */
+export function toLocalDateTimeValue(iso: string | null | undefined, timeZone: string): string {
+  if (!iso) return ''
+  const time = formatTimeInZone(iso, timeZone)
+  if (!time) return ''
+  return `${formatLocalDateInZone(new Date(iso), timeZone)}T${time}`
+}
+
+/** Instant (ISO) for a datetime-local value read on the wall clock of the zone; null when empty or invalid. */
+export function fromLocalDateTimeValue(value: string, timeZone: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(value)
+  if (!match) return null
+  const [, year, month, day, hour, minute] = match.map(Number)
+  return zonedWallClockToUtc(timeZone, year, month, day, hour, minute).toISOString()
+}
+
+/** Quick picks for the promised pickup: today and tomorrow at the default hour. */
+export function pickupQuickValues(now: Date, timeZone: string): { today: string; tomorrow: string } {
+  const today = formatLocalDateInZone(now, timeZone)
+  return {
+    today: `${today}T${DEFAULT_PICKUP_TIME}`,
+    tomorrow: `${addLocalDays(today, 1)}T${DEFAULT_PICKUP_TIME}`,
+  }
+}
+
+/** Euro text ("200", "200,50") to cents; null for empty, NaN for invalid. */
+export function eurosToCents(text: string): number | null {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  if (!/^\d{1,6}([.,]\d{1,2})?$/.test(trimmed)) return Number.NaN
+  return Math.round(Number(trimmed.replace(',', '.')) * 100)
+}

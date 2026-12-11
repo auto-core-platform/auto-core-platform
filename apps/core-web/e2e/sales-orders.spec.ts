@@ -92,9 +92,17 @@ test.describe('Sales orders list after mutations (AUT-1628)', () => {
       createMockSalesOrder({ id: 'so-keep', order_number: 'SO-2026-1201', status: 'DRAFT' }),
       createMockSalesOrder({ id: 'so-gone', order_number: 'SO-2026-1202', status: 'DRAFT' }),
     ]
+    const details = [...rows]
     await mockCursorList(page, { path: '/api/sales-orders', rows })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-gone'), async (route) => {
-      if (route.request().method() === 'DELETE') {
+    // Hovering a row (the row-actions click, or the row that slides under the pointer after the delete)
+    // prefetches its detail (AUT-875); unmocked, that GET returned a 502 whenever it landed before the last check.
+    await page.route(/\/api\/sales-orders\/so-(keep|gone)(\?.*)?$/, async (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').pop()
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: details.find((order) => order.id === id) })
+        return
+      }
+      if (route.request().method() === 'DELETE' && id === 'so-gone') {
         rows.splice(1, 1)
         await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
         return

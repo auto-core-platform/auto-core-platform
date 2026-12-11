@@ -266,6 +266,19 @@ describe('Workshop Intake Module (e2e)', () => {
     return vehicle.id;
   }
 
+  it('/api/workshop/orders/:id (PATCH) - a role without workshop.order.update cannot set the pickup promise', async () => {
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${fixtureOrderId}`)
+      .set('Authorization', `Bearer ${techAuthToken}`)
+      .send({ pickupPromisedAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })
+      .expect(403);
+
+    const order = await prisma.workshopOrder.findFirst({
+      where: { id: fixtureOrderId, tenant_id: tenantId },
+    });
+    expect(order?.pickup_promised_at).toBeNull();
+  });
+
   it('/api/workshop/search (GET) - should find vehicle by VIN', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/workshop/search?q=TESTVIN')

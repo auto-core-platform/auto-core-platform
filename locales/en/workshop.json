@@ -924,6 +924,16 @@
     "plate": "Plate",
     "mileage": "Mileage",
     "fuel": "Fuel",
+    "pickup": {
+      "label": "Pickup promised",
+      "meta": "Pickup promised: {{when}}",
+      "edit": "Change",
+      "save": "Save",
+      "clear": "Remove",
+      "saveFailed": "Could not save pickup time"
+    },
+    "callbackPhone": "Call back at",
+    "approvalLimit": "Approve without call up to",
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
@@ -1029,6 +1039,17 @@
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
     }
+  },
+  "startService": {
+    "pickup": {
+      "label": "Pickup promised",
+      "today": "Today 17:00",
+      "tomorrow": "Tomorrow 17:00",
+      "past": "Time is in the past"
+    },
+    "callbackPhone": "Call back at",
+    "approvalLimit": "Approve without call up to (€)",
+    "limitInvalid": "Invalid amount"
   },
   "inspection": {
     "catalogueRef": {
@@ -1877,6 +1898,13 @@
     "registrationHint": "Upload an Austrian Zulassungsschein (front and optional back). Review extracted fields, confirm identity, then create the workshop order on the captured site.",
     "orderIntakeSection": "Order Intake",
     "odometerPlaceholder": "Odometer (km)",
+    "lastKnown": "Last: {{km}} km on {{date}} ({{source}})",
+    "lastKnownNoDate": "Last: {{km}} km",
+    "odometerInvalid": "Invalid odometer",
+    "odometerLower": "Lower than last reading – please check.",
+    "odometerJump": "Unusually large jump – please check.",
+    "odometerConfirmed": "Confirmed.",
+    "confirmSubmit": "Start anyway",
     "fuelPlaceholder": "Fuel Level (%)",
     "notesPlaceholder": "Issue notes...",
     "internalNote": "Internal note (optional)",
@@ -2241,10 +2269,12 @@
       "sentAt": "Sent at",
       "validUntil": "Valid until",
       "followUp": "Follow-up",
-      "total": "Gross"
+      "total": "Gross",
+      "deviation": "Current / deviation"
     },
     "filters": {
       "statusAria": "Status",
+      "deviating": "Deviates",
       "all": "All",
       "customer": "Customer",
       "customerAll": "All customers",

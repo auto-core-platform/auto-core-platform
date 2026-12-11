@@ -67,6 +67,14 @@ export interface ExecuteRescheduleOrderParams {
   dto: UpdateWorkshopOrderDto;
 }
 
+function pickupPromisedData(dto: UpdateWorkshopOrderDto) {
+  if (dto.pickupPromisedAt === undefined) return {};
+  return {
+    pickup_promised_at:
+      dto.pickupPromisedAt === null ? null : new Date(dto.pickupPromisedAt),
+  };
+}
+
 export function buildWorkshopOrderScheduleUpdateData(
   dto: UpdateWorkshopOrderDto,
   scheduleData: {
@@ -79,6 +87,7 @@ export function buildWorkshopOrderScheduleUpdateData(
   return {
     reported_issue: dto.reportedIssue,
     notes: dto.notes,
+    ...pickupPromisedData(dto),
     ...(dto.billToCustomerId !== undefined
       ? { bill_to_customer_id: dto.billToCustomerId }
       : {}),
@@ -157,6 +166,7 @@ export async function executeBasicOrderUpdate(
     data: {
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
+      ...pickupPromisedData(dto),
       ...(dto.billToCustomerId !== undefined
         ? { bill_to_customer_id: dto.billToCustomerId }
         : {}),

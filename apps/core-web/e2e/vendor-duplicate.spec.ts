@@ -24,6 +24,7 @@ async function mockBase(page: Page, duplicates: unknown[], onPost: (route: Param
   await json('/api/me/sites', [])
   await json('/api/saved-views', [])
   await json('/api/vendors/capped-count', { count: 0, isCapped: false })
+  await json('/api/vendors/payables', [])
   await json('/api/brands', createMockListResponse([]))
   await json('/api/vendors', createMockListResponse([]))
   await json('/api/vendors/duplicates', duplicates)

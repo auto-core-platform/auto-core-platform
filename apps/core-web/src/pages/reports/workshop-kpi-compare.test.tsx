@@ -6,7 +6,7 @@ import { compareRange, deltaValue, KpiDelta, previousRowFor } from './workshop-k
 const row = (key: string, utilisation: string | null): WorkshopKpiReportRow => ({
   key, period: 'x', mechanic_id: key, mechanic_name: key, mechanic_inactive: false, available_hours: '1', clocked_hours: '1',
   sold_hours: '10.00', labor_net_revenue: '100.00', parts_net_revenue: '0', fees_net_revenue: '0', utilisation_percent: utilisation,
-  productivity_percent: null, closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
+  productivity_percent: null, closed_orders: 0, average_net_revenue_per_order: null, effective_hourly_rate: null, revenue_per_clocked_hour: null, open_labor_entry_count: 0,
 })
 
 describe('compareRange', () => {

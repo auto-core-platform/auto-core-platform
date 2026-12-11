@@ -924,6 +924,16 @@
     "plate": "Kennzeichen",
     "mileage": "Kilometerstand",
     "fuel": "Tankfüllung",
+    "pickup": {
+      "label": "Abholung zugesagt",
+      "meta": "Abholung zugesagt: {{when}}",
+      "edit": "Ändern",
+      "save": "Speichern",
+      "clear": "Entfernen",
+      "saveFailed": "Abholzeit konnte nicht gespeichert werden"
+    },
+    "callbackPhone": "Rückruf unter",
+    "approvalLimit": "Freigabe ohne Rückruf bis",
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
@@ -1029,6 +1039,17 @@
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
+  },
+  "startService": {
+    "pickup": {
+      "label": "Abholung zugesagt",
+      "today": "Heute 17:00",
+      "tomorrow": "Morgen 17:00",
+      "past": "Zeitpunkt liegt in der Vergangenheit"
+    },
+    "callbackPhone": "Rückruf unter",
+    "approvalLimit": "Freigabe ohne Rückruf bis (€)",
+    "limitInvalid": "Betrag ungültig"
   },
   "inspection": {
     "catalogueRef": {
@@ -1877,6 +1898,13 @@
     "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann Auftrag am Standort anlegen.",
     "orderIntakeSection": "Auftragsannahme",
     "odometerPlaceholder": "Kilometerstand (km)",
+    "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
+    "lastKnownNoDate": "Zuletzt: {{km}} km",
+    "odometerInvalid": "Ungültiger Kilometerstand",
+    "odometerLower": "Niedriger als zuletzt – bitte prüfen.",
+    "odometerJump": "Ungewöhnlich großer Sprung – bitte prüfen.",
+    "odometerConfirmed": "Bestätigt.",
+    "confirmSubmit": "Trotzdem starten",
     "fuelPlaceholder": "Tankfüllung (%)",
     "notesPlaceholder": "Hinweise zum Problem…",
     "internalNote": "Interne Notiz (optional)",
@@ -2241,10 +2269,12 @@
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
       "followUp": "Nachfassen",
-      "total": "Brutto"
+      "total": "Brutto",
+      "deviation": "Aktuell / Abweichung"
     },
     "filters": {
       "statusAria": "Status",
+      "deviating": "Weicht ab",
       "all": "Alle",
       "customer": "Kunde",
       "customerAll": "Alle Kunden",

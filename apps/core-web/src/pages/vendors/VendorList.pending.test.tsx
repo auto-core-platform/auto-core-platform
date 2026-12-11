@@ -82,6 +82,7 @@ beforeEach(() => {
       posts.push(JSON.parse(String(init.body)))
       return post
     }
+    if (path.startsWith('/api/vendors/payables')) return http(200, [])
     if (path.startsWith('/api/vendors')) {
       if (listGate) return listGate.promise
       return http(200, { data: vendors, meta: { total: vendors.length, page: 1, pageSize: 10, pageCount: 1 } })

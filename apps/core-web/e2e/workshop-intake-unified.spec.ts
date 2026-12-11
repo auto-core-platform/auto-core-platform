@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, watchForErrors } from './helpers/quick-register'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 const SEARCH_RESULT = {
@@ -21,9 +22,14 @@ async function openIntake(page: Page, search: unknown) {
   await mockJson(page, '/api/workshop/settings', { timezone: 'Europe/Vienna' })
   await mockJson(page, '/api/workshop/planner', { timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings: [], onlineRequests: [] })
   await mockJson(page, '/api/saved-views', [])
+  // AUT-1955: the dialog asks for the vehicle's other scheduled orders; none here.
+  await mockJson(page, '/api/workshop/orders', createMockListResponse([]))
   await mockJson(page, '/api/workshop/search', search)
   await mockJson(page, '/api/vehicles/veh-1', { ...SEARCH_RESULT.data.vehicles[0] })
+  await mockJson(page, '/api/customers/cus-1', { id: 'cus-1', phone: null })
   await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })
+  await mockEmptyLastOdometer(page)
+  await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
   await new AutoCorePage(page, '').navigate('/workshop/intake')
 }
 
@@ -67,6 +73,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     const created = createMockWorkshopOrder({ id: 'wo-block', order_number: 'WO-1961-0001' })
     await mockJson(page, '/api/workshop/orders/wo-block', created)
     const bodies: Record<string, unknown>[] = []
+    await mockEmptyLastOdometer(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
       if (route.request().method() !== 'POST') return route.fallback()

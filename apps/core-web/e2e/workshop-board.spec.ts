@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { DE_STATUS } from './helpers/de-enums'
 import {
   DE_WORKSHOP,
@@ -16,6 +16,22 @@ import {
   createMockWorkshopOrder,
 } from './utils/mock-factories'
 import { TouchGestureClient } from './utils/touch-gestures'
+
+/** Waits until the element's horizontal scroll position no longer changes between two samples. */
+async function expectScrollSettled(scroller: Locator) {
+  let previous = Number.NaN
+  await expect
+    .poll(
+      async () => {
+        const current = await scroller.evaluate((element) => element.scrollLeft)
+        const settled = current === previous
+        previous = current
+        return settled
+      },
+      { intervals: [150] },
+    )
+    .toBe(true)
+}
 
 /**
  * Blueprint: Workshop Board
@@ -1614,6 +1630,9 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
           return box ? box.x + box.width / 2 < scrollBox.x + scrollBox.width : false
         })
         .toBe(true)
+      // Auto-scroll keeps running while the finger rests in the edge zone, and the board snaps (snap-mandatory)
+      // when it stops: measure the drop point only once the scroll position has settled.
+      await expectScrollSettled(scrollRegion)
 
       const visibleTargetBox = (await targetColumn.boundingBox())!
       const dropPoint = {

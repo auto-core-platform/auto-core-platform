@@ -4,8 +4,9 @@ set -euo pipefail
 npm run build:e2e --workspace=core-web
 npm run build:pwa --workspace=core-web
 
+blob_dir=apps/core-web/blob-report
 if PLAYWRIGHT_BLOB_FILE=attempt-1.zip npm run test:e2e:shard --workspace=core-web -- "$1" "$2"; then
-  rm -rf apps/core-web/blob-report
+  rm -rf "$blob_dir"
   exit 0
 fi
 
@@ -15,6 +16,12 @@ for path in playwright-report test-results; do
     mv "apps/core-web/$path" apps/core-web/first-attempt/
   fi
 done
+
+# Playwright clears the blob output directory on each invocation.
+first_blob=apps/core-web/first-attempt/attempt-1.zip
+if [ -f "$blob_dir/attempt-1.zip" ]; then
+  mv "$blob_dir/attempt-1.zip" "$first_blob"
+fi
 
 echo "::warning::UI smoke shard $1/$2 failed on the first attempt; retrying."
 echo "UI smoke shard $1/$2 required a retry. First-attempt artifacts are in the Playwright report." >> "$GITHUB_STEP_SUMMARY"
@@ -43,9 +50,14 @@ else
   PLAYWRIGHT_BLOB_FILE=attempt-2.zip npm run test:e2e:shard --workspace=core-web -- "$1" "$2" || retry_status=$?
 fi
 
-if [ -d apps/core-web/blob-report ] && compgen -G "apps/core-web/blob-report/*.zip" >/dev/null; then
+if [ -f "$first_blob" ]; then
+  mkdir -p "$blob_dir"
+  mv "$first_blob" "$blob_dir/"
+fi
+
+if [ -d "$blob_dir" ] && compgen -G "$blob_dir/*.zip" >/dev/null; then
   PLAYWRIGHT_HTML_OPEN=never npm exec --workspace=core-web -- playwright merge-reports --reporter=html blob-report || true
-  rm -rf apps/core-web/blob-report
+  rm -rf "$blob_dir"
 fi
 
 exit "$retry_status"

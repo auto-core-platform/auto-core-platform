@@ -684,6 +684,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await mockVehicle(page)
       await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
       await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: notices, open_count: notices.length })
+      await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
       await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
       await mockJson(page, `/api/workshop/orders/${createdOrder.id}/estimates`, [])
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
@@ -770,6 +771,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       const errors = trackErrors(page)
       const posted: string[] = []
       await stubBackgroundApi(page)
+      await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
         route.fulfill({
           json: { data: { vehicles: [{ id: vehicle.id, year: 2020, make: 'Skoda', model: 'Octavia', vin: null, plate: 'W-642QA', customer: { id: 'cus-1', first_name: 'Jane', last_name: 'Smith' } }], customers: [] } },

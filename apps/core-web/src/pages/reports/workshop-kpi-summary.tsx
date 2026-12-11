@@ -6,6 +6,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
+import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
@@ -107,7 +108,7 @@ export function KpiTiles({
   )
 }
 
-function CardValue({ label, value, delta }: { label: string; value: string; delta?: ReactNode }) {
+function CardValue({ label, value, delta }: { label: string; value: ReactNode; delta?: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -144,6 +145,9 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     partsNet: t('workshopKpi.laborPerformance.columns.partsNet'),
     feesNet: t('workshopKpi.laborPerformance.columns.feesNet'),
     orders: t('workshopKpi.laborPerformance.columns.orders'),
+    openTimes: t('workshopKpi.laborPerformance.columns.openTimes'),
+    effectiveHourlyRate: t('workshopKpi.laborPerformance.columns.effectiveHourlyRate'),
+    revenuePerClockedHour: t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
   }
   return (
     <ul className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards">
@@ -168,6 +172,12 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />
               <CardValue label={label.orders} value={String(row.closed_orders)} />
+              <CardValue
+                label={label.openTimes}
+                value={<OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />}
+              />
+              <CardValue label={label.effectiveHourlyRate} value={money(row.effective_hourly_rate, missing)} />
+              <CardValue label={label.revenuePerClockedHour} value={money(row.revenue_per_clocked_hour, missing)} />
             </dl>
           </li>
         )
