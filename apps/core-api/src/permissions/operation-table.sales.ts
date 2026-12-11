@@ -243,12 +243,12 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'FinanceController.createRevenueGroup': op(
     'finance.revenue_group.create',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
   'FinanceController.updateRevenueGroup': op(
     'finance.revenue_group.update',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
   'FinanceController.getRevenueAnalytics': op(

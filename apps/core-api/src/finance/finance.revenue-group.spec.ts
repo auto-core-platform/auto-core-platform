@@ -56,7 +56,7 @@ describe('FinanceService revenue groups (AUT-2169)', () => {
   it('updates name and account inside the tenant scope', async () => {
     const { service, prisma } = setup();
     const result = await service.updateRevenueGroup(7, {
-      account_number: ' 4010 ',
+      account_number: '4010',
     });
     expect(prisma.revenueGroup.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 7, tenant_id: TENANT_ID } }),

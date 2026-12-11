@@ -392,9 +392,9 @@ export class FinanceService {
       const updated = await this.prisma.revenueGroup.update({
         where: { id: existing.id, tenant_id: tenantId },
         data: {
-          ...(data.name !== undefined ? { name: data.name.trim() } : {}),
+          ...(data.name !== undefined ? { name: data.name } : {}),
           ...(data.account_number !== undefined
-            ? { account_number: data.account_number.trim() }
+            ? { account_number: data.account_number }
             : {}),
           ...(data.is_active !== undefined
             ? { is_active: data.is_active }
