@@ -141,8 +141,22 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     const ready = waitForDeNamespace(page, 'inventory', 1000)
     await new AutoCorePage(page, swap.title).navigate(ORDER_PATH)
     await ready
-    await expect(page.getByText('Sommer 17"')).toBeVisible()
+    const sommer = page.getByText('Sommer 17"')
+    await expect(sommer).toBeVisible()
+    await sommer.scrollIntoViewIfNeeded()
     await expect(page.getByRole('button', { name: swap.open, exact: true })).toHaveCount(0)
     await testInfo.attach('aut-2097-swap-hidden-without-stored-set-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the order is opened with ?action=tyreSet.swap (Cmd+K) THEN the Räderwechsel dialog opens and the param is removed', async ({ page }, testInfo) => {
+    await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle] })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const ready = waitForDeNamespace(page, 'inventory', 1000)
+    await new AutoCorePage(page, swap.title).navigate(`${ORDER_PATH}?action=tyreSet.swap`)
+    await ready
+    const dialog = page.getByRole('dialog', { name: swap.title })
+    await expect(dialog).toBeVisible()
+    await expect(page).not.toHaveURL(/action=tyreSet\.swap/)
+    await testInfo.attach('aut-2097-swap-opened-from-palette-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

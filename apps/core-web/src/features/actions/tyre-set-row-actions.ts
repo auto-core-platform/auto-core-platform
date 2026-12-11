@@ -11,6 +11,9 @@ import {
   canWriteTyreSet,
 } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { buildActionDialogHref } from './use-action-dialog-param'
+import { workOrderDetailPath } from './work-order-detail-actions'
+import { can, type Access } from '@/access/access'
 
 export type TyreSetRowActionContext = {
   navigate: NavigateFunction
@@ -177,8 +180,17 @@ export function createTyreStorageListActions(
   ]
 }
 
-export type TyreSwapActionRecord = { hasStoredSet: boolean }
-export type TyreSwapActionContext = { openSwap: () => void }
+export type TyreSwapActionRecord = { orderId: string; hasStoredSet: boolean }
+export type TyreSwapActionContext = {
+  navigate: NavigateFunction
+  /** The open order page opens its dialog; without it (palette) the action opens the order with `?action=<id>`. */
+  page?: { openSwap?: () => void }
+}
+
+/** Handing out a set and storing the removed one needs create, check-in and check-out. */
+export function canSwapTyreSets(access: Access | null | undefined): boolean {
+  return canCreateTyreSet(access) && can(access, 'tyre.set.check_out')
+}
 
 /** Räderwechsel on an open work order: hand out the stored set and store the removed one. */
 export function createTyreSwapAction(
@@ -189,10 +201,11 @@ export function createTyreSwapAction(
     kind: 'dialog',
     label: t('tyreStorage.swap.open'),
     icon: ArrowLeftRight,
-    isAllowed: canCreateTyreSet,
+    isAllowed: canSwapTyreSets,
     isEnabled: (record) => record.hasStoredSet,
-    run: (_record, context) => {
-      context.openSwap()
+    run: (record, context) => {
+      if (context.page?.openSwap) context.page.openSwap()
+      else context.navigate(buildActionDialogHref(workOrderDetailPath(record.orderId), ENTITY_ACTION_IDS.tyreSetSwap))
     },
   }
 }
