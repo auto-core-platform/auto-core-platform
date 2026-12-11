@@ -218,7 +218,9 @@
       "assigned": "Assigned",
       "missingAt": "Missing at {{entity}}"
     },
-    "intro": "Revenue groups set the VAT rate and revenue account for invoices. Each new group needs an account in every legal entity's accounting profile."
+    "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
+    "introHint": "Each new group needs an account in every legal entity's accounting profile.",
+    "introHintLabel": "Assignment hint"
   },
   "brands": {
     "addDialog": {

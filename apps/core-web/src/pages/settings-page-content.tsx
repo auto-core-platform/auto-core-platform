@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useRevenueGroupAssignments } from "@/components/settings/use-revenue-group-assignments"
+import { InfoHint } from "@/components/ui/info-hint"
 import { RevenueGroupTable } from "@/components/RevenueGroupTable"
 import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
@@ -202,7 +203,10 @@ function RevenueGroupsSection({ canSeeProfiles }: { canSeeProfiles: boolean }) {
     return (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
             <div className="mb-6 flex items-start justify-between gap-3 max-sm:flex-wrap">
-                <p className="max-w-prose text-sm text-muted-foreground">{t('revenueGroups.intro')}</p>
+                <div className="flex items-center gap-1">
+                    <p className="max-w-prose text-sm text-muted-foreground">{t('revenueGroups.intro')}</p>
+                    <InfoHint label={t('revenueGroups.introHintLabel')}>{t('revenueGroups.introHint')}</InfoHint>
+                </div>
                 {can(access, 'finance.revenue_group.create') ? <AddRevenueGroupDialog assignPath={assignPath} /> : null}
             </div>
             {isLoading ? (

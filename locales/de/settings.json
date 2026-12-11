@@ -218,7 +218,9 @@
       "assigned": "Zugeordnet",
       "missingAt": "Fehlt bei {{entity}}"
     },
-    "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest. Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers."
+    "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
+    "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
+    "introHintLabel": "Hinweis zur Zuordnung"
   },
   "brands": {
     "addDialog": {

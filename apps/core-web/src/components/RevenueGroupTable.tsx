@@ -30,7 +30,8 @@ function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | u
     if (assignment.missing.length === 0) {
         return (
             <span className="inline-flex items-center gap-1 text-sm text-success">
-                <Check className="h-4 w-4" aria-hidden="true" /> {t('revenueGroups.table.assigned')}
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">{t('revenueGroups.table.assigned')}</span>
             </span>
         )
     }
