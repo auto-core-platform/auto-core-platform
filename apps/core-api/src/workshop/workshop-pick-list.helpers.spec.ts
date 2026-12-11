@@ -10,7 +10,7 @@ function makePrisma(rows: unknown[] = [], count = rows.length) {
     findMany,
     count: countFn,
     prisma: asFake<PrismaService>({
-      workshopOrder: { findMany, count: countFn },
+      workshopOrder: asFake<PrismaService["workshopOrder"]>({ findMany, count: countFn }),
     }),
   };
 }
@@ -66,7 +66,7 @@ describe('workshop pick list (AUT-2051)', () => {
         { id: 'small', tasks: [], customer: null, vehicle: null },
         { id: 'big', tasks: [], customer: null, vehicle: null },
       ]);
-    const prisma = asFake<PrismaService>({ workshopOrder: { findMany, count: jest.fn() } });
+    const prisma = asFake<PrismaService>({ workshopOrder: asFake<PrismaService["workshopOrder"]>({ findMany, count: jest.fn() }) });
     const result = await executePickList(prisma, 'tenant-1', 'site-1', {
       sortField: 'requiredQty',
       sortDirection: 'desc',
