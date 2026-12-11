@@ -129,7 +129,7 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     await attach(page.getByRole('heading', { name: 'Mechaniker × Periode' }).locator('..'), testInfo, 'aut1981-kpi-matrix-empty-de-1280')
   })
 
-  test('WHEN the matrix is exported THEN the CSV has one column per week and the sums', async ({ page }) => {
+  test('WHEN the matrix is exported THEN the CSV has one column per week and the sums', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
@@ -141,5 +141,6 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     expect(lines[0]).toContain('Mechaniker;2026-W44;2026-W45;2026-W46;Summe')
     expect(lines[1].startsWith('Grok Bot;')).toBe(true)
     expect(lines[3].startsWith('Summe;')).toBe(true)
+    await testInfo.attach('aut1981-kpi-matrix-csv-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })
