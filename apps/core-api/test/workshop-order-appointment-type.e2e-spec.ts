@@ -29,7 +29,6 @@ describe('Workshop order with appointment type (e2e)', () => {
   let salesToken: string;
   let demoToken: string;
   let customerId: string;
-  let vehicleId: string;
   let serviceTypeId: string;
   let inactiveTypeId: string;
   let foreignTypeId: string;
@@ -51,14 +50,27 @@ describe('Workshop order with appointment type (e2e)', () => {
     };
   }
 
-  const orderBody = (extra: Record<string, unknown>) => ({
-    customerId,
-    vehicleId,
-    status: 'SCHEDULED',
-    bayId,
-    ...nextSlot(),
-    ...extra,
-  });
+  /** A vehicle with a live order cannot be booked again, so every request gets its own vehicle. */
+  async function orderBody(extra: Record<string, unknown>) {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        vin: `VIN-${randomUUID()}`,
+        make: 'VW',
+        model: 'Golf',
+        year: 2022,
+        customer_id: customerId,
+      },
+    });
+    return {
+      customerId,
+      vehicleId: vehicle.id,
+      status: 'SCHEDULED',
+      bayId,
+      ...nextSlot(),
+      ...extra,
+    };
+  }
 
   beforeAll(async () => {
     app = await createE2eApp(undefined, { productionErrorFilter: true });
@@ -154,18 +166,6 @@ describe('Workshop order with appointment type (e2e)', () => {
         },
       })
     ).id;
-    vehicleId = (
-      await prisma.vehicle.create({
-        data: {
-          tenant_id: tenantId,
-          vin: `VIN-${randomUUID()}`,
-          make: 'VW',
-          model: 'Golf',
-          year: 2022,
-          customer_id: customerId,
-        },
-      })
-    ).id;
     bayId = (
       await prisma.bay.create({
         data: {
@@ -236,7 +236,7 @@ describe('Workshop order with appointment type (e2e)', () => {
     const res = await api()
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${token()}`)
-      .send(orderBody({ appointmentTypeId: serviceTypeId }));
+      .send(await orderBody({ appointmentTypeId: serviceTypeId }));
     expect(res.status).toBe(201);
     const tasks = await prisma.workshopTask.findMany({
       where: { workshop_order_id: res.body.id, tenant_id: tenantId },
@@ -253,7 +253,7 @@ describe('Workshop order with appointment type (e2e)', () => {
     const res = await api()
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${demoToken}`)
-      .send(orderBody({ appointmentTypeId: serviceTypeId }));
+      .send(await orderBody({ appointmentTypeId: serviceTypeId }));
     expect(res.status).toBe(403);
     expect(await prisma.workshopOrder.count()).toBe(before);
   });
@@ -262,7 +262,7 @@ describe('Workshop order with appointment type (e2e)', () => {
     const res = await api()
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${demoToken}`)
-      .send(orderBody({}));
+      .send(await orderBody({}));
     expect(res.status).not.toBe(403);
   });
 
@@ -272,7 +272,7 @@ describe('Workshop order with appointment type (e2e)', () => {
       const res = await api()
         .post('/api/workshop/orders')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send(orderBody({ appointmentTypeId }));
+        .send(await orderBody({ appointmentTypeId }));
       expect(res.status).toBe(404);
     }
     expect(await prisma.workshopOrder.count()).toBe(before);
@@ -287,7 +287,7 @@ describe('Workshop order with appointment type (e2e)', () => {
       const res = await api()
         .post('/api/workshop/orders')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send(orderBody({ appointmentTypeId: serviceTypeId }));
+        .send(await orderBody({ appointmentTypeId: serviceTypeId }));
       expect(res.status).toBe(403);
     } finally {
       await prisma.tenant.update({
