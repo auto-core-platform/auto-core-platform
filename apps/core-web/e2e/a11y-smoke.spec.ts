@@ -76,17 +76,24 @@ const DARK_THEME_ROUTES = [
   'customer detail',
   'workshop order detail',
   'workshop board',
-  'settings: finance tab',
+  'settings: finance',
   'customers list with add customer dialog open',
   'inventory list',
   'vehicle stock list',
 ];
 
+/** Fails loudly when a route is renamed, instead of silently dropping it from the dark-theme scan. */
+function darkThemeRoute(name: string): A11ySmokeRoute {
+  const route = A11Y_SMOKE_ROUTES.find((candidate) => candidate.name === name);
+  if (!route) throw new Error(`No a11y smoke route named "${name}"`);
+  return route;
+}
+
 test.describe('A11y smoke: dark theme contrast (AUT-659)', () => {
   // The theme is "system" by default, so the emulated colour scheme switches it.
   test.use({ colorScheme: 'dark' });
 
-  for (const route of A11Y_SMOKE_ROUTES.filter((candidate) => DARK_THEME_ROUTES.includes(candidate.name))) {
+  for (const route of DARK_THEME_ROUTES.map(darkThemeRoute)) {
     test(`${route.name} has no serious, critical or contrast violations in dark`, async ({ page }) => {
       await openRoute(page, route);
       await expect(page.locator('html')).toHaveClass(/\bdark\b/);
