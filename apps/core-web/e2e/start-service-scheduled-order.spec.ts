@@ -49,6 +49,7 @@ function scheduledOrder(offsetMs: number) {
 async function openDialog(page: Page, orders: unknown[], create: { status: number; body: unknown }) {
   const posted: Record<string, unknown>[] = []
   await mockVehicleDetailRoutes(page, vehicle)
+  await mockJson(page, `/api/customers/${vehicle.customer.id}`, { id: vehicle.customer.id, phone: null })
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   // Once the create succeeded the appointment is no longer scheduled, so the list stops returning it (like the API).
   let listed = orders
