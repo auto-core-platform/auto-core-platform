@@ -97,6 +97,10 @@ describe('Tyre measurements (e2e)', () => {
       storageBucket: 'test-workshop-media-bucket',
       storageKey: `tenants/${params.tenantId}/orders/${params.orderId}/tyre-measurements/${params.objectId ?? 'photo'}.jpg`,
     })),
+    uploadTyreStoragePhoto: jest.fn().mockImplementation(async (params) => ({
+      storageBucket: 'test-workshop-media-bucket',
+      storageKey: `tenants/${params.tenantId}/tyre-storage/${params.objectId}.jpg`,
+    })),
     generateSignedReadUrl: jest
       .fn()
       .mockResolvedValue('https://example.test/tyre-photo.jpg'),
@@ -270,9 +274,7 @@ describe('Tyre measurements (e2e)', () => {
 
   it('rejects too many or oversized damage entries', async () => {
     const wheel = (damages: string[]) => ({
-      wheels: [
-        { position: 'FL', treadMiddleMm: 6, season: 'WINTER', damages },
-      ],
+      wheels: [{ position: 'FL', treadMiddleMm: 6, season: 'WINTER', damages }],
     });
     await post(
       `workshop-orders/${a.order.id}/tyre-measurements`,
@@ -954,5 +956,139 @@ describe('Tyre measurements (e2e)', () => {
       .expect(201);
     expect(res.body.dimension).toBe('225/45 R17');
     expect([...res.body.dotCodes].sort()).toEqual(['1822', '2321']);
+  });
+
+  describe('counter photos at Einlagern without a work order (AUT-2102)', () => {
+    const upload = (token: string, id: string, bytes: Buffer) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-storage/tyre-measurements/media')
+        .set('Authorization', `Bearer ${token}`)
+        .field('client_upload_id', id)
+        .attach('file', bytes, 'wheel.png');
+    const png = () =>
+      sharp({
+        create: {
+          width: 4,
+          height: 4,
+          channels: 3,
+          background: { r: 1, g: 2, b: 3 },
+        },
+      })
+        .png()
+        .toBuffer();
+    const setRole = (role: 'TECH' | 'ACCOUNTING' | 'ADMIN') =>
+      a.db.tenantMember.updateMany({
+        where: { tenant_id: a.tenantId, user_id: a.user.id },
+        data: { role },
+      });
+
+    it('stores a wheel photo on the CHECK_IN event, lists it on the set and hides it from other tenants and reuse', async () => {
+      const location = await a.db.storageLocation.create({
+        data: {
+          tenant_id: a.tenantId,
+          site_id: a.site.id,
+          code: 'PHOTO-RACK',
+          name: 'Photo rack',
+          type: 'customer_storage',
+        },
+      });
+      const customer = await a.db.customer.create({
+        data: {
+          tenant_id: a.tenantId,
+          first_name: 'Pilot',
+          last_name: 'Customer',
+          type: 'PRIVATE',
+        },
+      });
+      const photoId = '83200000-0000-4000-8000-000000000011';
+      const bytes = await png();
+      await upload(a.token, photoId, bytes).expect(201);
+      await upload(a.token, photoId, bytes).expect(200);
+      const created = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${a.token}`)
+        .send({
+          customerId: customer.id,
+          vehicleId: a.vehicle.id,
+          locationId: location.id,
+          label: 'With photo',
+          season: 'SUMMER',
+          wheels: [{ ...wheel, mediaId: photoId }],
+        })
+        .expect(201);
+      expect(created.body.latestMeasurement.wheels[0].mediaId).toBe(photoId);
+      expect(
+        (
+          await a.db.tyreWheelReading.findFirstOrThrow({
+            where: { storage_media_id: photoId },
+          })
+        ).media_id,
+      ).toBeNull();
+
+      const listed = await get(
+        `tyre-sets/${created.body.id}/tyre-measurements/media`,
+      ).expect(200);
+      expect(listed.body.data).toEqual([
+        expect.objectContaining({
+          id: photoId,
+          preview_url: 'https://example.test/tyre-photo.jpg',
+        }),
+      ]);
+      await get(
+        `tyre-sets/${created.body.id}/tyre-measurements/media`,
+        b.token,
+      ).expect(200, { data: [] });
+
+      // A photo belongs to one wheel only.
+      const reused = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${a.token}`)
+        .send({
+          customerId: customer.id,
+          vehicleId: a.vehicle.id,
+          locationId: location.id,
+          label: 'Reuse',
+          season: 'SUMMER',
+          wheels: [{ ...wheel, mediaId: photoId }],
+        })
+        .expect(400);
+      expect(reused.body.code).toBe('TYRE_MEASUREMENT_MEDIA_INVALID');
+    });
+
+    it('lists for TECH, rejects TECH upload and ACCOUNTING list and upload with 403', async () => {
+      const bytes = await png();
+      await setRole('TECH');
+      try {
+        await get(
+          'tyre-sets/83200000-0000-4000-8000-0000000000aa/tyre-measurements/media',
+        ).expect(200, { data: [] });
+        await upload(
+          a.token,
+          '83200000-0000-4000-8000-000000000012',
+          bytes,
+        ).expect(403);
+        await setRole('ACCOUNTING');
+        await get(
+          'tyre-sets/83200000-0000-4000-8000-0000000000aa/tyre-measurements/media',
+        ).expect(403);
+        await upload(
+          a.token,
+          '83200000-0000-4000-8000-000000000013',
+          bytes,
+        ).expect(403);
+      } finally {
+        await setRole('ADMIN');
+      }
+    });
+
+    it('rejects an unreadable file with TYRE_MEASUREMENT_MEDIA_INVALID', async () => {
+      const res = await upload(
+        a.token,
+        '83200000-0000-4000-8000-000000000014',
+        Buffer.from('not an image'),
+      );
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('TYRE_MEASUREMENT_MEDIA_INVALID');
+    });
   });
 });

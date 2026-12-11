@@ -16,6 +16,7 @@ type Measurement = components['schemas']['TyreMeasurementResponseDto']
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  upload: vi.fn(),
   action: vi.fn(),
   vehicleSets: { data: [] as unknown[] },
   locations: [] as Array<{ id: string; code: string; name?: string; type: string }>,
@@ -33,6 +34,10 @@ vi.mock('@/api/tyre-storage', () => ({
   useTyreSetsByVehicle: () => ({ data: mocks.vehicleSets }),
   useTyreStorageSettings: () => ({ data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15 } }),
   tyreStorageKeys: { all: ['tyre-sets'] },
+}))
+vi.mock('@/api/tyre-measurements', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/tyre-measurements')>()),
+  uploadTyreStorageMedia: mocks.upload,
 }))
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
@@ -88,6 +93,7 @@ beforeEach(() => {
     hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
   })
   mocks.create.mockReset().mockResolvedValue({ id: 'new-1' })
+  mocks.upload.mockReset().mockResolvedValue({ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' })
   mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
   mocks.vehicleSets = { data: [] }
   mocks.locations = [
@@ -136,6 +142,39 @@ describe('TyreSetEinlagernFlow', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
     await waitFor(() => expect(screen.getByLabelText('Pfad')).toHaveTextContent('/workshop/tyre-storage/new-1'))
     expect(window.localStorage.getItem(LAST_LOCATION_STORAGE_KEY)).toBe('rack-2')
+  })
+
+  it('takes a wheel photo without a work order and sends its id with the wheel', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+    const [frontLeft] = await screen.findAllByLabelText(/Reifenfoto aufnehmen/)
+    fireEvent.change(frontLeft, { target: { files: [new File(['x'], 'fl.jpg', { type: 'image/jpeg' })] } })
+
+    expect(await screen.findByRole('img', { name: /Reifenfoto/ })).toHaveAttribute('src', 'https://example.test/fl.jpg')
+    expect(mocks.upload).toHaveBeenCalledWith({ file: expect.any(File), clientUploadId: expect.any(String) })
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    const { wheels } = mocks.create.mock.calls[0][0].body
+    expect(wheels.filter((wheel: { mediaId?: string }) => wheel.mediaId === 'photo-1')).toHaveLength(1)
+  })
+
+  it('keeps the form and the values when the photo upload fails', async () => {
+    mocks.upload.mockRejectedValue(new Error('upload failed'))
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    const [frontLeft] = await screen.findAllByLabelText(/Reifenfoto aufnehmen/)
+    fireEvent.change(frontLeft, { target: { files: [new File(['x'], 'fl.jpg', { type: 'image/jpeg' })] } })
+
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('img', { name: /Reifenfoto/ })).toBeNull()
+    expect(screen.getAllByLabelText(new RegExp(TREAD_LABEL.replace(/[()]/g, '.')))[0]).toHaveValue('4,5')
+    expect(mocks.create).not.toHaveBeenCalled()
   })
 
   it('shows the last set of the same season as axle summary and never prefills treads', async () => {

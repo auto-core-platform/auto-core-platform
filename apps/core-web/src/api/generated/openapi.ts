@@ -7827,6 +7827,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-storage/tyre-measurements/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreMeasurementController_uploadStorageMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/tyre-measurements/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TyreMeasurementController_listSetMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop-check-ins/{id}/tyre-measurements": {
         parameters: {
             query?: never;
@@ -36148,6 +36180,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderTyreMediaItemDto"];
+                };
+            };
+        };
+    };
+    TyreMeasurementController_uploadStorageMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadOrderTyreMediaBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaItemDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaItemDto"];
+                };
+            };
+        };
+    };
+    TyreMeasurementController_listSetMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaListDto"];
                 };
             };
         };

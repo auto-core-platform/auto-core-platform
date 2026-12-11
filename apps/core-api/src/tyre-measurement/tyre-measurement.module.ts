@@ -6,6 +6,7 @@ import { SiteModule } from '../site/site.module.js';
 import { TyreMeasurementController } from './tyre-measurement.controller.js';
 import { TyreMeasurementMediaService } from './tyre-measurement-media.service.js';
 import { TyreMeasurementService } from './tyre-measurement.service.js';
+import { TyreStorageMediaService } from './tyre-storage-media.service.js';
 
 @Module({
   imports: [PrismaModule, CommonModule, SiteModule],
@@ -13,6 +14,7 @@ import { TyreMeasurementService } from './tyre-measurement.service.js';
   providers: [
     TyreMeasurementService,
     TyreMeasurementMediaService,
+    TyreStorageMediaService,
     MechanicMediaStorage,
   ],
 })
