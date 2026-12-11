@@ -990,6 +990,13 @@
       "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
     },
     {
+      "operationId": "inventory.location.update",
+      "owningHook": "useUpdateLocation",
+      "sourceFile": "api/locations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Renaming, moving or deactivating a location is validated server-side (unique code, parent type, active parent); the tree refetches the confirmed state."
+    },
+    {
       "operationId": "workshop-site-copy.opening-hours",
       "owningHook": "useCopyOpeningHoursFromSite",
       "sourceFile": "api/workshop-site-copy.ts",

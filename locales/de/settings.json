@@ -323,7 +323,9 @@
       "created": "Lagerort angelegt",
       "createFailed": "Lagerort konnte nicht angelegt werden",
       "deleted": "Lagerort gelöscht",
-      "deleteFailed": "Lagerort konnte nicht gelöscht werden"
+      "deleteFailed": "Lagerort konnte nicht gelöscht werden",
+      "updated": "Lagerort gespeichert",
+      "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
       "toggle": "Als Serie anlegen",
@@ -337,7 +339,19 @@
         "tooMany": "Maximal {{max}} pro Serie",
         "missingPrefix": "Name und Code angeben"
       }
-    }
+    },
+    "edit": {
+      "title": "Lagerort bearbeiten",
+      "save": "Speichern",
+      "active": "Aktiv",
+      "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
+      "activeHintAria": "Hinweis zu Aktiv"
+    },
+    "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
+    "inactive": "Inaktiv",
+    "deleteTitle": "Lagerort löschen?",
+    "deleteAction": "Löschen",
+    "cancel": "Abbrechen"
   },
   "marginRules": {
     "createButton": "Margenregel",

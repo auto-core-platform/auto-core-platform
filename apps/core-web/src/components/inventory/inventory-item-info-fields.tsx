@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { hasOnOrder, OnOrderLinks } from './OnOrderLinks'
 import { AvailableSuccessorLink, SupersededByLink } from './SupersededByLink'
+import { useRevenueGroups } from '@/api/useFinance'
 import { formatCurrency } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 
@@ -193,6 +194,21 @@ export function LocationField({ item, editable }: Pick<ItemFieldProps, 'item' | 
         {item.warehouse_location ?? t('itemInfoCard.notAvailable')}
       </p>
       <Hint show={editable}>{t('itemInfoCard.transferWorkflowHint')}</Hint>
+    </div>
+  )
+}
+
+export function RevenueGroupField({ item }: Pick<ItemFieldProps, 'item'>) {
+  const { t } = useTranslation('inventory')
+  const { data: groups = [] } = useRevenueGroups({ enabled: item.revenue_group_id != null })
+  const group = item.revenue_group_id == null ? undefined : groups.find((g) => g.id === item.revenue_group_id)
+
+  if (!group) return null
+
+  return (
+    <div className="space-y-1" data-testid="item-revenue-group">
+      <FieldLabel>{t('itemInfoCard.revenueGroup')}</FieldLabel>
+      <p className="font-medium">{group.name}</p>
     </div>
   )
 }

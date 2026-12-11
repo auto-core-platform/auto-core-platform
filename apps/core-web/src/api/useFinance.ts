@@ -38,9 +38,10 @@ export function useUpdateFinanceSettings() {
     })
 }
 
-export function useRevenueGroups() {
+export function useRevenueGroups(options: { enabled?: boolean } = {}) {
     return useQuery<RevenueGroup[]>({
         queryKey: financeKeys.revenueGroups(),
+        enabled: options.enabled ?? true,
         queryFn: async () => {
             const response = await fetchWithAuth('/api/finance/revenue-groups')
             if (!response.ok) throw new Error('Failed to fetch revenue groups')

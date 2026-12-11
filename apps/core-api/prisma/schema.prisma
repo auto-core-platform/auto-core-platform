@@ -1208,6 +1208,7 @@ model SiteMembership {
 // Finance Settings & Revenue Groups
 // ============================================================================
 
+/// At most one `is_default` row per tenant: partial unique index `revenue_groups_one_default_per_tenant` in migration SQL.
 model RevenueGroup {
   id             Int     @id @default(autoincrement())
   tenant_id      String
@@ -1584,6 +1585,7 @@ model StorageLocation {
   name                     String
   type                     LocationType
   is_system                Boolean                      @default(false)
+  is_active                Boolean                      @default(true)
   parent_id                String?
   parent                   StorageLocation?             @relation("Hierarchy", fields: [tenant_id, site_id, parent_id], references: [tenant_id, site_id, id])
   children                 StorageLocation[]            @relation("Hierarchy")

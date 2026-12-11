@@ -80,7 +80,12 @@ describe('InventoryService', () => {
   });
 
   describe('createItem unit (AUT-1466)', () => {
-    const base = { sku: 'OIL-1', name: 'Motoröl', cost_price: 1, retail_price: 2 };
+    const base = {
+      sku: 'OIL-1',
+      name: 'Motoröl',
+      cost_price: 1,
+      retail_price: 2,
+    };
 
     it('rejects an unknown unit with INVENTORY_UNIT_INVALID', async () => {
       await expect(
@@ -101,6 +106,61 @@ describe('InventoryService', () => {
         where: { id: 7, tenant_id: 'tenant-1', is_active: true },
       });
       expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createItem default revenue group (AUT-2168)', () => {
+    const input = {
+      sku: 'DEF-1',
+      name: 'Filter',
+      cost_price: 1,
+      retail_price: 2,
+    };
+    const created = {
+      id: 'i2',
+      sku: 'DEF-1',
+      name: 'Filter',
+      cost_price: 1,
+      retail_price: 2,
+      unit: 'pcs',
+      revision: BigInt(1),
+    };
+
+    beforeEach(() => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
+      mockPrismaService.catalogItem.create.mockResolvedValue(created);
+    });
+
+    it('assigns the tenant default group when none is given', async () => {
+      mockPrismaService.revenueGroup.findFirst.mockResolvedValue({ id: 7 });
+      await service.createItem(input);
+      expect(mockPrismaService.revenueGroup.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', is_default: true },
+        }),
+      );
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ revenue_group_id: 7 }),
+        }),
+      );
+    });
+
+    it('keeps an explicit group and leaves it empty without a default', async () => {
+      mockPrismaService.revenueGroup.findFirst.mockResolvedValueOnce({ id: 3 });
+      await service.createItem({ ...input, revenue_group_id: 3 });
+      expect(mockPrismaService.catalogItem.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ revenue_group_id: 3 }),
+        }),
+      );
+      mockPrismaService.revenueGroup.findFirst.mockResolvedValue(null);
+      await service.createItem(input);
+      expect(mockPrismaService.catalogItem.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ revenue_group_id: null }),
+        }),
+      );
     });
   });
 

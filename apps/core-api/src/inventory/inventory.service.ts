@@ -12,6 +12,7 @@ import { LocationType, Prisma } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { resolveRevenueGroupId } from './default-revenue-group.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { findSkuConflict, isUniqueViolation } from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
@@ -664,6 +665,11 @@ export class InventoryService {
       }
     }
 
+    const revenueGroupId = await resolveRevenueGroupId(
+      db,
+      tenantId,
+      data.revenue_group_id,
+    );
     const sku = data.sku.trim();
     await this.assertSkuFree(db, tenantId, sku);
 
@@ -677,7 +683,7 @@ export class InventoryService {
           retail_price: data.retail_price,
           unit,
           brand_id: data.brandId,
-          revenue_group_id: data.revenue_group_id,
+          revenue_group_id: revenueGroupId,
         },
       });
       return toCatalogItemResponseDto(catalogItem);
