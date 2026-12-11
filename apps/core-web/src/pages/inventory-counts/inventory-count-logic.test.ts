@@ -17,6 +17,7 @@ import {
   parseBlockedLines,
   movedSinceOpen,
   uncountedLineCount,
+  groupLinesByLocation,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -181,6 +182,24 @@ describe('filterLines and pageOfLines', () => {
     expect(pageOfLines(many, 2).rows).toHaveLength(20)
     expect(pageOfLines(many, 9).page).toBe(2)
     expect(pageOfLines([], 0)).toEqual({ rows: [], pageCount: 1, page: 0 })
+  })
+})
+
+describe('groupLinesByLocation', () => {
+  it('groups consecutive lines of one bin', () => {
+    const groups = groupLinesByLocation([
+      line({ id: 'a', locationCode: 'A01' }),
+      line({ id: 'b', locationCode: 'A01' }),
+      line({ id: 'c', locationCode: 'GEN' }),
+    ])
+    expect(groups.map((g) => [g.locationCode, g.lines.map((l) => l.id)])).toEqual([
+      ['A01', ['a', 'b']],
+      ['GEN', ['c']],
+    ])
+  })
+
+  it('returns no group for no lines', () => {
+    expect(groupLinesByLocation([])).toEqual([])
   })
 })
 

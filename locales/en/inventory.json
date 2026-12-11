@@ -460,7 +460,10 @@
     "print": {
       "title": "Count sheet {{number}}",
       "location": "Location",
-      "item": "Item"
+      "item": "Item",
+      "page": "Page",
+      "counter": "Counter",
+      "signature": "Signature"
     },
     "errors": {
       "listLoadFailed": "Could not load stocktakes.",
