@@ -171,34 +171,6 @@ test.describe('Blueprint: Workshop Board', () => {
     )
   }
 
-  test('Board renders mechanic swimlane columns with order cards', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-
-    await setupBoardRoutes(page)
-
-    // Clear any persisted view mode so we always start on mechanic view
-    await page.addInitScript(() => {
-      window.localStorage.removeItem('workshop-board-view-mode')
-    })
-
-    await corePage.navigate('/workshop/board')
-
-    // Mechanic column "Alex Novak" should appear
-    await expect(page.getByTestId('board-column-emp-mech-001')).toBeVisible()
-
-    // Unassigned column is always present
-    await expect(page.getByTestId('board-column-unassigned')).toBeVisible()
-
-    // Assigned order card under mechanic
-    await expect(page.getByText('WO-2026-0001')).toBeVisible()
-    await expect(page.getByText(/John Doe/)).toBeVisible()
-    await expect(page.getByText(/Skoda Octavia/i)).toBeVisible()
-
-    // Unassigned order card in Unassigned column
-    await expect(page.getByText('WO-2026-0002')).toBeVisible()
-    await expect(page.getByText(/Maria Müller/i)).toBeVisible()
-  })
-
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 375, height: 800 },
@@ -381,45 +353,6 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByText(DE_STATUS.NO_PARTS)).toHaveCount(0)
   })
 
-  test('Empty state card renders when no mechanic resources exist', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-
-    // Override resources with empty mechanics
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/resources'),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ mechanics: [], bays: [mockBay] }),
-        })
-      },
-    )
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/board/active'),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ data: [] }),
-        })
-      },
-    )
-
-    await page.addInitScript(() => {
-      window.localStorage.removeItem('workshop-board-view-mode')
-    })
-
-    await corePage.navigate('/workshop/board')
-
-    // Empty state card
-    await expect(page.getByText(workshopEmptyMechanicsTitle())).toBeVisible()
-    await expect(page.getByRole('link', { name: new RegExp(DE_WORKSHOP.board.emptyResources.goToSettings, 'i') })).toBeVisible()
-
-    // Unassigned column still visible alongside the empty state
-    await expect(page.getByText(DE_WORKSHOP.board.unassigned)).toBeVisible()
-  })
-
   test.describe('AUT-1860 day filter', () => {
     const TOMORROW_ORDER = {
       ...mockUnassignedOrder,
@@ -475,35 +408,36 @@ test.describe('Blueprint: Workshop Board', () => {
       const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
       await corePage.navigate('/workshop/board?date=2999-01-02')
 
-      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
-      await page.reload()
-      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
-      expect(page.url()).toContain('date=2999-01-02')
-      expect(requestedDates.at(-1)).toBe('2999-01-02')
-      expect(errors).toEqual([])
-      await testInfo.attach('workshop-board-day-later-date-de-1280', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+      await test.step('?date= on the appointment day shows the later order and survives a reload', async () => {
+        await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+        await page.reload()
+        await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+        expect(page.url()).toContain('date=2999-01-02')
+        expect(requestedDates.at(-1)).toBe('2999-01-02')
+        expect(errors).toEqual([])
+        await testInfo.attach('workshop-board-day-later-date-de-1280', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+
+      await test.step('next day link moves ?date= forward and Heute clears it', async () => {
+        await corePage.navigate('/workshop/board?date=2999-01-01')
+        await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
+
+        await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).click()
+
+        await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+        await expect(page).toHaveURL(/date=2999-01-02/)
+        await page.getByRole('link', { name: DE_WORKSHOP.board.day.today }).click()
+        await expect(page).not.toHaveURL(/date=/)
+        await testInfo.attach('workshop-board-day-next-de-1280', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
     })
 
-    test('WHEN next day is clicked THEN ?date= changes and the board reloads for that day', async ({ page }, testInfo) => {
-      const requestedDates: string[] = []
-      await routeBoardByDate(page, requestedDates)
-      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?date=2999-01-01')
-      await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
-
-      await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).click()
-
-      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
-      await expect(page).toHaveURL(/date=2999-01-02/)
-      await page.getByRole('link', { name: DE_WORKSHOP.board.day.today }).click()
-      await expect(page).not.toHaveURL(/date=/)
-      await testInfo.attach('workshop-board-day-next-de-1280', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    })
   })
 
   test('Empty state "Go to Settings" routes to Settings employees tab', async ({ page }) => {
@@ -545,10 +479,17 @@ test.describe('Blueprint: Workshop Board', () => {
 
     await corePage.navigate('/workshop/board')
 
-    await page.getByRole('link', { name: new RegExp(DE_WORKSHOP.board.emptyResources.goToSettings, 'i') }).click()
+    await test.step('empty state card shows next to the unassigned column', async () => {
+      await expect(page.getByText(workshopEmptyMechanicsTitle())).toBeVisible()
+      await expect(page.getByRole('link', { name: new RegExp(DE_WORKSHOP.board.emptyResources.goToSettings, 'i') })).toBeVisible()
+      // Unassigned column still visible alongside the empty state
+      await expect(page.getByText(DE_WORKSHOP.board.unassigned)).toBeVisible()
+    })
 
-    // Should navigate to /settings/employees
-    await expect(page).toHaveURL(/\/settings\/employees/)
+    await test.step('Go to Settings opens the employees tab', async () => {
+      await page.getByRole('link', { name: new RegExp(DE_WORKSHOP.board.emptyResources.goToSettings, 'i') }).click()
+      await expect(page).toHaveURL(/\/settings\/employees/)
+    })
   })
 
   test('Quick assign button calls PATCH /api/workshop/board/assign and moves the card', async ({ page }) => {
@@ -605,23 +546,35 @@ test.describe('Blueprint: Workshop Board', () => {
 
     await corePage.navigate('/workshop/board')
 
-    const card = page.getByTestId('workshop-order-card-ws-board-002')
-    const responsePromise = page.waitForResponse(
-      (response) =>
-        response.url().includes('/api/workshop/board/assign') &&
-        response.request().method() === 'PATCH',
-    )
+    await test.step('board renders mechanic swimlane columns with order cards', async () => {
+      await expect(page.getByTestId('board-column-emp-mech-001')).toBeVisible()
+      await expect(page.getByTestId('board-column-unassigned')).toBeVisible()
+      await expect(page.getByText('WO-2026-0001')).toBeVisible()
+      await expect(page.getByText(/John Doe/)).toBeVisible()
+      await expect(page.getByText(/Skoda Octavia/i)).toBeVisible()
+      await expect(page.getByText('WO-2026-0002')).toBeVisible()
+      await expect(page.getByText(/Maria Müller/i)).toBeVisible()
+    })
 
-    await card.getByRole('button', { name: workshopOrderAssignAria('WO-2026-0002') }).click()
-    await page.getByTestId('assign-mechanic-emp-mech-001').click()
-    await responsePromise
+    await test.step('quick assign moves the card via PATCH', async () => {
+      const card = page.getByTestId('workshop-order-card-ws-board-002')
+      const responsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/workshop/board/assign') &&
+          response.request().method() === 'PATCH',
+      )
 
-    expect(assignCalled).toBe(true)
-    expect(assignPayload.orderId).toBe(ORDER_ID_2)
-    expect(assignPayload.mechanicId).toBe(MECHANIC_ID)
+      await card.getByRole('button', { name: workshopOrderAssignAria('WO-2026-0002') }).click()
+      await page.getByTestId('assign-mechanic-emp-mech-001').click()
+      await responsePromise
 
-    await expect(page.getByTestId('board-column-emp-mech-001')).toContainText('WO-2026-0002')
-    await expect(page.getByTestId('board-column-unassigned')).not.toContainText('WO-2026-0002')
+      expect(assignCalled).toBe(true)
+      expect(assignPayload.orderId).toBe(ORDER_ID_2)
+      expect(assignPayload.mechanicId).toBe(MECHANIC_ID)
+
+      await expect(page.getByTestId('board-column-emp-mech-001')).toContainText('WO-2026-0002')
+      await expect(page.getByTestId('board-column-unassigned')).not.toContainText('WO-2026-0002')
+    })
   })
 
   test('Shows horizontal scroll cues when mechanic columns overflow', async ({ page }) => {
@@ -675,56 +628,42 @@ test.describe('Blueprint: Workshop Board', () => {
   })
 
   test('Keeps the card in its column and reports the error if the assign API call fails', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+    // Both failures use the same 422 board; setupDragBoard adds a second, empty mechanic column as drop target.
+    await setupDragBoard(page, 422)
 
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/resources'),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(mockResources),
-        })
-      },
-    )
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/board/active'),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(mockBoardActiveResponse),
-        })
-      },
-    )
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'),
-      async (route) => {
-        await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: 'Order is in a terminal state' }) })
-      },
-    )
+    await test.step('a failed quick assign keeps the card and reports the error', async () => {
+      const card = page.getByTestId('workshop-order-card-ws-board-002')
+      const responsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/workshop/board/assign') &&
+          response.request().method() === 'PATCH',
+      )
 
-    await page.addInitScript(() => {
-      window.localStorage.removeItem('workshop-board-view-mode')
+      await card.getByRole('button', { name: workshopOrderAssignAria('WO-2026-0002') }).click()
+      await page.getByTestId('assign-mechanic-emp-mech-001').click()
+      const response = await responsePromise
+
+      expect(response.status()).toBe(422)
+      await expect(page.getByText(DE_WORKSHOP.board.assignError)).toBeVisible()
+      await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-2026-0002')
+      await expect(page.getByTestId('board-column-emp-mech-001')).not.toContainText('WO-2026-0002')
     })
 
-    await corePage.navigate('/workshop/board')
+    await test.step('a failed drag returns the card to the source column', async () => {
+      // A reload clears the first error toast, so the toast below is the one of the drag.
+      await page.reload({ waitUntil: 'networkidle' })
+      const source = page.getByTestId('board-column-unassigned')
+      await expect(page.getByText(DE_WORKSHOP.board.assignError)).toHaveCount(0)
+      await expect(source.getByTestId('workshop-order-card-ws-board-002')).toBeVisible()
+      await expect(page.getByTestId('board-column-emp-mech-002')).toBeVisible()
 
-    const card = page.getByTestId('workshop-order-card-ws-board-002')
-    const responsePromise = page.waitForResponse(
-      (response) =>
-        response.url().includes('/api/workshop/board/assign') &&
-        response.request().method() === 'PATCH',
-    )
+      await startDraggingCard(page)
+      await page.mouse.up()
 
-    await card.getByRole('button', { name: workshopOrderAssignAria('WO-2026-0002') }).click()
-    await page.getByTestId('assign-mechanic-emp-mech-001').click()
-    const response = await responsePromise
-
-    expect(response.status()).toBe(422)
-    await expect(page.getByText(DE_WORKSHOP.board.assignError)).toBeVisible()
-    await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-2026-0002')
-    await expect(page.getByTestId('board-column-emp-mech-001')).not.toContainText('WO-2026-0002')
+      await expect(page.getByText(DE_WORKSHOP.board.assignError)).toBeVisible()
+      await expect(source.getByTestId('workshop-order-card-ws-board-002')).toBeVisible()
+      await expect(page.getByTestId('board-column-emp-mech-002')).not.toContainText('WO-2026-0002')
+    })
   })
 
   test('Drag-and-drop assigns an unassigned card to the column under the cursor', async ({ page }, testInfo) => {
@@ -965,18 +904,6 @@ test.describe('Blueprint: Workshop Board', () => {
     await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 80, { steps: 12 })
     return { targetBox }
   }
-
-  test('WHEN the assign request fails after a drag THEN the card returns to the source column', async ({ page }) => {
-    await setupDragBoard(page, 422)
-    const source = page.getByTestId('board-column-unassigned')
-
-    await startDraggingCard(page)
-    await page.mouse.up()
-
-    await expect(page.getByText(DE_WORKSHOP.board.assignError)).toBeVisible()
-    await expect(source.getByTestId('workshop-order-card-ws-board-002')).toBeVisible()
-    await expect(page.getByTestId('board-column-emp-mech-002')).not.toContainText('WO-2026-0002')
-  })
 
   test('Keyboard drag announces the order number and column, not the order id', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
@@ -1551,46 +1478,63 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     const tracker = await setupTouchBoard(page)
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
-    const card = page
-      .getByTestId(`board-column-${MECHANIC_1_ID}`)
-      .getByTestId(`workshop-order-card-${ORDER_1_ID}`)
-    const targetColumn = page.getByTestId(`board-column-${MECHANIC_2_ID}`)
-    await expect(card).toBeVisible()
-    await expect(targetColumn).toBeVisible()
+    await test.step('a tap on an order card sends no assign mutation', async () => {
+      const sourceColumn = page.getByTestId(`board-column-${MECHANIC_1_ID}`)
+      const tapped = sourceColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)
+      await expect(tapped).toBeVisible()
 
-    const cardBox = (await card.boundingBox())!
-    const targetBox = (await targetColumn.boundingBox())!
-    const startPoint = { x: cardBox.x + cardBox.width / 3, y: cardBox.y + cardBox.height / 2 }
-    const endPoint = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + 60 }
+      await tapped.tap()
 
-    const touch = await TouchGestureClient.create(page)
-    try {
-      await touch.start(startPoint)
-      // Wait for the 250ms TouchSensor activation to put the source card into placeholder state.
-      await expect(card).toHaveClass(/invisible/, { timeout: 2000 })
-
-      const assignPromise = page.waitForResponse(
-        (response) =>
-          response.url().includes('/api/workshop/board/assign') &&
-          response.request().method() === 'PATCH',
-      )
-      await touch.move(startPoint, endPoint, 10)
-      await touch.end()
-      await assignPromise
-    } finally {
-      await touch.dispose()
-    }
-
-    expect(tracker.getAssignCalls()).toBe(1)
-    expect(tracker.getLastAssignPayload()).toMatchObject({
-      orderId: ORDER_1_ID,
-      mechanicId: MECHANIC_2_ID,
+      expect(tracker.getAssignCalls()).toBe(0)
+      await expect(sourceColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
+      await testInfo.attach('aut-1035-board-touch-tap-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
-    await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
-    await expect(page.getByText(DE_WORKSHOP.board.technicianAssigned)).toBeVisible()
-    await testInfo.attach('aut-1035-board-touch-longpress-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+
+    await test.step('long-press drag moves the order to another column and shows the toast', async () => {
+      const card = page
+        .getByTestId(`board-column-${MECHANIC_1_ID}`)
+        .getByTestId(`workshop-order-card-${ORDER_1_ID}`)
+      const targetColumn = page.getByTestId(`board-column-${MECHANIC_2_ID}`)
+      await expect(card).toBeVisible()
+      await expect(targetColumn).toBeVisible()
+
+      const cardBox = (await card.boundingBox())!
+      const targetBox = (await targetColumn.boundingBox())!
+      const startPoint = { x: cardBox.x + cardBox.width / 3, y: cardBox.y + cardBox.height / 2 }
+      const endPoint = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + 60 }
+
+      const touch = await TouchGestureClient.create(page)
+      try {
+        await touch.start(startPoint)
+        // Wait for the 250ms TouchSensor activation to put the source card into placeholder state.
+        await expect(card).toHaveClass(/invisible/, { timeout: 2000 })
+
+        const assignPromise = page.waitForResponse(
+          (response) =>
+            response.url().includes('/api/workshop/board/assign') &&
+            response.request().method() === 'PATCH',
+        )
+        await touch.move(startPoint, endPoint, 10)
+        await touch.end()
+        await assignPromise
+      } finally {
+        await touch.dispose()
+      }
+
+      expect(tracker.getAssignCalls()).toBe(1)
+      expect(tracker.getLastAssignPayload()).toMatchObject({
+        orderId: ORDER_1_ID,
+        mechanicId: MECHANIC_2_ID,
+      })
+      await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
+      await expect(page.getByText(DE_WORKSHOP.board.technicianAssigned)).toBeVisible()
+      await testInfo.attach('aut-1035-board-touch-longpress-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   })
 
@@ -1811,26 +1755,6 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     })
   })
 
-  test('WHEN a user taps an order card THEN no assign mutation is sent', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    const tracker = await setupTouchBoard(page)
-    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
-
-    const sourceColumn = page.getByTestId(`board-column-${MECHANIC_1_ID}`)
-    const card = sourceColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)
-    await expect(card).toBeVisible()
-
-    await card.tap()
-
-    expect(tracker.getAssignCalls()).toBe(0)
-    await expect(sourceColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
-    await testInfo.attach('aut-1035-board-touch-tap-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
 })
 
 test.describe('AUT-1114: WorkshopBoard chunk fallback', () => {

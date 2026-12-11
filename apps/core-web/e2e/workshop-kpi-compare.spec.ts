@@ -83,28 +83,27 @@ test.describe('AUT-1978: KPI report comparison', () => {
     const errors = trackErrors(page)
     await mockApi(page, requests)
     await openNovember(page)
-    await page.locator('#workshop-report-compare').click()
-    await page.getByRole('option', { name: 'Vorjahr' }).click()
 
-    await expect.poll(() => requests.map((q) => `${q.get('from')}..${q.get('to')}`)).toContain('2025-11-01..2025-11-30')
-    await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toBeVisible()
-    expect(errors).toEqual([])
-    await testInfo.attach('aut1978-compare-year-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
+    await test.step('comparison Vorjahr asks the same range one year earlier', async () => {
+      await page.locator('#workshop-report-compare').click()
+      await page.getByRole('option', { name: 'Vorjahr' }).click()
 
-  test('WHEN comparison is Aus THEN no deltas are shown', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const errors = trackErrors(page)
-    await mockApi(page, [])
-    await openNovember(page)
-    await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toBeVisible()
-    await page.locator('#workshop-report-compare').click()
-    await page.getByRole('option', { name: 'Aus' }).click()
+      await expect.poll(() => requests.map((q) => `${q.get('from')}..${q.get('to')}`)).toContain('2025-11-01..2025-11-30')
+      await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toBeVisible()
+      expect(errors).toEqual([])
+      await testInfo.attach('aut1978-compare-year-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    })
 
-    await expect(visibleDelta(page, 'kpi-delta-utilisation')).toHaveCount(0)
-    await expect(page.getByTestId('kpi-compare-range')).toHaveCount(0)
-    expect(errors).toEqual([])
-    await testInfo.attach('aut1978-compare-off-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await test.step('comparison Aus hides all deltas and the compare range', async () => {
+      await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toBeVisible()
+      await page.locator('#workshop-report-compare').click()
+      await page.getByRole('option', { name: 'Aus' }).click()
+
+      await expect(visibleDelta(page, 'kpi-delta-utilisation')).toHaveCount(0)
+      await expect(page.getByTestId('kpi-compare-range')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach('aut1978-compare-off-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 
   test('WHEN the comparison request fails THEN the report stays usable without deltas', async ({ page }, testInfo) => {
