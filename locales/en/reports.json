@@ -53,13 +53,17 @@
         "openTimes": "Open time entries"
       },
       "hintLabel": "Explanation: {{column}}",
+      "cardsFormulas": "Formulas",
+      "cardsHintLabel": "Explanation: metrics",
       "hints": {
-        "available": "Target time per working-time model minus leave and public holidays.",
+        "available": "Target time per working-time model minus leave, public holidays and closure days.",
         "clocked": "Time clocked onto work orders (time clock), not an appointment or accounting booking.",
         "sold": "Labor hours invoiced to customers (sold time).",
         "utilisation": "Utilisation = clocked time ÷ available time.",
         "productivity": "Productivity = invoiced hours ÷ clocked time.",
-        "avgNetPerOrder": "Net revenue (labor + parts) ÷ closed orders.",
+        "laborNet": "Net labor revenue from invoices in the period.",
+        "orders": "Number of invoiced or closed orders in the period.",
+        "avgNetPerOrder": "Net revenue (labor + parts + fees) ÷ closed orders.",
         "openTimes": "Time entries without a clock-out; not yet counted as clocked time."
       }
     },

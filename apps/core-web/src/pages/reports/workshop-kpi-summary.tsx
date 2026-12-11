@@ -97,6 +97,8 @@ export function KpiTiles({
     utilisation: t('workshopKpi.laborPerformance.hints.utilisation'),
     productivity: t('workshopKpi.laborPerformance.hints.productivity'),
     sold: t('workshopKpi.laborPerformance.hints.sold'),
+    laborNet: t('workshopKpi.laborPerformance.hints.laborNet'),
+    orders: t('workshopKpi.laborPerformance.hints.orders'),
   }
   const items = [
     ['utilisation', t('workshopKpi.tiles.utilisation'), number(totals?.utilisation_percent, ' %', missing)],
@@ -164,7 +166,22 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     revenuePerClockedHour: t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
   }
   return (
-    <ul className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards">
+    <div className="xl:hidden">
+    <div className="mb-2 flex items-center gap-1 text-sm text-muted-foreground">
+      <span>{t('workshopKpi.laborPerformance.cardsFormulas')}</span>
+      <InfoHint label={t('workshopKpi.laborPerformance.cardsHintLabel')} data-testid="kpi-cards-hint">
+        <ul className="space-y-1">
+          <li>{t('workshopKpi.laborPerformance.hints.utilisation')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.productivity')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.sold')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.clocked')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.available')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.openTimes')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.avgNetPerOrder')}</li>
+        </ul>
+      </InfoHint>
+    </div>
+    <ul className="space-y-3" data-testid="kpi-mechanic-cards">
       {rows.map((row) => {
         const period = formatKpiPeriod(row.period)
         const unassigned = row.key === KPI_UNASSIGNED_ROW_KEY
@@ -197,5 +214,6 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
         )
       })}
     </ul>
+    </div>
   )
 }

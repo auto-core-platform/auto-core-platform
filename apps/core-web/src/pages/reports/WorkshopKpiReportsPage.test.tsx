@@ -56,6 +56,16 @@ describe('WorkshopKpiReportsPage', () => {
     for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover']) {
       expect(screen.getByTestId(`kpi-hint-${key}`)).toBeInTheDocument()
     }
+    for (const key of ['utilisation', 'productivity', 'sold', 'laborNet', 'orders']) {
+      expect(screen.getByTestId(`kpi-tile-${key}-hint`)).toBeInTheDocument()
+    }
+    expect(screen.getByTestId('kpi-cards-hint')).toBeInTheDocument()
+  })
+
+  it('exports the renamed clocked-hours CSV header', () => {
+    const csv = serializeWorkshopKpiCsv(reportData, reportsT)
+    expect(csv).toContain('Gestempelte Stunden (Aufträge)')
+    expect(csv).not.toContain('Gebuchte Stunden')
   })
 
   it('formats displayed percentages in German and exports matching decimal-point values', () => {
