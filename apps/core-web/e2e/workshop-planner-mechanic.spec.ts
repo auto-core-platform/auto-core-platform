@@ -188,7 +188,7 @@ test('AUT-2069: WHEN the question is cancelled THEN nothing is moved', async ({ 
   await testInfo.attach('planner-drop-away-cancelled-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('AUT-2069: WHEN "ohne Mechaniker" is chosen THEN the order moves and is unassigned', async ({ page }) => {
+test('AUT-2069: WHEN "ohne Mechaniker" is chosen THEN the order moves and is unassigned', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   await pinClock(page)
     const assigns = await setup(page)
@@ -200,9 +200,11 @@ test('AUT-2069: WHEN "ohne Mechaniker" is chosen THEN the order moves and is una
 
   await expect.poll(() => patches.length).toBe(1)
   await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: null }])
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
+  await testInfo.attach('planner-drop-without-mechanic-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('AUT-2069: WHEN "trotzdem" is chosen THEN the order moves and keeps its mechanic', async ({ page }) => {
+test('AUT-2069: WHEN "trotzdem" is chosen THEN the order moves and keeps its mechanic', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   await pinClock(page)
     const assigns = await setup(page)
@@ -214,6 +216,8 @@ test('AUT-2069: WHEN "trotzdem" is chosen THEN the order moves and keeps its mec
 
   await expect.poll(() => patches.length).toBe(1)
   expect(assigns).toEqual([])
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
+  await testInfo.attach('planner-drop-anyway-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('AUT-2069: WHEN a card is dropped into a double booking of its mechanic THEN a question names the other order', async ({ page }, testInfo) => {
