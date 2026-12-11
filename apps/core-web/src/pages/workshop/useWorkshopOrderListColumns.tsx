@@ -7,6 +7,8 @@ import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } f
 import { EstimateStateBadge, useEstimateStateText } from '@/components/workshop/EstimateStateBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { WorkshopOrderListPendingRow } from '@/components/workshop/workshop-order-intake-create'
+import { formatCurrency, formatDateTime } from '@/lib/format'
+import { isWorkshopOrderOverdue } from './workshop-order-list-fields'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 
 export type PendingColumnActions = {
@@ -19,6 +21,7 @@ export function useWorkshopOrderListColumns(
   t: TFunction<'workshop'>,
   tCommon: TFunction<'common'>,
   pendingActions: PendingColumnActions,
+  mechanicNameById: ReadonlyMap<string, string>,
 ): ColumnDef<WorkshopOrderListRow>[] {
   const estimateText = useEstimateStateText()
   return useMemo(
@@ -34,6 +37,18 @@ export function useWorkshopOrderListColumns(
             <DataTablePendingIcon label={tCommon('dataTable.loading.pendingRow')} />
           ) : (
             row.original.orderNo
+          ),
+      },
+      {
+        accessorKey: 'plate',
+        meta: { mobile: 'subtitle', label: t('orders.list.columns.plate') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.plate')} />
+        ),
+        enableSorting: false,
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : (
+            <span className="font-medium">{row.original.plate || '–'}</span>
           ),
       },
       {
@@ -72,7 +87,7 @@ export function useWorkshopOrderListColumns(
       },
       {
         accessorKey: 'vehicle',
-        meta: { mobile: 'subtitle', label: t('orders.list.columns.vehicle') },
+        meta: { mobile: 'additional', label: t('orders.list.columns.vehicle') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.vehicle')} />
         ),
@@ -90,6 +105,40 @@ export function useWorkshopOrderListColumns(
           isDataTablePendingRow(row.original) ? null : (
             <EstimateStateBadge state={row.original.estimateState} orderId={row.original.id} short />
           ),
+      },
+      {
+        accessorKey: 'scheduledStartAt',
+        meta: { mobile: 'additional', label: t('orders.list.columns.scheduled') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.scheduled')} />
+        ),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const order = row.original
+          if (isDataTablePendingRow(order) || !order.scheduledStartAt) return '–'
+          return (
+            <span className="flex flex-wrap items-center gap-2">
+              <span>{formatDateTime(order.scheduledStartAt)}</span>
+              {isWorkshopOrderOverdue(order) ? (
+                <span className="rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
+                  {t('orders.list.overdue')}
+                </span>
+              ) : null}
+            </span>
+          )
+        },
+      },
+      {
+        accessorKey: 'mechanicId',
+        meta: { mobile: 'additional', label: t('orders.list.columns.mechanic') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.mechanic')} />
+        ),
+        enableSorting: false,
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) || !row.original.mechanicId
+            ? '–'
+            : (mechanicNameById.get(row.original.mechanicId) ?? '–'),
       },
       {
         accessorKey: 'openedAt',
@@ -111,7 +160,17 @@ export function useWorkshopOrderListColumns(
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />,
       },
+      {
+        accessorKey: 'total',
+        meta: { label: t('orders.list.columns.total') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.total')} />
+        ),
+        enableSorting: false,
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) || row.original.total == null ? '–' : formatCurrency(row.original.total),
+      },
     ],
-    [pendingActions, t, tCommon, estimateText],
+    [pendingActions, t, tCommon, estimateText, mechanicNameById],
   )
 }

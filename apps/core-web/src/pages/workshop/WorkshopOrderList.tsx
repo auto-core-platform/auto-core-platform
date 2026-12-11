@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIn
 import { DataTable } from '@/components/data-table/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { useWorkshopResources } from '@/api/workshop'
 import { useWorkshopOrderListState } from '@/api/workshop-order-list'
 import { DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS } from '@/features/dashboard-widgets/sources'
 import { WorkshopOrderPeekSheet } from '@/features/peek/WorkshopOrderPeekSheet'
@@ -28,7 +29,12 @@ export default function WorkshopOrderList() {
   const list = useWorkshopOrderListState(queryParams)
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError, list.dataUpdatedAt, list.infinite)
-  const columns = useWorkshopOrderListColumns(t, tCommon, rows.pendingActions)
+  const resources = useWorkshopResources()
+  const mechanicNameById = useMemo(
+    () => new Map((resources.data?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.name])),
+    [resources.data],
+  )
+  const columns = useWorkshopOrderListColumns(t, tCommon, rows.pendingActions, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
     navigate,

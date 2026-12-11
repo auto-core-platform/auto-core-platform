@@ -797,8 +797,13 @@
         "vehicle": "Vehicle",
         "estimate": "Estimate",
         "opened": "Opened",
-        "status": "Status"
-      }
+        "status": "Status",
+        "plate": "Plate",
+        "scheduled": "Appointment",
+        "mechanic": "Mechanic",
+        "total": "Total (net)"
+      },
+      "overdue": "Overdue"
     },
     "peek": {
       "titleFallback": "Workshop order",

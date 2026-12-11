@@ -107,7 +107,11 @@ test.describe('Workshop Orders list', () => {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         expect(requestedBlocks(requests).has('offset:50')).toBe(true)
       }).toPass()
-      await expect(page.getByText('WO-2026-1059')).toBeAttached()
+      // Phone cards carry plate, appointment and mechanic lines: keep scrolling until the virtual list reaches the end.
+      await expect(async () => {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await expect(page.getByText('WO-2026-1059')).toBeAttached({ timeout: 500 })
+      }).toPass()
     })
   })
 })
