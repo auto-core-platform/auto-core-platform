@@ -317,8 +317,25 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 
     await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: T.actions.cancel, exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: T.actions.cancel, exact: true })).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-no-post-without-adjust-de-1280')
+  })
+
+  test('AUT-2121: a completed count is cancelled by stock.adjust only, a counter still cancels before review', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.cancel, exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
+    await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/cancel`)
+    await attach(page, testInfo, 'inventory-count-completed-cancelled-by-admin-de-1280')
+
+    await setRole(page, 'SALES')
+    await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('button', { name: T.actions.cancel, exact: true })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-counting-cancel-visible-for-counter-de-1280')
   })
 
   test('anti-criterion: completing a count does not post it', async ({ page }, testInfo) => {

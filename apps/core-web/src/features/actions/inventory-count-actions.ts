@@ -33,7 +33,8 @@ export type InventoryCountDetailContext = {
   print: () => void
 }
 
-const CANCELLABLE: readonly InventoryCountStatus[] = ['DRAFT', 'OPEN', 'COUNTING', 'COMPLETED']
+/** Before review: a counter (`stock.count`) may cancel. A completed count waits for `stock.adjust` (server checks again). */
+const CANCELLABLE: readonly InventoryCountStatus[] = ['DRAFT', 'OPEN', 'COUNTING']
 
 /** Status moves of a count. Open and cancel need `stock.count`; complete and post need `stock.adjust` (the server checks again). */
 export function createInventoryCountDetailActions(
@@ -89,6 +90,21 @@ export function createInventoryCountDetailActions(
       },
       isAllowed: (access) => can(access, 'stock.count'),
       isEnabled: (count) => CANCELLABLE.includes(count.status),
+      run: (_count, context) => context.run('cancel'),
+    },
+    {
+      id: ENTITY_ACTION_IDS.inventoryCountCancelCompleted,
+      kind: 'run',
+      label: t('inventoryCounts.actions.cancel'),
+      icon: Ban,
+      destructive: true,
+      confirm: {
+        title: t('inventoryCounts.cancelConfirm.title'),
+        description: t('inventoryCounts.cancelConfirm.description'),
+        confirmLabel: t('inventoryCounts.cancelConfirm.confirm'),
+      },
+      isAllowed: (access) => can(access, 'stock.adjust'),
+      isEnabled: (count) => count.status === 'COMPLETED',
       run: (_count, context) => context.run('cancel'),
     },
   ]

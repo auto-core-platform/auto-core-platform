@@ -458,6 +458,23 @@ describe('Inventory count (e2e)', () => {
     expect((detail.body as CountBody).status).toBe('COMPLETED');
   });
 
+  it('AUT-2121: SALES cannot cancel a COMPLETED count, can cancel before review; stock.adjust can cancel it', async () => {
+    const completed = await countedAndCompleted(8);
+    const sales = await memberBearer(TenantMemberRole.SALES);
+    await act(completed.id, 'cancel', 403, sales);
+    const stillCompleted = await http()
+      .get(`/api/inventory-counts/${completed.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((stillCompleted.body as CountBody).status).toBe('COMPLETED');
+    expect((await act(completed.id, 'cancel', 200)).status).toBe('CANCELLED');
+
+    const draft = await createCount({}, sales);
+    expect((await act(draft.id, 'cancel', 200, sales)).status).toBe(
+      'CANCELLED',
+    );
+  });
+
   it('scenario 5: only stock.adjust roles complete and post; SALES counts, TECH cannot', async () => {
     const completed = await countedAndCompleted(8);
     const sales = await memberBearer(TenantMemberRole.SALES);

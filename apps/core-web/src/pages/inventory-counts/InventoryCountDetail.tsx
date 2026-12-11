@@ -65,6 +65,7 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
           {button(ENTITY_ACTION_IDS.inventoryCountPost, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPrint)}
           {button(ENTITY_ACTION_IDS.inventoryCountCancel)}
+          {button(ENTITY_ACTION_IDS.inventoryCountCancelCompleted)}
         </div>
       </div>
     </div>
