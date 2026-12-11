@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
+import type { WorkshopReadyEmailNotice as NoticeDto } from '@/api/workshop-ready-email'
 import { WorkshopReadyEmailNotice } from './WorkshopReadyEmailNotice'
 import de from '../../../../../locales/de/workshop.json'
 
@@ -18,13 +19,13 @@ const CODES = [
   'SUPPRESSED',
 ] as const
 
-function renderNotice(code: string) {
+function renderNotice(code: NoticeDto['code']) {
   const client = new QueryClient()
   return render(
     <QueryClientProvider client={client}>
       <WorkshopReadyEmailNotice
         orderId="o1"
-        notice={{ code, message: 'English backend text' } as never}
+        notice={{ code, message: 'English backend text' }}
       />
     </QueryClientProvider>,
   )
@@ -38,7 +39,7 @@ describe('WorkshopReadyEmailNotice', () => {
   })
 
   it('shows generic text for unknown code', () => {
-    renderNotice('SOMETHING_NEW')
+    renderNotice('SOMETHING_NEW' as NoticeDto['code'])
     expect(screen.getByText(de.readyEmail.notice.unknown)).toBeTruthy()
     expect(screen.queryByText('English backend text')).toBeNull()
   })

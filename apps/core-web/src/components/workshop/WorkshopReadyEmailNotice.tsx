@@ -19,7 +19,7 @@ const BLOCKED_CODES = new Set([
   'FAILED',
 ])
 
-function noticeText(t: TFunction<'workshop'>, code: string): string {
+function noticeText(t: TFunction<'workshop'>, code: WorkshopReadyEmailNotice['code']): string {
   switch (code) {
     case 'BLOCKED_NO_CUSTOMER':
       return t('readyEmail.notice.BLOCKED_NO_CUSTOMER')
