@@ -41,7 +41,7 @@ function renderBlock(permissions: string[]) {
             path="/"
             element={
               <PlannerMechanicContext.Provider value={context}>
-                <PlannerBookingBlock booking={booking} />
+                <PlannerBookingBlock timezone="Europe/Vienna" booking={booking} />
               </PlannerMechanicContext.Provider>
             }
           />
