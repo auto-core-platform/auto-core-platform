@@ -984,9 +984,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(Number(from.slice(-2)) % 15).toBe(0)
       expect(to.endsWith('T18:00')).toBe(true)
       await expect(dialog.getByTestId('booking-period-issue')).toHaveCount(0)
-      await expect(dialog.getByRole('button', { name: 'Bis Fertigstellung' })).toHaveCount(0)
+      await expect(dialog.getByRole('radio', { name: 'Bis Fertigstellung' })).toHaveCount(0)
 
-      await dialog.getByRole('button', { name: '2 Tage' }).click()
+      await dialog.getByRole('radio', { name: '2 Tage' }).click()
       const expectedTo = await page.evaluate((value) => {
         const date = new Date(value)
         date.setDate(date.getDate() + 2)
@@ -1031,7 +1031,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     await expect(dialog.getByLabel('Geplant von')).toHaveValue(futureLocalInput(2, 7, 45))
     await expect(dialog.getByLabel('Geplant bis')).toHaveValue(futureLocalInput(3, 15, 15))
-    await expect(dialog.getByRole('button', { name: 'Bis Fertigstellung' })).toBeVisible()
+    await expect(dialog.getByRole('radio', { name: 'Bis Fertigstellung' })).toBeVisible()
     await testInfo.attach('loaner-booking-period-from-order-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

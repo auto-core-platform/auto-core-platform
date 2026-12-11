@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { LoanerPeriodIssue, LoanerQuickRange } from './loaner-datetime'
@@ -62,19 +62,22 @@ export function LoanerBookingPeriodFields({
           />
         </div>
       </div>
-      <div className='flex flex-wrap items-center gap-2' role='group' aria-label={t('loaner.period.quick')}>
+      <ToggleGroup
+        type='single'
+        variant='outline'
+        value=''
+        aria-label={t('loaner.period.quick')}
+        className='flex-wrap justify-start'
+        onValueChange={(kind) => {
+          if (quickRanges.includes(kind as LoanerQuickRange)) onQuickRange(kind as LoanerQuickRange)
+        }}
+      >
         {quickRanges.map((kind) => (
-          <Button
-            key={kind}
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => onQuickRange(kind)}
-          >
+          <ToggleGroupItem key={kind} value={kind} className='max-sm:min-h-11'>
             {quickLabels[kind]}
-          </Button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       {issue ? (
         <p
           role='alert'
