@@ -947,7 +947,11 @@
       "edit": "Change time",
       "invalid": "End must be after start",
       "endOnly": "Running order: only the end can be extended"
-    }
+    },
+    "loanerBook": "Book loaner",
+    "loanerHandOver": "Hand over",
+    "loanerExtend": "Extend",
+    "loanerReturn": "Return"
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -1113,7 +1117,21 @@
     "resending": "Sending…",
     "resend": "Resend",
     "queued": "Sending in progress…",
-    "sent": "Delivered or queued with the provider."
+    "sent": "Delivered or queued with the provider.",
+    "notice": {
+      "BLOCKED_NO_CUSTOMER": "Assign a customer to send the notice.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "Confirm the customer email for order communication.",
+      "BLOCKED_EMAIL_MISSING": "The customer has no email address.",
+      "BLOCKED_EMAIL_INVALID": "The customer email address is invalid.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "The vehicle needs a make and model.",
+      "BLOCKED_SELLER_INCOMPLETE": "Seller details are incomplete.",
+      "NOT_QUEUED": "Not queued – fix contact details.",
+      "QUEUED": "Pickup notice is waiting to be sent.",
+      "SENT": "Pickup notice was sent.",
+      "FAILED": "Pickup notice could not be delivered.",
+      "SUPPRESSED": "Pickup notice was not sent.",
+      "unknown": "Pickup notice status unknown."
+    }
   },
   "mechanicFinding": {
     "title": "Mechanic findings",
@@ -1317,6 +1335,11 @@
     "regenerateDraft": "Regenerate draft",
     "discardDraft": "Discard draft",
     "creatingDraft": "Creating draft...",
+    "draftBlockedOpenTasks_one": "Only possible once all tasks are done (1 open)",
+    "draftBlockedOpenTasks_other": "Only possible once all tasks are done ({{count}} open)",
+    "draftBlockedNotCompleted": "Only possible once the order is completed",
+    "openTask": "Open task",
+    "openTaskLabel": "Open task: {{task}}",
     "issuing": "Issuing...",
     "loadingInvoice": "Loading invoice...",
     "colItem": "Item",
@@ -1546,6 +1569,15 @@
     "cancelBooking": "Cancel",
     "overdueTitle": "Overdue returns",
     "overdueUntil": "{{customer}} · until {{date}}",
+    "overdueFor_hours_one": "overdue for {{count}} h",
+    "overdueFor_hours_other": "overdue for {{count}} h",
+    "overdueFor_days_one": "overdue for {{count}} day",
+    "overdueFor_days_other": "overdue for {{count}} days",
+    "overdueCall": "Call: {{phone}}",
+    "overdueDue": "Was due: {{date}}",
+    "overdueNoPhone": "No phone number",
+    "overdueNote": "Note: {{note}}",
+    "overdueOrderLink": "Open order",
     "notPickedUpTitle": "Not picked up",
     "notPickedUpSince": "{{customer}} · since {{date}}",
     "noShow": "No-show",
@@ -1577,6 +1609,16 @@
     "noOpenOrders": "No open workshop orders for this customer.",
     "plannedFrom": "Planned from",
     "plannedTo": "Planned to",
+    "createBookingAnyway": "Create anyway",
+    "period": {
+      "quick": "Quick select",
+      "oneDay": "1 day",
+      "twoDays": "2 days",
+      "untilOrder": "Until completion",
+      "endInPast": "The end is in the past.",
+      "startInPast": "The start is in the past.",
+      "tooLong": "The duration is over 14 days."
+    },
     "createBooking": "Create booking",
     "handOverTitle": "Log handover",
     "returnTitle": "Log return",
@@ -2368,7 +2410,8 @@
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
-    "loanerExtend": "Extend loaner vehicle loan"
+    "loanerExtend": "Extend loaner vehicle loan",
+    "orderLoanerBook": "Book loaner"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -2626,5 +2669,12 @@
     "created": "Estimate created",
     "reused": "Opened existing order",
     "failed": "Could not create the estimate."
+  },
+  "orderLoaner": {
+    "title": "Book loaner",
+    "summary": "{{customer}} · Order {{order}}",
+    "freeVehicles": "Free cars",
+    "noneFree": "No car free in this period.",
+    "book": "Book"
   }
 }

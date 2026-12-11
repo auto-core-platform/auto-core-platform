@@ -50,6 +50,13 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() mechanic_inactive!: boolean;
   @ApiProperty() period!: string;
   @ApiProperty() available_hours!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read.',
+  })
+  attended_hours!: string | null;
   @ApiProperty() clocked_hours!: string;
   @ApiProperty() sold_hours!: string;
   @ApiProperty() labor_net_revenue!: string;
@@ -59,6 +66,19 @@ export class WorkshopKpiReportRowDto {
     string | null;
   @ApiProperty({ type: String, nullable: true }) productivity_percent!:
     string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Order time (clocked hours) divided by attended hours, in %.',
+  })
+  presence_utilisation_percent!: string | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Past scheduled working days without any clock-in, without booked leave and not a closed holiday. Null without hr.attendance.read.',
+  })
+  missing_attendance_days!: number | null;
   @ApiProperty() closed_orders!: number;
   @ApiProperty({ type: String, nullable: true })
   average_net_revenue_per_order!: string | null;
@@ -98,6 +118,45 @@ export class WorkshopKpiPartsTurnoverDto {
   @ApiProperty() unvalued_stock_item_count!: number;
   @ApiProperty({ type: [WorkshopKpiSlowMoverDto] })
   slow_movers!: WorkshopKpiSlowMoverDto[];
+}
+
+export class WorkshopKpiThroughputPeriodDto {
+  @ApiProperty() period!: string;
+  @ApiProperty({
+    description: 'Orders whose last labor entry ended in the period.',
+  })
+  completed_orders!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Average hours from completed check-in to last labor entry.',
+  })
+  avg_lead_time_hours!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded.',
+  })
+  avg_ready_to_invoice_days!: string | null;
+}
+
+export class WorkshopKpiLongestOrderDto {
+  @ApiProperty() workshop_order_id!: string;
+  @ApiProperty() order_number!: string;
+  @ApiProperty() vehicle_label!: string;
+  @ApiProperty({ format: 'date-time' }) intake_at!: string;
+  @ApiProperty({ format: 'date-time' }) completed_at!: string;
+  @ApiProperty() lead_time_hours!: string;
+}
+
+export class WorkshopKpiThroughputDto {
+  @ApiProperty({ type: [WorkshopKpiThroughputPeriodDto] })
+  periods!: WorkshopKpiThroughputPeriodDto[];
+  @ApiProperty({ type: WorkshopKpiThroughputPeriodDto })
+  totals!: WorkshopKpiThroughputPeriodDto;
+  @ApiProperty({ type: [WorkshopKpiLongestOrderDto] })
+  longest_orders!: WorkshopKpiLongestOrderDto[];
 }
 
 export class WorkshopKpiUnbilledWorkDto {
@@ -154,6 +213,8 @@ export class WorkshopKpiReportResponseDto {
   totals!: WorkshopKpiReportRowDto;
   @ApiProperty({ type: WorkshopKpiPartsTurnoverDto })
   parts_turnover!: WorkshopKpiPartsTurnoverDto;
+  @ApiProperty({ type: WorkshopKpiThroughputDto })
+  throughput!: WorkshopKpiThroughputDto;
   @ApiProperty({
     type: [WorkshopKpiOpenLaborEntryDto],
     description:

@@ -15,17 +15,37 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
+import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
+import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
+import {
+  dateOnly,
+  effectiveEndDate,
+  isHolidayClosed,
+  leaveMinutesByEmployeeDate,
+  resolveSchedule,
+  weekdayForDate,
+  type ScheduleRecord,
+} from './workshop-kpi-schedule.js';
+import {
+  attendanceForDay,
+  buildAttendanceIndex,
+  type KpiAttendanceEvent,
+  type KpiAttendanceIndex,
+} from './workshop-kpi-attendance.js';
 import {
   averageDailyStockValue,
   calculateAvailableHours,
   calculatePartsTurnover,
   calculateProductivity,
   calculateUtilisation,
+  enumerateDates,
   localDateStartUtc,
   localDateForInstant,
+  toIsoDate,
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
   collectInternalTransferKeys,
@@ -58,6 +78,8 @@ type MetricAccumulator = {
   mechanicName: string | null;
   mechanicInactive: boolean;
   availableMinutes: number;
+  attendedMinutes: number;
+  missingAttendanceDays: number;
   clockedHours: Prisma.Decimal;
   soldHours: Prisma.Decimal;
   laborRevenue: Prisma.Decimal;
@@ -66,19 +88,6 @@ type MetricAccumulator = {
   revenue: Prisma.Decimal;
   closedOrders: number;
   openEntries: number;
-};
-
-type ScheduleRecord = {
-  employee_id: string;
-  site_id: string | null;
-  effective_from: Date;
-  days: Array<{
-    weekday: number;
-    is_working: boolean;
-    start_time: string | null;
-    end_time: string | null;
-    break_minutes: number;
-  }>;
 };
 
 type ClosedLaborEntry = {
@@ -92,125 +101,6 @@ type InventoryBalance = {
   stockValue: Prisma.Decimal;
   unvaluedQuantity: Prisma.Decimal;
 };
-
-function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-/** Availability never counts days after today (site time zone). */
-function effectiveEndDate(to: string, today: string): string {
-  return to > today ? today : to;
-}
-
-function enumerateDates(from: string, to: string): string[] {
-  const dates: string[] = [];
-  const start = new Date(`${from}T00:00:00.000Z`);
-  const end = new Date(`${to}T00:00:00.000Z`);
-  for (
-    let current = start;
-    current <= end;
-    current.setUTCDate(current.getUTCDate() + 1)
-  ) {
-    dates.push(toIsoDate(current));
-  }
-  return dates;
-}
-
-function dateOnly(isoDate: string): Date {
-  return new Date(`${isoDate}T00:00:00.000Z`);
-}
-
-function weekdayForDate(isoDate: string): number {
-  const weekday = dateOnly(isoDate).getUTCDay();
-  return weekday === 0 ? 7 : weekday;
-}
-
-function isHolidayClosed(
-  isoDate: string,
-  holidays: Array<{
-    observed_on: Date;
-    repeats_annually: boolean;
-    is_closed: boolean;
-  }>,
-): boolean {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const holiday = holidays.find((candidate) => {
-    const monthMatches = candidate.observed_on.getUTCMonth() + 1 === month;
-    const dayMatches = candidate.observed_on.getUTCDate() === day;
-    if (!monthMatches || !dayMatches) return false;
-    if (!candidate.repeats_annually) {
-      return candidate.observed_on.getUTCFullYear() === year;
-    }
-    return !(month === 2 && day === 29 && !isLeapYear(year));
-  });
-  return holiday?.is_closed ?? false;
-}
-
-function isLeapYear(year: number): boolean {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-}
-
-function leaveMinutesByEmployeeDate(
-  leaveRequests: Array<{
-    employee_id: string;
-    start_on: Date;
-    end_on: Date;
-    minutes_charged: number;
-  }>,
-  schedules: ScheduleRecord[],
-): Map<string, number> {
-  const allocations = new Map<string, number>();
-  for (const leave of leaveRequests) {
-    const days = enumerateDates(
-      toIsoDate(leave.start_on),
-      toIsoDate(leave.end_on),
-    )
-      .map((date) => {
-        const schedule = resolveSchedule(schedules, leave.employee_id, date);
-        const scheduleDay = schedule?.days.find(
-          (day) => day.weekday === weekdayForDate(date),
-        );
-        return {
-          date,
-          siteId: schedule?.site_id,
-          minutes: scheduleDay ? expectedMinutesForScheduleDay(scheduleDay) : 0,
-        };
-      })
-      .filter(
-        (day) =>
-          day.minutes > 0 && day.siteId !== null && day.siteId !== undefined,
-      );
-    const totalScheduledMinutes = days.reduce(
-      (total, day) => total + day.minutes,
-      0,
-    );
-    if (totalScheduledMinutes === 0) continue;
-    for (const day of days) {
-      const minutes = Math.min(
-        day.minutes,
-        (leave.minutes_charged * day.minutes) / totalScheduledMinutes,
-      );
-      const key = `${leave.employee_id}:${day.siteId}:${day.date}`;
-      allocations.set(key, (allocations.get(key) ?? 0) + minutes);
-    }
-  }
-  return allocations;
-}
-
-function resolveSchedule(
-  schedules: ScheduleRecord[],
-  employeeId: string,
-  date: string,
-) {
-  const dateValue = dateOnly(date).getTime();
-  let resolved: ScheduleRecord | undefined;
-  for (const schedule of schedules) {
-    if (schedule.employee_id !== employeeId) continue;
-    if (schedule.effective_from.getTime() > dateValue) break;
-    resolved = schedule;
-  }
-  return resolved;
-}
 
 const UNASSIGNED_ROW_KEY = 'unassigned';
 
@@ -228,6 +118,8 @@ function createAccumulator(
     mechanicName,
     mechanicInactive,
     availableMinutes: 0,
+    attendedMinutes: 0,
+    missingAttendanceDays: 0,
     clockedHours: new Prisma.Decimal(0),
     soldHours: new Prisma.Decimal(0),
     laborRevenue: new Prisma.Decimal(0),
@@ -255,6 +147,7 @@ function hourlyRates(
 
 function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   const availableHours = roundHours(value.availableMinutes);
+  const attendedHours = roundHours(value.attendedMinutes);
   const avgRevenue =
     value.closedOrders > 0 ? value.revenue.dividedBy(value.closedOrders) : null;
   const rates = hourlyRates(
@@ -269,6 +162,7 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     mechanic_name: value.mechanicName,
     mechanic_inactive: value.mechanicInactive,
     available_hours: availableHours.toFixed(2),
+    attended_hours: attendedHours.toFixed(2),
     clocked_hours: value.clockedHours.toFixed(2),
     sold_hours: value.soldHours.toFixed(2),
     labor_net_revenue: value.laborRevenue.toFixed(2),
@@ -277,15 +171,34 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     utilisation_percent:
       calculateUtilisation(value.clockedHours, availableHours)?.toFixed(2) ??
       null,
+    presence_utilisation_percent:
+      calculateUtilisation(value.clockedHours, attendedHours)?.toFixed(2) ??
+      null,
     productivity_percent:
       calculateProductivity(value.soldHours, value.clockedHours)?.toFixed(2) ??
       null,
+    missing_attendance_days: value.missingAttendanceDays,
     closed_orders: value.closedOrders,
     average_net_revenue_per_order: avgRevenue?.toFixed(2) ?? null,
     effective_hourly_rate: rates.effective,
     revenue_per_clocked_hour: rates.perClocked,
     open_labor_entry_count: value.openEntries,
   };
+}
+
+/** Attendance figures are HR data: without hr.attendance.read they are null, not zero. */
+function withAttendanceAccess(
+  row: WorkshopKpiReportRowDto,
+  allowed: boolean,
+): WorkshopKpiReportRowDto {
+  return allowed
+    ? row
+    : {
+        ...row,
+        attended_hours: null,
+        presence_utilisation_percent: null,
+        missing_attendance_days: null,
+      };
 }
 
 function addHours(target: MetricAccumulator, hours: Prisma.Decimal): void {
@@ -502,6 +415,26 @@ function availableMinutesOnDate(
   return Number(available.mul(60).toFixed(0));
 }
 
+function addAttendance(
+  accumulator: MetricAccumulator,
+  attendance: KpiAttendanceIndex | null,
+  employeeId: string,
+  date: string,
+  availableMinutes: number,
+  leaveMinutes: number | undefined,
+): void {
+  if (!attendance) return;
+  const day = attendanceForDay(
+    attendance,
+    employeeId,
+    date,
+    availableMinutes,
+    leaveMinutes,
+  );
+  accumulator.attendedMinutes += day.attendedMinutes;
+  accumulator.missingAttendanceDays += day.missing ? 1 : 0;
+}
+
 /** Adds scheduled availability for active mechanics at the site; returns mechanics without a site on some day. */
 function addAvailableMinutes(
   buckets: ReportBuckets,
@@ -510,6 +443,7 @@ function addAvailableMinutes(
     'employees' | 'schedules' | 'leaveRequests' | 'holidays'
   >,
   dates: string[],
+  attendance: KpiAttendanceIndex | null,
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -528,11 +462,14 @@ function addAvailableMinutes(
       }
       if (schedule.site_id !== siteId) continue;
       buckets.reportMechanicIds.add(employee.id);
+      const leaveMinutes = leaveAllocations.get(
+        `${employee.id}:${siteId}:${date}`,
+      );
       const minutes = availableMinutesOnDate(
         employee.name,
         schedule,
         date,
-        leaveAllocations.get(`${employee.id}:${siteId}:${date}`),
+        leaveMinutes,
         data.holidays,
       );
       const accumulator = bucketFor(
@@ -540,7 +477,16 @@ function addAvailableMinutes(
         employee.id,
         periodForDate(buckets.query, date),
       );
-      if (accumulator) accumulator.availableMinutes += minutes;
+      if (!accumulator) continue;
+      accumulator.availableMinutes += minutes;
+      addAttendance(
+        accumulator,
+        attendance,
+        employee.id,
+        date,
+        minutes,
+        leaveMinutes,
+      );
     }
   }
   return employeesMissingSite;
@@ -978,6 +924,8 @@ function totalRow(
   const totals = entries.reduce(
     (total, row) => {
       total.availableMinutes += row.availableMinutes;
+      total.attendedMinutes += row.attendedMinutes;
+      total.missingAttendanceDays += row.missingAttendanceDays;
       total.clockedHours = total.clockedHours.plus(row.clockedHours);
       total.soldHours = total.soldHours.plus(row.soldHours);
       total.laborRevenue = total.laborRevenue.plus(row.laborRevenue);
@@ -1040,11 +988,16 @@ export class WorkshopKpiReportsService {
     const availableDates = dates.filter((date) => date <= effectiveTo);
     const rangeStart = localDateStartUtc(query.from, site.timezone);
     const rangeEnd = localDateStartUtc(this.nextDate(query.to), site.timezone);
+    // Time-clock data is HR data (hr.attendance.read, ADMINS): other report readers get null attendance figures.
+    const canReadAttendance = canReadBoardAttendance(
+      this.tenantContext.getAuthenticatedUser()?.role,
+    );
     const data = await this.loadReportData(
       tenantId,
       query,
       rangeStart,
       rangeEnd,
+      canReadAttendance,
     );
 
     const buckets = createBuckets(query, site.timezone, data.employees, dates);
@@ -1052,6 +1005,9 @@ export class WorkshopKpiReportsService {
       buckets,
       data,
       availableDates,
+      canReadAttendance
+        ? buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date())
+        : null,
     );
     addClockedHours(
       buckets,
@@ -1092,7 +1048,9 @@ export class WorkshopKpiReportsService {
     const unbilled = loadUnbilledWork(this.prisma, tenantId, query, rangeEnd);
 
     return {
-      data: entries.map(rowFromAccumulator),
+      data: entries.map((entry) =>
+        withAttendanceAccess(rowFromAccumulator(entry), canReadAttendance),
+      ),
       meta: {
         from: query.from,
         to: query.to,
@@ -1107,8 +1065,12 @@ export class WorkshopKpiReportsService {
           ([id, orderNumber]) => ({ id, order_number: orderNumber }),
         ),
       },
-      totals: totalRow(query, entries, invoiceTotals, data.invoices),
+      totals: withAttendanceAccess(
+        totalRow(query, entries, invoiceTotals, data.invoices),
+        canReadAttendance,
+      ),
       parts_turnover: partsTurnover,
+      throughput: await loadThroughput(this.prisma, tenantId, query, site),
       unbilled_work: await unbilled,
       open_labor_entries: openLaborEntries,
     };
@@ -1151,6 +1113,7 @@ export class WorkshopKpiReportsService {
     query: WorkshopKpiReportQueryDto,
     rangeStart: Date,
     rangeEnd: Date,
+    canReadAttendance: boolean,
   ) {
     const [
       employees,
@@ -1161,6 +1124,7 @@ export class WorkshopKpiReportsService {
       openEntries,
       invoices,
       creditNotes,
+      attendanceEvents,
     ] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -1274,6 +1238,20 @@ export class WorkshopKpiReportsService {
           },
         },
       }),
+      canReadAttendance
+        ? this.prisma.attendanceEvent.findMany({
+            where: {
+              tenant_id: tenantId,
+              employee: {
+                is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC },
+              },
+              occurred_at: { gte: rangeStart, lt: rangeEnd },
+              ...EFFECTIVE_ATTENDANCE_WHERE,
+            },
+            select: { employee_id: true, type: true, occurred_at: true },
+            orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+          })
+        : Promise.resolve([] as KpiAttendanceEvent[]),
     ]);
     return {
       employees,
@@ -1284,6 +1262,7 @@ export class WorkshopKpiReportsService {
       openEntries,
       invoices,
       creditNotes,
+      attendanceEvents,
     };
   }
 

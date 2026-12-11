@@ -1,4 +1,7 @@
-import { buildWorkshopOrderListWhere } from './workshop-intake-query.helpers.js';
+import {
+  buildWorkshopOrderFindAllWhere,
+  buildWorkshopOrderListWhere,
+} from './workshop-intake-query.helpers.js';
 import { workshopOrderListFilterContext } from './workshop-order-list-cursor.js';
 
 describe('buildWorkshopOrderListWhere status and schedule filters', () => {
@@ -55,6 +58,38 @@ describe('buildWorkshopOrderListWhere status and schedule filters', () => {
       workshopOrderListFilterContext({ scheduledFrom: '2026-12-07T00:00:00Z' }),
     ).not.toEqual(workshopOrderListFilterContext({}));
   });
+});
+
+describe('buildWorkshopOrderListWhere search (AUT-2031)', () => {
+  const filterSets = [
+    {},
+    { statuses: 'COMPLETED' },
+    { customerId: 'c1' },
+    { customerId: 'c1', statuses: 'IN_PROGRESS' },
+  ];
+
+  it.each(['Huber Johanna', '+43 660 1234567', 'a@b.at'])(
+    'keeps the customer search of "%s" with and without other filters',
+    (search) => {
+      const expected = buildWorkshopOrderFindAllWhere(
+        'tenant-1',
+        'site-1',
+        search,
+      ).OR;
+      expect(expected).toBeDefined();
+      for (const filters of filterSets) {
+        const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+          search,
+          ...filters,
+        });
+        expect(where.OR).toEqual(expected);
+        expect(where).toMatchObject({
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+        });
+      }
+    },
+  );
 });
 
 describe('KVA state filter (AUT-1927)', () => {
@@ -115,5 +150,47 @@ describe('KVA state filter (AUT-1927)', () => {
     expect(
       workshopOrderListFilterContext({ waitingTasks: 'true' }),
     ).not.toEqual(workshopOrderListFilterContext({}));
+  });
+});
+
+describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
+  const platePlate = (plate: string) =>
+    expect.arrayContaining([
+      expect.objectContaining({
+        vehicle: {
+          OR: expect.arrayContaining([
+            { plate_normalized: { contains: plate } },
+          ]),
+        },
+      }),
+    ]);
+
+  it.each(['W3301UA', 'w 3301 ua', 'W-3301-UA'])(
+    'keeps scope and finds the normalized plate for "%s" (offset, cursor and count share this where)',
+    (search) => {
+      const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+        search,
+      });
+      expect(where).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        OR: platePlate('W3301UA'),
+      });
+    },
+  );
+
+  it('keeps the plate condition next to the customer and status restriction', () => {
+    const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+      search: 'w 3301 ua',
+      customerId: 'c-1',
+      statuses: 'COMPLETED',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      customer_id: 'c-1',
+      status: { in: expect.any(Array) },
+      OR: platePlate('W3301UA'),
+    });
   });
 });

@@ -13910,6 +13910,8 @@ export interface components {
             mechanic_inactive: boolean;
             period: string;
             available_hours: string;
+            /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read. */
+            attended_hours: string | null;
             clocked_hours: string;
             sold_hours: string;
             labor_net_revenue: string;
@@ -13917,6 +13919,10 @@ export interface components {
             fees_net_revenue: string;
             utilisation_percent: string | null;
             productivity_percent: string | null;
+            /** @description Order time (clocked hours) divided by attended hours, in %. */
+            presence_utilisation_percent: string | null;
+            /** @description Past scheduled working days without any clock-in, without booked leave and not a closed holiday. Null without hr.attendance.read. */
+            missing_attendance_days: number | null;
             closed_orders: number;
             average_net_revenue_per_order: string | null;
             /** @description Labour net revenue / sold (invoiced) hours; null at 0 hours. */
@@ -13966,6 +13972,30 @@ export interface components {
             unvalued_stock_item_count: number;
             slow_movers: components["schemas"]["WorkshopKpiSlowMoverDto"][];
         };
+        WorkshopKpiThroughputPeriodDto: {
+            period: string;
+            /** @description Orders whose last labor entry ended in the period. */
+            completed_orders: number;
+            /** @description Average hours from completed check-in to last labor entry. */
+            avg_lead_time_hours: string | null;
+            /** @description Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded. */
+            avg_ready_to_invoice_days: string | null;
+        };
+        WorkshopKpiLongestOrderDto: {
+            workshop_order_id: string;
+            order_number: string;
+            vehicle_label: string;
+            /** Format: date-time */
+            intake_at: string;
+            /** Format: date-time */
+            completed_at: string;
+            lead_time_hours: string;
+        };
+        WorkshopKpiThroughputDto: {
+            periods: components["schemas"]["WorkshopKpiThroughputPeriodDto"][];
+            totals: components["schemas"]["WorkshopKpiThroughputPeriodDto"];
+            longest_orders: components["schemas"]["WorkshopKpiLongestOrderDto"][];
+        };
         WorkshopKpiOpenLaborEntryDto: {
             id: string;
             period: string;
@@ -13989,6 +14019,7 @@ export interface components {
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
             parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            throughput: components["schemas"]["WorkshopKpiThroughputDto"];
             /** @description Labor entries without end that started before the range end, including entries started before `from`. */
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
             /** @description Completed, not yet invoiced orders of the site up to the end of the range. */

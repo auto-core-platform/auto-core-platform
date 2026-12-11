@@ -39,12 +39,15 @@
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "available": "Verfügbar",
+        "attended": "Anwesend",
         "clocked": "Gestempelt (Aufträge)",
         "sold": "Fakturiert",
         "laborNet": "Arbeit netto",
         "partsNet": "Teile netto",
         "feesNet": "Gebühren netto",
         "utilisation": "Auslastung",
+        "presenceUtilisation": "Zeit/Anwesend",
+        "missingDays": "Ohne Stempelung",
         "productivity": "Leistungsgrad",
         "orders": "Aufträge",
         "avgNetPerOrder": "Ø Netto/Auftrag",
@@ -64,8 +67,13 @@
         "laborNet": "Netto-Arbeitserlös aus Rechnungen im Zeitraum.",
         "orders": "Anzahl fakturierter oder abgeschlossener Aufträge im Zeitraum.",
         "avgNetPerOrder": "Nettoerlös (Arbeit + Teile + Gebühren) ÷ abgeschlossene Aufträge.",
-        "openTimes": "Zeiteinträge ohne Stempel-Ende; sie zählen noch nicht zur gestempelten Zeit."
-      }
+        "openTimes": "Zeiteinträge ohne Stempel-Ende; sie zählen noch nicht zur gestempelten Zeit.",
+        "attended": "Anwesenheit laut Stempeluhr (Kommen/Gehen ohne Pausen) an Soll-Tagen.",
+        "presenceUtilisation": "Zeit/Anwesend = gestempelte Auftragszeit ÷ Anwesenheit.",
+        "missingDays": "Vergangene Soll-Tage ohne Stempelung, ohne gebuchten Urlaub, ohne Feiertag."
+      },
+      "missingNote_one": "{{count}} Tag ohne Stempelung, kein Urlaub gebucht",
+      "missingNote_other": "{{count}} Tage ohne Stempelung, kein Urlaub gebucht"
     },
     "unbilledWork": {
       "title": "Fertig, nicht fakturiert",
@@ -91,6 +99,24 @@
       "formula": "Umschlag = Verbrauchskosten ÷ durchschnittlicher Lagerwert im Zeitraum.",
       "hintLabel": "Erklärung: Lagerumschlag",
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
+    },
+    "throughput": {
+      "title": "Durchlaufzeit",
+      "info": "Fertig = letzte beendete Zeitbuchung des Auftrags. Annahme = abgeschlossene Annahme, sonst Anlage des Auftrags. Rechnung = Datum der ersten finalisierten Rechnung; Fertig → Rechnung in Kalendertagen.",
+      "columns": {
+        "period": "Zeitraum",
+        "completed": "Fertig gemeldet",
+        "leadTime": "Ø Annahme → Fertig",
+        "readyToInvoice": "Ø Fertig → Rechnung",
+        "order": "Auftrag",
+        "vehicle": "Fahrzeug",
+        "intake": "Annahme",
+        "ready": "Fertig",
+        "duration": "Durchlauf"
+      },
+      "longestTitle": "Längste Durchläufe",
+      "empty": "Keine fertiggemeldeten Aufträge im Zeitraum.",
+      "daysSuffix": " Tage"
     },
     "csv": {
       "headers": {

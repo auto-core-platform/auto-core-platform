@@ -6,6 +6,7 @@ import {
   TyreWinterMarking,
 } from '@prisma/client';
 import { LocationService } from '../../inventory/location.service.js';
+import { setLoanerNowForTests } from '../../loaner-vehicles/loaner-clock.js';
 import { LoanerVehiclesService } from '../../loaner-vehicles/loaner-vehicles.service.js';
 import { TyreStorageService } from '../../tyre-storage/tyre-storage.service.js';
 import { VehicleService } from '../../vehicle/vehicle.service.js';
@@ -59,10 +60,11 @@ export async function seedUiAuditLoaners(
     ctx.log('loaners: bookings already present, skipped');
     return;
   }
+  // The overdue demo booking starts in the past; new bookings may not end in the past, so book it at its own start.
+  setLoanerNowForTests(viennaDateTime(-3, 8));
   const overdue = await loaners.createBooking({
     loanerVehicleId: fleetIds[0],
     customerId: master.vehicles.passat.customerId,
-    workshopOrderId: orderIds['UIA-WO-06'],
     plannedFrom: viennaDateTime(-3, 8).toISOString(),
     plannedTo: viennaDateTime(-1, 17).toISOString(),
     notes:
@@ -73,6 +75,7 @@ export async function seedUiAuditLoaners(
     fuelOut: 100,
     driverLicenceChecked: true,
   });
+  setLoanerNowForTests(undefined);
   const active = await loaners.createBooking({
     loanerVehicleId: fleetIds[1],
     customerId: master.vehicles.clio.customerId,
