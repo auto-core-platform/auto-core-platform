@@ -66,6 +66,34 @@ function splitWeekCellBookings(bookings: PlannerBooking[], highlighted: Readonly
   }
 }
 
+function MoreOrdersChip({
+  count,
+  hasMatch,
+  date,
+  timezone,
+  onShowDay,
+}: {
+  count: number
+  hasMatch: boolean
+  date: string
+  timezone: string
+  onShowDay: (date: string) => void
+}) {
+  const { t } = useTranslation('workshop')
+  if (count <= 0) return null
+  return (
+    <button
+      type="button"
+      data-highlighted={hasMatch ? 'true' : undefined}
+      className={`relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent ${hasMatch ? 'ring-2 ring-primary' : ''} focus-visible:ring-1 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11`}
+      aria-label={t('planner.grid.moreOrders', { count, date: formatDateLabel(date, timezone) })}
+      onClick={() => onShowDay(date)}
+    >
+      {`+${count}`}
+    </button>
+  )
+}
+
 function WeekDayCell({
   bayId,
   date,
@@ -122,17 +150,7 @@ function WeekDayCell({
           week={{ date, timezone }}
         />
       ))}
-      {hiddenCount > 0 && (
-        <button
-          type="button"
-          data-highlighted={hiddenMatch ? 'true' : undefined}
-          className={`relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent ${hiddenMatch ? 'ring-2 ring-primary' : ''} focus-visible:ring-1 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11`}
-          aria-label={t('planner.grid.moreOrders', { count: hiddenCount, date: formatDateLabel(date, timezone) })}
-          onClick={() => onShowDay(date)}
-        >
-          {`+${hiddenCount}`}
-        </button>
-      )}
+      <MoreOrdersChip count={hiddenCount} hasMatch={hiddenMatch} date={date} timezone={timezone} onShowDay={onShowDay} />
     </div>
   )
 }
