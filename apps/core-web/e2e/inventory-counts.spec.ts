@@ -645,6 +645,9 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.goto(`/inventory-counts/${COUNT_ID}`)
 
     await expect(page.getByText(T.detail.notFound)).toBeVisible()
+    for (const name of [T.actions.post, T.actions.cancel, T.actions.open, T.actions.complete]) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+    }
     await attach(page, testInfo, 'inventory-count-accounting-error-de-1280')
   })
 

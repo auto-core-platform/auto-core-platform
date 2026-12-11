@@ -479,6 +479,65 @@ describe('Inventory count (e2e)', () => {
     expect(await countAdjustments()).toHaveLength(0);
   });
 
+  it('AUT-2123: ACCOUNTING reads counts (200) but every write is refused (403); TECH cannot read the detail', async () => {
+    const completed = await countedAndCompleted(8);
+    const posted = await act(completed.id, 'post', 200);
+    expect(posted.status).toBe('POSTED');
+    const accounting = await memberBearer(TenantMemberRole.ACCOUNTING);
+    const tech = await memberBearer(TenantMemberRole.TECH);
+    const lineId = posted.lines[0].id;
+
+    const list = await http()
+      .get('/api/inventory-counts')
+      .set('Authorization', accounting)
+      .expect(200);
+    expect((list.body as CountBody[]).map((c) => c.id)).toContain(posted.id);
+    const detail = await http()
+      .get(`/api/inventory-counts/${posted.id}`)
+      .set('Authorization', accounting)
+      .expect(200);
+    expect((detail.body as CountBody).status).toBe('POSTED');
+    await http()
+      .get(`/api/inventory-counts/${posted.id}`)
+      .set('Authorization', tech)
+      .expect(403);
+
+    await http()
+      .post('/api/inventory-counts')
+      .set('Authorization', accounting)
+      .send({ scope: 'SITE', effectiveDate: isoDaysFromNow(0) })
+      .expect(403);
+    for (const path of [
+      'open',
+      'lines',
+      'finish',
+      'cancel',
+      'complete',
+      'post',
+      'recount',
+    ]) {
+      await http()
+        .post(`/api/inventory-counts/${posted.id}/${path}`)
+        .set('Authorization', accounting)
+        .send({})
+        .expect(403);
+    }
+    await http()
+      .post(`/api/inventory-counts/${posted.id}/lines/${lineId}/entries`)
+      .set('Authorization', accounting)
+      .send({ quantity: 1 })
+      .expect(403);
+    await http()
+      .get(`/api/inventory-counts/${posted.id}/posting-preview`)
+      .set('Authorization', accounting)
+      .expect(403);
+    const after = await http()
+      .get(`/api/inventory-counts/${posted.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((after.body as CountBody).status).toBe('POSTED');
+  });
+
   it('AUT-2111: a second open count over the same bins is refused and names the other count', async () => {
     await receive(2);
     const first = await createCount();
