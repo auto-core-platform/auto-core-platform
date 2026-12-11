@@ -5,7 +5,10 @@ import {
   assignBalancedShards,
   discoverUiSmokeSpecs,
   loadShardWeights,
+  parseChangedSpecs,
   parseShardArgs,
+  planShard,
+  selectPullRequestUnits,
   toTestListEntries,
 } from './run-e2e-sharded.mjs'
 
@@ -61,5 +64,70 @@ describe('run-e2e-sharded', () => {
     expect(() => parseShardArgs(['5', '4'])).toThrow(RangeError)
     expect(() => parseShardArgs(['--shard=1/0'])).toThrow(RangeError)
     expect(() => parseShardArgs([])).toThrow(RangeError)
+  })
+
+  describe('pull-request mode', () => {
+    function spec(title: string, tags: string[], projects = ['chromium']) {
+      return { title, file: '', line: 1, tags, tests: projects.map((projectName) => ({ projectName })) }
+    }
+    function file(name: string, specs: ReturnType<typeof spec>[], suites: unknown[] = []) {
+      return { title: name, file: name, specs: specs.map((s) => ({ ...s, file: name })), suites }
+    }
+    const report = {
+      suites: [
+        file('a.spec.ts', [spec('a1', ['golden-auth']), spec('a2', [])], [
+          { title: 'group', file: 'a.spec.ts', specs: [{ ...spec('a3', ['smoke'], ['chromium', 'chromium-pwa']), file: 'a.spec.ts' }] },
+        ]),
+        file('b.spec.ts', [spec('b1', []), spec('b2', ['golden-stock'])]),
+        file('c.spec.ts', [spec('c1', ['golden-invoice']), spec(' padded', ['golden-invoice'])]),
+      ],
+    }
+    const weights = { 'e2e/a.spec.ts': 40, 'e2e/b.spec.ts': 10 }
+
+    it('keeps only existing, non-visual specs from the changed list, without the apps/core-web prefix', () => {
+      const known = ['e2e/a.spec.ts', 'e2e/b.spec.ts']
+      expect(
+        parseChangedSpecs(' apps/core-web/e2e/b.spec.ts\ne2e/a.spec.ts apps/core-web/e2e/visual/x.visual.spec.ts e2e/gone.spec.ts e2e/a.spec.ts ', known),
+      ).toEqual(['e2e/a.spec.ts', 'e2e/b.spec.ts'])
+      expect(parseChangedSpecs(undefined, known)).toEqual([])
+    })
+
+    it('selects tagged tests per project and title path, and changed specs as whole files', () => {
+      const { units, weights: unitWeights, testCount } = selectPullRequestUnits(report, ['e2e/b.spec.ts'], weights)
+      expect(units).toEqual([
+        'b.spec.ts',
+        '[chromium] \u203a a.spec.ts \u203a a1',
+        '[chromium] \u203a a.spec.ts \u203a group \u203a a3',
+        '[chromium-pwa] \u203a a.spec.ts \u203a group \u203a a3',
+        '[chromium] \u203a c.spec.ts \u203a c1',
+        // A title that --test-list would trim cannot be addressed: its whole file runs.
+        'c.spec.ts',
+      ])
+      expect(unitWeights['b.spec.ts']).toBe(10)
+      expect(unitWeights['[chromium] \u203a a.spec.ts \u203a a1']).toBe(10)
+      expect(unitWeights['[chromium] \u203a c.spec.ts \u203a c1']).toBe(7.5)
+      expect(testCount).toBe(7)
+    })
+
+    it('splits the PR selection across shards without losing or repeating an entry', () => {
+      const plans = [1, 2].map((index) =>
+        planShard({ mode: 'pr', index, count: 2, changedSpecs: '', webRoot, weights, listTests: () => report }),
+      )
+      const all = plans.flatMap((plan) => plan.entries)
+      expect(new Set(all).size).toBe(all.length)
+      expect(all).toHaveLength(6)
+      expect(plans.every((plan) => plan.entries.length > 0)).toBe(true)
+    })
+
+    it('runs every UI smoke spec in full mode and rejects an unknown mode', () => {
+      const listTests = () => {
+        throw new Error('full mode must not list tests')
+      }
+      const entries = [1, 2, 3].flatMap(
+        (index) => planShard({ mode: 'full', index, count: 3, webRoot, weights: loadShardWeights(), listTests }).entries,
+      )
+      expect(entries.sort()).toEqual(toTestListEntries(discoverUiSmokeSpecs(webRoot)).sort())
+      expect(() => planShard({ mode: 'smoke', index: 1, count: 1, webRoot, weights: {}, listTests })).toThrow(RangeError)
+    })
   })
 })

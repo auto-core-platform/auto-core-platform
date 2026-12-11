@@ -23,23 +23,26 @@ export const PR_GREP = '@golden-|@smoke'
 
 /**
  * Flattens a `playwright test --list --reporter=json` report into one entry per (project, test).
- * Playwright reports tags without the leading "@"; they are normalized to "@tag" here.
+ * Playwright reports tags without the leading "@"; they are normalized to "@tag" here. `titlePath` holds the
+ * describe titles and the test title (the file suite's title, the file name, is left out).
  *
  * @param {any} report
- * @returns {{ project: string, file: string, line: number, title: string, tags: string[] }[]}
+ * @returns {{ project: string, file: string, line: number, title: string, titlePath: string[], tags: string[] }[]}
  */
 export function listTaggedTests(report) {
   const entries = []
-  function visit(suite) {
+  function visit(suite, describeTitles) {
     for (const spec of suite.specs ?? []) {
       const tags = (spec.tags ?? []).map((tag) => (tag.startsWith('@') ? tag : `@${tag}`))
+      const titlePath = [...describeTitles, spec.title]
       for (const test of spec.tests ?? []) {
-        entries.push({ project: test.projectName, file: spec.file, line: spec.line, title: spec.title, tags })
+        entries.push({ project: test.projectName, file: spec.file, line: spec.line, title: spec.title, titlePath, tags })
       }
     }
-    for (const child of suite.suites ?? []) visit(child)
+    for (const child of suite.suites ?? []) visit(child, [...describeTitles, child.title])
   }
-  for (const suite of report.suites ?? []) visit(suite)
+  // Top-level suites are the files.
+  for (const fileSuite of report.suites ?? []) visit(fileSuite, [])
   return entries
 }
 

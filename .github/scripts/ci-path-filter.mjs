@@ -67,6 +67,9 @@ const BACKEND_EXACT_OR_PREFIX = [
 
 const FRONTEND_EXACT_OR_PREFIX = [
   'apps/core-web/',
+  'tools/check-golden-tags',
+  'tools/golden-tags',
+  '.github/workflows/ui-e2e-full.yaml',
   'tools/i18n-check',
   'tools/verify-build-chunks',
   'tools/check-interaction-baselines',
@@ -181,6 +184,51 @@ export function classifyChangedPaths(paths) {
   return out
 }
 
+/** Playwright UI smoke shards: every UI test in the full run, golden-path tests plus changed specs on a PR. */
+export const UI_SMOKE_FULL_SHARDS = 6
+export const UI_SMOKE_PR_SHARDS = 2
+
+function isUiSmokeSpec(lowerPath) {
+  return (
+    lowerPath.startsWith('apps/core-web/e2e/') &&
+    lowerPath.endsWith('.spec.ts') &&
+    !lowerPath.startsWith('apps/core-web/e2e/visual/') &&
+    !lowerPath.endsWith('.visual.spec.ts')
+  )
+}
+
+function shardList(count) {
+  return JSON.stringify(Array.from({ length: count }, (_, index) => index + 1))
+}
+
+/**
+ * How the Playwright UI smoke job runs. Pull requests run the @golden-* and @smoke tests plus every UI spec the PR adds
+ * or changes (`pr` mode, 2 shards); merge queue, main, and manual runs run the whole suite (`full`, 6 shards).
+ * Changed specs are a space-separated list relative to apps/core-web (`e2e/foo.spec.ts`); deleted ones are
+ * dropped by the runner.
+ *
+ * @param {string} eventName
+ * @param {string[]} changedPaths
+ * @returns {{ ui_smoke_mode: 'pr' | 'full', ui_smoke_shards: string, ui_smoke_changed_specs: string }}
+ */
+export function planUiSmoke(eventName, changedPaths) {
+  if (eventName !== 'pull_request') {
+    return { ui_smoke_mode: 'full', ui_smoke_shards: shardList(UI_SMOKE_FULL_SHARDS), ui_smoke_changed_specs: '' }
+  }
+  const specs = new Set()
+  for (const rawPath of changedPaths) {
+    const normalized = normalizeRepoPath(rawPath)
+    if (normalized && isUiSmokeSpec(normalized.toLowerCase())) {
+      specs.add(normalized.slice('apps/core-web/'.length))
+    }
+  }
+  return {
+    ui_smoke_mode: 'pr',
+    ui_smoke_shards: shardList(UI_SMOKE_PR_SHARDS),
+    ui_smoke_changed_specs: [...specs].sort().join(' '),
+  }
+}
+
 function defaultRepoRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 }
@@ -188,21 +236,24 @@ function defaultRepoRoot() {
 export function runCiPathFilterCli(env = process.env, deps = {}) {
   const eventName = env.GITHUB_EVENT_NAME ?? 'pull_request'
   let outputs
+  let changedPaths = []
 
   if (eventName !== 'pull_request') {
     outputs = { ...ALL_TRUE_OUTPUTS }
   } else {
     const repoRoot = deps.repoRoot ?? defaultRepoRoot()
     const baseRef = env.BASE_REF || 'main'
-    const changedPaths = deps.changedPaths ?? listChangedPathsAgainstBase(repoRoot, baseRef)
+    changedPaths = deps.changedPaths ?? listChangedPathsAgainstBase(repoRoot, baseRef)
     outputs = classifyChangedPaths(changedPaths)
   }
 
   const lines = Object.entries(outputs).map(([k, v]) => `${k}=${v ? 'true' : 'false'}`)
+  const uiSmokeLines = Object.entries(planUiSmoke(eventName, changedPaths)).map(([k, v]) => `${k}=${v}`)
   if (env.GITHUB_OUTPUT) {
-    appendFileSync(env.GITHUB_OUTPUT, `${lines.join('\n')}\n`, 'utf8')
+    appendFileSync(env.GITHUB_OUTPUT, `${[...lines, ...uiSmokeLines].join('\n')}\n`, 'utf8')
   }
   console.log(`CI path filter (${eventName}): ${lines.join(', ')}`)
+  console.log(`UI smoke plan: ${uiSmokeLines.join(', ')}`)
   return outputs
 }
 

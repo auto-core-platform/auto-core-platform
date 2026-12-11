@@ -12,7 +12,7 @@ const report = {
     {
       file: 'a.spec.ts',
       specs: [spec('a.spec.ts', 3, ['golden-auth', 'golden-stock'])],
-      suites: [{ file: 'a.spec.ts', specs: [spec('a.spec.ts', 9, ['smoke'], ['chromium', 'chromium-pwa'])] }],
+      suites: [{ title: 'group', file: 'a.spec.ts', specs: [spec('a.spec.ts', 9, ['smoke'], ['chromium', 'chromium-pwa'])] }],
     },
     { file: 'b.spec.ts', specs: [spec('b.spec.ts', 4, []), spec('b.spec.ts', 8, ['mobile'], ['chromium-mobile'])] },
   ],
@@ -28,12 +28,14 @@ test('flattens the listing per project and normalizes tags to @tag', () => {
     file: 'a.spec.ts',
     line: 3,
     title: 't3',
+    titlePath: ['t3'],
     tags: ['@golden-auth', '@golden-stock'],
   })
   assert.deepEqual(
     entries.filter(isPrSelected).map((entry) => `${entry.project}:${entry.line}`),
     ['chromium:3', 'chromium:9', 'chromium-pwa:9'],
   )
+  assert.deepEqual(entries[1].titlePath, ['group', 't9'])
 })
 
 test('passes, counting each tag once per project, and notes counts above the minimum', () => {
