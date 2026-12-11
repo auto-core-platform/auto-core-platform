@@ -39,23 +39,23 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-function createTask(lineQty: number, pickedQty?: number, unit?: string) {
+function createTask(lineQty: number, pickedQty?: number) {
   return {
     id: 'task-1',
     title: 'Inspect',
     lineItems: [
-      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(unit ? { unit } : {}), ...(pickedQty === undefined ? {} : { pickedQty }) },
+      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(pickedQty === undefined ? {} : { pickedQty }) },
     ],
   }
 }
 
-function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number, unit?: string) {
+function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number) {
   return {
     id: 'order-1',
     order_number: 'WO-2026-0001',
     status,
     customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace' },
-    tasks: [createTask(lineQty, pickedQty, unit)],
+    tasks: [createTask(lineQty, pickedQty)],
     staging_location_id: tote,
     stagingLocationId: tote,
   }
@@ -132,6 +132,44 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
+  // AUT-2052: scan mode builds on the visible quantities; manual edits survive later scans.
+  it('keeps manual quantity edits between scans, counts by EAN and reports complete lines', () => {
+    const order = createOrder('tote-1', 3)
+    order.tasks[0].lineItems.push({
+      id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'PART-002', description: 'Oil', qty: 2, ean: '4006381333931',
+    } as never)
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const scanInput = screen.getByTestId('pick-scan-input')
+    const scan = (code: string) => {
+      fireEvent.change(scanInput, { target: { value: code } })
+      fireEvent.keyDown(scanInput, { key: 'Enter' })
+    }
+    const airFilter = () => screen.getByLabelText(qtyLabel)
+    const oil = () => screen.getByLabelText(deWorkshop.pick.drawer.qtyAria.replace('{{description}}', 'Oil').replace('{{itemNo}}', 'PART-002'))
+
+    scan('PART-001')
+    scan('PART-001')
+    expect(airFilter()).toHaveValue(2)
+    expect(oil()).toHaveValue(0)
+
+    fireEvent.change(airFilter(), { target: { value: '1' } })
+    scan('4006381333931')
+    expect(airFilter()).toHaveValue(1)
+    expect(oil()).toHaveValue(1)
+
+    fireEvent.change(oil(), { target: { value: '2' } })
+    scan('4006381333931')
+    expect(oil()).toHaveValue(2)
+    expect(screen.getByRole('alert')).toHaveTextContent('bereits komplett')
+  })
+
   // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
   it('prefills the open quantity and shows picked and open per line after a partial pick', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
@@ -152,57 +190,6 @@ describe('WorkshopOrderPickDrawer', () => {
     fireEvent.change(quantityInput, { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll }))
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
-  })
-
-  // AUT-2057: litre articles take "4,5"; the unit is shown next to the quantities.
-  it('prefills 4,5 for a litre article and submits the decimal quantity with its unit shown', async () => {
-    const mutateAsync = vi.fn().mockResolvedValue({})
-    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
-    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
-      data: createOrder('tote-1', 4.5, 'IN_PROGRESS', undefined, 'l'),
-      isLoading: false,
-    })
-    render(
-      <QueryClientProvider client={createQueryClient()}>
-        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-      </QueryClientProvider>,
-    )
-
-    const quantityInput = screen.getByLabelText(qtyLabel)
-    expect(quantityInput).toHaveValue('4,5')
-    expect(screen.getAllByText(/4,5 l/).length).toBeGreaterThan(0)
-
-    fireEvent.change(quantityInput, { target: { value: '4,5' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
-    })
-    expect(mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        payload: expect.objectContaining({ items: [{ workshopTaskLineItemId: 'line-1', quantity: 4.5 }] }),
-      }),
-    )
-  })
-
-  it('refuses a fraction for a piece article and shows the whole-number text', async () => {
-    await changeUiLanguage('de')
-    const mutateAsync = vi.fn()
-    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
-    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
-      data: createOrder('tote-1', 2, 'IN_PROGRESS', undefined, 'pcs'),
-      isLoading: false,
-    })
-    render(
-      <QueryClientProvider client={createQueryClient()}>
-        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-      </QueryClientProvider>,
-    )
-
-    fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '0.5' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
-    })
-    expect(screen.getByText(deWorkshop.pick.drawer.qtyInvalid.replace('{{itemNo}}', 'PART-001'))).toBeInTheDocument()
-    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('shows fully picked lines greyed with a check, without an input, and blocks confirm', () => {

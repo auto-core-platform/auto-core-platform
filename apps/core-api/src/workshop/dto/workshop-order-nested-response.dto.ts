@@ -99,6 +99,15 @@ export class WorkshopTaskLineItemResponseDto {
   })
   pickedQty?: number;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'EAN of the linked catalog item (order detail only); used to match scanner input.',
+  })
+  ean?: string | null;
+
   @ApiProperty()
   unitPrice!: number;
 

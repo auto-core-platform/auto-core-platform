@@ -44687,6 +44687,11 @@
             "type": "number",
             "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
           },
+          "ean": {
+            "type": "string",
+            "nullable": true,
+            "description": "EAN of the linked catalog item (order detail only); used to match scanner input."
+          },
           "unitPrice": {
             "type": "number"
           },

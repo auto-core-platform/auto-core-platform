@@ -625,6 +625,58 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  // AUT-2052: scan mode in the drawer (keyboard-emulating scanner).
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ] as const) {
+    test(`counts scans per line and rejects a wrong article at ${viewport.width}px`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page);
+      await page.setViewportSize(viewport);
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const pickRequests: string[] = [];
+      await page.route(
+        new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+        async (route) => {
+          pickRequests.push(route.request().postData() ?? '');
+          await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+        },
+      );
+
+      await page.goto('/workshop/pick-list');
+      await page.waitForLoadState('networkidle');
+      await page.getByText(mockedOrder.order_number).first().click();
+
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      const quantityInput = dialog.getByLabel(
+        PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+      );
+      await dialog.getByRole('combobox').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+      await expect(dialog.getByTestId('pick-scan-input')).toBeFocused();
+
+      await page.keyboard.type('06j115403q\n');
+      const feedback = dialog.getByTestId('pick-scan-feedback');
+      await expect(feedback).toHaveText('06J-115-403-Q: 1 von 2');
+      await expect(quantityInput).toHaveValue('1');
+      await testInfo.attach(`pick-drawer-scan-counted-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.keyboard.type('WRONG-BRAKE-PAD\n');
+      await expect(feedback).toHaveText('WRONG-BRAKE-PAD: nicht benötigt, nichts gebucht');
+      await expect(quantityInput).toHaveValue('1');
+      expect(pickRequests).toEqual([]);
+      await testInfo.attach(`pick-drawer-scan-wrong-article-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors.failedResponses).toEqual([]);
+    });
+  }
+
   test('explains the empty tote picker and links to Lagerorte at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
@@ -714,6 +766,11 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       }
     });
     page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.url().includes('/api/workshop/') && response.status() >= 400) {
+        problems.push(`http ${response.status()}: ${response.url()}`);
+      }
+    });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { qty: 4.5, unit: 'l' });
     const requestBodies: Array<Record<string, unknown>> = [];
     await page.route(

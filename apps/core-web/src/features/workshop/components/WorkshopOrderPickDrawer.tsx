@@ -2,7 +2,7 @@ import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
@@ -53,17 +53,16 @@ import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pi
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps, isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
 import { parseDecimalInput } from '@/lib/decimal-input'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
+import { usePickScanMode } from '@/features/workshop/pick-scan'
+import type { PickScanFeedback } from '@/features/workshop/pick-scan'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-/** "4,5 l" / "2 Stk."; the unit is omitted while the payload has none. */
-const formatPickQuantity = (value: number, unit: string | null | undefined, pcsLabel: string) =>
-  [formatQuantity(value), unit === 'pcs' ? pcsLabel : unit].filter(Boolean).join(' ')
 
 type WorkshopOrderPickDrawerBodyProps = WorkshopOrderPickDrawerProps & {
   areLocationsLoading: boolean
@@ -182,6 +181,63 @@ function PickLineErrorNotice({
         >
           {t('pick.drawer.useAvailable', { available })}
         </button>
+      ) : null}
+    </div>
+  )
+}
+
+function PickScanField({
+  inputRef,
+  feedback,
+  isPickEligible,
+  isPending,
+  hasLines,
+  onScan,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>
+  feedback: PickScanFeedback
+  isPickEligible: boolean
+  isPending: boolean
+  hasLines: boolean
+  onScan: (code: string) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='space-y-2'>
+      <div className='relative'>
+        <ScanLine className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+        <Input
+          ref={inputRef}
+          type='text'
+          autoComplete='off'
+          inputMode='none'
+          className='h-11 pl-9 sm:h-9'
+          placeholder={t('pick.drawer.scanPlaceholder')}
+          aria-label={t('pick.drawer.scanLabel')}
+          disabled={!isPickEligible || isPending || !hasLines}
+          data-testid='pick-scan-input'
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            const input = event.currentTarget
+            if (input.value.trim()) onScan(input.value)
+            input.value = ''
+          }}
+        />
+      </div>
+      {feedback ? (
+        <div
+          role={feedback.ok ? 'status' : 'alert'}
+          data-testid='pick-scan-feedback'
+          className={cn(
+            'rounded-md border px-3 py-2 text-sm',
+            feedback.ok
+              ? 'border-success/40 bg-success/10 text-success'
+              : 'border-destructive/40 bg-destructive/10 text-destructive',
+          )}
+        >
+          {feedback.text}
+        </div>
       ) : null}
     </div>
   )
@@ -376,12 +432,14 @@ function WorkshopOrderPickDrawerBody({
   order,
 }: WorkshopOrderPickDrawerBodyProps) {
   const { t } = useTranslation('workshop')
+  const withUnit = useQuantityWithUnit()
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
   const availabilityByLineId = usePickAvailability(orderId, open)
   const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const scanInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
   const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
@@ -433,15 +491,23 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
+  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, quantitiesByLineId, (quantities) => {
+    setQuantitiesByLineId(quantities)
+    setFormError(null)
+    setLineError(null)
+  })
+
   useEffect(() => {
     if (!open) return
 
     const focusTimer = window.setTimeout(() => {
-      toteTriggerRef.current?.focus()
+      // Scanner ready right away when a tote is already set; otherwise start at the tote picker.
+      const target = selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current
+      target?.focus()
     }, 20)
 
     return () => window.clearTimeout(focusTimer)
-  }, [open])
+  }, [open, selectedStagingLocationId])
 
   const handlePickAll = () => {
     setQuantitiesByLineId(defaultQuantitiesByLineId)
@@ -637,7 +703,17 @@ function WorkshopOrderPickDrawerBody({
           onSelect={(id) => {
             setSelectedStagingLocationId(id)
             setFormError(null)
+            window.setTimeout(() => scanInputRef.current?.focus(), 50)
           }}
+        />
+
+        <PickScanField
+          inputRef={scanInputRef}
+          feedback={scanFeedback}
+          isPickEligible={isPickEligible}
+          isPending={pickPartsMutation.isPending}
+          hasLines={requiredPartLines.length > 0}
+          onScan={handleScan}
         />
 
         <Separator />
@@ -688,7 +764,7 @@ function WorkshopOrderPickDrawerBody({
               </TableHeader>
               <TableBody>
                 {displayedLines.map((line) => {
-                  const fmt = (value: number) => formatPickQuantity(value, line.unit, t('pick.drawer.unitPcs'))
+                  const fmt = (value: number) => withUnit(value, line.unit)
                   return (
                   <TableRow
                     key={line.workshopTaskLineItemId}

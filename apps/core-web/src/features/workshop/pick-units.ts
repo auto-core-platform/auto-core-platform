@@ -1,10 +1,8 @@
 import { parseDecimalInput } from '@/lib/decimal-input'
+import { INVENTORY_UNITS } from '@/lib/inventory-unit'
 
-/**
- * Units a part can be picked in fractions of (AUT-2057); every other unit is picked in whole numbers.
- * Keep in sync with `workshop-pick-units.ts` in core-api.
- */
-const FRACTIONAL_UNITS = new Set(['l', 'ml', 'cl', 'm', 'cm', 'mm', 'kg', 'g', 'm2', 'm3'])
+/** Units of the fixed catalog list that are picked in fractions (AUT-2057): litres, metres, kilograms. */
+const FRACTIONAL_UNITS = new Set<string>(INVENTORY_UNITS.filter((unit) => unit !== 'pcs' && unit !== 'set'))
 const MAX_DECIMALS = 3
 
 export function isFractionalUnit(unit: string | null | undefined): boolean {

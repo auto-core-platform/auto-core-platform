@@ -114,11 +114,15 @@ type LineWithReservations = {
   }[];
 };
 
-type LineWithCatalogUnit = { catalog_item?: { unit: string } | null };
+type LineWithCatalogItem = {
+  catalog_item?: { ean: string | null; unit: string } | null;
+};
 
-/** AUT-2057: catalog unit of a part line, only when the catalog item was loaded. */
-function unitField(line: LineWithCatalogUnit) {
-  return line.catalog_item ? { unit: line.catalog_item.unit } : {};
+/** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
+function catalogItemFields(line: LineWithCatalogItem) {
+  return line.catalog_item
+    ? { ean: line.catalog_item.ean, unit: line.catalog_item.unit }
+    : {};
 }
 
 /** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
@@ -171,7 +175,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),
             catalogItemId: line.catalog_item_id,
-            ...unitField(line as LineWithCatalogUnit),
+            ...catalogItemFields(line as LineWithCatalogItem),
             partExecutionStatus: line.part_execution_status,
             laborOperationId: line.labor_operation_id,
             packageVersionId: line.package_version_id ?? null,
