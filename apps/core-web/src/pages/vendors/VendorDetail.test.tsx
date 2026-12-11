@@ -5,17 +5,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import * as vendorsApi from '@/api/vendors'
+import * as sitesApi from '@/api/sites'
 import * as brandsApi from '@/api/brands'
 import VendorDetail from './VendorDetail'
 
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
+const invoicesMock = vi.hoisted(() => ({ data: undefined as unknown }))
+vi.mock('@/api/vendor-payables', () => ({
+  useVendorPayables: () => ({ data: undefined, error: null }),
+  useVendorInvoices: () => ({ data: invoicesMock.data, error: null }),
+}))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
   useVendorArticles: vi.fn(),
   useVendorBankHistory: vi.fn(),
+  useVendorOpenOrders: vi.fn(),
 }))
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 
 vi.mock('@/api/brands', () => ({
   useBrands: vi.fn(),
@@ -98,7 +106,6 @@ const mockVendor = {
   email: 'info@stahlgruber.de',
   account_number: 'ACC-1234',
   supportedBrands: [],
-  purchase_orders: [],
   purchase_invoices: [],
 }
 
@@ -118,6 +125,28 @@ const mockArticles = [
     },
   },
 ]
+
+const vienna = { id: 's-w', name: 'Wien' }
+const graz = { id: 's-g', name: 'Graz' }
+
+function order(id: string, status: string, site: { id: string; name: string }) {
+  return {
+    id,
+    order_number: `PO-${id}`,
+    status,
+    createdAt: '2026-01-05T10:00:00.000Z',
+    site,
+    items: [],
+  }
+}
+
+function mockOpenOrders(orders: unknown[], totalCount: number, pageCount = 1) {
+  ;(vendorsApi.useVendorOpenOrders as ReturnType<typeof vi.fn>).mockReturnValue({
+    data: { data: orders, meta: { page: 1, pageSize: 20, totalCount, pageCount, hasMore: pageCount > 1 } },
+    isLoading: false,
+    error: null,
+  })
+}
 
 function renderComponent() {
   const queryClient = new QueryClient({
@@ -153,6 +182,8 @@ describe('VendorDetail Price List & Articles integration', () => {
       data: mockArticles,
       isLoading: false,
     })
+    mockOpenOrders([], 0)
+    ;(sitesApi.useMySites as ReturnType<typeof vi.fn>).mockReturnValue({ data: [vienna, graz] })
     ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
       data: [],
       isLoading: false,
@@ -162,6 +193,7 @@ describe('VendorDetail Price List & Articles integration', () => {
 
   afterEach(() => {
     cleanup()
+    invoicesMock.data = undefined
     roleMock.role = 'ADMIN'
   })
 
@@ -291,19 +323,65 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getByRole('link', { name: 'Zur Lieferantenliste' })).toHaveAttribute('href', '/vendors')
   })
 
+  describe('AUT-1842 open orders tab', () => {
+    it('WHEN open orders exist in two sites THEN both are listed with a site column, a total and a site filter', () => {
+      mockOpenOrders([order('1', 'SENT', vienna), order('2', 'DRAFT', graz)], 2)
+      renderComponent()
+
+      expect(screen.getByRole('columnheader', { name: 'Standort' })).toBeInTheDocument()
+      expect(screen.getByText('PO-1')).toBeInTheDocument()
+      expect(screen.getByText('PO-2')).toBeInTheDocument()
+      expect(screen.getByText('2 offene Bestellungen')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Nach Standort filtern' })).toHaveTextContent('Alle Standorte')
+    })
+
+    it('WHEN there are more orders than one page THEN the next page is requested', () => {
+      mockOpenOrders([order('1', 'SENT', vienna)], 45, 3)
+      renderComponent()
+
+      expect(screen.getByText('45 offene Bestellungen')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null)
+    })
+
+    it('WHEN the vendor has no open orders THEN the empty state is shown without a pager', () => {
+      renderComponent()
+
+      expect(screen.getByText('Keine aktiven Bestellungen')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull()
+    })
+
+    it('WHEN loading the orders fails THEN an error row is shown', () => {
+      ;(vendorsApi.useVendorOpenOrders as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error('boom'),
+      })
+      renderComponent()
+
+      expect(screen.getByText('Bestellungen konnten nicht geladen werden')).toBeInTheDocument()
+    })
+  })
+
   it('AUT-1840: WHEN the history tabs are shown THEN bills and orders are real links', () => {
+    mockOpenOrders([order('po-1', 'SENT', vienna)], 1)
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
         ...mockVendor,
-        purchase_orders: [{ id: 'po-1', order_number: 'PO-1', status: 'SENT', createdAt: '2026-01-02T00:00:00.000Z', items: [] }],
-        purchase_invoices: [
-          { id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED', invoice_date: '2026-01-03', total_amount: '10' },
-        ],
       },
       isLoading: false,
     })
+    invoicesMock.data = {
+      data: [
+        {
+          id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED',
+          invoice_date: '2026-01-03', due_date: '2026-01-17', total_amount: '10', open_amount: '10', is_overdue: false,
+        },
+      ],
+      meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+    }
     renderComponent()
-    expect(screen.getByRole('link', { name: 'Bestellung PO-1 öffnen' })).toHaveAttribute('href', '/purchase-orders/po-1')
+    expect(screen.getByRole('link', { name: 'Bestellung PO-po-1 öffnen' })).toHaveAttribute('href', '/purchase-orders/po-1')
     const tabs = screen.getAllByRole('tab')
     fireEvent.click(tabs.find((tab) => /Rechnung/i.test(tab.textContent ?? ''))!)
     const billLink = screen.getByRole('link', { name: 'Eingangsrechnung UIA-ER-02 öffnen' })

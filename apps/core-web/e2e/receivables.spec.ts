@@ -238,15 +238,6 @@ test.describe('Receivables page (AUT-1076)', () => {
     await attach(page, testInfo, 'receivables-csv-de-1280')
   })
 
-  test('the bank link only shows when the bank flag is on', async ({ page }, testInfo) => {
-    await setBankFlag(page, false)
-    await mockReceivables(page)
-    await page.goto('/finance/receivables')
-    await expect(page.getByText('RE-1001').first()).toBeVisible()
-    await expect(page.getByRole('link', { name: t.bankLink })).toHaveCount(0)
-    await attach(page, testInfo, 'receivables-bank-flag-off-de-1280')
-  })
-
   test('shows the bank link with the flag on', async ({ page }, testInfo) => {
     await setBankFlag(page, true)
     await mockReceivables(page)

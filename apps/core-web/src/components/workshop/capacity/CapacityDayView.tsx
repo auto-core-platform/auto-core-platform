@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatDateLabel, formatWeekdayShort } from '@/lib/format'
 import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
+import { formatTotalBooked, formatTotalFree, utilizationLevel } from '@/features/workshop/capacity/capacity-totals'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { cn } from '@/lib/utils'
 import { CapacityCell } from './CapacityCell'
+import { useCapacityCellActions } from './use-capacity-cell-actions'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
 
 type CapacityDayViewProps = {
@@ -15,6 +17,7 @@ type CapacityDayViewProps = {
 /** One day at a time for tablet and phone: day tabs, then bays stacked, chips in full width. */
 export function CapacityDayView({ week }: CapacityDayViewProps) {
   const { t } = useTranslation('workshop')
+  const cellActions = useCapacityCellActions(week)
   const [picked, setPicked] = React.useState<string | null>(null)
   const fallback = week.days.some((day) => day.date === week.today) ? week.today : week.days[0]?.date
   const selected = week.days.find((day) => day.date === picked)?.date ?? fallback
@@ -58,6 +61,17 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
           {day.bookedHours > 0 ? ` · ${t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}` : ''}
           {day.date === week.today ? ` · ${t('capacity.weekGrid.today')}` : ''}
         </p>
+        {day.date >= week.today && day.availableHours > 0 ? (
+          <p
+            className={cn('mt-1 text-xs', utilizationLevel(day.utilizationPercent) !== 'normal' && 'font-medium text-destructive')}
+            data-testid="capacity-day-total"
+            data-utilization={utilizationLevel(day.utilizationPercent)}
+            data-past="false"
+          >
+            <span className="font-semibold">{t('capacity.weekGrid.total')}: </span>
+            {formatTotalBooked(day)} · {formatTotalFree(day)}
+          </p>
+        ) : null}
       </div>
 
       <ul className="space-y-3">
@@ -81,6 +95,7 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
                 timezone={week.timezone}
                 inactive={bay.isActive === false}
                 isPast={cell.date < week.today}
+                {...cellActions(bay, cell)}
               />
             </li>
           )

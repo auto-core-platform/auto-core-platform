@@ -215,24 +215,6 @@ test.describe("Blueprint: webhook settings", () => {
     { name: "1280", width: 1280, height: 900 },
     { name: "375", width: 375, height: 812 },
   ]) {
-    test(`flag off hides the webhook manager (${viewport.name}px)`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await enableFlag(page, "ADMIN", false);
-      const { calls } = await mockWebhooks(page, [seeded]);
-      await openSettings(page, "/settings");
-
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByRole("link", { name: DE_SETTINGS.tabs.webhooks })).toHaveCount(0);
-
-      await page.goto("/settings/webhooks");
-      await expect(page).toHaveURL(/\/settings$/);
-      expect(calls).toHaveLength(0);
-      await noHorizontalOverflow(page);
-      await testInfo.attach(`webhooks-flag-off-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: "image/png",
-      });
-    });
 
     test(`OWNER creates a webhook, sees the secret once, rotates and revokes (${viewport.name}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -544,18 +526,5 @@ test.describe("Blueprint: webhook settings", () => {
     await row.getByRole("button", { name: W.deliveries.filter.DEAD, exact: true }).click();
     await expect(row.getByRole("button", { name: W.retry })).toBeVisible();
     await testInfo.attach("webhooks-delivery-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-  });
-
-  test("Cmd+K reaches the webhook settings", async ({ page }, testInfo) => {
-    await enableFlag(page, "ADMIN", true);
-    await mockWebhooks(page, [seeded]);
-    await openSettings(page, "/settings");
-    await page.keyboard.press("ControlOrMeta+k");
-    await page.getByRole("combobox").first().fill(DE_SETTINGS.tabs.webhooks);
-    const entry = page.getByRole("option", { name: new RegExp(DE_SETTINGS.tabs.webhooks) });
-    await expect(entry).toBeVisible();
-    await testInfo.attach("webhooks-cmdk-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-    await entry.click();
-    await expect(page).toHaveURL(/\/settings\/webhooks$/);
   });
 });

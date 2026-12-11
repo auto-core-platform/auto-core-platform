@@ -8,7 +8,7 @@ for (const viewport of [
   { name: "desktop", width: 1280, height: 800 },
   { name: "375", width: 375, height: 812 },
 ]) {
-  test(`member of inactive tenant sees the deactivation notice (${viewport.name})`, async ({ page }, testInfo) => {
+  test(`member of inactive tenant sees the deactivation notice (${viewport.name})`, { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.addInitScript(() => window.localStorage.setItem("e2e-no-membership", "tenant-inactive"));
     // Background bootstrap prefetches run in parallel with /api/auth/me; the e2e server has no API behind them.

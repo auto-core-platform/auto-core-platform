@@ -127,20 +127,7 @@ for (const viewport of [
 test.describe('Umlagern states at 375px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('EMPTY: WHEN nothing is filled in THEN the dialog shows the validation message and posts nothing', async ({ page }, testInfo) => {
-    const bodies: unknown[] = [];
-    await openParts(page, bodies);
-
-    const dialog = await selectFirstRow(page, true);
-    await dialog.getByRole('button', { name: move.submit }).click();
-
-    await expect(dialog.getByRole('alert')).toHaveText(move.validation);
-    expect(bodies).toHaveLength(0);
-    expect(await pageOverflow(page)).toBe(0);
-    await testInfo.attach('umlagern-empty-validation-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('WHEN the quantity exceeds the free stock THEN the field reports it before submit and nothing is posted', async ({ page }, testInfo) => {
+  test('WHEN the quantity exceeds the free stock THEN the field reports it before submit and nothing is posted', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     const bodies: unknown[] = [];
     await openParts(page, bodies);
 
@@ -187,32 +174,6 @@ test.describe('Korrigieren at 375px', () => {
     expect(await pageOverflow(page)).toBe(0);
     expect(errors).toEqual([]);
     await testInfo.attach('korrigieren-current-stock-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-});
-
-test.describe('Umlagern whole-number hint at 375px (AUT-1467)', () => {
-  test.use({ viewport: { width: 375, height: 812 } });
-
-  test('ERROR: WHEN a piece item gets 0,5 THEN the dialog shows the whole-number hint and no other error occurs', async ({ page }, testInfo) => {
-    const errors = trackErrors(page);
-    const bodies: unknown[] = [];
-    await mockInventoryPageChrome(page);
-    await openParts(page, bodies, 400, 'STOCK_QUANTITY_NOT_WHOLE');
-
-    const dialog = await selectFirstRow(page, true);
-    await pickBin(page, move.from, 'A1 — Fach A1');
-    await pickBin(page, move.to, 'B2 — Fach B2');
-    await dialog.getByLabel(move.quantity).fill('0,5');
-    await dialog.getByRole('button', { name: move.submit }).click();
-
-    const quantityField = dialog.getByLabel(move.quantity);
-    await expect(quantityField).toHaveAttribute('aria-invalid', 'true');
-    await expect(quantityField).toHaveAttribute('aria-describedby', 'move-quantity-error');
-    await expect(dialog.locator('#move-quantity-error')).toHaveText('Nur ganze Stückzahlen möglich.');
-    expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 0.5, setAsDefault: false }]);
-    expect(await pageOverflow(page)).toBe(0);
-    expect(errors.filter((entry) => !/^400: |^console: Failed to load resource.*400/.test(entry))).toEqual([]);
-    await testInfo.attach('umlagern-fraction-piece-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 

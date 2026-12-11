@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
@@ -16,7 +15,10 @@ function emptyVendorContext(
   const brandByName = new Map<string, { id: number; name: string }>();
   for (const b of brands) {
     brandByName.set(b.name.toLowerCase(), { id: b.id, name: b.name });
-    brandByName.set(b.normalized_name.toLowerCase(), { id: b.id, name: b.name });
+    brandByName.set(b.normalized_name.toLowerCase(), {
+      id: b.id,
+      name: b.name,
+    });
   }
   return {
     mappingByExternalId: new Map(),
@@ -57,7 +59,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '["Bosch", "ATE"]',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
 
@@ -87,17 +88,11 @@ describe('vendor-import.logic', () => {
     });
   });
 
-  it('generates deterministic sha256 placeholder email + warning when email is missing', () => {
+  it('keeps the email empty and adds no placeholder warning when email is missing', () => {
     const context = emptyVendorContext();
-    const sourceSystem = 'incadea:pilot';
-    const externalId = 'V-002';
-    const expectedHash = createHash('sha256')
-      .update(`${sourceSystem}\n${externalId}`, 'utf8')
-      .digest('hex');
-
     const normalized = normalizeVendorRow(
       {
-        external_id: externalId,
+        external_id: 'V-002',
         name: 'Ohne Mail GmbH',
         account_number: '70002',
         email: '',
@@ -108,21 +103,12 @@ describe('vendor-import.logic', () => {
         supported_brands: '[]',
       },
       IDENTITY_MAPPING,
-      sourceSystem,
       context,
     );
 
     expect(normalized.issues).toEqual([]);
-    expect(normalized.row?.email).toBe(`migration-${expectedHash}@example.invalid`);
-    expect(normalized.row?.is_placeholder_email).toBe(true);
-    expect(normalized.warnings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: IMPORT_ERROR_CODES.VENDOR_PLACEHOLDER_EMAIL,
-          field: 'email',
-        }),
-      ]),
-    );
+    expect(normalized.row?.email).toBeNull();
+    expect(normalized.warnings).toEqual([]);
   });
 
   it('rejects unknown brands in supported_brands', () => {
@@ -140,7 +126,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '["NonExistentBrand"]',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
 
@@ -182,7 +167,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '["Bosch", "ATE"]',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
 
@@ -224,7 +208,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
     expect(normalized.row?.address_country).toBe('AT');
@@ -249,7 +232,6 @@ describe('vendor-import.logic', () => {
         address_country: 'Austria',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       emptyVendorContext(),
     );
     expect(normalized.row).toBeNull();
@@ -271,7 +253,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
     const p1 = planVendorDryRunRow(1, row1.row!, context, {}, row1.warnings);
@@ -290,7 +271,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
     const p2 = planVendorDryRunRow(2, row2.row!, context, {}, row2.warnings);
@@ -318,7 +298,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
     const planned = planVendorDryRunRow(
@@ -329,6 +308,8 @@ describe('vendor-import.logic', () => {
       normalized.warnings,
     );
     expect(planned.action).toBe(ImportRowAction.ERROR);
-    expect(planned.errors[0]?.code).toBe(IMPORT_ERROR_CODES.NATURAL_KEY_CONFLICT);
+    expect(planned.errors[0]?.code).toBe(
+      IMPORT_ERROR_CODES.NATURAL_KEY_CONFLICT,
+    );
   });
 });

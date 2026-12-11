@@ -88,7 +88,18 @@ export default function WorkshopBoard() {
     () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.name])),
     [resourcesData],
   )
-  const handoverContext = React.useMemo(() => ({ orders, mechanicNameById }), [orders, mechanicNameById])
+  const presenceByMechanicId = React.useMemo(
+    () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic])),
+    [resourcesData],
+  )
+  const targetHoursById = React.useMemo(
+    () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.targetHoursOnDay ?? null])),
+    [resourcesData],
+  )
+  const handoverContext = React.useMemo(
+    () => ({ orders, mechanicNameById, presenceByMechanicId }),
+    [orders, mechanicNameById, presenceByMechanicId],
+  )
   const {
     assign: performBoardAssign,
     pendingMoves,
@@ -166,6 +177,7 @@ export default function WorkshopBoard() {
                   key={col.id}
                   id={col.id}
                   label={col.label}
+                  presence={col.presence}
                   orders={col.orders}
                   activeId={activeId}
                   matchingIds={matchingIds}
@@ -175,6 +187,7 @@ export default function WorkshopBoard() {
                   onQuickAssign={performBoardAssign}
                   onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
+                  targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
                 />
               ))}
               <WorkshopBoardCompletedSection orders={completedOrders} />

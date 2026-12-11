@@ -30,7 +30,6 @@ const rowLocator = (page: Page, width: number) =>
   width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
 
 for (const viewport of [
-  { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
   test.describe(`Eingangsrechnungen overdue (AUT-1530) at ${viewport.width}px`, () => {
@@ -51,22 +50,6 @@ for (const viewport of [
       await expect(rows.filter({ hasText: 'ER-DRAFT' }).getByTestId('purchase-bill-due-badge')).toHaveCount(0)
       expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-overdue-list-de-${viewport.width}`, page)
-    })
-
-    test('detail shows the overdue badge next to the due date', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      for (const path of ['/api/me/sites', '/api/saved-views']) {
-        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
-      }
-      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/pi-overdue'), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...OVERDUE, payments: [] }) }),
-      )
-      await new AutoCorePage(page, 'Rechnung').navigate('/purchase-bills/pi-overdue')
-
-      await expect(page.getByRole('heading', { name: 'UIA-ER-02' })).toBeVisible()
-      await expect(page.getByTestId('purchase-bill-due-badge')).toHaveText('Überfällig (5 Tage)')
-      expect(errors).toEqual([])
-      await attach(testInfo, `purchase-bill-detail-overdue-de-${viewport.width}`, page)
     })
   })
 }

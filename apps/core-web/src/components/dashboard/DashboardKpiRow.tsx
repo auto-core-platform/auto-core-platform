@@ -4,6 +4,7 @@ import { CapabilityGate } from '@/components/CapabilityGate'
 import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
 import { AgedStockDashboardWidget } from '@/components/vehicles/AgedStockDashboardWidget'
 import { PickerlDueDashboardWidget } from '@/components/vehicles/PickerlDueDashboardWidget'
+import { BookingRequestsDashboardWidget } from '@/components/workshop/BookingRequestsDashboardWidget'
 import { WorkshopKpiDashboardWidget } from '@/components/workshop/WorkshopKpiDashboardWidget'
 
 const PICKERL_DUE_WINDOWS = [30, 60, 90] as const
@@ -22,6 +23,7 @@ export function DashboardKpiRow() {
         </CapabilityGate>
       )}
       {canReadStockReport && <AgedStockDashboardWidget />}
+      <BookingRequestsDashboardWidget />
       <TyrePrepareDashboardWidget />
       <WorkshopKpiDashboardWidget />
     </div>

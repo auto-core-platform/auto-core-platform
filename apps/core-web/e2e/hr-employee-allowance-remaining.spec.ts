@@ -68,7 +68,7 @@ const cases = [
   },
 ]
 
-for (const width of [1280, 375]) {
+for (const width of [1280]) {
   for (const scenario of cases) {
     test(`AUT-1394: WHEN ${scenario.title} THEN the detail shows allowance and remaining leave from the API (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })

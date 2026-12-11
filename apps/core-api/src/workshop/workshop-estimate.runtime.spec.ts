@@ -37,6 +37,7 @@ function buildService(role: string | undefined) {
   const pdf = {
     requestGeneration: jest.fn(),
     getPdf: jest.fn(),
+    renderDraftPreview: jest.fn(),
   };
   const outbox = asFake<NotificationOutboxService>({
     enqueueInTx: jest.fn(),
@@ -97,6 +98,11 @@ describe('WorkshopEstimateService access and send gating', () => {
       (service: WorkshopEstimateService) => service.getVersionPdf('version-1'),
     ],
     [
+      'draft preview',
+      (service: WorkshopEstimateService) =>
+        service.getDraftPreview('version-1'),
+    ],
+    [
       'communications',
       (service: WorkshopEstimateService) =>
         service.listCommunicationsForOrder('order-1'),
@@ -112,6 +118,7 @@ describe('WorkshopEstimateService access and send gating', () => {
       expect(prisma.workshopEstimate.findFirst).not.toHaveBeenCalled();
       expect(pdf.requestGeneration).not.toHaveBeenCalled();
       expect(pdf.getPdf).not.toHaveBeenCalled();
+      expect(pdf.renderDraftPreview).not.toHaveBeenCalled();
     },
   );
 

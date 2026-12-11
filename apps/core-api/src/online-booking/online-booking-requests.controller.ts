@@ -18,6 +18,7 @@ import {
   BookingRequestHistoryQueryDto,
   BookingRequestHistoryResponseDto,
   BookingRequestListResponseDto,
+  BookingRequestSummaryResponseDto,
   BookingRequestMatchResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
@@ -35,6 +36,15 @@ export class OnlineBookingRequestsController {
   @ApiOkResponse({ type: BookingRequestListResponseDto })
   list() {
     return this.decisions.list();
+  }
+
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Count and soonest expiry of the open booking requests',
+  })
+  @ApiOkResponse({ type: BookingRequestSummaryResponseDto })
+  summary() {
+    return this.decisions.summary();
   }
 
   @Get(':id/match')

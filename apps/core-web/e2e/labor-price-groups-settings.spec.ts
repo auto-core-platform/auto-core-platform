@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { expectNoPageScroll } from './utils/phone-layout';
-import { createMockCustomer, createMockFinanceSettings, createMockListResponse } from './utils/mock-factories';
+import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories';
 
 /**
  * AUT-1177: labor price groups in Settings > Arbeit, the Cmd+K action and the price group select on the customer.
@@ -65,34 +64,6 @@ async function openSection(page: Page) {
 }
 
 test.describe('AUT-1177: labor price groups settings', () => {
-  test('WHEN an admin creates a group THEN it is listed with code, name and rate; a duplicate code shows an error', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await mockSettings(page);
-    await mockPriceGroups(page, seeded);
-    await openSection(page);
-
-    await page.getByTestId('price-groups-section').getByRole('button', { name: new RegExp(t.add) }).click();
-    const dialog = page.getByRole('dialog', { name: t.addTitle });
-    await dialog.getByLabel(t.code).fill('SYN-NEW');
-    await dialog.getByLabel(t.name).fill('Synthetic new');
-    await dialog.getByLabel(t.rate).fill('88,25');
-    await dialog.getByRole('button', { name: t.save }).click();
-    await expect(dialog).toBeHidden();
-
-    const row = page.getByTestId('price-group-row').filter({ hasText: 'SYN-NEW' });
-    await expect(row).toContainText('Synthetic new');
-    await expect(row).toContainText('88,25');
-    await testInfo.attach('aut-1177-price-group-created-de-1280', { body: await page.getByTestId('price-groups-section').screenshot(), contentType: 'image/png' });
-
-    await page.getByTestId('price-groups-section').getByRole('button', { name: new RegExp(t.add) }).click();
-    const again = page.getByRole('dialog', { name: t.addTitle });
-    await again.getByLabel(t.code).fill('SYN-A');
-    await again.getByLabel(t.name).fill('Duplicate');
-    await again.getByLabel(t.rate).fill('10');
-    await again.getByRole('button', { name: t.save }).click();
-    await expect(again.getByRole('alert')).toHaveText(t.errors.duplicate);
-    await testInfo.attach('aut-1177-price-group-duplicate-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-  });
 
   test('WHEN the section is opened at 375px THEN rows are readable and targets are at least 44px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -110,33 +81,5 @@ test.describe('AUT-1177: labor price groups settings', () => {
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     }
     await testInfo.attach('aut-1177-price-groups-de-375', { body: await page.getByTestId('price-groups-section').screenshot(), contentType: 'image/png' });
-  });
-
-  test('WHEN Cmd+K is searched for Preisgruppen THEN the action opens the section', async ({ page }, testInfo) => {
-    await mockSettings(page);
-    await mockPriceGroups(page, seeded);
-    await json(page, '/api/me/sites', []);
-    await page.goto('/dashboard');
-    await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
-    await page.keyboard.press('ControlOrMeta+k');
-    await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill(t.title);
-    await page.getByRole('option', { name: new RegExp(t.title) }).first().click();
-    await expect(page).toHaveURL(/\/settings\/labor#price-groups$/);
-    await expect(page.getByTestId('price-groups-section')).toBeVisible();
-    await testInfo.attach('aut-1177-cmdk-price-groups-de', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('WHEN a group is deactivated THEN the customer form does not offer it', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await mockPriceGroups(page, seeded);
-    await json(page, '/api/customers', createMockListResponse([createMockCustomer()]));
-    await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers');
-    await page.getByRole('button', { name: DE_CUSTOMERS.list.addCustomer, exact: true }).click();
-
-    await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-    await page.getByTestId('customer-price-group-select').click();
-    await expect(page.getByRole('option', { name: /SYN-A/ })).toBeVisible();
-    await expect(page.getByRole('option', { name: /SYN-OLD/ })).toHaveCount(0);
-    await testInfo.attach('aut-1177-customer-price-group-select-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

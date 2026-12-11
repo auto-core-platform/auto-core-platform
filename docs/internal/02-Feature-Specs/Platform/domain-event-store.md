@@ -7,11 +7,16 @@ Transactional occurrence log for agent orchestration. Not a replacement for the 
 | `event_type` | When written | `entity_id` | Payload |
 | --- | --- | --- | --- |
 | `workshop_order.scheduled.v1` | Workshop order created with `SCHEDULED` status and a bay window | Workshop order id | Empty object |
+| `workshop_order.rescheduled.v1` | Bay or window of an order changed (AUT-1159) | Workshop order id | `previous` / `current` slot: `bay_id`, `start_at`, `end_at` |
+| `workshop_order.status_changed.v1` | Order moved to `INTAKE`, `IN_PROGRESS`, `COMPLETED` or `INVOICED` (AUT-1159) | Workshop order id | `from_status`, `to_status` |
+| `workshop_order.cancelled.v1` | `SCHEDULED` or `INTAKE` order cancelled before work started (AUT-1159) | Workshop order id | `from_status` |
 | `workshop_estimate.decided.v1` | Estimate approval evidence committed (public link or advisor) | Workshop order id | `estimate_version_id`, `decision` (`APPROVED` / `DECLINED`) |
 
 Envelope fields on every row: `event_id`, `event_type`, `schema_version`, `tenant_id`, `site_id`, `entity_id`, `occurred_at`, `trace_id`, plus monotonic `sequence` for feed ordering.
 
 Public KVA approval tokens never appear in events or logs. For link approvals, `site_id` comes from the estimate document (`workshop_estimates.site_id`), not the advisor site switcher.
+
+Partner-facing description: [partner API and webhooks guide](partner-api-webhooks-developer-guide.md).
 
 ## Feed
 

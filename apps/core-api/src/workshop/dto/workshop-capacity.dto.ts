@@ -4,6 +4,9 @@ import { IsOptional, IsUUID, Matches } from 'class-validator';
 export type WorkshopCapacityOrderStatus =
   'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
 
+export type WorkshopCapacityHoursSource = 'POSITIONS' | 'APPOINTMENT';
+const WORKSHOP_CAPACITY_HOURS_SOURCES = ['POSITIONS', 'APPOINTMENT'];
+
 export class WorkshopCapacityQueryDto {
   @ApiPropertyOptional({
     type: String,
@@ -48,6 +51,14 @@ export class WorkshopCapacityOrderDto {
     description: "This day's share of the order's LABOR hours.",
   })
   plannedLaborHours!: number;
+
+  @ApiProperty({
+    enum: WORKSHOP_CAPACITY_HOURS_SOURCES,
+    example: 'POSITIONS',
+    description:
+      'POSITIONS: hours from LABOR line items. APPOINTMENT: order has no positions, the appointment window counts.',
+  })
+  plannedHoursSource!: WorkshopCapacityHoursSource;
 
   @ApiProperty({
     example: 2,
@@ -97,8 +108,54 @@ export class WorkshopCapacityDayDto {
   })
   bookedHours!: number;
 
+  @ApiProperty({
+    example: 28.5,
+    description:
+      'Site-wide available hours that day: open window times the number of active bays.',
+  })
+  availableHours!: number;
+
+  @ApiProperty({
+    example: 22,
+    description: 'Site-wide free hours: available minus booked, never below 0.',
+  })
+  freeHours!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 22.8,
+    description:
+      'Booked / available in percent (one decimal). Null when nothing is available.',
+  })
+  utilizationPercent!: number | null;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   holidayName!: string | null;
+}
+
+export class WorkshopCapacityTotalsDto {
+  @ApiProperty({ example: 171 })
+  availableHours!: number;
+
+  @ApiProperty({ example: 48.5 })
+  bookedHours!: number;
+
+  @ApiProperty({
+    example: 122.5,
+    description:
+      'Free hours from today on (past days no longer count), never below 0.',
+  })
+  freeHours!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 28.4,
+    description:
+      'Week booked / available in percent. Null when nothing is available.',
+  })
+  utilizationPercent!: number | null;
 }
 
 export class WorkshopCapacityCellDto {
@@ -139,6 +196,27 @@ export class WorkshopCapacityBayDto {
   days!: WorkshopCapacityCellDto[];
 }
 
+export class WorkshopCapacityMechanicCellDto extends WorkshopCapacityCellDto {
+  @ApiProperty({
+    enum: ['LEAVE'],
+    nullable: true,
+    description:
+      'Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away.',
+  })
+  absence!: 'LEAVE' | null;
+}
+
+export class WorkshopCapacityMechanicDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: [WorkshopCapacityMechanicCellDto] })
+  days!: WorkshopCapacityMechanicCellDto[];
+}
+
 export class WorkshopCapacityWeekDto {
   @ApiProperty()
   timezone!: string;
@@ -156,6 +234,9 @@ export class WorkshopCapacityWeekDto {
   @ApiProperty({ type: [WorkshopCapacityDayDto] })
   days!: WorkshopCapacityDayDto[];
 
+  @ApiProperty({ type: WorkshopCapacityTotalsDto })
+  totals!: WorkshopCapacityTotalsDto;
+
   @ApiProperty({ type: [WorkshopCapacityBayDto] })
   bays!: WorkshopCapacityBayDto[];
 
@@ -165,4 +246,18 @@ export class WorkshopCapacityWeekDto {
       'Active orders without a bay, one cell per day (no capacity of their own).',
   })
   unassigned!: WorkshopCapacityCellDto[];
+
+  @ApiProperty({
+    type: [WorkshopCapacityMechanicDto],
+    description:
+      'One row per mechanic of the site: hours from the work schedule, leave as absence.',
+  })
+  mechanics!: WorkshopCapacityMechanicDto[];
+
+  @ApiProperty({
+    type: [WorkshopCapacityCellDto],
+    description:
+      'Active orders without a mechanic, one cell per day (no capacity of their own).',
+  })
+  unassignedMechanic!: WorkshopCapacityCellDto[];
 }

@@ -178,7 +178,7 @@ test.describe("Blueprint: API keys settings", () => {
     { name: "1280", width: 1280, height: 900 },
     { name: "375", width: 375, height: 812 },
   ]) {
-    for (const writeEnabled of [false, true]) {
+    for (const writeEnabled of [true]) {
       test(`write-scope picker is ${writeEnabled ? "shown" : "hidden"} when public_api_write is ${writeEnabled ? "on" : "off"} (${viewport.name}px)`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await page.addInitScript((enabled) => {

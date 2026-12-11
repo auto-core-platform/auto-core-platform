@@ -9,6 +9,7 @@ const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
+import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
@@ -55,6 +56,8 @@ describe('PurchaseController', () => {
       payment_term_days: null,
       skonto_days: null,
       skonto_percent: null,
+      phone: null,
+      contacts: [],
       is_active: true,
       address_street: null,
       address_zip: null,
@@ -96,6 +99,7 @@ describe('PurchaseController', () => {
       providers: [
         { provide: PurchaseService, useValue: service },
         { provide: PurchaseOrderListService, useValue: {} },
+        { provide: PurchaseOrderDispatchService, useValue: {} },
         { provide: PurchaseOrderHistoryService, useValue: history },
       ],
     })

@@ -61,7 +61,7 @@ async function loadVendorMatchContext(
     if (vendor.account_number) {
       vendorByAccountNumber.set(vendor.account_number, vendor.id);
     }
-    if (vendor.email && !vendor.email.endsWith('@example.invalid')) {
+    if (vendor.email) {
       vendorByEmail.set(vendor.email.trim().toLowerCase(), vendor.id);
     }
     vendorById.set(vendor.id, {
@@ -95,12 +95,7 @@ function planVendorCsvRow(
   input: ImportDryRunInput,
   context: VendorMatchContext,
 ): DryRunRowResult {
-  const normalized = normalizeVendorRow(
-    record,
-    input.mapping,
-    input.sourceSystem,
-    context,
-  );
+  const normalized = normalizeVendorRow(record, input.mapping, context);
   if (!normalized.row) {
     const extId = input.mapping.external_id
       ? (record[input.mapping.external_id]?.trim() ?? null)

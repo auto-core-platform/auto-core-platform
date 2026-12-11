@@ -49,7 +49,9 @@ function createRow(rowNo = 1) {
   };
 }
 
-function syncPrisma(writeRowImpl: (tx: unknown, row: unknown) => Promise<void>) {
+function syncPrisma(
+  writeRowImpl: (tx: unknown, row: unknown) => Promise<void>,
+) {
   const rowUpdates: Array<Record<string, unknown>> = [];
   const jobUpdates: unknown[] = [];
   let jobStatus: ImportJobStatus = ImportJobStatus.APPLYING;
@@ -223,10 +225,7 @@ function sequenceInput(
   };
 }
 
-function sequenceOptions(
-  worker: ImportJobWorkerState,
-  maxApplySeq = 1,
-) {
+function sequenceOptions(worker: ImportJobWorkerState, maxApplySeq = 1) {
   return {
     stopAfterBatch: true,
     useApplySequence: true,
@@ -373,11 +372,7 @@ describe('RowByRowApplyRunner retries', () => {
       };
 
       await expect(
-        runner.run(
-          syncInput([row]),
-          ImportEntityType.CUSTOMER,
-          writeRow,
-        ),
+        runner.run(syncInput([row]), ImportEntityType.CUSTOMER, writeRow),
       ).rejects.toBeInstanceOf(ImportApplyRetryExhaustedError);
       expect(appliedUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -482,9 +477,8 @@ describe('RowByRowApplyRunner retries', () => {
       };
       const prisma = {
         externalIdMapping: { findFirst: async () => null },
-        $transaction: async (
-          fn: (client: typeof tx) => Promise<unknown>,
-        ) => fn(tx),
+        $transaction: async (fn: (client: typeof tx) => Promise<unknown>) =>
+          fn(tx),
         importJob: {
           updateMany,
           findFirst: async () => {

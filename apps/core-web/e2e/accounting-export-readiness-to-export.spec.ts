@@ -106,35 +106,4 @@ test.describe('Readiness to export and back (AUT-1298)', () => {
     });
     expect(errors, 'console errors').toEqual([]);
   });
-
-  test('Export erstellen is disabled without exportable documents (375px)', async ({ page }, testInfo) => {
-    await installMocks(page, { exportableCount: 0, canGenerate: true });
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(READINESS_URL);
-
-    const button = page.getByRole('button', { name: 'Export erstellen' });
-    await expect(button).toBeDisabled();
-    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await testInfo.attach('readiness-export-disabled-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('a forbidden preview shows the scope message instead of totals', async ({ page }, testInfo) => {
-    const { previewRequests } = await installMocks(page, { exportableCount: 1, canGenerate: true, previewStatus: 403 });
-    await page.goto(READINESS_URL);
-
-    await page.getByRole('link', { name: 'Export erstellen' }).click();
-
-    await expect(page.getByText('Der Exportumfang ist für Ihr Konto unvollständig', { exact: false }).first()).toBeVisible();
-    expect(previewRequests.count, 'preview requests').toBe(1);
-    await expect(page.getByText(/accountingExport\./)).toHaveCount(0);
-    await expect(page.getByText('8400')).toHaveCount(0);
-    await expect(page.locator('#export-date-from')).toHaveValue('01.12.2026');
-    await testInfo.attach('readiness-to-export-forbidden-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
 });

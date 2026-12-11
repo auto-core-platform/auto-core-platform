@@ -97,10 +97,6 @@ export function getVehicleTitle(vehicle: VehicleDetailResponse, fallback: string
   return formatVehicleLabel(vehicle) || vehicle.plate || fallback
 }
 
-export function getVehicleDescription(vehicle: VehicleDetailResponse) {
-  const base = formatVehicleLabel(vehicle)
-  return vehicle.plate ? `${base} (${vehicle.plate})` : base
-}
 
 /** First registration date as `YYYY-MM-DD` for date inputs and the NoVA preview. */
 export function getFirstRegistrationDate(vehicle: VehicleDetailResponse) {
@@ -124,7 +120,7 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
     }))
 
   const activeWorkshopOrders: ActiveOrderRow[] = (vehicle.workshop_orders ?? [])
-    .filter((order) => order.status !== 'INVOICED')
+    .filter((order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED')
     .map((order) => ({
       id: order.id,
       type: 'Service',

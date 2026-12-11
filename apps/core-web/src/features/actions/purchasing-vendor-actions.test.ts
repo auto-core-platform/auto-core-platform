@@ -75,6 +75,18 @@ describe('vendor actions per role (AUT-1827)', () => {
   })
 })
 
+describe('vendor delete action (AUT-1836)', () => {
+  const remove = createVendorListActions(passthroughT as TFunction<'finance'>).remove
+
+  it.each([
+    [0, true],
+    [3, false],
+  ])('with %i linked records, delete offered: %s', (count, offered) => {
+    const vendor = { id: 'v-1', name: 'Hella', linked_records_count: count }
+    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual(offered ? [remove] : [])
+  })
+})
+
 describe('purchase order actions per role (AUT-1554)', () => {
   const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
   const list = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
@@ -115,6 +127,25 @@ describe('purchase order lock actions (AUT-1555)', () => {
     expect(ids('SENT')).toEqual(['purchaseOrder.edit'])
     expect(ids('PARTIAL')).toEqual(['purchaseOrder.edit'])
     expect(ids('COMPLETED')).toEqual([])
+  })
+
+  it('offers send by e-mail (Cmd+K) only on drafts and only to back office roles (AUT-1568)', () => {
+    const sendIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED', role: 'ADMIN' | 'TECH' = 'ADMIN') =>
+      filterEntityActions([detail.send], accessForRole(role), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)
+    expect(isRegisteredEntityActionId('purchaseOrder.send')).toBe(true)
+    expect(sendIds('DRAFT')).toEqual(['purchaseOrder.send'])
+    expect(sendIds('SENT')).toEqual([])
+    expect(sendIds('COMPLETED')).toEqual([])
+    expect(sendIds('DRAFT', 'TECH')).toEqual([])
+  })
+
+  it('does not enable send by e-mail for a draft without items (AUT-1568)', () => {
+    const empty = poRecord({ status: 'DRAFT', items: [] })
+    expect(detail.send.isEnabled(empty)).toBe(false)
+    const mode = typeof detail.send.whenUnavailable === 'function' ? detail.send.whenUnavailable(empty) : detail.send.whenUnavailable
+    expect(mode).toBe('disable')
+    expect(detail.send.isEnabled(poRecord())).toBe(true)
+    expect(filterEntityActions([detail.send], accessForRole('ADMIN'), empty)).toEqual([])
   })
 
   it('offers delete item via Cmd+K only on drafts', () => {
@@ -159,6 +190,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       {
         navigate: vi.fn(),
         onMarkAsSent: vi.fn(),
+        onSend: vi.fn(),
         onReceive: vi.fn(),
         onQuickAdd: vi.fn(),
         onEdit: vi.fn(),
@@ -257,6 +289,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       ? detail.deleteItem.children(po, {
           navigate: vi.fn(),
           onMarkAsSent: vi.fn(),
+        onSend: vi.fn(),
           onReceive: vi.fn(),
           onQuickAdd: vi.fn(),
           onEdit: vi.fn(),

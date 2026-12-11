@@ -1,6 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseOrderResponseDto } from '../purchase/dto/purchase-order-response.dto.js';
 import { CreatePartsRequisitionDto } from './dto/create-parts-requisition.dto.js';
 import { CreatePartsReservationDto } from './dto/create-parts-reservation.dto.js';
@@ -14,6 +23,7 @@ import { PartsShortagesQueryDto } from './dto/parts-shortages-query.dto.js';
 import { PartsRequisitionService } from './parts-requisition.service.js';
 
 @Controller()
+@UseGuards(PermissionGuard)
 @ApiTags('parts-requisitions')
 export class PartsRequisitionController {
   constructor(private readonly service: PartsRequisitionService) {}

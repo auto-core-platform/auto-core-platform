@@ -13,7 +13,7 @@ import {
 import {
   assertNoLiveOrderForVehicle,
   assertOrderRetargetingPrerequisites,
-  buildCustomerSearchWhere,
+  buildWorkshopCustomerSearchWhere,
   buildVehicleSearchWhere,
   buildWorkshopOrderFindAllWhere,
   buildWorkshopOrderOrderBy,
@@ -28,6 +28,7 @@ import {
   executeFindOneWorkshopOrder,
   executeRegisterIntake,
   executeSearchWorkshop,
+  LIVE_ORDER_STATUSES,
   insertWorkshopOrder,
   MAX_PAGE_SIZE,
   pickClosestScheduledOrder,
@@ -183,9 +184,9 @@ describe('workshop-intake.helpers', () => {
     });
   });
 
-  describe('buildCustomerSearchWhere', () => {
+  describe('buildWorkshopCustomerSearchWhere', () => {
     it('builds tenant-isolated customer filter for non-uuid', () => {
-      const where = buildCustomerSearchWhere('tenant-1', 'Doe');
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', 'Doe');
       expect(where).toEqual({
         tenant_id: 'tenant-1',
         OR: [
@@ -193,13 +194,36 @@ describe('workshop-intake.helpers', () => {
           { last_name: { contains: 'Doe', mode: 'insensitive' } },
           { company_name: { contains: 'Doe', mode: 'insensitive' } },
           { phone: { contains: 'Doe', mode: 'insensitive' } },
+          { email: { contains: 'Doe', mode: 'insensitive' } },
         ],
       });
     });
 
+    it.each(['0664 1234567', '06641234567', '+43 664 1234567', '664 1234567'])(
+      'matches phone_digits for %s',
+      (query) => {
+        const where = buildWorkshopCustomerSearchWhere('tenant-1', query);
+        const digits = query.startsWith('664') ? '6641234567' : '06641234567';
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.OR).toEqual(
+          expect.arrayContaining([{ phone_digits: { contains: digits } }]),
+        );
+      },
+    );
+
+    it('searches the email, also partially', () => {
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', 'max@ex');
+      expect(where.OR).toEqual(
+        expect.arrayContaining([
+          { email: { contains: 'max@ex', mode: 'insensitive' } },
+        ]),
+      );
+      expect(where.tenant_id).toBe('tenant-1');
+    });
+
     it('includes id match if query is a uuid', () => {
       const uuid = '12345678-1234-1234-1234-123456789abc';
-      const where = buildCustomerSearchWhere('tenant-1', uuid);
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', uuid);
       expect(where.OR).toEqual(
         expect.arrayContaining([{ id: { equals: uuid } }]),
       );
@@ -628,12 +652,17 @@ describe('workshop-intake.helpers', () => {
         $queryRaw: jest
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+        site: {
+          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        },
         workshopOrder: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              { id: 'target-1', scheduled_start_at: scheduledDate },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'target-1',
+              order_number: 'WO-1',
+              scheduled_start_at: scheduledDate,
+            },
+          ]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirst: jest.fn().mockResolvedValue({
             id: 'target-1',
@@ -1543,22 +1572,125 @@ describe('workshop-intake.helpers', () => {
   });
 
   describe('executeSearchWorkshop', () => {
-    it('searches vehicles and customers and returns paginated result', async () => {
-      const prisma = {
+    const buildPrisma = (orders: unknown[]) =>
+      ({
         vehicle: {
-          findMany: jest.fn().mockResolvedValue([{ id: 'v-1' }]),
-          count: jest.fn().mockResolvedValue(1),
+          findMany: jest.fn().mockResolvedValue([{ id: 'v-1' }, { id: 'v-2' }]),
+          count: jest.fn().mockResolvedValue(2),
         },
         customer: {
-          findMany: jest.fn().mockResolvedValue([{ id: 'c-1', vehicles: [] }]),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ id: 'c-1', vehicles: [{ id: 'v-1' }] }]),
           count: jest.fn().mockResolvedValue(1),
         },
-      } as any;
+        workshopOrder: { findMany: jest.fn().mockResolvedValue(orders) },
+      }) as any;
 
-      const result = await executeSearchWorkshop(prisma, 'tenant-1', 'test');
-      expect(result.data.vehicles).toHaveLength(1);
+    it('searches vehicles and customers and returns paginated result', async () => {
+      const prisma = buildPrisma([]);
+
+      const result = await executeSearchWorkshop(
+        prisma,
+        'tenant-1',
+        'site-1',
+        'test',
+      );
+      expect(result.data.vehicles).toHaveLength(2);
       expect(result.data.customers).toHaveLength(1);
-      expect(result.meta.total).toBe(2);
+      expect(result.meta.total).toBe(3);
+      expect(result.data.vehicles[0].active_order).toBeNull();
+    });
+
+    it('attaches the live order per vehicle, scoped to tenant and site', async () => {
+      const now = Date.now();
+      const day = 86_400_000;
+      const prisma = buildPrisma([
+        {
+          id: 'wo-far',
+          order_number: 'WO-1',
+          status: WorkshopOrderStatus.SCHEDULED,
+          vehicle_id: 'v-1',
+          scheduled_start_at: new Date(now + 30 * day),
+          updatedAt: new Date(now),
+        },
+        {
+          id: 'wo-near',
+          order_number: 'WO-2',
+          status: WorkshopOrderStatus.SCHEDULED,
+          vehicle_id: 'v-1',
+          scheduled_start_at: new Date(now + day),
+          updatedAt: new Date(now),
+        },
+        {
+          id: 'wo-intake',
+          order_number: 'WO-9',
+          status: WorkshopOrderStatus.INTAKE,
+          vehicle_id: 'v-2',
+          scheduled_start_at: null,
+          updatedAt: new Date(now),
+        },
+      ]);
+
+      const result = await executeSearchWorkshop(
+        prisma,
+        'tenant-1',
+        'site-1',
+        'test',
+      );
+
+      expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            site_id: 'site-1',
+            vehicle_id: { in: ['v-1', 'v-2'] },
+            status: { in: LIVE_ORDER_STATUSES },
+          },
+        }),
+      );
+      expect(result.data.vehicles[0].active_order).toMatchObject({
+        id: 'wo-near',
+        order_number: 'WO-2',
+      });
+      expect(result.data.vehicles[1].active_order).toMatchObject({
+        id: 'wo-intake',
+        status: WorkshopOrderStatus.INTAKE,
+      });
+      expect(result.data.customers[0].vehicles?.[0].active_order).toMatchObject(
+        { id: 'wo-near' },
+      );
+    });
+
+    it('prefers a started order over a scheduled one', async () => {
+      const prisma = buildPrisma([
+        {
+          id: 'wo-sched',
+          order_number: 'WO-1',
+          status: WorkshopOrderStatus.SCHEDULED,
+          vehicle_id: 'v-1',
+          scheduled_start_at: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          id: 'wo-run',
+          order_number: 'WO-3',
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          vehicle_id: 'v-1',
+          scheduled_start_at: null,
+          updatedAt: new Date(),
+        },
+      ]);
+      const result = await executeSearchWorkshop(prisma, 't', 's', 'x');
+      expect(result.data.vehicles[0].active_order?.id).toBe('wo-run');
+    });
+
+    it('skips the order lookup when nothing matched', async () => {
+      const prisma = buildPrisma([]);
+      prisma.vehicle.findMany.mockResolvedValue([]);
+      prisma.customer.findMany.mockResolvedValue([]);
+      await executeSearchWorkshop(prisma, 't', 's', 'x');
+      expect(prisma.workshopOrder.findMany).not.toHaveBeenCalled();
     });
   });
 });

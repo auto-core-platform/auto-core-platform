@@ -66,7 +66,12 @@ describe('computeImportDryRunReconcileUnits (key components)', () => {
     });
     expect(units).toHaveLength(2);
     const replan = units.map((unit) => unit.replan_row_nos.sort());
-    expect(replan).toEqual(expect.arrayContaining([[1, last], [2, last - 1]]));
+    expect(replan).toEqual(
+      expect.arrayContaining([
+        [1, last],
+        [2, last - 1],
+      ]),
+    );
     for (const unit of units) {
       expect(unit.replan_row_nos.length).toBe(2);
     }

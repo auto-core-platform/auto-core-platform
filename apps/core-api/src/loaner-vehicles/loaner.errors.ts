@@ -13,6 +13,7 @@ import {
   LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
   LOANER_RETURN_BEFORE_HANDOVER,
+  LOANER_VEHICLE_CUSTOMER_OWNED,
   LOANER_VEHICLE_ON_LOAN,
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
@@ -145,6 +146,18 @@ export function loanerFleetNotBookableException(
   return new BadRequestException({
     code: LOANER_FLEET_NOT_BOOKABLE,
     message,
+  });
+}
+
+/** A customer's own vehicle cannot join the fleet; `ownerName` names the holder for the client copy. */
+export function loanerVehicleCustomerOwnedException(
+  ownerName: string,
+): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_VEHICLE_CUSTOMER_OWNED,
+    message:
+      'A vehicle owned by a customer cannot be added to the loaner fleet.',
+    ownerName,
   });
 }
 

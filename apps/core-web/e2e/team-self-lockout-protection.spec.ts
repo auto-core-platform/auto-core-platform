@@ -42,7 +42,7 @@ async function openRow(page: Page, name: string) {
 }
 
 test.describe('Team member protection (AUT-1644)', () => {
-  test('own account: role and deactivate are locked with an explanation', async ({ page }, testInfo) => {
+  test('own account: role and deactivate are locked with an explanation', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await openTeam(page)
     await openRow(page, 'Selma Test')
@@ -79,7 +79,7 @@ test.describe('Team member protection (AUT-1644)', () => {
     await testInfo.attach('team-role-options-no-owner-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('the API refusing the last admin shows the translated message', async ({ page }, testInfo) => {
+  test('the API refusing the last admin shows the translated message', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await openTeam(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-tech'), (route) =>
       route.fulfill(

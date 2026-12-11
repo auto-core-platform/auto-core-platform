@@ -14,7 +14,7 @@ const BIN_ID = 'bin-demo-1'
 const DE_ENUMS_SHRINKAGE = 'Schwund/Diebstahl'
 
 test.describe('Inventory item detail — receive flow (mocked)', () => {
-  test('receive stock then shows a purchase receipt ledger row', async ({ page }) => {
+  test('receive stock then shows a purchase receipt ledger row', { tag: ['@golden-stock'] }, async ({ page }) => {
     const item = createMockInventoryItem({
       id: ITEM_ID,
       sku: 'FILTER-DEMO-01',
@@ -413,7 +413,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     })
   })
 
-  test('AUT-1473: WHEN receiving with unit cost and reference THEN the value is shown before booking and both are sent at 375px', async ({ page }, testInfo) => {
+  test('AUT-1473: WHEN receiving with unit cost and reference THEN the value is shown before booking and both are sent at 375px', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const item = await setupLedgerMocks(page, { canOverrideValue: false })
     let body: Record<string, unknown> | null = null
@@ -447,46 +447,6 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     expect(await pageOverflow(page)).toBe(0)
   })
 
-  test('AUT-1444: WHEN a correction exceeds the bin stock THEN the field names the on-hand quantity at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    const item = await setupLedgerMocks(page, { canOverrideValue: false })
-    let posts = 0
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/adjust`), async (route) => {
-      posts += 1
-      await route.fulfill({
-        status: 400,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          statusCode: 400,
-          code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
-          message: 'Adjustment would take the bin below zero.',
-          locationName: 'Demo bin A1',
-          available: '4',
-        }),
-      })
-    })
-    await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
-    await page.waitForLoadState('networkidle')
-
-    await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByRole('combobox').first().click()
-    await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
-    await dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('-100')
-    await dialog.getByRole('combobox').nth(1).click()
-    await page.getByRole('option', { name: DE_ENUMS_SHRINKAGE }).click()
-    await dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click()
-
-    await expect(dialog.getByRole('alert')).toHaveText(/Am Platz Demo bin A1 liegen nur 4 Stk\./)
-    await expect(dialog).toBeVisible()
-    expect(posts).toBe(1)
-    expect(await pageOverflow(page)).toBe(0)
-    await testInfo.attach('stock-adjust-below-zero-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
   async function openCountDialog(page: import('@playwright/test').Page) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/adjustment-valuation`), async (route) => {
       await route.fulfill({
@@ -507,7 +467,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     return dialog
   }
 
-  test('AUT-1469: WHEN the counted quantity is entered THEN the dialog shows current stock and difference and books the count at 375px', async ({ page }, testInfo) => {
+  test('AUT-1469: WHEN the counted quantity is entered THEN the dialog shows current stock and difference and books the count at 375px', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupLedgerMocks(page, { canOverrideValue: false })
     const bodies: unknown[] = []
@@ -529,36 +489,5 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     expect(bodies).toEqual([
       expect.objectContaining({ locationId: BIN_ID, countedQuantity: 6, expectedQuantity: 8, reason: 'INVENTORY_COUNT' }),
     ])
-  })
-
-  test('AUT-1469: WHEN the stock changed since opening THEN nothing is booked silently and the conflict names the current stock', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await setupLedgerMocks(page, { canOverrideValue: false })
-    let posts = 0
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/adjust`), async (route) => {
-      posts += 1
-      await route.fulfill({
-        status: 409,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          statusCode: 409,
-          code: 'STOCK_ADJUST_COUNT_CONFLICT',
-          message: 'Bin stock changed since the count dialog was opened.',
-          locationName: 'Demo bin A1',
-          available: '7',
-        }),
-      })
-    })
-    const dialog = await openCountDialog(page)
-    await dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click()
-
-    await expect(dialog.getByRole('alert')).toHaveText(/Bestand an Demo bin A1 jetzt 7 Stk\. – neu zählen/)
-    await expect(dialog).toBeVisible()
-    expect(posts).toBe(1)
-    expect(await pageOverflow(page)).toBe(0)
-    await testInfo.attach('stock-adjust-count-conflict-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
   })
 })

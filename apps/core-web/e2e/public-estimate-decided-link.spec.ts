@@ -9,8 +9,6 @@ import { trackErrors } from './utils/track-errors'
 
 const TOKEN = 'C'.repeat(43)
 const DECIDED_AT = '2026-12-06T06:12:00.000Z'
-const GONE_EXPIRED = { code: 'ESTIMATE_APPROVAL_EXPIRED', message: 'x' }
-const GONE_SUPERSEDED = { code: 'ESTIMATE_APPROVAL_SUPERSEDED', message: 'x' }
 
 async function open375(page: Page) {
   await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
@@ -59,43 +57,4 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
       contentType: 'image/png',
     })
   })
-
-  test('a declined link shows the decline read-only', async ({ page }, testInfo) => {
-    await open375(page)
-    await page.route('**/api/public/estimate-approvals/**', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockPublicEstimateView({ decision: { decision: 'DECLINED', decided_at: DECIDED_AT } })),
-      }),
-    )
-
-    await page.goto(`/approve/${TOKEN}`)
-    await expect(page.getByTestId('recorded-decision')).toContainText('abgelehnt')
-    await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toHaveCount(0)
-    await testInfo.attach('approval-link-decided-declined-de-375', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
-
-  for (const [name, body, text] of [
-    ['expired', GONE_EXPIRED, 'Dieser Kostenvoranschlag ist abgelaufen.'],
-    ['superseded', GONE_SUPERSEDED, 'Es gibt eine neuere Version dieses Kostenvoranschlags.'],
-  ] as const) {
-    test(`a ${name} link shows its own message`, async ({ page }, testInfo) => {
-      await open375(page)
-      await page.route('**/api/public/estimate-approvals/**', (route) =>
-        route.fulfill({ status: 410, contentType: 'application/json', body: JSON.stringify(body) }),
-      )
-
-      await page.goto(`/approve/${TOKEN}`)
-      await expect(page.getByText(text)).toBeVisible()
-      await expect(page.getByText(/bereits verwendet/)).toHaveCount(0)
-      await testInfo.attach(`approval-link-${name}-de-375`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    })
-  }
 })

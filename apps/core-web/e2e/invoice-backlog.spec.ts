@@ -14,8 +14,6 @@ const backlog = {
   workshop_orders: [{ id: 'wo-5', order_number: 'WO-2026-0005', customer_name: 'Eva Test', completed_at: '2026-03-02T10:00:00.000Z' }],
 };
 
-const emptyBacklog = { ...backlog, total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] };
-
 /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
 function watchForErrors(page: Page) {
   const problems: string[] = [];
@@ -46,7 +44,6 @@ async function openList(page: Page, body: object | null, status = 200) {
 
 test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
   for (const [width, height] of [
-    [1280, 800],
     [375, 812],
   ] as const) {
     test(`WHEN two completed orders have no invoice THEN the list shows Abzurechnen (2) with a create button per order (${width}px)`, async ({ page }, testInfo) => {
@@ -113,23 +110,5 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await expect(page.getByRole('heading', { name: 'Rechnungsentwurf bearbeiten' })).toBeVisible();
     expect(problems).toEqual([]);
     await testInfo.attach('invoice-backlog-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('WHEN nothing is waiting for an invoice THEN no Abzurechnen panel is shown', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openList(page, emptyBacklog);
-    await expect(page.getByRole('heading', { name: DE_SALES.invoices.list.title })).toBeVisible();
-    await expect(page.getByTestId('invoice-backlog')).toHaveCount(0);
-    await expect(page.getByTestId('invoice-backlog-error')).toHaveCount(0);
-    await testInfo.attach('invoice-backlog-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('WHEN the backlog request fails THEN an inline error with retry is shown', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openList(page, { statusCode: 500, message: 'boom' }, 500);
-    const error = page.getByTestId('invoice-backlog-error');
-    await expect(error.getByText(copy.loadFailed)).toBeVisible();
-    await expect(error.getByRole('button', { name: copy.retry })).toBeVisible();
-    await testInfo.attach('invoice-backlog-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

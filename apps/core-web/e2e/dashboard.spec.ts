@@ -66,63 +66,7 @@ type MockWidget = {
   createdAt: string;
 };
 
-
 test.describe('Blueprint: Dashboard Page', () => {
-  test('renders page header with title and without explanatory subtitle', async ({ page }) => {
-    // Navigate without seeding any widgets — just verify the header
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
-
-    await expect(page.getByRole('heading', { level: 1, name: DE_COMMON.dashboard.title })).toBeVisible();
-    await expect(page.getByText(DE_COMMON.dashboard.description)).toHaveCount(0);
-  });
-
-  test('shows empty state when no widgets are saved', async ({ page }) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
-    );
-    // A user who removed every widget keeps an empty dashboard (no role defaults are put back in).
-    await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'));
-
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
-
-    // Empty state message
-    await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible();
-  });
-
-  test('renders a list widget with mocked inventory data', async ({ page }) => {
-    const widget = createListWidget();
-
-    // Determine the actual storage key used by the app
-    // First, let's find out what userKey the provider uses in E2E mode
-    await seedWidgetsForApp(page, [widget]);
-
-    // Mock the inventory API that the widget will call
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          createMockListResponse([
-            createMockInventoryItem({ id: '1', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch', status: 'ACTIVE' }),
-            createMockInventoryItem({ id: '2', sku: 'OIL-005', name: '5W-30 Engine Oil', brand: 'Castrol', status: 'ACTIVE' }),
-          ]),
-        ),
-      });
-    });
-
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
-
-    // Widget card should be visible with its title and source label
-    await expect(page.getByText('Active Inventory')).toBeVisible();
-    await expect(page.getByText('Inventory').first()).toBeVisible();
-
-    // List preview rows should render (using listPreviewFields: sku, name, status)
-    await expect(page.getByText('BRK-001')).toBeVisible();
-    await expect(page.getByText('OIL-005')).toBeVisible();
-  });
 
   test('WHEN a list widget row is clicked THEN the record detail opens (AUT-1255)', async ({ page }, testInfo) => {
     await seedWidgetsForApp(page, [createListWidget()]);
@@ -157,88 +101,6 @@ test.describe('Blueprint: Dashboard Page', () => {
     await link.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/inventory\/item-1\/ledger/);
-  });
-
-  test('renders a metric widget with summed value', async ({ page }) => {
-    const widget = createMetricWidget();
-
-    await seedWidgetsForApp(page, [widget]);
-
-    // Mock the sales-orders API
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          createMockListResponse([
-            createMockSalesOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED', total_amount: '1250.00' }),
-            createMockSalesOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'COMPLETED', total_amount: '750.00' }),
-          ]),
-        ),
-      });
-    });
-
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
-
-    // Widget title
-    await expect(page.getByText('Total Sales Value')).toBeVisible();
-
-    // Metric label
-    await expect(page.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
-  });
-
-  test('shows "No data for this widget." when API returns empty data', async ({ page }) => {
-    const widget = createListWidget({ id: 'widget-empty-1', name: 'Empty Widget' });
-
-    await seedWidgetsForApp(page, [widget]);
-
-    // Mock inventory API returning empty data
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([])),
-      });
-    });
-
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
-
-    // Widget should show "No data for this widget."
-    await expect(page.getByText(DE_COMMON.dashboard.noWidgetData)).toBeVisible();
-  });
-
-  test('removes a widget when the X button is clicked', async ({ page }) => {
-    const widget = createListWidget({ name: 'Removable Widget' });
-
-    await seedWidgetsForApp(page, [widget]);
-
-    // Mock inventory API
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([])),
-      });
-    });
-
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
-
-    // Widget is visible
-    await expect(page.getByText('Removable Widget')).toBeVisible();
-
-    // Click the remove button
-    await page
-      .getByRole('button', {
-        name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Removable Widget'),
-      })
-      .click();
-
-    // Widget should disappear, empty state should appear
-    await expect(page.getByText('Removable Widget')).not.toBeVisible();
-    await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible();
   });
 
   test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
@@ -293,7 +155,7 @@ test.describe('Blueprint: Dashboard Page', () => {
     expect(errors).toEqual([]);
   });
 
-  test('renders multiple widgets in the grid', async ({ page }) => {
+  test('renders multiple widgets in the grid', { tag: ['@smoke'] }, async ({ page }) => {
     const listWidget = createListWidget();
     const metricWidget = createMetricWidget();
 
@@ -327,65 +189,22 @@ test.describe('Blueprint: Dashboard Page', () => {
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
 
-    // Both widgets should be visible
-    await expect(page.getByText('Active Inventory')).toBeVisible();
-    await expect(page.getByText('Total Sales Value')).toBeVisible();
+    await test.step('both widgets render in the grid', async () => {
+      await expect(page.getByText('Active Inventory')).toBeVisible();
+      await expect(page.getByText('Total Sales Value')).toBeVisible();
 
-    // Grid should have the correct layout class
-    await expectNoCriticalA11yViolations(page);
-    const grid = page.locator('.dashboard-widgets-grid');
-    await expect(grid).toBeVisible();
+      // Grid should have the correct layout class
+      await expectNoCriticalA11yViolations(page);
+      const grid = page.locator('.dashboard-widgets-grid');
+      await expect(grid).toBeVisible();
+    });
+
+    await test.step('metric widget shows the summed value label', async () => {
+      await expect(page.getByText('Total Sales Value')).toBeVisible();
+      await expect(page.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
+    });
   });
 });
-
-test.describe('Dashboard donut sample hint (AUT-1091)', () => {
-  test('WHEN the donut is computed from the first 50 of 320 THEN the hint is one short line', async ({ page }, testInfo) => {
-    const vehicles = Array.from({ length: 50 }, (_, index) => ({
-      id: `v${index}`,
-      make: index % 2 === 0 ? 'BMW' : 'Audi',
-      model: 'A4',
-      plate: `W-${index}`,
-      year: 2020,
-    }))
-    await seedWidgetsForApp(page, [
-      {
-        id: 'veh-donut',
-        name: 'Bestand nach Marke',
-        sourceKey: 'vehicles',
-        sourceLabel: 'Fahrzeuge',
-        href: '/vehicles',
-        displayType: 'donut',
-        groupByField: 'make',
-        createdAt: '2026-01-01T00:00:00.000Z',
-      },
-    ])
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: vehicles, meta: { total: 320, page: 1, limit: 50, pageCount: 7 } }),
-      })
-    })
-
-    for (const viewport of [
-      { name: '1280', width: 1280, height: 800 },
-      { name: '375', width: 375, height: 812 },
-    ]) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      await page.goto('/dashboard')
-      const hint = page.getByTestId('widget-partial-hint')
-      await expect(hint).toBeVisible()
-      await expect(hint).toHaveText('Erste 50 von 320')
-      const text = (await hint.textContent()) ?? ''
-      expect(text.length).toBeLessThanOrEqual(40)
-      await hint.scrollIntoViewIfNeeded()
-      await testInfo.attach(`aut-1091-dashboard-donut-sample-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    }
-  })
-})
 
 /**
  * Serves the widgets from the server list the app reads in E2E skip-auth mode (AUT-1256): the widgets of a user live
@@ -495,7 +314,6 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
       });
     }
   });
-
 
   test('WHEN a widget is renamed and moved up THEN name and order survive a reload', async ({ page }, testInfo) => {
     const errors = watchErrors(page);

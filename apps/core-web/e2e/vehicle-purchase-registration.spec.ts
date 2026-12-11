@@ -27,7 +27,7 @@ const reg = deVehicleStock.purchase.registration;
 test.use({ viewport: { width: 375, height: 812 } });
 
 test.describe('Vehicle purchase registration data (AUT-1712)', () => {
-  test('WHEN the registration section is filled THEN the draft is saved with those values', async ({ page }, testInfo) => {
+  test('WHEN the registration section is filled THEN the draft is saved with those values', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     await mockPurchaseBase(page);
     const problems = watchForErrors(page);
     const posts: Array<Record<string, unknown>> = [];

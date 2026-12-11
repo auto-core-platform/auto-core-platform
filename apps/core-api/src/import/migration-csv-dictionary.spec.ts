@@ -10,11 +10,11 @@ const specDir = join(
   '../../docs/internal/02-Feature-Specs/Platform',
 );
 
-function columnNamesFromSpecTable(markdown: string, fileName: string): string[] {
-  const markers = [
-    `## \`${fileName}\``,
-    `## Exact \`${fileName}\` dictionary`,
-  ];
+function columnNamesFromSpecTable(
+  markdown: string,
+  fileName: string,
+): string[] {
+  const markers = [`## \`${fileName}\``, `## Exact \`${fileName}\` dictionary`];
   let section: string | undefined;
   for (const marker of markers) {
     section = markdown.split(marker)[1];
@@ -82,8 +82,9 @@ describe('migration-csv-dictionary vs normative specs', () => {
   });
 
   it('legacy_document_lines includes EXTERNAL_SERVICE', () => {
-    const lineType = MIGRATION_CSV_FILE_SPECS['legacy_document_lines.csv']
-      .columns.find((column) => column.name === 'line_type');
+    const lineType = MIGRATION_CSV_FILE_SPECS[
+      'legacy_document_lines.csv'
+    ].columns.find((column) => column.name === 'line_type');
     expect(lineType?.enumValues).toContain('EXTERNAL_SERVICE');
   });
 });

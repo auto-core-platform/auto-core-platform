@@ -3,6 +3,17 @@ import { defineConfig, devices } from '@playwright/test';
 const isCI = !!process.env.CI
 /* Optional local override for agent VMs whose preinstalled Chromium differs from @playwright/test. Unset in CI. */
 const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+const blobFileName = process.env.PLAYWRIGHT_BLOB_FILE || 'attempt-1.zip'
+/* Set by the full E2E run: per-attempt JSON timings that scripts/update-e2e-shard-weights.mjs turns into shard weights. */
+const timingsDir = process.env.PLAYWRIGHT_TIMINGS_DIR
+
+/* Project routing. Each spec runs in exactly one project; chromium excludes the files the other projects own. */
+/** login.spec.ts and friends rewrite dev-server modules (or need the real login form), so they run on the dev server. */
+const DEV_SERVER_SPECS = /(?:^|[\\/])(?:login|landing-demo-email-link|i18n-en-login|login-smoke)\.spec\.ts$/
+/** pwa-shell.spec.ts needs the real production build (`npm run build:pwa`): the service worker is not registered in the e2e bundle. */
+const PWA_SPECS = /(?:^|[\\/])pwa-shell\.spec\.ts$/
+/** Advisory screenshot suite (AUT-657), its own `visual` project under e2e/visual. */
+const VISUAL_SPECS = /\.visual\.spec\.ts$/
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -22,7 +33,10 @@ export default defineConfig({
     ? [
         ['list'],
         ['html', { open: 'never' }],
-        ['blob', { outputDir: 'blob-report', fileName: process.env.PLAYWRIGHT_BLOB_FILE || 'attempt-1.zip' }],
+        ['blob', { outputDir: 'blob-report', fileName: blobFileName }],
+        ...(timingsDir
+          ? [['json', { outputFile: `${timingsDir}/${blobFileName.replace(/\.zip$/, '')}.json` }] as const]
+          : []),
       ]
     : 'html',
   /* Only the visual project calls toHaveScreenshot. 1% pixel tolerance absorbs anti-aliasing noise, not layout changes. */
@@ -42,8 +56,8 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // login.spec.ts and landing-demo-email-link.spec.ts rewrite dev-server modules; they run on the dev server below.
-      testIgnore: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|login-smoke\.spec\.ts$|pwa-shell\.spec\.ts$|\.visual\.spec\.ts$/,
+      // Everything except the specs that the dev-server, pwa and visual projects below own.
+      testIgnore: [DEV_SERVER_SPECS, PWA_SPECS, VISUAL_SPECS],
       // Titles tagged @mobile run in the chromium-mobile project below.
       grepInvert: /@mobile/,
     },
@@ -51,26 +65,25 @@ export default defineConfig({
       // AUT-1129: phone-sized touch viewport for keyboard and pinned-footer checks. Playwright cannot raise the iOS keyboard.
       name: 'chromium-mobile',
       use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
-      testMatch: /tyre-report\.spec\.ts$/,
+      // Any spec can opt in: a test or describe tagged @mobile runs here and is skipped by chromium.
       grep: /@mobile/,
     },
     {
       name: 'chromium-dev-server',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5175' },
-      testMatch: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|login-smoke\.spec\.ts$/,
+      testMatch: DEV_SERVER_SPECS,
     },
     {
-      // pwa-shell.spec.ts needs the real production build (`npm run build:pwa`): the service worker is not registered in the e2e bundle.
       name: 'chromium-pwa',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5176' },
-      testMatch: /pwa-shell\.spec\.ts$/,
+      testMatch: PWA_SPECS,
     },
     {
-      // AUT-657: advisory screenshot suite. Run it with `npm run test:visual`; `test:e2e` selects the three projects above.
+      // AUT-657: advisory screenshot suite. Run it with `npm run test:visual`; `test:e2e` selects the four projects above.
       // Baselines come from Linux Chromium in the CI image (mcr.microsoft.com/playwright), see e2e/README.md.
       name: 'visual',
       testDir: './e2e/visual',
-      testMatch: /\.visual\.spec\.ts$/,
+      testMatch: VISUAL_SPECS,
       // A retry would hide a flaky screenshot, so this project never retries.
       retries: 0,
       snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',

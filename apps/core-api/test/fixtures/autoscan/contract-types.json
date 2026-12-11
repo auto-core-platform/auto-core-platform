@@ -1,7 +1,7 @@
 {
   "source": "autoscan DmsEndpointService WSDL (https://contract.autoscan.app/DmsEndpointService.asmx?WSDL), types used by the adapter",
   "namespace": "http://autoscan.cssteam.at",
-  "note": "Per the contract docs every field is mandatory unless tagged Optional. 'mandatory' lists what our responses must always contain.",
+  "note": "Per the contract docs every field is mandatory unless tagged Optional. 'mandatory' lists what our responses must always contain. Deliberate deviations from the docs (AUT-2433, keep them when regenerating from the WSDL): LotTracking on Article and LineItemArticleInfo is omitted, because autoscan treats any LotTracking (even ExpirationDateMode None) as a lot-tracked article; CustomerOrderJob on customer order line items is omitted for job-less lines, because autoscan rejects an empty one for its missing Number.",
   "types": {
     "ResponseBase": {
       "sequence": ["StatusCode", "Message", "DisplayMessage"],
@@ -87,7 +87,6 @@
         "Codes",
         "CustomerOrderReservations",
         "TargetStorageCodes",
-        "LotTracking",
         "Images",
         "AvailableQuantity",
         "ActualStorages",
@@ -434,7 +433,6 @@
         "Codes",
         "CustomerOrderReservations",
         "TargetStorageCodes",
-        "LotTracking",
         "Images",
         "ActualStorages"
       ],
@@ -462,7 +460,6 @@
         "Unit",
         "Id",
         "Number",
-        "CustomerOrderJob",
         "ReferenceNumber",
         "AdditionalInfo"
       ],
@@ -492,7 +489,6 @@
         "Unit",
         "Id",
         "Number",
-        "CustomerOrderJob",
         "ReferenceNumber",
         "AdditionalInfo",
         "ActualStorageCodes",

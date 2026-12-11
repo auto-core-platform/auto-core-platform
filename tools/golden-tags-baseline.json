@@ -1,0 +1,11 @@
+{
+  "//": "Minimum test count per tag (one per Playwright project and test). Lower a minimum only with a reason in the PR.",
+  "minimums": {
+    "@golden-auth": 34,
+    "@golden-workshop": 34,
+    "@golden-invoice": 33,
+    "@golden-stock": 34,
+    "@golden-vehicle": 27,
+    "@smoke": 44
+  }
+}

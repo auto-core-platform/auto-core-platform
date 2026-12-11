@@ -20,6 +20,7 @@ import {
 } from "@/features/actions/action-role-predicates";
 import { OrderTopBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { OrderAdvisorPanels } from "./components/OrderAdvisorPanels";
+import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
 import { TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
@@ -121,6 +122,8 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           checkInHref={checkInHref}
           promisedLabel={schedule.label}
         />
+
+        <OrderOpenLoanerNotice order={order} />
 
         <VehicleIdentityBanner vehicleId={order.vehicle.id} />
         <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />

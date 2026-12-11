@@ -13,7 +13,7 @@ type Throughput = WorkshopKpiReport['throughput']
 
 function PeriodRows({ throughput, missing }: { throughput: Throughput; missing: string }) {
   const { t } = useTranslation('reports')
-  const rows = [...throughput.periods, { ...throughput.totals, period: t('workshopKpi.total') }]
+  const rows = [...throughput.periods, { ...throughput.totals, period: t('workshopKpi.totalPeriod') }]
 
   return rows.map((row, index) => (
     <TableRow key={`${row.period}-${index}`}>

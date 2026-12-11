@@ -35,16 +35,27 @@ export function WorkshopEstimateListFilters({ view, onChange }: WorkshopEstimate
           <Button
             key={chip}
             size="sm"
-            variant={!view.showOlder && view.status === chip ? 'default' : 'outline'}
+            variant={!view.showOlder && !view.deviating && view.status === chip ? 'default' : 'outline'}
             disabled={view.showOlder}
-            aria-pressed={!view.showOlder && view.status === chip}
+            aria-pressed={!view.showOlder && !view.deviating && view.status === chip}
             data-testid={`estimate-status-chip-${chip}`}
             className="max-sm:min-h-11"
-            onClick={() => onChange({ status: chip })}
+            onClick={() => onChange({ status: chip, deviating: false })}
           >
             {chip === 'ALL' ? t('estimateList.filters.all') : estimateVersionStatusLabel(chip)}
           </Button>
         ))}
+        <Button
+          size="sm"
+          variant={view.deviating ? 'default' : 'outline'}
+          disabled={view.showOlder}
+          aria-pressed={view.deviating}
+          data-testid="estimate-deviating-chip"
+          className="max-sm:min-h-11"
+          onClick={() => onChange({ deviating: !view.deviating })}
+        >
+          {t('estimateList.filters.deviating')}
+        </Button>
       </div>
       <Button
         type="button"

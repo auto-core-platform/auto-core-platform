@@ -98,7 +98,7 @@ for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 900 })
     })
 
-    test(`WHEN 350 EUR is booked THEN cost basis rises by 350 and the journal names type, supplier and receipt (${width})`, async ({
+    test(`WHEN 350 EUR is booked THEN cost basis rises by 350 and the journal names type, supplier and receipt (${width})`, { tag: ['@golden-vehicle'] }, async ({
       page,
     }, testInfo) => {
       const requests = await mockVehicle(page)

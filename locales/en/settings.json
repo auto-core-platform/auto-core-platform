@@ -2292,6 +2292,18 @@
       "workshop_order_ready_v1": {
         "name": "Workshop order ready",
         "description": "A workshop order is ready for pickup."
+      },
+      "workshop_order_status_changed_v1": {
+        "name": "Order status changed",
+        "description": "The status of a workshop order changed."
+      },
+      "workshop_order_rescheduled_v1": {
+        "name": "Order rescheduled",
+        "description": "The bay or time window of a workshop order changed."
+      },
+      "workshop_order_cancelled_v1": {
+        "name": "Order cancelled",
+        "description": "A workshop order was cancelled before work started."
       }
     },
     "deliveries": {

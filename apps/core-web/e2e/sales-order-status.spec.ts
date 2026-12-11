@@ -125,7 +125,7 @@ test('WHEN the member is in accounting THEN the loaded order offers no status ac
   await testInfo.attach('sales-order-status-no-action-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN the member is a mechanic THEN the office area, and with it the status action, is closed', async ({ page }, testInfo) => {
+test('WHEN the member is a mechanic THEN the office area, and with it the status action, is closed', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await setSession(page, 'de', 'TECH')
   await mockOrder(page, 'CONFIRMED')
