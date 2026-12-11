@@ -12,6 +12,7 @@ import {
   type EinlagernDraft,
   type EinlagernStep,
 } from './tyre-einlagern-model'
+import { useBinOccupancyGate } from './use-bin-occupancy-gate'
 import { useEinlagernAutofill } from './use-einlagern-flow'
 
 type CustomerWithVehicles = NormalizedCustomer & { vehicles?: components['schemas']['VehicleSummaryDto'][] }
@@ -88,4 +89,11 @@ export function useDiscardGuard(touched: boolean, onClose: () => void) {
     requestClose,
     onMeasurementState: (state: { isDirty: boolean }) => setMeasurementDirty(state.isDirty),
   }
+}
+
+/** Bin occupancy gate and step guard together: an occupied bin or a pending check blocks the save. */
+export function useEinlagernGuards(existing: TyreSet | null | undefined, draft: EinlagernDraft, sameSeasonSets: TyreSet[]) {
+  const bin = useBinOccupancyGate({ locationId: draft.locationId, binLabel: draft.binLabel, excludeSetId: existing?.id })
+  const steps = useEinlagernSteps(existing, draft, sameSeasonSets.some((set) => set.status === 'IN_STORAGE'), bin.blocked)
+  return { bin, ...steps }
 }

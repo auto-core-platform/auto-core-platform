@@ -220,6 +220,18 @@ function MeasurementToggle({ checked, disabled, onChange, lastMeasuredAt }: {
   )
 }
 
+function buildActionBody(action: ActionKind, fields: HotelEventFields, measurement?: components['schemas']['CreateTyreMeasurementDto']): components['schemas']['TyreSetLocationActionDto'] {
+  const places = action === 'check-in' || action === 'move'
+  return {
+    locationId: places ? fields.locationId : undefined,
+    binLabel: places ? fields.binLabel.trim() || undefined : undefined,
+    odometer: parseOdometer(fields.odometer).value,
+    note: fields.note || undefined,
+    workshopOrderId: fields.workshopOrderId || undefined,
+    ...(measurement ? { wheels: measurement.wheels, weightClass: measurement.weightClass } : {}),
+  }
+}
+
 function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction }: {
   tyreSetId: string
   action: ActionKind
@@ -229,17 +241,9 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
   runAction: ReturnType<typeof useTyreSetAction>
 }) {
   const { t } = useTranslation(['inventory'])
-  const { locationId, binLabel, odometer, note, workshopOrderId } = eventFields
   const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
     if (disabled) return
-    const body: components['schemas']['TyreSetLocationActionDto'] = {
-      locationId: action === 'check-in' || action === 'move' ? locationId : undefined,
-      binLabel: action === 'check-in' || action === 'move' ? binLabel.trim() || undefined : undefined,
-      odometer: parseOdometer(odometer).value,
-      note: note || undefined,
-      workshopOrderId: workshopOrderId || undefined,
-      ...(measurement ? { wheels: measurement.wheels, weightClass: measurement.weightClass } : {}),
-    }
+    const body = buildActionBody(action, eventFields, measurement)
     await runAction.mutateAsync({ id: tyreSetId, action, body })
     toast.success(t('inventory:tyreStorage.actionDialog.success'))
     onOpenChange(false)

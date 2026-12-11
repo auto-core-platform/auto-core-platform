@@ -17,9 +17,8 @@ import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementFo
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { EinlagernSections } from './tyre-einlagern-sections'
-import { useDiscardGuard, useEinlagernData, useEinlagernSteps, useFocusFirstInvalid } from './use-einlagern-dialog-state'
+import { useDiscardGuard, useEinlagernData, useEinlagernGuards, useFocusFirstInvalid } from './use-einlagern-dialog-state'
 import { useEinlagernDraft, useEinlagernSave } from './use-einlagern-flow'
-import { useBinOccupancyGate } from './use-bin-occupancy-gate'
 import { useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
 import { useEinlagernPhotos } from './use-einlagern-photos'
 
@@ -60,8 +59,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
 
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId)
   const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate })
-  const bin = useBinOccupancyGate({ locationId: draft.locationId, binLabel: draft.binLabel, excludeSetId: existing?.id })
-  const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft, sameSeasonSets.some((set) => set.status === 'IN_STORAGE'), bin.blocked)
+  const { bin, steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernGuards(existing, draft, sameSeasonSets)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
