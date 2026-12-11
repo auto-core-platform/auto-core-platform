@@ -26,8 +26,8 @@ import { teardownTestApp } from './test-lifecycle.js';
 
 const INVALID_POWER_KW_FOR_INT_COLUMN = 2_147_483_648;
 
+/** make_brand_id is not identity-only state since AUT-2148: a plate/VIN edit keeps the link derived from the make. */
 const VEHICLE_IDENTITY_FIELDS_CLEARED = {
-  make_brand_id: null,
   hsn: null,
   tsn: null,
   identity_keys: null,
@@ -725,7 +725,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     expect(response.body).toMatchObject({
       id: vehicle.id,
       plate: 'NEW-PLATE',
-      make_brand_id: null,
+      make_brand_id: brand.id,
       hsn: null,
       tsn: null,
       identity_keys: null,
@@ -738,7 +738,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     });
     expect(persisted).toMatchObject({
       plate: 'NEW-PLATE',
-      make_brand_id: null,
+      make_brand_id: brand.id,
       hsn: null,
       tsn: null,
       identity_keys: null,
@@ -780,6 +780,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     expect(response.body).toMatchObject({
       id: vehicle.id,
       vin: 'VF1AUT23100000007',
+      make_brand_id: resolved.body.make_brand_id,
       ...VEHICLE_IDENTITY_FIELDS_CLEARED,
     });
 
@@ -788,6 +789,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     });
     expect(persisted).toMatchObject({
       vin: 'VF1AUT23100000007',
+      make_brand_id: resolved.body.make_brand_id,
       ...VEHICLE_IDENTITY_FIELDS_CLEARED,
     });
   });
@@ -1178,6 +1180,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     });
     expect(persistedVehicle).toMatchObject({
       ...originalVehicleFields,
+      make_brand_id: null,
       ...VEHICLE_IDENTITY_FIELDS_CLEARED,
     });
 

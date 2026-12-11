@@ -32,6 +32,26 @@ export function isValidHhMm(value: string): boolean {
   return HH_MM.test(value);
 }
 
+/** A break needs both ends, must end after it starts and lie inside the open window. */
+export function isBreakValid(hour: {
+  openTime: string;
+  closeTime: string;
+  breakStart?: string | null;
+  breakEnd?: string | null;
+}): boolean {
+  const { breakStart, breakEnd } = hour;
+  if (!breakStart && !breakEnd) {
+    return true;
+  }
+  return Boolean(
+    breakStart &&
+    breakEnd &&
+    breakEnd > breakStart &&
+    breakStart >= hour.openTime &&
+    breakEnd <= hour.closeTime,
+  );
+}
+
 export function isOpenWindowValid(
   openTime: string,
   closeTime: string,

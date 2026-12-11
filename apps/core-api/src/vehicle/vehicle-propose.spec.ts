@@ -62,6 +62,8 @@ function createMockPrisma(overrides: Record<string, unknown> = {}) {
         first_registration_date: new Date('2021-05-10T00:00:00.000Z'),
       }),
     },
+    brand: { findFirst: jest.fn().mockResolvedValue(null) },
+    vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
     customer: {
       findFirst: jest.fn().mockResolvedValue({ id: CUSTOMER_ID }),
     },
@@ -764,7 +766,7 @@ describe('vehicle-propose (AUT-614)', () => {
 
       expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: { make: 'Audi' },
+          data: { make: 'Audi', make_brand_id: null },
         }),
       );
     });

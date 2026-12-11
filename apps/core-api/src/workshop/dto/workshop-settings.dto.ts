@@ -36,6 +36,18 @@ export class WorkshopOpeningHourDto {
   @IsString()
   @Matches(HH_MM)
   closeTime!: string;
+
+  @ApiPropertyOptional({ example: '12:00', nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @Matches(HH_MM)
+  breakStart?: string | null;
+
+  @ApiPropertyOptional({ example: '12:30', nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @Matches(HH_MM)
+  breakEnd?: string | null;
 }
 
 export class WorkshopSettingsResponseDto {

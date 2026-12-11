@@ -150,3 +150,39 @@ export function useWriteInventoryCountEntry(countId: string) {
     onSuccess: (count) => settle(queryClient, count),
   })
 }
+
+export type AddInventoryCountLineInput = { catalogItemId: string; locationId: string; quantity: number }
+
+/**
+ * Adds a line the snapshot did not hold (web addition) and writes the first count in one go:
+ * the server returns the count with the new line, the entry goes to that line.
+ */
+export function useAddInventoryCountLine(countId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...inventoryCountKeys.all, 'add-line'],
+    mutationFn: async (input: AddInventoryCountLineInput) => {
+      const withLine = await readCount(
+        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/lines`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lines: [{ catalogItemId: input.catalogItemId, locationId: input.locationId, addedOnWeb: true }] }),
+        }),
+        i18n.t('inventory:inventoryCounts.errors.addLineFailed'),
+      )
+      const line = withLine.lines.find((candidate) => candidate.catalogItemId === input.catalogItemId && candidate.locationId === input.locationId)
+      if (!line) throw new Error(i18n.t('inventory:inventoryCounts.errors.addLineFailed'))
+      // The line exists now; a failing entry leaves it visible so the counter can enter the quantity there.
+      queryClient.setQueryData(inventoryCountKeys.detail(countId), withLine)
+      return readCount(
+        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/lines/${line.id}/entries`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quantity: input.quantity }),
+        }),
+        i18n.t('inventory:inventoryCounts.errors.entryFailed'),
+      )
+    },
+    onSuccess: (count) => settle(queryClient, count),
+  })
+}

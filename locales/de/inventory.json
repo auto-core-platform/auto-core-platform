@@ -352,6 +352,19 @@
       "ITEM_LIST": "Artikelliste"
     },
     "progress": "{{counted}} von {{total}} gezählt",
+    "addLine": {
+      "title": "Position hinzufügen",
+      "item": "Artikel",
+      "itemSearchPlaceholder": "Artikel suchen oder scannen…",
+      "bin": "Lagerplatz",
+      "pickBin": "Lagerplatz wählen",
+      "quantity": "Gezählte Menge",
+      "submit": "Hinzufügen und erfassen",
+      "pickItem": "Artikel wählen.",
+      "pickBinFirst": "Lagerplatz wählen.",
+      "invalidQuantity": "Menge als Zahl ab 0 eingeben.",
+      "changeItem": "Artikel ändern"
+    },
     "create": {
       "title": "Inventur anlegen",
       "scope": "Umfang",
@@ -369,6 +382,7 @@
       "pickWarehouse": "Lager wählen"
     },
     "actions": {
+      "addLine": "Position hinzufügen",
       "open": "Öffnen",
       "complete": "Abschließen",
       "post": "Buchen",
@@ -391,6 +405,13 @@
       "linesHint": "Eine Neuzählung ergänzt einen Eintrag; frühere Einträge bleiben erhalten.",
       "emptyDraft": "Nach dem Öffnen erscheinen die Positionen.",
       "emptyLines": "Keine Positionen.",
+      "emptyOpen": "Kein Fachbestand in dieser Auswahl. Gefundene Ware hier nachtragen.",
+      "addedWeb": "Nachgetragen (Web)",
+      "addedScanner": "Nachgetragen (Scanner)",
+      "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
+      "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
+      "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
+      "itemsWithoutStock_other": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",
       "movedSinceOpen": "{{delta}} seit Öffnen",
@@ -434,6 +455,16 @@
         "LAST_EK": "Letzter EK",
         "MANUAL": "Manuell"
       },
+      "history": {
+        "title": "Verlauf",
+        "created": "Angelegt",
+        "opened": "Geöffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "cancelled": "Storniert",
+        "by": "von {{name}}",
+        "at": "am {{date}}"
+      },
       "cancelReason": "Grund der Stornierung"
     },
     "post": {
@@ -466,6 +497,7 @@
       "signature": "Unterschrift"
     },
     "errors": {
+      "addLineFailed": "Position konnte nicht hinzugefügt werden.",
       "listLoadFailed": "Inventuren konnten nicht geladen werden.",
       "detailLoadFailed": "Inventur konnte nicht geladen werden.",
       "createFailed": "Inventur konnte nicht angelegt werden.",

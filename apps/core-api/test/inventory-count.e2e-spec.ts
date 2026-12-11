@@ -27,6 +27,11 @@ type CountBody = {
   status: string;
   blindCount: boolean;
   finishedCounterIds: string[];
+  createdByName: string | null;
+  openedByName: string | null;
+  completedByName: string | null;
+  postedByName: string | null;
+  cancelledByName: string | null;
   lines: {
     id: string;
     sku: string;
@@ -37,6 +42,7 @@ type CountBody = {
     bookingDifference: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
+    addedOnWeb: boolean;
     recountRequested: boolean;
     entries: { quantity: string }[];
   }[];
@@ -467,6 +473,68 @@ describe('Inventory count (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect((detail.body as CountBody).status).toBe('COMPLETED');
+  });
+
+  async function setFourEyes(enabled: boolean): Promise<void> {
+    await runWithTenantContext(tenantId, async () => {
+      await prisma.financeSettings.upsert({
+        where: { tenant_id: tenantId },
+        update: { inventory_count_four_eyes: enabled },
+        create: {
+          tenant_id: tenantId,
+          workshop_order_prefix: 'WO-2026-',
+          inventory_count_four_eyes: enabled,
+        },
+      });
+    });
+  }
+
+  it('AUT-2122: the detail names who created, opened, completed and posted the count', async () => {
+    const completed = await countedAndCompleted(8);
+    const posted = await act(completed.id, 'post', 200);
+
+    expect(posted.createdByName).toEqual(expect.any(String));
+    expect(posted.openedByName).toBe(posted.createdByName);
+    expect(posted.completedByName).toBe(posted.createdByName);
+    expect(posted.postedByName).toBe(posted.createdByName);
+    expect(posted.cancelledByName).toBeNull();
+  });
+
+  it('AUT-2122: the detail names who cancelled the count', async () => {
+    const created = await createCount();
+
+    const cancelled = await act(created.id, 'cancel', 200);
+
+    expect(cancelled.cancelledByName).toBe(cancelled.createdByName);
+    expect(cancelled.postedByName).toBeNull();
+  });
+
+  it('AUT-2122: four-eyes on refuses the completer with INVENTORY_COUNT_FOUR_EYES_REQUIRED, a second person posts', async () => {
+    await setFourEyes(true);
+    const completed = await countedAndCompleted(8);
+
+    const refused = await http()
+      .post(`/api/inventory-counts/${completed.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+    expect(refused.body).toMatchObject({
+      code: 'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
+    });
+    expect(await countAdjustments()).toHaveLength(0);
+
+    const owner = await memberBearer(TenantMemberRole.OWNER);
+    const posted = await act(completed.id, 'post', 200, owner);
+    expect(posted.status).toBe('POSTED');
+    expect(posted.postedByName).not.toBe(posted.completedByName);
+  });
+
+  it('AUT-2122: four-eyes off lets the completer post', async () => {
+    await setFourEyes(false);
+    const completed = await countedAndCompleted(8);
+
+    const posted = await act(completed.id, 'post', 200);
+
+    expect(posted.status).toBe('POSTED');
   });
 
   it('AUT-2121: SALES cannot cancel a COMPLETED count, can cancel before review; stock.adjust can cancel it', async () => {
@@ -921,6 +989,31 @@ describe('Inventory count (e2e)', () => {
     const rows = await countAdjustments();
     expect(rows[0].quantity.toString()).toBe('4');
     expect((await stockRow()).quantity_on_hand.toString()).toBe('4');
+  });
+
+  it('AUT-2119: a web addition is marked, counted and refused for roles without stock.count', async () => {
+    const created = await createCount();
+    await act(created.id, 'open', 200);
+    const tech = await memberBearer(TenantMemberRole.TECH);
+    await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', tech)
+      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .expect(403);
+
+    const added = await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .expect(201);
+    const line = (added.body as CountBody).lines[0];
+    expect(line).toMatchObject({
+      addedOnWeb: true,
+      addedOnScanner: false,
+      expectedQtySnapshot: '0',
+    });
+    const counted = await enter(created.id, line.id, 2);
+    expect(counted.lines[0]).toMatchObject({ addedOnWeb: true, countedQty: '2' });
   });
 
   it('AUT-2118: lines come back in walking order (bin natural, then part number) on open and on every reload', async () => {

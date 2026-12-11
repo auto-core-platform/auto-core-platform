@@ -9630,6 +9630,38 @@
         ]
       }
     },
+    "/api/workshop/holidays/copy-from-site": {
+      "post": {
+        "operationId": "WorkshopController_copyHolidaysFromSite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyFromSiteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyHolidaysFromSiteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/holidays/{id}": {
       "patch": {
         "operationId": "WorkshopController_updateHoliday",
@@ -9723,6 +9755,38 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateWorkshopSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/settings/copy-from-site": {
+      "post": {
+        "operationId": "WorkshopController_copyOpeningHoursFromSite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyFromSiteDto"
               }
             }
           }
@@ -39094,6 +39158,9 @@
           },
           "dunning_enabled": {
             "type": "boolean"
+          },
+          "inventory_count_four_eyes": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -39111,7 +39178,8 @@
           "vehicle_sale_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
-          "dunning_enabled"
+          "dunning_enabled",
+          "inventory_count_four_eyes"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -39139,6 +39207,10 @@
           },
           "dunning_enabled": {
             "type": "boolean"
+          },
+          "inventory_count_four_eyes": {
+            "type": "boolean",
+            "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
           }
         }
       },
@@ -42292,6 +42364,16 @@
           "closeTime": {
             "type": "string",
             "example": "17:00"
+          },
+          "breakStart": {
+            "type": "string",
+            "example": "12:00",
+            "nullable": true
+          },
+          "breakEnd": {
+            "type": "string",
+            "example": "12:30",
+            "nullable": true
           }
         },
         "required": [
@@ -42414,6 +42496,33 @@
           "skipped",
           "yearFrom",
           "yearTo"
+        ]
+      },
+      "CopyFromSiteDto": {
+        "type": "object",
+        "properties": {
+          "sourceSiteId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "sourceSiteId"
+        ]
+      },
+      "CopyHolidaysFromSiteResponseDto": {
+        "type": "object",
+        "properties": {
+          "copied": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "copied",
+          "skipped"
         ]
       },
       "UpdateWorkshopHolidayDto": {
@@ -60946,6 +61055,9 @@
           "addedOnScanner": {
             "type": "boolean"
           },
+          "addedOnWeb": {
+            "type": "boolean"
+          },
           "recountRequested": {
             "type": "boolean",
             "description": "A reviewer asked for this line to be counted again."
@@ -60983,6 +61095,7 @@
           "locationId",
           "locationCode",
           "addedOnScanner",
+          "addedOnWeb",
           "recountRequested",
           "implausible",
           "entries"
@@ -61072,6 +61185,26 @@
           "createdAt": {
             "type": "string"
           },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
           "lineCount": {
             "type": "number"
           },
@@ -61156,6 +61289,11 @@
           "addedOnScanner": {
             "type": "boolean",
             "default": false
+          },
+          "addedOnWeb": {
+            "type": "boolean",
+            "default": false,
+            "description": "Line was added in the web app (marked as a later addition)."
           }
         },
         "required": [
