@@ -9,19 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getErrorBody, getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { toLocalDateTimeInput } from './loaner-datetime'
+import { readOverlapConflict, type OverlapConflict } from './loaner-overlap-conflict'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-
-type OverlapConflict = { customerLabel: string; plannedFrom: string; plannedTo: string }
-
-function readConflict(error: unknown): OverlapConflict | null {
-  const conflict = getErrorBody(error)?.conflict as Partial<OverlapConflict> | undefined
-  if (!conflict?.plannedFrom || !conflict.plannedTo) return null
-  return { customerLabel: conflict.customerLabel ?? '', plannedFrom: conflict.plannedFrom, plannedTo: conflict.plannedTo }
-}
 
 /** New return date of a handed-over booking; start, customer and vehicle stay as they are. */
 export function LoanerExtendDialog({ booking, onClose }: { booking: LoanerBooking | null; onClose: () => void }) {
@@ -53,7 +46,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
       toast.success(t('loaner.toast.extendSuccess'))
       onClose()
     } catch (error) {
-      const overlap = readConflict(error)
+      const overlap = readOverlapConflict(error)
       if (overlap) setConflict(overlap)
       else toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
     }

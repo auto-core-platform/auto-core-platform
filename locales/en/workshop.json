@@ -1568,6 +1568,19 @@
     "noOpenOrders": "No open workshop orders for this customer.",
     "plannedFrom": "Planned from",
     "plannedTo": "Planned to",
+    "edit": "Edit",
+    "editBookingTitle": "Edit booking",
+    "note": {
+      "label": "Note",
+      "field": "Note (optional)",
+      "placeholder": "e.g. child seat requested",
+      "more": "more",
+      "less": "less"
+    },
+    "bookingForm": {
+      "invalidRange": "End must be after start",
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
+    },
     "createBooking": "Create booking",
     "handOverTitle": "Log handover",
     "returnTitle": "Log return",
@@ -1584,6 +1597,7 @@
       "saveFailed": "Save failed",
       "selectVehicleFirst": "Please select a loaner vehicle first",
       "customerRequired": "Customer is required",
+      "bookingUpdated": "Booking updated",
       "bookingCreated": "Booking created",
       "bookingFailed": "Booking failed",
       "handOverSuccess": "Handover logged",
@@ -2354,6 +2368,7 @@
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
+    "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan"
   },
   "orderParties": {

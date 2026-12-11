@@ -13,14 +13,14 @@ import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/a
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerBookingFormDialog'
+import { LoanerBookingNote } from './LoanerBookingNote'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
-import { toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
   useCancelLoanerBooking,
-  useCreateLoanerBooking,
   useHandOverLoanerBooking,
   useLoanerBookings,
   useLoanerFleet,
@@ -31,9 +31,6 @@ import {
   type LoanerBooking,
   type LoanerVehicle,
 } from '@/api/loaner-vehicles'
-import { useWorkshopOrders } from '@/api/workshop'
-import type { Customer } from '@/api/types'
-import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -48,15 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
@@ -101,19 +90,10 @@ export default function LoanerVehiclesPage() {
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null)
   const [addVehicleOpen, setAddVehicleOpen] = useState(false)
-  const [bookingDialogOpen, setBookingDialogOpen] = useState(false)
+  const [bookingTarget, setBookingTarget] = useState<LoanerBookingFormTarget | null>(null)
   const [handOverBooking, setHandOverBooking] = useState<LoanerBooking | null>(null)
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
   const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
-
-  const [bookingCustomer, setBookingCustomer] = useState<Customer | null>(null)
-  const [bookingWorkshopOrderId, setBookingWorkshopOrderId] = useState('')
-  const [bookingPlannedFrom, setBookingPlannedFrom] = useState(() => toLocalDateTimeInput())
-  const [bookingPlannedTo, setBookingPlannedTo] = useState(() => {
-    const end = new Date()
-    end.setDate(end.getDate() + 1)
-    return toLocalDateTimeInput(end.toISOString())
-  })
 
   const [handOverOdometer, setHandOverOdometer] = useState('')
   const [handOverFuel, setHandOverFuel] = useState('')
@@ -122,23 +102,9 @@ export default function LoanerVehiclesPage() {
   const [handOverErrors, setHandOverErrors] = useState<LoanerProtocolErrors>({})
 
 
-  const createBooking = useCreateLoanerBooking()
   const cancelBooking = useCancelLoanerBooking()
   const noShowBooking = useNoShowLoanerBooking()
   const handOver = useHandOverLoanerBooking()
-
-  const { data: workshopOrdersData, isLoading: workshopOrdersLoading } =
-    useWorkshopOrders(
-      bookingCustomer
-        ? {
-            page: 1,
-            pageSize: 50,
-            filters: [{ field: 'customer_id', value: bookingCustomer.id }],
-          }
-        : undefined,
-    )
-
-  const customerWorkshopOrders = workshopOrdersData?.data ?? []
 
   useEffect(() => {
     const vehicleFromQuery = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
@@ -242,32 +208,6 @@ export default function LoanerVehiclesPage() {
     },
   ]
 
-  async function handleCreateBooking() {
-    if (!selectedVehicleId) {
-      toast.error(t('loaner.toast.selectVehicleFirst'))
-      return
-    }
-    if (!bookingCustomer?.id) {
-      toast.error(t('loaner.toast.customerRequired'))
-      return
-    }
-    try {
-      await createBooking.mutateAsync({
-        loanerVehicleId: selectedVehicleId,
-        customerId: bookingCustomer.id,
-        workshopOrderId: bookingWorkshopOrderId || undefined,
-        plannedFrom: new Date(bookingPlannedFrom).toISOString(),
-        plannedTo: new Date(bookingPlannedTo).toISOString(),
-      })
-      toast.success(t('loaner.toast.bookingCreated'))
-      setBookingDialogOpen(false)
-      setBookingCustomer(null)
-      setBookingWorkshopOrderId('')
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.bookingFailed')))
-    }
-  }
-
   function validateHandOverInputs() {
     const errors = validateLoanerProtocol({
       odometer: handOverOdometer,
@@ -312,9 +252,7 @@ export default function LoanerVehiclesPage() {
 
   function bookFromAvailability(vehicleId: string, range: { from: string; to: string }) {
     setSelectedVehicleId(vehicleId)
-    setBookingPlannedFrom(range.from)
-    setBookingPlannedTo(range.to)
-    setBookingDialogOpen(true)
+    setBookingTarget({ kind: 'create', vehicleId, range })
   }
 
   const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
@@ -331,7 +269,8 @@ export default function LoanerVehiclesPage() {
     updateVehicle: fleetManagement.updateVehicle,
     openVehicleDialog: fleetManagement.openVehicleDialog,
     openAddVehicle: () => setAddVehicleOpen(true),
-    openBooking: () => setBookingDialogOpen(true),
+    openBooking: () => setBookingTarget({ kind: 'create', vehicleId: selectedVehicleId }),
+    openEdit: (booking) => setBookingTarget({ kind: 'edit', booking }),
     openHandOver: openHandOverDialog,
     openReturn: openReturnDialog,
     openExtend: setExtendBooking,
@@ -427,6 +366,7 @@ export default function LoanerVehiclesPage() {
                             </Link>
                           </p>
                         ) : null}
+                        <LoanerBookingNote booking={booking} />
                       </div>
                       <LoanerBookingActionButtons booking={booking} buttonProps={bookingButtonProps(booking)} />
                     </div>
@@ -451,12 +391,15 @@ export default function LoanerVehiclesPage() {
                 key={booking.id}
                 className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-card px-3 py-2 text-base md:text-sm'
               >
-                <span>
-                  {t('loaner.overdueUntil', {
-                    customer: getLoanerBookingCustomerLabel(booking),
-                    date: formatDateTime(booking.plannedTo),
-                  })}
-                </span>
+                <div className='min-w-0 space-y-1'>
+                  <span>
+                    {t('loaner.overdueUntil', {
+                      customer: getLoanerBookingCustomerLabel(booking),
+                      date: formatDateTime(booking.plannedTo),
+                    })}
+                  </span>
+                  <LoanerBookingNote booking={booking} />
+                </div>
                 <div className='flex flex-wrap gap-2'>
                   <RegistryActionByIdButton
                     {...bookingButtonProps(booking)}
@@ -479,74 +422,7 @@ export default function LoanerVehiclesPage() {
 
       <LoanerAddVehicleDialog open={addVehicleOpen} onOpenChange={setAddVehicleOpen} />
 
-      <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('loaner.newBookingTitle')}</DialogTitle>
-          </DialogHeader>
-          <div className='space-y-4'>
-            <div className='space-y-2'>
-              <Label>{t('loaner.customer')}</Label>
-              <CustomerSearch value={bookingCustomer} onChange={setBookingCustomer} />
-            </div>
-            <div className='space-y-2'>
-              <Label htmlFor='booking-order-id'>{t('loaner.workshopOrderOptional')}</Label>
-              <Select
-                value={bookingWorkshopOrderId || 'none'}
-                onValueChange={(value) =>
-                  setBookingWorkshopOrderId(value === 'none' ? '' : value)
-                }
-                disabled={!bookingCustomer}
-              >
-                <SelectTrigger id='booking-order-id'>
-                  <SelectValue placeholder={t('loaner.selectOrder')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='none'>{t('loaner.noOrder')}</SelectItem>
-                  {customerWorkshopOrders.map((order) => (
-                    <SelectItem key={order.id} value={order.id}>
-                      {order.order_number ?? order.id}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {bookingCustomer && !workshopOrdersLoading && customerWorkshopOrders.length === 0 ? (
-                <p className='text-xs text-muted-foreground'>
-                  {t('loaner.noOpenOrders')}
-                </p>
-              ) : null}
-            </div>
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <div className='space-y-2'>
-                <Label htmlFor='booking-from'>{t('loaner.plannedFrom')}</Label>
-                <Input
-                  id='booking-from'
-                  type='datetime-local'
-                  value={bookingPlannedFrom}
-                  onChange={(event) => setBookingPlannedFrom(event.target.value)}
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='booking-to'>{t('loaner.plannedTo')}</Label>
-                <Input
-                  id='booking-to'
-                  type='datetime-local'
-                  value={bookingPlannedTo}
-                  onChange={(event) => setBookingPlannedTo(event.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant='outline' onClick={() => setBookingDialogOpen(false)}>
-              {t('actions.cancel')}
-            </Button>
-            <Button onClick={handleCreateBooking} disabled={createBooking.isPending}>
-              {t('loaner.createBooking')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LoanerBookingFormDialog target={bookingTarget} onClose={() => setBookingTarget(null)} />
 
       <Dialog open={Boolean(handOverBooking)} onOpenChange={(open) => !open && setHandOverBooking(null)}>
         <DialogContent className='max-w-lg'>

@@ -1568,6 +1568,19 @@
     "noOpenOrders": "Keine offenen Werkstattaufträge für diesen Kunden.",
     "plannedFrom": "Geplant von",
     "plannedTo": "Geplant bis",
+    "edit": "Bearbeiten",
+    "editBookingTitle": "Buchung bearbeiten",
+    "note": {
+      "label": "Notiz",
+      "field": "Notiz (optional)",
+      "placeholder": "z. B. Kindersitz gewünscht",
+      "more": "mehr",
+      "less": "weniger"
+    },
+    "bookingForm": {
+      "invalidRange": "Ende muss nach dem Start liegen",
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
+    },
     "createBooking": "Buchung anlegen",
     "handOverTitle": "Übergabe protokollieren",
     "returnTitle": "Rückgabe protokollieren",
@@ -1584,6 +1597,7 @@
       "saveFailed": "Speichern fehlgeschlagen",
       "selectVehicleFirst": "Bitte zuerst ein Ersatzfahrzeug auswählen",
       "customerRequired": "Kunde ist erforderlich",
+      "bookingUpdated": "Buchung geändert",
       "bookingCreated": "Buchung angelegt",
       "bookingFailed": "Buchung fehlgeschlagen",
       "handOverSuccess": "Übergabe protokolliert",
@@ -2354,6 +2368,7 @@
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
+    "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
   },
   "orderParties": {
