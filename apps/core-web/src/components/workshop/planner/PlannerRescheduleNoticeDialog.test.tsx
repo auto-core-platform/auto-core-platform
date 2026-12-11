@@ -2,10 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
-import * as noticeApi from '@/api/workshop-reschedule-notice'
 import { PlannerRescheduleNoticeDialog } from './PlannerRescheduleNoticeDialog'
 
-vi.mock('@/api/workshop-reschedule-notice')
+const mutateAsync = vi.fn()
+vi.mock('@/api/workshop-reschedule-notice', () => ({
+  useRecordRescheduleNotice: () => ({ mutateAsync, isPending: false }),
+}))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const target = { orderId: 'order-1', orderNumber: 'WO-2026-0010', customerName: 'Susi Sorglos' }
@@ -22,7 +24,7 @@ function renderDialog(onClose = vi.fn()) {
 describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(noticeApi.recordWorkshopRescheduleNotice).mockResolvedValue()
+    mutateAsync.mockResolvedValue(undefined)
   })
   afterEach(cleanup)
 
@@ -42,12 +44,12 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
     fireEvent.click(screen.getByTestId(`planner-reschedule-notice-${decision}`))
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
-    expect(noticeApi.recordWorkshopRescheduleNotice).toHaveBeenCalledWith('order-1', decision)
+    expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'order-1', decision })
     expect(toast.success).toHaveBeenCalled()
   })
 
   it('stays open and shows the error when the notice is refused', async () => {
-    vi.mocked(noticeApi.recordWorkshopRescheduleNotice).mockRejectedValue(
+    mutateAsync.mockRejectedValue(
       Object.assign(new Error('refused'), { data: { code: 'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED' } }),
     )
     const onClose = renderDialog()
@@ -59,7 +61,7 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
   })
 
   it('closes quietly when the customer was already informed elsewhere', async () => {
-    vi.mocked(noticeApi.recordWorkshopRescheduleNotice).mockRejectedValue(
+    mutateAsync.mockRejectedValue(
       Object.assign(new Error('not pending'), { data: { code: 'RESCHEDULE_NOTICE_NOT_PENDING' } }),
     )
     const onClose = renderDialog()
@@ -76,6 +78,6 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Später|Later/ }))
 
     expect(onClose).toHaveBeenCalled()
-    expect(noticeApi.recordWorkshopRescheduleNotice).not.toHaveBeenCalled()
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 })

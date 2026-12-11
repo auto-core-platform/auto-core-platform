@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import { throwApiResponseError } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
 import type { components } from '@/api/generated/openapi'
@@ -15,4 +16,15 @@ export async function recordWorkshopRescheduleNotice(
     body: JSON.stringify({ decision }),
   })
   if (!response.ok) await throwApiResponseError(response, 'Recording the customer notice failed')
+}
+
+export const workshopRescheduleNoticeKey = ['workshop', 'order', 'reschedule-notice'] as const
+
+/** Records the advisor's choice; the planner and the order history refetch afterwards. */
+export function useRecordRescheduleNotice() {
+  return useMutation({
+    mutationKey: workshopRescheduleNoticeKey,
+    mutationFn: ({ orderId, decision }: { orderId: string; decision: RescheduleNoticeDecision }) =>
+      recordWorkshopRescheduleNotice(orderId, decision),
+  })
 }

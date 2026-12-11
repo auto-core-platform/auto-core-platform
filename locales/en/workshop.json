@@ -701,8 +701,8 @@
     },
     "rescheduleNotice": {
       "title": "Inform customer",
-      "description": "The appointment of {{orderNumber}} was moved.",
-      "descriptionNamed": "The appointment of {{orderNumber}} ({{customer}}) was moved.",
+      "target": "{{orderNumber}}: appointment moved",
+      "targetNamed": "{{orderNumber}} ({{customer}}): appointment moved",
       "email": "Send email",
       "phone": "I'll call",
       "notNeeded": "Not needed",

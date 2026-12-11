@@ -701,8 +701,8 @@
     },
     "rescheduleNotice": {
       "title": "Kunde informieren",
-      "description": "Der Termin von {{orderNumber}} wurde verschoben.",
-      "descriptionNamed": "Der Termin von {{orderNumber}} ({{customer}}) wurde verschoben.",
+      "target": "{{orderNumber}}: Termin verschoben",
+      "targetNamed": "{{orderNumber}} ({{customer}}): Termin verschoben",
       "email": "E-Mail senden",
       "phone": "Ich rufe an",
       "notNeeded": "Nicht nötig",

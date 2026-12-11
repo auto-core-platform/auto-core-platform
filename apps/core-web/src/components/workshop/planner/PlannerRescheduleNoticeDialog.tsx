@@ -1,17 +1,16 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Mail, Phone, BellOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
-import { recordWorkshopRescheduleNotice, type RescheduleNoticeDecision } from '@/api/workshop-reschedule-notice'
+import { useRecordRescheduleNotice, type RescheduleNoticeDecision } from '@/api/workshop-reschedule-notice'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -38,12 +37,7 @@ export function PlannerRescheduleNoticeDialog({
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
-  const record = useMutation({
-    mutationFn: (decision: RescheduleNoticeDecision) => {
-      if (!target) throw new Error('No order selected')
-      return recordWorkshopRescheduleNotice(target.orderId, decision)
-    },
-  })
+  const record = useRecordRescheduleNotice()
 
   const refresh = (orderId: string) =>
     Promise.all([
@@ -55,7 +49,7 @@ export function PlannerRescheduleNoticeDialog({
     if (!target) return
     setError(null)
     try {
-      await record.mutateAsync(decision)
+      await record.mutateAsync({ orderId: target.orderId, decision })
       toast.success(t(`planner.rescheduleNotice.saved.${decision}`))
       await refresh(target.orderId)
       onClose()
@@ -79,17 +73,17 @@ export function PlannerRescheduleNoticeDialog({
         }
       }}
     >
-      <DialogContent data-testid="planner-reschedule-notice-dialog">
+      <DialogContent aria-describedby={undefined} data-testid="planner-reschedule-notice-dialog">
         <DialogHeader>
           <DialogTitle>{t('planner.rescheduleNotice.title')}</DialogTitle>
-          <DialogDescription>
+          <p className="text-sm font-medium" data-testid="planner-reschedule-notice-target">
             {target?.customerName
-              ? t('planner.rescheduleNotice.descriptionNamed', {
+              ? t('planner.rescheduleNotice.targetNamed', {
                   orderNumber: target.orderNumber,
                   customer: target.customerName,
                 })
-              : t('planner.rescheduleNotice.description', { orderNumber: target?.orderNumber ?? '' })}
-          </DialogDescription>
+              : t('planner.rescheduleNotice.target', { orderNumber: target?.orderNumber ?? '' })}
+          </p>
         </DialogHeader>
         {error ? (
           <Alert variant="destructive" data-testid="planner-reschedule-notice-error">
