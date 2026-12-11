@@ -703,10 +703,58 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(await scroller.evaluate((el) => el.scrollWidth)).toBe(widthBefore)
     await testInfo.attach('aut-2064-drag-target-time-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.mouse.up()
+    // The last slot of the day ends after closing: AUT-2063 asks before saving.
+    await page.getByTestId('planner-outside-hours-dialog').getByRole('button', { name: 'Trotzdem planen' }).click()
 
     expect((await patch).postDataJSON()).toMatchObject({ bayId: secondBay.id, scheduledStartAt: targetStart })
     expect(errors).toEqual([])
   })
+
+  for (const confirm of [false, true]) {
+    test(`AUT-2063: WHEN a 4 h booking is dropped so it ends after closing THEN a question appears before saving and ${confirm ? 'confirming sends the PATCH' : 'cancelling sends no PATCH'}`, async ({ page }, testInfo) => {
+      await page.clock.setFixedTime(new Date('2026-08-10T09:00:00.000Z'))
+      await page.setViewportSize({ width: 1280, height: 812 })
+      const orderPath = '/api/workshop/orders/0063'
+      const consoleErrors = collectBrowserErrors(page)
+      const patches: Array<Record<string, string>> = []
+      await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+        if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
+        await route.fulfill({ json: { id: '0063', status: 'SCHEDULED' } })
+      })
+      await openLayout(page, 'day', [layoutBooking('0063', monday, '05:30', '09:30')])
+      const card = page.getByTestId('planner-booking-0063')
+      const target = page.getByTestId(`planner-slot-${secondBay.id}__${monday}T14:30:00.000Z`)
+      const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+      await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 25 })
+      await page.mouse.up()
+
+      const dialog = page.getByTestId('planner-outside-hours-dialog')
+      await expect(dialog).toContainText('16:30–20:30')
+      await expect(dialog).toContainText('07:30–17:00')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach('aut-2063-outside-hours-question-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+      if (confirm) {
+        await dialog.getByRole('button', { name: 'Trotzdem planen' }).click()
+        await expect.poll(() => patches.length).toBe(1)
+        expect(patches[0]).toMatchObject({
+          bayId: secondBay.id,
+          scheduledStartAt: `${monday}T14:30:00.000Z`,
+          scheduledEndAt: `${monday}T18:30:00.000Z`,
+        })
+      } else {
+        await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+        await expect(dialog).toHaveCount(0)
+        expect(patches).toHaveLength(0)
+        await expect(card).toHaveCount(1)
+        await testInfo.attach('aut-2063-outside-hours-cancelled-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+      }
+      expect(consoleErrors).toEqual([])
+    })
+  }
 
   test('Creates booking from empty day slot', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)

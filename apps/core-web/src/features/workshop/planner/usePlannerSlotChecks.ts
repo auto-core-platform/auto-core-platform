@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { components } from '@/api/generated/openapi'
 import type { PlannerBooking } from '@/api/workshop'
-import { getEffectiveHours, isOutsideEffectiveHours } from '@/features/workshop/planner/planner-hours'
+import { outsideOpeningHours } from '@/features/workshop/planner/planner-hours'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { findOverlappingBooking } from '@/features/workshop/planner/usePlannerScheduledOrder'
 
@@ -37,7 +37,6 @@ export function usePlannerSlotChecks({
   ignoreOrderId,
 }: SlotCheckInput) {
   const startDate = startAt ? formatLocalDate(new Date(startAt), timezone) : null
-  const effectiveHours = startDate ? getEffectiveHours(startDate, openings, holidays) : null
 
   const selectedMechanicAway = useMemo(() => {
     if (!mechanicId || !startDate) return null
@@ -64,13 +63,9 @@ export function usePlannerSlotChecks({
     [mechanicId, startAt, endAt, bookings, ignoreOrderId],
   )
 
-  const outsideHours = Boolean(
-    startAt &&
-      endAt &&
-      startDate &&
-      effectiveHours &&
-      isOutsideEffectiveHours(new Date(startAt), new Date(endAt), effectiveHours, timezone, startDate),
-  )
+  const outsideHours =
+    Boolean(startAt && endAt) &&
+    outsideOpeningHours(new Date(startAt), new Date(endAt), openings, holidays, timezone) !== null
 
   return { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours }
 }
