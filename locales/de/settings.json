@@ -330,7 +330,8 @@
     "activeRules": {
       "title": "Aktive Regeln",
       "description": "Regeln werden von oben nach unten (niedrigste Priorität zuerst) ausgewertet. Die erste passende Regel greift.",
-      "infoAria": "Auswertungsregel anzeigen"
+      "infoAria": "Auswertungsregel anzeigen",
+      "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Wareneingang."
     },
     "columns": {
       "sortPriorityAria": "Priorität sortieren",

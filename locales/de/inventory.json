@@ -1043,5 +1043,13 @@
       "kg": "Kilogramm (kg)",
       "set": "Satz"
     }
+  },
+  "retailSuggestion": {
+    "text": "VK laut Regel „{{rule}}“: {{price}}",
+    "apply": "Übernehmen",
+    "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}})",
+    "receiveApply": "VK anpassen",
+    "receiveApplied": "Verkaufspreis angepasst",
+    "receiveFailed": "Verkaufspreis konnte nicht angepasst werden"
   }
 }

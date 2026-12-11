@@ -339,6 +339,9 @@ export function MarginRulesTab() {
             <CardTitle className="text-base font-medium">{t('marginRules.activeRules.title')}</CardTitle>
             <EvaluationRuleInfo />
           </div>
+          <p className="text-sm text-muted-foreground" data-testid="margin-rules-applies-to">
+            {t('marginRules.activeRules.appliesTo')}
+          </p>
         </CardHeader>
         <CardContent className="p-0">
           {isLoadingRules || sortedRules.length === 0 ? (

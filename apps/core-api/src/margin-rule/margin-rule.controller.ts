@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -23,6 +24,11 @@ import {
   UpdatePriceJumpThresholdDto,
 } from './dto/margin-rule-response.dto.js';
 
+import {
+  RetailSuggestionQueryDto,
+  RetailSuggestionResponseDto,
+} from './dto/retail-suggestion.dto.js';
+
 @ApiTags('margin-rules')
 @Controller('margin-rules')
 export class MarginRuleController {
@@ -35,6 +41,17 @@ export class MarginRuleController {
   @ApiOkResponse({ type: [MarginRuleResponseDto] })
   findAll(): Promise<MarginRuleResponseDto[]> {
     return this.marginRuleService.findAll();
+  }
+
+  @Get('retail-suggestion')
+  @ApiOperation({
+    summary: 'Suggest a retail price for a cost price from the matching rule',
+  })
+  @ApiOkResponse({ type: RetailSuggestionResponseDto })
+  suggestRetail(
+    @Query() query: RetailSuggestionQueryDto,
+  ): Promise<RetailSuggestionResponseDto> {
+    return this.marginRuleService.suggestRetail(query);
   }
 
   @Get('threshold')

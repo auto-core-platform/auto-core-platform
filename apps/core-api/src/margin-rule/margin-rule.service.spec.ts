@@ -57,6 +57,45 @@ describe('MarginRuleService', () => {
     });
   });
 
+  describe('suggestRetail', () => {
+    const rule = {
+      id: 'rule-1',
+      name: 'Kleinteile',
+      priority: 0,
+      brand_id: null,
+      revenue_group_id: null,
+      cost_min: null,
+      cost_max: new Prisma.Decimal('20.00'),
+      markup_percent: new Prisma.Decimal('50.00'),
+      use_supplier_rrp: false,
+      rounding: MarginRoundingStrategy.ROUND_90,
+      is_active: true,
+    };
+
+    it('suggests the retail price of the matching rule within the tenant', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([rule]);
+      const result = await service.suggestRetail({ cost_price: 8.4 });
+      expect(result).toEqual({ retail_price: 12.9, rule_name: 'Kleinteile' });
+      expect(mockPrisma.marginRule.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', is_active: true },
+        }),
+      );
+    });
+
+    it('returns no suggestion when no rule matches the cost', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([rule]);
+      const result = await service.suggestRetail({ cost_price: 99 });
+      expect(result).toEqual({ retail_price: null, rule_name: null });
+    });
+
+    it('returns no suggestion without rules', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([]);
+      const result = await service.suggestRetail({ cost_price: 5 });
+      expect(result).toEqual({ retail_price: null, rule_name: null });
+    });
+  });
+
   describe('findAll', () => {
     it('returns tenant-scoped margin rules ordered by priority asc', async () => {
       const mockRules = [

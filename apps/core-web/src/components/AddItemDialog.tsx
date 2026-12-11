@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID } from "@/components/global-search/global-search-quick-actions-data"
 import { useActionParamOpen } from "@/features/actions/use-action-dialog-param"
+import { RetailSuggestion } from "@/components/inventory/RetailSuggestion"
+import { parseDecimalInput } from "@/lib/decimal-input"
 import { BrandCombobox } from "@/components/BrandCombobox"
 import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
@@ -203,15 +205,21 @@ export function AddItemDialog({
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>
-                                <Input id="cost_price" name="cost_price" type="number" step="0.01" min="0" required {...fieldProps('cost_price')} />
+                                <Input id="cost_price" name="cost_price" type="number" step="0.01" min="0" required {...fieldProps('cost_price')} defaultValue={undefined} value={values.cost_price} onChange={(e) => setValues((prev) => ({ ...prev, cost_price: e.target.value }))} />
                                 {renderError("cost_price")}
                             </div>
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="retail_price">{t('inventory:addItemDialog.retailPrice')}</Label>
-                                <Input id="retail_price" name="retail_price" type="number" step="0.01" min="0" required {...fieldProps('retail_price')} />
+                                <Input id="retail_price" name="retail_price" type="number" step="0.01" min="0" required {...fieldProps('retail_price')} defaultValue={undefined} value={values.retail_price} onChange={(e) => setValues((prev) => ({ ...prev, retail_price: e.target.value }))} />
                                 {renderError("retail_price")}
                             </div>
                         </div>
+                        <RetailSuggestion
+                            costText={values.cost_price}
+                            brandId={selectedBrandId}
+                            currentRetail={parseDecimalInput(values.retail_price)}
+                            onApply={(price) => setValues((prev) => ({ ...prev, retail_price: String(price) }))}
+                        />
                         {canReceive ? (
                             <div className="grid min-w-0 gap-2">
                                 <p className="text-sm font-medium">{t('inventory:addItemDialog.initialStock.heading')}</p>

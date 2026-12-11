@@ -1043,5 +1043,13 @@
       "kg": "Kilograms (kg)",
       "set": "Set"
     }
+  },
+  "retailSuggestion": {
+    "text": "Retail per rule “{{rule}}”: {{price}}",
+    "apply": "Apply",
+    "receiveText": "New retail per rule: {{price}} (now {{current}})",
+    "receiveApply": "Update retail",
+    "receiveApplied": "Retail price updated",
+    "receiveFailed": "Retail price could not be updated"
   }
 }

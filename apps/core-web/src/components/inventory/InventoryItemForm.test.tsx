@@ -5,6 +5,9 @@ import * as inventoryApi from '@/api/inventory'
 import { deInventory } from '@/test/de-inventory'
 
 vi.mock('@/api/inventory')
+vi.mock('@/api/margin-rules', () => ({
+  useRetailSuggestion: () => ({ data: { retail_price: 13.9, rule_name: 'Kleinteile' } }),
+}))
 vi.mock('@/components/BrandCombobox', () => ({
   BrandCombobox: () => null,
 }))
@@ -120,5 +123,31 @@ describe('InventoryItemForm', () => {
     expect(await screen.findAllByText(deInventory.addItemDialog.errors.required)).toHaveLength(2)
     expect(screen.getByLabelText(deInventory.dialogs.editItem.name).getAttribute('aria-invalid')).toBe('true')
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('suggests the rule retail price after the cost changed and applies it (AUT-2179)', async () => {
+    render(
+      <EditInventoryItemDialog
+        open
+        onOpenChange={vi.fn()}
+        item={{
+          id: 'item-1',
+          sku: 'SKU-1',
+          name: 'Filter',
+          brand: 'OEM',
+          price: 12.5,
+          cost_price: 6,
+          status: 'IN_STOCK',
+          quantity_available: 3,
+          unit: 'pcs',
+          warehouse_location: 'Bin A',
+          revision: 42,
+        }}
+      />,
+    )
+    expect(screen.queryByTestId('retail-suggestion')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.costPrice), { target: { value: '8.4' } })
+    fireEvent.click(await screen.findByRole('button', { name: deInventory.retailSuggestion.apply }))
+    expect(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice)).toHaveValue(13.9)
   })
 })

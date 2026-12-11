@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ReceiveRetailHint } from './ReceiveRetailHint'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
@@ -311,6 +312,7 @@ export function ReceiveInventoryStockDialog({
               onUnitCostChange={form.setUnitCostText}
               averageCost={averageCost}
             />
+            <ReceiveRetailHint itemId={itemId} open={open} enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : null} />
             {locationId ? (
               <ReceiveValueSummary
                 averageCost={averageCost}

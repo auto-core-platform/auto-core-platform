@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { InventoryItemDetail } from '@/api/inventory'
 import { useUpdateInventoryItem } from '@/api/inventory'
+import { RetailSuggestion } from '@/components/inventory/RetailSuggestion'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
@@ -37,14 +39,18 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
   const [unit, setUnit] = React.useState<string>(item.unit)
+  const [costText, setCostText] = React.useState(String(item.cost_price))
+  const [retailText, setRetailText] = React.useState(String(item.price))
 
   React.useEffect(() => {
     if (open) {
       setBrandId(item.brand_id ?? undefined)
       setUnit(item.unit)
+      setCostText(String(item.cost_price))
+      setRetailText(String(item.price))
       setErrors({})
     }
-  }, [item.brand_id, item.unit, open])
+  }, [item.brand_id, item.unit, item.cost_price, item.price, open])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -129,7 +135,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                   type="number"
                   step="0.01"
                   min="0"
-                  defaultValue={item.cost_price}
+                  value={costText}
+                  onChange={(event) => setCostText(event.target.value)}
                   required
                 />
               </div>
@@ -141,11 +148,18 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                   type="number"
                   step="0.01"
                   min="0"
-                  defaultValue={item.price}
+                  value={retailText}
+                  onChange={(event) => setRetailText(event.target.value)}
                   required
                 />
               </div>
             </div>
+            <RetailSuggestion
+              costText={costText === String(item.cost_price) ? '' : costText}
+              brandId={brandId}
+              currentRetail={parseDecimalInput(retailText)}
+              onApply={(price) => setRetailText(String(price))}
+            />
           </div>
           <DialogFooter>
             <SubmitButtonPending

@@ -330,7 +330,8 @@
     "activeRules": {
       "title": "Active rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
-      "infoAria": "Show evaluation rule"
+      "infoAria": "Show evaluation rule",
+      "appliesTo": "Applies to: price list import, creating/editing items, goods receipt."
     },
     "columns": {
       "sortPriorityAria": "Sort by priority",

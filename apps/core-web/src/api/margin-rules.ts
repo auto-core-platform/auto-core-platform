@@ -31,6 +31,29 @@ export function useMarginRules() {
   })
 }
 
+export type RetailSuggestion = { retail_price: number | null; rule_name: string | null }
+
+export function useRetailSuggestion(
+  params: { cost: number | null; brandId?: number | null; revenueGroupId?: number | null },
+  enabled = true,
+) {
+  const { cost, brandId, revenueGroupId } = params
+  return useQuery({
+    queryKey: [...marginRuleKeys.all, 'retail-suggestion', cost, brandId ?? null, revenueGroupId ?? null] as const,
+    enabled: enabled && cost !== null && cost > 0,
+    queryFn: async () => {
+      const query = new URLSearchParams({ cost_price: String(cost) })
+      if (brandId != null) query.set('brand_id', String(brandId))
+      if (revenueGroupId != null) query.set('revenue_group_id', String(revenueGroupId))
+      const response = await fetchWithAuth(`/api/margin-rules/retail-suggestion?${query.toString()}`)
+      if (!response.ok) {
+        await throwHttpError(response)
+      }
+      return response.json() as Promise<RetailSuggestion>
+    },
+  })
+}
+
 export function usePriceJumpThreshold() {
   return useQuery({
     queryKey: marginRuleKeys.threshold(),

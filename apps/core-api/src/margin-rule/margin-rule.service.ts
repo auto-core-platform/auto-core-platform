@@ -5,6 +5,15 @@ import {
 } from '@nestjs/common';
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  findMatchingMarginRule,
+  retailFromCost,
+  type MarginRuleItem,
+} from './retail-from-cost.util.js';
+import {
+  RetailSuggestionQueryDto,
+  RetailSuggestionResponseDto,
+} from './dto/retail-suggestion.dto.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import type { CreateMarginRuleDto } from './dto/create-margin-rule.dto.js';
@@ -57,6 +66,42 @@ export class MarginRuleService {
     });
 
     return rules.map((rule) => this.toResponseDto(rule));
+  }
+
+  /** Retail price suggested by the first matching active rule; same engine as the supplier import. */
+  async suggestRetail(
+    query: RetailSuggestionQueryDto,
+  ): Promise<RetailSuggestionResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const rules = await this.prisma.marginRule.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: { priority: 'asc' },
+    });
+    const items: MarginRuleItem[] = rules.map((rule) => ({
+      id: rule.id,
+      priority: rule.priority,
+      brand_id: rule.brand_id,
+      revenue_group_id: rule.revenue_group_id,
+      cost_min: rule.cost_min != null ? Number(rule.cost_min) : null,
+      cost_max: rule.cost_max != null ? Number(rule.cost_max) : null,
+      markup_percent:
+        rule.markup_percent != null ? Number(rule.markup_percent) : null,
+      use_supplier_rrp: rule.use_supplier_rrp,
+      rounding: rule.rounding,
+      is_active: rule.is_active,
+    }));
+    const context = {
+      brandId: query.brand_id ?? null,
+      revenueGroupId: query.revenue_group_id ?? null,
+    };
+    const matched = findMatchingMarginRule(query.cost_price, items, context);
+    const retail = retailFromCost(query.cost_price, null, items, context);
+    const ruleName =
+      rules.find((rule) => rule.id === matched?.id)?.name ?? null;
+    return {
+      retail_price: retail,
+      rule_name: retail === null ? null : ruleName,
+    };
   }
 
   async create(dto: CreateMarginRuleDto): Promise<MarginRuleResponseDto> {
