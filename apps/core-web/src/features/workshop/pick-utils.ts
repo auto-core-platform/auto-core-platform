@@ -27,6 +27,8 @@ export interface WorkshopRequiredPartLine {
   ean?: string | null
   description: string
   requiredQuantity: number
+  /** Catalog unit ('pcs', 'l', 'm'); null when the order payload carries none. */
+  unit?: string | null
 }
 
 export function getRequiredPartLines(order: WorkshopOrder | null | undefined): WorkshopRequiredPartLine[] {
@@ -49,6 +51,7 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         ean: lineItem.ean ?? null,
         description: lineItem.description,
         requiredQuantity,
+        unit: lineItem.unit ?? null,
       })
     }
   }

@@ -127,7 +127,12 @@ async function mockMixedQueue(page: Page) {
   ]);
 }
 
-async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty?: number) {
+async function mockPickQueueBaseRoutes(
+  page: Page,
+  orderId = 'ws-123',
+  pickedQty?: number,
+  lineOverrides: Record<string, unknown> = {},
+) {
   const mockedOrder = createMockWorkshopOrder({
     id: orderId,
     order_number: 'WO-2026-0099',
@@ -149,6 +154,7 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty
             qty: 2,
             unitPrice: 19.9,
             ...(pickedQty === undefined ? {} : { pickedQty }),
+            ...lineOverrides,
           },
         ],
       },
@@ -885,6 +891,102 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(flowErrors.failedResponses).toEqual([]);
     await testInfo.attach('pick-drawer-created-tote-selected-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-2057: litre/metre articles take decimal quantities with a comma; piece articles stay whole.
+  test('picks 4,5 l of a litre article and shows the unit at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        problems.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.url().includes('/api/workshop/') && response.status() >= 400) {
+        problems.push(`http ${response.status()}: ${response.url()}`);
+      }
+    });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { qty: 4.5, unit: 'l' });
+    const requestBodies: Array<Record<string, unknown>> = [];
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        requestBodies.push(JSON.parse(route.request().postData() ?? '{}'));
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'T-1', movedLines: [] }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    const quantityInput = dialog.getByLabel(
+      PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+    );
+    await expect(quantityInput).toHaveValue('4,5');
+    await expect(dialog.getByText(/Benötigt: 4,5 l/)).toBeVisible();
+    await quantityInput.fill('4,5');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await testInfo.attach('pick-drawer-litre-decimal-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await dialog
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+    await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+    expect(requestBodies[0]).toEqual({
+      destinationLocationId: 'loc-tote-001',
+      items: [{ workshopTaskLineItemId: 'line-1', quantity: 4.5 }],
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('rejects 0,5 for a piece article without calling the API at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { unit: 'pcs' });
+    let pickCalls = 0;
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        pickCalls += 1;
+        await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await expect(dialog.getByText(/Benötigt: 2 Stk\./)).toBeVisible();
+    await dialog
+      .getByLabel(PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'))
+      .fill('0.5');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await dialog
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    const message = PICK.drawer.qtyInvalid.replace('{{itemNo}}', '06J-115-403-Q');
+    await expect(dialog.getByText(message)).toBeVisible();
+    expect(pickCalls).toBe(0);
+    await testInfo.attach('pick-drawer-piece-fraction-rejected-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

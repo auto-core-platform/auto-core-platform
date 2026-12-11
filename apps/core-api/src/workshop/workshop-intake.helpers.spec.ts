@@ -1657,7 +1657,7 @@ describe('workshop-intake.helpers', () => {
       expect(lines[1]).not.toHaveProperty('ean');
       expect(
         findFirst.mock.calls[0][0].include.tasks.include.line_items.include.catalog_item,
-      ).toEqual({ select: { ean: true } });
+      ).toEqual({ select: { ean: true, unit: true } });
     });
 
     it('throws NotFoundException when order not found in findOne', async () => {

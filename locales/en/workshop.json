@@ -774,6 +774,7 @@
       "noParts": "No pickable parts were found for this workshop order.",
       "notEligible": "This workshop order is not in a pick-eligible state.",
       "qtyInvalid": "Quantity for {{itemNo}} must be a whole number greater than or equal to zero.",
+      "qtyInvalidDecimal": "Quantity for {{itemNo}}: number ≥ 0, up to 3 decimals.",
       "notEligibleAnymore": "This workshop order is no longer eligible for picking.",
       "selectToteFirst": "Select a staging tote before confirming the pick.",
       "useAvailable": "Set to {{available}}",
