@@ -51,7 +51,7 @@ function TyreOutboundAssignmentForOrder({ orderId, sets }: Props) {
     <section className="space-y-2" data-testid="tyre-outbound">
       <div className="flex items-center gap-1">
         <h3 className="text-sm font-medium text-foreground">{t('tyreStorage.outbound.title')}</h3>
-        <InfoHint label={t('tyreStorage.outbound.hintLabel')}>{t('tyreStorage.outbound.hint')}</InfoHint>
+        <InfoHint label={t('tyreStorage.outbound.hintLabel')}>{t('tyreStorage.outbound.note')}</InfoHint>
       </div>
       {stored.length === 0 && !current?.set ? (
         <p className="text-sm text-muted-foreground">{t('tyreStorage.outbound.noStored')}</p>

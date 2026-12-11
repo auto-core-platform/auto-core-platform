@@ -31,6 +31,7 @@ export function useTyreOutboundState(orderId: string, enabled: boolean) {
 export function useTyreOutboundChange(orderId: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['tyre-outbound', 'change'],
     networkMode: 'always',
     retry: false,
     mutationFn: async (tyreSetId: string | null) => {

@@ -973,7 +973,7 @@
     "outbound": {
       "title": "Auszulagernder Satz",
       "hintLabel": "Hinweis zum auszulagernden Satz",
-      "hint": "Nur der hier gewählte Satz kommt auf den Greiferschein. Ein Saison-Treffer allein genügt nicht. Ist ein Satz auf mehreren Aufträgen gewählt, muss die Zuordnung hier geklärt werden.",
+      "note": "Nur der hier gewählte Satz kommt auf den Greiferschein. Ein Saison-Treffer allein genügt nicht. Ist ein Satz auf mehreren Aufträgen gewählt, muss die Zuordnung hier geklärt werden.",
       "choose": "Satz wählen",
       "none": "Kein Satz zugeordnet",
       "ready": "Greifbereit am Termin",

@@ -973,7 +973,7 @@
     "outbound": {
       "title": "Set to take out",
       "hintLabel": "Hint on the set to take out",
-      "hint": "Only the set chosen here goes on the pick slip. A season match alone is not enough. If a set is chosen on several orders, resolve the assignment here.",
+      "note": "Only the set chosen here goes on the pick slip. A season match alone is not enough. If a set is chosen on several orders, resolve the assignment here.",
       "choose": "Choose set",
       "none": "No set assigned",
       "ready": "Ready to pick at the appointment",
