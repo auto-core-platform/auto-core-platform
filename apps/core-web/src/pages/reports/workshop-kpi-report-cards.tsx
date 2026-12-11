@@ -189,24 +189,22 @@ function laborColumn(t: ReportsT, key: string, label: string, hint?: string) {
 }
 
 function laborHeadings(t: ReportsT, periodGrouped: boolean) {
-  const c = 'workshopKpi.laborPerformance.columns' as const
-  const h = 'workshopKpi.laborPerformance.hints' as const
   return [
-    ...(periodGrouped ? [] : [laborColumn(t, 'mechanic', t(`${c}.mechanic`))]),
-    laborColumn(t, 'period', t(`${c}.period`)),
-    laborColumn(t, 'utilisation', t(`${c}.utilisation`), t(`${h}.utilisation`)),
-    laborColumn(t, 'productivity', t(`${c}.productivity`), t(`${h}.productivity`)),
-    laborColumn(t, 'sold', t(`${c}.sold`), t(`${h}.sold`)),
-    laborColumn(t, 'laborNet', t(`${c}.laborNet`)),
-    laborColumn(t, 'partsNet', t(`${c}.partsNet`)),
-    laborColumn(t, 'feesNet', t(`${c}.feesNet`)),
-    laborColumn(t, 'orders', t(`${c}.orders`)),
-    laborColumn(t, 'avgNetPerOrder', t(`${c}.avgNetPerOrder`), t(`${h}.avgNetPerOrder`)),
-    laborColumn(t, 'effectiveHourlyRate', t(`${c}.effectiveHourlyRate`)),
-    laborColumn(t, 'revenuePerClockedHour', t(`${c}.revenuePerClockedHour`)),
-    laborColumn(t, 'available', t(`${c}.available`), t(`${h}.available`)),
-    laborColumn(t, 'clocked', t(`${c}.clocked`), t(`${h}.clocked`)),
-    laborColumn(t, 'openTimes', t(`${c}.openTimes`), t(`${h}.openTimes`)),
+    ...(periodGrouped ? [] : [laborColumn(t, 'mechanic', t('workshopKpi.laborPerformance.columns.mechanic'))]),
+    laborColumn(t, 'period', t('workshopKpi.laborPerformance.columns.period')),
+    laborColumn(t, 'utilisation', t('workshopKpi.laborPerformance.columns.utilisation'), t('workshopKpi.laborPerformance.hints.utilisation')),
+    laborColumn(t, 'productivity', t('workshopKpi.laborPerformance.columns.productivity'), t('workshopKpi.laborPerformance.hints.productivity')),
+    laborColumn(t, 'sold', t('workshopKpi.laborPerformance.columns.sold'), t('workshopKpi.laborPerformance.hints.sold')),
+    laborColumn(t, 'laborNet', t('workshopKpi.laborPerformance.columns.laborNet')),
+    laborColumn(t, 'partsNet', t('workshopKpi.laborPerformance.columns.partsNet')),
+    laborColumn(t, 'feesNet', t('workshopKpi.laborPerformance.columns.feesNet')),
+    laborColumn(t, 'orders', t('workshopKpi.laborPerformance.columns.orders')),
+    laborColumn(t, 'avgNetPerOrder', t('workshopKpi.laborPerformance.columns.avgNetPerOrder'), t('workshopKpi.laborPerformance.hints.avgNetPerOrder')),
+    laborColumn(t, 'effectiveHourlyRate', t('workshopKpi.laborPerformance.columns.effectiveHourlyRate')),
+    laborColumn(t, 'revenuePerClockedHour', t('workshopKpi.laborPerformance.columns.revenuePerClockedHour')),
+    laborColumn(t, 'available', t('workshopKpi.laborPerformance.columns.available'), t('workshopKpi.laborPerformance.hints.available')),
+    laborColumn(t, 'clocked', t('workshopKpi.laborPerformance.columns.clocked'), t('workshopKpi.laborPerformance.hints.clocked')),
+    laborColumn(t, 'openTimes', t('workshopKpi.laborPerformance.columns.openTimes'), t('workshopKpi.laborPerformance.hints.openTimes')),
   ]
 }
 
