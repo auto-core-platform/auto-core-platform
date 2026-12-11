@@ -65,6 +65,16 @@ describe('global search navigation targets', () => {
     expect(sales).not.toContain('/settings/scanner')
   })
 
+  it('hides the permission-gated settings tabs from roles without their read permission (AUT-2142)', () => {
+    const gated = ['/settings/brands', '/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations']
+    for (const role of ['ACCOUNTING', 'TECH'] as const) {
+      const links = hrefs(getSettingsSection(context(role), getNavigationSection(context(role))))
+      for (const href of gated) expect(links).not.toContain(href)
+    }
+    const sales = hrefs(getSettingsSection(context('SALES'), getNavigationSection(context('SALES'))))
+    for (const href of gated) expect(sales).toContain(href)
+  })
+
   it('does not repeat the finance tab the sidebar already links', () => {
     const navigation = getNavigationSection(context('ADMIN'))
 
@@ -274,5 +284,36 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     } finally {
       await changeUiLanguage('de')
     }
+  })
+})
+
+describe('palette entries of the planner header (AUT-2081)', () => {
+  it('WHEN the user types "Planer" THEN Heute, Zurück and Weiter open the planner with their action id', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:').flatMap((section) => hrefs(section))
+    expect(found).toEqual(
+      expect.arrayContaining([
+        '/workshop/planner?action=planner.today',
+        '/workshop/planner?action=planner.previous',
+        '/workshop/planner?action=planner.next',
+      ]),
+    )
+  })
+})
+
+describe('palette planner entries keep the shown date (AUT-2081)', () => {
+  it('WHEN the palette opens on the planner THEN the links keep date and view', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+      pathname: '/workshop/planner',
+      search: '?date=2026-09-15&view=week',
+    }).flatMap((section) => hrefs(section))
+    expect(found).toContain('/workshop/planner?date=2026-09-15&view=week&action=planner.next')
+  })
+
+  it('WHEN the palette opens on another page THEN the links carry no date', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+      pathname: '/customers',
+      search: '?date=2026-09-15',
+    }).flatMap((section) => hrefs(section))
+    expect(found).toContain('/workshop/planner?action=planner.next')
   })
 })

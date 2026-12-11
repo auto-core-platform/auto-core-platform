@@ -59,6 +59,7 @@ function MechanicDayCell({
         <PlannerBookingBlock
           key={booking.orderId}
           booking={booking}
+          timezone={timezone}
           week={{ date: day.date, timezone }}
           noDrag
         />

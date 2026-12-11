@@ -45,9 +45,9 @@ export function seasonLabelKey(season: Season) {
 }
 
 /** The first step whose required fields are missing, so a save attempt can jump there. */
-export function firstInvalidStep(draft: EinlagernDraft, existing: boolean, needsConfirm = false): EinlagernStep | null {
+export function firstInvalidStep(draft: EinlagernDraft, existing: boolean, needsConfirm = false, binBlocked = false): EinlagernStep | null {
   if (!isSetStepValid(draft, existing) || (needsConfirm && !draft.duplicateConfirmed)) return 'set'
-  return isStorageStepValid(draft) ? null : 'storage'
+  return isStorageStepValid(draft) && !binBlocked ? null : 'storage'
 }
 
 export function readLastLocationId(): string {

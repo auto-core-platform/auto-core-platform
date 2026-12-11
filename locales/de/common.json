@@ -433,7 +433,10 @@
       "goVehicles": "Fahrzeuge",
       "rowNext": "Nächste Zeile fokussieren",
       "rowPrevious": "Vorherige Zeile fokussieren",
-      "rowToggleSelection": "Fokussierte Zeile auswählen oder abwählen"
+      "rowToggleSelection": "Fokussierte Zeile auswählen oder abwählen",
+      "plannerToday": "Planer: zu heute springen",
+      "plannerPrevious": "Planer: zurückblättern",
+      "plannerNext": "Planer: vorblättern"
     },
     "singleKeyOff": "Einzeltasten-Kürzel sind ausgeschaltet. Pfeiltasten und die Kürzel mit Strg oder ⌘ funktionieren weiter. Sie können die Einzeltasten-Kürzel im Kontomenü einschalten."
   },

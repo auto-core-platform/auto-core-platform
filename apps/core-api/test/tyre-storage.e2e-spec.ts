@@ -2200,6 +2200,110 @@ describe('Tyre storage (e2e)', () => {
       expect(statements).toBeLessThanOrEqual(25);
     });
   });
+
+  describe('bin occupancy (AUT-2095)', () => {
+    let rackId: string;
+
+    const occupancy = (query: string, token = authToken) =>
+      request(app.getHttpServer())
+        .get(`/api/tyre-sets/bin-occupancy?${query}`)
+        .set('Authorization', `Bearer ${token}`);
+
+    const store = async (binLabel: string, label: string) => {
+      const created = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          label,
+          season: 'WINTER',
+          locationId: rackId,
+          binLabel,
+        })
+        .expect(201);
+      return created.body as { id: string; number: string };
+    };
+
+    beforeAll(async () => {
+      rackId = (
+        await tenantPrisma.storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            code: 'OCC-RACK',
+            name: 'Occupancy rack',
+            type: 'customer_storage',
+          },
+        })
+      ).id;
+    });
+
+    it('WHEN a bin is free THEN no occupant and R-01 is suggested', async () => {
+      const res = await occupancy(`locationId=${rackId}&binLabel=r-01`).expect(
+        200,
+      );
+      expect(res.body).toEqual({ occupants: [], suggestedBinLabel: 'R-01' });
+    });
+
+    it('WHEN a set is stored in R-01 THEN the bin reports it and suggests the next free bin', async () => {
+      const first = await store('R-01', 'Occupancy first');
+      const res = await occupancy(`locationId=${rackId}&binLabel=%20r-01`).expect(
+        200,
+      );
+      expect(res.body.occupants).toEqual([
+        { id: first.id, number: first.number, customerName: expect.any(String) },
+      ]);
+      expect(res.body.suggestedBinLabel).toBe('R-02');
+    });
+
+    it('WHEN the set itself is excluded THEN it does not block its own bin', async () => {
+      const first = await store('R-05', 'Occupancy own');
+      const res = await occupancy(
+        `locationId=${rackId}&binLabel=R-05&excludeSetId=${first.id}`,
+      ).expect(200);
+      expect(res.body.occupants).toEqual([]);
+    });
+
+    it('WHEN a set left the rack THEN its bin counts as free again', async () => {
+      const gone = await store('R-07', 'Occupancy gone');
+      await setAction(gone.id, 'check-out', {}).expect(200);
+      const res = await occupancy(`locationId=${rackId}&binLabel=R-07`).expect(
+        200,
+      );
+      expect(res.body.occupants).toEqual([]);
+    });
+
+    it('WHEN another tenant asks THEN it sees no occupants', async () => {
+      const res = await occupancy(
+        `locationId=${rackId}&binLabel=R-01`,
+        otherAuthToken,
+      ).expect(200);
+      expect(res.body.occupants).toEqual([]);
+    });
+
+    it('rejects a missing rack with 400', async () => {
+      await occupancy('binLabel=R-01').expect(400);
+    });
+
+    it.each(['ACCOUNTING'] as const)(
+      'returns 403 for %s',
+      async (role) => {
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role },
+        });
+        try {
+          await occupancy(`locationId=${rackId}&binLabel=R-01`).expect(403);
+        } finally {
+          await tenantPrisma.tenantMember.updateMany({
+            where: { tenant_id: tenantId, user_id: userId },
+            data: { role: 'ADMIN' },
+          });
+        }
+      },
+    );
+  });
+
   describe('column sort (AUT-2092)', () => {
     let sortCustomerId: string;
     const inDays = (days: number) =>

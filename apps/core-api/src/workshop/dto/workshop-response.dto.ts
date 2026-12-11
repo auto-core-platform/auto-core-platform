@@ -95,6 +95,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   scheduled_start_at?: string | Date | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078).',
+  })
+  reschedule_notice_from_start_at?: string | Date | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   callback_phone?: string | null;
 

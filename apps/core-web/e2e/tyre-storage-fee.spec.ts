@@ -4,6 +4,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { collectFlowErrors } from './helpers/flow-errors'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
@@ -91,6 +92,45 @@ async function mockReturnedSetWithOrder(page: Page) {
   return checkIns
 }
 
+/** The order as the check-in leaves it: the storage fee is a FEE line on the first task. */
+async function mockOrderWithFeeLine(page: Page) {
+  const base = createMockWorkshopOrder({ id: 'wo-2099', order_number: 'WO-2026-0099', status: 'SCHEDULED' })
+  const order = {
+    ...base,
+    loanerBooking: null,
+    tasks: [
+      {
+        id: 'task-fee',
+        title: 'General Service',
+        done: false,
+        status: 'NOT_STARTED',
+        mechanicNotes: '',
+        lineItems: [{ id: 'line-fee', type: 'FEE', itemNo: 'EINL', description: 'Einlagerung Winterräder', qty: 1, unitPrice: 45 }],
+      },
+    ],
+  }
+  const emptyPaths = [
+    '/api/finance/settings',
+    '/api/settings/catalog-providers',
+    '/api/workshop-orders/inspection-device-sources',
+    '/api/workshop-orders/wo-2099/measurements',
+    '/api/workshop-orders/wo-2099/tyre-measurements',
+    '/api/workshop-orders/wo-2099/tyre-measurements/media',
+    '/api/vehicles/veh-123/inspection-records',
+    '/api/vehicles/veh-123/notices',
+    '/api/workshop/orders/wo-2099/estimates',
+    '/api/workshop/orders/wo-2099/communications',
+  ]
+  for (const path of emptyPaths) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, { data: [] }))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => json(route, { mechanics: [], bays: [], resources: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => json(route, base.vehicle))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-2099/mechanic-findings'), (route) => json(route, []))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-2099'), (route) => json(route, order))
+  await mockScopeContextHandshake(page)
+}
+
 async function fillTreads(page: Page) {
   for (const position of ['FL', 'FR', 'RL', 'RR'] as const) {
     await page.getByLabel(`${TREAD_LABEL[position]} ${TREAD_FIELD}`).fill('4,5')
@@ -132,6 +172,26 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
       expect(flowErrors).toEqual([])
     })
   }
+
+  test('WHEN the fee was billed at check-in THEN the order shows the Einlagerung position', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCommon(page, settingsWithFee)
+    const checkIns = await mockReturnedSetWithOrder(page)
+    await mockOrderWithFeeLine(page)
+    const dialog = await startReEinlagern(page)
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(dialog).toBeHidden()
+    expect(checkIns[0]).toMatchObject({ workshopOrderId: 'wo-2099', billStorageFee: true })
+
+    await page.goto('/workshop/orders/wo-2099')
+    const line = page.getByText('Einlagerung Winterräder').first()
+    await expect(line).toBeVisible()
+    await expect(page.getByText(/45,00/).first()).toBeVisible()
+    await line.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2099-fee-line-on-order-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors).toEqual([])
+  })
 
   test('WHEN the fee is unticked THEN the check-in is sent without a fee', async ({ page }, testInfo) => {
     const flowErrors = collectFlowErrors(page)

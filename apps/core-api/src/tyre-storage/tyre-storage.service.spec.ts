@@ -558,6 +558,61 @@ describe('TyreStorageService', () => {
     });
   });
 
+  describe('binOccupancy (AUT-2095)', () => {
+    it('lists IN_STORAGE sets of the same bin, scoped to tenant, site and rack', async () => {
+      mockPrisma.tyreSet.findMany
+        .mockResolvedValueOnce([
+          {
+            id: setId,
+            number: 'TS-000004',
+            customer: { first_name: 'Max', last_name: 'Mustermann' },
+          },
+        ])
+        .mockResolvedValueOnce([{ bin_label: 'R-01' }, { bin_label: 'R-03' }]);
+
+      const result = await service.binOccupancy({
+        locationId,
+        binLabel: ' r-01 ',
+        excludeSetId: userId,
+      });
+
+      expect(result).toEqual({
+        occupants: [
+          { id: setId, number: 'TS-000004', customerName: 'Max Mustermann' },
+        ],
+        suggestedBinLabel: 'R-02',
+      });
+      expect(mockPrisma.tyreSet.findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: tenantId,
+        site_id: siteId,
+        location_id: locationId,
+        status: 'IN_STORAGE',
+        id: { not: userId },
+        bin_label: 'R-01',
+      });
+    });
+
+    it('returns no occupants and a suggestion for an empty bin field', async () => {
+      mockPrisma.tyreSet.findMany.mockResolvedValueOnce([]);
+
+      const result = await service.binOccupancy({ locationId });
+
+      expect(result).toEqual({ occupants: [], suggestedBinLabel: 'R-01' });
+      expect(mockPrisma.tyreSet.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects roles without tyre storage access', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId,
+        role: 'MECHANIC',
+      });
+
+      await expect(service.binOccupancy({ locationId })).rejects.toThrow(
+        'Tyre storage access is not permitted.',
+      );
+    });
+  });
+
   describe('exportDueForSwapCsv (AUT-1121)', () => {
     function mockDueRow(overrides: {
       season?: 'WINTER' | 'SUMMER' | 'ALL_SEASON';

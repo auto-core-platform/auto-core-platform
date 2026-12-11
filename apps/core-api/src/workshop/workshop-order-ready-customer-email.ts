@@ -34,17 +34,30 @@ export type ReadyEmailCustomerBuildResult =
   | { ok: true; recipientEmail: string; draft: EmailDraft }
   | { ok: false; code: ReadyEmailCustomerRefusalCode; message: string };
 
-export function buildWorkshopOrderReadyCustomerEmail(
-  input: ReadyEmailCustomerInput,
-): ReadyEmailCustomerBuildResult {
-  if (!input.customer) {
+export type CustomerEmailRecipientResult =
+  | {
+      ok: true;
+      recipientEmail: string;
+      customer: NonNullable<ReadyEmailCustomerInput['customer']>;
+    }
+  | {
+      ok: false;
+      code: Exclude<ReadyEmailCustomerRefusalCode, 'READY_EMAIL_INCOMPLETE'>;
+      message: string;
+    };
+
+/** The customer address an order email may go to: a customer, a confirmed and a plain address. */
+export function resolveCustomerEmailRecipient(
+  customer: ReadyEmailCustomerInput['customer'],
+): CustomerEmailRecipientResult {
+  if (!customer) {
     return {
       ok: false,
       code: 'READY_EMAIL_NO_CUSTOMER',
       message: 'The workshop order has no customer for the ready notice.',
     };
   }
-  if (!input.customer.contact_email_ok) {
+  if (!customer.contact_email_ok) {
     return {
       ok: false,
       code: 'READY_EMAIL_NOT_CONFIRMED',
@@ -52,7 +65,7 @@ export function buildWorkshopOrderReadyCustomerEmail(
         'The customer email address must be confirmed for order communication before the ready notice is sent.',
     };
   }
-  const recipientEmail = input.customer.email?.trim() ?? '';
+  const recipientEmail = customer.email?.trim() ?? '';
   if (recipientEmail === '') {
     return {
       ok: false,
@@ -67,6 +80,17 @@ export function buildWorkshopOrderReadyCustomerEmail(
       message: 'The customer email address is not a plain address.',
     };
   }
+  return { ok: true, recipientEmail, customer };
+}
+
+export function buildWorkshopOrderReadyCustomerEmail(
+  input: ReadyEmailCustomerInput,
+): ReadyEmailCustomerBuildResult {
+  const recipient = resolveCustomerEmailRecipient(input.customer);
+  if (!recipient.ok) {
+    return recipient;
+  }
+  const { recipientEmail, customer } = recipient;
   const make = input.vehicle.make.trim();
   const model = input.vehicle.model.trim();
   if (make === '' || model === '') {
@@ -78,7 +102,7 @@ export function buildWorkshopOrderReadyCustomerEmail(
   }
   const documentLocale = resolveCustomerDocumentLanguage(
     {
-      preferred_language: input.customer.preferred_language ?? null,
+      preferred_language: customer.preferred_language ?? null,
     },
     input.tenantDefaultLocale,
   );
@@ -89,7 +113,7 @@ export function buildWorkshopOrderReadyCustomerEmail(
       orderNumber: input.orderNumber,
       vehicleLabel: `${make} ${model}`,
       documentLocale,
-      greeting: buildEmailGreeting(input.customer, documentLocale),
+      greeting: buildEmailGreeting(customer, documentLocale),
     });
     return { ok: true, recipientEmail, draft };
   } catch {
