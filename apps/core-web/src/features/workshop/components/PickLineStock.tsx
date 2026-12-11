@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { formatPickLocation, getPickLineReason, sortLinesByLocation } from '@/features/workshop/pick-availability'
 
@@ -20,13 +21,13 @@ export function PickLineStock({ entry }: { entry: WorkshopPickAvailabilityLine |
         {t('pick.drawer.reserved')}: {entry.reserved} · {t('pick.drawer.available')}: {entry.available}
       </div>
       {reason ? (
-        <Badge
-          variant='outline'
-          className='border-destructive/40 bg-destructive/10 text-destructive whitespace-normal text-left'
-          data-testid='pick-line-blocked'
-        >
-          {t(`pick.drawer.reason.${reason}`)}
-        </Badge>
+        <div data-testid='pick-line-blocked'>
+          <StatusBadge
+            status='OUT_OF_STOCK'
+            label={t(`pick.drawer.reason.${reason}`)}
+            className='whitespace-normal text-left'
+          />
+        </div>
       ) : null}
     </div>
   )
@@ -48,15 +49,16 @@ export function usePickLineOrder<T extends { workshopTaskLineItemId: string }>(
 export function PickSortToggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {
   const { t } = useTranslation('workshop')
   return (
-    <Button
+    <button
       type='button'
-      variant={active ? 'secondary' : 'ghost'}
-      size='sm'
-      className='max-md:min-h-11'
+      className={cn(
+        buttonVariants({ variant: active ? 'secondary' : 'ghost', size: 'sm' }),
+        'max-md:min-h-11',
+      )}
       aria-pressed={active}
       onClick={onToggle}
     >
       {t('pick.drawer.sortByLocation')}
-    </Button>
+    </button>
   )
 }
