@@ -14,6 +14,8 @@ export const marginRuleKeys = {
   all: ['margin-rules'] as const,
   list: () => [...marginRuleKeys.all, 'list'] as const,
   threshold: () => [...marginRuleKeys.all, 'threshold'] as const,
+  retailSuggestion: (cost: number | null, brandId: number | null, revenueGroupId: number | null) =>
+    [...marginRuleKeys.all, 'retail-suggestion', cost, brandId, revenueGroupId] as const,
   vendorArticles: (vendorId: string) =>
     [...marginRuleKeys.all, 'vendor-articles', vendorId] as const,
 }
@@ -39,7 +41,7 @@ export function useRetailSuggestion(
 ) {
   const { cost, brandId, revenueGroupId } = params
   return useQuery({
-    queryKey: [...marginRuleKeys.all, 'retail-suggestion', cost, brandId ?? null, revenueGroupId ?? null] as const,
+    queryKey: marginRuleKeys.retailSuggestion(cost, brandId ?? null, revenueGroupId ?? null),
     enabled: enabled && cost !== null && cost > 0,
     queryFn: async () => {
       const query = new URLSearchParams({ cost_price: String(cost) })
