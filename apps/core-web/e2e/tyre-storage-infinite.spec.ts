@@ -120,14 +120,14 @@ test.describe('Reifenlager infinite list (AUT-962)', () => {
     expect(requests.list.some((url) => url.searchParams.get('sortField') === 'plannedSwapOn')).toBe(true)
     expect(requests.list.at(-1)?.searchParams.get('sortDirection')).toBe('asc')
 
-    await page.getByRole('button', { name: 'Nummer' }).click()
+    await page.getByRole('columnheader', { name: /Nummer/ }).getByRole('button', { name: 'Nummer', exact: true }).click()
     await expect(async () => {
       const last = requests.list.at(-1)
       expect(last?.searchParams.get('sortField')).toBe('number')
       expect(last?.searchParams.get('sortDirection')).toBe('asc')
     }).toPass()
     // Label has no sort arrow: not sortable.
-    await expect(page.getByRole('button', { name: 'Bezeichnung' })).toHaveCount(0)
+    await expect(page.getByRole('columnheader', { name: /Bezeichnung/ }).getByRole('button', { name: 'Bezeichnung', exact: true })).toHaveCount(0)
     await attach(testInfo, 'tyre-storage-column-sort-number-de-1280', page)
   })
 })
