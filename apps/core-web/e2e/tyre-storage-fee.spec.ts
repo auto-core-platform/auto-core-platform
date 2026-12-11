@@ -186,6 +186,7 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
     expect(checkIns[0]).toMatchObject({ workshopOrderId: 'wo-2099', billStorageFee: true })
 
     await page.goto('/workshop/orders/wo-2099')
+    await page.getByRole('button', { name: /General Service/ }).first().click()
     const line = page.getByText('Einlagerung Winterräder').first()
     await expect(line).toBeVisible()
     await expect(page.getByText(/45,00/).first()).toBeVisible()
