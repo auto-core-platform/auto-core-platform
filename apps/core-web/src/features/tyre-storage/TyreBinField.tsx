@@ -6,6 +6,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { BinOccupancyGate } from './use-bin-occupancy-gate'
 
+/** Dialog-local field helper, not a registry action. */
+const SUGGEST_ACTION_ID = 'tyreSet.bin.suggest'
+
 type Props = {
   id: string
   label: string
@@ -29,7 +32,7 @@ export function TyreBinField({ id, label, value, onChange, gate, disabled, showE
       <Input id={id} className="min-h-11" value={value} maxLength={64} disabled={disabled}
         aria-describedby={occupied ? `${id}-occupied` : undefined} onChange={(event) => onChange(event.target.value)} />
       {showSuggestion && (
-        <Button type="button" variant="outline" className="min-h-11" disabled={disabled} data-testid={`${id}-suggestion`}
+        <Button type="button" variant="outline" className="min-h-11" disabled={disabled} data-action-id={SUGGEST_ACTION_ID} data-testid={`${id}-suggestion`}
           onClick={() => onChange(gate.suggestion)}>
           {t('tyreStorage.binOccupancy.suggest', { bin: gate.suggestion })}
         </Button>
