@@ -372,7 +372,7 @@ function buildTables() {
     {
       id: ids.customer,
       tenant_id: TENANT_A,
-      labor_price_group: { hourly_rate: dec('70'), is_active: true },
+      labor_price_group: { hourly_rate: dec('70'), is_active: true, rates: [] },
     },
   ];
   const laborFitments: Row[] = [

@@ -9,7 +9,17 @@ import { createMockFinanceSettings, createMockListResponse } from './utils/mock-
  * The API is mocked; the role matrix and tenant isolation live in the backend e2e spec.
  */
 
-type MockGroup = { id: string; code: string; name: string; hourly_rate: number; is_active: boolean; created_at: string; updated_at: string };
+type MockRate = { id: string; hourly_rate: number; valid_from: string };
+type MockGroup = {
+  id: string;
+  code: string;
+  name: string;
+  hourly_rate: number;
+  rates: MockRate[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
 
 const NOW = new Date().toISOString();
 const group = (id: string, code: string, name: string, rate: number, active = true): MockGroup => ({
@@ -17,6 +27,7 @@ const group = (id: string, code: string, name: string, rate: number, active = tr
   code,
   name,
   hourly_rate: rate,
+  rates: [],
   is_active: active,
   created_at: NOW,
   updated_at: NOW,
@@ -81,5 +92,58 @@ test.describe('AUT-1177: labor price groups settings', () => {
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     }
     await testInfo.attach('aut-1177-price-groups-de-375', { body: await page.getByTestId('price-groups-section').screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2144: WHEN the rate is changed THEN "Gültig ab" and the open lines with the old rate are shown, and the date is sent', async ({ page }, testInfo) => {
+    const now = new Date();
+    const firstOfNextMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 1)).toISOString().slice(0, 10);
+    const [year, month, day] = firstOfNextMonth.split('-');
+    await mockSettings(page);
+    await mockPriceGroups(page, [group('pg-1', 'FLOTTE', 'Flotte', 112.5)]);
+    let impactQuery: URLSearchParams | undefined;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/labor/price-groups/pg-1/rate-impact'), (route) => {
+      impactQuery = new URL(route.request().url()).searchParams;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open_positions: 12 }) });
+    });
+    let patched: Record<string, unknown> | undefined;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/labor/price-groups/pg-1'), (route) => {
+      patched = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(group('pg-1', 'FLOTTE', 'Flotte', 112.5)) });
+    });
+    await openSection(page);
+
+    await page.getByTestId('price-group-row').first().getByRole('button').click();
+    await expect(page.getByTestId('price-group-rate-change')).toHaveCount(0);
+    await page.getByLabel(t.rate).fill('125');
+    await page.getByRole('textbox', { name: t.rateChange.validFrom }).fill(`${day}.${month}.${year}`);
+    await expect(page.getByTestId('price-group-rate-impact')).toContainText('12 offene Positionen');
+    expect(impactQuery?.get('valid_from')).toBe(firstOfNextMonth);
+    expect(impactQuery?.get('hourly_rate')).toBe('125');
+    await testInfo.attach('aut-2144-rate-valid-from-impact-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: t.save }).click();
+    await expect.poll(() => patched).toMatchObject({ hourly_rate: 125, valid_from: firstOfNextMonth });
+  });
+
+  test('AUT-2144: WHEN a rate is planned THEN the row and the history show it at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockSettings(page);
+    const planned = {
+      ...group('pg-1', 'FLOTTE', 'Flotte', 112.5),
+      rates: [
+        { id: 'r2', hourly_rate: 130, valid_from: '2999-01-01' },
+        { id: 'r1', hourly_rate: 112.5, valid_from: '2020-01-01' },
+      ],
+    };
+    await mockPriceGroups(page, [planned]);
+    await openSection(page);
+
+    await expect(page.getByTestId('price-group-planned-rate')).toContainText('Ab 01.01.2999');
+    await page.getByTestId('price-group-row').first().getByRole('button').click();
+    const history = page.getByTestId('price-group-rate-history');
+    await expect(history.getByTestId('price-group-rate-history-row')).toHaveCount(2);
+    await expect(history).toContainText(t.rateChange.planned);
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut-2144-rate-history-planned-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

@@ -1773,6 +1773,20 @@
       "public": false,
       "params": []
     },
+    "LABOR_PACKAGE_OPERATION_NOT_FOUND": {
+      "public": true,
+      "params": [
+        "position",
+        "reference"
+      ]
+    },
+    "LABOR_PACKAGE_PART_NOT_FOUND": {
+      "public": true,
+      "params": [
+        "position",
+        "reference"
+      ]
+    },
     "LABOR_PACKAGE_VERSION_OVERLAP": {
       "public": false,
       "params": []

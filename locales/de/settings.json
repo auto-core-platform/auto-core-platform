@@ -990,6 +990,18 @@
         "rate": "Stundensatz ab 0 angeben",
         "duplicate": "Code bereits vergeben"
       },
+      "rateChange": {
+        "validFrom": "Gültig ab",
+        "history": "Verlauf",
+        "from": "Ab {{date}}",
+        "planned": "geplant",
+        "current": "aktuell",
+        "hintLabel": "Hinweis zum Startdatum",
+        "startNote": "Der neue Satz gilt für Leistungen ab diesem Datum. Bereits gespeicherte Positionen behalten ihren Satz.",
+        "impact_one": "{{count}} offene Position mit anderem Satz",
+        "impact_other": "{{count}} offene Positionen mit anderem Satz",
+        "impactFailed": "Vorschau nicht geladen"
+      },
       "toast": {
         "saved": "Preisgruppe gespeichert",
         "saveFailed": "Preisgruppe nicht gespeichert",
@@ -1044,7 +1056,14 @@
         "quantity": "Menge muss größer 0 sein",
         "ref": "Referenz (Arbeitscode, Teilenummer) bzw. Text angeben"
       },
-      "loadMore": "Mehr laden"
+      "loadMore": "Mehr laden",
+      "itemRef": "Code / Text",
+      "operationSearch": "Code oder Text suchen",
+      "operationNoHits": "Kein Arbeitswert gefunden",
+      "itemsTotal": "Summe Positionen",
+      "packagePrice": "Paketpreis",
+      "operationHits": "Treffer",
+      "priceFromMaster": "{{count}} Position(en) ohne Preis: Preis aus Stamm, nicht enthalten"
     }
   },
   "voiceTranslation": {

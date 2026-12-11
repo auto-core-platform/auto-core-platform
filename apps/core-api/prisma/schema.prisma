@@ -171,6 +171,7 @@ model Tenant {
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
+  laborPriceGroupRates             LaborPriceGroupRate[]
   laborPackages                    LaborPackage[]
   laborPackageVersions             LaborPackageVersion[]
   laborPackageItems                LaborPackageItem[]
@@ -6443,6 +6444,7 @@ model LaborPriceGroup {
   is_active          Boolean           @default(true)
   customers          Customer[]
   cost_bearer_payers CostBearerPayer[]
+  rates              LaborPriceGroupRate[]
   created_at         DateTime          @default(now())
   updated_at         DateTime          @updatedAt
 
@@ -6450,6 +6452,22 @@ model LaborPriceGroup {
   @@unique([tenant_id, code])
   @@index([tenant_id])
   @@map("labor_price_groups")
+}
+
+/// AUT-2144: hourly rate of a price group from `valid_from` on (history and planned changes).
+model LaborPriceGroupRate {
+  id                   String          @id @default(uuid()) @db.Uuid
+  tenant_id            String
+  tenant               Tenant          @relation(fields: [tenant_id], references: [id])
+  labor_price_group_id String          @db.Uuid
+  labor_price_group    LaborPriceGroup @relation(fields: [tenant_id, labor_price_group_id], references: [tenant_id, id], onDelete: Cascade)
+  hourly_rate          Decimal         @db.Decimal(10, 2)
+  valid_from           DateTime        @db.Date
+  created_at           DateTime        @default(now())
+
+  @@unique([tenant_id, labor_price_group_id, valid_from])
+  @@index([tenant_id])
+  @@map("labor_price_group_rates")
 }
 
 model LaborCategory {
