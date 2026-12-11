@@ -24,7 +24,7 @@ import {
     Warehouse,
     Wrench,
 } from "lucide-react"
-import { can, type Access } from "@/access/access"
+import { can, canAny, type Access, type PermissionId } from "@/access/access"
 import type settings from "../../../../locales/de/settings.json"
 
 const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "webhooks", "scanner", "audit-logs", "notifications"] as const
@@ -43,6 +43,40 @@ export function canSeeOnlineBookingTab(access: Access | null | undefined, online
 /** Tyre storage settings follow the catalogue permission of the API (owners, admins and advisors hold it; mechanics never). */
 export function canSeeTyreSettingsTab(access: Access | null | undefined): boolean {
     return can(access, "tyre.settings.read")
+}
+
+/** Tabs gated by the read permission of their API; a member without it gets no entry and no deep link. */
+const TAB_READ_PERMISSION: Partial<Record<SettingsTab, PermissionId>> = {
+    brands: "brand.read",
+    bays: "bay.read",
+    labor: "labor.read",
+    locations: "stock.location.read",
+    hours: "workshop.settings.read",
+}
+
+/** Any of these lets the member change the tab; without one the tab is shown read-only. */
+const TAB_WRITE_PERMISSIONS: Partial<Record<SettingsTab, readonly PermissionId[]>> = {
+    brands: ["brand.create", "brand.update", "brand.delete"],
+    bays: ["bay.create", "bay.update", "bay.delete"],
+    labor: ["labor.category.manage", "labor.operation.manage"],
+    locations: ["stock.location.manage"],
+    hours: ["workshop.settings.update"],
+}
+
+export function canReadTab(access: Access | null | undefined, tab: SettingsTab): boolean {
+    const permission = TAB_READ_PERMISSION[tab]
+    return permission ? can(access, permission) : true
+}
+
+export function isTabReadOnly(access: Access | null | undefined, tab: SettingsTab): boolean {
+    const permissions = TAB_WRITE_PERMISSIONS[tab]
+    return permissions ? !canAny(access, permissions) : false
+}
+
+/** Whether a redirect away from the section deserves the "restricted" toast (admin-only or unreadable tab). */
+export function isRestrictedSection(section: string, access: Access | null | undefined, canManage: boolean): boolean {
+    if (!isValidSettingsTab(section)) return false
+    return (ADMIN_ONLY_TABS.has(section) && !canManage) || !canReadTab(access, section)
 }
 
 export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false, tyreSettingsVisible = canManage, webhooksVisible = false): readonly SettingsTab[] {
@@ -70,7 +104,7 @@ export function getVisibleTabsForSession(session: SettingsSessionFlags | undefin
         canSeeOnlineBookingTab(access, Boolean(session?.onlineBookingEnabled)),
         canSeeTyreSettingsTab(access),
         Boolean(session?.publicApiWriteEnabled),
-    )
+    ).filter((tab) => canReadTab(access, tab))
 }
 
 export function isValidSettingsTab(value: string | null | undefined): value is SettingsTab {
