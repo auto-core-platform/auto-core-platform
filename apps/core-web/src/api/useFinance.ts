@@ -38,9 +38,10 @@ export function useUpdateFinanceSettings() {
     })
 }
 
-export function useRevenueGroups() {
+export function useRevenueGroups(options: { enabled?: boolean } = {}) {
     return useQuery<RevenueGroup[]>({
         queryKey: financeKeys.revenueGroups(),
+        enabled: options.enabled ?? true,
         queryFn: async () => {
             const response = await fetchWithAuth('/api/finance/revenue-groups')
             if (!response.ok) throw new Error('Failed to fetch revenue groups')
@@ -58,7 +59,7 @@ export function useCreateRevenueGroup() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data),
             })
-            if (!response.ok) throw new Error('Failed to create revenue group')
+            if (!response.ok) await throwApiResponseError(response, 'Failed to create revenue group')
             return response.json()
         },
         onSuccess: () => {

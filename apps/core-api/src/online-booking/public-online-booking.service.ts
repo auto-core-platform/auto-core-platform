@@ -58,7 +58,12 @@ export class PublicOnlineBookingService {
         is_active: true,
         is_online_bookable: true,
       },
-      select: { id: true, name: true, default_duration_minutes: true },
+      select: {
+        id: true,
+        name: true,
+        default_duration_minutes: true,
+        required_bay_kind: true,
+      },
     });
     if (!type) {
       throw this.notFound();
@@ -78,6 +83,7 @@ export class PublicOnlineBookingService {
       from: query.from,
       to: query.to,
       durationMinutes,
+      bayKind: type.required_bay_kind,
     });
 
     // Bays are interchangeable for the customer: one entry per start time, no bay data.

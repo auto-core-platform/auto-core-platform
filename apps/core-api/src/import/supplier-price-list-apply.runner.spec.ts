@@ -375,6 +375,7 @@ describe('SupplierChunkedApplyRunner', () => {
         retail_price: 20,
       })),
     );
+    const revenueGroupFindFirst = jest.fn(async () => ({ id: 4 }));
     const catalogItemCreateManyAndReturn = jest.fn(async () =>
       Array.from({ length: createCount }, (_, idx) => ({
         id: `created-${idx + 1}`,
@@ -433,6 +434,7 @@ describe('SupplierChunkedApplyRunner', () => {
         fn(
           withApplyPersistedTotalsTransactionClient(
             {
+              revenueGroup: { findFirst: revenueGroupFindFirst },
               catalogItem: {
                 findMany: catalogItemFindMany,
                 createManyAndReturn: catalogItemCreateManyAndReturn,
@@ -507,6 +509,15 @@ describe('SupplierChunkedApplyRunner', () => {
     expect(catalogItemFindMany).toHaveBeenCalledTimes(1);
     expect(vendorArticleFindMany).toHaveBeenCalledTimes(1);
     expect(catalogItemCreateManyAndReturn).toHaveBeenCalledTimes(1);
+    // AUT-2168: default revenue group resolved once per chunk, applied to all new articles
+    expect(revenueGroupFindFirst).toHaveBeenCalledTimes(1);
+    expect(
+      (
+        catalogItemCreateManyAndReturn.mock.calls as unknown as [
+          { data: { revenue_group_id: number }[] },
+        ][]
+      )[0][0].data.every((d) => d.revenue_group_id === 4),
+    ).toBe(true);
     expect(catalogPriceHistoryCreateMany).toHaveBeenCalledTimes(1);
     expect(vendorArticleCreateMany).toHaveBeenCalledTimes(1);
     expect(catalogItemUpdate).toHaveBeenCalledTimes(updateCount);
@@ -574,6 +585,7 @@ describe('SupplierChunkedApplyRunner', () => {
         fn(
           withApplyPersistedTotalsTransactionClient(
             {
+              revenueGroup: { findFirst: async () => null },
               catalogItem: {
                 findMany: async () => Object.values(catalogItems),
                 findFirst: async (args: { where: { id: string } }) =>

@@ -59,6 +59,7 @@ export class CreateInventoryItemDto {
   brandId?: number;
 
   @IsInt()
+  @Min(1)
   @IsOptional()
   revenue_group_id?: number;
 

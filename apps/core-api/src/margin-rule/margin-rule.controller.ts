@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Put,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -15,6 +16,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MarginRuleService } from './margin-rule.service.js';
 import { CreateMarginRuleDto } from './dto/create-margin-rule.dto.js';
 import { UpdateMarginRuleDto } from './dto/update-margin-rule.dto.js';
@@ -27,6 +29,7 @@ import {
 } from './dto/margin-rule-response.dto.js';
 
 @ApiTags('margin-rules')
+@UseGuards(PermissionGuard)
 @Controller('margin-rules')
 export class MarginRuleController {
   constructor(private readonly marginRuleService: MarginRuleService) {}

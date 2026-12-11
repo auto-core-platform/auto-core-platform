@@ -146,6 +146,10 @@ export const CANONICAL_EN_MESSAGES = {
     'This code matches several tire sets. Scan the label or enter the full ID.',
   TYRE_SET_IDEMPOTENCY_CONFLICT:
     'This tire set was already saved with different data. Reload the page.',
+  TYRE_OUTBOUND_ORDER_NOT_BOOKED:
+    'The order has no open appointment. Book an appointment first.',
+  TYRE_OUTBOUND_VEHICLE_MISMATCH:
+    'The tire set belongs to a different vehicle than the order. Choose a set of this vehicle.',
   TYRE_PREPARATION_CHANGED:
     'The preparation was changed in the meantime. Reload the page.',
   TYRE_PREPARE_NO_WORKING_DAY:
@@ -189,6 +193,10 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
+  REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',
+  REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
+  REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
+  REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
@@ -506,6 +514,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
   MARGIN_RULE_MARKUP_REQUIRED:
     'Enter a markup, or prefer the supplier RRP.',
+  MARGIN_RULE_PRIORITY_DUPLICATE:
+    'This priority is already taken. Choose a free priority.',
   LIST_CURSOR_INVALID:
     'This list cursor is invalid or does not match the current filters.',
   LIST_CURSOR_SORT_UNSUPPORTED:

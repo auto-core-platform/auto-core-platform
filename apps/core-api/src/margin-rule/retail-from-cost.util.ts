@@ -63,6 +63,7 @@ export function roundPrice(
 
 /**
  * Finds the first matching active margin rule in priority order.
+ * Cost range is half-open: cost_min <= cost < cost_max (10.00 belongs to "10–100", not "0–10").
  */
 export function findMatchingMarginRule(
   cost: number | null | undefined,
@@ -101,7 +102,7 @@ export function findMatchingMarginRule(
         }
       }
       if (rule.cost_max != null) {
-        if (cost == null || cost > rule.cost_max) {
+        if (cost == null || cost >= rule.cost_max) {
           return false;
         }
       }

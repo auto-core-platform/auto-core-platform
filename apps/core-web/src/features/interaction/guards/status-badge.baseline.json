@@ -40,7 +40,6 @@
     "pages/platform/PlatformTenantsPage.tsx::tinted-tone",
     "pages/purchase-orders/PurchaseOrderLineItems.tsx::tinted-tone",
     "pages/settings-finance-tab.tsx::tinted-tone",
-    "pages/settings-page-content.tsx::tinted-tone",
     "pages/vehicle-stock/VehicleListingEditorPage.tsx::tinted-tone",
     "pages/workshop/WorkshopCapacityPage.tsx::tinted-tone",
     "pages/workshop/components/DeleteTaskDialog.tsx::tinted-tone",

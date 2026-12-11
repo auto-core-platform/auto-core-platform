@@ -1,4 +1,5 @@
 import {
+  type BayKind,
   LeaveRequestStatus,
   WorkshopOrderStatus,
   type Prisma,
@@ -19,11 +20,16 @@ const FLOOR_STATUSES: WorkshopOrderStatus[] = [
 // site in the service, so it stays visible where the query runs. These builders only
 // add the planner's own filters on top of that scope.
 
-/** Active bays, optionally narrowed to one bay. */
+/** Active bays, optionally narrowed to one bay and/or one bay kind (AUT-2153). */
 export function plannerBayFilter(
   bayId?: string,
-): Pick<Prisma.BayWhereInput, 'is_active' | 'id'> {
-  return { is_active: true, ...(bayId ? { id: bayId } : {}) };
+  kind?: BayKind | null,
+): Pick<Prisma.BayWhereInput, 'is_active' | 'id' | 'kind'> {
+  return {
+    is_active: true,
+    ...(bayId ? { id: bayId } : {}),
+    ...(kind ? { kind } : {}),
+  };
 }
 
 /**

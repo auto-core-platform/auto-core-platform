@@ -1,5 +1,6 @@
 import {
   calculateRetail,
+  findMatchingMarginRule,
   MarginRuleItem,
   retailFromCost,
   roundPrice,
@@ -230,17 +231,17 @@ describe('retailFromCost and roundPrice', () => {
           priority: 1,
           cost_min: 0,
           cost_max: 50,
-          markup_percent: 100, // <= 50 -> 100% markup
+          markup_percent: 100, // 0..<50 -> 100% markup
         };
         const tier2: MarginRuleItem = {
           priority: 2,
-          cost_min: 50.01,
+          cost_min: 50,
           cost_max: 100,
-          markup_percent: 50, // 50.01..100 -> 50% markup
+          markup_percent: 50, // 50..<100 -> 50% markup
         };
         const tier3: MarginRuleItem = {
           priority: 3,
-          cost_min: 100.01,
+          cost_min: 100,
           cost_max: null,
           markup_percent: 20, // > 100 -> 20% markup
         };
@@ -249,12 +250,33 @@ describe('retailFromCost and roundPrice', () => {
 
         // Cost 30 in tier 1: 30 * 2 = 60
         expect(retailFromCost(30, null, rules)).toBe(60);
-        // Cost 50 in tier 1: 50 * 2 = 100
-        expect(retailFromCost(50, null, rules)).toBe(100);
+        // Cost 50 is the exclusive upper bound of tier 1 and starts tier 2: 50 * 1.5 = 75
+        expect(retailFromCost(50, null, rules)).toBe(75);
         // Cost 80 in tier 2: 80 * 1.5 = 120
         expect(retailFromCost(80, null, rules)).toBe(120);
         // Cost 200 in tier 3: 200 * 1.2 = 240
         expect(retailFromCost(200, null, rules)).toBe(240);
+      });
+
+      it('treats the upper bound as exclusive: 10.00 matches "10-100", not "0-10"', () => {
+        const small: MarginRuleItem = {
+          priority: 10,
+          cost_min: 0,
+          cost_max: 10,
+          markup_percent: 60,
+        };
+        const parts: MarginRuleItem = {
+          priority: 20,
+          cost_min: 10,
+          cost_max: 100,
+          markup_percent: 35,
+        };
+        const rules = [small, parts];
+
+        expect(findMatchingMarginRule(9.99, rules)).toBe(small);
+        expect(findMatchingMarginRule(10, rules)).toBe(parts);
+        expect(retailFromCost(10, null, rules)).toBe(13.5);
+        expect(findMatchingMarginRule(100, rules)).toBeNull();
       });
     });
 
@@ -332,8 +354,10 @@ describe('calculateRetail', () => {
   });
 
   it('rounds the cost to cents first, like the import (3-4 decimals)', () => {
-    // 20.004 -> 20.00 still matches cost_max 20; 12.345 -> 12.35 -> 19.76
-    expect(calculateRetail(20.004, null, rules).rule?.id).toBe('small');
+    // 19.996 -> 20.00 is outside the half-open range below cost_max 20; 19.994 -> 19.99 is inside.
+    expect(calculateRetail(19.996, null, rules).rule).toBeNull();
+    expect(calculateRetail(19.994, null, rules).rule?.id).toBe('small');
+    // 12.345 -> 12.35 -> 19.76
     const calc = calculateRetail(12.345, null, rules);
     expect(calc.rawPrice).toBeCloseTo(19.76, 2);
     expect(calc.retail).toBe(19.9);

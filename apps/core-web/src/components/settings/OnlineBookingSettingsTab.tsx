@@ -30,6 +30,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
+import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
 
@@ -275,6 +276,7 @@ export function OnlineBookingSettingsTab() {
       {settings.enabled && (
         <>
           {(settings.publicSlug || canManage) && <BookingLinkCard slug={settings.publicSlug} canManage={canManage} />}
+          {settings.rules && <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />}
           <AppointmentTypesCard />
         </>
       )}

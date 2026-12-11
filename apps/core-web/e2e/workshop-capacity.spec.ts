@@ -190,6 +190,7 @@ function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12
     bays: ['Bay 1', 'Bay 2', 'Bay 3'].map((name, index) => ({
       id: `bay-demo-${index + 1}`,
       name,
+      kind: 'OTHER' as const,
       sortOrder: index + 1,
       days: WEEK_DAYS.map((day, dayIndex) => buildCell(name, { ...day, date: days[dayIndex].date }, day.date, source)),
     })),
@@ -359,6 +360,29 @@ test.describe('Workshop capacity week board', () => {
       contentType: 'image/png',
     })
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2153: WHEN a bay has a kind THEN its capacity row shows it after the name at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await mockHolidays(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+        const week = buildWeek('2026-10-12', false)
+        week.bays = week.bays.map((bay) => (bay.name === 'Bay 2' ? { ...bay, kind: 'ALIGNMENT' as const } : bay))
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+      })
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+      if (width < 1024) {
+        await page.getByRole('button', { name: /Do\.?,\s+15\./ }).click()
+        await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Bay 1', 'Bay 2 · Achsmessstand', 'Bay 3'])
+      } else {
+        await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2 · Achsmessstand', 'Bay 3', C.weekGrid.total])
+      }
+      await testInfo.attach(`capacity-bay-kind-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
 
   for (const width of [1280, 375]) {
     const narrow = width < 1024

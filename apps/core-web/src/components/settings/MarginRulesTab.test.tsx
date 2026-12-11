@@ -264,6 +264,65 @@ describe('MarginRulesTab', () => {
     expect(rowsAfterAsc[1]).toHaveTextContent('Brembo Bremsen')
   })
 
+  it('rejects a taken priority on submit and offers the next free one by default', () => {
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
+    expect(screen.getByRole('spinbutton', { name: /^Priorität/i })).toHaveValue(20)
+
+    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'Gleiche Prio' } })
+    fireEvent.change(screen.getByLabelText(/^Aufschlag/i), { target: { value: '20' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: /^Priorität/i }), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Priorität 10 ist schon vergeben. Bitte eine freie Priorität wählen.',
+    )
+    expect(createMutation.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('saves a legacy duplicate-priority rule when its priority is unchanged', async () => {
+    updateMutation.mutateAsync.mockResolvedValue({})
+    ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [mockRules[0], { ...mockRule2, id: 'rule-dup', priority: 10 }],
+      isLoading: false,
+    })
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Bosch Verschleißteile.*bearbeiten|bearbeiten.*Bosch Verschleißteile/i }))
+    fireEvent.change(screen.getByLabelText(/^Aufschlag/i), { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('button', { name: /Änderungen speichern/i }))
+    await waitFor(() => expect(updateMutation.mutateAsync).toHaveBeenCalled())
+    expect(screen.queryByText(/schon vergeben/)).not.toBeInTheDocument()
+  })
+
+  it.each([['100', '100'], ['100', '50']])('rejects cost range %s to below %s', (min, max) => {
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
+    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'X' } })
+    fireEvent.change(screen.getByLabelText(/^Aufschlag/i), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText(/Von \(€\)/i), { target: { value: min } })
+    fireEvent.change(screen.getByLabelText(/Bis unter/i), { target: { value: max } })
+    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+    expect(toast.error).toHaveBeenCalledWith('Der Mindest-Einkaufspreis muss kleiner sein als „Bis unter“')
+    expect(createMutation.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('marks covered rules and shared priorities in the list and labels the range as half-open', () => {
+    ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [
+        { ...mockRules[0], id: 'a', name: 'Kleinteile', priority: 10, cost_min: 0, cost_max: 10 },
+        { ...mockRules[0], id: 'b', name: 'Gleiche Prio', priority: 10, cost_min: null, cost_max: null },
+        { ...mockRule2, id: 'c', name: 'Ohne Aufschlag', priority: 5, brand_id: null, revenue_group_id: null, cost_min: null, cost_max: null },
+      ],
+      isLoading: false,
+    })
+    renderTab()
+
+    expect(screen.getAllByTestId('margin-rule-shadowed')).toHaveLength(2)
+    expect(screen.getAllByText('Überdeckt von „Ohne Aufschlag“')).toHaveLength(2)
+    expect(screen.getAllByTestId('margin-rule-shared-priority')).toHaveLength(2)
+    expect(screen.getByText(/€\s?0,00 bis unter €\s?10,00|0,00\s?€ bis unter 10,00\s?€/)).toBeInTheDocument()
+  })
+
   it('shows error when cost_min > cost_max on submit', async () => {
     renderTab()
 
@@ -273,10 +332,10 @@ describe('MarginRulesTab', () => {
     fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), {
       target: { value: 'Ungültige Regel' },
     })
-    fireEvent.change(screen.getByLabelText(/Min\. Einkaufspreis/i), {
+    fireEvent.change(screen.getByLabelText(/Von \(€\)/i), {
       target: { value: '100' },
     })
-    fireEvent.change(screen.getByLabelText(/Max\. Einkaufspreis/i), {
+    fireEvent.change(screen.getByLabelText(/Bis unter/i), {
       target: { value: '50' },
     })
 
@@ -284,7 +343,7 @@ describe('MarginRulesTab', () => {
     fireEvent.click(submitBtn)
 
     expect(toast.error).toHaveBeenCalledWith(
-      'Mindest-Einkaufspreis darf nicht größer als Höchst-Einkaufspreis sein',
+      'Der Mindest-Einkaufspreis muss kleiner sein als „Bis unter“',
     )
     expect(createMutation.mutateAsync).not.toHaveBeenCalled()
   })
