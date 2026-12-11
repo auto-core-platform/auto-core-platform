@@ -15,6 +15,7 @@ import { formatDate, formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
+import type { KpiPeriodMode } from './workshop-kpi-matrix'
 import { KpiDelta, deltaValue, previousRowFor, type KpiCompareMode, type KpiDeltaMetric } from './workshop-kpi-compare'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
@@ -37,11 +38,13 @@ export function KpiFilters({
   from,
   to,
   groupBy,
+  period,
   compare,
   onSiteChange,
   onFromChange,
   onToChange,
   onGroupByChange,
+  onPeriodChange,
   onCompareChange,
 }: {
   sites: Array<{ id: string; name: string }>
@@ -49,11 +52,13 @@ export function KpiFilters({
   from: string
   to: string
   groupBy: KpiGroupBy
+  period: KpiPeriodMode
   compare: KpiCompareMode
   onSiteChange: (id: string) => void
   onFromChange: (value: string) => void
   onToChange: (value: string) => void
   onGroupByChange: (value: KpiGroupBy) => void
+  onPeriodChange: (value: KpiPeriodMode) => void
   onCompareChange: (value: KpiCompareMode) => void
 }) {
   const { t } = useTranslation(['reports', 'common'])
@@ -94,6 +99,21 @@ export function KpiFilters({
           </SelectContent>
         </Select>
       </div>
+      {groupBy === 'mechanic' && (
+        <div className="grid gap-1 text-sm">
+          <label htmlFor="workshop-report-period">{t('workshopKpi.matrix.period')}</label>
+          <Select value={period} onValueChange={(value) => onPeriodChange(value as KpiPeriodMode)}>
+            <SelectTrigger id="workshop-report-period" className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="range">{t('workshopKpi.matrix.periodOptions.range')}</SelectItem>
+              <SelectItem value="week">{t('workshopKpi.matrix.periodOptions.week')}</SelectItem>
+              <SelectItem value="month">{t('workshopKpi.matrix.periodOptions.month')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <div className="grid gap-1 text-sm">
         <label htmlFor="workshop-report-compare">{t('workshopKpi.compare.label')}</label>
         <Select value={compare} onValueChange={(value) => onCompareChange(value as KpiCompareMode)}>

@@ -31,6 +31,16 @@ export class WorkshopKpiReportQueryDto {
   @IsOptional()
   @IsIn(['mechanic', 'week', 'month'])
   groupBy: 'mechanic' | 'week' | 'month' = 'mechanic';
+
+  @ApiPropertyOptional({
+    enum: ['range', 'week', 'month'],
+    default: 'range',
+    description:
+      'With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.',
+  })
+  @IsOptional()
+  @IsIn(['range', 'week', 'month'])
+  period?: 'range' | 'week' | 'month';
 }
 
 export class WorkshopKpiReportRowDto {
@@ -134,6 +144,7 @@ export class WorkshopKpiReportMetaDto {
   effective_to!: string;
   @ApiProperty() timezone!: string;
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
+  @ApiPropertyOptional({ enum: ['range', 'week', 'month'] }) period?: string;
   @ApiProperty() unassigned_mechanic_count!: number;
   @ApiProperty({
     type: [WorkshopKpiUnassignedOrderDto],

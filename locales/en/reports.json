@@ -156,6 +156,24 @@
       "laborNet": "Labor net",
       "orders": "Orders",
       "error": "Not loaded"
+    },
+    "matrix": {
+      "title": "Mechanic × period",
+      "period": "Periods",
+      "periodOptions": {
+        "range": "Range",
+        "week": "Week",
+        "month": "Month"
+      },
+      "metric": "Metric",
+      "metrics": {
+        "utilisation": "Utilisation",
+        "productivity": "Productivity",
+        "sold": "Invoiced hrs"
+      },
+      "total": "Total",
+      "openCell": "Details {{mechanic}} {{period}}",
+      "detailsTitle": "Cell metrics"
     }
   }
 }
