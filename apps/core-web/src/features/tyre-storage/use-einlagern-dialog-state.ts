@@ -23,6 +23,15 @@ type DataInput = {
   hydrate: (patch: Partial<EinlagernDraft>) => void
 }
 
+/** Measurement prefill and same-season sets, both derived from the vehicle's sets. */
+function useVehicleSetHints(existing: TyreSet | null | undefined, draft: EinlagernDraft) {
+  const vehicleSets = useTyreSetsByVehicle(draft.vehicleId || undefined).data?.data ?? []
+  return {
+    prefill: existing?.latestMeasurement ?? pickPrefillMeasurement(vehicleSets, draft.season, existing?.id),
+    sameSeasonSets: existing ? [] : pickSameSeasonSets(vehicleSets, draft.season),
+  }
+}
+
 /** Customer vehicles, racks, swap settings and the prefill measurement; also runs the one-time autofill. */
 export function useEinlagernData({ existing, customerId, draft, hydrate }: DataInput) {
   const presetCustomer = useCustomer<CustomerWithVehicles>(existing ? '' : (customerId ?? '')).data
@@ -31,10 +40,8 @@ export function useEinlagernData({ existing, customerId, draft, hydrate }: DataI
   const { data: locations } = useLocations()
   const storageLocations = (locations ?? []).filter((location) => location.type === 'customer_storage')
   const settings = useTyreStorageSettings().data
-  const vehicleSets = useTyreSetsByVehicle(draft.vehicleId || undefined).data?.data
   useEinlagernAutofill({ draft, hydrate, existing, presetCustomer, vehicles, settings, locations: storageLocations })
-  const prefill = existing?.latestMeasurement ?? pickPrefillMeasurement(vehicleSets ?? [], draft.season, existing?.id)
-  const sameSeasonSets = existing ? [] : pickSameSeasonSets(vehicleSets ?? [], draft.season)
+  const { prefill, sameSeasonSets } = useVehicleSetHints(existing, draft)
   return { vehicles, storageLocations, prefill, sameSeasonSets }
 }
 
