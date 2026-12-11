@@ -1549,12 +1549,13 @@ test.describe('AUT-2081: planner Heute button and date jump', () => {
     })
   }
 
-  test('WHEN T is pressed after paging THEN the planner returns to today', async ({ page }) => {
+  test('WHEN T is pressed after paging THEN the planner returns to today', async ({ page }, testInfo) => {
     await new AutoCorePage(page, P.page.title).navigate('/workshop/planner')
     const jump = page.getByTestId('planner-date-jump')
     await page.getByRole('button', { name: P.page.next, exact: true }).click()
     await expect(jump).toHaveValue('20.08.2026')
     await page.locator('body').press('t')
     await expect(jump).toHaveValue('19.08.2026')
+    await testInfo.attach('planner-key-t-today-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
