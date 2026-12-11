@@ -11,6 +11,8 @@ import {
   useUpdateLaborCategory,
   useDeleteLaborCategory,
 } from "@/api/labor"
+import { can } from "@/access/access"
+import { useAccess } from "@/access/use-access"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -344,9 +346,70 @@ function CategoryTreeRow({
   )
 }
 
+// Members without labor.category.manage see the tree without any edit, drag or add control.
+function CategoryReadOnlyRow({ category, level = 0 }: { category: CategoryRow; level?: number }) {
+  const { t } = useTranslation(["settings"])
+  return (
+    <div>
+      <div className={cn("flex flex-wrap items-center gap-2 p-2", level > 0 && "ml-3 border-l-2 border-border pl-2 sm:ml-6 sm:pl-3")}>
+        <span className="min-w-0 flex-1 break-words text-sm font-medium">{category.name}</span>
+        <span className="text-sm text-muted-foreground">
+          {category.default_hourly_rate != null ? formatCurrency(category.default_hourly_rate) : t("labor.categories.notSet")}
+        </span>
+        {!category.is_active ? <span className="text-xs text-muted-foreground">{t("labor.categories.inactive")}</span> : null}
+      </div>
+      {category.children.map(child => (
+        <CategoryReadOnlyRow key={child.id} category={child} level={level + 1} />
+      ))}
+    </div>
+  )
+}
+
+function toReadOnlyRows(data: ReturnType<typeof useLaborCategories>["data"]): CategoryRow[] {
+  const toRow = (cat: NonNullable<typeof data>["data"][number]): CategoryRow => ({
+    id: cat.id,
+    name: cat.name,
+    description: null,
+    sort_order: null,
+    parent_id: null,
+    default_hourly_rate: (cat.default_hourly_rate as unknown as number | null) ?? null,
+    is_active: cat.is_active,
+    children: (cat.children ?? []).map(child => ({ ...toRow(child as typeof cat), children: [] })),
+  })
+  return (data?.data ?? []).map(toRow)
+}
+
+function CategoryReadOnlyList() {
+  const { t } = useTranslation(["settings"])
+  const { data, isLoading } = useLaborCategories()
+  const categories = React.useMemo(() => toReadOnlyRows(data), [data])
+  return (
+    <div className="space-y-4">
+      <h3 className="text-lg font-medium">{t("labor.categories.title")}</h3>
+      <Card>
+        <CardContent className="p-4">
+          {isLoading ? (
+            <div className="flex items-center justify-center p-8 text-muted-foreground">
+              <Loader2 className="animate-spin h-6 w-6 mr-2" /> {t("labor.categories.loading")}
+            </div>
+          ) : categories.length === 0 ? (
+            <div className="text-center p-8 text-muted-foreground">{t("labor.categories.empty")}</div>
+          ) : (
+            <div className="space-y-0.5" data-testid="labor-categories-read-only">
+              {categories.map(cat => (
+                <CategoryReadOnlyRow key={cat.id} category={cat} />
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 // ── Main Component ─────────────────────────────────────────────────────────
 
-export function LaborCategoriesTab() {
+function LaborCategoriesEditor() {
   const { t } = useTranslation(["settings", "common"])
   const { data: categoriesData, isLoading } = useLaborCategories()
   const createMutation = useCreateLaborCategory()
@@ -962,4 +1025,10 @@ export function LaborCategoriesTab() {
       </AlertDialog>
     </div>
   )
+}
+
+/** Members with labor.category.manage edit the tree; everyone else reads it. */
+export function LaborCategoriesTab() {
+  const canManage = can(useAccess(), "labor.category.manage")
+  return canManage ? <LaborCategoriesEditor /> : <CategoryReadOnlyList />
 }

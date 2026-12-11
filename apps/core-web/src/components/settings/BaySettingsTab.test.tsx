@@ -1,9 +1,15 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBays } from '@/api/bays'
 import deSettings from '../../../../../locales/de/settings.json'
 import { BaySettingsTab } from './BaySettingsTab'
+
+const access = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(access.role as never) }
+})
 
 vi.mock('@/api/bays', () => ({
   useBays: vi.fn(() => ({
@@ -20,6 +26,20 @@ vi.mock('@/api/bays', () => ({
 }))
 
 describe('BaySettingsTab', () => {
+  afterEach(() => {
+    access.role = 'ADMIN'
+  })
+
+  it('WHEN the member lacks bay.create THEN the create button is hidden', () => {
+    access.role = 'ACCOUNTING'
+    render(
+      <MemoryRouter>
+        <BaySettingsTab />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button', { name: deSettings.bays.createButton })).not.toBeInTheDocument()
+  })
+
   it('keeps the create action and renders no heading of its own (AUT-1165)', () => {
     render(
       <MemoryRouter>

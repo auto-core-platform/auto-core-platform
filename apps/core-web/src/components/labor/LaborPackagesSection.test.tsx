@@ -9,6 +9,12 @@ const state = vi.hoisted(() => ({
   create: vi.fn(),
 }))
 
+const access = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(access.role as never) }
+})
+
 vi.mock('@/api/labor-packages', () => ({
   useLaborPackages: () => ({ data: { pages: [{ items: state.items }] }, isLoading: false, hasNextPage: false }),
   useUpdateLaborPackage: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -26,6 +32,7 @@ const renderSection = () =>
 
 afterEach(() => {
   cleanup()
+  access.role = 'ADMIN'
   state.items = []
   state.create.mockReset()
 })
@@ -50,5 +57,13 @@ describe('LaborPackagesSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Speichern' }))
     expect(await screen.findByText('Code und Name angeben')).toBeTruthy()
     expect(state.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('LaborPackagesSection permissions', () => {
+  it('WHEN the member lacks labor.operation.manage THEN no create button is rendered', () => {
+    access.role = 'ACCOUNTING'
+    renderSection()
+    expect(screen.queryByRole('button', { name: 'Paket anlegen' })).not.toBeInTheDocument()
   })
 })

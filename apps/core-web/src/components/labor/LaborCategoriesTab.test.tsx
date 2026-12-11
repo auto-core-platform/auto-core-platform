@@ -1,7 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import deSettings from "../../../../../locales/de/settings.json";
 import { LaborCategoriesTab } from "./LaborCategoriesTab";
+
+const access = vi.hoisted(() => ({ role: "ADMIN" as string }))
+vi.mock("@/access/use-access", async () => {
+  const { accessForRole } = await import("@/access/test-access")
+  return { useAccess: () => accessForRole(access.role as never) }
+})
 
 vi.mock("@/api/labor", () => ({
   useLaborCategories: () => ({
@@ -28,6 +34,18 @@ vi.mock("@/api/labor", () => ({
 }));
 
 describe("LaborCategoriesTab", () => {
+  afterEach(() => {
+    access.role = "ADMIN";
+  });
+
+  it("WHEN the member lacks labor.category.manage THEN the tree is read-only without add form", () => {
+    access.role = "ACCOUNTING";
+    render(<LaborCategoriesTab />);
+    expect(screen.getByTestId("labor-categories-read-only")).toHaveTextContent("Engine");
+    expect(screen.queryByText(deSettings.labor.categories.addDialog.title)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Engine/ })).not.toBeInTheDocument();
+  });
+
   it("shows the not-set label when a category has no default hourly rate", () => {
     render(<LaborCategoriesTab />);
 

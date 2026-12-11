@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -40,6 +42,7 @@ export function LaborPackagesSection() {
   const { t } = useTranslation('settings')
   const packages = useLaborPackages(true)
   const update = useUpdateLaborPackage()
+  const canManage = can(useAccess(), 'labor.operation.manage')
   const [editing, setEditing] = useState<Editing | null>(null)
 
   const toggleActive = async (pkg: LaborPackage) => {
@@ -55,9 +58,11 @@ export function LaborPackagesSection() {
     <section className="space-y-3" aria-labelledby="labor-packages-heading" data-testid="labor-packages-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SettingsSubsectionHeading id="labor-packages-heading" title={t('labor.packages.title')} />
-        <Button type="button" className="min-h-11" onClick={() => setEditing({ mode: 'create' })}>
-          {t('labor.packages.create')}
-        </Button>
+        {canManage ? (
+          <Button type="button" className="min-h-11" onClick={() => setEditing({ mode: 'create' })}>
+            {t('labor.packages.create')}
+          </Button>
+        ) : null}
       </div>
       {packages.isLoading ? (
         <p className="text-sm text-muted-foreground">{t('labor.packages.loading')}</p>
@@ -81,12 +86,16 @@ export function LaborPackagesSection() {
                     {pkg.is_active ? '' : ` · ${t('labor.packages.inactive')}`}
                   </p>
                 </div>
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditing({ mode: 'version', pkg })}>
-                  {t('labor.packages.newVersion')}
-                </Button>
-                <Button type="button" variant="outline" className="min-h-11" disabled={update.isPending} onClick={() => void toggleActive(pkg)}>
-                  {pkg.is_active ? t('labor.packages.deactivate') : t('labor.packages.activate')}
-                </Button>
+                {canManage ? (
+                  <>
+                    <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditing({ mode: 'version', pkg })}>
+                      {t('labor.packages.newVersion')}
+                    </Button>
+                    <Button type="button" variant="outline" className="min-h-11" disabled={update.isPending} onClick={() => void toggleActive(pkg)}>
+                      {pkg.is_active ? t('labor.packages.deactivate') : t('labor.packages.activate')}
+                    </Button>
+                  </>
+                ) : null}
               </li>
             )
           })}

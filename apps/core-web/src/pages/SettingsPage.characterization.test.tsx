@@ -161,19 +161,15 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     ])
   })
 
-  it.each([['SALES', true], ['TECH', false]] as const)('hides the admin-only tiles from %s (tyre tile: %s)', (role, tyreTile) => {
+  it.each([['SALES', true], ['TECH', false]] as const)('hides the admin-only tiles from %s (tyre tile: %s); permission-gated tiles follow the read permission (AUT-2142)', (role, tyreTile) => {
     setRole(role)
     renderSettings()
 
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual([
-      '/settings/brands',
+      ...(tyreTile ? ['/settings/brands'] : []),
       '/settings/employees',
-      '/settings/bays',
-      '/settings/hours',
-      '/settings/labor',
-      '/settings/locations',
-      ...(tyreTile ? ['/settings/tyre-storage'] : []),
+      ...(tyreTile ? ['/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations', '/settings/tyre-storage'] : []),
       '/settings/finance',
       '/settings/revenue-groups',
       '/settings/voice-translation',

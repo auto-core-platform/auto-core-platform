@@ -48,9 +48,9 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import type { Brand } from "@/api/types"
 import { FinanceSettingsTab, LockDateAlertDialog, useFinanceSettingsForm } from "./settings-finance-tab"
 import {
-    ADMIN_ONLY_TABS,
     getVisibleTabsForSession,
-    isValidSettingsTab,
+    isTabReadOnly,
+    isRestrictedSection,
     resolveLegacySettingsRedirect,
     SETTINGS_SECTION_META,
     type SettingsTab,
@@ -65,11 +65,13 @@ import { Empty, EmptyDescription } from "@/components/ui/empty"
 const LocationTreeItem = ({
     location,
     level = 0,
-    onDelete
+    onDelete,
+    canDelete,
 }: {
     location: StorageLocation;
     level?: number;
     onDelete: (id: string) => void;
+    canDelete: boolean;
 }) => {
     const { t } = useTranslation(['settings', 'common'])
     const [expanded, setExpanded] = React.useState(true)
@@ -107,6 +109,7 @@ const LocationTreeItem = ({
                     </span>
                 </button>
 
+                {canDelete ? (
                 <div className="ml-auto shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100">
                     <Button
                         variant="ghost"
@@ -123,12 +126,13 @@ const LocationTreeItem = ({
                         <Trash2 className="h-3 w-3" />
                     </Button>
                 </div>
+                ) : null}
             </div>
 
             {expanded && hasChildren && (
                 <div className="ml-2">
                     {location.children!.map(child => (
-                        <LocationTreeItem key={child.id} location={child} level={level + 1} onDelete={onDelete} />
+                        <LocationTreeItem key={child.id} location={child} level={level + 1} onDelete={onDelete} canDelete={canDelete} />
                     ))}
                 </div>
             )}
@@ -141,6 +145,7 @@ function StorageLocationsTab() {
     const { t } = useTranslation(['settings', 'common'])
     const { data: tree, isLoading, refetch } = useLocationTree()
     const deleteMutation = useDeleteLocation()
+    const canManage = can(useAccess(), 'stock.location.manage')
 
     const handleDelete = async (id: string) => {
         try {
@@ -166,7 +171,7 @@ function StorageLocationsTab() {
                         ) : (
                             <div className="space-y-1">
                                 {tree?.map(loc => (
-                                    <LocationTreeItem key={loc.id} location={loc} onDelete={handleDelete} />
+                                    <LocationTreeItem key={loc.id} location={loc} onDelete={handleDelete} canDelete={canManage} />
                                 ))}
                             </div>
                         )}
@@ -174,7 +179,7 @@ function StorageLocationsTab() {
                 </Card>
             </div>
 
-            <LocationCreateCard tree={tree} refetch={refetch} />
+            {canManage ? <LocationCreateCard tree={tree} refetch={refetch} /> : null}
         </div>
     )
 }
@@ -304,6 +309,13 @@ function RestrictedSectionRedirect({ notify }: { notify: boolean }) {
     return <Navigate to={APP_ROUTE_PATHS.settings} replace />
 }
 
+function SettingsReadOnlyHint({ section }: { section: SettingsTab }) {
+    const { t } = useTranslation(['settings'])
+    const access = useAccess()
+    if (!isTabReadOnly(access, section)) return null
+    return <p className="text-sm text-muted-foreground" data-testid="settings-read-only-hint">{t('page.readOnly')}</p>
+}
+
 // ─── Main Settings Page ────────────────────────────────────────────────────
 export default function SettingsPage() {
     const { t } = useTranslation(['settings', 'common'])
@@ -335,7 +347,7 @@ export default function SettingsPage() {
 
     const activeSection = visibleTabs.find((tab) => tab === section)
     if (!activeSection) {
-        return <RestrictedSectionRedirect notify={isValidSettingsTab(section) && ADMIN_ONLY_TABS.has(section) && !canManageTeam} />
+        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} />
     }
 
     const sectionTitle = t(SETTINGS_SECTION_META[activeSection].labelKey)
@@ -361,6 +373,8 @@ export default function SettingsPage() {
                 }
                 title={sectionTitle}
             />
+
+            <SettingsReadOnlyHint section={activeSection} />
 
             <SettingsSectionPanel
                 section={activeSection}

@@ -4,7 +4,8 @@
     "title": "Einstellungen",
     "description": "Plattformkonfiguration, Stammdaten und Lagerorte verwalten.",
     "backToOverview": "Zurück zu Einstellungen",
-    "sectionRestricted": "Dieser Bereich ist nur für Administratoren verfügbar."
+    "sectionRestricted": "Dieser Bereich ist nur für Administratoren verfügbar.",
+    "readOnly": "Nur lesend – Änderungen durch Admin"
   },
   "overview": {
     "searchLabel": "Einstellungen durchsuchen",
