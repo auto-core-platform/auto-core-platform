@@ -3,6 +3,7 @@ import type { components } from '@/api/generated/openapi'
 import type { PlannerBooking } from '@/api/workshop'
 import { getEffectiveHours, isOutsideEffectiveHours } from '@/features/workshop/planner/planner-hours'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
+import { findMechanicAway, findMechanicOverlap } from '@/features/workshop/planner/planner-mechanic-check'
 import { findOverlappingBooking } from '@/features/workshop/planner/usePlannerScheduledOrder'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
@@ -39,14 +40,10 @@ export function usePlannerSlotChecks({
   const startDate = startAt ? formatLocalDate(new Date(startAt), timezone) : null
   const effectiveHours = startDate ? getEffectiveHours(startDate, openings, holidays) : null
 
-  const selectedMechanicAway = useMemo(() => {
-    if (!mechanicId || !startDate) return null
-    return (
-      employeesAway.find(
-        (away) => away.employeeId === mechanicId && away.startOn <= startDate && away.endOn >= startDate,
-      ) ?? null
-    )
-  }, [employeesAway, mechanicId, startDate])
+  const selectedMechanicAway = useMemo(
+    () => findMechanicAway(employeesAway, mechanicId, startDate),
+    [employeesAway, mechanicId, startDate],
+  )
 
   const bayCollision = useMemo(
     () =>
@@ -57,10 +54,7 @@ export function usePlannerSlotChecks({
   )
 
   const mechanicOverlap = useMemo(
-    () =>
-      mechanicId && startAt && endAt
-        ? findOverlappingBooking(bookings, { startAt, endAt, ignoreOrderId }, (b) => b.mechanicId === mechanicId)
-        : null,
+    () => findMechanicOverlap(bookings, mechanicId, { startAt, endAt, ignoreOrderId }),
     [mechanicId, startAt, endAt, bookings, ignoreOrderId],
   )
 

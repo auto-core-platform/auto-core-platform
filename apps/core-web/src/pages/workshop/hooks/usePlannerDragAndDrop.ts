@@ -6,7 +6,8 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
-import { plannerClosedWeekDropDate, resolvePlannerDragReschedule } from '@/features/workshop/planner/planner-drag-reschedule'
+import { resolvePlannerDrop } from '@/features/workshop/planner/planner-drag-reschedule'
+import type { PlannerMoveMechanicConflict } from '@/features/workshop/planner/planner-mechanic-check'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { usePlannerDragTarget } from './usePlannerDragTarget'
 import { useDndSensors } from '@/hooks/useDndSensors'
@@ -14,17 +15,20 @@ import type { components } from '@/api/generated/openapi'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
+type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 
 export function usePlannerDragAndDrop(params: {
   bookings: PlannerBooking[]
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
+  employeesAway: PlannerEmployeeAway[]
   plannerTimezone: string
   t: TFunction<'workshop'>
   bays?: Array<{ id: string; name: string }>
   performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => void
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
+  const [moveConflict, setMoveConflict] = React.useState<PlannerMoveMechanicConflict | null>(null)
   const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
   const sensors = useDndSensors({ enableKeyboard: false })
 
@@ -50,30 +54,30 @@ export function usePlannerDragAndDrop(params: {
 
       const orderId = String(active.data?.current?.orderId ?? active.id)
       const booking = params.bookings.find((row) => row.orderId === orderId)
-      const closedDate = plannerClosedWeekDropDate(String(over.id), params.openings, params.holidays)
-      if (booking && closedDate) {
+      const outcome = resolvePlannerDrop(booking, String(over.id), {
+        bookings: params.bookings,
+        openings: params.openings,
+        holidays: params.holidays,
+        employeesAway: params.employeesAway,
+        timezone: params.plannerTimezone,
+      })
+      if (outcome?.kind === 'closed') {
         toast.warning(
           params.t('planner.page.closedDayDrop', {
-            date: formatDateLabel(closedDate, params.plannerTimezone),
+            date: formatDateLabel(outcome.date, params.plannerTimezone),
           }),
         )
-        return
+      } else if (outcome?.kind === 'conflict') {
+        setMoveConflict(outcome.conflict)
+      } else if (outcome) {
+        const { orderId: id, bayId, startIso, durationMs } = outcome.request
+        params.performReschedule(id, bayId, startIso, durationMs)
       }
-      const request = booking
-        ? resolvePlannerDragReschedule(
-            booking,
-            String(over.id),
-            params.openings,
-            params.holidays,
-            params.plannerTimezone,
-          )
-        : null
-      if (!request) return
-
-      params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
     },
     [params, setTargetLabel],
   )
 
-  return { sensors, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
+  const clearMoveConflict = React.useCallback(() => setMoveConflict(null), [])
+
+  return { performReschedule: params.performReschedule, moveConflict, clearMoveConflict, sensors, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
 }

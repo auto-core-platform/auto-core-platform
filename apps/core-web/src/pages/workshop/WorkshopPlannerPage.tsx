@@ -23,6 +23,7 @@ import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/pl
 import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
 import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
 import { usePlannerAway } from './hooks/usePlannerAway'
+import { PlannerMoveMechanicPrompt } from '@/components/workshop/planner/PlannerMoveMechanicPrompt'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
 import type { TFunction } from 'i18next'
 import type { components } from '@/api/generated/openapi'
@@ -359,6 +360,7 @@ function WorkshopPlannerBoard({
 
         <PlannerBookingDragOverlay drag={drag} viewMode={viewMode} anchorDate={anchorDate} timezone={plannerTimezone} />
       </DndContext>
+      <PlannerMoveMechanicPrompt conflict={drag.moveConflict} performReschedule={drag.performReschedule} onClose={drag.clearMoveConflict} />
       </div>
       </PlannerMechanicContext.Provider>
     </PlannerBoardProviders>

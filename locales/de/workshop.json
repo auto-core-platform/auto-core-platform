@@ -690,6 +690,16 @@
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "moveMechanic": {
+      "awayTitle": "{{name}} ist am {{date}} abwesend",
+      "overlapTitle": "{{name}} ist am {{date}} schon belegt",
+      "awayDescription": "Auftrag {{orderNumber}} verschieben?",
+      "overlapDescription": "Überschneidung mit Auftrag {{other}}. {{orderNumber}} trotzdem verschieben?",
+      "change": "Mechaniker ändern",
+      "without": "Ohne Mechaniker",
+      "anyway": "Trotzdem verschieben",
+      "cancel": "Abbrechen"
     }
   },
   "resumeWaitingTasks": {

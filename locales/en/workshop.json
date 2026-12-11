@@ -690,6 +690,16 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "moveMechanic": {
+      "awayTitle": "{{name}} is away on {{date}}",
+      "overlapTitle": "{{name}} is already booked on {{date}}",
+      "awayDescription": "Move order {{orderNumber}}?",
+      "overlapDescription": "Overlaps order {{other}}. Move {{orderNumber}} anyway?",
+      "change": "Change mechanic",
+      "without": "Without mechanic",
+      "anyway": "Move anyway",
+      "cancel": "Cancel"
     }
   },
   "resumeWaitingTasks": {

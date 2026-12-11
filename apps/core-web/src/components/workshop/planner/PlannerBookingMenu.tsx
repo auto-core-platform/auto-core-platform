@@ -15,9 +15,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { buildPlannerMechanicOptions } from '@/features/workshop/planner/planner-mechanic-availability'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { PlannerMechanicContext } from './planner-mechanic-context'
+import { buildContextMechanicOptions } from './planner-mechanic-options'
 
 function formatMinutes(minutes: number) {
   const rounded = Math.round(minutes)
@@ -40,17 +40,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
     isWorkshopTechAssignableStatus(booking.status)
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
-    ? buildPlannerMechanicOptions({
-        mechanics: (resources?.mechanics ?? [])
-          .filter((mechanic) => mechanic.isActive && mechanic.role === 'MECHANIC')
-          .map(({ id, name }) => ({ id, name })),
-        bookings: context.bookings,
-        employeesAway: context.employeesAway,
-        openings: context.openings,
-        holidays: context.holidays,
-        timezone: context.timezone,
-        date,
-      })
+    ? buildContextMechanicOptions(resources, context, date)
     : []
   const stop = (event: React.SyntheticEvent) => event.stopPropagation()
   const assign = (mechanicId: string | null) =>

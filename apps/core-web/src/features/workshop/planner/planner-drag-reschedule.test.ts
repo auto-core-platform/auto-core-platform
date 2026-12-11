@@ -9,6 +9,7 @@ import {
   plannerBookingDurationMs,
   resolveWeekSlotStartIso,
   plannerClosedWeekDropDate,
+  resolvePlannerDrop,
 } from './planner-drag-reschedule'
 
 const booking: PlannerBooking = {
@@ -201,5 +202,30 @@ describe('planner-drag-reschedule', () => {
         )?.bayId,
       ).toBe('bay-2')
     })
+  })
+})
+
+describe('resolvePlannerDrop', () => {
+  const ctx = {
+    bookings: [booking],
+    openings: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, isClosed: false, openTime: '07:30', closeTime: '17:00' })),
+    holidays: [],
+    employeesAway: [{ employeeId: 'm1', name: 'Florian', startOn: '2026-08-24', endOn: '2026-08-25', leaveId: 'l1' }],
+    timezone: 'Europe/Vienna',
+    now: BEFORE_FIXTURES,
+  }
+  const slot = 'planner-slot-bay-2__2026-08-24T08:00:00.000Z'
+
+  it('moves a booking without mechanic conflict', () => {
+    expect(resolvePlannerDrop({ ...booking, mechanicId: 'm2' }, slot, ctx)?.kind).toBe('move')
+  })
+
+  it('asks when the mechanic is away on the drop day', () => {
+    const outcome = resolvePlannerDrop({ ...booking, mechanicId: 'm1' }, slot, ctx)
+    expect(outcome?.kind).toBe('conflict')
+  })
+
+  it('does nothing without a booking', () => {
+    expect(resolvePlannerDrop(undefined, slot, ctx)).toBeNull()
   })
 })
