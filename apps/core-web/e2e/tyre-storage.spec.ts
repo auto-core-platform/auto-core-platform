@@ -876,7 +876,7 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
 })
 
 test.describe('AUT-2093: Reifenlager single search field', () => {
-  test('WHEN G-482UA is searched THEN only the plate/VIN field exists, vehicleSearch=G-482UA is requested, one row shows, and reload keeps it', async ({ page }, testInfo) => {
+  test('WHEN G-482UA is searched THEN only the plate/VIN field exists, search=G-482UA is requested, one row shows, and reload keeps it', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const flowErrors = trackFlowErrors(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
@@ -890,7 +890,7 @@ test.describe('AUT-2093: Reifenlager single search field', () => {
       path: '/api/tyre-sets',
       rows,
       filterRows: (all, params) => {
-        const search = params.get('vehicleSearch')
+        const search = params.get('search')
         return search ? all.filter((row) => row.vehiclePlate.includes(search)) : all
       },
     })
@@ -906,7 +906,7 @@ test.describe('AUT-2093: Reifenlager single search field', () => {
     await plate.fill('G-482UA')
     await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
     await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
-    expect(requests.list.some((url) => url.searchParams.get('vehicleSearch') === 'G-482UA')).toBe(true)
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'G-482UA')).toBe(true)
     await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
 
     await page.reload()
@@ -915,7 +915,7 @@ test.describe('AUT-2093: Reifenlager single search field', () => {
     await expect(plate).toHaveValue('G-482UA')
     await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
     await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
-    expect(requests.list.at(-1)?.searchParams.get('vehicleSearch')).toBe('G-482UA')
+    expect(requests.list.at(-1)?.searchParams.get('search')).toBe('G-482UA')
     await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
     await waitForRouteFade(page)
     await testInfo.attach('aut-2093-single-search-reload-1280-de', {
