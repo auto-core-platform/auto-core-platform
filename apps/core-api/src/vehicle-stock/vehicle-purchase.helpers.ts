@@ -401,7 +401,14 @@ export async function updateExistingStockVehicleHelper(
         { stock_status: { notIn: ACTIVE_STOCK_STATUSES } },
       ],
     },
-    data: stockData,
+    data: {
+      ...stockData,
+      make_brand_id: await resolveVehicleMakeBrandId(
+        params.tx,
+        params.tenantId,
+        params.purchase.make,
+      ),
+    },
   });
   if (flipped.count === 0) {
     throw vinInStockException(params.existing.id);

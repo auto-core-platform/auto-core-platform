@@ -238,6 +238,14 @@ describe('Labor packages (e2e)', () => {
       expect(byName.body.make_brand_id).toBe(brand.id);
       expect(await applicableCodes(byName.body.id)).toContain(code);
 
+      // A plate edit resets the identity state but must keep the brand link.
+      await request(app.getHttpServer())
+        .patch(`/api/vehicles/${byName.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ plate: `CU-${ts}`.slice(0, 12) })
+        .expect(200);
+      expect(await applicableCodes(byName.body.id)).toContain(code);
+
       const byAlias = await createVehicle(`Cupra-Alias ${ts}`).expect(201);
       expect(byAlias.body.make_brand_id).toBe(brand.id);
 

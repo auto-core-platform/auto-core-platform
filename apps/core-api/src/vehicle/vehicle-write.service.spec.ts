@@ -186,6 +186,17 @@ describe('VehicleWriteService', () => {
       expect(persistence.findMakeBrandId).not.toHaveBeenCalled();
     });
 
+    it('keeps the brand link when only the plate changes (AUT-2148)', async () => {
+      const payload = await service.prepareUpdate(
+        existingVehicle,
+        { plate: 'PLATE-2' },
+        tenantId,
+      );
+
+      expect(payload).not.toHaveProperty('make_brand_id');
+      expect(persistence.findMakeBrandId).not.toHaveBeenCalled();
+    });
+
     it('clears identity-derived fields when the plate changes', async () => {
       await expect(
         service.prepareUpdate(existingVehicle, { plate: 'PLATE-2' }, tenantId),

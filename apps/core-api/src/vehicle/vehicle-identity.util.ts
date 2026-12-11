@@ -78,8 +78,11 @@ export function stripVehicleIdentityResolutionState<
   return publicVehicle;
 }
 
+/**
+ * Clears the identity-derived state. `make_brand_id` is not part of it: since AUT-2148 it also comes from
+ * the free-text make via the brand master, which a plate or VIN change does not affect.
+ */
 export const VEHICLE_IDENTITY_RESET = {
-  make_brand_id: null,
   hsn: null,
   tsn: null,
   identity_keys: Prisma.JsonNull,

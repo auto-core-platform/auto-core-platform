@@ -78,6 +78,26 @@ describe('vehicle-import-apply.row (Erstzulassung)', () => {
     });
   });
 
+  it('links the imported make to the brand master on create (AUT-2148)', async () => {
+    h.prisma.brand.findFirst.mockResolvedValue({ id: 5 });
+    arrangeApply(
+      h,
+      importJobRecord({ entity_type: ImportEntityType.VEHICLE }),
+      [
+        createRow(1, 'V-1', plannedFields),
+        createRow(2, 'V-2', { ...plannedFields, vin: null, plate: 'W99XY' }),
+      ],
+    );
+
+    await h.service.applyJob(JOB_ID);
+
+    expect(h.prisma.vehicle.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ make: 'VW', make_brand_id: 5 }),
+    });
+    // The same make is looked up once per apply job.
+    expect(h.prisma.brand.findFirst).toHaveBeenCalledTimes(1);
+  });
+
   it('audits first_registration_date when a date is stored on create', async () => {
     h.prisma.vehicle.create.mockResolvedValue({
       id: 'veh-new',
