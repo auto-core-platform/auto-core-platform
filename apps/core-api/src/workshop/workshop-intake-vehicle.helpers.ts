@@ -1,4 +1,5 @@
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import {
   normalizePlate,
   withPlateNormalized,
@@ -133,6 +134,7 @@ export async function createNewIntakeVehicle(
         vin,
         plate: dto.plate?.trim() ? dto.plate : null,
         make: dto.make,
+        make_brand_id: await resolveVehicleMakeBrandId(tx, tenantId, dto.make),
         model: dto.model,
         year: dto.year,
       }),

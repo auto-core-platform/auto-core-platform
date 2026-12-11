@@ -66,6 +66,7 @@ import {
     SETTINGS_SECTION_META,
     type SettingsTab,
 } from "./settings-page-tabs"
+import { SettingsScopeNote } from "@/components/settings/settings-scope-note"
 import { SettingsOverview } from "@/components/settings/SettingsOverview"
 import { SettingsTabLoadingState } from "@/components/settings/settings-tab-shared"
 import { PageHeader } from "@/components/layout/PageHeader"
@@ -364,6 +365,7 @@ export default function SettingsPage() {
                 title={sectionTitle}
             />
 
+            <SettingsScopeNote section={activeSection} />
             <SettingsReadOnlyHint section={activeSection} />
 
             <SettingsSectionPanel

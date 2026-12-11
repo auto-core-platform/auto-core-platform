@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { resolveVehicleMakeBrandId } from './vehicle-make-brand.js';
 import { VehicleRecordSource, type Vehicle } from '@prisma/client';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -462,6 +463,11 @@ export async function applyVehicleCreateProposal(
       data: withPlateNormalized({
         tenant_id: context.tenantId,
         make: fields.make,
+        make_brand_id: await resolveVehicleMakeBrandId(
+          tx,
+          context.tenantId,
+          fields.make,
+        ),
         model: fields.model,
         year: resolveVehicleYear(
           fields.year,
@@ -653,13 +659,23 @@ async function persistVehicleUpdate(
       throwStaleProposalConflict();
     }
     if (Object.keys(updateData).length > 0) {
+      const makeBrandData =
+        typeof updateData.make === 'string'
+          ? {
+              make_brand_id: await resolveVehicleMakeBrandId(
+                tx,
+                context.tenantId,
+                updateData.make,
+              ),
+            }
+          : {};
       const result = await tx.vehicle.updateMany({
         where: {
           id: vehicleId,
           tenant_id: context.tenantId,
           ...buildPriorValuesFilter(txVehicle, changes),
         },
-        data: withPlateNormalized(updateData),
+        data: { ...withPlateNormalized(updateData), ...makeBrandData },
       });
       if (result.count === 0) {
         const stillExists = await tx.vehicle.findFirst({

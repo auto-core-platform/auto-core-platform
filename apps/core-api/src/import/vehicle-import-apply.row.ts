@@ -31,6 +31,7 @@ import {
   pickIncomingCustomFields,
 } from './import-custom-fields.util.js';
 import type { ImportJobOptions } from './import.types.js';
+import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import { toImportFirstRegistrationDate } from './vehicle-import-apply-fields.js';
 
 export type VehicleApplyContext = {
@@ -39,6 +40,30 @@ export type VehicleApplyContext = {
   actorUserId: string;
   audit: ImportAuditWriter;
 };
+
+const makeBrandCache = new WeakMap<
+  ImportApplyJob,
+  Map<string, Promise<number | null>>
+>();
+
+/** AUT-2148: brand-master link for an imported make, looked up once per make and apply job. */
+function resolveImportMakeBrandId(
+  tx: Prisma.TransactionClient,
+  ctx: VehicleApplyContext,
+  make: string,
+): Promise<number | null> {
+  let perJob = makeBrandCache.get(ctx.job);
+  if (!perJob) {
+    perJob = new Map();
+    makeBrandCache.set(ctx.job, perJob);
+  }
+  let brandId = perJob.get(make);
+  if (!brandId) {
+    brandId = resolveVehicleMakeBrandId(tx, ctx.tenantId, make);
+    perJob.set(make, brandId);
+  }
+  return brandId;
+}
 
 type VehicleSnapshotFields = {
   make: string;
@@ -93,6 +118,11 @@ async function createVehicle(
     data: withPlateNormalized({
       tenant_id: ctx.tenantId,
       make: String(payload.make),
+      make_brand_id: await resolveImportMakeBrandId(
+        tx,
+        ctx,
+        String(payload.make),
+      ),
       model: String(payload.model),
       year: Number(payload.year),
       vin: payload.vin as string | null,
@@ -175,6 +205,13 @@ async function updateVehicle(
     ...(incomingCf ? { custom_fields: before.custom_fields } : {}),
   };
   const updateData = buildVehicleUpdateData(before, payload, options);
+  if (typeof updateData.make === 'string') {
+    updateData.make_brand_id = await resolveImportMakeBrandId(
+      tx,
+      ctx,
+      updateData.make,
+    );
+  }
   if (incomingCf) {
     updateData.custom_fields = mergeCustomFieldValuesForUpdate(
       before.custom_fields,

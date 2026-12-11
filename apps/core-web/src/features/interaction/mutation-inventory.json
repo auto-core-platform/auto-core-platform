@@ -974,6 +974,20 @@
       "sourceFile": "api/locations.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Renaming, moving or deactivating a location is validated server-side (unique code, parent type, active parent); the tree refetches the confirmed state."
+    },
+    {
+      "operationId": "workshop-site-copy.opening-hours",
+      "owningHook": "useCopyOpeningHoursFromSite",
+      "sourceFile": "api/workshop-site-copy.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Copying opening hours replaces slot size and weekly hours from another site; the server checks admin role and source-site authorization."
+    },
+    {
+      "operationId": "workshop-site-copy.holidays",
+      "owningHook": "useCopyHolidaysFromSite",
+      "sourceFile": "api/workshop-site-copy.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Copying holidays skips dates that collide with existing ones; the server checks admin role and source-site authorization and reports copied and skipped counts."
     }
   ]
 }

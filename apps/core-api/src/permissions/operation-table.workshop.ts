@@ -31,6 +31,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'WorkshopHolidayController.copyHolidaysFromSite': op(
+    'workshop.holiday.manage',
+    ADMINS,
+    'site',
+  ),
   'WorkshopHolidayController.updateHoliday': op(
     'workshop.holiday.manage',
     ADMINS,
@@ -47,6 +52,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopSettingsController.updateSettings': op(
+    'workshop.settings.update',
+    ADMINS,
+    'site',
+  ),
+  'WorkshopSettingsController.copyFromSite': op(
     'workshop.settings.update',
     ADMINS,
     'site',
