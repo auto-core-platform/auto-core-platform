@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
@@ -48,11 +49,18 @@ export function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
 
 type Totals = WorkshopKpiReport['totals']
 
-function Tile({ label, value, failed, testId, delta }: { label: string; value: string; failed: boolean; testId: string; delta?: ReactNode }) {
+function Tile({ label, value, failed, testId, delta, hint }: { label: string; value: string; failed: boolean; testId: string; delta?: ReactNode; hint?: string }) {
   const { t } = useTranslation('reports')
   return (
     <div className="min-w-0 rounded-xl border bg-card p-4" data-testid={testId}>
-      <p className="text-sm text-muted-foreground">{label}</p>
+      <div className="flex items-center gap-1 text-sm text-muted-foreground">
+        <p>{label}</p>
+        {hint && (
+          <InfoHint label={t('workshopKpi.laborPerformance.hintLabel', { column: label })} data-testid={`${testId}-hint`}>
+            {hint}
+          </InfoHint>
+        )}
+      </div>
       <p className={failed ? 'mt-1 text-lg font-semibold text-destructive' : 'mt-1 break-words text-xl font-semibold tabular-nums sm:text-2xl'}>
         {failed ? t('workshopKpi.tiles.error') : value}
       </p>
@@ -85,6 +93,13 @@ export function KpiTiles({
   }
   const failed = isError || !totals
   if (failed && !isError) return null
+  const hints: Partial<Record<string, string>> = {
+    utilisation: t('workshopKpi.laborPerformance.hints.utilisation'),
+    productivity: t('workshopKpi.laborPerformance.hints.productivity'),
+    sold: t('workshopKpi.laborPerformance.hints.sold'),
+    laborNet: t('workshopKpi.laborPerformance.hints.laborNet'),
+    orders: t('workshopKpi.laborPerformance.hints.orders'),
+  }
   const items = [
     ['utilisation', t('workshopKpi.tiles.utilisation'), number(totals?.utilisation_percent, ' %', missing)],
     ['productivity', t('workshopKpi.tiles.productivity'), number(totals?.productivity_percent, ' %', missing)],
@@ -99,6 +114,7 @@ export function KpiTiles({
           key={key}
           testId={`kpi-tile-${key}`}
           label={label}
+          hint={hints[key]}
           value={value}
           failed={isError}
           delta={totals && key !== 'orders' ? <KpiDelta metric={key} diff={deltaValue(key, totals, previousTotals)} /> : null}
@@ -154,7 +170,22 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     revenuePerClockedHour: t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
   }
   return (
-    <ul className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards">
+    <div className="xl:hidden">
+    <div className="mb-2 flex items-center gap-1 text-sm text-muted-foreground">
+      <span>{t('workshopKpi.laborPerformance.cardsFormulas')}</span>
+      <InfoHint label={t('workshopKpi.laborPerformance.cardsHintLabel')} data-testid="kpi-cards-hint">
+        <ul className="space-y-1">
+          <li>{t('workshopKpi.laborPerformance.hints.utilisation')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.productivity')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.sold')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.clocked')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.available')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.openTimes')}</li>
+          <li>{t('workshopKpi.laborPerformance.hints.avgNetPerOrder')}</li>
+        </ul>
+      </InfoHint>
+    </div>
+    <ul className="space-y-3" data-testid="kpi-mechanic-cards">
       {rows.map((row) => {
         const period = formatKpiPeriod(row.period)
         const unassigned = row.key === KPI_UNASSIGNED_ROW_KEY
@@ -194,5 +225,6 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
         )
       })}
     </ul>
+    </div>
   )
 }

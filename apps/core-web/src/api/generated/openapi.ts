@@ -13965,6 +13965,13 @@ export interface components {
             workshop_order_id: string;
             order_number: string;
         };
+        WorkshopKpiUnbilledWorkDto: {
+            order_count: number;
+            /** @description Labor hours on the orders, 2 decimals. */
+            labor_hours: string;
+            /** @description Estimated net value of all order lines. */
+            estimated_net: string;
+        };
         WorkshopKpiReportResponseDto: {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
@@ -13972,6 +13979,8 @@ export interface components {
             parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
             /** @description Labor entries without end that started before the range end, including entries started before `from`. */
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
+            /** @description Completed, not yet invoiced orders of the site up to the end of the range. */
+            unbilled_work: components["schemas"]["WorkshopKpiUnbilledWorkDto"];
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */

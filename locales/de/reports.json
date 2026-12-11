@@ -40,7 +40,7 @@
         "period": "Zeitraum",
         "available": "Verfügbar",
         "attended": "Anwesend",
-        "clocked": "Gebucht",
+        "clocked": "Gestempelt (Aufträge)",
         "sold": "Fakturiert",
         "laborNet": "Arbeit netto",
         "partsNet": "Teile netto",
@@ -55,9 +55,33 @@
         "revenuePerClockedHour": "Erlös/Std. gestempelt",
         "openTimes": "Offene Zeiten"
       },
-      "attendanceInfo": "„Anwesend“ kommt aus der Stempeluhr (Kommen/Gehen ohne Pausen). „Zeit/Anwesend“ = gebuchte Auftragszeit ÷ Anwesenheit. „Ohne Stempelung“ zählt vergangene Soll-Tage ohne Stempelung, ohne gebuchten Urlaub und ohne geschlossenen Feiertag.",
+      "hintLabel": "Erklärung: {{column}}",
+      "cardsFormulas": "Formeln",
+      "cardsHintLabel": "Erklärung: Kennzahlen",
+      "hints": {
+        "available": "Soll-Zeit laut Arbeitszeitmodell minus Urlaub, Feiertage und Schließtage.",
+        "clocked": "Auf Aufträge gestempelte Zeit (Stempeluhr), nicht Termin- oder Buchhaltungsbuchung.",
+        "sold": "Auf Rechnungen fakturierte Arbeitsstunden (Verkaufszeit).",
+        "utilisation": "Auslastung = gestempelte Zeit ÷ verfügbare Zeit.",
+        "productivity": "Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit.",
+        "laborNet": "Netto-Arbeitserlös aus Rechnungen im Zeitraum.",
+        "orders": "Anzahl fakturierter oder abgeschlossener Aufträge im Zeitraum.",
+        "avgNetPerOrder": "Nettoerlös (Arbeit + Teile + Gebühren) ÷ abgeschlossene Aufträge.",
+        "openTimes": "Zeiteinträge ohne Stempel-Ende; sie zählen noch nicht zur gestempelten Zeit.",
+        "attended": "Anwesenheit laut Stempeluhr (Kommen/Gehen ohne Pausen) an Soll-Tagen.",
+        "presenceUtilisation": "Zeit/Anwesend = gestempelte Auftragszeit ÷ Anwesenheit.",
+        "missingDays": "Vergangene Soll-Tage ohne Stempelung, ohne gebuchten Urlaub, ohne Feiertag."
+      },
       "missingNote_one": "{{count}} Tag ohne Stempelung, kein Urlaub gebucht",
       "missingNote_other": "{{count}} Tage ohne Stempelung, kein Urlaub gebucht"
+    },
+    "unbilledWork": {
+      "title": "Fertig, nicht fakturiert",
+      "summary_other": "{{count}} Aufträge · {{hours}} h · ca. {{net}} netto",
+      "summary_one": "{{count}} Auftrag · {{hours}} h · ca. {{net}} netto",
+      "note": "Stand bis {{date}}. Wert geschätzt aus den Auftragspositionen.",
+      "empty": "Keine fertigen Aufträge ohne Rechnung.",
+      "link": "Zu den abzurechnenden Aufträgen"
     },
     "partsTurnover": {
       "title": "Lagerumschlag",
@@ -72,6 +96,8 @@
         "stockedSince": "Am Lager seit",
         "daysSinceIssue": "Tage seit Abgang"
       },
+      "formula": "Umschlag = Verbrauchskosten ÷ durchschnittlicher Lagerwert im Zeitraum.",
+      "hintLabel": "Erklärung: Lagerumschlag",
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
     "csv": {
@@ -80,7 +106,7 @@
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "availableHours": "Verfügbare Stunden",
-        "clockedHours": "Gebuchte Stunden",
+        "clockedHours": "Gestempelte Stunden (Aufträge)",
         "soldHours": "Fakturierte Stunden",
         "laborNetRevenueEur": "Nettoerlös Arbeit (EUR)",
         "partsNetRevenueEur": "Nettoerlös Teile (EUR)",

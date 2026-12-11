@@ -14,7 +14,7 @@ const meta = { from: '2026-11-07', to: '2026-12-06', timezone: 'Europe/Vienna', 
 const reportOf = (data: unknown[], totals: unknown) => ({ data, totals, meta, parts_turnover: kpiEmptyTurnover, open_labor_entries: [] })
 const mechanic = kpiRow('m1', 'Mechaniker Eins', attendance)
 const columns = reportsDe.workshopKpi.laborPerformance.columns
-const info = reportsDe.workshopKpi.laborPerformance.attendanceInfo
+const info = reportsDe.workshopKpi.laborPerformance.hints.missingDays
 
 const emptyTotals = kpiRow('total', null, {
   available_hours: '0.00', attended_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00', labor_net_revenue: '0.00',
@@ -50,8 +50,8 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await openMockedKpiReport(page, reportOf([mechanic], kpiRow('total', null, attendance)))
 
-    await expect(page.getByRole('columnheader', { name: columns.attended, exact: true })).toBeVisible()
-    await page.getByTestId('kpi-rate-hint').click()
+    await expect(page.getByRole('columnheader', { name: new RegExp(columns.attended) })).toBeVisible()
+    await page.getByTestId('kpi-hint-missingDays').click()
     await expect(page.getByText(info)).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
@@ -100,8 +100,8 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     const hidden = { ...attendance, attended_hours: null, presence_utilisation_percent: null, missing_attendance_days: null }
     await openMockedKpiReport(page, reportOf([kpiRow('m1', 'Mechaniker Eins', hidden)], kpiRow('total', null, hidden)))
 
-    await expect(page.getByRole('columnheader', { name: columns.clocked, exact: true })).toBeVisible()
-    await expect(page.getByRole('columnheader', { name: columns.attended, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('columnheader', { name: new RegExp(columns.clocked.replace(/[()]/g, '.')) })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: new RegExp(columns.attended) })).toHaveCount(0)
     await expect(page.getByRole('columnheader', { name: columns.missingDays })).toHaveCount(0)
     await expect(page.getByTestId('kpi-missing-attendance')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
