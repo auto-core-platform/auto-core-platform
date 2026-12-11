@@ -22,14 +22,14 @@ export function LocationTreeItem({ location, level = 0, renderActions }: Locatio
         <div className="select-none">
             <div
                 className={cn(
-                    "flex items-center gap-2 p-2 hover:bg-muted rounded-md group",
+                    "flex items-center gap-2 p-2 hover:bg-muted rounded-md group max-sm:flex-wrap",
                     level > 0 && "ml-4 border-l-2 border-border",
                     inactive && "opacity-60"
                 )}
             >
                 <button
                     type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left max-sm:basis-full"
                     onClick={() => setExpanded(!expanded)}
                     aria-expanded={hasChildren ? expanded : undefined}
                 >

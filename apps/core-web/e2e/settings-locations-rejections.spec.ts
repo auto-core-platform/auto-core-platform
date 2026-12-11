@@ -43,8 +43,8 @@ async function submitBinUnderBin(page: Page) {
 }
 
 async function deleteShelf(page: Page) {
-  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Lagerort Regal A (R-A) löschen' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen', exact: true }).click()
 }
 
 const CASES: Case[] = [
