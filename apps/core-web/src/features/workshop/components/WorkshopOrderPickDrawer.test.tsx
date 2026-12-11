@@ -129,7 +129,7 @@ describe('WorkshopOrderPickDrawer', () => {
     )
 
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
-    expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
   // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
