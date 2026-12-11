@@ -7926,6 +7926,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-outbound-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pickable outgoing sets of an appointment day (picking list source) */
+        get: operations["TyreOutboundAssignmentController_listPickable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-outbound-assignments/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outgoing set assignment of a workshop order */
+        get: operations["TyreOutboundAssignmentController_getForOrder"];
+        /** Assign the outgoing stored set to a booked order */
+        put: operations["TyreOutboundAssignmentController_assign"];
+        post?: never;
+        /** Remove the outgoing set assignment of an order */
+        delete: operations["TyreOutboundAssignmentController_release"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop-orders/{id}/tyre-measurements": {
         parameters: {
             query?: never;
@@ -19711,6 +19747,44 @@ export interface components {
             signedAt: string;
             /** @example tyre-storage-receipt-ack-v1.0 */
             acknowledgementVersion: string;
+        };
+        TyreOutboundSetDto: {
+            tyreSetId: string;
+            number: string;
+            label: string;
+            /** @example IN_STORAGE */
+            status: string;
+            locationCode?: string | null;
+            binLabel?: string | null;
+        };
+        TyreOutboundPickableItemDto: {
+            assignmentId: string;
+            workshopOrderId: string;
+            orderNumber: string;
+            scheduledStartAt: string;
+            plate?: string | null;
+            set: components["schemas"]["TyreOutboundSetDto"];
+        };
+        TyreOutboundPickableListDto: {
+            /** @example 2026-12-07 */
+            date: string;
+            items: components["schemas"]["TyreOutboundPickableItemDto"][];
+        };
+        TyreOutboundCompetingOrderDto: {
+            workshopOrderId: string;
+            orderNumber: string;
+        };
+        TyreOutboundAssignmentStateDto: {
+            workshopOrderId: string;
+            /** @enum {string} */
+            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE";
+            /** @description True only for an unambiguous assignment on a booked order. */
+            pickable: boolean;
+            set?: components["schemas"]["TyreOutboundSetDto"] | null;
+            competingOrders: components["schemas"]["TyreOutboundCompetingOrderDto"][];
+        };
+        TyreOutboundAssignDto: {
+            tyreSetId: string;
         };
         CreateTyreMeasurementDto: {
             wheels: components["schemas"]["CreateTyreWheelDto"][];
@@ -36562,6 +36636,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreReceiptSignatureResponseDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_listPickable: {
+        parameters: {
+            query?: {
+                /** @description Appointment day (site time zone). Defaults to today. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundPickableListDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_getForOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundAssignmentStateDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreOutboundAssignDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundAssignmentStateDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundAssignmentStateDto"];
                 };
             };
         };

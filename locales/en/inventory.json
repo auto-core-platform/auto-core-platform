@@ -1012,6 +1012,20 @@
       "suggest": "Next free bin: {{bin}}",
       "loadFailed": "Could not load bin occupancy."
     },
+    "outbound": {
+      "title": "Set to take out",
+      "hintLabel": "Hint on the set to take out",
+      "note": "Only the set chosen here goes on the pick slip. A season match alone is not enough. If a set is chosen on several orders, resolve the assignment here.",
+      "choose": "Choose set",
+      "conflict": "Set also chosen on order {{orders}}",
+      "unavailable": "Set no longer in storage",
+      "remove": "Remove assignment",
+      "saved": "Set assigned",
+      "removed": "Assignment removed",
+      "failed": "Assignment failed",
+      "loadFailed": "Could not load the assignment.",
+      "noStored": "No stored set"
+    },
     "swap": {
       "title": "Wheel swap",
       "open": "Wheel swap",

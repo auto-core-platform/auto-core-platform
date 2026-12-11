@@ -230,7 +230,7 @@ describe('work order Räderwechsel page and palette parity (AUT-2097)', () => {
     createdAt: '2026-01-01T12:00:00Z',
   }
 
-  function paletteItem(role: TestRole, record: WorkshopOrder, navigate = vi.fn()) {
+  function paletteItem(role: TestRole, record: WorkshopOrder, navigate = vi.fn(), itemId: string = ENTITY_ACTION_IDS.tyreSetSwap) {
     const workshop = { navigate, generatePdf: {} as never, t: translations.workshop }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: record.id }, accessForRole(role), '', { order: record }, translations,
@@ -244,7 +244,7 @@ describe('work order Räderwechsel page and palette parity (AUT-2097)', () => {
         salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
       },
     )
-    return section?.items.find((item) => item.id === ENTITY_ACTION_IDS.tyreSetSwap)
+    return section?.items.find((item) => item.id === itemId)
   }
 
   it.each(['OWNER', 'ADMIN', 'SALES', 'TECH', 'ACCOUNTING', 'DEMO', null, undefined] as const)(
@@ -266,6 +266,32 @@ describe('work order Räderwechsel page and palette parity (AUT-2097)', () => {
         expect(button).toBeNull()
         expect(item).toBeUndefined()
       }
+    },
+  )
+
+  const booked = { ...order, status: 'SCHEDULED' as const, scheduled_start_at: '2026-12-14T09:00:00Z' }
+
+  it.each([
+    [ENTITY_ACTION_IDS.tyreSetOutboundAssign, 'Auszulagernder Satz'],
+    [ENTITY_ACTION_IDS.tyreSetOutboundRemove, 'Zuordnung entfernen'],
+  ])('offers %s for booked orders under the check-out gate and opens the order with ?action', (id, label) => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      const navigate = vi.fn()
+      const item = paletteItem(role, booked, navigate, id)
+      expect(item?.label).toBe(label)
+      item!.onSelect()
+      expect(navigate).toHaveBeenCalledWith(`/workshop/orders/order-1?action=${id}`)
+    }
+    for (const role of ['TECH', 'ACCOUNTING', 'DEMO', null, undefined] as const) {
+      expect(paletteItem(role, booked, vi.fn(), id)).toBeUndefined()
+    }
+  })
+
+  it.each([ENTITY_ACTION_IDS.tyreSetOutboundAssign, ENTITY_ACTION_IDS.tyreSetOutboundRemove])(
+    'does not offer %s for an order without an appointment or already in progress',
+    (id) => {
+      expect(paletteItem('ADMIN', { ...booked, scheduled_start_at: null }, vi.fn(), id)?.disabled ?? true).toBeTruthy()
+      expect(paletteItem('ADMIN', { ...booked, status: 'IN_PROGRESS' }, vi.fn(), id)?.disabled ?? true).toBeTruthy()
     },
   )
 

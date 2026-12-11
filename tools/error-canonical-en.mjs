@@ -146,6 +146,10 @@ export const CANONICAL_EN_MESSAGES = {
     'This code matches several tire sets. Scan the label or enter the full ID.',
   TYRE_SET_IDEMPOTENCY_CONFLICT:
     'This tire set was already saved with different data. Reload the page.',
+  TYRE_OUTBOUND_ORDER_NOT_BOOKED:
+    'The order has no open appointment. Book an appointment first.',
+  TYRE_OUTBOUND_VEHICLE_MISMATCH:
+    'The tire set belongs to a different vehicle than the order. Choose a set of this vehicle.',
   TYRE_PREPARATION_CHANGED:
     'The preparation was changed in the meantime. Reload the page.',
   TYRE_PREPARE_NO_WORKING_DAY:
