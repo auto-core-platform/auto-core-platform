@@ -43,6 +43,7 @@ import {
 } from './workshop-intake.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
+import { customerNameTermWhere } from './workshop-customer-name-search.helpers.js';
 
 describe('workshop-intake.helpers', () => {
   describe('resolveFindAllPagination', () => {
@@ -97,9 +98,6 @@ describe('workshop-intake.helpers', () => {
               order_number: { contains: 'BMW', mode: 'insensitive' },
             }),
             expect.objectContaining({
-              id: { contains: 'BMW', mode: 'insensitive' },
-            }),
-            expect.objectContaining({
               customer: expect.any(Object),
             }),
             expect.objectContaining({
@@ -108,6 +106,46 @@ describe('workshop-intake.helpers', () => {
           ]),
         }),
       );
+    });
+  });
+
+  describe('buildWorkshopOrderFindAllWhere (AUT-2031)', () => {
+    const customerOr = (search: string) => {
+      const where = buildWorkshopOrderFindAllWhere('t', 's', search);
+      const clause = (where.OR as Array<Record<string, unknown>>).find(
+        (c) => 'customer' in c,
+      ) as { customer: { OR: unknown[] } };
+      return { where, or: clause.customer.OR };
+    };
+
+    it('never searches the order UUID', () => {
+      const { where } = customerOr('4b');
+      expect(JSON.stringify(where)).not.toContain('"id"');
+    });
+
+    it('matches multi-word names in any order via AND of terms', () => {
+      for (const q of ['Johanna Huber', 'Huber Johanna']) {
+        const [first, second] = q.split(' ');
+        expect(customerOr(q).or).toContainEqual({
+          AND: [customerNameTermWhere(first), customerNameTermWhere(second)],
+        });
+      }
+    });
+
+    it('normalizes 0660 and +43 660 to the same phone_digits key', () => {
+      const a = customerOr('0660 1234567').or;
+      const b = customerOr('+43 660 1234567').or;
+      const key = { phone_digits: { contains: '06601234567' } };
+      expect(a).toContainEqual(key);
+      expect(b).toContainEqual(key);
+    });
+
+    it('searches e-mail and keeps tenant and site scope', () => {
+      const { where, or } = customerOr('a@b.at');
+      expect(or).toContainEqual({
+        email: { contains: 'a@b.at', mode: 'insensitive' },
+      });
+      expect(where).toMatchObject({ tenant_id: 't', site_id: 's' });
     });
   });
 
