@@ -143,7 +143,9 @@ test.describe("Split invoicing settings (AUT-640)", () => {
     await expect(
       page.getByRole("checkbox", { name: copy.toggle }),
     ).toBeDisabled();
-    await expect(page.getByText(copy.ownerOnly)).toBeVisible();
+    await expect(
+      page.getByTestId("split-invoicing-settings").getByText(copy.ownerOnly),
+    ).toBeVisible();
     expect(mocks.patches).toEqual([]);
     await attach(page, testInfo, "split-invoicing-admin-read-only-de-1280");
   });

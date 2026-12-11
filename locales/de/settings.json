@@ -176,6 +176,12 @@
         "removed": "Empfänger entfernt",
         "removeFailed": "Empfänger konnte nicht entfernt werden"
       }
+    },
+    "inventoryFourEyes": {
+      "title": "Inventur buchen",
+      "toggle": "Vier-Augen-Prinzip",
+      "toggleHint": "Wer eine Inventur abgeschlossen hat, darf sie nicht selbst buchen. Eine zweite Person muss buchen. Nur der Inhaber kann das ändern.",
+      "ownerOnly": "Nur Inhaber"
     }
   },
   "revenueGroups": {
@@ -221,7 +227,8 @@
       "logoUrl": "Logo-URL (optional)",
       "saveChanges": "Änderungen speichern",
       "create": "Marke anlegen",
-      "logoUrlPlaceholder": "https://…"
+      "logoUrlPlaceholder": "https://…",
+      "logoUrlInvalid": "Bitte eine gültige Adresse mit https:// angeben."
     },
     "toast": {
       "typeRequired": "Marke muss mindestens einen Typ haben",
@@ -239,6 +246,9 @@
       "vehicleMakeBadge": "Fahrzeugmarke",
       "partManufacturerBadge": "Teilehersteller",
       "deleteConfirm": "Möchten Sie diese Marke wirklich löschen?",
+      "deleteTitle": "{{name}} löschen?",
+      "deleteCancel": "Abbrechen",
+      "deleteAction": "Löschen",
       "editAria": "Marke {{name}} bearbeiten",
       "deleteAria": "Marke {{name}} löschen"
     },
@@ -732,7 +742,8 @@
       "importSuccess": "{{imported}} gesetzliche Feiertage importiert ({{skipped}} übersprungen)",
       "importFailed": "Gesetzliche Feiertage konnten nicht importiert werden",
       "holidayDeleted": "Feiertag gelöscht",
-      "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden"
+      "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden",
+      "breakInvalid": "Die Pause am {{day}} muss innerhalb der Öffnungszeit liegen"
     },
     "holidayDialog": {
       "editTitle": "Feiertag bearbeiten",
@@ -771,7 +782,15 @@
       "openPlanner": "Im Planer umplanen",
       "saveAnyway": "Trotzdem speichern",
       "checkFailed": "Auswirkung auf Termine konnte nicht geprüft werden"
-    }
+    },
+    "breakLabel": "Pause",
+    "breakAdd": "+ Pause",
+    "breakAddAria": "Pause hinzufügen {{day}}",
+    "breakRemove": "Entfernen",
+    "breakRemoveAria": "Pause entfernen {{day}}",
+    "breakStartAria": "Pausenbeginn {{day}}",
+    "breakEndAria": "Pausenende {{day}}",
+    "copyToWeekdays": "Mo auf Mo–Fr übernehmen"
   },
   "labor": {
     "categories": {
@@ -986,6 +1005,18 @@
         "rate": "Stundensatz ab 0 angeben",
         "duplicate": "Code bereits vergeben"
       },
+      "rateChange": {
+        "validFrom": "Gültig ab",
+        "history": "Verlauf",
+        "from": "Ab {{date}}",
+        "planned": "geplant",
+        "current": "aktuell",
+        "hintLabel": "Hinweis zum Startdatum",
+        "startNote": "Der neue Satz gilt für Leistungen ab diesem Datum. Bereits gespeicherte Positionen behalten ihren Satz.",
+        "impact_one": "{{count}} offene Position mit anderem Satz",
+        "impact_other": "{{count}} offene Positionen mit anderem Satz",
+        "impactFailed": "Vorschau nicht geladen"
+      },
       "toast": {
         "saved": "Preisgruppe gespeichert",
         "saveFailed": "Preisgruppe nicht gespeichert",
@@ -1040,7 +1071,14 @@
         "quantity": "Menge muss größer 0 sein",
         "ref": "Referenz (Arbeitscode, Teilenummer) bzw. Text angeben"
       },
-      "loadMore": "Mehr laden"
+      "loadMore": "Mehr laden",
+      "itemRef": "Code / Text",
+      "operationSearch": "Code oder Text suchen",
+      "operationNoHits": "Kein Arbeitswert gefunden",
+      "itemsTotal": "Summe Positionen",
+      "packagePrice": "Paketpreis",
+      "operationHits": "Treffer",
+      "priceFromMaster": "{{count}} Position(en) ohne Preis: Preis aus Stamm, nicht enthalten"
     }
   },
   "voiceTranslation": {
@@ -2361,5 +2399,32 @@
         "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
       }
     }
+  },
+  "scopeNote": {
+    "site": "Gilt für Standort:",
+    "tenant": "Gilt für alle Standorte",
+    "switchAria": "Standort wechseln",
+    "switchFailed": "Standort konnte nicht gewechselt werden"
+  },
+  "copyFromSite": {
+    "button": "Von Standort übernehmen",
+    "sourceLabel": "Quell-Standort",
+    "sourcePlaceholder": "Standort wählen",
+    "cancel": "Abbrechen",
+    "confirm": "Übernehmen",
+    "hours": {
+      "title": "Öffnungszeiten übernehmen",
+      "effect": "Slot-Größe und Wochenzeiten des gewählten Standorts ersetzen die Werte dieses Standorts."
+    },
+    "holidays": {
+      "title": "Feiertage übernehmen",
+      "effect": "Feiertage des gewählten Standorts werden ergänzt. Vorhandene Tage bleiben unverändert."
+    },
+    "toast": {
+      "hoursCopied": "Öffnungszeiten von {{site}} übernommen",
+      "holidaysCopied": "{{copied}} Feiertage von {{site}} übernommen ({{skipped}} übersprungen)",
+      "failed": "Übernahme fehlgeschlagen"
+    },
+    "hintLabel": "Hinweis zur Übernahme"
   }
 }

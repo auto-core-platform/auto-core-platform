@@ -19,6 +19,7 @@ import {
 import {
   DEFAULT_OPENING_HOURS,
   SLOT_MINUTES,
+  isBreakValid,
   isOpenWindowValid,
   isValidIanaTimeZone,
 } from './workshop-hours.defaults.js';
@@ -81,6 +82,8 @@ export class WorkshopSettingsService {
             is_closed: hour.isClosed,
             open_time: hour.openTime,
             close_time: hour.closeTime,
+            break_start: hour.isClosed ? null : (hour.breakStart ?? null),
+            break_end: hour.isClosed ? null : (hour.breakEnd ?? null),
           },
         });
       }
@@ -276,6 +279,11 @@ export class WorkshopSettingsService {
           `Weekday ${hour.weekday} closeTime must be after openTime`,
         );
       }
+      if (!hour.isClosed && !isBreakValid(hour)) {
+        throw new BadRequestException(
+          `Weekday ${hour.weekday} break must be inside the opening hours`,
+        );
+      }
     }
   }
 
@@ -298,6 +306,8 @@ export class WorkshopSettingsService {
           isClosed: hour.is_closed,
           openTime: hour.open_time,
           closeTime: hour.close_time,
+          breakStart: hour.break_start,
+          breakEnd: hour.break_end,
         }),
       ),
     };

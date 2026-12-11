@@ -148,6 +148,7 @@ export const ENTITY_ACTION_IDS = {
   inventoryCountPost: 'inventoryCount.post',
   inventoryCountPrint: 'inventoryCount.print',
   inventoryCountCancel: 'inventoryCount.cancel',
+  inventoryCountAddLine: 'inventoryCount.addLine',
   inventoryCountCancelCompleted: 'inventoryCount.cancelCompleted',
   inventoryCountLineRecount: 'inventoryCount.lineRecount',
   stockTransferCreate: 'stockTransfer.create',

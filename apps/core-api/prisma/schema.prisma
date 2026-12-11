@@ -171,6 +171,7 @@ model Tenant {
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
+  laborPriceGroupRates             LaborPriceGroupRate[]
   laborPackages                    LaborPackage[]
   laborPackageVersions             LaborPackageVersion[]
   laborPackageItems                LaborPackageItem[]
@@ -392,6 +393,10 @@ model User {
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
   transfersReceived                 StockTransfer[]              @relation("StockTransferReceivedBy")
   inventoryCountsCreated            InventoryCount[]             @relation("InventoryCountCreatedBy")
+  inventoryCountsOpened             InventoryCount[]             @relation("InventoryCountOpenedBy")
+  inventoryCountsCompleted          InventoryCount[]             @relation("InventoryCountCompletedBy")
+  inventoryCountsPosted             InventoryCount[]             @relation("InventoryCountPostedBy")
+  inventoryCountsCancelled          InventoryCount[]             @relation("InventoryCountCancelledBy")
   inventoryCountEntries             InventoryCountEntry[]        @relation("InventoryCountEntryCountedBy")
   confirmedDocumentBrandProfiles    DocumentBrandProfile[]       @relation("DocumentBrandConfirmedBy")
   requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
@@ -1247,6 +1252,8 @@ model FinanceSettings {
   /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
   split_invoicing_enabled        Boolean   @default(false)
   dunning_enabled                Boolean   @default(false)
+  /// AUT-2122: a stocktake may not be posted by the user who completed it.
+  inventory_count_four_eyes      Boolean   @default(false)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
 
@@ -4958,6 +4965,9 @@ model WorkshopOpeningHour {
   is_closed  Boolean @default(false)
   open_time  String  @default("07:30")
   close_time String  @default("17:00")
+  /// Optional break inside the open window (HH:MM); both set or both null.
+  break_start String?
+  break_end   String?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, weekday])
@@ -6443,6 +6453,7 @@ model LaborPriceGroup {
   is_active          Boolean           @default(true)
   customers          Customer[]
   cost_bearer_payers CostBearerPayer[]
+  rates              LaborPriceGroupRate[]
   created_at         DateTime          @default(now())
   updated_at         DateTime          @updatedAt
 
@@ -6450,6 +6461,22 @@ model LaborPriceGroup {
   @@unique([tenant_id, code])
   @@index([tenant_id])
   @@map("labor_price_groups")
+}
+
+/// AUT-2144: hourly rate of a price group from `valid_from` on (history and planned changes).
+model LaborPriceGroupRate {
+  id                   String          @id @default(uuid()) @db.Uuid
+  tenant_id            String
+  tenant               Tenant          @relation(fields: [tenant_id], references: [id])
+  labor_price_group_id String          @db.Uuid
+  labor_price_group    LaborPriceGroup @relation(fields: [tenant_id, labor_price_group_id], references: [tenant_id, id], onDelete: Cascade)
+  hourly_rate          Decimal         @db.Decimal(10, 2)
+  valid_from           DateTime        @db.Date
+  created_at           DateTime        @default(now())
+
+  @@unique([tenant_id, labor_price_group_id, valid_from])
+  @@index([tenant_id])
+  @@map("labor_price_group_rates")
 }
 
 model LaborCategory {
@@ -7521,9 +7548,18 @@ model InventoryCount {
   created_by_user_id   String?
   created_by           User?                @relation("InventoryCountCreatedBy", fields: [created_by_user_id], references: [id])
   opened_at            DateTime?
+  /// AUT-2122: who moved the count through each step (null for counts that predate the columns).
+  opened_by_user_id    String?
+  opened_by            User?                @relation("InventoryCountOpenedBy", fields: [opened_by_user_id], references: [id])
   completed_at         DateTime?
+  completed_by_user_id String?
+  completed_by         User?                @relation("InventoryCountCompletedBy", fields: [completed_by_user_id], references: [id])
   posted_at            DateTime?
+  posted_by_user_id    String?
+  posted_by            User?                @relation("InventoryCountPostedBy", fields: [posted_by_user_id], references: [id])
   cancelled_at         DateTime?
+  cancelled_by_user_id String?
+  cancelled_by         User?                @relation("InventoryCountCancelledBy", fields: [cancelled_by_user_id], references: [id])
   /// Why the count was cancelled (mandatory on cancel).
   cancel_reason        String?
   lines                InventoryCountLine[]
@@ -7551,6 +7587,8 @@ model InventoryCountLine {
   location              StorageLocation       @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id])
   expected_qty_snapshot Decimal               @db.Decimal(10, 3)
   added_on_scanner      Boolean               @default(false)
+  /// Added in the web app after the count was opened (the snapshot only holds bins with stock).
+  added_on_web          Boolean               @default(false)
   /// Set when a reviewer sent the line back for a recount; cleared by the next entry.
   recount_requested     Boolean               @default(false)
   /// Latest entry quantity; null until counted.

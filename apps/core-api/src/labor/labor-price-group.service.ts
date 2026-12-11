@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -10,6 +11,12 @@ import type {
   CreateLaborPriceGroupDto,
   UpdateLaborPriceGroupDto,
 } from './dto/labor-price-group.dto.js';
+import {
+  pickRateAt,
+  recordRateFrom,
+  toIsoDate,
+  type PriceGroupRateRow,
+} from './labor-price-group-rate.helpers.js';
 import { withConflictHandling } from './labor-shared.helpers.js';
 
 type PriceGroupRow = {
@@ -20,14 +27,25 @@ type PriceGroupRow = {
   is_active: boolean;
   created_at: Date;
   updated_at: Date;
+  rates?: PriceGroupRateRow[];
 };
 
+const ratesNewestFirst = { orderBy: { valid_from: 'desc' as const } };
+
 function mapPriceGroup(row: PriceGroupRow) {
+  const rates = row.rates ?? [];
   return {
     id: row.id,
     code: row.code,
     name: row.name,
-    hourly_rate: Number(row.hourly_rate),
+    hourly_rate: Number(
+      pickRateAt(row.hourly_rate, rates, toIsoDate(new Date())),
+    ),
+    rates: rates.map((rate) => ({
+      id: rate.id,
+      hourly_rate: Number(rate.hourly_rate),
+      valid_from: toIsoDate(rate.valid_from),
+    })),
     is_active: row.is_active,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -51,6 +69,7 @@ export class LaborPriceGroupService {
     const rows = await this.prisma.laborPriceGroup.findMany({
       where: { tenant_id: tenantId },
       orderBy: [{ code: 'asc' }],
+      include: { rates: ratesNewestFirst },
     });
     return { data: rows.map(mapPriceGroup) };
   }
@@ -85,27 +104,89 @@ export class LaborPriceGroupService {
   async update(id: string, dto: UpdateLaborPriceGroupDto) {
     this.assertCanManage();
     const tenantId = await this.tenantContext.getTenantId();
+    if (dto.valid_from !== undefined && dto.hourly_rate === undefined) {
+      throw new BadRequestException('valid_from needs an hourly_rate');
+    }
+    const today = toIsoDate(new Date());
+    const validFrom = dto.valid_from ?? today;
+    if (validFrom < today) {
+      throw new BadRequestException('valid_from must not be in the past');
+    }
     return withConflictHandling(async () => {
-      const result = await this.prisma.laborPriceGroup.updateMany({
+      const existing = await this.prisma.laborPriceGroup.findFirst({
         where: { id, tenant_id: tenantId },
-        data: {
-          ...(dto.code !== undefined ? { code: dto.code } : {}),
-          ...(dto.name !== undefined ? { name: dto.name } : {}),
-          ...(dto.hourly_rate !== undefined
-            ? { hourly_rate: new Prisma.Decimal(dto.hourly_rate) }
-            : {}),
-          ...(dto.is_active !== undefined ? { is_active: dto.is_active } : {}),
-        },
+        include: { rates: ratesNewestFirst },
       });
-      if (result.count === 0) {
+      if (!existing) {
         throw new NotFoundException(
           `Labor price group with ID "${id}" not found`,
         );
       }
-      const updated = await this.prisma.laborPriceGroup.findFirstOrThrow({
-        where: { id, tenant_id: tenantId },
+      const rateChange = dto.hourly_rate;
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const startsNow =
+          rateChange !== undefined &&
+          (await recordRateFrom(
+            tx,
+            existing,
+            new Prisma.Decimal(rateChange),
+            validFrom,
+            today,
+          ));
+        return tx.laborPriceGroup.update({
+          where: { tenant_id_id: { tenant_id: tenantId, id } },
+          data: {
+            ...(dto.code !== undefined ? { code: dto.code } : {}),
+            ...(dto.name !== undefined ? { name: dto.name } : {}),
+            ...(rateChange !== undefined && startsNow
+              ? { hourly_rate: new Prisma.Decimal(rateChange) }
+              : {}),
+            ...(dto.is_active !== undefined
+              ? { is_active: dto.is_active }
+              : {}),
+          },
+          include: { rates: ratesNewestFirst },
+        });
       });
       return mapPriceGroup(updated);
     }, codeTakenMessage(dto.code));
+  }
+
+  /**
+   * Open labor lines of this group's customers whose stored hourly rate differs
+   * from the planned rate: lines of tasks that are not done, on orders that are
+   * not closed, scheduled on or after the change date (or not scheduled yet).
+   */
+  async rateImpact(id: string, hourlyRate: number, validFrom: string) {
+    this.assertCanManage();
+    const tenantId = await this.tenantContext.getTenantId();
+    const group = await this.prisma.laborPriceGroup.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!group) {
+      throw new NotFoundException(
+        `Labor price group with ID "${id}" not found`,
+      );
+    }
+    const open_positions = await this.prisma.workshopTaskLineItem.count({
+      where: {
+        tenant_id: tenantId,
+        type: 'LABOR',
+        hourly_rate_snapshot: { not: new Prisma.Decimal(hourlyRate) },
+        workshop_task: {
+          status: { not: 'DONE' },
+          OR: [
+            { scheduled_date: null },
+            { scheduled_date: { gte: new Date(`${validFrom}T00:00:00.000Z`) } },
+          ],
+          workshop_order: {
+            status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+            customer: { labor_price_group_id: id },
+          },
+        },
+      },
+    });
+    return { open_positions };
   }
 }

@@ -134,18 +134,60 @@ describe('LaborPackageService', () => {
     ]);
   });
 
-  it('rejects an unknown operation code', async () => {
-    const { service } = build();
-    await expect(
-      service.create({
-        code: 'X',
-        name: 'X',
-        version: versionInput({
-          items: [{ type: 'LABOR', laborOperationCode: 'NOPE', quantity: 1 }],
-        }),
+  it('resolves codes and SKUs regardless of letter case', async () => {
+    const { service, tx } = build();
+    tx.laborOperation.findMany.mockResolvedValue([{ id: OP, code: 'BRK-003' }]);
+    tx.catalogItem.findMany.mockResolvedValue([{ id: 'cat-1', sku: 'OIL-5W30' }]);
+
+    await service.create({
+      code: 'X',
+      name: 'X',
+      version: versionInput({
+        items: [
+          { type: 'LABOR', laborOperationCode: 'brk-003', quantity: 1 },
+          { type: 'PART', catalogItemSku: 'oil-5w30', quantity: 1 },
+        ],
       }),
-    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+
+    expect(tx.laborOperation.findMany.mock.calls[0][0].where.OR).toEqual([
+      { code: { equals: 'brk-003', mode: 'insensitive' } },
+    ]);
+    expect(tx.laborPackageItem.createMany.mock.calls[0][0].data).toMatchObject([
+      { labor_operation_id: OP },
+      { catalog_item_id: 'cat-1' },
+    ]);
   });
+
+  it.each([
+    [
+      'LABOR_PACKAGE_OPERATION_NOT_FOUND',
+      [{ type: 'LABOR', laborOperationCode: ' Bremsscheibe ', quantity: 1 }],
+      '1',
+      'Bremsscheibe',
+    ],
+    [
+      'LABOR_PACKAGE_PART_NOT_FOUND',
+      [
+        { type: 'TEXT', description: 'Hinweis', quantity: 0 },
+        { type: 'PART', catalogItemSku: 'NOPE', quantity: 1 },
+      ],
+      '2',
+      'NOPE',
+    ],
+  ] as const)(
+    'names the position and code of an unknown reference (%s)',
+    async (code, items, position, reference) => {
+      const { service } = build();
+      await expect(
+        service.create({
+          code: 'X',
+          name: 'X',
+          version: versionInput({ items: [...items] }),
+        }),
+      ).rejects.toMatchObject({ response: { code, position, reference } });
+    },
+  );
 
   it('scopes reads to the tenant and 404s on a foreign package', async () => {
     const { service, prisma } = build();

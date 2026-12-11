@@ -2,6 +2,10 @@ import { Prisma } from '@prisma/client';
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeVehicleMakeAlias } from '../catalog/vehicle-make-alias.util.js';
+import {
+  toIsoDate,
+  validRateSelect,
+} from './labor-price-group-rate.helpers.js';
 
 export type LaborTimeSource = 'FITMENT' | 'OPERATION';
 export type LaborRateSource = 'PRICE_GROUP' | 'OPERATION';
@@ -130,13 +134,18 @@ export function buildMakeBrandWhere(
 }
 
 /**
- * Loads the tenant's vehicle and the customer's active price-group rate.
+ * Loads the tenant's vehicle and the customer's active price-group rate valid on `date`.
  * Either id may be omitted; an id from another tenant is "not found".
  */
 export async function loadLaborResolveContext(
   prisma: PrismaService,
   tenantId: string,
-  ids: { vehicleId?: string | null; customerId?: string | null },
+  ids: {
+    vehicleId?: string | null;
+    customerId?: string | null;
+    /** Service date ("YYYY-MM-DD") that selects the price-group rate; default today. */
+    date?: string | null;
+  },
 ): Promise<LaborResolveContext> {
   const [vehicle, customer] = await Promise.all([
     ids.vehicleId
@@ -150,7 +159,11 @@ export async function loadLaborResolveContext(
           where: { id: ids.customerId, tenant_id: tenantId },
           select: {
             labor_price_group: {
-              select: { hourly_rate: true, is_active: true },
+              select: {
+                hourly_rate: true,
+                is_active: true,
+                rates: validRateSelect(ids.date ?? toIsoDate(new Date())),
+              },
             },
           },
         })
@@ -165,7 +178,9 @@ export async function loadLaborResolveContext(
   const group = customer?.labor_price_group;
   return {
     vehicle,
-    priceGroupRate: group?.is_active ? group.hourly_rate : null,
+    priceGroupRate: group?.is_active
+      ? (group.rates[0]?.hourly_rate ?? group.hourly_rate)
+      : null,
   };
 }
 

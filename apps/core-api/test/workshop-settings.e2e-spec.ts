@@ -158,6 +158,65 @@ describe('Workshop settings and holidays (e2e)', () => {
     );
   });
 
+  it('PUT /settings stores a weekday break, nulls it on closed days and keeps it tenant-scoped', async () => {
+    const hours = DEFAULT_OPENING_HOURS.map((hour) => {
+      if (hour.weekday === 2) {
+        return { ...hour, breakStart: '12:00', breakEnd: '12:30' };
+      }
+      // A break sent for a closed day is not stored.
+      if (hour.weekday === 7) {
+        return { ...hour, breakStart: '12:00', breakEnd: '12:30' };
+      }
+      return hour;
+    });
+
+    await request(app.getHttpServer())
+      .put('/api/workshop/settings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        timezone: 'Europe/Vienna',
+        slotMinutes: 30,
+        holidayCountryIso: 'AT',
+        holidaySubdivisionCode: null,
+        openingHours: hours,
+      })
+      .expect(200);
+
+    const read = await request(app.getHttpServer())
+      .get('/api/workshop/settings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    const byDay = (weekday: number) =>
+      read.body.openingHours.find(
+        (hour: { weekday: number }) => hour.weekday === weekday,
+      );
+    expect(byDay(2)).toEqual(
+      expect.objectContaining({ breakStart: '12:00', breakEnd: '12:30' }),
+    );
+    expect(byDay(1).breakStart).toBeNull();
+    expect(byDay(7).breakStart).toBeNull();
+    expect(byDay(7).breakEnd).toBeNull();
+
+    const otherTenant = await createTestTenant(
+      basePrisma,
+      'workshop-settings-break-other',
+    );
+    try {
+      const otherToken = createTestAuthToken(app.get(AuthService), otherTenant);
+      const other = await request(app.getHttpServer())
+        .get('/api/workshop/settings')
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(200);
+      expect(
+        other.body.openingHours.every(
+          (hour: { breakStart: string | null }) => hour.breakStart === null,
+        ),
+      ).toBe(true);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, otherTenant.tenantId);
+    }
+  });
+
   it('holiday CRUD supports closed and short days', async () => {
     const closed = await request(app.getHttpServer())
       .post('/api/workshop/holidays')

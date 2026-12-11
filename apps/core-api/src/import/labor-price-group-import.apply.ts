@@ -5,6 +5,10 @@ import {
   Prisma,
 } from '@prisma/client';
 import {
+  recordRateFrom,
+  toIsoDate,
+} from '../labor/labor-price-group-rate.helpers.js';
+import {
   ApplyRowStaleError,
   resolveImportExternalId,
 } from './import-apply.errors.js';
@@ -100,6 +104,7 @@ async function updateGroup(
   const existing = row.entity_id
     ? await tx.laborPriceGroup.findFirst({
         where: { tenant_id: ctx.tenantId, id: row.entity_id },
+        include: { rates: true },
       })
     : null;
   if (!existing) {
@@ -122,6 +127,16 @@ async function updateGroup(
     ],
     options,
   );
+  if (data.hourly_rate !== undefined) {
+    // Rate rows win over the base column, so an imported rate must be recorded as one.
+    await recordRateFrom(
+      tx,
+      existing,
+      new Prisma.Decimal(String(payload.hourly_rate)),
+      toIsoDate(new Date()),
+      toIsoDate(new Date()),
+    );
+  }
   const updated = await tx.laborPriceGroup.update({
     where: { id: existing.id },
     data,

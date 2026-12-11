@@ -442,30 +442,40 @@ export class LaborPackageService {
     const [ops, parts] = await Promise.all([
       codes.length
         ? tx.laborOperation.findMany({
-            where: { tenant_id: tenantId, code: { in: codes } },
+            where: {
+              tenant_id: tenantId,
+              OR: codes.map((code) => ({
+                code: { equals: code, mode: 'insensitive' as const },
+              })),
+            },
             select: { id: true, code: true },
           })
         : [],
       skus.length
         ? tx.catalogItem.findMany({
-            where: { tenant_id: tenantId, sku: { in: skus } },
+            where: {
+              tenant_id: tenantId,
+              OR: skus.map((sku) => ({
+                sku: { equals: sku, mode: 'insensitive' as const },
+              })),
+            },
             select: { id: true, sku: true },
           })
         : [],
     ]);
-    const opByCode = new Map(ops.map((o) => [o.code, o.id]));
-    const partBySku = new Map(parts.map((p) => [p.sku, p.id]));
+    const opByCode = caseInsensitiveLookup(ops.map((o) => [o.code, o.id]));
+    const partBySku = caseInsensitiveLookup(parts.map((p) => [p.sku, p.id]));
     const resolved = {
       ...dto,
       items: dto.items.map((item) => ({
         ...item,
         laborOperationId:
           item.laborOperationId ??
-          opByCode.get(item.laborOperationCode?.trim() ?? '') ??
+          opByCode(item.laborOperationCode?.trim() ?? '') ??
           null,
         catalogItemId:
           item.catalogItemId ??
-          partBySku.get(item.catalogItemSku?.trim() ?? '') ??
+          partBySku(item.catalogItemSku?.trim() ?? '') ??
           null,
       })),
     };
@@ -478,17 +488,21 @@ export class LaborPackageService {
     tenantId: string,
     dto: LaborPackageVersionInputDto,
   ) {
-    const unresolved = dto.items.some(
-      (i) =>
-        (i.type === 'LABOR' && !i.laborOperationId) ||
-        (i.type === 'PART' && !i.catalogItemId),
-    );
-    if (unresolved) {
+    dto.items.forEach((item, index) => {
+      const missingOp = item.type === 'LABOR' && !item.laborOperationId;
+      const missingPart = item.type === 'PART' && !item.catalogItemId;
+      if (!missingOp && !missingPart) return;
       throw new UnprocessableEntityException({
-        code: LABOR_PACKAGE_ERROR_CODES.ITEMS_INVALID,
+        code: missingOp
+          ? LABOR_PACKAGE_ERROR_CODES.OPERATION_NOT_FOUND
+          : LABOR_PACKAGE_ERROR_CODES.PART_NOT_FOUND,
         message: 'A referenced labor operation or part does not exist.',
+        position: String(index + 1),
+        reference: (
+          (missingOp ? item.laborOperationCode : item.catalogItemSku) ?? ''
+        ).trim(),
       });
-    }
+    });
     const opIds = [
       ...new Set(
         dto.items.flatMap((i) =>
@@ -533,4 +547,14 @@ export class LaborPackageService {
     }
     throw error;
   }
+}
+
+/** Exact match wins; otherwise the reference matches regardless of letter case. */
+function caseInsensitiveLookup(
+  entries: Array<[string, string]>,
+): (reference: string) => string | undefined {
+  const exact = new Map(entries);
+  const folded = new Map(entries.map(([key, id]) => [key.toLowerCase(), id]));
+  return (reference) =>
+    exact.get(reference) ?? folded.get(reference.toLowerCase());
 }

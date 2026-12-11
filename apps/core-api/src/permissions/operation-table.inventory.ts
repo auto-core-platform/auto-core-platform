@@ -254,6 +254,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'LaborController.priceGroupRateImpact': op(
+    'labor.price_group.manage',
+    ADMINS,
+    'tenant',
+  ),
   'LaborController.updatePriceGroup': op(
     'labor.price_group.manage',
     ADMINS,

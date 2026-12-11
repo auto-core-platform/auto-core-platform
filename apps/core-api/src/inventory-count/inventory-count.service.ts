@@ -44,6 +44,7 @@ import {
 } from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
 import {
+  INVENTORY_COUNT_ACTOR_INCLUDE,
   INVENTORY_COUNT_INCLUDE,
   lineCostKey,
   serializeInventoryCount,
@@ -100,6 +101,7 @@ export class InventoryCountService {
     const counts = await this.prisma.inventoryCount.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: INVENTORY_COUNT_ACTOR_INCLUDE,
       take: 200,
     });
     const ids = counts.map((count) => count.id);
@@ -177,9 +179,11 @@ export class InventoryCountService {
 
   async open(id: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
+    const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       await transitionInventoryCount(tx, access, id, [DRAFT], OPEN, {
         opened_at: new Date(),
+        opened_by_user_id: userId,
       });
       const count = await tx.inventoryCount.findFirstOrThrow({
         where: { id, tenant_id: access.tenantId, site_id: access.siteId },
@@ -285,6 +289,7 @@ export class InventoryCountService {
             onHand.get(`${line.catalogItemId}|${line.locationId}`) ??
             new Decimal(0),
           added_on_scanner: line.addedOnScanner ?? false,
+          added_on_web: line.addedOnWeb ?? false,
         })),
       });
     });
@@ -344,7 +349,7 @@ export class InventoryCountService {
     dto: CompleteInventoryCountDto = {},
   ): Promise<InventoryCountResponseDto> {
     const access = await this.access();
-    const userId = dto.uncountedAsZero ? await this.resolveUserId() : null;
+    const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       await this.requireStatus(tx, access, id, [COUNTING]);
       const uncounted = await tx.inventoryCountLine.findMany({
@@ -366,10 +371,11 @@ export class InventoryCountService {
       }
       await recordZeroEntries(tx, access, {
         lineIds: uncounted.map((line) => line.id),
-        userId,
+        userId: dto.uncountedAsZero ? userId : null,
       });
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
         completed_at: new Date(),
+        completed_by_user_id: userId,
       });
       // Lines sent back but not recounted lose the mark, so the reviewer can ask for them again.
       await tx.inventoryCountLine.updateMany({
@@ -414,6 +420,7 @@ export class InventoryCountService {
       }
       await transitionInventoryCount(tx, access, id, [COMPLETED], COUNTING, {
         completed_at: null,
+        completed_by_user_id: null,
         finished_counter_ids: [],
       });
       await tx.inventoryCountLine.updateMany({
@@ -440,6 +447,7 @@ export class InventoryCountService {
 
   async cancel(id: string, reason: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
+    const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       const count = await this.requireStatus(tx, access, id, [
         DRAFT,
@@ -456,7 +464,11 @@ export class InventoryCountService {
         id,
         [count.status],
         CANCELLED,
-        { cancelled_at: new Date(), cancel_reason: reason },
+        {
+          cancelled_at: new Date(),
+          cancel_reason: reason,
+          cancelled_by_user_id: userId,
+        },
       );
       await this.auditCount(tx, id, 'inventory_count.cancel', { reason });
     });

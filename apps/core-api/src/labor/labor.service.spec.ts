@@ -697,7 +697,7 @@ describe('LaborService', () => {
 
     it("uses the customer's active price group rate", async () => {
       mockPrisma.customer.findFirst.mockResolvedValue({
-        labor_price_group: { hourly_rate: 88, is_active: true },
+        labor_price_group: { hourly_rate: 88, is_active: true, rates: [] },
       });
 
       const result = await service.resolve('op-1', undefined, 'cus-1');
@@ -708,6 +708,41 @@ describe('LaborService', () => {
         timeSource: 'OPERATION',
         rateSource: 'PRICE_GROUP',
       });
+    });
+
+    it('uses the rate planned for the service date (Jänner vs. Dezember)', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        labor_price_group: {
+          hourly_rate: 88,
+          is_active: true,
+          rates: [{ hourly_rate: 95 }],
+        },
+      });
+
+      const result = await service.resolve(
+        'op-1',
+        undefined,
+        'cus-1',
+        '2027-01-15',
+      );
+
+      expect(result.hourlyRate).toBe(95);
+      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cus-1', tenant_id: 'tenant-1' },
+          select: {
+            labor_price_group: {
+              select: expect.objectContaining({
+                rates: expect.objectContaining({
+                  where: {
+                    valid_from: { lte: new Date('2027-01-15T00:00:00.000Z') },
+                  },
+                }),
+              }),
+            },
+          },
+        }),
+      );
     });
 
     it.each([
@@ -774,7 +809,7 @@ describe('LaborService', () => {
     it('never writes stored lines', async () => {
       mockPrisma.vehicle.findFirst.mockResolvedValue(vehicle);
       mockPrisma.customer.findFirst.mockResolvedValue({
-        labor_price_group: { hourly_rate: 88, is_active: true },
+        labor_price_group: { hourly_rate: 88, is_active: true, rates: [] },
       });
 
       await service.resolve('op-1', 'veh-1', 'cus-1');

@@ -2865,6 +2865,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/holidays/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyHolidaysFromSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays/{id}": {
         parameters: {
             query?: never;
@@ -2891,6 +2907,22 @@ export interface paths {
         get: operations["WorkshopController_getSettings"];
         put: operations["WorkshopController_updateSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/settings/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyOpeningHoursFromSite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5458,6 +5490,22 @@ export interface paths {
         get: operations["LaborController_listPriceGroups"];
         put?: never;
         post: operations["LaborController_createPriceGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/price-groups/{id}/rate-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_priceGroupRateImpact"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11888,6 +11936,7 @@ export interface components {
             bank_reconciliation_enabled: boolean;
             split_invoicing_enabled: boolean;
             dunning_enabled: boolean;
+            inventory_count_four_eyes: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -11898,6 +11947,8 @@ export interface components {
             /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
             split_invoicing_enabled?: boolean;
             dunning_enabled?: boolean;
+            /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
+            inventory_count_four_eyes?: boolean;
         };
         CostBearerPayerResponseDto: {
             id: string;
@@ -12812,6 +12863,10 @@ export interface components {
             openTime: string;
             /** @example 17:00 */
             closeTime: string;
+            /** @example 12:00 */
+            breakStart?: string | null;
+            /** @example 12:30 */
+            breakEnd?: string | null;
         };
         CalendarImpactRequestDto: {
             holiday?: components["schemas"]["CalendarImpactHolidayDto"];
@@ -12846,6 +12901,14 @@ export interface components {
             skipped: number;
             yearFrom: number;
             yearTo: number;
+        };
+        CopyFromSiteDto: {
+            /** Format: uuid */
+            sourceSiteId: string;
+        };
+        CopyHolidaysFromSiteResponseDto: {
+            copied: number;
+            skipped: number;
         };
         UpdateWorkshopHolidayDto: {
             name?: string;
@@ -16496,13 +16559,23 @@ export interface components {
             /** @description Whether the category is active */
             is_active?: boolean;
         };
+        LaborPriceGroupRateResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Hourly rate with two decimals */
+            hourly_rate: number;
+            /** @description First day the rate applies (YYYY-MM-DD) */
+            valid_from: string;
+        };
         LaborPriceGroupResponseDto: {
             /** Format: uuid */
             id: string;
             code: string;
             name: string;
-            /** @description Hourly rate with two decimals */
+            /** @description Hourly rate valid today, two decimals */
             hourly_rate: number;
+            /** @description Rate history and planned changes, newest first */
+            rates: components["schemas"]["LaborPriceGroupRateResponseDto"][];
             is_active: boolean;
             /** Format: date-time */
             created_at: string;
@@ -16519,10 +16592,16 @@ export interface components {
             hourly_rate: number;
             is_active?: boolean;
         };
+        LaborPriceGroupRateImpactResponseDto: {
+            /** @description Open labor lines of the group customers whose stored rate differs from the new rate */
+            open_positions: number;
+        };
         UpdateLaborPriceGroupDto: {
             code?: string;
             name?: string;
             hourly_rate?: number;
+            /** @description First day the new hourly rate applies (YYYY-MM-DD); default today */
+            valid_from?: string;
             is_active?: boolean;
         };
         LaborPackageItemResponseDto: {
@@ -18276,6 +18355,7 @@ export interface components {
              */
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
+            addedOnWeb: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
             /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
@@ -18308,6 +18388,11 @@ export interface components {
             cancelledAt?: string | null;
             cancelReason?: string | null;
             createdAt: string;
+            createdByName?: string | null;
+            openedByName?: string | null;
+            completedByName?: string | null;
+            postedByName?: string | null;
+            cancelledByName?: string | null;
             lineCount: number;
             countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
@@ -18333,6 +18418,11 @@ export interface components {
             locationId: string;
             /** @default false */
             addedOnScanner: boolean;
+            /**
+             * @description Line was added in the web app (marked as a later addition).
+             * @default false
+             */
+            addedOnWeb: boolean;
         };
         AddInventoryCountLinesDto: {
             lines: components["schemas"]["AddInventoryCountLineDto"][];
@@ -26674,6 +26764,29 @@ export interface operations {
             };
         };
     };
+    WorkshopController_copyHolidaysFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyHolidaysFromSiteResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_deleteHoliday: {
         parameters: {
             query?: never;
@@ -26747,6 +26860,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateWorkshopSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_copyOpeningHoursFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
             };
         };
         responses: {
@@ -31427,6 +31563,8 @@ export interface operations {
             query?: {
                 /** @description Customer whose price group selects the hourly rate */
                 customerId?: string;
+                /** @description Service date (YYYY-MM-DD) that selects the price-group rate; default today */
+                date?: string;
                 /** @description Vehicle that selects the fitment time */
                 vehicleId?: string;
             };
@@ -31595,6 +31733,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_priceGroupRateImpact: {
+        parameters: {
+            query: {
+                hourly_rate: number;
+                /** @description First day the new rate applies (YYYY-MM-DD) */
+                valid_from: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupRateImpactResponseDto"];
                 };
             };
         };

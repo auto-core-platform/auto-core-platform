@@ -93,6 +93,13 @@
       "serverConfirmedReason": "A count entry is append-only and records the ledger position at count time. The line shows the entry only after the server has written it."
     },
     {
+      "operationId": "inventory-count.add-line",
+      "owningHook": "useAddInventoryCountLine",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Adding a line checks the item and the stock bin on this site, then the first count entry is written. The line shows only after the server has accepted both."
+    },
+    {
       "operationId": "stock-transfer.create",
       "owningHook": "useCreateStockTransfer",
       "sourceFile": "api/stock-transfers.ts",
@@ -960,6 +967,20 @@
       "sourceFile": "api/workshop-reschedule-notice.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
+    },
+    {
+      "operationId": "workshop-site-copy.opening-hours",
+      "owningHook": "useCopyOpeningHoursFromSite",
+      "sourceFile": "api/workshop-site-copy.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Copying opening hours replaces slot size and weekly hours from another site; the server checks admin role and source-site authorization."
+    },
+    {
+      "operationId": "workshop-site-copy.holidays",
+      "owningHook": "useCopyHolidaysFromSite",
+      "sourceFile": "api/workshop-site-copy.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Copying holidays skips dates that collide with existing ones; the server checks admin role and source-site authorization and reports copied and skipped counts."
     }
   ]
 }

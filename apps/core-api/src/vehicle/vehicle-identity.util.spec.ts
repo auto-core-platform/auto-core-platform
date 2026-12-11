@@ -65,8 +65,8 @@ describe('vehicle identity utilities', () => {
   it('provides a Prisma-compatible identity reset payload', () => {
     const resetPayload: Prisma.VehicleUpdateInput = VEHICLE_IDENTITY_RESET;
 
+    expect(resetPayload).not.toHaveProperty('make_brand_id');
     expect(resetPayload).toMatchObject({
-      make_brand_id: null,
       hsn: null,
       tsn: null,
       identity_input_fingerprint: null,
