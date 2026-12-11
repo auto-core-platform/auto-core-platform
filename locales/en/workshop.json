@@ -735,6 +735,7 @@
       "createTote": "Create tote",
       "noToteNoAccess": "Ask an admin to create totes.",
       "selectedTote": "Selected tote {{code}}",
+      "assignedTote": "Assigned: {{tote}}",
       "toteOccupied": "in use: {{order}}",
       "toteOccupiedError": "Tote is in use by {{order}}. Pick another.",
       "chooseTote": "Choose one staging tote for this transfer.",
@@ -802,8 +803,13 @@
         "vehicle": "Vehicle",
         "estimate": "Estimate",
         "opened": "Opened",
-        "status": "Status"
-      }
+        "status": "Status",
+        "plate": "Plate",
+        "scheduled": "Appointment",
+        "mechanic": "Mechanic",
+        "total": "Total (net)"
+      },
+      "overdue": "Overdue"
     },
     "peek": {
       "titleFallback": "Workshop order",
@@ -960,6 +966,23 @@
     "notFoundTitle": "Workshop order not found",
     "notFoundDescription": "The selected workshop order does not exist.",
     "backToOrders": "Back to workshop orders",
+    "finishOrder": {
+      "title": "Mark order {{number}} as finished?",
+      "lastTask": "Last open task: \"{{title}}\".",
+      "timeHeading": "Actual time",
+      "hours": "{{value}} h",
+      "timeTotal": "Total",
+      "noTime": "No labor time clocked (actual 0.00 h).",
+      "openHeading": "Open items",
+      "openLoaner": "Loaner car not returned yet.",
+      "openEstimate": "Estimate {{number}} not approved.",
+      "openParts_one": "{{count}} part not picked yet.",
+      "openParts_other": "{{count}} parts not picked yet.",
+      "notifyHintLabel": "Customer notification hint",
+      "notifyLabel": "Notify customer",
+      "notify": "The customer is notified by email if a confirmed address exists.",
+      "confirm": "Mark finished"
+    },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
     "deleteTaskDescriptionGeneric": "Delete this task from the workshop order?",
@@ -1114,6 +1137,18 @@
     "resend": "Resend",
     "queued": "Sending in progress…",
     "sent": "Delivered or queued with the provider.",
+    "phoneSuccess": "Phone notification noted in the history.",
+    "phoneError": "Could not note the phone notification.",
+    "confirmEmail": "Confirm email",
+    "addEmail": "Add email",
+    "sellerSettings": "Complete business details",
+    "phoneInformed": "Informed by phone",
+    "confirmDialog": {
+      "title": "Confirm email",
+      "cancel": "Cancel",
+      "confirm": "Confirm and send",
+      "body": "Confirm the address for order communication and send the pickup notification."
+    },
     "notice": {
       "BLOCKED_NO_CUSTOMER": "Assign a customer to send the notice.",
       "BLOCKED_EMAIL_NOT_CONFIRMED": "Confirm the customer email for order communication.",
@@ -1516,6 +1551,10 @@
       "PHONE": "Phone",
       "IN_PERSON": "in person",
       "EMAIL": "Email"
+    },
+    "readyPhone": {
+      "by": "Customer informed by phone that the car is ready (by {{actor}})",
+      "plain": "Customer informed by phone that the car is ready"
     }
   },
   "loaner": {
@@ -1725,6 +1764,48 @@
         "WARRANTY": "Manufacturer"
       },
       "previewFailed": "Cost could not be calculated."
+    },
+    "damage": {
+      "knownTitle": "Known damage",
+      "loading": "Loading…",
+      "loadFailed": "Could not load damage",
+      "none": "No known damage",
+      "confirm": "Known damage checked",
+      "confirmRequired": "Confirm known damage",
+      "newAtHandover": "Additional damage at hand-over",
+      "newAtReturn": "New damage at return",
+      "sketchLabel": "Position on vehicle",
+      "noteLabel": "Description",
+      "zoneRequired": "Select a position",
+      "noteRequired": "Enter a description",
+      "photoAdd": "Take photo",
+      "photoReplace": "Replace photo",
+      "photoInput": "Photo",
+      "photoAlt": "Damage photo",
+      "photoFailed": "Photo could not be processed",
+      "add": "Add damage",
+      "remove": "Remove damage",
+      "followUpTitle": "New damage recorded: {{count}}",
+      "followUpWorkshop": "Send car to workshop",
+      "followUpOrder": "Create damage order",
+      "followUpLater": "Later",
+      "zone": {
+        "FRONT": "Front",
+        "FRONT_LEFT": "Front left",
+        "FRONT_RIGHT": "Front right",
+        "LEFT": "Left",
+        "RIGHT": "Right",
+        "REAR": "Rear",
+        "REAR_LEFT": "Rear left",
+        "REAR_RIGHT": "Rear right",
+        "ROOF": "Roof",
+        "GLASS": "Glass",
+        "WHEELS": "Wheels",
+        "INTERIOR": "Interior"
+      },
+      "photoShow": "Show photo",
+      "photoLoadFailed": "Photo not available",
+      "orderFailed": "Order could not be created"
     }
   },
   "taskList": {

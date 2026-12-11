@@ -1076,7 +1076,38 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
     });
   });
 
-  test('shows the tote mismatch text instead of the generic conflict text', async ({ page }) => {
+  test('locks the tote of an order that is already linked to one', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const unexpectedErrors = trackUnexpectedErrors(page);
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...mockedOrder, stagingLocationId: 'loc-tote-001' }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await expect(dialog.getByTestId('pick-tote-assigned')).toHaveText(
+      PICK.drawer.assignedTote.replace('{{tote}}', 'TOTE-001 - Staging Tote 001'),
+    );
+    await expect(dialog.locator('[role="combobox"]')).toHaveCount(0);
+    expect(unexpectedErrors).toEqual([]);
+    await testInfo.attach('pick-tote-locked-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('shows the tote mismatch text instead of the generic conflict text', async ({ page }, testInfo) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
     const unexpectedErrors = trackUnexpectedErrors(page);
     await page.route(
@@ -1107,5 +1138,9 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
     await expect(page.getByText(deErrorCode('WORKSHOP_PICK_TOTE_MISMATCH')).first()).toBeVisible();
     await expect(page.getByText(PICK.drawer.conflict)).toHaveCount(0);
     expect(unexpectedErrors).toEqual([]);
+    await testInfo.attach('pick-tote-mismatch-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });

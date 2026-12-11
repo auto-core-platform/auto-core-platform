@@ -183,6 +183,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'customer_contact_points',
     clean: (p) => p.customerContactPoint.deleteMany(),
   },
+  {
+    table: 'loaner_vehicle_damages',
+    clean: (p) => p.loanerVehicleDamage.deleteMany(),
+  },
   { table: 'loaner_bookings', clean: (p) => p.loanerBooking.deleteMany() },
   { table: 'loaner_vehicles', clean: (p) => p.loanerVehicle.deleteMany() },
   { table: 'agent_action_logs', clean: (p) => p.agentActionLog.deleteMany() },

@@ -3593,6 +3593,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/ready-email/phone-informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopOrderReadyEmailController_recordPhoneInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/check-in": {
         parameters: {
             query?: never;
@@ -3834,6 +3850,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["LoanerVehiclesController_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-vehicles/{id}/damages/{damageId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerVehiclesController_damagePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-vehicles/{id}/damages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerVehiclesController_damages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13505,6 +13553,8 @@ export interface components {
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
+            /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
+            ean?: string | null;
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
@@ -13831,6 +13881,8 @@ export interface components {
             warrantyClaimId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
+            /** @description AUT-2026: false skips the automatic ready email when this update completes the order. Default true. */
+            notifyCustomer?: boolean;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
@@ -14155,7 +14207,7 @@ export interface components {
             /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -14175,7 +14227,7 @@ export interface components {
              * @enum {string|null}
              */
             decision: "APPROVED" | "DECLINED" | null;
-            /** @description Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown. */
+            /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
@@ -14692,6 +14744,26 @@ export interface components {
             to: string;
             asOf?: string;
         };
+        LoanerDamagePhotoResponseDto: {
+            photoDataUrl: string;
+        };
+        LoanerDamageResponseDto: {
+            id: string;
+            loanerVehicleId: string;
+            bookingId: string;
+            /** @enum {string} */
+            phase: "HANDOVER" | "RETURN";
+            /** @enum {string} */
+            zone: "FRONT" | "FRONT_LEFT" | "FRONT_RIGHT" | "LEFT" | "RIGHT" | "REAR" | "REAR_LEFT" | "REAR_RIGHT" | "ROOF" | "GLASS" | "WHEELS" | "INTERIOR";
+            note: string;
+            /** @description The photo is served by the photo endpoint. */
+            hasPhoto: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LoanerDamageListResponseDto: {
+            data: components["schemas"]["LoanerDamageResponseDto"][];
+        };
         LoanerLastOdometerResponseDto: {
             odometer: number | null;
             /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
@@ -14790,6 +14862,8 @@ export interface components {
              * @enum {string}
              */
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
+            /** @description Set on return: number of new damages recorded. */
+            newDamageCount?: number;
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
             workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
@@ -14816,7 +14890,15 @@ export interface components {
             customerId?: string;
             notes?: Record<string, never>;
         };
+        LoanerDamageInputDto: {
+            /** @enum {string} */
+            zone: "FRONT" | "FRONT_LEFT" | "FRONT_RIGHT" | "LEFT" | "RIGHT" | "REAR" | "REAR_LEFT" | "REAR_RIGHT" | "ROOF" | "GLASS" | "WHEELS" | "INTERIOR";
+            note: string;
+            /** @description Downscaled camera photo as image data URL (jpeg, png or webp). */
+            photoDataUrl?: string;
+        };
         HandOverLoanerBookingDto: {
+            newDamages?: components["schemas"]["LoanerDamageInputDto"][];
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
@@ -14838,6 +14920,7 @@ export interface components {
             splitInvoicingEnabled: boolean;
         };
         ReturnLoanerBookingDto: {
+            newDamages?: components["schemas"]["LoanerDamageInputDto"][];
             odometerIn: number;
             fuelIn: number;
             damageNotesIn?: string;
@@ -27792,6 +27875,26 @@ export interface operations {
             };
         };
     };
+    WorkshopOrderReadyEmailController_recordPhoneInformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phone notification recorded in the timeline. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopCheckInController_get: {
         parameters: {
             query?: never;
@@ -28284,6 +28387,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damagePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                damageId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamagePhotoResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamageListResponseDto"];
                 };
             };
         };

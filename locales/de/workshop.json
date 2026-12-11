@@ -735,6 +735,7 @@
       "createTote": "Behälter anlegen",
       "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
+      "assignedTote": "Zugeordnet: {{tote}}",
       "toteOccupied": "belegt: {{order}}",
       "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
@@ -802,8 +803,13 @@
         "vehicle": "Fahrzeug",
         "estimate": "KVA",
         "opened": "Eröffnet",
-        "status": "Status"
-      }
+        "status": "Status",
+        "plate": "Kennzeichen",
+        "scheduled": "Termin",
+        "mechanic": "Mechaniker",
+        "total": "Summe (netto)"
+      },
+      "overdue": "Überfällig"
     },
     "peek": {
       "titleFallback": "Werkstattauftrag",
@@ -960,6 +966,23 @@
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
     "backToOrders": "Zurück zu Werkstattaufträgen",
+    "finishOrder": {
+      "title": "Auftrag {{number}} fertigmelden?",
+      "lastTask": "Letzte offene Aufgabe: „{{title}}“.",
+      "timeHeading": "Ist-Zeit",
+      "hours": "{{value}} h",
+      "timeTotal": "Gesamt",
+      "noTime": "Keine Arbeitszeit gestempelt (Ist 0,00 h).",
+      "openHeading": "Offene Punkte",
+      "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
+      "openEstimate": "KVA {{number}} nicht freigegeben.",
+      "openParts_one": "{{count}} Teil noch nicht entnommen.",
+      "openParts_other": "{{count}} Teile noch nicht entnommen.",
+      "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
+      "notifyLabel": "Kunde benachrichtigen",
+      "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
+      "confirm": "Fertigmelden"
+    },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
     "deleteTaskDescriptionGeneric": "Diese Aufgabe aus dem Werkstattauftrag löschen?",
@@ -1114,6 +1137,18 @@
     "resend": "Erneut senden",
     "queued": "Versand läuft …",
     "sent": "Zugestellt oder in der Warteschlange beim Provider.",
+    "phoneSuccess": "Telefonische Info im Verlauf vermerkt.",
+    "phoneError": "Telefonische Info konnte nicht vermerkt werden.",
+    "confirmEmail": "E-Mail bestätigen",
+    "addEmail": "E-Mail ergänzen",
+    "sellerSettings": "Betriebsdaten ergänzen",
+    "phoneInformed": "Telefonisch informiert",
+    "confirmDialog": {
+      "title": "E-Mail bestätigen",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen und senden",
+      "body": "Adresse für Auftragskommunikation bestätigen und Abholbenachrichtigung senden."
+    },
     "notice": {
       "BLOCKED_NO_CUSTOMER": "Kunde zuordnen, um die Benachrichtigung zu senden.",
       "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.",
@@ -1516,6 +1551,10 @@
       "PHONE": "Telefon",
       "IN_PERSON": "persönlich",
       "EMAIL": "E-Mail"
+    },
+    "readyPhone": {
+      "by": "Kunde telefonisch informiert, dass das Auto fertig ist (von {{actor}})",
+      "plain": "Kunde telefonisch informiert, dass das Auto fertig ist"
     }
   },
   "loaner": {
@@ -1725,6 +1764,48 @@
         "WARRANTY": "Hersteller"
       },
       "previewFailed": "Kosten konnten nicht berechnet werden."
+    },
+    "damage": {
+      "knownTitle": "Bekannte Schäden",
+      "loading": "Lädt…",
+      "loadFailed": "Schäden konnten nicht geladen werden",
+      "none": "Keine bekannten Schäden",
+      "confirm": "Bekannte Schäden geprüft",
+      "confirmRequired": "Bekannte Schäden bestätigen",
+      "newAtHandover": "Zusätzlicher Schaden bei Ausgabe",
+      "newAtReturn": "Neuer Schaden bei Rückgabe",
+      "sketchLabel": "Position am Fahrzeug",
+      "noteLabel": "Beschreibung",
+      "zoneRequired": "Position wählen",
+      "noteRequired": "Beschreibung eingeben",
+      "photoAdd": "Foto aufnehmen",
+      "photoReplace": "Foto ersetzen",
+      "photoInput": "Foto",
+      "photoAlt": "Schadensfoto",
+      "photoFailed": "Foto konnte nicht verarbeitet werden",
+      "add": "Schaden hinzufügen",
+      "remove": "Schaden entfernen",
+      "followUpTitle": "Neue Schäden erfasst: {{count}}",
+      "followUpWorkshop": "Wagen in Werkstatt",
+      "followUpOrder": "Schadensauftrag anlegen",
+      "followUpLater": "Später",
+      "zone": {
+        "FRONT": "Front",
+        "FRONT_LEFT": "Vorne links",
+        "FRONT_RIGHT": "Vorne rechts",
+        "LEFT": "Links",
+        "RIGHT": "Rechts",
+        "REAR": "Heck",
+        "REAR_LEFT": "Hinten links",
+        "REAR_RIGHT": "Hinten rechts",
+        "ROOF": "Dach",
+        "GLASS": "Scheiben",
+        "WHEELS": "Räder",
+        "INTERIOR": "Innenraum"
+      },
+      "photoShow": "Foto anzeigen",
+      "photoLoadFailed": "Foto nicht ladbar",
+      "orderFailed": "Auftrag konnte nicht angelegt werden"
     }
   },
   "taskList": {

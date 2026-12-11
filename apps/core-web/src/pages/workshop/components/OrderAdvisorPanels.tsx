@@ -39,7 +39,11 @@ export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; 
         waitingCount={countWaitingTasks(order.tasks)}
         orderStatus={order.status}
       />
-      <WorkshopReadyEmailNotice orderId={order.id} notice={order.ready_email_notice} />
+      <WorkshopReadyEmailNotice
+        orderId={order.id}
+        notice={order.ready_email_notice}
+        customer={order.customer ?? null}
+      />
       <WorkshopCommunicationTimeline orderId={order.id} />
     </>
   )

@@ -9,23 +9,33 @@ export type PickScanResult =
   | { kind: 'complete'; line: WorkshopPickDrawerLine }
   | { kind: 'unknown'; code: string }
 
-/** Matches a scanned code to a line, normalized like the stock search (case, spaces, hyphens ignored). */
-export function findScanLine(lines: WorkshopPickDrawerLine[], code: string): WorkshopPickDrawerLine | undefined {
+/** All lines whose part number or EAN equals the scanned code, normalized like the stock search. */
+export function findScanLines(lines: WorkshopPickDrawerLine[], code: string): WorkshopPickDrawerLine[] {
   const compact = compactSearchText(code)
-  if (!compact) return undefined
-  return lines.find((line) => compactSearchText(line.itemNo) === compact)
+  if (!compact) return []
+  return lines.filter(
+    (line) => compactSearchText(line.itemNo) === compact || (!!line.ean && compactSearchText(line.ean) === compact),
+  )
 }
 
+const parseCount = (value: string | undefined): number => {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0
+}
+
+/** Counts +1 onto the first matching line that still has open quantity; `quantities` is the visible field state. */
 export function resolveScan(
   lines: WorkshopPickDrawerLine[],
-  counts: Record<string, number>,
+  quantities: Record<string, string>,
   code: string,
 ): PickScanResult {
-  const line = findScanLine(lines, code)
-  if (!line) return { kind: 'unknown', code: code.trim() }
-  const current = counts[line.workshopTaskLineItemId] ?? 0
-  if (line.openQuantity <= 0 || current >= line.openQuantity) return { kind: 'complete', line }
-  return { kind: 'counted', line, count: current + 1 }
+  const matches = findScanLines(lines, code)
+  if (matches.length === 0) return { kind: 'unknown', code: code.trim() }
+  for (const line of matches) {
+    const current = parseCount(quantities[line.workshopTaskLineItemId])
+    if (line.openQuantity > 0 && current < line.openQuantity) return { kind: 'counted', line, count: current + 1 }
+  }
+  return { kind: 'complete', line: matches[0] }
 }
 
 /** Short beep for rejected scans; silently skipped where audio is unavailable. */
@@ -54,32 +64,35 @@ export interface PickScanTexts {
   unknown: (code: string) => string
 }
 
-/** Scan mode state: quantities start at 0 on the first scan and count +1 per scan. */
+/**
+ * Scan mode: the first scan sets every line to 0 (only scanned parts count); afterwards the visible
+ * quantity fields are the single source of truth, so manual edits survive and later scans build on them.
+ */
 export function usePickScan(
   lines: WorkshopPickDrawerLine[],
+  quantities: Record<string, string>,
   setQuantities: (update: Record<string, string>) => void,
   texts: PickScanTexts,
 ) {
-  const [counts, setCounts] = useState<Record<string, number> | null>(null)
+  const [started, setStarted] = useState(false)
   const [feedback, setFeedback] = useState<PickScanFeedback>(null)
 
   const scan = useCallback(
     (code: string) => {
-      const base = counts ?? {}
+      const base: Record<string, string> = started
+        ? quantities
+        : Object.fromEntries(lines.map((line) => [line.workshopTaskLineItemId, '0']))
       const result = resolveScan(lines, base, code)
       if (result.kind === 'counted') {
-        const next = { ...base, [result.line.workshopTaskLineItemId]: result.count }
-        setCounts(next)
-        const quantities: Record<string, string> = {}
-        for (const line of lines) quantities[line.workshopTaskLineItemId] = String(next[line.workshopTaskLineItemId] ?? 0)
-        setQuantities(quantities)
+        setStarted(true)
+        setQuantities({ ...base, [result.line.workshopTaskLineItemId]: String(result.count) })
         setFeedback({ ok: true, text: texts.counted(result) })
         return
       }
       playErrorTone()
       setFeedback({ ok: false, text: result.kind === 'complete' ? texts.complete(result.line) : texts.unknown(result.code) })
     },
-    [counts, lines, setQuantities, texts],
+    [started, quantities, lines, setQuantities, texts],
   )
 
   return { scan, feedback }
@@ -87,9 +100,10 @@ export function usePickScan(
 
 const formatQty = (value: number) => (Number.isInteger(value) ? String(Math.trunc(value)) : String(value))
 
-/** Scan mode wired to the drawer's quantity state; a scan clears stale form and line errors. */
+/** Scan mode wired to the drawer's quantity state. */
 export function usePickScanMode(
   lines: WorkshopPickDrawerLine[],
+  quantities: Record<string, string>,
   onQuantities: (quantities: Record<string, string>) => void,
 ) {
   const { t } = useTranslation('workshop')
@@ -102,5 +116,5 @@ export function usePickScanMode(
     }),
     [t],
   )
-  return usePickScan(lines, onQuantities, texts)
+  return usePickScan(lines, quantities, onQuantities, texts)
 }

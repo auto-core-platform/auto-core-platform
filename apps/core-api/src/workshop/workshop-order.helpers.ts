@@ -114,6 +114,13 @@ type LineWithReservations = {
   }[];
 };
 
+type LineWithCatalogItem = { catalog_item?: { ean: string | null } | null };
+
+/** AUT-2052: EAN of the linked catalog item (order detail only) so the pick drawer can match scans. */
+function eanField(line: LineWithCatalogItem) {
+  return line.catalog_item ? { ean: line.catalog_item.ean } : {};
+}
+
 /** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
 function pickedQuantityField(line: LineWithReservations) {
   if (!line.parts_reservations) return {};
@@ -164,6 +171,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),
             catalogItemId: line.catalog_item_id,
+            ...eanField(line as LineWithCatalogItem),
             partExecutionStatus: line.part_execution_status,
             laborOperationId: line.labor_operation_id,
             packageVersionId: line.package_version_id ?? null,

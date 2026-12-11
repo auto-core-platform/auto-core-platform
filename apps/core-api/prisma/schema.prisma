@@ -155,6 +155,7 @@ model Tenant {
   workshopOrders                   WorkshopOrder[]
   loanerVehicles                   LoanerVehicle[]
   loanerBookings                   LoanerBooking[]
+  loanerVehicleDamages             LoanerVehicleDamage[]
   warrantyClaims                   WarrantyClaim[]
   warrantyClaimLines               WarrantyClaimLine[]
   workshopTasks                    WorkshopTask[]
@@ -5521,6 +5522,7 @@ model LoanerVehicle {
   insurance_note   String?
   active           Boolean             @default(true)
   bookings         LoanerBooking[]
+  damages          LoanerVehicleDamage[]
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
 
@@ -5557,6 +5559,7 @@ model LoanerBooking {
   licence_checked_by     Employee?           @relation("LoanerLicenceCheckedBy", fields: [tenant_id, licence_checked_by_id], references: [tenant_id, id], onDelete: SetNull)
   notes                  String?
   created_by_user_id     String?
+  damages                LoanerVehicleDamage[]
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
@@ -5565,6 +5568,48 @@ model LoanerBooking {
   @@index([tenant_id, loaner_vehicle_id])
   @@index([tenant_id, workshop_order_id])
   @@map("loaner_bookings")
+}
+
+enum LoanerDamageZone {
+  FRONT
+  FRONT_LEFT
+  FRONT_RIGHT
+  LEFT
+  RIGHT
+  REAR
+  REAR_LEFT
+  REAR_RIGHT
+  ROOF
+  GLASS
+  WHEELS
+  INTERIOR
+}
+
+enum LoanerDamagePhase {
+  HANDOVER
+  RETURN
+}
+
+/// AUT-2014: known damages of a loaner vehicle, carried over to every later hand-over and return.
+model LoanerVehicleDamage {
+  id                String            @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant            @relation(fields: [tenant_id], references: [id])
+  loaner_vehicle_id String
+  loaner_vehicle    LoanerVehicle     @relation(fields: [tenant_id, loaner_vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  booking_id        String
+  booking           LoanerBooking     @relation(fields: [tenant_id, booking_id], references: [tenant_id, id], onDelete: Cascade)
+  phase             LoanerDamagePhase
+  zone              LoanerDamageZone
+  note              String            @db.VarChar(500)
+  /// Downscaled JPEG/PNG/WebP data URL from the tablet camera (bounded, see loaner-damage.rules.ts).
+  photo_data_url    String?
+  createdAt         DateTime          @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, loaner_vehicle_id])
+  @@index([tenant_id, booking_id])
+  @@map("loaner_vehicle_damages")
 }
 
 enum TyreSeason {

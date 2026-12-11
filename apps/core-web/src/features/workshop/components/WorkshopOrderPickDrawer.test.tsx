@@ -114,7 +114,8 @@ describe('WorkshopOrderPickDrawer', () => {
 
     const quantityInput = screen.getByLabelText(qtyLabel)
     expect(quantityInput).toHaveValue(2)
-    expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.getByTestId('pick-tote-assigned')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.queryByRole('combobox')).toBeNull()
 
     fireEvent.change(quantityInput, { target: { value: '1' } })
     expect(quantityInput).toHaveValue(1)
@@ -128,12 +129,16 @@ describe('WorkshopOrderPickDrawer', () => {
     )
 
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
-    expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
-  // AUT-2052: scan mode counts +1 per scan and rejects wrong articles.
-  it('counts scanned parts from zero and reports unknown articles without booking', () => {
-    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1', 2), isLoading: false })
+  // AUT-2052: scan mode builds on the visible quantities; manual edits survive later scans.
+  it('keeps manual quantity edits between scans, counts by EAN and reports complete lines', () => {
+    const order = createOrder('tote-1', 3)
+    order.tasks[0].lineItems.push({
+      id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'PART-002', description: 'Oil', qty: 2, ean: '4006381333931',
+    } as never)
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
     render(
       <QueryClientProvider client={createQueryClient()}>
         <MemoryRouter>
@@ -146,18 +151,22 @@ describe('WorkshopOrderPickDrawer', () => {
       fireEvent.change(scanInput, { target: { value: code } })
       fireEvent.keyDown(scanInput, { key: 'Enter' })
     }
-
-    scan('part001')
-    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
-    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('PART-001: 1 von 2')
-
-    scan('WRONG-9')
-    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
-    expect(screen.getByRole('alert')).toHaveTextContent('WRONG-9')
+    const airFilter = () => screen.getByLabelText(qtyLabel)
+    const oil = () => screen.getByLabelText(deWorkshop.pick.drawer.qtyAria.replace('{{description}}', 'Oil').replace('{{itemNo}}', 'PART-002'))
 
     scan('PART-001')
     scan('PART-001')
-    expect(screen.getByLabelText(qtyLabel)).toHaveValue(2)
+    expect(airFilter()).toHaveValue(2)
+    expect(oil()).toHaveValue(0)
+
+    fireEvent.change(airFilter(), { target: { value: '1' } })
+    scan('4006381333931')
+    expect(airFilter()).toHaveValue(1)
+    expect(oil()).toHaveValue(1)
+
+    fireEvent.change(oil(), { target: { value: '2' } })
+    scan('4006381333931')
+    expect(oil()).toHaveValue(2)
     expect(screen.getByRole('alert')).toHaveTextContent('bereits komplett')
   })
 
@@ -283,15 +292,15 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(toast.error).not.toHaveBeenCalled()
     })
 
-    it('keeps the order tote and shows no marker when nothing is occupied', () => {
+    it('locks the order tote and shows no marker when nothing is occupied', () => {
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
       mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({
         data: { totes: totes.totes.map((t) => ({ ...t, occupiedByOrderNumber: null })), suggestedLocationId: 'tote-1' },
       } as never)
       renderDrawer()
 
-      expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
-      fireEvent.click(screen.getByRole('combobox'))
+      expect(screen.getByTestId('pick-tote-assigned')).toHaveTextContent('TOTE-01 - Primary Tote')
+      expect(screen.queryByRole('combobox')).toBeNull()
       expect(screen.queryByTestId('pick-tote-occupied')).toBeNull()
     })
   })

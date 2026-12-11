@@ -23,6 +23,8 @@ export interface WorkshopRequiredPartLine {
   taskId: string
   taskTitle: string
   itemNo: string
+  /** EAN of the catalog item (order detail only), used to match scans. */
+  ean?: string | null
   description: string
   requiredQuantity: number
 }
@@ -44,6 +46,7 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         taskId: task.id,
         taskTitle: task.title,
         itemNo: lineItem.itemNo,
+        ean: lineItem.ean ?? null,
         description: lineItem.description,
         requiredQuantity,
       })
