@@ -335,6 +335,9 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   // AUT-2043: queue shows the pick progress, Fehlmenge and tote instead of the order status.
   const pickShortageRequests: string[] = [];
   async function mockProgressQueue(page: Page, availabilityStatus = 200) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
       route.fulfill({ json: { data: [] } }),
     );
