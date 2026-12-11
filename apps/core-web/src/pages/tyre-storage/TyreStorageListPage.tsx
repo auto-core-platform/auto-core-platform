@@ -187,6 +187,7 @@ export default function TyreStorageListPage() {
           {...tableProps}
           pageSizeOptions={pageSizeOptions}
           enableCsvExport={false}
+          hideSearch
         />
       </TyreStorageListResults>
 

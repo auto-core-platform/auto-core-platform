@@ -68,6 +68,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1895: staff scheduling onto a bay that a verified online request holds.
   'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
   'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS',
+  // AUT-2065: staff scheduling onto a bay that another order occupies in that window.
+  'WORKSHOP_BAY_OCCUPIED',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'VEHICLE_COST_ENTRY_NOT_FOUND',
@@ -887,6 +889,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'endAt',
   ],
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
+  WORKSHOP_BAY_OCCUPIED: ['orderNumber', 'startAt', 'endAt'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',

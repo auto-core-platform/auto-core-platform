@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 import { formatDateLabel, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
 type RescheduleContext = {
@@ -86,7 +87,10 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
         })
         .then(() => true)
         .catch((error: unknown) => {
-          toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+          toast.error(
+            bayOccupiedMessage(error, t, context.plannerTimezone) ??
+              getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
+          )
           return false
         })
         .finally(() => {
