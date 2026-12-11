@@ -58,7 +58,7 @@ import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
-import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import { createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import {
   createVehicleCostActions,
@@ -232,6 +232,14 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  // The order page decides on open: a stored set of the vehicle is not part of the palette record.
+  const swapItems = mapRegistryActionsToPalette(
+    [createTyreSwapAction(input.translations.inventory)],
+    input.access,
+    { orderId: order.id, hasStoredSet: !isWorkshopOrderLockedStatus(order.status) },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const loaner = order.loanerBooking
   const bookLoanerItems = mapRegistryActionsToPalette(
     [createWorkOrderLoanerBookAction(workshop)],
@@ -268,6 +276,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...estimateItemsForOrder,
     ...readyEmailItems,
     ...warrantyItems,
+    ...swapItems,
     ...bookLoanerItems,
     ...loanerItems,
   ]
