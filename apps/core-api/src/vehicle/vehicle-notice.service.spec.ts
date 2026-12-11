@@ -355,7 +355,7 @@ describe('VehicleNoticeService', () => {
         tenant_id: tenantId,
         site_id: 'site-1',
         vehicle_id: { in: [vehicleId, 'vehicle-2'] },
-        status: { notIn: ['COMPLETED', 'INVOICED'] },
+        status: { notIn: ['COMPLETED', 'INVOICED', 'CANCELLED'] },
       });
       expect(result.data[0].open_order).toEqual({
         id: 'order-new',

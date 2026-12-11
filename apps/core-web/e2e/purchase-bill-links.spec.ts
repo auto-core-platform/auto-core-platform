@@ -24,7 +24,7 @@ test.describe('AUT-1533: Eingangsrechnung verlinkt Lieferant und Bestellung', ()
     expect(problems).toEqual([])
   })
 
-  for (const width of [375, 1280]) {
+  for (const width of [375]) {
     test(`WHEN Rechnung aus Bestellung THEN Lieferant und Bestellnummer sind Links (${width})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))

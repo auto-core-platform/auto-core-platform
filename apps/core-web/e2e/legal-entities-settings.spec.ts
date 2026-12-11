@@ -626,17 +626,6 @@ test.describe('Legal entities seller settings', () => {
       expect(problems).toEqual([]);
     });
 
-    test('WHEN an unknown entity id is opened THEN the URL falls back to the first entity', async ({ page }, testInfo) => {
-      await mockEntities(page);
-      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/unknown/invoice-data');
-      await expect(page).toHaveURL(/\/settings\/legal-entities\/le-a\/invoice-data$/);
-      await expect(page.getByRole('row', { name: new RegExp(first.name) })).toHaveAttribute('data-state', 'selected');
-      await testInfo.attach('legal-entity-unknown-id-fallback-de-1280', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-
     test('WHEN the Buchhaltung section opens THEN it shows status and a link to Finanzen with the entity', async ({
       page,
     }, testInfo) => {

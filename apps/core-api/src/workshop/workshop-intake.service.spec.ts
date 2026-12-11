@@ -30,6 +30,10 @@ import {
 } from './workshop.spec.support.js';
 
 describe('WorkshopIntakeService', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   let service: WorkshopIntakeService;
   const rescheduleOrder = jest.fn();
 
@@ -686,6 +690,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
         id: 'wo-scheduled',
+        order_number: 'WO-2026-0042',
         scheduled_start_at: new Date('2026-08-21T10:00:00.000Z'),
       },
     ]);
@@ -707,6 +712,7 @@ describe('WorkshopIntakeService', () => {
       odometer: 12000,
       fuelLevel: 60,
       reportedIssue: 'Brake noise',
+      scheduledOrderId: 'wo-scheduled',
     });
 
     expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith({
@@ -736,6 +742,21 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('picks the scheduled order closest to now when several exist', async () => {
+    // Without a decision only an appointment of today is taken over (AUT-1955). "Now + 30 min" is tomorrow in
+    // Europe/Vienna after 23:30, so the clock is pinned to a weekday morning; only Date is faked.
+    jest.useFakeTimers({
+      now: new Date('2026-06-15T08:00:00.000Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+      ],
+    });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     const now = Date.now();
@@ -807,6 +828,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
         id: 'wo-scheduled',
+        order_number: 'WO-2026-0042',
         scheduled_start_at: new Date('2026-08-21T10:00:00.000Z'),
       },
     ]);
@@ -822,6 +844,7 @@ describe('WorkshopIntakeService', () => {
         vehicleId: 'v-1',
         odometer: 12000,
         fuelLevel: 60,
+        scheduledOrderId: 'wo-scheduled',
       })
       .catch((caught: unknown) => caught);
 

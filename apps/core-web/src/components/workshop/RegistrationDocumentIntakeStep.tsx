@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { generateId } from '@/lib/id'
 import { getErrorMessage } from '@/lib/error-utils'
+import { parseOdometer } from '@/features/tyre-storage/odometer-input'
 import {
   useAbortRegistrationIntake,
   useApplyRegistrationIntake,
@@ -110,9 +111,9 @@ export function RegistrationDocumentIntakeStep({
             toast.success(t('registrationIntake.toastConfirmed'))
           }}
           onStartCheckIn={async () => {
-            const odometerValue = Number.parseInt(odometer, 10)
+            const odometerValue = parseOdometer(odometer).value
             const fuelValue = Number.parseInt(fuelLevel, 10)
-            if (!Number.isFinite(odometerValue) || odometerValue < 0) {
+            if (odometerValue === undefined) {
               toast.error(t('registrationIntake.toastOdometerRequired'))
               return
             }

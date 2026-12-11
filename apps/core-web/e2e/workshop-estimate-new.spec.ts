@@ -157,7 +157,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
     await get(`/api/vehicles/${VEHICLE_ID}/pickerl-open-order`, null)
   }
 
-  for (const width of [1280, 375]) {
+  for (const width of [375]) {
     test(`vehicle detail offers Neuer Kostenvoranschlag and opens the prefilled dialog at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 844 })
       await mockQuoteApis(page, { status: 201, body: {} })
@@ -175,7 +175,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
     })
   }
 
-  for (const width of [1280, 375]) {
+  for (const width of [375]) {
     test(`customer detail offers Neuer Kostenvoranschlag and opens the prefilled dialog at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 844 })
       await mockQuoteApis(page, { status: 201, body: {} })

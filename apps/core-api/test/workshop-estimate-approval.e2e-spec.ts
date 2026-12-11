@@ -700,6 +700,101 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     ]);
   });
 
+  describe('deviation filter of the estimates list (AUT-1928)', () => {
+    const deviatingIds = async (): Promise<string[]> => {
+      const res = await api()
+        .get('/api/workshop/estimates')
+        .set(adminAuth())
+        .query({ deviating: 'true' })
+        .expect(200);
+      return res.body.data.map((row: { version_id: string }) => row.version_id);
+    };
+    const addTaskLine = async (
+      orderId: string,
+      title: string,
+      unitPrice: number,
+    ) => {
+      const task = await api()
+        .post(`/api/workshop/orders/${orderId}/tasks`)
+        .set(adminAuth())
+        .send({ title })
+        .expect(201);
+      await addLaborLine(orderId, task.body.id as string, {
+        itemNo: `LAB-${title}`,
+        description: title,
+        qty: 1,
+        unitPrice,
+      });
+      return task.body.id as string;
+    };
+
+    it('lists an order that first got a cheap new line and later went over the threshold', async () => {
+      const { orderId } = await createOrderWithLabor(2, 80);
+      const versionId = await sentVersion(orderId);
+      await decide(versionId, validDecision).expect(201);
+
+      await addTaskLine(orderId, 'Kleinteil', 10);
+      expect(await deviatingIds()).not.toContain(versionId);
+
+      await addTaskLine(orderId, 'Bremse', 45);
+      expect(await deviatingIds()).toContain(versionId);
+    });
+
+    it('lists the order again when the total moved after the customer was told', async () => {
+      const { orderId } = await createOrderWithLabor(2, 80);
+      const versionId = await sentVersion(orderId);
+      await decide(versionId, validDecision).expect(201);
+      await addTaskLine(orderId, 'Bremse', 45);
+      await api()
+        .post(`/api/workshop/orders/${orderId}/overrun/notify`)
+        .set(adminAuth())
+        .send({ channel: 'PHONE', amount_quoted_gross: '246.00', customer_reaction: 'AGREED', note: 'Zusatzarbeit zugestimmt' })
+        .expect(201);
+      expect(await deviatingIds()).not.toContain(versionId);
+
+      await addTaskLine(orderId, 'Filter', 30);
+      expect(await deviatingIds()).toContain(versionId);
+    });
+
+    it('lists an order whose line was written by a path that does not run the overrun sync', async () => {
+      const { orderId } = await createOrderWithLabor(2, 80);
+      const versionId = await sentVersion(orderId);
+      await decide(versionId, validDecision).expect(201);
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { workshop_order_id: orderId },
+        select: { id: true },
+      });
+      await prisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: task.id,
+          type: 'LABOR',
+          item_no: 'LAB-DIRECT',
+          description: 'Direkt geschrieben',
+          quantity: 1,
+          unit_price: 100,
+        },
+      });
+
+      expect(await deviatingIds()).toContain(versionId);
+    });
+
+    it('drops the order when the extra lines are removed again and the total is back under the threshold', async () => {
+      const { orderId } = await createOrderWithLabor(2, 80);
+      const versionId = await sentVersion(orderId);
+      await decide(versionId, validDecision).expect(201);
+      const taskId = await addTaskLine(orderId, 'Bremse', 45);
+      expect(await deviatingIds()).toContain(versionId);
+
+      await api()
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+        .set(adminAuth())
+        .send({ expectedLineItemsVersion: 1, items: [] })
+        .expect(200);
+      expect(await deviatingIds()).not.toContain(versionId);
+    });
+  });
+
   it('records the overrun when the line is added, so the timeline shows it without anyone reading the estimate', async () => {
     const { orderId } = await createOrderWithLabor(2, 80);
     const versionId = await sentVersion(orderId);

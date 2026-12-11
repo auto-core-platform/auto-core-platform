@@ -56,3 +56,34 @@ describe('buildWorkshopOrderListWhere status and schedule filters', () => {
     ).not.toEqual(workshopOrderListFilterContext({}));
   });
 });
+
+describe('KVA state filter (AUT-1927)', () => {
+  it('filters on the newest estimate version inside the tenant and site scope', () => {
+    const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+      estimateStates: 'PENDING',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      estimates: {
+        some: {
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          versions: { some: { tenant_id: 'tenant-1', is_latest: true } },
+        },
+      },
+    });
+  });
+
+  it('applies no estimate restriction when the filter is off', () => {
+    expect(buildWorkshopOrderListWhere('t', 's', {})).not.toHaveProperty(
+      'estimates',
+    );
+  });
+
+  it('resets the cursor chain when the KVA states change', () => {
+    expect(
+      workshopOrderListFilterContext({ estimateStates: 'PENDING' }),
+    ).not.toEqual(workshopOrderListFilterContext({}));
+  });
+});

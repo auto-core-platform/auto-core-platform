@@ -1,7 +1,7 @@
 # Build from the repository root:
 #   docker build -f apps/core-api/Dockerfile -t core-api .
 #   docker build -f apps/core-api/Dockerfile --target worker -t core-api-pdf-worker .
-FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS builder
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS builder
 
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
@@ -24,7 +24,7 @@ RUN npm run build
 RUN test -d dist/locales
 RUN test -f dist/locales/de/seedMaster.json
 
-FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS prod-deps
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS prod-deps
 
 WORKDIR /usr/src/app
 
@@ -38,9 +38,9 @@ COPY apps/core-web/package.json ./apps/core-web/
 RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --omit=dev --workspace=core-api --include-workspace-root=false \
     && npm cache clean --force
 
-# Slimmer Chromium-only worker image (AUT-1038): starts from the exact .nvmrc Node 26.14.0-slim digest
+# Slimmer Chromium-only worker image (AUT-1038): starts from the same pinned Node image as the API
 # instead of the multi-browser Playwright image (which bundles Firefox, WebKit, and full Chromium).
-FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS worker
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS worker
 
 COPY .nvmrc /usr/local/etc/nvmrc
 COPY apps/core-api/scripts/verify-pdf-worker-node.sh /usr/local/bin/verify-pdf-worker-node.sh
@@ -74,7 +74,7 @@ EXPOSE 3000
 
 CMD ["node", "dist/main.js"]
 
-FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS api
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS api
 
 WORKDIR /usr/src/app
 

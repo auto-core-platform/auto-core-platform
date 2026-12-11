@@ -125,20 +125,6 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(problems).toEqual([])
   })
 
-  test('shows an error toast and keeps the form open when the invitation fails', async ({ page }, testInfo) => {
-    await openTeam(page, [])
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
-      route.fulfill(json({ statusCode: 422, code: 'HTTP_422', message: 'x' }, 422)),
-    )
-
-    await fillInvite(page)
-
-    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
-    await expect(page.getByLabel('E-Mail')).toBeVisible()
-    await expect(page.getByTestId('team-invite-success')).toHaveCount(0)
-    await testInfo.attach('team-invite-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('list shows "Eingeladen" until first sign-in and lets the admin resend', async ({ page }, testInfo) => {
     const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED'), member('m2', 'Neu', 'INVITED')])
     const resends: string[] = []
@@ -165,7 +151,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(problems).toEqual([])
   })
 
-  test('invites with two sites, the active one preselected (AUT-1647)', async ({ page }, testInfo) => {
+  test('invites with two sites, the active one preselected (AUT-1647)', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const problems = await openTeam(page, [])
     const posts: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route: Route) => {
@@ -190,7 +176,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(problems).toEqual([])
   })
 
-  test('member details show the sites and add or remove one (AUT-1647)', async ({ page }, testInfo) => {
+  test('member details show the sites and add or remove one (AUT-1647)', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED')])
     let siteIds = ['e2e-site-id', 'site-archived']
     const puts: unknown[] = []

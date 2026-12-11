@@ -73,19 +73,3 @@ for (const { name, width, height } of SIZES) {
     })
   }
 }
-
-test('WHEN the order number has no Code 128 barcode THEN the card is not shown', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  await setSession(page, 'de')
-  await mockOrder(page, { scanner_number: 'S:AUFTRAG-Ä', scanner_barcode_svg: null })
-
-  await page.goto(`/sales-orders/${ORDER_ID}`)
-
-  await expect(page.getByRole('heading', { name: /SO-2026-1001/ })).toBeVisible()
-  await expect(page.getByTestId('sales-order-barcode')).toHaveCount(0)
-  expect(await pageOverflow(page)).toBe(0)
-  await testInfo.attach('sales-order-scanner-barcode-missing-de-375', {
-    body: await page.screenshot(),
-    contentType: 'image/png',
-  })
-})

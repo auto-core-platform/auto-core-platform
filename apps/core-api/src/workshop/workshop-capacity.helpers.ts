@@ -6,6 +6,7 @@ import type {
   WorkshopCapacityHoursSource,
   WorkshopCapacityOrderDto,
   WorkshopCapacityOrderStatus,
+  WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
 import type { EffectiveHours } from './workshop-planner.hours.js';
 import {
@@ -25,6 +26,8 @@ export type CapacityOrderRow = {
   occupancyKind: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR';
   /** Null when the order has no bay yet. */
   bayId: string | null;
+  /** Null when the order has no mechanic yet. */
+  mechanicId: string | null;
   /** Site-local day the order's planned hours count against. */
   localDate: string;
   plate: string | null;
@@ -55,6 +58,7 @@ export type CapacitySourceOrder = {
   order_number: string;
   status: string;
   bay_id: string | null;
+  mechanic_id: string | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
   vehicle: { plate: string | null };
@@ -71,7 +75,7 @@ export type CapacityWindow = {
   hoursFor: (date: string) => EffectiveHours;
 };
 
-const ZERO = new Prisma.Decimal(0);
+export const ZERO = new Prisma.Decimal(0);
 
 /** Hours a bay can work on a day: the open window, zero when closed. */
 export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
@@ -87,19 +91,77 @@ export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
 
 export function buildCapacityDays(
   days: CapacityDayInput[],
-  orders: CapacityOrderRow[] = [],
+  orders: CapacityOrderRow[],
+  activeBayCount: number,
 ): WorkshopCapacityDayDto[] {
-  return days.map(({ date, hours }) => ({
-    date,
-    isClosed: hours.isClosed,
-    openTime: hours.isClosed ? null : hours.openTime,
-    closeTime: hours.isClosed ? null : hours.closeTime,
-    capacityHours: roundHours(openWindowHours(hours)),
-    bookedHours: roundHours(
-      sumHours(orders.filter((order) => order.localDate === date)),
-    ),
-    holidayName: hours.holidayName ?? null,
-  }));
+  return days.map(({ date, hours }) => {
+    const window = openWindowHours(hours);
+    const available = window.times(activeBayCount);
+    const booked = sumHours(orders.filter((order) => order.localDate === date));
+    return {
+      date,
+      isClosed: hours.isClosed,
+      openTime: hours.isClosed ? null : hours.openTime,
+      closeTime: hours.isClosed ? null : hours.closeTime,
+      capacityHours: roundHours(window),
+      bookedHours: roundHours(booked),
+      ...poolFigures(available, booked),
+      holidayName: hours.holidayName ?? null,
+    };
+  });
+}
+
+/**
+ * Week totals from the unrounded day figures, so the browser never has to sum.
+ * Booked, available and utilization cover the whole week; free hours only count
+ * days from `today` on, because past capacity can no longer be booked. Hours
+ * booked on closed days and overbooking are netted against the remaining days,
+ * so free can differ from the sum of the day rows.
+ */
+export function buildCapacityTotals(
+  days: CapacityDayInput[],
+  orders: CapacityOrderRow[],
+  activeBayCount: number,
+  today: string,
+): WorkshopCapacityTotalsDto {
+  const dates = new Set(days.map((day) => day.date));
+  const upcoming = days.filter((day) => day.date >= today);
+  const upcomingDates = new Set(upcoming.map((day) => day.date));
+  const capacityOf = (list: CapacityDayInput[]) =>
+    list.reduce(
+      (sum, { hours }) =>
+        sum.plus(openWindowHours(hours).times(activeBayCount)),
+      ZERO,
+    );
+  const available = capacityOf(days);
+  const booked = sumHours(orders.filter((order) => dates.has(order.localDate)));
+  const upcomingFree = capacityOf(upcoming).minus(
+    sumHours(orders.filter((order) => upcomingDates.has(order.localDate))),
+  );
+  return {
+    bookedHours: roundHours(booked),
+    ...poolFigures(available, booked),
+    freeHours: roundHours(upcomingFree.isNegative() ? ZERO : upcomingFree),
+  };
+}
+
+/** Pooled free hours (never negative) and utilization %, null without capacity. */
+function poolFigures(
+  available: Prisma.Decimal,
+  booked: Prisma.Decimal,
+): {
+  availableHours: number;
+  freeHours: number;
+  utilizationPercent: number | null;
+} {
+  const free = available.minus(booked);
+  return {
+    availableHours: roundHours(available),
+    freeHours: roundHours(free.isNegative() ? ZERO : free),
+    utilizationPercent: available.isZero()
+      ? null
+      : Math.round(booked.div(available).times(1000).toNumber()) / 10,
+  };
 }
 
 /**
@@ -143,30 +205,33 @@ export function buildCapacityBays(input: {
 }
 
 /**
- * Orders without a bay as one row of cells, one per day. They have no bay
- * capacity of their own, so free hours stay zero and the row never overbooks.
+ * Orders without a bay (or, with `by: 'mechanic'`, without a mechanic) as one
+ * row of cells, one per day. They have no capacity of their own, so free hours
+ * stay zero and the row never overbooks.
  */
 export function buildUnassignedCells(input: {
   days: CapacityDayInput[];
   orders: CapacityOrderRow[];
+  by?: 'bay' | 'mechanic';
 }): WorkshopCapacityCellDto[] {
+  const resource = input.by === 'mechanic' ? 'mechanicId' : 'bayId';
   return input.days.map(({ date }) => ({
     ...buildCapacityCell({
       date,
       capacity: ZERO,
       orders: input.orders
-        .filter((order) => order.bayId === null && order.localDate === date)
+        .filter((order) => order[resource] === null && order.localDate === date)
         .sort(compareOrders),
     }),
     isOverbooked: false,
   }));
 }
 
-function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
+export function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
   return orders.reduce((sum, order) => sum.plus(order.plannedLaborHours), ZERO);
 }
 
-function buildCapacityCell(input: {
+export function buildCapacityCell(input: {
   date: string;
   capacity: Prisma.Decimal;
   orders: CapacityOrderRow[];
@@ -200,7 +265,10 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
 }
 
 /** Unscheduled work already on the floor first, then by planned start. */
-function compareOrders(a: CapacityOrderRow, b: CapacityOrderRow): number {
+export function compareOrders(
+  a: CapacityOrderRow,
+  b: CapacityOrderRow,
+): number {
   const aStart = a.scheduledStartAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   const bStart = b.scheduledStartAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   if (aStart === bStart) {
@@ -250,6 +318,7 @@ export function toCapacityOrderRows(
       status: order.status as WorkshopCapacityOrderStatus,
       occupancyKind: scheduled ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR',
       bayId: order.bay_id ?? null,
+      mechanicId: order.mechanic_id ?? null,
       localDate: share.date,
       plate: order.vehicle.plate,
       plannedLaborHours: share.hours,
@@ -421,6 +490,7 @@ export function plannedLaborHoursOnDay(
   const rows = toCapacityOrderRows(
     {
       ...order,
+      mechanic_id: null,
       vehicle: { plate: order.vehicle.plate ?? null },
       tasks: order.tasks.map((task) => ({
         line_items: task.line_items

@@ -66,7 +66,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 test.describe('Vehicle reservation details (AUT-1703)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 
-  test('WHEN a vehicle is reserved with a validity of yesterday THEN the detail marks it expired', async ({ page }, testInfo) => {
+  test('WHEN a vehicle is reserved with a validity of yesterday THEN the detail marks it expired', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockCommon(page)
     const yesterday = isoDay(-1)
@@ -107,20 +107,6 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN a valid reservation is shown THEN no expired badge appears', async ({ page }, testInfo) => {
-    const errors = trackErrors(page)
-    await mockCommon(page)
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, reservedVehicle(isoDay(3))))
-    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
-
-    await expect(page.getByTestId('stock-reservation-summary')).toContainText(`bis ${displayDay(isoDay(3))}`)
-    await expect(page.getByTestId('stock-reservation-summary').getByText(t.expired)).toHaveCount(0)
-    await page.getByTestId('stock-reservation-summary').scrollIntoViewIfNeeded()
-    await expectNoPageScroll(page)
-    await shot(page, testInfo, 'reservation-valid-detail-de-375')
-    expect(errors).toEqual([])
-  })
-
   test('WHEN a reservation is changed THEN it asks first and then saves the new customer', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockCommon(page)
@@ -151,38 +137,48 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     })
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
 
-    await page.getByRole('button', { name: t.change }).click()
-    const confirm = page.getByRole('alertdialog')
-    await expect(confirm).toContainText(t.confirm.change.title)
-    expect(patches).toHaveLength(0)
-    await shot(page, testInfo, 'reservation-change-confirm-de-375')
-
-    await confirm.getByRole('button', { name: t.confirm.change.action }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByLabel(t.note)).toHaveValue('Finanzierung in Prüfung')
-    await expect(dialog.getByLabel(t.deposit)).toHaveValue('500')
-    await dialog.getByRole('combobox').click()
-    await page.getByText('Max Muster', { exact: true }).click()
-    await dialog.getByRole('button', { name: t.save }).click()
-
-    const summary = page.getByTestId('stock-reservation-summary')
-    await expect(summary).toContainText('Max Muster bis')
-    await expect(summary).not.toContainText('Susi Sorglos')
-    await expect(summary).toContainText('Finanzierung in Prüfung')
-    await expect(summary).toContainText('500,00')
-    await expect(page.getByTestId('stock-reservation-history')).toContainText('Umreserviert von Susi Sorglos auf Max Muster')
-    expect(patches).toHaveLength(1)
-    expect(patches[0]).toMatchObject({
-      reserved_for_customer_id: otherCustomer.id,
-      reservation_note: 'Finanzierung in Prüfung',
-      reservation_deposit: 500,
+    await test.step('a valid reservation shows no expired badge', async () => {
+      await expect(page.getByTestId('stock-reservation-summary')).toContainText(`bis ${displayDay(isoDay(3))}`)
+      await expect(page.getByTestId('stock-reservation-summary').getByText(t.expired)).toHaveCount(0)
+      await page.getByTestId('stock-reservation-summary').scrollIntoViewIfNeeded()
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, 'reservation-valid-detail-de-375')
     })
-    await summary.scrollIntoViewIfNeeded()
-    await shot(page, testInfo, 'reservation-changed-de-375')
+
+    await test.step('changing the reservation asks first and saves the new customer', async () => {
+      await page.getByRole('button', { name: t.change }).click()
+      const confirm = page.getByRole('alertdialog')
+      await expect(confirm).toContainText(t.confirm.change.title)
+      expect(patches).toHaveLength(0)
+      await shot(page, testInfo, 'reservation-change-confirm-de-375')
+
+      await confirm.getByRole('button', { name: t.confirm.change.action }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByLabel(t.note)).toHaveValue('Finanzierung in Prüfung')
+      await expect(dialog.getByLabel(t.deposit)).toHaveValue('500')
+      await dialog.getByRole('combobox').click()
+      await page.getByText('Max Muster', { exact: true }).click()
+      await dialog.getByRole('button', { name: t.save }).click()
+
+      const summary = page.getByTestId('stock-reservation-summary')
+      await expect(summary).toContainText('Max Muster bis')
+      await expect(summary).not.toContainText('Susi Sorglos')
+      await expect(summary).toContainText('Finanzierung in Prüfung')
+      await expect(summary).toContainText('500,00')
+      await expect(page.getByTestId('stock-reservation-history')).toContainText('Umreserviert von Susi Sorglos auf Max Muster')
+      expect(patches).toHaveLength(1)
+      expect(patches[0]).toMatchObject({
+        reserved_for_customer_id: otherCustomer.id,
+        reservation_note: 'Finanzierung in Prüfung',
+        reservation_deposit: 500,
+      })
+      await summary.scrollIntoViewIfNeeded()
+      await shot(page, testInfo, 'reservation-changed-de-375')
+    })
     expect(errors).toEqual([])
   })
 
-  test('WHEN the reservation is released THEN it asks first and then frees the vehicle', async ({ page }, testInfo) => {
+  test('WHEN the reservation is released THEN it asks first and then frees the vehicle', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockCommon(page)
     let current: unknown = reservedVehicle(isoDay(3))

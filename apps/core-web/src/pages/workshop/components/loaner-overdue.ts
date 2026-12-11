@@ -12,8 +12,8 @@ export function getOverdueDuration(plannedTo: string | Date, now: Date): { unit:
 
 /** "W-ERS1UA · Polo" style label; falls back to the loaner display name. */
 export function getLoanerVehicleLabel(booking: LoanerBooking): string {
-  const vehicle = booking.loanerVehicle
-  if (!vehicle) return ''
-  const model = [vehicle.make, vehicle.model].filter(Boolean).join(' ')
-  return [vehicle.plate, model || vehicle.displayName].filter(Boolean).join(' · ')
+  const loaner = booking.loanerVehicle
+  if (!loaner) return ''
+  const model = [loaner.vehicle?.make, loaner.vehicle?.model].filter(Boolean).join(' ')
+  return [loaner.vehicle?.plate, model || loaner.displayName].filter(Boolean).join(' · ')
 }

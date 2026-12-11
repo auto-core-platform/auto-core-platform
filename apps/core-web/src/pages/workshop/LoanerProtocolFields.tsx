@@ -21,6 +21,7 @@ export function LoanerNumberField(props: {
   label: string
   value: string
   error?: ErrorKey
+  min?: number
   onChange: (value: string) => void
 }) {
   const errorId = `${props.id}-error`
@@ -33,6 +34,7 @@ export function LoanerNumberField(props: {
         inputMode='numeric'
         className='h-12 text-lg'
         value={props.value}
+        min={props.min}
         aria-invalid={Boolean(props.error)}
         aria-describedby={props.error ? errorId : undefined}
         onChange={(event) => props.onChange(event.target.value)}
@@ -63,6 +65,21 @@ export function LoanerLicenceField(props: {
         </Label>
       </div>
       <FieldError id='handover-licence-error' error={props.error} />
+    </div>
+  )
+}
+
+export function LoanerDamageField(props: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='space-y-2'>
+      <Label htmlFor='return-damage'>{t('loaner.damageIn')}</Label>
+      <textarea
+        id='return-damage'
+        className='flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value)}
+      />
     </div>
   )
 }

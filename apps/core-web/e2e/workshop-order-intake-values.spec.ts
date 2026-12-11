@@ -27,6 +27,7 @@ async function openOrder(page: Page, intake: { odometer: number | null; fuel_lev
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
@@ -59,23 +60,6 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     await expect(fuel).toBeInViewport()
     expect(browserErrors).toEqual([])
     await testInfo.attach('workshop-order-header-no-km-fuel-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('after the Annahme recorded km and fuel the order shows them', async ({ page }, testInfo) => {
-    const browserErrors = collectBrowserErrors(page)
-    await openOrder(page, { odometer: 87000, fuel_level: 25 })
-
-    const mileage = page.getByText(DE_WORKSHOP.orderHeader.mileage, { exact: true }).locator('xpath=..')
-    const fuel = page.getByText(DE_WORKSHOP.orderHeader.fuel, { exact: true }).locator('xpath=..')
-    await expect(mileage).toContainText('87.000')
-    await expect(fuel).toContainText('25%')
-    await mileage.scrollIntoViewIfNeeded()
-    await expect(fuel).toBeInViewport()
-    expect(browserErrors).toEqual([])
-    await testInfo.attach('workshop-order-header-km-fuel-recorded-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

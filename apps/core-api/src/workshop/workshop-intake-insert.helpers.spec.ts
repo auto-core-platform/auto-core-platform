@@ -27,6 +27,50 @@ function buildCreateTx() {
 }
 
 describe('insertWorkshopOrder', () => {
+  it('stores pickup promise, callback phone and approval limit on the tenant-scoped order (AUT-1962)', async () => {
+    const tx = buildCreateTx();
+
+    await insertWorkshopOrder({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      dto: {
+        ...baseDto,
+        pickupPromisedAt: '2026-12-10T16:00:00.000Z',
+        callbackPhone: ' +43 660 1234567 ',
+        approvalLimitCents: 20000,
+      },
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      booked: null,
+      orderNumber: 'WO-1',
+    });
+
+    const { data } = tx.workshopOrder.create.mock.calls[0][0];
+    expect(data.tenant_id).toBe('tenant-1');
+    expect(data.pickup_promised_at).toEqual(new Date('2026-12-10T16:00:00.000Z'));
+    expect(data.callback_phone).toBe('+43 660 1234567');
+    expect(data.approval_limit_cents).toBe(20000);
+  });
+
+  it('leaves the commitments unset when intake sends none (AUT-1962)', async () => {
+    const tx = buildCreateTx();
+
+    await insertWorkshopOrder({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      dto: { ...baseDto, callbackPhone: '   ' },
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      booked: null,
+      orderNumber: 'WO-1',
+    });
+
+    const { data } = tx.workshopOrder.create.mock.calls[0][0];
+    expect(data).not.toHaveProperty('pickup_promised_at');
+    expect(data).not.toHaveProperty('callback_phone');
+    expect(data).not.toHaveProperty('approval_limit_cents');
+  });
+
   it('starts an unbooked order at intake without a bay or slot', async () => {
     const tx = buildCreateTx();
 

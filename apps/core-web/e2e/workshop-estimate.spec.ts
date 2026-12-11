@@ -78,6 +78,7 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
       ['/api/finance/settings', {}],
       ['/api/me/sites', []],
       ['/api/saved-views', []],
+      [`/api/workshop/orders/${ORDER_ID}/check-in`, null],
       ['/api/settings/catalog-providers', []],
       [/\/api\/tyre-sets\/by-vehicle\/.*/, []],
       [/\/api\/vehicles\/veh-123(\?.*)?$/, {}],

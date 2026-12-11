@@ -91,6 +91,7 @@ export const workshopKeys = {
   holidaysAll: () => [...workshopKeys.all, 'holidays'] as const,
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
+  lastOdometer: (vehicleId: string) => [...workshopKeys.all, 'last-odometer', vehicleId] as const,
 }
 
 export function useWorkshopTaskChecklist(orderId: string, taskId: string) {
@@ -160,6 +161,7 @@ export type PlannerGridResponse = components['schemas']['PlannerGridResponseDto'
 export type PlannerBooking = components['schemas']['PlannerBookingDto']
 export type WorkshopCapacityWeek = components['schemas']['WorkshopCapacityWeekDto']
 export type WorkshopCapacityBay = components['schemas']['WorkshopCapacityBayDto']
+export type WorkshopCapacityMechanicCell = components['schemas']['WorkshopCapacityMechanicCellDto']
 export type WorkshopCapacityCell = components['schemas']['WorkshopCapacityCellDto']
 export type WorkshopCapacityOrder = components['schemas']['WorkshopCapacityOrderDto']
 
@@ -632,6 +634,26 @@ export const useCatalogSearch = (
   })
 }
 
+export interface LastKnownOdometerResponse {
+  odometer: number | null
+  recordedAt: string | null
+  orderNumber: string | null
+  source: 'ORDER' | 'VEHICLE' | null
+}
+
+/** Last known odometer of a vehicle (newest order reading, else the vehicle record). */
+export function useLastKnownOdometer(vehicleId: string) {
+  return useQuery<LastKnownOdometerResponse>({
+    queryKey: workshopKeys.lastOdometer(vehicleId),
+    enabled: !!vehicleId,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/last-odometer?vehicleId=${encodeURIComponent(vehicleId)}`)
+      if (!response.ok) throw new Error('Failed to fetch last odometer')
+      return response.json()
+    },
+  })
+}
+
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -645,11 +667,13 @@ export const useCreateWorkshopOrder = () => {
       const json = await response.json()
       return normalizeOrder(json)
     },
-    onSuccess: () => {
+    onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       // The infinite list never refetches by itself: invalidation offers "Liste aktualisieren" (ADR-0035 §7).
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // The new reading is now the last known one for this vehicle.
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })
 }
@@ -667,10 +691,13 @@ export const useUpdateWorkshopOrder = () => {
       scheduledStartAt,
       scheduledEndAt,
       billToCustomerId,
+      pickupPromisedAt,
     }: {
       id: string
       notes?: string
       reportedIssue?: string
+      /** Pickup promised to the customer (ISO); null clears it. */
+      pickupPromisedAt?: string | null
       bayId?: string
       mechanicId?: string | null
       scheduledStartAt?: string
@@ -689,6 +716,7 @@ export const useUpdateWorkshopOrder = () => {
           scheduledStartAt,
           scheduledEndAt,
           billToCustomerId,
+          pickupPromisedAt,
         }),
       })
       if (!response.ok) {

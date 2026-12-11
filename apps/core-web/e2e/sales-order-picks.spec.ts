@@ -130,7 +130,7 @@ for (const { name, width, height } of SIZES) {
   }
 }
 
-test('WHEN one line is reset THEN only that line drops to 0 picked', async ({ page }, testInfo) => {
+test('WHEN one line is reset THEN only that line drops to 0 picked', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await setSession(page, 'de')
   const releases = await mockOrder(page, { brake: '2', wiper: '1' })
@@ -149,7 +149,7 @@ test('WHEN one line is reset THEN only that line drops to 0 picked', async ({ pa
   await testInfo.attach('sales-order-line-picking-reset-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurücksetzen" runs from the palette', async ({ page }, testInfo) => {
+test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurücksetzen" runs from the palette', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await setSession(page, 'de')
   const releases = await mockOrder(page, { brake: '2', wiper: '0' })
@@ -195,7 +195,7 @@ test('WHEN the member is in accounting THEN the loaded order offers no reset act
   await testInfo.attach('sales-order-no-reset-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN the quantity of a picked line is reduced THEN the picked value follows the server', async ({ page }, testInfo) => {
+test('WHEN the quantity of a picked line is reduced THEN the picked value follows the server', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await setSession(page, 'de')
   await mockOrder(page, { brake: '2', wiper: '0' })

@@ -17,12 +17,15 @@ describe('getOverdueDuration', () => {
 })
 
 describe('getLoanerVehicleLabel', () => {
-  const base = { loanerVehicle: { id: 'l1', siteId: 's1', displayName: 'Ersatz 1' } } as LoanerBooking
+  const base = { loanerVehicle: { id: 'l1', siteId: 's1', displayName: 'Ersatz 1', vehicle: null } } as LoanerBooking
 
   it('joins plate with make and model', () => {
     const booking = {
       ...base,
-      loanerVehicle: { ...base.loanerVehicle!, plate: 'W-ERS1UA', make: 'VW', model: 'Polo' },
+      loanerVehicle: {
+        ...base.loanerVehicle!,
+        vehicle: { make: 'VW', model: 'Polo', year: 2020, plate: 'W-ERS1UA', vin: null },
+      },
     } as LoanerBooking
     expect(getLoanerVehicleLabel(booking)).toBe('W-ERS1UA · VW Polo')
   })

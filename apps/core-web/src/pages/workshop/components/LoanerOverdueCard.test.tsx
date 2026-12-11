@@ -15,7 +15,7 @@ const booking = {
   plannedTo: '2026-12-05T16:00:00.000Z',
   notes: 'Kunde telefonisch nicht erreichbar',
   customer: { id: 'c1', firstName: 'Gerhard', lastName: 'Moser', companyName: null, phone: '+43 664 1234567' },
-  loanerVehicle: { id: 'l1', siteId: 's1', displayName: 'Ersatz 1', make: 'VW', model: 'Polo', plate: 'W-ERS1UA' },
+  loanerVehicle: { id: 'l1', siteId: 's1', displayName: 'Ersatz 1', vehicle: { make: 'VW', model: 'Polo', year: 2020, plate: 'W-ERS1UA', vin: null } },
 } as LoanerBooking
 
 function renderCard(rows: LoanerBooking[]) {

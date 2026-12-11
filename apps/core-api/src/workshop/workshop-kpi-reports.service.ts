@@ -27,6 +27,10 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import {
+  collectOpenEntries,
+  openEntriesQuery,
+} from './workshop-kpi-open-entries.js';
 import type {
   WorkshopKpiReportQueryDto,
   WorkshopKpiReportResponseDto,
@@ -41,6 +45,58 @@ const FINAL_INVOICE_STATUSES = [
   InvoiceStatus.ISSUED,
   InvoiceStatus.PAID,
 ];
+type LedgerTransactionForReceipts = {
+  item_id: string;
+  quantity: Prisma.Decimal;
+  type: TransactionType;
+  reference_id: string | null;
+  movement_group_id: string | null;
+  reversal_of_transaction_id: string | null;
+};
+
+function transferKeys(transaction: LedgerTransactionForReceipts): string[] {
+  return [transaction.reference_id, transaction.movement_group_id]
+    .filter((id): id is string => typeof id === 'string')
+    .map((id) => `${transaction.item_id}:${id}`);
+}
+
+/** TRANSFER_OUT bookings of this site: their TRANSFER_IN twin is an internal move. */
+function collectInternalTransferKeys(
+  transactions: LedgerTransactionForReceipts[],
+): Set<string> {
+  const keys = new Set<string>();
+  for (const transaction of transactions) {
+    if (transaction.type === TransactionType.TRANSFER_OUT) {
+      for (const key of transferKeys(transaction)) keys.add(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Real stock receipts only: purchase receipts, opening balances and transfers
+ * from another site. Bin moves, picks/releases, adjustments and reversals do
+ * not make stock "new".
+ */
+function isRealReceipt(
+  transaction: LedgerTransactionForReceipts,
+  internalTransferKeys: Set<string>,
+): boolean {
+  if (!transaction.quantity.gt(0) || transaction.reversal_of_transaction_id) {
+    return false;
+  }
+  if (
+    transaction.type === TransactionType.PURCHASE_RECEIPT ||
+    transaction.type === TransactionType.INITIAL_BALANCE
+  ) {
+    return true;
+  }
+  return (
+    transaction.type === TransactionType.TRANSFER_IN &&
+    !transferKeys(transaction).some((key) => internalTransferKeys.has(key))
+  );
+}
+
 type MetricAccumulator = {
   key: string;
   period: string;
@@ -52,6 +108,7 @@ type MetricAccumulator = {
   soldHours: Prisma.Decimal;
   laborRevenue: Prisma.Decimal;
   partsRevenue: Prisma.Decimal;
+  feesRevenue: Prisma.Decimal;
   revenue: Prisma.Decimal;
   closedOrders: number;
   openEntries: number;
@@ -221,6 +278,7 @@ function createAccumulator(
     soldHours: new Prisma.Decimal(0),
     laborRevenue: new Prisma.Decimal(0),
     partsRevenue: new Prisma.Decimal(0),
+    feesRevenue: new Prisma.Decimal(0),
     revenue: new Prisma.Decimal(0),
     closedOrders: 0,
     openEntries: 0,
@@ -231,10 +289,25 @@ function roundHours(minutes: number): Prisma.Decimal {
   return new Prisma.Decimal(minutes).dividedBy(60);
 }
 
+function hourlyRates(
+  laborRevenue: Prisma.Decimal,
+  soldHours: Prisma.Decimal,
+  clockedHours: Prisma.Decimal,
+): { effective: string | null; perClocked: string | null } {
+  const rate = (hours: Prisma.Decimal): string | null =>
+    hours.greaterThan(0) ? laborRevenue.dividedBy(hours).toFixed(2) : null;
+  return { effective: rate(soldHours), perClocked: rate(clockedHours) };
+}
+
 function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   const availableHours = roundHours(value.availableMinutes);
   const avgRevenue =
     value.closedOrders > 0 ? value.revenue.dividedBy(value.closedOrders) : null;
+  const rates = hourlyRates(
+    value.laborRevenue,
+    value.soldHours,
+    value.clockedHours,
+  );
   return {
     key: value.key,
     period: value.period,
@@ -246,6 +319,7 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     sold_hours: value.soldHours.toFixed(2),
     labor_net_revenue: value.laborRevenue.toFixed(2),
     parts_net_revenue: value.partsRevenue.toFixed(2),
+    fees_net_revenue: value.feesRevenue.toFixed(2),
     utilisation_percent:
       calculateUtilisation(value.clockedHours, availableHours)?.toFixed(2) ??
       null,
@@ -254,6 +328,8 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
       null,
     closed_orders: value.closedOrders,
     average_net_revenue_per_order: avgRevenue?.toFixed(2) ?? null,
+    effective_hourly_rate: rates.effective,
+    revenue_per_clocked_hour: rates.perClocked,
     open_labor_entry_count: value.openEntries,
   };
 }
@@ -267,12 +343,11 @@ function decimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
 }
 
 const invoiceItemSelect = {
-  catalog_item_id: true,
-  description: true,
+  workshop_task_line_item_id: true,
+  is_shop_supplies: true,
   quantity: true,
   unit_price: true,
   line_total: true,
-  revenue_group_name: true,
 } satisfies Prisma.InvoiceItemSelect;
 
 function workshopOrderSelect(tenantId: string) {
@@ -288,9 +363,8 @@ function workshopOrderSelect(tenantId: string) {
           line_items: {
             where: { tenant_id: tenantId },
             select: {
+              id: true,
               type: true,
-              catalog_item_id: true,
-              description: true,
               quantity: true,
             },
           },
@@ -322,6 +396,7 @@ type InvoiceAmounts = {
   soldHours: Prisma.Decimal;
   laborRevenue: Prisma.Decimal;
   partsRevenue: Prisma.Decimal;
+  feesRevenue: Prisma.Decimal;
 };
 
 type InvoiceTotals = InvoiceAmounts & {
@@ -330,10 +405,8 @@ type InvoiceTotals = InvoiceAmounts & {
   creditedNet: Prisma.Decimal;
 };
 
-type LineTypeIndex = {
-  byLine: Map<string, WorkshopLineItemType>;
-  bySource: Map<string, WorkshopLineItemType | null>;
-};
+/** Workshop line id -> line type: the stable origin of an invoice line. */
+type LineTypeIndex = Map<string, WorkshopLineItemType>;
 
 function rangeLabel(query: WorkshopKpiReportQueryDto): string {
   return `${query.from}–${query.to}`;
@@ -524,73 +597,94 @@ function addClockedHours(
   }
 }
 
-function addOpenEntries(
-  buckets: ReportBuckets,
-  entries: ReportData['openEntries'],
-): void {
-  for (const entry of entries) {
-    if (!buckets.mechanics.has(entry.employee_id)) continue;
-    buckets.reportMechanicIds.add(entry.employee_id);
-    const accumulator = bucketFor(
-      buckets,
-      entry.employee_id,
-      periodForInstant(buckets, entry.started_at),
-    );
-    if (accumulator) accumulator.openEntries += 1;
-  }
-}
-
 function indexLineTypes(tasks: ReportOrder['tasks']): LineTypeIndex {
-  const index: LineTypeIndex = { byLine: new Map(), bySource: new Map() };
+  const index: LineTypeIndex = new Map();
   for (const task of tasks) {
-    for (const line of task.line_items) {
-      const sourceKey = `${line.catalog_item_id ?? ''}|${line.description}`;
-      index.byLine.set(`${sourceKey}|${line.quantity.toString()}`, line.type);
-      if (!index.bySource.has(sourceKey)) {
-        index.bySource.set(sourceKey, line.type);
-      } else if (index.bySource.get(sourceKey) !== line.type) {
-        // The same source booked as labor and part: let the revenue group decide.
-        index.bySource.set(sourceKey, null);
-      }
-    }
+    for (const line of task.line_items) index.set(line.id, line.type);
   }
   return index;
 }
 
+function emptyAmounts(): InvoiceAmounts {
+  return {
+    soldHours: new Prisma.Decimal(0),
+    laborRevenue: new Prisma.Decimal(0),
+    partsRevenue: new Prisma.Decimal(0),
+    feesRevenue: new Prisma.Decimal(0),
+  };
+}
+
+type ClassifiableLine = {
+  workshop_task_line_item_id: string | null;
+  is_shop_supplies: boolean;
+};
+
+/**
+ * Type of an invoice line from the workshop line it references; never from text or
+ * revenue group. The shop-supplies surcharge counts as fee; other lines without a
+ * workshop line (manual lines) count as parts.
+ */
 function invoiceLineType(
-  item: ReportInvoice['items'][number],
+  item: ClassifiableLine,
   index: LineTypeIndex,
 ): WorkshopLineItemType {
-  const sourceKey = `${item.catalog_item_id ?? ''}|${item.description}`;
+  // The automatic shop-supplies surcharge has no workshop line; a structural flag types it.
+  if (item.is_shop_supplies) return WorkshopLineItemType.FEE;
   return (
-    index.byLine.get(`${sourceKey}|${item.quantity.toString()}`) ??
-    index.bySource.get(sourceKey) ??
-    (item.revenue_group_name?.toLowerCase().includes('labor')
-      ? WorkshopLineItemType.LABOR
-      : WorkshopLineItemType.PART)
+    (item.workshop_task_line_item_id
+      ? index.get(item.workshop_task_line_item_id)
+      : undefined) ?? WorkshopLineItemType.PART
   );
+}
+
+function addLine(
+  amounts: InvoiceAmounts,
+  type: WorkshopLineItemType,
+  net: Prisma.Decimal,
+  hours: Prisma.Decimal,
+): void {
+  if (type === WorkshopLineItemType.LABOR) {
+    amounts.laborRevenue = amounts.laborRevenue.plus(net);
+    amounts.soldHours = amounts.soldHours.plus(hours);
+  } else if (type === WorkshopLineItemType.FEE) {
+    amounts.feesRevenue = amounts.feesRevenue.plus(net);
+  } else {
+    amounts.partsRevenue = amounts.partsRevenue.plus(net);
+  }
+}
+
+/** Scales the revenue split to the document net (overall discount); fees take the rounding rest. */
+function scaleToDocumentNet(
+  amounts: InvoiceAmounts,
+  documentNet: Prisma.Decimal,
+): InvoiceAmounts {
+  const lineSum = amounts.laborRevenue
+    .plus(amounts.partsRevenue)
+    .plus(amounts.feesRevenue);
+  if (lineSum.isZero() || lineSum.equals(documentNet)) return amounts;
+  const factor = documentNet.dividedBy(lineSum);
+  const laborRevenue = amounts.laborRevenue.mul(factor);
+  const partsRevenue = amounts.partsRevenue.mul(factor);
+  return {
+    soldHours: amounts.soldHours,
+    laborRevenue,
+    partsRevenue,
+    feesRevenue: documentNet.minus(laborRevenue).minus(partsRevenue),
+  };
 }
 
 function invoiceAmounts(
   items: ReportInvoice['items'],
   tasks: ReportOrder['tasks'],
+  documentNet: Prisma.Decimal,
 ): InvoiceAmounts {
   const index = indexLineTypes(tasks);
-  const amounts: InvoiceAmounts = {
-    soldHours: new Prisma.Decimal(0),
-    laborRevenue: new Prisma.Decimal(0),
-    partsRevenue: new Prisma.Decimal(0),
-  };
+  const amounts = emptyAmounts();
   for (const item of items) {
     const lineNet = item.line_total ?? item.quantity.mul(item.unit_price);
-    if (invoiceLineType(item, index) === WorkshopLineItemType.LABOR) {
-      amounts.laborRevenue = amounts.laborRevenue.plus(lineNet);
-      amounts.soldHours = amounts.soldHours.plus(item.quantity);
-    } else {
-      amounts.partsRevenue = amounts.partsRevenue.plus(lineNet);
-    }
+    addLine(amounts, invoiceLineType(item, index), lineNet, item.quantity);
   }
-  return amounts;
+  return scaleToDocumentNet(amounts, documentNet);
 }
 
 function laborHoursByMechanic(
@@ -628,6 +722,7 @@ function addInvoiceAmounts(
   target.revenue = target.revenue.plus(revenue);
   target.laborRevenue = target.laborRevenue.plus(amounts.laborRevenue);
   target.partsRevenue = target.partsRevenue.plus(amounts.partsRevenue);
+  target.feesRevenue = target.feesRevenue.plus(amounts.feesRevenue);
   target.closedOrders += orderDelta;
 }
 
@@ -672,6 +767,7 @@ function addInvoiceToMechanics(
         ),
         laborRevenue: amounts.laborRevenue.mul(mechanicShare),
         partsRevenue: amounts.partsRevenue.mul(mechanicShare),
+        feesRevenue: amounts.feesRevenue.mul(mechanicShare),
       },
       decimal(totalNet).mul(mechanicShare),
       orderDelta,
@@ -691,6 +787,7 @@ function addInvoices(
     soldHours: new Prisma.Decimal(0),
     laborRevenue: new Prisma.Decimal(0),
     partsRevenue: new Prisma.Decimal(0),
+    feesRevenue: new Prisma.Decimal(0),
   };
   for (const invoice of invoices) {
     const order = invoice.workshop_order;
@@ -705,10 +802,15 @@ function addInvoices(
         ? 0
         : 1;
     const laborByMechanic = laborHoursByMechanic(buckets, order);
-    const amounts = invoiceAmounts(invoice.items, order.tasks);
+    const amounts = invoiceAmounts(
+      invoice.items,
+      order.tasks,
+      invoice.total_net,
+    );
     totals.soldHours = totals.soldHours.plus(amounts.soldHours);
     totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
     totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
+    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
         buckets,
@@ -733,6 +835,7 @@ function negateAmounts(amounts: InvoiceAmounts): InvoiceAmounts {
     soldHours: amounts.soldHours.neg(),
     laborRevenue: amounts.laborRevenue.neg(),
     partsRevenue: amounts.partsRevenue.neg(),
+    feesRevenue: amounts.feesRevenue.neg(),
   };
 }
 
@@ -743,25 +846,16 @@ function creditNoteAmounts(credit: ReportCreditNote): InvoiceAmounts {
   const originals = new Map(
     credit.original_invoice.items.map((item) => [item.id, item]),
   );
-  const amounts: InvoiceAmounts = {
-    soldHours: new Prisma.Decimal(0),
-    laborRevenue: new Prisma.Decimal(0),
-    partsRevenue: new Prisma.Decimal(0),
-  };
+  const amounts = emptyAmounts();
   for (const item of credit.items) {
     const original = originals.get(item.original_invoice_item_id);
     if (!original) continue;
     const net = new Prisma.Decimal(
       (item.snapshot as { net?: string | number } | null)?.net ?? 0,
     );
-    if (invoiceLineType(original, index) === WorkshopLineItemType.LABOR) {
-      amounts.laborRevenue = amounts.laborRevenue.plus(net);
-      amounts.soldHours = amounts.soldHours.plus(item.quantity);
-    } else {
-      amounts.partsRevenue = amounts.partsRevenue.plus(net);
-    }
+    addLine(amounts, invoiceLineType(original, index), net, item.quantity);
   }
-  return amounts;
+  return scaleToDocumentNet(amounts, credit.total_net);
 }
 
 /** Date (ISO) on which the finalized credits of an invoice first reach its net, per invoice id. */
@@ -814,6 +908,7 @@ function addCreditNotes(
     totals.soldHours = totals.soldHours.plus(amounts.soldHours);
     totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
     totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
+    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
     totals.creditedNet = totals.creditedNet.plus(totalNet);
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
@@ -866,6 +961,7 @@ function totalRow(
       total.soldHours = total.soldHours.plus(row.soldHours);
       total.laborRevenue = total.laborRevenue.plus(row.laborRevenue);
       total.partsRevenue = total.partsRevenue.plus(row.partsRevenue);
+      total.feesRevenue = total.feesRevenue.plus(row.feesRevenue);
       total.revenue = total.revenue.plus(row.revenue);
       total.closedOrders += row.closedOrders;
       total.openEntries += row.openEntries;
@@ -878,6 +974,11 @@ function totalRow(
     (total, invoice) => total.plus(invoice.total_net),
     invoiceTotals.creditedNet,
   );
+  const totalRates = hourlyRates(
+    invoiceTotals.laborRevenue,
+    invoiceTotals.soldHours,
+    totals.clockedHours,
+  );
   return {
     ...rowFromAccumulator(totals),
     closed_orders: orderCount,
@@ -889,10 +990,53 @@ function totalRow(
       )?.toFixed(2) ?? null,
     labor_net_revenue: invoiceTotals.laborRevenue.toFixed(2),
     parts_net_revenue: invoiceTotals.partsRevenue.toFixed(2),
+    effective_hourly_rate: totalRates.effective,
+    revenue_per_clocked_hour: totalRates.perClocked,
+    fees_net_revenue: invoiceTotals.feesRevenue.toFixed(2),
     average_net_revenue_per_order: orderCount
       ? totalInvoiceRevenue.dividedBy(orderCount).toFixed(2)
       : null,
   };
+}
+
+type IssueTransaction = {
+  item_id: string;
+  quantity: Prisma.Decimal;
+  type: TransactionType;
+  cost_basis: Prisma.Decimal | null;
+  createdAt: Date;
+};
+
+/**
+ * Issues are workshop consumption and counter sales; transfers and
+ * adjustments are no issue.
+ */
+function summarizeIssues(
+  transactions: IssueTransaction[],
+  rangeStart: Date,
+  rangeEnd: Date,
+) {
+  let workshopIssuedCost = new Prisma.Decimal(0);
+  let counterIssuedCost = new Prisma.Decimal(0);
+  const issuesByItem = new Map<string, Date>();
+  for (const transaction of transactions) {
+    const isWorkshop =
+      transaction.type === TransactionType.WORKSHOP_CONSUMPTION;
+    const isCounter = transaction.type === TransactionType.SALE_ISSUE;
+    if (!(isWorkshop || isCounter) || !transaction.quantity.lt(0)) continue;
+    const inRange =
+      transaction.createdAt >= rangeStart && transaction.createdAt < rangeEnd;
+    if (inRange && transaction.cost_basis) {
+      const cost = transaction.quantity.abs().mul(transaction.cost_basis);
+      if (isWorkshop) workshopIssuedCost = workshopIssuedCost.plus(cost);
+      else counterIssuedCost = counterIssuedCost.plus(cost);
+    }
+    const latestIssue = issuesByItem.get(transaction.item_id);
+    if (!latestIssue || transaction.createdAt > latestIssue) {
+      issuesByItem.set(transaction.item_id, transaction.createdAt);
+    }
+  }
+  return { workshopIssuedCost, counterIssuedCost, issuesByItem };
 }
 
 @Injectable()
@@ -934,7 +1078,24 @@ export class WorkshopKpiReportsService {
       rangeStart,
       rangeEnd,
     );
-    addOpenEntries(buckets, data.openEntries);
+    const openLaborEntries = collectOpenEntries(
+      data.openEntries,
+      rangeStart,
+      (entry, counted) => {
+        const mechanic = buckets.mechanics.get(entry.employee_id);
+        if (!mechanic) return undefined;
+        buckets.reportMechanicIds.add(entry.employee_id);
+        const period = periodForInstant(buckets, counted);
+        const accumulator = bucketFor(buckets, entry.employee_id, period);
+        return (
+          accumulator && {
+            mechanicName: mechanic.mechanicName,
+            period,
+            accumulator,
+          }
+        );
+      },
+    );
     const invoiceTotals = addInvoices(buckets, data.invoices, data.creditNotes);
     addCreditNotes(buckets, data.creditNotes, invoiceTotals);
     const entries = reportEntries(buckets);
@@ -963,6 +1124,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
+      open_labor_entries: openLaborEntries,
     };
   }
 
@@ -1059,18 +1221,9 @@ export class WorkshopKpiReportsService {
         },
         select: { employee_id: true, started_at: true, ended_at: true },
       }),
-      this.prisma.laborEntry.findMany({
-        where: {
-          tenant_id: tenantId,
-          ended_at: null,
-          started_at: { gte: rangeStart, lt: rangeEnd },
-          workshop_task: {
-            tenant_id: tenantId,
-            workshop_order: { tenant_id: tenantId, site_id: query.siteId },
-          },
-        },
-        select: { employee_id: true, started_at: true },
-      }),
+      this.prisma.laborEntry.findMany(
+        openEntriesQuery(tenantId, query.siteId, rangeEnd),
+      ),
       this.prisma.invoice.findMany({
         where: {
           tenant_id: tenantId,
@@ -1171,6 +1324,9 @@ export class WorkshopKpiReportsService {
         cost_basis: true,
         createdAt: true,
         seq: true,
+        reference_id: true,
+        movement_group_id: true,
+        reversal_of_transaction_id: true,
       },
       orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
     });
@@ -1186,27 +1342,14 @@ export class WorkshopKpiReportsService {
     const dates = enumerateDates(from, to);
     const balances = new Map<string, InventoryBalance>();
     let transactionIndex = 0;
-    let issuedCost = new Prisma.Decimal(0);
-    const issuesByItem = new Map<string, Date>();
+    const { workshopIssuedCost, counterIssuedCost, issuesByItem } =
+      summarizeIssues(transactions, rangeStart, rangeEnd);
+    const lastReceiptByItem = new Map<string, Date>();
+    const internalTransferKeys = collectInternalTransferKeys(transactions);
     for (const transaction of transactions) {
-      if (
-        transaction.type === TransactionType.WORKSHOP_CONSUMPTION &&
-        transaction.quantity.lt(0)
-      ) {
-        if (
-          transaction.createdAt >= rangeStart &&
-          transaction.createdAt < rangeEnd
-        ) {
-          if (transaction.cost_basis) {
-            issuedCost = issuedCost.plus(
-              transaction.quantity.abs().mul(transaction.cost_basis),
-            );
-          }
-        }
-        const latestIssue = issuesByItem.get(transaction.item_id);
-        if (!latestIssue || transaction.createdAt > latestIssue) {
-          issuesByItem.set(transaction.item_id, transaction.createdAt);
-        }
+      if (isRealReceipt(transaction, internalTransferKeys)) {
+        // Transactions are ordered ascending, so the last write is the latest receipt.
+        lastReceiptByItem.set(transaction.item_id, transaction.createdAt);
       }
     }
 
@@ -1286,11 +1429,15 @@ export class WorkshopKpiReportsService {
     const slowMovers = [...stockByItem.entries()]
       .filter(([itemId]) => {
         const lastIssue = issuesByItem.get(itemId);
+        const lastReceipt = lastReceiptByItem.get(itemId);
+        // Only stock that has been on hand longer than the threshold counts.
+        if (!lastReceipt || lastReceipt >= cutoff) return false;
         return !lastIssue || lastIssue < cutoff;
       })
       .map(([catalogItemId, stock]) => {
         const catalogItem = catalogById.get(catalogItemId);
-        if (!catalogItem) return null;
+        const lastReceipt = lastReceiptByItem.get(catalogItemId);
+        if (!catalogItem || !lastReceipt) return null;
         const lastIssue = issuesByItem.get(catalogItemId);
         const age = lastIssue
           ? Math.floor(
@@ -1306,6 +1453,7 @@ export class WorkshopKpiReportsService {
           quantity_on_hand: stock.quantity.toFixed(3),
           stock_value: stock.unvalued ? null : stock.stockValue.toFixed(2),
           days_since_last_issue: age,
+          last_receipt_date: localDateForInstant(lastReceipt, timeZone),
           sort_value: stock.unvalued
             ? new Prisma.Decimal(-1)
             : stock.stockValue,
@@ -1321,10 +1469,14 @@ export class WorkshopKpiReportsService {
         quantity_on_hand: row.quantity_on_hand,
         stock_value: row.stock_value,
         days_since_last_issue: row.days_since_last_issue,
+        last_receipt_date: row.last_receipt_date,
       }));
 
+    const issuedCost = workshopIssuedCost.plus(counterIssuedCost);
     return {
       issued_cost: issuedCost.toFixed(2),
+      workshop_issued_cost: workshopIssuedCost.toFixed(2),
+      counter_issued_cost: counterIssuedCost.toFixed(2),
       average_stock_value: averageStockValue?.toFixed(2) ?? null,
       turnover: averageStockValue
         ? (calculatePartsTurnover(issuedCost, averageStockValue)?.toFixed(2) ??

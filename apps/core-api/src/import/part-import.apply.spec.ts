@@ -61,31 +61,27 @@ describe('part-import.apply', () => {
       revenue_group_id: 20,
     });
 
-    await applyPartImportRow(
-      tx as unknown as Prisma.TransactionClient,
-      ctx,
-      {
-        row_no: 1,
-        action: ImportRowAction.CREATE,
-        entity_id: null,
+    await applyPartImportRow(tx as unknown as Prisma.TransactionClient, ctx, {
+      row_no: 1,
+      action: ImportRowAction.CREATE,
+      entity_id: null,
+      external_id: 'P-001',
+      normalized_json: {
         external_id: 'P-001',
-        normalized_json: {
-          external_id: 'P-001',
-          sku: '0451103316',
-          name: 'Ölfilter',
-          unit: 'pcs',
-          cost_price: 5.5,
-          retail_price: 12.9,
-          ean: '4006381333931',
-          brand_id: 10,
-          revenue_group_id: 20,
-          vendor_id: 'vendor-1',
-          vendor_part_no: 'SUP-0451',
-          is_core_part: true,
-          core_charge_net: 35,
-        },
+        sku: '0451103316',
+        name: 'Ölfilter',
+        unit: 'pcs',
+        cost_price: 5.5,
+        retail_price: 12.9,
+        ean: '4006381333931',
+        brand_id: 10,
+        revenue_group_id: 20,
+        vendor_id: 'vendor-1',
+        vendor_part_no: 'SUP-0451',
+        is_core_part: true,
+        core_charge_net: 35,
       },
-    );
+    });
 
     expect(tx.catalogItem.create).toHaveBeenCalledWith({
       data: expect.objectContaining({

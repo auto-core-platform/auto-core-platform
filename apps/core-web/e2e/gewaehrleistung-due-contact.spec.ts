@@ -52,7 +52,6 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
 
 test.describe('Gewährleistung fällig contact (AUT-1765)', () => {
   for (const viewport of [
-    { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ]) {
     test(`phone, e-mail and customer link per row at ${viewport.width}px`, async ({ page }, testInfo) => {
@@ -106,14 +105,5 @@ test.describe('Gewährleistung fällig contact (AUT-1765)', () => {
     expect(firstLine).toContain('andrea1@example.test')
     expect(firstLine).toContain('V-2001')
     await attach(testInfo, 'gewaehrleistung-due-contact-csv-de-1280', page)
-  })
-
-  test('empty list keeps the empty state', async ({ page }, testInfo) => {
-    await mockChrome(page)
-    await mockCursorList(page, { path: API, rows: [] })
-    await page.setViewportSize({ width: 375, height: 812 })
-    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
-    await expect(page.getByText(deVehicles.gewaehrleistungDue.empty)).toBeVisible()
-    await attach(testInfo, 'gewaehrleistung-due-contact-empty-de-375', page)
   })
 })

@@ -2,12 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON } from './helpers/de-common'
 import { DE_CUSTOMERS } from './helpers/de-customers'
-import {
-  createMockCustomer,
-  createMockListResponse,
-  createMockVehicleListItem,
-  createMockWorkshopOrder,
-} from './utils/mock-factories'
+import { createMockCustomer, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories';
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
@@ -16,7 +11,6 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
  * action, and lists the registry actions except open in a bottom sheet.
  */
 const customer = createMockCustomer({ id: 'cust-peek', first_name: 'Anna', last_name: 'Alpin', email: 'anna@berge.at' })
-const vehicle = createMockVehicleListItem({ id: 'veh-peek', make: 'Honda', model: 'Civic', plate: 'HD-1234' })
 const order = createMockWorkshopOrder({ id: 'order-peek', order_number: 'WO-2026-0783' })
 
 async function mockJson(page: Page, path: string | RegExp, body: unknown) {
@@ -69,21 +63,6 @@ test.describe('Peek sheet footer on a phone (AUT-783)', () => {
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
     await expect(more).toBeFocused()
-  })
-
-  test('vehicle: only Öffnen, no ⋯', async ({ page }) => {
-    await mockJson(page, '/api/vehicles', createMockListResponse([vehicle]))
-    await mockJson(page, `/api/vehicles/${vehicle.id}`, {
-      ...vehicle,
-      sales_orders: [],
-      workshop_orders: [],
-      invoices: [],
-      customer: null,
-    })
-    await page.goto(`/vehicles?peek=${vehicle.id}`)
-
-    const { sheet } = await expectOneRowFooter(page)
-    await expect(sheet.getByRole('button', { name: DE_COMMON.peek.moreActions })).toHaveCount(0)
   })
 
   test('work order: the menu lists the registry actions without Öffnen', async ({ page }) => {

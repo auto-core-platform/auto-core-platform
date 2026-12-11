@@ -1,9 +1,28 @@
-import { ImportJobStatus, ImportRowAction, VehiclePartyRole } from '@prisma/client';
-import { applyCustomerImportRow, CustomerApplyContext } from './customer-import.apply.js';
-import { applyVehicleImportRow, VehicleApplyContext } from './vehicle-import-apply.row.js';
-import { applyLaborOperationImportRow, LaborApplyContext } from './labor-operation-import.apply.js';
-import { applyVehiclePartyImportRow, PartyApplyContext } from './vehicle-party-import.apply.js';
-import { applyVehicleDueDateImportRow, DueDateApplyContext } from './vehicle-due-date-import.apply.js';
+import {
+  ImportJobStatus,
+  ImportRowAction,
+  VehiclePartyRole,
+} from '@prisma/client';
+import {
+  applyCustomerImportRow,
+  CustomerApplyContext,
+} from './customer-import.apply.js';
+import {
+  applyVehicleImportRow,
+  VehicleApplyContext,
+} from './vehicle-import-apply.row.js';
+import {
+  applyLaborOperationImportRow,
+  LaborApplyContext,
+} from './labor-operation-import.apply.js';
+import {
+  applyVehiclePartyImportRow,
+  PartyApplyContext,
+} from './vehicle-party-import.apply.js';
+import {
+  applyVehicleDueDateImportRow,
+  DueDateApplyContext,
+} from './vehicle-due-date-import.apply.js';
 import { DUE_DATE_KIND } from './vehicle-due-date-import.logic.js';
 import type { ImportApplyJob } from './import-type-handler.js';
 
@@ -92,7 +111,9 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       const tx = {
         customer: {
           findFirst: jest.fn().mockResolvedValue(existingCustomer),
-          update: jest.fn().mockResolvedValue({ ...existingCustomer, first_name: 'NewFirst' }),
+          update: jest
+            .fn()
+            .mockResolvedValue({ ...existingCustomer, first_name: 'NewFirst' }),
         },
         externalIdMapping: {
           upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
@@ -516,13 +537,18 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
 
       const tx = {
         customer: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'c-1', tenant_id: 'tenant-1' }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'c-1', tenant_id: 'tenant-1' }),
         },
         vehicle: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         vehicleParty: {
-          findMany: jest.fn().mockResolvedValueOnce([]).mockResolvedValue([existingParty]),
+          findMany: jest
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValue([existingParty]),
           findFirst: jest.fn().mockResolvedValue(existingParty),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           update: jest.fn().mockResolvedValue({

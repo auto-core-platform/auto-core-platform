@@ -16,6 +16,7 @@ import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import { executeUpdateOrderRetargeting } from './workshop-intake-retarget.helpers.js';
+import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -51,6 +52,7 @@ export interface ExecuteBasicOrderUpdateParams {
 export interface ExecuteRescheduleOrderParams {
   prisma: PrismaService;
   scheduleService: Pick<WorkshopScheduleService, 'rescheduleOrder'>;
+  domainEventStore: DomainEventStoreService;
   tenantId: string;
   siteId: string;
   id: string;
@@ -65,6 +67,14 @@ export interface ExecuteRescheduleOrderParams {
   dto: UpdateWorkshopOrderDto;
 }
 
+function pickupPromisedData(dto: UpdateWorkshopOrderDto) {
+  if (dto.pickupPromisedAt === undefined) return {};
+  return {
+    pickup_promised_at:
+      dto.pickupPromisedAt === null ? null : new Date(dto.pickupPromisedAt),
+  };
+}
+
 export function buildWorkshopOrderScheduleUpdateData(
   dto: UpdateWorkshopOrderDto,
   scheduleData: {
@@ -77,6 +87,7 @@ export function buildWorkshopOrderScheduleUpdateData(
   return {
     reported_issue: dto.reportedIssue,
     notes: dto.notes,
+    ...pickupPromisedData(dto),
     ...(dto.billToCustomerId !== undefined
       ? { bill_to_customer_id: dto.billToCustomerId }
       : {}),
@@ -90,8 +101,16 @@ export function buildWorkshopOrderScheduleUpdateData(
 export async function executeRescheduleOrder(
   params: ExecuteRescheduleOrderParams,
 ) {
-  const { prisma, scheduleService, tenantId, siteId, id, existing, dto } =
-    params;
+  const {
+    prisma,
+    scheduleService,
+    domainEventStore,
+    tenantId,
+    siteId,
+    id,
+    existing,
+    dto,
+  } = params;
   return prisma.$transaction(async (tx) => {
     const scheduleData = await scheduleService.rescheduleOrder(
       id,
@@ -115,6 +134,22 @@ export async function executeRescheduleOrder(
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
 
+    await appendWorkshopOrderRescheduledIfMoved(tx, domainEventStore, {
+      tenantId,
+      siteId,
+      orderId: id,
+      previous: {
+        bayId: existing.bay_id,
+        startAt: existing.scheduled_start_at,
+        endAt: existing.scheduled_end_at,
+      },
+      current: {
+        bayId: scheduleData.bayId,
+        startAt: scheduleData.start,
+        endAt: scheduleData.end,
+      },
+    });
+
     return tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: siteId },
       include: ORDER_WITH_INVOICE_RELATIONS,
@@ -131,6 +166,7 @@ export async function executeBasicOrderUpdate(
     data: {
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
+      ...pickupPromisedData(dto),
       ...(dto.billToCustomerId !== undefined
         ? { bill_to_customer_id: dto.billToCustomerId }
         : {}),
@@ -226,6 +262,7 @@ export async function executeUpdateOrder(
       prisma: services.prisma,
       tenantContext: services.tenantContext,
       partsRequisitionService: services.partsRequisitionService,
+      domainEventStore: services.domainEventStore,
       tenantId,
       id,
       existing,
@@ -238,6 +275,7 @@ export async function executeUpdateOrder(
     return executeRescheduleOrder({
       prisma: services.prisma,
       scheduleService: services.scheduleService,
+      domainEventStore: services.domainEventStore,
       tenantId,
       siteId: persistedSiteId,
       id,

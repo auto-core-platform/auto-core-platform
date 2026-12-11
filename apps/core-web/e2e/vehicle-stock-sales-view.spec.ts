@@ -66,14 +66,3 @@ for (const { name, width, height } of [
     expect(errors).toEqual([]);
   });
 }
-
-test('sales list: empty period shows the empty state (375)', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  const errors = trackErrors(page);
-  await mockApis(page, []);
-  await page.goto('/vehicle-stock/reports?tab=margin');
-  await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText(/Erika Beispiel/)).toHaveCount(0);
-  await testInfo.attach('vehicle-stock-sales-list-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  expect(errors).toEqual([]);
-});

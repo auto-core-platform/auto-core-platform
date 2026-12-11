@@ -50,7 +50,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`purchase-orders-accounting-list-no-access-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('ACCOUNTING detail by link shows no-access and no action', async ({ page }, testInfo) => {
+    test('ACCOUNTING detail by link shows no-access and no action', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       const result = await openAs(page, 'ACCOUNTING', '/purchase-orders/po-1')
       await expect(page.getByRole('status')).toBeVisible()
       await expect(page.getByRole('button', { name: /Wareneingang buchen|Als gesendet markieren|Eingangsrechnung/ })).toHaveCount(0)

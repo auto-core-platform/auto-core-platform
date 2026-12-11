@@ -1,3 +1,5 @@
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import {
   BadRequestException,
   ConflictException,
@@ -90,6 +92,7 @@ export async function executeIssueInvoice(
     userRole?: string | null;
     userId?: string | null;
     auditService?: AuditService;
+    domainEventStore: DomainEventStoreService;
   },
 ) {
   const {
@@ -100,6 +103,7 @@ export async function executeIssueInvoice(
     userRole,
     userId,
     auditService,
+    domainEventStore,
   } = params;
 
   const initialInvoice = await tx.invoice.findFirst({
@@ -216,6 +220,16 @@ export async function executeIssueInvoice(
       conflictMessage:
         'Workshop order was already invoiced or is no longer COMPLETED',
     });
+    const orderSiteId = invoice.workshop_order?.site_id;
+    if (orderSiteId) {
+      await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
+        tenantId,
+        siteId: orderSiteId,
+        orderId: invoice.workshop_order_id!,
+        fromStatus: WorkshopOrderStatus.COMPLETED,
+        toStatus: WorkshopOrderStatus.INVOICED,
+      });
+    }
     // ADR-0025 §10: sent estimates of an invoiced order keep the longer retention period.
     await extendEstimateRetentionForInvoicedOrder(
       tx,

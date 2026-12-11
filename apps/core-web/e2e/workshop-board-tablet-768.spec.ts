@@ -273,11 +273,29 @@ async function reloadBoard(page: Page) {
   await expect(page.getByRole('heading', { name: DE_WORKSHOP.board.title })).toBeVisible()
 }
 
-const UNASSIGNED_VIEWPORTS = [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-]
+async function expectUnassignedColumnFirst(page: Page, width: number, testInfo: TestInfo) {
+  const column = page.getByTestId('board-column-unassigned')
+  await expect(column).toBeInViewport({ ratio: 1 })
+  const box = await column.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+
+  const firstColumnId = await page
+    .locator('[data-testid^="board-column-"]')
+    .first()
+    .getAttribute('data-testid')
+  expect(firstColumnId).toBe('board-column-unassigned')
+  await expect(page.getByTestId('board-unassigned-count')).toHaveText('2')
+
+  await testInfo.attach(`board-unassigned-first-de-${width}`, {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+}
+
+// 1024×768 and 768×1024 check the unassigned column as the first step of the AUT-489 tablet journeys below.
+const UNASSIGNED_VIEWPORTS = [{ width: 1440, height: 900 }]
 
 test.describe('AUT-1865: unassigned column first and visible without scrolling', () => {
   test.use({ hasTouch: true })
@@ -287,25 +305,7 @@ test.describe('AUT-1865: unassigned column first and visible without scrolling',
     }, testInfo) => {
       const browserErrors = collectBrowserErrors(page)
       await openBoardAtViewport(page, width, height)
-
-      const column = page.getByTestId('board-column-unassigned')
-      await expect(column).toBeInViewport({ ratio: 1 })
-      const box = await column.boundingBox()
-      expect(box).not.toBeNull()
-      expect(box!.x).toBeGreaterThanOrEqual(0)
-      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
-
-      const firstColumnId = await page
-        .locator('[data-testid^="board-column-"]')
-        .first()
-        .getAttribute('data-testid')
-      expect(firstColumnId).toBe('board-column-unassigned')
-      await expect(page.getByTestId('board-unassigned-count')).toHaveText('2')
-
-      await testInfo.attach(`board-unassigned-first-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
+      await expectUnassignedColumnFirst(page, width, testInfo)
       expect(browserErrors).toEqual([])
     })
   }
@@ -319,50 +319,65 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
     const browserErrors = collectBrowserErrors(page)
     await openBoardAtViewport(page, 768, 1024)
 
-    // Columns stack vertically at 768px, so they are reached by scrolling the page, not by a horizontal
-    // scroller: every lane must fit the screen width and be reachable by vertical scroll.
-    for (const testId of COLUMN_TEST_IDS) {
-      const column = page.getByTestId(testId)
-      await column.scrollIntoViewIfNeeded()
-      await expect(column).toBeInViewport()
-      const box = await column.boundingBox()
-      expect(box).not.toBeNull()
-      expect(box!.x).toBeGreaterThanOrEqual(0)
-      expect(box!.x + box!.width).toBeLessThanOrEqual(768)
-    }
-    await expectNoOverlappingColumnHeaders(page)
+    await test.step('unassigned column is fully inside the viewport and first (768×1024)', async () => {
+      await expectUnassignedColumnFirst(page, 768, testInfo)
+      expect(browserErrors).toEqual([])
+    })
 
-    // No scrolling before the first assign: the unassigned lane is already fully in view at the top.
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await expect(page.getByTestId('board-column-unassigned')).toBeInViewport({ ratio: 1 })
-    const scrollYBefore = await page.evaluate(() => window.scrollY)
-    await exerciseAssignWithTouch(page, testInfo)
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrollYBefore)
-    await reloadBoard(page)
-    await exerciseAssignWithKeyboard(page)
-    await waitForAssignToastToClear(page)
-    await expectNoCriticalA11yViolations(page)
-    expect(browserErrors).toEqual([])
+    await test.step('stacked columns reachable, no overlap, assign actions work, axe passes', async () => {
+      // Columns stack vertically at 768px, so they are reached by scrolling the page, not by a horizontal
+      // scroller: every lane must fit the screen width and be reachable by vertical scroll.
+      for (const testId of COLUMN_TEST_IDS) {
+        const column = page.getByTestId(testId)
+        await column.scrollIntoViewIfNeeded()
+        await expect(column).toBeInViewport()
+        const box = await column.boundingBox()
+        expect(box).not.toBeNull()
+        expect(box!.x).toBeGreaterThanOrEqual(0)
+        expect(box!.x + box!.width).toBeLessThanOrEqual(768)
+      }
+      await expectNoOverlappingColumnHeaders(page)
+
+      // No scrolling before the first assign: the unassigned lane is already fully in view at the top.
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await expect(page.getByTestId('board-column-unassigned')).toBeInViewport({ ratio: 1 })
+      const scrollYBefore = await page.evaluate(() => window.scrollY)
+      await exerciseAssignWithTouch(page, testInfo)
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollYBefore)
+      await reloadBoard(page)
+      await exerciseAssignWithKeyboard(page)
+      await waitForAssignToastToClear(page)
+      await expectNoCriticalA11yViolations(page)
+      expect(browserErrors).toEqual([])
+    })
   })
 
   test('1024×768 — horizontal scroll reaches all columns, actions work, axe passes', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const browserErrors = collectBrowserErrors(page)
     await openBoardAtViewport(page, 1024, 768)
 
-    await expect(page.getByTestId('workshop-board-scroll-hint')).toBeVisible()
-    await expectAllColumnsInViewport(page)
-    await expectNoOverlappingColumnHeaders(page)
+    await test.step('unassigned column is fully inside the viewport and first (1024×768)', async () => {
+      await expectUnassignedColumnFirst(page, 1024, testInfo)
+      expect(browserErrors).toEqual([])
+    })
 
-    const firstCard = page.getByTestId(`workshop-order-card-${ORDER_IDS[0]}`)
-    await expect(firstCard).toBeInViewport()
-    await expectScrollControlsDoNotOverlapCard(page, firstCard)
+    await test.step('horizontal scroll reaches all columns, actions work, axe passes', async () => {
+      await expect(page.getByTestId('workshop-board-scroll-hint')).toBeVisible()
+      await expectAllColumnsInViewport(page)
+      await expectNoOverlappingColumnHeaders(page)
 
-    await exerciseAssignWithTouch(page)
-    await reloadBoard(page)
-    await exerciseAssignWithKeyboard(page)
-    await waitForAssignToastToClear(page)
-    await expectNoCriticalA11yViolations(page)
+      const firstCard = page.getByTestId(`workshop-order-card-${ORDER_IDS[0]}`)
+      await expect(firstCard).toBeInViewport()
+      await expectScrollControlsDoNotOverlapCard(page, firstCard)
+
+      await exerciseAssignWithTouch(page)
+      await reloadBoard(page)
+      await exerciseAssignWithKeyboard(page)
+      await waitForAssignToastToClear(page)
+      await expectNoCriticalA11yViolations(page)
+    })
   })
 
   test('320px reflow (400% zoom equivalent) does not scroll the page horizontally', async ({

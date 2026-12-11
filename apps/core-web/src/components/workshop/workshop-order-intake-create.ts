@@ -7,13 +7,15 @@ import {
   buildRegisterPayload,
   conflictFromError,
   type ExistingOrderConflict,
+  otherSitePickerlOrderFromError,
   type NewCustomerForm,
+  type OtherSitePickerlOrder,
   type NewVehicleForm,
 } from '@/features/workshop/intake-form'
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
-import { parseExistingVehicle } from './QuickRegisterExistingVehicle'
+import { parseExistingVehicle } from './parse-existing-vehicle'
 
 type ExistingVehicle = {
   id: string
@@ -41,10 +43,19 @@ export type CreateOrderPayload = {
   odometer?: number
   fuelLevel?: number
   reportedIssue?: string
+  notes?: string
   createPickerlTask?: boolean
+  confirmPickerlOtherSite?: boolean
+  /** The advisor's decision on the vehicle's appointment (AUT-1955). */
+  scheduledOrderId?: string
+  createSeparate?: boolean
+  /** Structured intake commitments (AUT-1962). */
+  pickupPromisedAt?: string
+  callbackPhone?: string
+  approvalLimitCents?: number
 }
 
-type CreateOrderFn = (payload: CreateOrderPayload) => Promise<{ id: string }>
+type CreateOrderFn = (payload: CreateOrderPayload) => Promise<{ id: string; order_number?: string }>
 
 export function buildWorkshopOrderPendingListRow(
   localId: string,
@@ -136,18 +147,23 @@ type IntakeCreateDeps = {
   isCurrentAttempt: () => boolean
   formSignature: string
   messages: IntakeCreateMessages
+  /** Success text when the order was an accepted appointment; undefined for a new order. */
+  acceptedOrderMessage?: (orderNumber: string) => string | undefined
   /** Set when the advisor answered the email-match prompt (AUT-1943). */
   customerChoice?: CustomerMatchChoice
+  /** Set when the advisor confirmed a second §57a order although one is open at another site. */
+  confirmPickerlOtherSite?: boolean
   registerVehicle: (payload: ReturnType<typeof buildRegisterPayload>) => Promise<ExistingVehicle>
   createOrder: CreateOrderFn
   pendingCallbacks: PendingCallbacks
   notify: {
     toastSuccess: (message: string) => void
-    onNavigateCreated: (orderId: string, message: string) => void
+    onNavigateCreated: (orderId: string, message: string, orderNumber?: string) => void
     toastError: (message: string) => void
     /** The VIN already belongs to this vehicle: the dialog can continue with it instead of registering. */
     onVehicleExists: (vehicleId: string) => void
     onConflict: (conflict: ExistingOrderConflict) => void
+    onOtherSitePickerlOrder: (order: OtherSitePickerlOrder) => void
     onCustomerMatch: (candidate: CustomerMatchCandidate) => void
     onPendingFailed: (localId: string, failure: PendingOrderFailure) => void
   }
@@ -201,14 +217,19 @@ async function registeredVehicleForIntake(deps: IntakeCreateDeps): Promise<Exist
   return vehicle
 }
 
-async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeCreateDeps): Promise<void> {
-  const payload: CreateOrderPayload = {
+function intakeOrderPayload(vehicle: ExistingVehicle, deps: IntakeCreateDeps): CreateOrderPayload {
+  const pickerl = deps.activeTab === 'existing' && deps.pickerlMode
+  return {
     customerId: vehicle.customer?.id ?? '',
     vehicleId: vehicle.id,
-    ...(deps.activeTab === 'existing' && deps.pickerlMode
-      ? { ...deps.orderPayload, createPickerlTask: true }
-      : deps.orderPayload),
+    ...deps.orderPayload,
+    ...(pickerl && { createPickerlTask: true }),
+    ...(pickerl && deps.confirmPickerlOtherSite && { confirmPickerlOtherSite: true }),
   }
+}
+
+async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeCreateDeps): Promise<void> {
+  const payload = intakeOrderPayload(vehicle, deps)
   const successMessage =
     deps.pickerlMode && deps.activeTab === 'existing' ? deps.messages.pickerlOpened : deps.messages.orderCreated
   const pendingLocalId = startPendingWorkshopOrder(vehicle, payload, deps.pendingCallbacks)
@@ -226,13 +247,19 @@ async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeC
   }
   try {
     const order = await deps.createOrder(payload)
-    deps.notify.onNavigateCreated(order.id, successMessage)
+    const accepted = order.order_number ? deps.acceptedOrderMessage?.(order.order_number) : undefined
+    deps.notify.onNavigateCreated(order.id, accepted ?? successMessage, order.order_number)
   } catch (error) {
     reportIntakeCreateFailure(vehicle, error, deps)
   }
 }
 
 function reportIntakeCreateFailure(vehicle: ExistingVehicle, error: unknown, deps: IntakeCreateDeps) {
+  const otherSite = otherSitePickerlOrderFromError(error, vehicle.id)
+  if (otherSite && deps.isCurrentAttempt()) {
+    deps.notify.onOtherSitePickerlOrder(otherSite)
+    return
+  }
   const conflict = conflictFromError(error, {
     vehicleId: vehicle.id,
     tab: deps.activeTab,

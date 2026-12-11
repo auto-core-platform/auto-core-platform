@@ -8,7 +8,7 @@ import {
   isPublishMode,
 } from '../scripts/check-startup-bundle'
 
-test.describe('AUT-1025 Scenario 3: startup JS bundle budget', () => {
+test.describe('AUT-1025 Scenario 3: startup JS bundle budget', { tag: ['@smoke'] }, () => {
   test('production startup bundle does not grow beyond the main baseline', () => {
     const distPwaDir = path.resolve(import.meta.dirname, '../dist-pwa')
     const manifestPath = path.join(distPwaDir, '.vite/manifest.json')

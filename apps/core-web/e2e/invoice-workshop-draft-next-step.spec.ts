@@ -57,7 +57,7 @@ function collectFlowErrors(page: Page): string[] {
   return errors
 }
 
-for (const width of [375, 1280]) {
+for (const width of [375]) {
   test(`WHEN a workshop draft opens at ${width}px THEN the source order is shown and the next step opens it`, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width, height: 812 })

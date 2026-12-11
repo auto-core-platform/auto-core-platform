@@ -15,6 +15,15 @@ export function normalizeVendorAccountNumber(value: string): string {
   return value.slice(start, end);
 }
 
+/** An optional account number: missing or blank means none (NULL, which the unique index ignores). */
+export function normalizeOptionalAccountNumber(
+  value: string | null | undefined,
+): string | null {
+  if (value == null) return null;
+  const normalized = normalizeVendorAccountNumber(value);
+  return normalized === '' ? null : normalized;
+}
+
 /**
  * Prisma 7 with the pg adapter does not reliably fill `meta.target`, so only the code is checked here.
  * The tenant-scoped account number lookup then proves whether the account number caused the conflict.
