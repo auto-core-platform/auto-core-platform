@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useTyreSetsByVehicle } from '@/api/tyre-storage'
 import { useTyreMeasurements } from '@/api/tyre-measurements'
 import { useWorkshopMeasurements } from '@/api/workshop-measurements'
 import { WorkshopOrderMeasurementsSection } from '@/components/workshop/WorkshopOrderMeasurementsSection'
@@ -14,11 +15,15 @@ const ORDER_PARENT_KIND = 'order' as const
  * both are empty so they do not push the tasks down; the children stay mounted, so the
  * record/import actions (also the `?action=` deep links) keep working.
  */
-export function OrderMeasurementsGroup({ orderId, tyreSets }: { orderId: string; tyreSets: ReactNode }) {
+export function OrderMeasurementsGroup({ orderId, vehicleId, tyreSets }: { orderId: string; vehicleId: string; tyreSets: ReactNode }) {
   const { t } = useTranslation('workshop')
   const tyre = useTyreMeasurements({ kind: ORDER_PARENT_KIND, id: orderId }, true)
   const brakes = useWorkshopMeasurements(orderId)
-  const hasData = (tyre.data?.data.length ?? 0) > 0 || (brakes.data?.data.length ?? 0) > 0
+  const storedSets = useTyreSetsByVehicle(vehicleId)
+  const hasData =
+    (tyre.data?.data.length ?? 0) > 0 ||
+    (brakes.data?.data.length ?? 0) > 0 ||
+    (storedSets.data?.data?.length ?? 0) > 0
   const [userOpen, setUserOpen] = useState<boolean | null>(null)
   const open = userOpen ?? hasData
 

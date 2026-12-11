@@ -208,6 +208,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         <VehicleIdentityBanner vehicleId={order.vehicle.id} />
         <OrderMeasurementsGroup
           orderId={order.id}
+          vehicleId={order.vehicle.id}
           tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />}
         />
 
