@@ -281,9 +281,19 @@ export class BrandService {
     brandName: string,
   ): Promise<void> {
     const tenantId = await this.tenantContext.getTenantId();
-    const counts: ReadonlyArray<
-      [keyof typeof BRAND_IN_USE_CODES, Promise<number>]
-    > = [
+    const counts = this.countReferences(brandId, tenantId);
+    const results = await Promise.all(counts.map(([, c]) => c));
+    const blocked = results.findIndex((count) => count > 0);
+    if (blocked >= 0) {
+      throw brandInUse(counts[blocked][0], brandName, results[blocked]);
+    }
+  }
+
+  private countReferences(
+    brandId: number,
+    tenantId: string,
+  ): ReadonlyArray<[keyof typeof BRAND_IN_USE_CODES, Promise<number>]> {
+    return [
       [
         'catalogItems',
         this.prisma.catalogItem.count({
@@ -336,10 +346,5 @@ export class BrandService {
         }),
       ],
     ];
-    const results = await Promise.all(counts.map(([, c]) => c));
-    const blocked = results.findIndex((count) => count > 0);
-    if (blocked >= 0) {
-      throw brandInUse(counts[blocked][0], brandName, results[blocked]);
-    }
   }
 }

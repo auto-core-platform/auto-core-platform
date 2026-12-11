@@ -107,58 +107,52 @@ function BrandDeleteDialog({ brand, open, onClose }: { brand: Brand | null; open
     )
 }
 
-export function BrandTable({ brands, onEdit }: BrandTableProps) {
+type RowListProps = { brands: Brand[]; onEdit: (brand: Brand) => void; onDelete: (brand: Brand) => void }
+
+function BrandLogo({ brand, className }: { brand: Brand; className: string }) {
+    return brand.logoUrl ? (
+        <img src={brand.logoUrl} alt={brand.name} className={`${className} rounded border bg-card object-contain`} />
+    ) : (
+        <div className={`${className} flex items-center justify-center rounded border bg-muted/50 text-xs font-bold uppercase text-muted-foreground`}>
+            {brand.name.substring(0, 2)}
+        </div>
+    )
+}
+
+function BrandTypeBadges({ brand }: { brand: Brand }) {
     const { t } = useTranslation('settings')
-    const isMobile = useIsMobile()
-    const [pendingDelete, setPendingDelete] = React.useState<Brand | null>(null)
-    // The brand stays set while the dialog closes, so its title does not go blank mid-animation.
-    const [deleteOpen, setDeleteOpen] = React.useState(false)
-    const requestDelete = (brand: Brand) => {
-        setPendingDelete(brand)
-        setDeleteOpen(true)
-    }
-
-    const dialog = <BrandDeleteDialog brand={pendingDelete} open={deleteOpen} onClose={() => setDeleteOpen(false)} />
-
-    if (isMobile) {
-        return (
-            <>
-            <ul className="divide-y rounded-md border">
-                {brands.map((brand) => (
-                    <li key={brand.id} className="flex items-center justify-between gap-3 p-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                            {brand.logoUrl ? (
-                                <img src={brand.logoUrl} alt={brand.name} className="h-8 w-8 shrink-0 rounded border bg-card object-contain" />
-                            ) : (
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border bg-muted/50 text-xs font-bold uppercase text-muted-foreground">
-                                    {brand.name.substring(0, 2)}
-                                </div>
-                            )}
-                            <div className="min-w-0 space-y-1">
-                                <p className="break-words font-medium">{brand.name}</p>
-                                <div className="flex flex-wrap gap-1">
-                                    {brand.isVehicleMake && (
-                                        <Badge>{t('brands.table.vehicleMakeBadge')}</Badge>
-                                    )}
-                                    {brand.isPartManufacturer && (
-                                        <Badge variant="secondary">{t('brands.table.partManufacturerBadge')}</Badge>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex shrink-0 gap-1">
-                            <BrandRowActions brand={brand} onEdit={onEdit} onDelete={requestDelete} />
-                        </div>
-                    </li>
-                ))}
-            </ul>
-            {dialog}
-            </>
-        )
-    }
-
     return (
-        <>
+        <div className="flex flex-wrap gap-1">
+            {brand.isVehicleMake && <Badge>{t('brands.table.vehicleMakeBadge')}</Badge>}
+            {brand.isPartManufacturer && <Badge variant="secondary">{t('brands.table.partManufacturerBadge')}</Badge>}
+        </div>
+    )
+}
+
+function BrandMobileList({ brands, onEdit, onDelete }: RowListProps) {
+    return (
+        <ul className="divide-y rounded-md border">
+            {brands.map((brand) => (
+                <li key={brand.id} className="flex items-center justify-between gap-3 p-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <BrandLogo brand={brand} className="h-8 w-8 shrink-0" />
+                        <div className="min-w-0 space-y-1">
+                            <p className="break-words font-medium">{brand.name}</p>
+                            <BrandTypeBadges brand={brand} />
+                        </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                        <BrandRowActions brand={brand} onEdit={onEdit} onDelete={onDelete} />
+                    </div>
+                </li>
+            ))}
+        </ul>
+    )
+}
+
+function BrandDesktopTable({ brands, onEdit, onDelete }: RowListProps) {
+    const { t } = useTranslation('settings')
+    return (
         <div className="border rounded-md">
             <Table>
                 <TableHeader>
@@ -172,29 +166,12 @@ export function BrandTable({ brands, onEdit }: BrandTableProps) {
                 <TableBody>
                     {brands.map((brand) => (
                         <TableRow key={brand.id}>
-                            <TableCell>
-                                {brand.logoUrl ? (
-                                    <img src={brand.logoUrl} alt={brand.name} className="w-8 h-8 object-contain rounded border bg-card" />
-                                ) : (
-                                    <div className="w-8 h-8 rounded border bg-muted/50 flex items-center justify-center text-xs text-muted-foreground font-bold uppercase">
-                                        {brand.name.substring(0, 2)}
-                                    </div>
-                                )}
-                            </TableCell>
+                            <TableCell><BrandLogo brand={brand} className="h-8 w-8" /></TableCell>
                             <TableCell className="font-medium">{brand.name}</TableCell>
-                            <TableCell>
-                                <div className="flex gap-1 flex-wrap">
-                                    {brand.isVehicleMake && (
-                                        <Badge>{t('brands.table.vehicleMakeBadge')}</Badge>
-                                    )}
-                                    {brand.isPartManufacturer && (
-                                        <Badge variant="secondary">{t('brands.table.partManufacturerBadge')}</Badge>
-                                    )}
-                                </div>
-                            </TableCell>
+                            <TableCell><BrandTypeBadges brand={brand} /></TableCell>
                             <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
-                                    <BrandRowActions brand={brand} onEdit={onEdit} onDelete={requestDelete} />
+                                    <BrandRowActions brand={brand} onEdit={onEdit} onDelete={onDelete} />
                                 </div>
                             </TableCell>
                         </TableRow>
@@ -202,7 +179,24 @@ export function BrandTable({ brands, onEdit }: BrandTableProps) {
                 </TableBody>
             </Table>
         </div>
-        {dialog}
+    )
+}
+
+export function BrandTable({ brands, onEdit }: BrandTableProps) {
+    const isMobile = useIsMobile()
+    const [pendingDelete, setPendingDelete] = React.useState<Brand | null>(null)
+    // The brand stays set while the dialog closes, so its title does not go blank mid-animation.
+    const [deleteOpen, setDeleteOpen] = React.useState(false)
+    const requestDelete = (brand: Brand) => {
+        setPendingDelete(brand)
+        setDeleteOpen(true)
+    }
+    const List = isMobile ? BrandMobileList : BrandDesktopTable
+
+    return (
+        <>
+            <List brands={brands} onEdit={onEdit} onDelete={requestDelete} />
+            <BrandDeleteDialog brand={pendingDelete} open={deleteOpen} onClose={() => setDeleteOpen(false)} />
         </>
     )
 }
