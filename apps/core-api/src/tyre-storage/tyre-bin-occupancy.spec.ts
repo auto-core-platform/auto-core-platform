@@ -14,7 +14,7 @@ describe('suggestFreeBinLabel', () => {
   });
 
   it('follows the scheme of the most used labels', () => {
-    expect(suggestFreeBinLabel(['A-1', 'A-2', 'R-01'])).toBe('A-03');
+    expect(suggestFreeBinLabel(['A-1', 'A-2', 'R-01'])).toBe('A-3');
   });
 
   it('follows the scheme of the typed label', () => {

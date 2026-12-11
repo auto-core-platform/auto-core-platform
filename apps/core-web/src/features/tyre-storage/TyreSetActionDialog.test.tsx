@@ -270,11 +270,18 @@ describe('TyreSetActionDialog', () => {
       expect(mutateAsync.mock.calls[0][0]).toMatchObject({ id: 'set-1', action: 'move', body: { locationId: 'rack-2', binLabel: 'R-01' } })
     })
 
+    it('keeps Bestätigen disabled while the check of a just typed bin is running', async () => {
+      await moveTo('R-01')
+      expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeDisabled()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeEnabled())
+    })
+
     it('fills the suggested free bin and needs no confirmation for it', async () => {
       await moveTo('R-01')
       fireEvent.click(await screen.findByRole('button', { name: occ.suggest.replace('{{bin}}', 'R-02') }))
       expect(screen.getByLabelText(binLabel)).toHaveValue('R-02')
       expect(screen.queryByRole('checkbox', { name: occ.confirm })).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeEnabled())
       fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
       expect(mutateAsync.mock.calls[0][0].body).toMatchObject({ binLabel: 'R-02' })

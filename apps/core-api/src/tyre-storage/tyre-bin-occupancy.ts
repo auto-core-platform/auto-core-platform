@@ -49,11 +49,8 @@ export function suggestFreeBinLabel(
   const prefix = typed ? typed.prefix : dominantPrefix(parsed);
   const sameScheme = parsed.filter((bin) => bin.prefix === prefix);
   const taken = new Set(sameScheme.map((bin) => bin.number));
-  const digits = Math.max(
-    MIN_DIGITS,
-    typed?.digits ?? 0,
-    ...sameScheme.map((bin) => bin.digits),
-  );
+  const known = [typed?.digits ?? 0, ...sameScheme.map((bin) => bin.digits)];
+  const digits = Math.max(...known) || MIN_DIGITS;
   let next = 1;
   while (taken.has(next)) next += 1;
   return `${prefix}${String(next).padStart(digits, '0')}`;

@@ -326,6 +326,16 @@ describe('TyreSetEinlagernFlow', () => {
       expect(mocks.create.mock.calls[0][0].body).toMatchObject({ locationId: 'rack-2', binLabel: 'R-01' })
     })
 
+    it('sends nothing while the occupancy check of a just typed bin is still running', async () => {
+      mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect(await screen.findByRole('checkbox', { name: occ.confirm })).toBeInTheDocument()
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
     it('asks again when the bin changes after the confirmation', async () => {
       mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
       renderFlow({ customerId: 'cust-1' })
