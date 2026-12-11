@@ -5,6 +5,9 @@ import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockCommonSettingsApi } from './utils/settings-api-mocks'
 import { createMockInventoryItem, createMockStorageLocation } from './utils/mock-factories'
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
+import { mockInventoryPageChrome } from './utils/inventory-chrome-mock'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 /**
  * AUT-2179: margin rules suggest the retail price when an item is created, and the settings page names where rules apply.

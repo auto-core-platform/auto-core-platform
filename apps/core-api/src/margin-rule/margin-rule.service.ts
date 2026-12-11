@@ -5,10 +5,10 @@ import {
 } from '@nestjs/common';
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { toMarginRuleItems } from './margin-rule-items.js';
 import {
   findMatchingMarginRule,
   retailFromCost,
-  type MarginRuleItem,
 } from './retail-from-cost.util.js';
 import {
   RetailSuggestionQueryDto,
@@ -77,29 +77,8 @@ export class MarginRuleService {
       where: { tenant_id: tenantId, is_active: true },
       orderBy: { priority: 'asc' },
     });
-    const items: MarginRuleItem[] = rules.map((rule) => ({
-      id: rule.id,
-      priority: rule.priority,
-      brand_id: rule.brand_id,
-      revenue_group_id: rule.revenue_group_id,
-      cost_min: rule.cost_min != null ? Number(rule.cost_min) : null,
-      cost_max: rule.cost_max != null ? Number(rule.cost_max) : null,
-      markup_percent:
-        rule.markup_percent != null ? Number(rule.markup_percent) : null,
-      use_supplier_rrp: rule.use_supplier_rrp,
-      rounding: rule.rounding,
-      is_active: rule.is_active,
-    }));
-    const item = query.item_id
-      ? await this.prisma.catalogItem.findFirst({
-          where: { id: query.item_id, tenant_id: tenantId },
-          select: { brand_id: true, revenue_group_id: true },
-        })
-      : null;
-    const context = {
-      brandId: query.brand_id ?? item?.brand_id ?? null,
-      revenueGroupId: query.revenue_group_id ?? item?.revenue_group_id ?? null,
-    };
+    const items = toMarginRuleItems(rules);
+    const context = await this.suggestionContext(query, tenantId);
     const matched = findMatchingMarginRule(query.cost_price, items, context);
     const retail = retailFromCost(query.cost_price, null, items, context);
     const ruleName =
@@ -107,6 +86,23 @@ export class MarginRuleService {
     return {
       retail_price: retail,
       rule_name: retail === null ? null : ruleName,
+    };
+  }
+
+  /** Brand and revenue group for the rule match: explicit query values win, else the tenant's item. */
+  private async suggestionContext(
+    query: RetailSuggestionQueryDto,
+    tenantId: string,
+  ): Promise<{ brandId: number | null; revenueGroupId: number | null }> {
+    const item = query.item_id
+      ? await this.prisma.catalogItem.findFirst({
+          where: { id: query.item_id, tenant_id: tenantId },
+          select: { brand_id: true, revenue_group_id: true },
+        })
+      : null;
+    return {
+      brandId: query.brand_id ?? item?.brand_id ?? null,
+      revenueGroupId: query.revenue_group_id ?? item?.revenue_group_id ?? null,
     };
   }
 

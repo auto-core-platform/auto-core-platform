@@ -44,6 +44,9 @@ async function mockInventoryPage(
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
     route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
   )
+  await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) =>
+    route.fulfill({ json: { retail_price: null, rule_name: null } }),
+  )
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
   }

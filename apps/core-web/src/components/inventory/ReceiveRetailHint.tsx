@@ -16,10 +16,10 @@ export function exceedsPriceJump(current: number, suggested: number, thresholdPe
 /** Rule retail price for the unit cost of a goods receipt; null unless it jumps past the threshold. */
 export function useReceiveRetailOffer(itemId: string, open: boolean, enteredCost: number | null): RetailOffer | null {
   const { data: item } = useInventoryItem(open ? itemId : '')
-  const { data: threshold } = usePriceJumpThreshold()
   const cost = useDebouncedCost(enteredCost === null ? '' : String(enteredCost))
   const { data } = useRetailSuggestion({ cost, brandId: item?.brand_id, itemId }, open)
   const suggested = data?.retail_price
+  const { data: threshold } = usePriceJumpThreshold(suggested != null)
   if (!item || suggested == null || cost === null || cost === item.cost_price) return null
   if (!exceedsPriceJump(item.price, suggested, threshold?.price_jump_threshold_percent ?? 0)) return null
   return { suggested, current: item.price }

@@ -56,8 +56,9 @@ export function useRetailSuggestion(
   })
 }
 
-export function usePriceJumpThreshold() {
+export function usePriceJumpThreshold(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: marginRuleKeys.threshold(),
     queryFn: async () => {
       const response = await fetchWithAuth('/api/margin-rules/threshold')
