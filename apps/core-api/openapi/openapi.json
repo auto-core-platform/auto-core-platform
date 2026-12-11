@@ -51408,6 +51408,11 @@
               }
             ]
           },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the staging tote that holds the order parts (Teileausgabe), when picked."
+          },
           "sequence": {
             "type": "number"
           },
@@ -51700,6 +51705,11 @@
                 "$ref": "#/components/schemas/MechanicTaskBayDto"
               }
             ]
+          },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the staging tote that holds the order parts (Teileausgabe), when picked."
           },
           "sequence": {
             "type": "number"

@@ -312,6 +312,7 @@
       "parts": {
         "none": "Keine Teile",
         "ready": "Teile bereit",
+        "readyIn": "Bereit in {{code}}",
         "open_one": "{{count}} Teil offen",
         "open_other": "{{count}} Teile offen"
       }
@@ -385,6 +386,7 @@
         "blockedHintLabel": "Hinweis zu offenen Teilen",
         "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
         "stagedHint": "Bereitgelegte Teile mit „Teile erhalten“ bestätigen, dann ist Abschließen möglich.",
+        "tote": "Behälter {{code}}",
         "receive": "Teile erhalten",
         "receiveAria": "Teile erhalten: {{description}}",
         "receiveToast": {

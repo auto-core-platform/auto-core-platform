@@ -312,6 +312,7 @@
       "parts": {
         "none": "No parts",
         "ready": "Parts ready",
+        "readyIn": "Ready in {{code}}",
         "open_one": "{{count}} part open",
         "open_other": "{{count}} parts open"
       }
@@ -385,6 +386,7 @@
         "blockedHintLabel": "Note on open parts",
         "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
         "stagedHint": "Confirm staged parts with “Parts received”, then completing is possible.",
+        "tote": "Tote {{code}}",
         "receive": "Parts received",
         "receiveAria": "Parts received: {{description}}",
         "receiveToast": {

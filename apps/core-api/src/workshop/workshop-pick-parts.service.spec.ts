@@ -54,6 +54,7 @@ describe('WorkshopPickPartsService', () => {
     mockPrisma.inventoryStock.findMany.mockResolvedValue([]);
     mockPrisma.inventoryTransaction.findMany.mockResolvedValue([]);
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.workshopTask.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
   });
   it('refuses a tote that another open order holds and names that order', async () => {
@@ -1048,6 +1049,14 @@ describe('WorkshopPickPartsService', () => {
       }),
     );
     expect(mockLedgerService.recordTransactions).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.workshopTask.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: expect.any(String),
+          id: { in: ['task-1'] },
+        }),
+      }),
+    );
   });
 
   it('orders inbound cost by createdAt and seq and freezes a null first snapshot', async () => {

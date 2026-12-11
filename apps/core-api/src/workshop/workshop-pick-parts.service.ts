@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { enqueuePartsReadyNotices } from './workshop-pick-parts-ready.notification.js';
 import {
   LocationType,
   PartsReservationKind,
@@ -554,6 +555,7 @@ export class WorkshopPickPartsService {
       ...new Set(plans.map((plan) => plan.line.workshop_task_id)),
     ];
     await incrementTaskVersions(db, tenantId, taskIds);
+    await enqueuePartsReadyNotices(db, tenantId, taskIds);
 
     await this.setOrderStagingLocation({
       tx: db,
