@@ -180,7 +180,13 @@ export function PlannerWeekGrid({
       <div className="space-y-3" data-testid="planner-week-compact">
         {days.map((day) => (
           <section key={day.date} className="overflow-hidden rounded-lg border border-border bg-card">
-            <h3 className="border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground">
+            <h3
+              data-today={day.date === todayDate ? 'true' : undefined}
+              aria-current={day.date === todayDate ? 'date' : undefined}
+              className={`border-b border-border px-3 py-2 text-sm font-semibold ${
+                day.date === todayDate ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
+              }`}
+            >
               {formatDateLabel(day.date, timezone)}
             </h3>
             {bays.map((bay) => (
