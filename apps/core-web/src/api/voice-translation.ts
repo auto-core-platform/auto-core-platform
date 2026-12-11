@@ -67,6 +67,7 @@ export type VoiceTranslationTestResult = {
 
 export function useTestVoiceTranslationConnection() {
   return useMutation({
+    mutationKey: ['voice-translation', 'test-connection'],
     mutationFn: async () => {
       const response = await fetchWithAuth('/api/voice-translation/settings/test-connection', {
         method: 'POST',

@@ -57,6 +57,7 @@ export type CatalogProviderTestResult = {
 
 export function useTestCatalogProviderConnection() {
   return useMutation({
+    mutationKey: ['catalog-provider', 'test-connection'],
     mutationFn: async () => {
       const response = await fetchWithAuth('/api/settings/catalog-providers/test-connection', {
         method: 'POST',
