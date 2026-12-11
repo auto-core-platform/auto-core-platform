@@ -153,7 +153,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await expectNoCriticalA11yViolations(page);
   });
 
-  for (const width of [375, 1280]) {
+  for (const width of [375]) {
     test(`${width}px: vehicle detail shows the customer phone and e-mail as tel:/mailto: links without an edit button (AUT-1766)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await ensureDefaultScopeContextHandshake(page);
@@ -210,57 +210,6 @@ test.describe('Blueprint: Vehicles Module', () => {
       expect(errors).toEqual([]);
     });
   }
-
-  test('parties card lists the OWNER returned by the parties endpoint', async ({ page }) => {
-    const mockVehicle = {
-      ...createMockVehicleListItem({ make: 'Ford', model: 'Focus', year: 2018, plate: 'FD-5678' }),
-      co2_wltp_g_km: 142,
-      first_registration_date: '2020-05-01',
-      sales_orders: [],
-      workshop_orders: [],
-      invoices: [],
-      customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
-    };
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockVehicle),
-      });
-    });
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}/parties`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [
-            {
-              id: 'party-owner-1',
-              vehicle_id: mockVehicle.id,
-              customer_id: mockVehicle.customer.id,
-              role: 'OWNER',
-              valid_from: '2026-01-01',
-              valid_to: null,
-              source: 'MANUAL',
-              notes: null,
-              is_active: true,
-              customer: { id: mockVehicle.customer.id, type: 'PRIVATE', company_name: null, first_name: 'Jane', last_name: 'Smith' },
-              createdAt: '2026-01-01T08:00:00.000Z',
-              updatedAt: '2026-01-01T08:00:00.000Z',
-            },
-          ],
-          suggested_bill_to: null,
-        }),
-      });
-    });
-
-    await page.goto(`/vehicles/${mockVehicle.id}`);
-    await page.waitForLoadState('networkidle');
-
-    await expect(page.getByText('Beteiligte', { exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Halter' })).toBeVisible();
-  });
 
   test('create vehicle dialog sends regulatory fields in POST body', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);

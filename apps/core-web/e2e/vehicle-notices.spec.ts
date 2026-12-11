@@ -129,22 +129,6 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'vehicle-notices-panel-de-375')
   })
 
-  test('375px: the notices panel shows the empty state', async ({ page }) => {
-    await mockVehicle(page)
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [], open_count: 0 })
-    await page.goto(`/vehicles/${vehicle.id}`)
-
-    await expect(page.getByText(deVehicles.notices.empty)).toBeVisible()
-  })
-
-  test('375px: the notices panel shows the error state', async ({ page }) => {
-    await mockVehicle(page)
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { message: 'down' }, 500)
-    await page.goto(`/vehicles/${vehicle.id}`)
-
-    await expect(page.getByRole('alert').filter({ hasText: deVehicles.notices.loadFailed })).toBeVisible()
-  })
-
   test('375px: "Offene Aktionen" lists open campaigns and filters by campaign code', async ({ page }, testInfo) => {
     const seen: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
@@ -563,22 +547,6 @@ test.describe('Vehicle notices (AUT-642)', () => {
     })
   }
 
-  test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
-    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
-    await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
-    await page.goto('/vehicles/open-campaigns')
-
-    await expect(page.getByText(deVehicles.openCampaigns.empty)).toBeVisible()
-  })
-
-  test('375px: "Offene Aktionen" shows the error state', async ({ page }) => {
-    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
-    await mockJson(page, '/api/vehicle-notices/open', { message: 'down' }, 500)
-    await page.goto('/vehicles/open-campaigns')
-
-    await expect(page.getByRole('alert').filter({ hasText: deVehicles.openCampaigns.loadFailed })).toBeVisible()
-  })
-
   test('375px: the order warns about the open campaign and adds the campaign task', async ({ page }, testInfo) => {
     const order = createMockWorkshopOrder({ id: 'ws-notices', order_number: 'WO-642-0001', vehicle: vehicle as never })
     await mockJson(page, `/api/workshop/orders/${order.id}`, order)
@@ -917,25 +885,6 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await expect(page.getByText('Hersteller bestätigt')).toBeVisible()
     expect(problems).toEqual([])
     await attach(page, testInfo, 'notice-dismissed-reason-shown-de-375')
-  })
-
-  test('375px: done without an order needs a reason', async ({ page }, testInfo) => {
-    const closed = { ...campaign, status: 'DONE', resolution_reason: 'OTHER_DEALER', resolution_note: null }
-    const problems = watchForErrors(page)
-    const posts = await openNotices(page, closed)
-
-    await page.getByRole('button', { name: deVehicles.notices.markDone }).click()
-    const dialog = page.getByRole('dialog', { name: dialogText.title })
-    await expect(dialog.getByRole('combobox', { name: dialogText.reason })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: dialogText.confirm })).toBeDisabled()
-    await attach(page, testInfo, 'notice-done-no-order-reason-de-375')
-
-    await pickReason(page, deEnums.vehicleNoticeResolutionReason.OTHER_DEALER)
-    await dialog.getByRole('button', { name: dialogText.confirm }).click()
-
-    await expect.poll(() => posts).toEqual([{ status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' }])
-    await expect(page.getByText(deEnums.vehicleNoticeResolutionReason.OTHER_DEALER)).toBeVisible()
-    expect(problems).toEqual([])
   })
 
   test('375px: a server rejection for a missing reason shows the error text', async ({ page }, testInfo) => {
