@@ -1,4 +1,5 @@
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
+import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import {
   BadRequestException,
   ConflictException,
@@ -516,6 +517,11 @@ export async function createNewStockVehicleHelper(
         tenant_id: tenantId,
         vin,
         ...stockData,
+        make_brand_id: await resolveVehicleMakeBrandId(
+          tx,
+          tenantId,
+          stockData.make,
+        ),
       },
     });
     return created.id;

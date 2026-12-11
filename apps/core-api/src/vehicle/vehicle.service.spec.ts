@@ -29,6 +29,7 @@ describe('VehicleService', () => {
     };
     customer: { findFirst: jest.Mock };
     brand: { findFirst: jest.Mock };
+    vehicleMakeAlias: { findFirst: jest.Mock };
     externalIdMapping: { findMany: jest.Mock };
     vehicleParty: { findMany: jest.Mock; create: jest.Mock };
     workshopOrder: { findFirst: jest.Mock; findMany: jest.Mock };
@@ -49,6 +50,7 @@ describe('VehicleService', () => {
       },
       customer: { findFirst: jest.fn() },
       brand: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([]),

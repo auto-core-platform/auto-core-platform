@@ -531,6 +531,8 @@ describe('vehicle-purchase.helpers', () => {
   describe('createNewStockVehicleHelper', () => {
     it('maps a P2002 race to the VIN-in-stock code without querying the aborted transaction', async () => {
       const tx = {
+        brand: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
           create: jest.fn().mockRejectedValue(
             new Prisma.PrismaClientKnownRequestError('duplicate', {
@@ -543,7 +545,7 @@ describe('vehicle-purchase.helpers', () => {
       } as any;
 
       await expect(
-        createNewStockVehicleHelper(tx, 't1', {} as any, 'VIN123'),
+        createNewStockVehicleHelper(tx, 't1', { make: 'VW' } as any, 'VIN123'),
       ).rejects.toMatchObject({
         response: { code: 'VEHICLE_PURCHASE_VIN_IN_STOCK' },
       });
