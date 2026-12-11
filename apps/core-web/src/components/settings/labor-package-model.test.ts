@@ -4,6 +4,8 @@ import {
   buildPackageVersionPayload,
   emptyPackageItem,
   emptyPackageVersion,
+  packageItemsTotal,
+  packagePrice,
   validatePackageVersion,
 } from './labor-package-model'
 
@@ -28,5 +30,29 @@ describe('labor package version form', () => {
 
   it('sends null for an empty fixed price so lines price the package', () => {
     expect(buildPackageVersionPayload({ ...base(), fixedPriceNet: '' }).fixedPriceNet).toBeNull()
+  })
+})
+
+describe('package price preview', () => {
+  const priced = (items: Array<Partial<ReturnType<typeof emptyPackageItem>>>, fixedPriceNet = '') => ({
+    ...emptyPackageVersion('2026-01-01'),
+    fixedPriceNet,
+    items: items.map((item) => ({ ...emptyPackageItem(), ...item })),
+  })
+
+  it('sums quantity × unit price and ignores text and unpriced items', () => {
+    const f = priced([
+      { quantity: '2', unitPrice: '95,50' },
+      { type: 'TEXT', description: 'Hinweis' },
+      { quantity: '1', unitPrice: '' },
+    ])
+    expect(packageItemsTotal(f)).toBeCloseTo(191)
+    expect(packagePrice(f)).toBeCloseTo(191)
+  })
+
+  it('prefers a valid fixed price and is 0 for an empty package', () => {
+    expect(packagePrice(priced([{ quantity: '2', unitPrice: '10' }], '99'))).toBe(99)
+    expect(packagePrice(priced([{ quantity: '2', unitPrice: '10' }], 'abc'))).toBe(20)
+    expect(packagePrice(priced([]))).toBe(0)
   })
 })

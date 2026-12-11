@@ -440,6 +440,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_STATEMENT_ACCOUNT_MISSING',
   'BANK_STATEMENT_EMPTY',
   'BANK_STATEMENT_INVALID_ENTRY',
+  'LABOR_PACKAGE_OPERATION_NOT_FOUND',
+  'LABOR_PACKAGE_PART_NOT_FOUND',
   'BANK_STATEMENT_UNKNOWN_ACCOUNT',
   'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'FISCAL_PERIOD_LOCKED',
@@ -991,6 +993,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
   // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
   BANK_STATEMENT_INVALID_ENTRY: ['entry'],
+  // Names the 1-based package position and the code/SKU that matched nothing.
+  LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
+  LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.

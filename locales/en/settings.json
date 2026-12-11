@@ -1037,7 +1037,12 @@
         "quantity": "Quantity must be above 0",
         "ref": "Enter a reference (labor code, part number) or text"
       },
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "itemRef": "Code / text",
+      "operationSearch": "Search code or text",
+      "operationNoHits": "No labor operation found",
+      "itemsTotal": "Items total",
+      "packagePrice": "Package price"
     }
   },
   "voiceTranslation": {

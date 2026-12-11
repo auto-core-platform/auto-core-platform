@@ -102,3 +102,18 @@ export function versionToForm(version: LaborPackage['versions'][number]): Packag
     })),
   }
 }
+
+/** Line sum of all priced items (quantity × unit price) of the form. */
+export function packageItemsTotal(form: PackageVersionForm): number {
+  return form.items.reduce((sum, item) => {
+    if (item.type === 'TEXT' || !item.unitPrice.trim()) return sum
+    const line = num(item.quantity) * num(item.unitPrice)
+    return Number.isFinite(line) ? sum + line : sum
+  }, 0)
+}
+
+/** The package price: the fixed price when set, otherwise the item sum. */
+export function packagePrice(form: PackageVersionForm): number {
+  const fixed = num(form.fixedPriceNet)
+  return form.fixedPriceNet.trim() && Number.isFinite(fixed) ? fixed : packageItemsTotal(form)
+}

@@ -134,6 +134,63 @@ describe('LaborPackageService', () => {
     ]);
   });
 
+  it('resolves codes and SKUs regardless of letter case', async () => {
+    const { service, tx } = build();
+    tx.laborOperation.findMany.mockResolvedValue([{ id: OP, code: 'BRK-003' }]);
+    tx.catalogItem.findMany.mockResolvedValue([{ id: 'cat-1', sku: 'OIL-5W30' }]);
+
+    await service.create({
+      code: 'X',
+      name: 'X',
+      version: versionInput({
+        items: [
+          { type: 'LABOR', laborOperationCode: 'brk-003', quantity: 1 },
+          { type: 'PART', catalogItemSku: 'oil-5w30', quantity: 1 },
+        ],
+      }),
+    });
+
+    expect(tx.laborOperation.findMany.mock.calls[0][0].where.OR).toEqual([
+      { code: { equals: 'brk-003', mode: 'insensitive' } },
+    ]);
+    expect(tx.laborPackageItem.createMany.mock.calls[0][0].data).toMatchObject([
+      { labor_operation_id: OP },
+      { catalog_item_id: 'cat-1' },
+    ]);
+  });
+
+  it('names the position and code of an unknown operation or part', async () => {
+    const { service } = build();
+    const create = (items: Array<Record<string, unknown>>) =>
+      service.create({
+        code: 'X',
+        name: 'X',
+        version: versionInput({ items: items as never }),
+      });
+
+    await expect(
+      create([{ type: 'LABOR', laborOperationCode: ' Bremsscheibe ', quantity: 1 }]),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'LABOR_PACKAGE_OPERATION_NOT_FOUND',
+        position: '1',
+        reference: 'Bremsscheibe',
+      },
+    });
+    await expect(
+      create([
+        { type: 'TEXT', description: 'Hinweis', quantity: 0 },
+        { type: 'PART', catalogItemSku: 'NOPE', quantity: 1 },
+      ]),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'LABOR_PACKAGE_PART_NOT_FOUND',
+        position: '2',
+        reference: 'NOPE',
+      },
+    });
+  });
+
   it('rejects an unknown operation code', async () => {
     const { service } = build();
     await expect(
