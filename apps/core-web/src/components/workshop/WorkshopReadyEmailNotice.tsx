@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Loader2, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { resendWorkshopReadyEmail, type WorkshopReadyEmailNotice } from '@/api/workshop-ready-email'
+import { workshopKeys } from '@/api/workshop'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -166,7 +167,7 @@ export function WorkshopReadyEmailNotice({
       queryKey: workshopCommunicationKeys.order(orderId),
     })
     await queryClient.invalidateQueries({
-      queryKey: ['workshop', 'orders', orderId],
+      queryKey: workshopKeys.order(orderId),
     })
   }, [queryClient, orderId])
   const resend = useMutation({

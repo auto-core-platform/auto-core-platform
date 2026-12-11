@@ -23,6 +23,11 @@ const FAILED: Notice = {
   message: 'The ready notice could not be delivered.',
 }
 
+/** The requests this spec mocks; other requests of the order page are unmocked shell calls. */
+const FLOW_PATHS = new RegExp(
+  `^/api/(workshop/orders/${ORDER_ID}(/estimates|/communications|/ready-email/[a-z-]+)?|customers/[^/]+)$`,
+)
+
 const json = (body: unknown, status = 200) => ({
   status,
   contentType: 'application/json',
@@ -30,7 +35,7 @@ const json = (body: unknown, status = 200) => ({
 })
 
 /**
- * Console errors, uncaught page errors and every failed /api/ response of the flow. A response in `allowed`
+ * Console errors, uncaught page errors and every failed response of the order, customer and ready-notice requests (unmocked shell calls are not part of the flow). A response in `allowed`
  * (method + path suffix) is the failure the test provokes on purpose.
  */
 function trackFlowErrors(page: Page, allowed: string[] = []): string[] {
@@ -45,7 +50,8 @@ function trackFlowErrors(page: Page, allowed: string[] = []): string[] {
   page.on('response', (response) => {
     const url = new URL(response.url())
     const key = `${response.request().method()} ${url.pathname}`
-    if (url.pathname.startsWith('/api/') && response.status() >= 400 && !allowed.includes(key)) {
+    const isFlowUrl = FLOW_PATHS.test(url.pathname)
+    if (isFlowUrl && response.status() >= 400 && !allowed.includes(key)) {
       errors.push(`${response.status()} ${key}`)
     }
   })
@@ -139,9 +145,7 @@ test.describe('Workshop order: ready notice actions', () => {
       const calls = await mockOrder(page, NOT_CONFIRMED)
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      await expect(
-        page.getByText('E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.'),
-      ).toBeVisible()
+      await expect(page.getByText('E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.')).toBeVisible()
       const confirm = page.getByRole('button', { name: 'E-Mail bestätigen' })
       await expect(confirm).toBeVisible()
       await expect(page.getByRole('button', { name: 'Erneut senden' })).toHaveCount(0)
