@@ -60,6 +60,22 @@ describe('workshop-planner.bookings', () => {
     });
   });
 
+  it('flags a booking whose customer is not yet told about the move (AUT-2078)', () => {
+    const [open, told] = buildPlannerBookings(
+      [
+        bookableOrder({
+          id: 'wo-open',
+          reschedule_notice_from_start_at: new Date('2026-08-21T08:00:00.000Z'),
+        }),
+        bookableOrder({ id: 'wo-told', bay_id: 'bay-2' }),
+      ],
+      todayWindow,
+    );
+
+    expect(open.customerNotInformed).toBe(true);
+    expect(told).not.toHaveProperty('customerNotInformed');
+  });
+
   it('places an unscheduled order on the floor for the given window', () => {
     const [booking] = buildPlannerBookings(
       [

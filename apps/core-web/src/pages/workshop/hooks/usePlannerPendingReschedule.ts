@@ -9,7 +9,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>) {
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
 
   const performReschedule = React.useCallback(
-    (orderId: string, bayId: string, startIso: string, durationMs: number) => {
+    (orderId: string, bayId: string, startIso: string, durationMs: number, onMoved?: () => void) => {
       if (pendingMoves.has(orderId)) return
       const start = new Date(startIso)
       const end = new Date(start.getTime() + durationMs)
@@ -23,6 +23,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>) {
           scheduledStartAt: start.toISOString(),
           scheduledEndAt: end.toISOString(),
         })
+        .then(() => onMoved?.())
         .catch((error: unknown) => {
           toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
         })

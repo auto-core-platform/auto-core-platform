@@ -20,6 +20,11 @@
       "subject": "{{orderNumber}}",
       "body": "the work on your vehicle {{vehicleLabel}} is complete. You may pick up your vehicle from us.",
       "footer": "This email relates to your order no. {{orderNumber}}."
+    },
+    "appointmentRescheduled": {
+      "subject": "Appointment change for order {{orderNumber}}",
+      "body": "your workshop appointment for the vehicle {{vehicleLabel}} has been moved. The previous appointment was on {{previousStart}}, the new appointment is on {{newStart}}.",
+      "footer": "We apologise for the change. {{contactSentence}}"
     }
   },
   "landingDemo": {

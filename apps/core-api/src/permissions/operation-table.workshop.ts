@@ -357,6 +357,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderRescheduleNoticeController.record': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopCheckInController.create': op(
     'workshop.check_in.create',
     BACK_OFFICE,

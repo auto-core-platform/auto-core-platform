@@ -471,3 +471,44 @@ describe('buildWorkshopOrderCommunications for phone ready notices (AUT-2028)', 
     });
   });
 });
+
+describe('buildWorkshopOrderCommunications for moved appointments (AUT-2078)', () => {
+  it('lists the email, the phone call and the not-needed decision of a moved appointment', () => {
+    const entries = buildWorkshopOrderCommunications({
+      emails: [],
+      readyEmails: [],
+      rescheduleEmails: [
+        {
+          id: 'outbox-1',
+          status: 'PENDING',
+          createdAt: new Date('2026-12-07T09:00:00.000Z'),
+        },
+      ],
+      rescheduleDecisions: [
+        {
+          id: 'audit-1',
+          occurred_at: new Date('2026-12-07T10:00:00.000Z'),
+          actor_name: 'Anna Berger',
+          decision: 'PHONE',
+        },
+        {
+          id: 'audit-2',
+          occurred_at: new Date('2026-12-07T11:00:00.000Z'),
+          actor_name: null,
+          decision: 'NOT_NEEDED',
+        },
+      ],
+      approvals: [],
+      versionNumbers: new Map(),
+    });
+
+    expect(
+      entries.map((entry) => [entry.kind, entry.channel, entry.status]),
+    ).toEqual([
+      ['RESCHEDULE_NOT_NEEDED', null, null],
+      ['RESCHEDULE_PHONE', 'PHONE', null],
+      ['RESCHEDULE_EMAIL', 'EMAIL', 'QUEUED'],
+    ]);
+    expect(entries[1].actor_name).toBe('Anna Berger');
+  });
+});

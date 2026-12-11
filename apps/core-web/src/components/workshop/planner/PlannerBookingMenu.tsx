@@ -18,6 +18,7 @@ import {
 import { buildPlannerMechanicOptions } from '@/features/workshop/planner/planner-mechanic-availability'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { PlannerMechanicContext } from './planner-mechanic-context'
+import { PlannerRescheduleNoticeContext, rescheduleNoticeTarget } from './planner-reschedule-notice'
 
 function formatMinutes(minutes: number) {
   const rounded = Math.round(minutes)
@@ -30,6 +31,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   const navigate = useNavigate()
   const access = useAccess()
   const context = React.useContext(PlannerMechanicContext)
+  const openRescheduleNotice = React.useContext(PlannerRescheduleNoticeContext)
   const assignBoard = useAssignBoard()
   const { data: resources } = useWorkshopResources()
   if (!context) return null
@@ -38,6 +40,8 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
     can(access, 'workshop.board.assign') &&
     can(access, 'workshop.board.read') &&
     isWorkshopTechAssignableStatus(booking.status)
+  const canInformCustomer =
+    booking.customerNotInformed === true && openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
     ? buildPlannerMechanicOptions({
@@ -94,6 +98,15 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
         >
           {t('planner.bookingMenu.openOrder')}
         </DropdownMenuItem>
+        {canInformCustomer && (
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0"
+            data-testid={`planner-inform-customer-${booking.orderId}`}
+            onSelect={() => openRescheduleNotice?.(rescheduleNoticeTarget(booking))}
+          >
+            {t('planner.bookingMenu.informCustomer')}
+          </DropdownMenuItem>
+        )}
         {canAssign && (
           <>
             <DropdownMenuSeparator />

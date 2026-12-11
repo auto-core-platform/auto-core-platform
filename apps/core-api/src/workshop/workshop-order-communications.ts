@@ -45,6 +45,14 @@ export interface ReadyPhoneRecord {
   actor_name: string | null;
 }
 
+/** An advisor decision after an appointment moved: phone call or "not needed" (AUT-2078). */
+export interface ReschedulePhoneRecord {
+  id: string;
+  occurred_at: Date;
+  actor_name: string | null;
+  decision: 'PHONE' | 'NOT_NEEDED';
+}
+
 export interface EstimateApprovalRecord {
   id: string;
   workshop_estimate_version_id: string;
@@ -82,6 +90,10 @@ export interface WorkshopCommunicationsInput {
   readyEmails: ReadyEmailRecord[];
   /** Phone ready notifications of this order. Empty when none was recorded. */
   readyPhones?: ReadyPhoneRecord[];
+  /** Email notices about a moved appointment. */
+  rescheduleEmails?: ReadyEmailRecord[];
+  /** Phone and not-needed decisions about a moved appointment. */
+  rescheduleDecisions?: ReschedulePhoneRecord[];
   approvals: EstimateApprovalRecord[];
   /** Overrun records of this order. Empty when the order has none. */
   overrunRecords?: OverrunRecord[];
@@ -147,6 +159,8 @@ export function buildWorkshopOrderCommunications({
   emails,
   readyEmails,
   readyPhones = [],
+  rescheduleEmails = [],
+  rescheduleDecisions = [],
   approvals,
   overrunRecords = [],
   versionNumbers,
@@ -185,6 +199,37 @@ export function buildWorkshopOrderCommunications({
         status: null,
         decision: null,
         actor_name: row.actor_name,
+      },
+    })),
+    ...rescheduleDecisions.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.occurred_at,
+      dto: {
+        id: row.id,
+        kind:
+          row.decision === 'PHONE'
+            ? 'RESCHEDULE_PHONE'
+            : 'RESCHEDULE_NOT_NEEDED',
+        channel: row.decision === 'PHONE' ? 'PHONE' : null,
+        version: null,
+        occurred_at: row.occurred_at.toISOString(),
+        status: null,
+        decision: null,
+        actor_name: row.actor_name,
+      },
+    })),
+    ...rescheduleEmails.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.createdAt,
+      dto: {
+        id: row.id,
+        kind: 'RESCHEDULE_EMAIL',
+        channel: 'EMAIL',
+        version: null,
+        occurred_at: row.createdAt.toISOString(),
+        status: EMAIL_STATUS[row.status],
+        decision: null,
+        actor_name: null,
       },
     })),
     ...readyEmails.map((row): TimedEntry => ({

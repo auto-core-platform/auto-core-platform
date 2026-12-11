@@ -12172,6 +12172,39 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/reschedule-notice": {
+      "post": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRescheduleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The decision is recorded in the communication timeline; an email is queued for EMAIL."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in": {
       "post": {
         "operationId": "WorkshopCheckInController_create",
@@ -42358,6 +42391,10 @@
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
           },
+          "customerNotInformed": {
+            "type": "boolean",
+            "description": "True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise."
+          },
           "warnings": {
             "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
             "type": "array",
@@ -47081,6 +47118,9 @@
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "READY_PHONE",
+              "RESCHEDULE_EMAIL",
+              "RESCHEDULE_PHONE",
+              "RESCHEDULE_NOT_NEEDED",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
@@ -47954,6 +47994,23 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "RecordRescheduleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "NOT_NEEDED"
+            ],
+            "description": "How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed."
+          }
+        },
+        "required": [
+          "decision"
         ]
       },
       "CreateWorkshopCheckInDto": {

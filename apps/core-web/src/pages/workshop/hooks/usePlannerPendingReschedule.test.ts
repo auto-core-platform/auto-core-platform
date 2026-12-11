@@ -74,4 +74,21 @@ describe('usePlannerPendingReschedule', () => {
       expect(toast.error).toHaveBeenCalledWith('planner.page.rescheduleFailed'),
     )
   })
+
+  it('runs the moved callback only after the server accepted the move', async () => {
+    const onMoved = vi.fn()
+    const { result } = renderHook(() => usePlannerPendingReschedule(t))
+
+    await act(async () => {
+      result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000, onMoved)
+    })
+    await waitFor(() => expect(onMoved).toHaveBeenCalledTimes(1))
+
+    mutateAsync.mockRejectedValue(new Error('fail'))
+    await act(async () => {
+      result.current.performReschedule('order-2', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000, onMoved)
+    })
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(onMoved).toHaveBeenCalledTimes(1)
+  })
 })

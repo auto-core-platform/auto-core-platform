@@ -21,6 +21,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateSent: 'customer.estimate_sent',
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
   orderReady: 'customer.order_ready',
+  appointmentRescheduled: 'customer.appointment_rescheduled',
 } as const;
 
 /** The recipient and sender details every customer message shares. */
@@ -56,6 +57,15 @@ export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
 export interface OrderReadyInput extends CustomerMessageContext {
   orderNumber: string;
   vehicleLabel: string;
+}
+
+export interface AppointmentRescheduledInput extends CustomerMessageContext {
+  orderNumber: string;
+  vehicleLabel: string;
+  /** The start the customer was told about. */
+  previousStart: Date;
+  /** The start the appointment moved to. */
+  newStart: Date;
 }
 
 function resolveDocumentLocale(input: CustomerMessageContext): DisplayLanguage {
@@ -126,6 +136,38 @@ export function renderOrderReadyEmail(input: OrderReadyInput): EmailDraft {
       t('customer.orderReady.footer', { orderNumber }),
     ],
   });
+}
+
+export function renderAppointmentRescheduledEmail(
+  input: AppointmentRescheduledInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
+  const previousStart = formatWorkshopEstimateValidUntil(
+    requiredInstant('previousStart', input.previousStart),
+  );
+  const newStart = formatWorkshopEstimateValidUntil(
+    requiredInstant('newStart', input.newStart),
+  );
+  const contactSentence = t('shared.contactSentence');
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.appointmentRescheduled,
+    documentLocale,
+    {
+      subject: t('customer.appointmentRescheduled.subject', { orderNumber }),
+      paragraphs: [
+        t('customer.appointmentRescheduled.body', {
+          vehicleLabel,
+          previousStart,
+          newStart,
+        }),
+        t('customer.appointmentRescheduled.footer', { contactSentence }),
+      ],
+    },
+  );
 }
 
 /**

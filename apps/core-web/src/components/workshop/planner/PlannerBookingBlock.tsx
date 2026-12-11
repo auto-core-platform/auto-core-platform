@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
-import { TriangleAlert, UserX } from 'lucide-react'
+import { BellRing, TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -66,6 +66,20 @@ function MechanicAwayMarker() {
     <p className="flex max-w-full items-center gap-1 font-medium text-destructive">
       <UserX className="size-3 shrink-0" aria-hidden />
       <span className="truncate">{t('planner.grid.mechanicAway')}</span>
+    </p>
+  )
+}
+
+function CustomerNotInformedMarker({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!show) return null
+  return (
+    <p
+      data-testid="planner-booking-customer-not-informed"
+      className="flex max-w-full items-center gap-1 font-medium text-warning"
+    >
+      <BellRing className="size-3 shrink-0" aria-hidden />
+      <span className="truncate">{t('planner.grid.customerNotInformed')}</span>
     </p>
   )
 }
@@ -165,6 +179,7 @@ function BookingHeader({
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
       <ConflictNote show={isConflict} />
+      <CustomerNotInformedMarker show={booking.customerNotInformed === true} />
       {children}
     </div>
   )

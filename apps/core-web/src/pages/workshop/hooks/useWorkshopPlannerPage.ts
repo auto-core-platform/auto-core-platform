@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
+import { usePlannerRescheduleNotice } from './usePlannerRescheduleNotice'
 import { usePlannerViewMode } from './usePlannerViewMode'
 import { useWorkshopPlannerQuery } from './useWorkshopPlannerQuery'
 
@@ -29,6 +30,8 @@ export function useWorkshopPlannerPage() {
     [performReschedule],
   )
 
+  const rescheduleNotice = usePlannerRescheduleNotice(query.bookings, performReschedule)
+
   const createSheet = usePlannerCreateSheet({
     openings: query.openings,
     holidays: query.holidays,
@@ -42,7 +45,7 @@ export function useWorkshopPlannerPage() {
     plannerTimezone: query.plannerTimezone,
     t,
     bays: query.bays,
-    performReschedule,
+    performReschedule: rescheduleNotice.performRescheduleWithNotice,
   })
 
   function showDay(date: string) {
@@ -58,6 +61,7 @@ export function useWorkshopPlannerPage() {
     showDay,
     pendingMoves,
     extendBooking,
+    rescheduleNotice,
     createSheet,
     drag,
     ...query,

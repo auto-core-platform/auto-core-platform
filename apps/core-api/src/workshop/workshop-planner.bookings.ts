@@ -31,6 +31,8 @@ export type PlannerBookableOrder = {
   } | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
+  /** AUT-2078: set while the customer is not told that the appointment moved. */
+  reschedule_notice_from_start_at?: Date | null;
 };
 
 type PlannerVehicleRow = NonNullable<PlannerBookableOrder['vehicle']>;
@@ -104,6 +106,9 @@ function toPlannerBooking(
     scheduledEndAt: span.end.toISOString(),
     customer: toPlannerCustomer(order.customer),
     vehicle: toPlannerVehicle(order.vehicle),
+    ...(order.reschedule_notice_from_start_at
+      ? { customerNotInformed: true }
+      : {}),
   };
 }
 

@@ -622,7 +622,8 @@
       "filterAffected": "Nur betroffene",
       "filterAll": "Alle anzeigen",
       "awayRegion": "Abwesenheiten",
-      "conflict": "Außerhalb der Zeiten"
+      "conflict": "Außerhalb der Zeiten",
+      "customerNotInformed": "Kunde nicht informiert"
     },
     "page": {
       "title": "Werkstattplaner",
@@ -683,13 +684,29 @@
       "orders_other": "{{count}} Aufträge",
       "free_one": "{{hours}} h frei · {{count}} Auftrag",
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
-      "unassign": "Zuweisung entfernen"
+      "unassign": "Zuweisung entfernen",
+      "informCustomer": "Kunde informieren"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "rescheduleNotice": {
+      "title": "Kunde informieren",
+      "description": "Der Termin von {{orderNumber}} wurde verschoben.",
+      "descriptionNamed": "Der Termin von {{orderNumber}} ({{customer}}) wurde verschoben.",
+      "email": "E-Mail senden",
+      "phone": "Ich rufe an",
+      "notNeeded": "Nicht nötig",
+      "later": "Später",
+      "error": "Die Auswahl konnte nicht gespeichert werden.",
+      "saved": {
+        "EMAIL": "E-Mail an den Kunden wird gesendet",
+        "PHONE": "Anruf beim Kunden vermerkt",
+        "NOT_NEEDED": "Keine Benachrichtigung nötig vermerkt"
+      }
     }
   },
   "resumeWaitingTasks": {
@@ -1563,6 +1580,21 @@
     "readyPhone": {
       "by": "Kunde telefonisch informiert, dass das Auto fertig ist (von {{actor}})",
       "plain": "Kunde telefonisch informiert, dass das Auto fertig ist"
+    },
+    "rescheduleEmail": {
+      "QUEUED": "Die Terminverschiebung wird dem Kunden per E-Mail mitgeteilt",
+      "SENT": "Die Terminverschiebung wurde dem Kunden per E-Mail mitgeteilt",
+      "FAILED": "Die E-Mail zur Terminverschiebung konnte nicht gesendet werden",
+      "SUPPRESSED": "Die E-Mail zur Terminverschiebung wurde nicht gesendet",
+      "default": "Terminverschiebung per E-Mail"
+    },
+    "reschedulePhone": {
+      "by": "Kunde über die Terminverschiebung telefonisch informiert (von {{actor}})",
+      "plain": "Kunde über die Terminverschiebung telefonisch informiert"
+    },
+    "rescheduleNotNeeded": {
+      "by": "Terminverschiebung: keine Benachrichtigung nötig (von {{actor}})",
+      "plain": "Terminverschiebung: keine Benachrichtigung nötig"
     }
   },
   "loaner": {

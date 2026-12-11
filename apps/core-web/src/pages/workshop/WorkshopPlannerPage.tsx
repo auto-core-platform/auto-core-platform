@@ -14,6 +14,8 @@ import { PlannerOnlineRequestBar } from '@/components/workshop/planner/PlannerOn
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
+import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
+import { PlannerRescheduleNoticeContext, type PlannerRescheduleNoticeHandler } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
@@ -22,6 +24,7 @@ import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCre
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
 import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
+import type { usePlannerRescheduleNotice } from './hooks/usePlannerRescheduleNotice'
 import { usePlannerAway } from './hooks/usePlannerAway'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
 import type { TFunction } from 'i18next'
@@ -85,6 +88,7 @@ type WorkshopPlannerPageViewProps = {
   showClosedDay: boolean
   createSheet: ReturnType<typeof usePlannerCreateSheet>
   drag: ReturnType<typeof usePlannerDragAndDrop>
+  rescheduleNotice: ReturnType<typeof usePlannerRescheduleNotice>
 }
 
 function WorkshopPlannerPageSkeleton() {
@@ -122,6 +126,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     showClosedDay,
     createSheet,
     drag,
+    rescheduleNotice,
   } = props
   const { setCreatePrefill, setCreateOpen } = createSheet
 
@@ -203,9 +208,11 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             dayHours={dayHours}
             createSheet={createSheet}
             drag={drag}
+            rescheduleNotice={rescheduleNotice}
           />
         </>
       )}
+      <PlannerRescheduleNoticeDialog target={rescheduleNotice.target} onClose={rescheduleNotice.close} />
 
       <PlannerCreateUrlOpener
         setPrefill={createSheet.setCreatePrefill}
@@ -245,6 +252,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'dayHours'
   | 'createSheet'
   | 'drag'
+  | 'rescheduleNotice'
 >
 
 function PlannerBookingDragOverlay({
@@ -277,17 +285,23 @@ function PlannerBoardProviders({
   pendingMoves,
   extendBooking,
   awayOrderIds,
+  openRescheduleNotice,
   children,
 }: {
   pendingMoves: ReadonlySet<string>
   extendBooking?: PlannerExtendHandler
   awayOrderIds: ReadonlySet<string>
+  openRescheduleNotice: PlannerRescheduleNoticeHandler
   children: ReactNode
 }) {
   return (
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
       <PlannerExtendContext.Provider value={extendBooking}>
-        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>{children}</PlannerAwayOrdersContext.Provider>
+        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>
+          <PlannerRescheduleNoticeContext.Provider value={openRescheduleNotice}>
+            {children}
+          </PlannerRescheduleNoticeContext.Provider>
+        </PlannerAwayOrdersContext.Provider>
       </PlannerExtendContext.Provider>
     </PlannerPendingMovesContext.Provider>
   )
@@ -311,6 +325,7 @@ function WorkshopPlannerBoard({
   dayHours,
   createSheet,
   drag,
+  rescheduleNotice,
 }: WorkshopPlannerBoardProps) {
   const away = usePlannerAway(
     bookings,
@@ -319,7 +334,12 @@ function WorkshopPlannerBoard({
     plannerTimezone,
   )
   return (
-    <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
+    <PlannerBoardProviders
+      pendingMoves={pendingMoves}
+      extendBooking={extendBooking}
+      awayOrderIds={away.affectedIds}
+      openRescheduleNotice={rescheduleNotice.open}
+    >
       <PlannerMechanicContext.Provider
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
       >
