@@ -715,6 +715,13 @@
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
     },
+    "rows": {
+      "label": "Zeilen",
+      "bay": "Hebebühne",
+      "mechanic": "Mechaniker",
+      "none": "Ohne Mechaniker",
+      "showDay": "Tag {{date}} anzeigen"
+    },
     "quickRegister": {
       "open": "Neuer Kunde / neues Fahrzeug",
       "title": "Neuer Kunde mit Fahrzeug",
