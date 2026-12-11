@@ -2028,6 +2028,14 @@
         "minOdometer"
       ]
     },
+    "LOANER_ORDER_CUSTOMER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_ORDER_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
     "LOANER_PERIOD_END_IN_PAST": {
       "public": true,
       "params": []

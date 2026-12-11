@@ -11295,6 +11295,21 @@
             }
           },
           {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.",
+            "schema": {
+              "default": "range",
+              "type": "string",
+              "enum": [
+                "range",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
             "name": "siteId",
             "required": true,
             "in": "query",
@@ -46083,6 +46098,14 @@
             "type": "string",
             "enum": [
               "mechanic",
+              "week",
+              "month"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "range",
               "week",
               "month"
             ]

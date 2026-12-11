@@ -897,6 +897,72 @@ describe('Loaner vehicles (e2e)', () => {
     ).not.toContain(unpicked.id);
   });
 
+  it('rejects an order of another customer and a closed order (AUT-2005)', async () => {
+    const otherCustomer = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        first_name: 'other',
+        last_name: 'customer',
+        type: 'PRIVATE',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        customer_id: otherCustomer.id,
+        make: 'VW',
+        model: 'Golf',
+        year: 2018,
+        plate: 'W-ORD-MIS',
+      },
+    });
+    const orderBase = {
+      tenant_id: tenant.tenantId,
+      site_id: siteId,
+      vehicle_id: vehicle.id,
+      odometer: 12000,
+      fuel_level: 40,
+    };
+    const foreignOrder = await prisma.workshopOrder.create({
+      data: {
+        ...orderBase,
+        customer_id: otherCustomer.id,
+        order_number: `WO-LOANER-MIS-${Date.now()}`,
+        status: 'SCHEDULED',
+      },
+    });
+    const invoicedOrder = await prisma.workshopOrder.create({
+      data: {
+        ...orderBase,
+        customer_id: customerId,
+        order_number: `WO-LOANER-INV-${Date.now()}`,
+        status: 'INVOICED',
+      },
+    });
+
+    const mismatch = await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(bookingPayload({ workshopOrderId: foreignOrder.id }))
+      .expect(400);
+    expect(mismatch.body.code).toBe('LOANER_ORDER_CUSTOMER_MISMATCH');
+
+    const closed = await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(bookingPayload({ workshopOrderId: invoicedOrder.id }))
+      .expect(400);
+    expect(closed.body.code).toBe('LOANER_ORDER_NOT_OPEN');
+
+    const created = await createReservedBooking();
+    const patched = await request(app.getHttpServer())
+      .patch(`/api/workshop/loaner-bookings/${created.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ workshopOrderId: foreignOrder.id })
+      .expect(400);
+    expect(patched.body.code).toBe('LOANER_ORDER_CUSTOMER_MISMATCH');
+  });
+
   it('clears workshop_order_id but keeps tenant when the order is deleted', async () => {
     const vehicle = await prisma.vehicle.create({
       data: {
