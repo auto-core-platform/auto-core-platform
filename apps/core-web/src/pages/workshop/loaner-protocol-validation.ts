@@ -1,8 +1,29 @@
 export type LoanerProtocolErrors = {
-  odometer?: "odometerRequired" | "odometerInvalid" | "odometerBelowOut";
+  odometer?:
+    | "odometerRequired"
+    | "odometerInvalid"
+    | "odometerBelowOut"
+    | "odometerBelowLast"
+    | "odometerJumpUnconfirmed";
   fuel?: "fuelRequired" | "fuelRange";
   licence?: "licenceRequired";
 };
+
+/** A hand-over reading more than this many km above the last known one needs a confirmation. */
+export const LOANER_ODOMETER_JUMP_KM = 1000;
+
+/** True when the reading is far above the last known odometer (never for a lower or equal one). */
+export function isLoanerOdometerJump(
+  raw: string,
+  lastOdometer: number | null | undefined,
+): boolean {
+  const value = parseRequiredNumber(raw);
+  return (
+    value !== null &&
+    lastOdometer != null &&
+    value - lastOdometer > LOANER_ODOMETER_JUMP_KM
+  );
+}
 
 /** Empty or whitespace-only input is "missing", never 0. */
 function parseRequiredNumber(raw: string): number | null {
@@ -17,6 +38,9 @@ export function validateLoanerProtocol(input: {
   licenceChecked?: boolean;
   /** Odometer at hand-over: a return reading below it is rejected. */
   minOdometer?: number | null;
+  /** Hand-over only: last known vehicle odometer; lower is rejected, a big jump needs `jumpConfirmed`. */
+  lastOdometer?: number | null;
+  jumpConfirmed?: boolean;
 }): LoanerProtocolErrors {
   const errors: LoanerProtocolErrors = {};
   const odometer = parseRequiredNumber(input.odometer);
@@ -25,6 +49,13 @@ export function validateLoanerProtocol(input: {
     errors.odometer = "odometerInvalid";
   else if (input.minOdometer != null && odometer < input.minOdometer)
     errors.odometer = "odometerBelowOut";
+  else if (input.lastOdometer != null && odometer < input.lastOdometer)
+    errors.odometer = "odometerBelowLast";
+  else if (
+    isLoanerOdometerJump(input.odometer, input.lastOdometer) &&
+    !input.jumpConfirmed
+  )
+    errors.odometer = "odometerJumpUnconfirmed";
   const fuel = parseRequiredNumber(input.fuel);
   if (fuel === null)
     errors.fuel = input.fuel.trim() === "" ? "fuelRequired" : "fuelRange";

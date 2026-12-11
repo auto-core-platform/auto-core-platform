@@ -1581,6 +1581,9 @@
     "handOverTitle": "Übergabe protokollieren",
     "returnTitle": "Rückgabe protokollieren",
     "odometer": "Kilometerstand",
+    "odometerLast": "Zuletzt {{km}} km",
+    "odometerLastOn": "Zuletzt {{km}} km am {{date}}",
+    "odometerJumpConfirm": "Über 1.000 km mehr als zuletzt – Stand stimmt",
     "fuel": "Tankfüllung (%)",
     "licenceChecked": "Führerschein geprüft",
     "damageOut": "Schäden / Notizen (Ausgabe)",
@@ -1654,6 +1657,8 @@
     },
     "fieldError": {
       "odometerBelowOut": "Kleiner als der Stand bei Ausgabe",
+      "odometerBelowLast": "Kleiner als der letzte Stand",
+      "odometerJumpUnconfirmed": "Sprung über 1.000 km: bitte bestätigen",
       "odometerRequired": "Kilometerstand fehlt",
       "odometerInvalid": "Kilometerstand ungültig",
       "fuelRequired": "Tankfüllung fehlt",
