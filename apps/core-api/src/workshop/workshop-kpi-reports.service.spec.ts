@@ -363,50 +363,39 @@ describe('WorkshopKpiReportsService', () => {
   });
 
   it('WHEN groupBy=mechanic and period=week THEN rows are mechanic x week and their sums match the total', async () => {
-    const scheduleDays = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
-      weekday, is_working: true, start_time: '08:00', end_time: '16:00', break_minutes: 0,
-    }));
-    const invoiceFor = (id: string, date: string, mechanicId: string | null) => ({
-      id,
-      date: new Date(date),
-      total_net: new Prisma.Decimal('40.00'),
-      workshop_order: {
-        id: `order-${id}`,
-        order_number: `A-${id}`,
-        mechanic_id: mechanicId,
-        tasks: [{ mechanic_id: null, line_items: [{ id: `wl-${id}`, type: 'LABOR', quantity: new Prisma.Decimal('2.00') }] }],
-      },
-      items: [{ workshop_task_line_item_id: `wl-${id}`, quantity: new Prisma.Decimal('2.00'), unit_price: new Prisma.Decimal('20.00'), line_total: new Prisma.Decimal('40.00') }],
-    });
-    const prisma = {
-      site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1', timezone: 'UTC' }) },
-      employee: { findMany: jest.fn().mockResolvedValue([{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }]) },
-      employeeWorkSchedule: {
-        findMany: jest.fn().mockResolvedValue([{ employee_id: 'employee-1', site_id: 'site-1', effective_from: new Date('2026-01-01T00:00:00.000Z'), days: scheduleDays }]),
-      },
-      leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-      laborEntry: { findMany: jest.fn()
-        .mockResolvedValueOnce([
-          { employee_id: 'employee-1', started_at: new Date('2026-01-03T08:00:00.000Z'), ended_at: new Date('2026-01-03T12:00:00.000Z') },
-          { employee_id: 'employee-1', started_at: new Date('2026-01-13T08:00:00.000Z'), ended_at: new Date('2026-01-13T10:00:00.000Z') },
-        ])
-        .mockResolvedValueOnce([]) },
-      invoice: { findMany: jest.fn().mockResolvedValue([
+    const invoiceFor = (id: string, date: string, mechanicId: string | null) => {
+      const labor = line('LABOR', id, '2.00');
+      return {
+        id,
+        date: new Date(date),
+        total_net: new Prisma.Decimal('40.00'),
+        workshop_order: {
+          id: `order-${id}`,
+          order_number: `A-${id}`,
+          mechanic_id: mechanicId,
+          tasks: [{ mechanic_id: null, line_items: [labor] }],
+        },
+        items: [invoiceItem('2.00', '20.00', '40.00', labor.id)],
+      };
+    };
+    const { prisma, service } = reportService({
+      employees: [{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }],
+      schedules: [{
+        employee_id: 'employee-1',
+        site_id: 'site-1',
+        effective_from: new Date('2026-01-01T00:00:00.000Z'),
+        days: fullWorkWeek,
+      }],
+      closedEntries: [
+        { employee_id: 'employee-1', started_at: new Date('2026-01-03T08:00:00.000Z'), ended_at: new Date('2026-01-03T12:00:00.000Z') },
+        { employee_id: 'employee-1', started_at: new Date('2026-01-13T08:00:00.000Z'), ended_at: new Date('2026-01-13T10:00:00.000Z') },
+      ],
+      invoices: [
         invoiceFor('1', '2026-01-03T10:00:00.000Z', 'employee-1'),
         invoiceFor('2', '2026-01-13T10:00:00.000Z', 'employee-1'),
         invoiceFor('3', '2026-01-13T11:00:00.000Z', null),
-      ]) },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
-    };
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
-    };
-    const siteContext = { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) };
-    const service = new WorkshopKpiReportsService(prisma as never, tenantContext as never, siteContext as never);
+      ],
+    });
 
     const report = await service.getReport({
       siteId: 'site-1', from: '2026-01-01', to: '2026-01-14', groupBy: 'mechanic', period: 'week',

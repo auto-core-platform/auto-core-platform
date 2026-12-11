@@ -126,7 +126,7 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
     await choose(page, 'Perioden', 'Woche')
     await expect(page.getByText('Keine Daten für den ausgewählten Zeitraum.').first()).toBeVisible()
-    await attach(page.getByRole('heading', { name: 'Mechaniker × Periode' }).locator('..'), testInfo, 'aut1981-kpi-matrix-empty-de-1280')
+    await attach(page.getByTestId('kpi-matrix-card'), testInfo, 'aut1981-kpi-matrix-empty-de-1280')
   })
 
   test('WHEN the matrix is exported THEN the CSV has one column per week and the sums', async ({ page }, testInfo) => {

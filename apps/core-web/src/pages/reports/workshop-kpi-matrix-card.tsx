@@ -45,7 +45,7 @@ function CellDetails({ selected, missing, onClose }: { selected: Selected | null
 
   return (
     <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined} data-testid="kpi-matrix-details">
+      <DialogContent data-testid="kpi-matrix-details">
         <DialogHeader>
           <DialogTitle>{selected ? `${selected.name} · ${formatKpiPeriod(selected.row.period)}` : ''}</DialogTitle>
           <DialogDescription className="sr-only">{t('workshopKpi.matrix.detailsTitle')}</DialogDescription>
@@ -146,7 +146,7 @@ export function KpiMatrixCard({
   const matrix = report && report.data.length > 0 ? buildKpiMatrix(report) : null
 
   return (
-    <Card>
+    <Card data-testid="kpi-matrix-card">
       <CardHeader>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <CardTitle>{t('workshopKpi.matrix.title')}</CardTitle>

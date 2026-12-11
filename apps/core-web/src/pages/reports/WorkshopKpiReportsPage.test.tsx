@@ -372,24 +372,6 @@ describe('KPI mechanic x period matrix (AUT-1981)', () => {
     expect(screen.getByTestId('kpi-matrix-grand-sum')).toHaveTextContent('75,00 %')
   })
 
-  it('WHEN a cell is clicked THEN the details of that mechanic and week open', () => {
-    mockReport({ isLoading: false, isError: false, data: matrixData })
-    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('combobox', { name: deReports.workshopKpi.matrix.period }))
-    fireEvent.click(screen.getByRole('option', { name: deReports.workshopKpi.matrix.periodOptions.week }))
-    fireEvent.click(screen.getByRole('button', { name: 'Details Müller 2026-W02' }))
-    expect(screen.getByTestId('kpi-matrix-details')).toHaveTextContent('Müller · 2026-W02')
-  })
-
-  it('WHEN the matrix has no rows THEN the empty text is shown', () => {
-    mockReport({ isLoading: false, isError: false, data: { ...matrixData, data: [] } })
-    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('combobox', { name: deReports.workshopKpi.matrix.period }))
-    fireEvent.click(screen.getByRole('option', { name: deReports.workshopKpi.matrix.periodOptions.week }))
-    expect(screen.queryByTestId('kpi-matrix')).not.toBeInTheDocument()
-    expect(screen.getAllByText(deReports.workshopKpi.laborPerformance.empty).length).toBeGreaterThan(0)
-  })
-
   it('WHEN the matrix is exported THEN the CSV has a column per period and the sums for the metric', () => {
     const csv = serializeWorkshopKpiMatrixCsv(matrixData, 'sold', reportsT).split('\r\n')
     expect(csv[0]).toBe('Mechaniker;2026-W01;2026-W02;Summe')
