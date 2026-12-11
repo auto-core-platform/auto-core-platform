@@ -1,16 +1,20 @@
 const DEFAULT_PREFIX = 'R-';
 const MIN_DIGITS = 2;
-const NUMBERED_LABEL = /^(.*?)(\d+)$/;
 
 type ParsedBin = { prefix: string; number: number; digits: number };
 
 function parseBin(label: string): ParsedBin | null {
-  const match = NUMBERED_LABEL.exec(label.trim().toUpperCase());
-  if (!match) return null;
+  const text = label.trim().toUpperCase();
+  let start = text.length;
+  while (start > 0 && text[start - 1] >= '0' && text[start - 1] <= '9') {
+    start -= 1;
+  }
+  if (start === text.length) return null;
+  const digits = text.slice(start);
   return {
-    prefix: match[1],
-    number: Number(match[2]),
-    digits: match[2].length,
+    prefix: text.slice(0, start),
+    number: Number(digits),
+    digits: digits.length,
   };
 }
 
