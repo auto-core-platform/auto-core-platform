@@ -155,7 +155,7 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
     });
-    for (const path of ['/api/me/sites', '/api/saved-views', '/api/brands']) {
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups', '/api/brands']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
@@ -197,7 +197,7 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
           json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } },
         });
       });
-      for (const path of ['/api/me/sites', '/api/saved-views']) {
+      for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
         await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
       }
       await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
@@ -266,7 +266,7 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
       route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
     );
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
@@ -1346,7 +1346,7 @@ test.describe('Inventory — create item keeps entries on error (AUT-1460)', () 
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
       route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
     );
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
@@ -1465,7 +1465,7 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
   });
 
   async function openOilDetail(page: Page) {
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
     await mockCursorList(page, { path: '/api/inventory', rows: [oil] });

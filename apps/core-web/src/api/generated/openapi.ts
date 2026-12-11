@@ -7926,6 +7926,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-outbound-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pickable outgoing sets of an appointment day (picking list source) */
+        get: operations["TyreOutboundAssignmentController_listPickable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-outbound-assignments/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outgoing set assignment of a workshop order */
+        get: operations["TyreOutboundAssignmentController_getForOrder"];
+        /** Assign the outgoing stored set to a booked order */
+        put: operations["TyreOutboundAssignmentController_assign"];
+        post?: never;
+        /** Remove the outgoing set assignment of an order */
+        delete: operations["TyreOutboundAssignmentController_release"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop-orders/{id}/tyre-measurements": {
         parameters: {
             query?: never;
@@ -9512,6 +9548,8 @@ export interface components {
              */
             unit?: "pcs" | "l" | "m" | "kg" | "set";
             brandId?: number;
+            /** @description Revenue group of the tenant; omitted keeps the current group, null clears it. */
+            revenue_group_id?: number | null;
         };
         AvailabilityCheckResultDto: {
             sku: string;
@@ -12983,6 +13021,8 @@ export interface components {
         PlannerBayDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             sortOrder: number;
             isActive: boolean;
         };
@@ -13219,6 +13259,8 @@ export interface components {
         WorkshopCapacityBayDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             sortOrder: number;
             isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];
@@ -18165,6 +18207,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive: boolean;
             sortOrder: number;
             /** Format: date-time */
@@ -18187,14 +18231,18 @@ export interface components {
             openOrders: number;
         };
         CreateBayDto: {
-            name: string;
+            /** @enum {string} */
+            kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
+            name: string;
         };
         UpdateBayDto: {
-            name?: string;
+            /** @enum {string} */
+            kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
+            name?: string;
         };
         BayDeleteResponseDto: {
             /** Format: uuid */
@@ -19710,6 +19758,44 @@ export interface components {
             /** @example tyre-storage-receipt-ack-v1.0 */
             acknowledgementVersion: string;
         };
+        TyreOutboundSetDto: {
+            tyreSetId: string;
+            number: string;
+            label: string;
+            /** @example IN_STORAGE */
+            status: string;
+            locationCode?: string | null;
+            binLabel?: string | null;
+        };
+        TyreOutboundPickableItemDto: {
+            assignmentId: string;
+            workshopOrderId: string;
+            orderNumber: string;
+            scheduledStartAt: string;
+            plate?: string | null;
+            set: components["schemas"]["TyreOutboundSetDto"];
+        };
+        TyreOutboundPickableListDto: {
+            /** @example 2026-12-07 */
+            date: string;
+            items: components["schemas"]["TyreOutboundPickableItemDto"][];
+        };
+        TyreOutboundCompetingOrderDto: {
+            workshopOrderId: string;
+            orderNumber: string;
+        };
+        TyreOutboundAssignmentStateDto: {
+            workshopOrderId: string;
+            /** @enum {string} */
+            state: "NONE" | "ASSIGNED" | "CONFLICT" | "SET_UNAVAILABLE";
+            /** @description True only for an unambiguous assignment on a booked order. */
+            pickable: boolean;
+            set?: components["schemas"]["TyreOutboundSetDto"] | null;
+            competingOrders: components["schemas"]["TyreOutboundCompetingOrderDto"][];
+        };
+        TyreOutboundAssignDto: {
+            tyreSetId: string;
+        };
         CreateTyreMeasurementDto: {
             wheels: components["schemas"]["CreateTyreWheelDto"][];
             /**
@@ -20189,6 +20275,18 @@ export interface components {
             metricCalculation?: "count" | "sum";
             metricField?: string;
         };
+        OnlineBookingRulesDto: {
+            /** @description Earliest bookable slot, hours from now */
+            minLeadHours: number;
+            /** @description Booking horizon in days */
+            maxDaysAhead: number;
+            /** @description Max online appointments per local day */
+            dailyOnlineCap: number;
+            /** @description Share of the day capacity online may use */
+            onlineSharePercent: number;
+            /** @description Lifetime of a verified request in hours */
+            holdTtlHours: number;
+        };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
             /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
@@ -20197,17 +20295,26 @@ export interface components {
             siteId: string | null;
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
             emailDeliveryAvailable: boolean;
+            /** @description Booking rules of the site; null while online booking is off or the site has no settings row */
+            rules: components["schemas"]["OnlineBookingRulesDto"] | null;
         };
         UpdateOnlineBookingSettingsDto: {
             enabled?: boolean;
             /** @example werkstatt-wien */
             publicSlug?: string;
+            minLeadHours?: number;
+            maxDaysAhead?: number;
+            dailyOnlineCap?: number;
+            onlineSharePercent?: number;
+            holdTtlHours?: number;
         };
         WorkshopAppointmentTypeResponseDto: {
             id: string;
             name: string;
             defaultDurationMinutes: number;
             isOnlineBookable: boolean;
+            /** @enum {string|null} */
+            requiredBayKind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
             isActive: boolean;
             sortOrder: number;
         };
@@ -20216,11 +20323,15 @@ export interface components {
             defaultDurationMinutes: number;
             /** @default false */
             isOnlineBookable: boolean;
+            /** @enum {string|null} */
+            requiredBayKind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
         };
         UpdateWorkshopAppointmentTypeDto: {
             name?: string;
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
+            /** @enum {string|null} */
+            requiredBayKind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
             isActive?: boolean;
         };
         BookingRequestOpenOrderDto: {
@@ -36535,6 +36646,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreReceiptSignatureResponseDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_listPickable: {
+        parameters: {
+            query?: {
+                /** @description Appointment day (site time zone). Defaults to today. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundPickableListDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_getForOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundAssignmentStateDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreOutboundAssignDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundAssignmentStateDto"];
+                };
+            };
+        };
+    };
+    TyreOutboundAssignmentController_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreOutboundAssignmentStateDto"];
                 };
             };
         };

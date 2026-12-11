@@ -8,6 +8,7 @@ import {
 import {
   Prisma,
   WorkshopBookingRequestStatus,
+  type BayKind,
   type WorkshopBookingRequest,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -490,7 +491,7 @@ export class OnlineBookingRequestService {
         is_active: true,
         is_online_bookable: true,
       },
-      select: { default_duration_minutes: true },
+      select: { default_duration_minutes: true, required_bay_kind: true },
     });
     if (!type) {
       throw new NotFoundException(ONLINE_BOOKING_NOT_FOUND);
@@ -503,19 +504,16 @@ export class OnlineBookingRequestService {
       Math.ceil(type.default_duration_minutes / settings.slot_minutes) *
       settings.slot_minutes;
     const end = new Date(start.getTime() + durationMinutes * 60_000);
-    if (
-      start.getTime() < now.getTime() + site.minLeadHours * HOUR_MS ||
-      start.getTime() > now.getTime() + site.maxDaysAhead * DAY_MS
-    ) {
+    if (!isInsideBookingWindow(start, now, site)) {
       throw slotTakenError();
     }
 
     const range = { from: start, to: end };
-    const [bays, holidays, orders, holds] = await Promise.all([
+    const [allBays, holidays, orders, holds] = await Promise.all([
       tx.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, ...plannerBayFilter() },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { id: true, sort_order: true },
+        select: { id: true, sort_order: true, kind: true },
       }),
       tx.workshopHoliday.findMany({
         where: { tenant_id: tenantId, site_id: siteId },
@@ -546,6 +544,8 @@ export class OnlineBookingRequestService {
         overlapping: { from: start, to: end },
       }),
     ]);
+    // Only bays of the kind the appointment type requires take part (AUT-2153).
+    const bays = baysOfKind(allBays, type.required_bay_kind);
     const candidates = findWorkshopSlots({
       timeZone: settings.timezone,
       slotMinutes: settings.slot_minutes,
@@ -571,7 +571,7 @@ export class OnlineBookingRequestService {
       timeZone: settings.timezone,
       holidays,
       openingHours: settings.openingHours,
-      activeBayCount: bays.length,
+      activeBayCount: allBays.length,
       emailNormalized: request.email_normalized,
       plateNormalized: request.plate_normalized,
     });
@@ -594,4 +594,23 @@ export class OnlineBookingRequestService {
     }
     throw slotTakenError();
   }
+}
+
+function isInsideBookingWindow(
+  start: Date,
+  now: Date,
+  site: PublicBookingSite,
+): boolean {
+  return (
+    start.getTime() >= now.getTime() + site.minLeadHours * HOUR_MS &&
+    start.getTime() <= now.getTime() + site.maxDaysAhead * DAY_MS
+  );
+}
+
+/** Bays of the required kind; no requirement keeps every bay (AUT-2153). */
+function baysOfKind<T extends { kind: BayKind }>(
+  bays: T[],
+  kind: BayKind | null,
+): T[] {
+  return kind ? bays.filter((bay) => bay.kind === kind) : bays;
 }

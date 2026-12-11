@@ -387,7 +387,7 @@ describe('ImportService supplier price list (characterization)', () => {
       });
       expect(h.prisma.marginRule.findMany).toHaveBeenCalledWith({
         where: { tenant_id: TENANT_ID, is_active: true },
-        orderBy: { priority: 'asc' },
+        orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       });
     });
 

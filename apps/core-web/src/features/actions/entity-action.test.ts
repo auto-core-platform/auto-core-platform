@@ -63,6 +63,8 @@ import {
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import {
+  createTyreOutboundAssignAction,
+  createTyreOutboundRemoveAction,
   createTyreSendReminderAction,
   createTyreSetDetailActions,
   createTyreSetTyreMeasurementAction,
@@ -225,6 +227,8 @@ describe('entity action registry helpers', () => {
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSendReminderAction(passthroughT as TFunction<'inventory'>),
       createTyreSwapAction(passthroughT as TFunction<'inventory'>),
+      createTyreOutboundAssignAction('Assign'),
+      createTyreOutboundRemoveAction('Remove'),
       createInventoryCountCreateAction(passthroughT as TFunction<'inventory'>),
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),
