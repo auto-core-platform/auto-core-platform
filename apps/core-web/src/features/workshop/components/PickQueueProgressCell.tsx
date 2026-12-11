@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { useLocations } from '@/api/locations'
 import { useWorkshopPickAvailability } from '@/api/workshop'
 import type { PickProgress } from '../pick-progress'
@@ -31,9 +32,9 @@ export function PickQueueProgressCell({ orderId, progress, stagingLocationId }: 
         {t('pick.queue.progress.done', { done: progress.done, total: progress.total })}
       </Badge>
       {hasShortage ? (
-        <Badge variant='outline' className='border-warning/40 bg-warning/10 text-warning' data-testid='pick-queue-shortage'>
-          {t('pick.queue.progress.shortage')}
-        </Badge>
+        <span data-testid='pick-queue-shortage'>
+          <StatusBadge status='SHORTAGE' label={t('pick.queue.progress.shortage')} />
+        </span>
       ) : null}
       {toteCode ? <span className='text-xs text-muted-foreground'>{t('pick.queue.progress.tote', { code: toteCode })}</span> : null}
     </div>
