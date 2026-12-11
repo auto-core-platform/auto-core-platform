@@ -17,7 +17,6 @@ export function readyEmailFix(code: WorkshopReadyEmailNotice['code']): ReadyEmai
 }
 
 const PHONE_FALLBACK_CODES = new Set<WorkshopReadyEmailNotice['code']>([
-  'BLOCKED_NO_CUSTOMER',
   'BLOCKED_EMAIL_NOT_CONFIRMED',
   'BLOCKED_EMAIL_MISSING',
   'BLOCKED_EMAIL_INVALID',
@@ -34,5 +33,5 @@ export function canRecordPhoneInformed(code: WorkshopReadyEmailNotice['code']): 
 }
 
 export function isReadyEmailProblem(code: WorkshopReadyEmailNotice['code']): boolean {
-  return PHONE_FALLBACK_CODES.has(code) && code !== 'SUPPRESSED'
+  return code === 'BLOCKED_NO_CUSTOMER' || (PHONE_FALLBACK_CODES.has(code) && code !== 'SUPPRESSED')
 }

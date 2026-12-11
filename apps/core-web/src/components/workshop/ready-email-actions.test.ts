@@ -18,6 +18,8 @@ describe('ready email actions (AUT-2028)', () => {
     expect(canRecordPhoneInformed('BLOCKED_EMAIL_NOT_CONFIRMED')).toBe(true)
     expect(canRecordPhoneInformed('FAILED')).toBe(true)
     expect(canRecordPhoneInformed('SUPPRESSED')).toBe(true)
+    expect(canRecordPhoneInformed('BLOCKED_NO_CUSTOMER')).toBe(false)
+    expect(isReadyEmailProblem('BLOCKED_NO_CUSTOMER')).toBe(true)
     expect(canRecordPhoneInformed('QUEUED')).toBe(false)
     expect(canRecordPhoneInformed('SENT')).toBe(false)
     expect(isReadyEmailProblem('SUPPRESSED')).toBe(false)

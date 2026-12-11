@@ -1115,7 +1115,21 @@
       "title": "E-Mail bestätigen",
       "cancel": "Abbrechen",
       "confirm": "Bestätigen und senden",
-      "body": "Die Adresse ist für Auftragskommunikation bestätigt. Danach wird die Abholbenachrichtigung gesendet."
+      "body": "Adresse für Auftragskommunikation bestätigen und Abholbenachrichtigung senden."
+    },
+    "notice": {
+      "NOT_APPLICABLE": "Abholbenachrichtigung gilt nicht für diesen Auftrag.",
+      "BLOCKED_NO_CUSTOMER": "Dem Auftrag fehlt ein Kunde für die Abholbenachrichtigung.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail für die Auftragskommunikation bestätigen, dann wird die Abholbenachrichtigung gesendet.",
+      "BLOCKED_EMAIL_MISSING": "Der Kunde hat keine E-Mail-Adresse für die Abholbenachrichtigung.",
+      "BLOCKED_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist nicht gültig.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "Das Fahrzeug braucht Marke und Modell für die Abholbenachrichtigung.",
+      "BLOCKED_SELLER_INCOMPLETE": "Die Betriebsdaten sind unvollständig, die Abholbenachrichtigung kann nicht gesendet werden.",
+      "NOT_QUEUED": "Es wurde keine Abholbenachrichtigung eingeplant. Kontaktdaten prüfen und erneut senden.",
+      "QUEUED": "Die Abholbenachrichtigung wird versendet.",
+      "SENT": "Die Abholbenachrichtigung wurde gesendet.",
+      "FAILED": "Die Abholbenachrichtigung konnte nicht zugestellt werden.",
+      "SUPPRESSED": "Die Abholbenachrichtigung wurde nicht gesendet."
     }
   },
   "mechanicFinding": {

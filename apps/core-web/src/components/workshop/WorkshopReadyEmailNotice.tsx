@@ -1,57 +1,47 @@
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, Mail } from "lucide-react";
-import { toast } from "sonner";
+import { useCallback, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, Loader2, Mail } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   recordWorkshopReadyPhoneInformed,
   resendWorkshopReadyEmail,
   type WorkshopReadyEmailNotice,
-} from "@/api/workshop-ready-email";
-import { workshopCommunicationKeys } from "@/api/workshop-communications";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { getErrorMessage } from "@/lib/error-utils";
-import { ReadyEmailConfirmDialog } from "./ReadyEmailConfirmDialog";
+} from '@/api/workshop-ready-email'
+import { workshopCommunicationKeys } from '@/api/workshop-communications'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { useAccess } from '@/access/use-access'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
-  canRecordPhoneInformed,
-  isReadyEmailProblem,
-  readyEmailFix,
-} from "./ready-email-actions";
+  createWorkOrderReadyEmailActions,
+  type WorkOrderReadyEmailActionContext,
+  type WorkOrderReadyEmailActionRecord,
+} from '@/features/actions/work-order-ready-email-actions'
+import { getErrorMessage } from '@/lib/error-utils'
+import { ReadyEmailConfirmDialog } from './ReadyEmailConfirmDialog'
+import { canRecordPhoneInformed, isReadyEmailProblem, readyEmailFix } from './ready-email-actions'
 
 export interface ReadyEmailCustomer {
-  id: string;
-  email?: string | null;
+  id: string
+  email?: string | null
 }
 
-function ResendButton({
-  pending,
-  onClick,
-}: {
-  pending: boolean;
-  onClick: () => void;
-}) {
-  const { t } = useTranslation("workshop");
+function ResendButton({ pending, onClick }: { pending: boolean; onClick: () => void }) {
+  const { t } = useTranslation('workshop')
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant="outline"
-      className="min-h-11"
-      disabled={pending}
-      onClick={onClick}
-    >
+    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={pending} onClick={onClick}>
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-          {t("readyEmail.resending")}
+          {t('readyEmail.resending')}
         </>
       ) : (
-        t("readyEmail.resend")
+        t('readyEmail.resend')
       )}
     </Button>
-  );
+  )
 }
 
 function FixAction({
@@ -61,46 +51,37 @@ function FixAction({
   onResend,
   onConfirm,
 }: {
-  code: WorkshopReadyEmailNotice["code"];
-  customer: ReadyEmailCustomer | null;
-  resendPending: boolean;
-  onResend: () => void;
-  onConfirm: () => void;
+  code: WorkshopReadyEmailNotice['code']
+  customer: ReadyEmailCustomer | null
+  resendPending: boolean
+  onResend: () => void
+  onConfirm: () => void
 }) {
-  const { t } = useTranslation("workshop");
-  const fix = readyEmailFix(code);
-  if (fix === "RESEND")
-    return <ResendButton pending={resendPending} onClick={onResend} />;
-  if (fix === "CONFIRM_EMAIL" && customer) {
+  const { t } = useTranslation('workshop')
+  const fix = readyEmailFix(code)
+  if (fix === 'RESEND') return <ResendButton pending={resendPending} onClick={onResend} />
+  if (fix === 'CONFIRM_EMAIL' && customer) {
     return (
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="min-h-11"
-        onClick={onConfirm}
-      >
-        {t("readyEmail.confirmEmail")}
+      <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={onConfirm}>
+        {t('readyEmail.confirmEmail')}
       </Button>
-    );
+    )
   }
-  if (fix === "ADD_EMAIL" && customer) {
+  if (fix === 'ADD_EMAIL' && customer) {
     return (
       <Button asChild size="sm" variant="outline" className="min-h-11">
-        <Link to={`/customers/${customer.id}`}>{t("readyEmail.addEmail")}</Link>
+        <Link to={`/customers/${customer.id}`}>{t('readyEmail.addEmail')}</Link>
       </Button>
-    );
+    )
   }
-  if (fix === "SELLER_SETTINGS") {
+  if (fix === 'SELLER_SETTINGS') {
     return (
       <Button asChild size="sm" variant="outline" className="min-h-11">
-        <Link to="/settings/legal-entities">
-          {t("readyEmail.sellerSettings")}
-        </Link>
+        <Link to="/settings/legal-entities">{t('readyEmail.sellerSettings')}</Link>
       </Button>
-    );
+    )
   }
-  return null;
+  return null
 }
 
 export function WorkshopReadyEmailNotice({
@@ -108,57 +89,75 @@ export function WorkshopReadyEmailNotice({
   notice,
   customer = null,
 }: {
-  orderId: string;
-  notice: WorkshopReadyEmailNotice | null | undefined;
-  customer?: ReadyEmailCustomer | null;
+  orderId: string
+  notice: WorkshopReadyEmailNotice | null | undefined
+  customer?: ReadyEmailCustomer | null
 }) {
-  const { t } = useTranslation("workshop");
-  const queryClient = useQueryClient();
-  const refresh = async () => {
+  const { t } = useTranslation('workshop')
+  const queryClient = useQueryClient()
+  const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({
       queryKey: workshopCommunicationKeys.order(orderId),
-    });
+    })
     await queryClient.invalidateQueries({
-      queryKey: ["workshop", "orders", orderId],
-    });
-  };
+      queryKey: ['workshop', 'orders', orderId],
+    })
+  }, [queryClient, orderId])
   const resend = useMutation({
     mutationFn: () => resendWorkshopReadyEmail(orderId),
     onSuccess: async () => {
-      toast.success(t("readyEmail.resendSuccess"));
-      await refresh();
+      toast.success(t('readyEmail.resendSuccess'))
+      await refresh()
     },
     onError: (error: unknown) => {
-      toast.error(getErrorMessage(error, t("readyEmail.resendError")));
+      toast.error(getErrorMessage(error, t('readyEmail.resendError')))
     },
-  });
-  const [phonePending, setPhonePending] = useState(false);
-  const recordPhone = async () => {
-    setPhonePending(true);
+  })
+  const { mutate: resendMutate } = resend
+  const [phonePending, setPhonePending] = useState(false)
+  const recordPhone = useCallback(async () => {
+    setPhonePending(true)
     try {
-      await recordWorkshopReadyPhoneInformed(orderId);
-      toast.success(t("readyEmail.phoneSuccess"));
-      await refresh();
+      await recordWorkshopReadyPhoneInformed(orderId)
+      toast.success(t('readyEmail.phoneSuccess'))
+      await refresh()
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t("readyEmail.phoneError")));
+      toast.error(getErrorMessage(error, t('readyEmail.phoneError')))
     } finally {
-      setPhonePending(false);
+      setPhonePending(false)
     }
-  };
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  }, [orderId, refresh, t])
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const access = useAccess()
+  const navigate = useNavigate()
+  const actions = useMemo(() => createWorkOrderReadyEmailActions(t), [t])
+  const actionRecord = useMemo<WorkOrderReadyEmailActionRecord | null>(
+    () => (notice ? { orderId, noticeCode: notice.code } : null),
+    [notice, orderId],
+  )
+  const runContext = useMemo<WorkOrderReadyEmailActionContext>(
+    () => ({
+      navigate,
+      page: {
+        confirmEmail: () => setConfirmOpen(true),
+        phoneInformed: () => void recordPhone(),
+        resend: () => void resendMutate(),
+      },
+    }),
+    [navigate, recordPhone, resendMutate],
+  )
+  useRegistryActionParam(actions, actionRecord, runContext, access)
 
-  if (!notice || notice.code === "NOT_APPLICABLE") {
-    return null;
+  if (!notice || notice.code === 'NOT_APPLICABLE') {
+    return null
   }
 
   return (
-    <Alert
-      variant={isReadyEmailProblem(notice.code) ? "destructive" : "default"}
-    >
+    <Alert variant={isReadyEmailProblem(notice.code) ? 'destructive' : 'default'}>
       <Mail className="h-4 w-4" />
-      <AlertTitle as="h3">{t("readyEmail.title")}</AlertTitle>
+      <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
       <AlertDescription className="space-y-2">
-        <p>{notice.message}</p>
+        <p>{t(`readyEmail.notice.${notice.code}`, { defaultValue: notice.message })}</p>
         <div className="flex flex-wrap gap-2">
           <FixAction
             code={notice.code}
@@ -176,20 +175,20 @@ export function WorkshopReadyEmailNotice({
               disabled={phonePending}
               onClick={() => void recordPhone()}
             >
-              {t("readyEmail.phoneInformed")}
+              {t('readyEmail.phoneInformed')}
             </Button>
           ) : null}
         </div>
-        {notice.code === "QUEUED" ? (
+        {notice.code === 'QUEUED' ? (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-            {t("readyEmail.queued")}
+            {t('readyEmail.queued')}
           </p>
         ) : null}
-        {notice.code === "SENT" ? (
+        {notice.code === 'SENT' ? (
           <p className="flex items-center gap-2 text-xs text-success">
             <AlertTriangle className="h-3 w-3 opacity-0" aria-hidden="true" />
-            {t("readyEmail.sent")}
+            {t('readyEmail.sent')}
           </p>
         ) : null}
       </AlertDescription>
@@ -197,12 +196,13 @@ export function WorkshopReadyEmailNotice({
         open={confirmOpen}
         customer={customer}
         onOpenChange={setConfirmOpen}
+        onCustomerUpdated={refresh}
         onConfirmed={async () => {
-          await resendWorkshopReadyEmail(orderId);
-          toast.success(t("readyEmail.resendSuccess"));
-          await refresh();
+          await resendWorkshopReadyEmail(orderId)
+          toast.success(t('readyEmail.resendSuccess'))
+          await refresh()
         }}
       />
     </Alert>
-  );
+  )
 }

@@ -1115,7 +1115,21 @@
       "title": "Confirm email",
       "cancel": "Cancel",
       "confirm": "Confirm and send",
-      "body": "The address is confirmed for order communication. The pickup notification is sent afterwards."
+      "body": "Confirm the address for order communication and send the pickup notification."
+    },
+    "notice": {
+      "NOT_APPLICABLE": "Pickup notification does not apply to this order.",
+      "BLOCKED_NO_CUSTOMER": "The order needs a customer for the pickup notification.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "Confirm the email for order communication, then the pickup notification is sent.",
+      "BLOCKED_EMAIL_MISSING": "The customer has no email address for the pickup notification.",
+      "BLOCKED_EMAIL_INVALID": "The customer's email address is not valid.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "The vehicle needs a make and model for the pickup notification.",
+      "BLOCKED_SELLER_INCOMPLETE": "Business details are incomplete; the pickup notification cannot be sent.",
+      "NOT_QUEUED": "No pickup notification was queued. Check the contact details and resend.",
+      "QUEUED": "The pickup notification is being sent.",
+      "SENT": "The pickup notification was sent.",
+      "FAILED": "The pickup notification could not be delivered.",
+      "SUPPRESSED": "The pickup notification was not sent."
     }
   },
   "mechanicFinding": {
