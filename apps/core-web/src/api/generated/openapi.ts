@@ -16125,8 +16125,8 @@ export interface components {
             /** @enum {string} */
             status: "ok" | "not_configured" | "error";
             /**
-             * @description Stable machine code for the outcome (e.g. OK, NOT_CONFIGURED, CREDENTIAL_REJECTED).
-             * @example OK
+             * @description Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).
+             * @example ok
              */
             code: string;
             /** Format: date-time */
@@ -18862,7 +18862,7 @@ export interface components {
             adapterId: string | null;
             /** @enum {string} */
             status: "ok" | "not_configured" | "error";
-            /** @example OK */
+            /** @example ok */
             code: string;
         };
         CatalogProviderTestResponseDto: {

@@ -275,7 +275,7 @@ describe('VoiceTranslationService', () => {
 
       expect(result).toMatchObject({
         status: 'not_configured',
-        code: 'NOT_CONFIGURED',
+        code: 'not_configured',
       });
       expect(mockFindFirst.mock.calls[0][0]).toMatchObject({
         where: { tenant_id: tenantId },
@@ -293,7 +293,7 @@ describe('VoiceTranslationService', () => {
 
       const result = await service.testConnection();
 
-      expect(result).toMatchObject({ status: 'ok', code: 'OK' });
+      expect(result).toMatchObject({ status: 'ok', code: 'ok' });
       expect(JSON.stringify(result)).not.toContain('secret');
     });
 
@@ -311,7 +311,7 @@ describe('VoiceTranslationService', () => {
 
       expect(result).toMatchObject({
         status: 'error',
-        code: 'PROVIDER_REJECTED',
+        code: 'provider_rejected',
       });
       expect(JSON.stringify(result)).not.toContain('PERMISSION_DENIED');
     });
@@ -325,7 +325,7 @@ describe('VoiceTranslationService', () => {
 
       await expect(service.testConnection()).resolves.toMatchObject({
         status: 'error',
-        code: 'CREDENTIAL_INVALID',
+        code: 'credential_invalid',
       });
     });
   });

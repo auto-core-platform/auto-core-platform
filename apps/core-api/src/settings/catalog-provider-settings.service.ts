@@ -95,12 +95,12 @@ export class CatalogProviderSettingsService {
           slot,
           adapterId: null,
           status: 'not_configured',
-          code: 'NOT_CONFIGURED',
+          code: 'not_configured',
         };
       }
       return known.has(adapterId)
-        ? { slot, adapterId, status: 'ok', code: 'OK' }
-        : { slot, adapterId, status: 'error', code: 'ADAPTER_UNKNOWN' };
+        ? { slot, adapterId, status: 'ok', code: 'ok' }
+        : { slot, adapterId, status: 'error', code: 'adapter_unknown' };
     };
     return {
       checks: [

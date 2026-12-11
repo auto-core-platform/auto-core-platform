@@ -8,7 +8,7 @@ import type {
 } from '@/api/useCatalogProviderSettings'
 import type { IntegrationStatusKind, IntegrationStatusLine } from '@/components/settings/integration-status'
 
-export const TEST_REQUEST_FAILED_CODE = 'TEST_REQUEST_FAILED'
+export const test_request_failed_CODE = 'test_request_failed'
 
 export function statusToKind(status: IntegrationTestStatus): IntegrationStatusKind {
   if (status === 'ok') return 'connected'
@@ -33,20 +33,20 @@ export function useIntegrationText() {
   return React.useMemo(() => {
     const resultText = (code: string): string => {
       switch (code) {
-        case 'OK':
-          return t('integration.result.OK')
-        case 'NOT_CONFIGURED':
-          return t('integration.result.NOT_CONFIGURED')
-        case 'ADAPTER_UNKNOWN':
-          return t('integration.result.ADAPTER_UNKNOWN')
-        case 'CREDENTIAL_INVALID':
-          return t('integration.result.CREDENTIAL_INVALID')
-        case 'PROJECT_ID_MISSING':
-          return t('integration.result.PROJECT_ID_MISSING')
-        case 'PROVIDER_REJECTED':
-          return t('integration.result.PROVIDER_REJECTED')
+        case 'ok':
+          return t('integration.result.ok')
+        case 'not_configured':
+          return t('integration.result.not_configured')
+        case 'adapter_unknown':
+          return t('integration.result.adapter_unknown')
+        case 'credential_invalid':
+          return t('integration.result.credential_invalid')
+        case 'project_id_missing':
+          return t('integration.result.project_id_missing')
+        case 'provider_rejected':
+          return t('integration.result.provider_rejected')
         default:
-          return t('integration.result.TEST_REQUEST_FAILED')
+          return t('integration.result.test_request_failed')
       }
     }
 

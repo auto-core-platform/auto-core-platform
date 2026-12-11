@@ -243,17 +243,17 @@ describe('VehicleDataSettingsPanel', () => {
     mocks.testMutateAsync.mockResolvedValue({
       checkedAt: '2026-12-11T10:00:00.000Z',
       checks: [
-        { slot: 'identity', adapterId: null, status: 'not_configured', code: 'NOT_CONFIGURED' },
-        { slot: 'partsAftermarket', adapterId: 'sandbox-aftermarket-parts', status: 'ok', code: 'OK' },
-        { slot: 'laborAftermarket', adapterId: 'gone', status: 'error', code: 'ADAPTER_UNKNOWN' },
+        { slot: 'identity', adapterId: null, status: 'not_configured', code: 'not_configured' },
+        { slot: 'partsAftermarket', adapterId: 'sandbox-aftermarket-parts', status: 'ok', code: 'ok' },
+        { slot: 'laborAftermarket', adapterId: 'gone', status: 'error', code: 'adapter_unknown' },
       ],
     })
     renderTab()
 
     fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
 
-    expect(await screen.findByText(deSettings.integration.result.ADAPTER_UNKNOWN)).toBeInTheDocument()
-    expect(screen.getByText(deSettings.integration.result.OK)).toBeInTheDocument()
+    expect(await screen.findByText(deSettings.integration.result.adapter_unknown)).toBeInTheDocument()
+    expect(screen.getByText(deSettings.integration.result.ok)).toBeInTheDocument()
     expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
       deSettings.integration.status.error,
     )
@@ -265,7 +265,7 @@ describe('VehicleDataSettingsPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
 
-    expect(await screen.findByText(deSettings.integration.result.TEST_REQUEST_FAILED)).toBeInTheDocument()
+    expect(await screen.findByText(deSettings.integration.result.test_request_failed)).toBeInTheDocument()
   })
 
   it('disables the test while there are unsaved changes', () => {

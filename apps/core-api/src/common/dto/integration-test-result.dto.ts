@@ -14,8 +14,8 @@ export class IntegrationTestResultDto {
 
   @ApiProperty({
     description:
-      'Stable machine code for the outcome (e.g. OK, NOT_CONFIGURED, CREDENTIAL_REJECTED).',
-    example: 'OK',
+      'Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).',
+    example: 'ok',
   })
   code!: string;
 

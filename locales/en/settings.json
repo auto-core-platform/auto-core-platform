@@ -2455,13 +2455,13 @@
     "testing": "Testing…",
     "saveFirst": "Save first, then test.",
     "result": {
-      "OK": "Connection works.",
-      "NOT_CONFIGURED": "Not set up.",
-      "ADAPTER_UNKNOWN": "Adapter unavailable. Please choose again.",
-      "CREDENTIAL_INVALID": "Credentials unreadable. Please enter again.",
-      "PROJECT_ID_MISSING": "Google project ID missing.",
-      "PROVIDER_REJECTED": "Google rejects the credentials.",
-      "TEST_REQUEST_FAILED": "Test failed. Please try again."
+      "ok": "Connection works.",
+      "not_configured": "Not set up.",
+      "adapter_unknown": "Adapter unavailable. Please choose again.",
+      "credential_invalid": "Credentials unreadable. Please enter again.",
+      "project_id_missing": "Google project ID missing.",
+      "provider_rejected": "Google rejects the credentials.",
+      "test_request_failed": "Test failed. Please try again."
     }
   }
 }

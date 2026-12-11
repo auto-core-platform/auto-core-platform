@@ -8,7 +8,7 @@ import {
 import { IntegrationStatus } from '@/components/settings/integration-status'
 import {
   catalogOverallKind,
-  TEST_REQUEST_FAILED_CODE,
+  test_request_failed_CODE,
   useIntegrationText,
 } from '@/components/settings/integration-status-model'
 
@@ -37,7 +37,7 @@ export function CatalogIntegrationStatus({
   }
 
   const lines = requestFailed
-    ? [{ key: 'request', kind: 'error' as const, text: text.resultText(TEST_REQUEST_FAILED_CODE) }]
+    ? [{ key: 'request', kind: 'error' as const, text: text.resultText(test_request_failed_CODE) }]
     : text.catalogTestLines(result)
 
   return (

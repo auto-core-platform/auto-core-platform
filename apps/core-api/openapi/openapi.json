@@ -53507,8 +53507,8 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable machine code for the outcome (e.g. OK, NOT_CONFIGURED, CREDENTIAL_REJECTED).",
-            "example": "OK"
+            "description": "Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).",
+            "example": "ok"
           },
           "checkedAt": {
             "format": "date-time",
@@ -62542,7 +62542,7 @@
           },
           "code": {
             "type": "string",
-            "example": "OK"
+            "example": "ok"
           }
         },
         "required": [

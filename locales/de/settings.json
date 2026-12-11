@@ -2455,13 +2455,13 @@
     "testing": "Teste …",
     "saveFirst": "Erst speichern, dann testen.",
     "result": {
-      "OK": "Verbindung funktioniert.",
-      "NOT_CONFIGURED": "Nicht eingerichtet.",
-      "ADAPTER_UNKNOWN": "Adapter nicht verfügbar. Bitte neu wählen.",
-      "CREDENTIAL_INVALID": "Zugangsdaten unlesbar. Bitte neu eintragen.",
-      "PROJECT_ID_MISSING": "Google-Projekt-ID fehlt.",
-      "PROVIDER_REJECTED": "Google lehnt die Zugangsdaten ab.",
-      "TEST_REQUEST_FAILED": "Test nicht möglich. Bitte erneut versuchen."
+      "ok": "Verbindung funktioniert.",
+      "not_configured": "Nicht eingerichtet.",
+      "adapter_unknown": "Adapter nicht verfügbar. Bitte neu wählen.",
+      "credential_invalid": "Zugangsdaten unlesbar. Bitte neu eintragen.",
+      "project_id_missing": "Google-Projekt-ID fehlt.",
+      "provider_rejected": "Google lehnt die Zugangsdaten ab.",
+      "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
     }
   }
 }

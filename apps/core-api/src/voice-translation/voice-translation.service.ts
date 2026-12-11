@@ -158,7 +158,7 @@ export class VoiceTranslationService {
     const tenantId = await this.tenantContext.getTenantId();
     const settings = await this.findProviderSettings(tenantId);
     if (!settings?.google_service_account_encrypted) {
-      return { status: 'not_configured', code: 'NOT_CONFIGURED', checkedAt };
+      return { status: 'not_configured', code: 'not_configured', checkedAt };
     }
 
     let credentials: GoogleServiceAccount;
@@ -167,11 +167,11 @@ export class VoiceTranslationService {
         this.decryptCredential(settings.google_service_account_encrypted),
       );
     } catch {
-      return { status: 'error', code: 'CREDENTIAL_INVALID', checkedAt };
+      return { status: 'error', code: 'credential_invalid', checkedAt };
     }
     const projectId = settings.google_project_id ?? credentials.project_id;
     if (!projectId) {
-      return { status: 'error', code: 'PROJECT_ID_MISSING', checkedAt };
+      return { status: 'error', code: 'project_id_missing', checkedAt };
     }
 
     try {
@@ -182,9 +182,9 @@ export class VoiceTranslationService {
         contents: ['Hallo'],
         mimeType: 'text/plain',
       });
-      return { status: 'ok', code: 'OK', checkedAt };
+      return { status: 'ok', code: 'ok', checkedAt };
     } catch {
-      return { status: 'error', code: 'PROVIDER_REJECTED', checkedAt };
+      return { status: 'error', code: 'provider_rejected', checkedAt };
     }
   }
 

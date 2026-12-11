@@ -72,12 +72,12 @@ describe('VoiceTranslationSettingsTab', () => {
 
   it('shows a connected status after a successful test', async () => {
     mockSettings.data.hasGoogleCredential = true
-    mockTest.mockResolvedValue({ status: 'ok', code: 'OK', checkedAt: '2026-12-11T10:00:00.000Z' })
+    mockTest.mockResolvedValue({ status: 'ok', code: 'ok', checkedAt: '2026-12-11T10:00:00.000Z' })
     renderTab()
 
     fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
 
-    expect(await screen.findByText(deSettings.integration.result.OK)).toBeInTheDocument()
+    expect(await screen.findByText(deSettings.integration.result.ok)).toBeInTheDocument()
     expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
       deSettings.integration.status.connected,
     )
@@ -85,11 +85,11 @@ describe('VoiceTranslationSettingsTab', () => {
 
   it('shows a plain error when Google rejects the credential', async () => {
     mockSettings.data.hasGoogleCredential = true
-    mockTest.mockResolvedValue({ status: 'error', code: 'PROVIDER_REJECTED', checkedAt: '2026-12-11T10:00:00.000Z' })
+    mockTest.mockResolvedValue({ status: 'error', code: 'provider_rejected', checkedAt: '2026-12-11T10:00:00.000Z' })
     renderTab()
 
     fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
 
-    expect(await screen.findByText(deSettings.integration.result.PROVIDER_REJECTED)).toBeInTheDocument()
+    expect(await screen.findByText(deSettings.integration.result.provider_rejected)).toBeInTheDocument()
   })
 })

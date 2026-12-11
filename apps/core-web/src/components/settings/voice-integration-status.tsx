@@ -8,7 +8,7 @@ import {
 import { IntegrationStatus, type IntegrationStatusKind } from '@/components/settings/integration-status'
 import {
   statusToKind,
-  TEST_REQUEST_FAILED_CODE,
+  test_request_failed_CODE,
   useIntegrationText,
 } from '@/components/settings/integration-status-model'
 
@@ -46,7 +46,7 @@ export function VoiceIntegrationStatus({
     }
   }
 
-  const code = failed ? TEST_REQUEST_FAILED_CODE : result?.code
+  const code = failed ? test_request_failed_CODE : result?.code
   const lines = [
     ...(code
       ? [{ key: 'result', kind: failed || !result ? ('error' as const) : statusToKind(result.status), text: text.resultText(code) }]

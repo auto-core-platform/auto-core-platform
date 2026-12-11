@@ -404,19 +404,19 @@ describe('CatalogProviderSettingsService.testConnection', () => {
         slot: 'identity',
         adapterId: null,
         status: 'not_configured',
-        code: 'NOT_CONFIGURED',
+        code: 'not_configured',
       },
       {
         slot: 'partsAftermarket',
         adapterId: SANDBOX_CATALOG_ADAPTER_IDS.AFTERMARKET_PARTS,
         status: 'ok',
-        code: 'OK',
+        code: 'ok',
       },
       {
         slot: 'laborAftermarket',
         adapterId: 'removed-adapter',
         status: 'error',
-        code: 'ADAPTER_UNKNOWN',
+        code: 'adapter_unknown',
       },
     ]);
     expect(JSON.stringify(result)).not.toContain('secret://');

@@ -87,9 +87,9 @@ async function noHorizontalOverflow(page: Page) {
 const okTest = {
   checkedAt: "2026-12-11T10:00:00.000Z",
   checks: [
-    { slot: "identity", adapterId: null, status: "not_configured", code: "NOT_CONFIGURED" },
-    { slot: "partsAftermarket", adapterId: "sandbox-aftermarket-parts", status: "ok", code: "OK" },
-    { slot: "laborAftermarket", adapterId: "sandbox-aftermarket-labor", status: "ok", code: "OK" },
+    { slot: "identity", adapterId: null, status: "not_configured", code: "not_configured" },
+    { slot: "partsAftermarket", adapterId: "sandbox-aftermarket-parts", status: "ok", code: "ok" },
+    { slot: "laborAftermarket", adapterId: "sandbox-aftermarket-labor", status: "ok", code: "ok" },
   ],
 };
 
@@ -113,8 +113,8 @@ test.describe("Integration status: vehicle data (AUT-2187)", () => {
       const testButton = block.getByRole("button", { name: I.test });
       expect((await testButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 30);
       await testButton.click();
-      await expect(block.getByText(I.result.NOT_CONFIGURED)).toBeVisible();
-      await expect(block.getByText(I.result.OK)).toHaveCount(2);
+      await expect(block.getByText(I.result.not_configured)).toBeVisible();
+      await expect(block.getByText(I.result.ok)).toHaveCount(2);
       expect(calls).toEqual(["POST"]);
       await noHorizontalOverflow(page);
       await block.scrollIntoViewIfNeeded();
@@ -133,7 +133,7 @@ test.describe("Integration status: vehicle data (AUT-2187)", () => {
       body: {
         ...okTest,
         checks: okTest.checks.map((c) =>
-          c.slot === "laborAftermarket" ? { ...c, status: "error", code: "ADAPTER_UNKNOWN" } : c,
+          c.slot === "laborAftermarket" ? { ...c, status: "error", code: "adapter_unknown" } : c,
         ),
       },
     });
@@ -142,7 +142,7 @@ test.describe("Integration status: vehicle data (AUT-2187)", () => {
     await expect(page.getByText(/Sandbox/)).toHaveCount(0);
     await page.getByRole("button", { name: I.test }).click();
     await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.error);
-    await expect(page.getByText(I.result.ADAPTER_UNKNOWN)).toBeVisible();
+    await expect(page.getByText(I.result.adapter_unknown)).toBeVisible();
     await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
     await testInfo.attach("vehicle-data-test-error-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
@@ -153,7 +153,7 @@ test.describe("Integration status: vehicle data (AUT-2187)", () => {
     await openAs(page, "OWNER", "/settings/vehicle-data");
 
     await page.getByRole("button", { name: I.test }).click();
-    await expect(page.getByText(I.result.TEST_REQUEST_FAILED)).toBeVisible();
+    await expect(page.getByText(I.result.test_request_failed)).toBeVisible();
     await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
     await testInfo.attach("vehicle-data-test-request-failed-de-1280", { body: await page.screenshot(), contentType: "image/png" });
     expect(errors.filter((e) => !e.includes("500"))).toEqual([]);
@@ -174,14 +174,14 @@ test.describe("Integration status: voice translation (AUT-2187)", () => {
   for (const viewport of VIEWPORTS) {
     test(`names who is affected when not configured (${viewport.name}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await mockVoice(page, false, { status: "not_configured", code: "NOT_CONFIGURED", checkedAt: "2026-12-11T10:00:00.000Z" });
+      await mockVoice(page, false, { status: "not_configured", code: "not_configured", checkedAt: "2026-12-11T10:00:00.000Z" });
       await openAs(page, "OWNER", "/settings/voice-translation");
 
       const block = page.getByTestId("integration-status");
       await expect(block.getByText(VT.dependentFeatures)).toBeVisible();
       await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.notConfigured);
       await block.getByRole("button", { name: I.test }).click();
-      await expect(block.getByText(I.result.NOT_CONFIGURED)).toBeVisible();
+      await expect(block.getByText(I.result.not_configured)).toBeVisible();
       await noHorizontalOverflow(page);
       await block.scrollIntoViewIfNeeded();
       await testInfo.attach(`voice-translation-not-configured-de-${viewport.name}`, {
@@ -193,25 +193,25 @@ test.describe("Integration status: voice translation (AUT-2187)", () => {
 
   test("shows connected after a successful test", async ({ page }, testInfo) => {
     const errors = trackErrors(page);
-    await mockVoice(page, true, { status: "ok", code: "OK", checkedAt: "2026-12-11T10:00:00.000Z" });
+    await mockVoice(page, true, { status: "ok", code: "ok", checkedAt: "2026-12-11T10:00:00.000Z" });
     await openAs(page, "OWNER", "/settings/voice-translation");
 
     await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.configured);
     await page.getByRole("button", { name: I.test }).click();
     await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.connected);
-    await expect(page.getByText(I.result.OK)).toBeVisible();
+    await expect(page.getByText(I.result.ok)).toBeVisible();
     await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
     await testInfo.attach("voice-translation-connected-de-1280", { body: await page.screenshot(), contentType: "image/png" });
     expect(errors).toEqual([]);
   });
 
   test("shows a plain error when Google rejects the credentials", async ({ page }, testInfo) => {
-    await mockVoice(page, true, { status: "error", code: "PROVIDER_REJECTED", checkedAt: "2026-12-11T10:00:00.000Z" });
+    await mockVoice(page, true, { status: "error", code: "provider_rejected", checkedAt: "2026-12-11T10:00:00.000Z" });
     await openAs(page, "ADMIN", "/settings/voice-translation");
 
     await page.getByRole("button", { name: I.test }).click();
     await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.error);
-    await expect(page.getByText(I.result.PROVIDER_REJECTED)).toBeVisible();
+    await expect(page.getByText(I.result.provider_rejected)).toBeVisible();
     await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
     await testInfo.attach("voice-translation-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });

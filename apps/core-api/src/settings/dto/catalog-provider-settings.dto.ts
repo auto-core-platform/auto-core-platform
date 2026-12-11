@@ -243,7 +243,7 @@ export class CatalogAdapterTestCheckDto {
   @ApiProperty({ enum: INTEGRATION_TEST_STATUSES })
   status!: IntegrationTestStatus;
 
-  @ApiProperty({ example: 'OK' })
+  @ApiProperty({ example: 'ok' })
   code!: string;
 }
 
