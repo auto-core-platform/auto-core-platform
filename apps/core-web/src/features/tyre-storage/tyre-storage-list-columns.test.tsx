@@ -32,6 +32,23 @@ describe('createTyreStorageListColumns', () => {
     expect(dueColumns.length).toBe(allColumns.length + 2)
   })
 
+  it('WHEN columns are built THEN label, phone and email have no sort and due view has none', () => {
+    const sortable = (viewMode: 'all' | 'due') =>
+      createTyreStorageListColumns({ t, emDash: '—', viewMode })
+        .filter((col) => col.enableSorting !== false)
+        .map((col) => ('accessorKey' in col ? col.accessorKey : undefined))
+    expect(sortable('all')).toEqual([
+      'number',
+      'customerName',
+      'vehiclePlate',
+      'season',
+      'status',
+      'binLabel',
+      'plannedSwapOn',
+    ])
+    expect(sortable('due')).toEqual([])
+  })
+
   it('shows the TS number as its own column and next to the label on phones', () => {
     const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
     const { unmount } = renderCell(columns, 'number', { number: 'TS-000042' })

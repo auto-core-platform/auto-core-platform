@@ -49,6 +49,21 @@ function describeReadyEmail(entry: WorkshopOrderCommunication, t: TFunction<'wor
   }
 }
 
+function describeAppointmentEmail(entry: WorkshopOrderCommunication, t: TFunction<'workshop'>): string {
+  switch (entry.status) {
+    case 'QUEUED':
+      return t('communicationTimeline.appointmentEmail.QUEUED')
+    case 'SENT':
+      return t('communicationTimeline.appointmentEmail.SENT')
+    case 'FAILED':
+      return t('communicationTimeline.appointmentEmail.FAILED')
+    case 'SUPPRESSED':
+      return t('communicationTimeline.appointmentEmail.SUPPRESSED')
+    default:
+      return t('communicationTimeline.appointmentEmail.default')
+  }
+}
+
 function describeEstimateEmail(
   entry: WorkshopOrderCommunication,
   wording: EstimateWording,
@@ -115,6 +130,8 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
   switch (entry.kind) {
     case 'READY_EMAIL':
       return describeReadyEmail(entry, t)
+    case 'APPOINTMENT_CONFIRMATION_EMAIL':
+      return describeAppointmentEmail(entry, t)
     case 'READY_PHONE':
       return entry.actor_name
         ? t('communicationTimeline.readyPhone.by', { actor: entry.actor_name })
@@ -139,7 +156,7 @@ function TimelineIcon({ entry }: { entry: WorkshopOrderCommunication }) {
   if (entry.kind === 'READY_PHONE') {
     return <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   }
-  if (entry.kind === 'ESTIMATE_EMAIL' || entry.kind === 'READY_EMAIL') {
+  if (entry.kind === 'ESTIMATE_EMAIL' || entry.kind === 'READY_EMAIL' || entry.kind === 'APPOINTMENT_CONFIRMATION_EMAIL') {
     return <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   }
   if (entry.kind === 'OVERRUN_DETECTED' || entry.kind === 'OVERRUN_NOTIFICATION') {

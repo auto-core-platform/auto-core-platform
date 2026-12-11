@@ -20,6 +20,14 @@ export function plannerBookingDurationMs(booking: PlannerBooking): number {
   )
 }
 
+/** Dropping back on the booking's current bay and start (e.g. Space twice with the keyboard) is not a move. */
+export function isPlannerRescheduleNoOp(booking: PlannerBooking, request: PlannerRescheduleRequest): boolean {
+  return (
+    request.bayId === booking.bayId &&
+    new Date(request.startIso).getTime() === new Date(booking.scheduledStartAt).getTime()
+  )
+}
+
 export function isPlannerDragReschedulable(booking: PlannerBooking | undefined): booking is PlannerBooking {
   return !!booking && booking.status === 'SCHEDULED'
 }

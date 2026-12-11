@@ -12326,6 +12326,36 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/appointment-confirmation": {
+      "post": {
+        "operationId": "WorkshopAppointmentConfirmationController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentConfirmationDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in": {
       "post": {
         "operationId": "WorkshopCheckInController_create",
@@ -24941,8 +24971,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -24973,7 +25004,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },
@@ -25109,8 +25148,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -25141,7 +25181,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },
@@ -47345,6 +47393,7 @@
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "READY_PHONE",
+              "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
@@ -48218,6 +48267,36 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopAppointmentConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "SKIPPED"
+            ]
+          },
+          "skip_reason": {
+            "type": "string",
+            "enum": [
+              "NO_CUSTOMER",
+              "EMAIL_MISSING",
+              "EMAIL_INVALID",
+              "EMAIL_NOT_CONFIRMED",
+              "NOT_BUILDABLE",
+              "SELLER_INCOMPLETE",
+              "CONSENT_BLOCKED"
+            ],
+            "nullable": true,
+            "description": "Why no mail was queued. Null when it was queued."
+          }
+        },
+        "required": [
+          "status",
+          "skip_reason"
         ]
       },
       "CreateWorkshopCheckInDto": {

@@ -21,6 +21,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateSent: 'customer.estimate_sent',
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
   orderReady: 'customer.order_ready',
+  appointmentConfirmation: 'customer.appointment_confirmation',
 } as const;
 
 /** The recipient and sender details every customer message shares. */
@@ -56,6 +57,13 @@ export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
 export interface OrderReadyInput extends CustomerMessageContext {
   orderNumber: string;
   vehicleLabel: string;
+}
+
+export interface AppointmentConfirmationInput extends CustomerMessageContext {
+  orderNumber: string;
+  vehicleLabel: string;
+  /** The appointment start, already formatted in the site time zone (AUT-2079). */
+  appointmentLabel: string;
 }
 
 function resolveDocumentLocale(input: CustomerMessageContext): DisplayLanguage {
@@ -126,6 +134,33 @@ export function renderOrderReadyEmail(input: OrderReadyInput): EmailDraft {
       t('customer.orderReady.footer', { orderNumber }),
     ],
   });
+}
+
+export function renderAppointmentConfirmationEmail(
+  input: AppointmentConfirmationInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
+  const appointment = requiredText('appointmentLabel', input.appointmentLabel);
+  const contactSentence = t('shared.contactSentence');
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.appointmentConfirmation,
+    documentLocale,
+    {
+      subject: t('customer.appointmentConfirmation.subject', { orderNumber }),
+      paragraphs: [
+        t('customer.appointmentConfirmation.body', {
+          vehicleLabel,
+          appointment,
+        }),
+        contactSentence,
+        t('customer.appointmentConfirmation.footer', { orderNumber }),
+      ],
+    },
+  );
 }
 
 /**
