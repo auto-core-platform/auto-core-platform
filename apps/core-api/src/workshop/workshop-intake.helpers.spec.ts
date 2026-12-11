@@ -1,4 +1,3 @@
-import { customerNameTermWhere } from './workshop-customer-name-search.helpers.js';
 import {
   BadRequestException,
   ConflictException,
@@ -44,6 +43,7 @@ import {
 } from './workshop-intake.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
+import { customerNameTermWhere } from './workshop-customer-name-search.helpers.js';
 
 describe('workshop-intake.helpers', () => {
   describe('resolveFindAllPagination', () => {
@@ -135,8 +135,8 @@ describe('workshop-intake.helpers', () => {
     it('normalizes 0660 and +43 660 to the same phone_digits key', () => {
       const a = customerOr('0660 1234567').or;
       const b = customerOr('+43 660 1234567').or;
-      const key = a.find((c) => 'phone_digits' in (c as object));
-      expect(key).toBeDefined();
+      const key = { phone_digits: { contains: '06601234567' } };
+      expect(a).toContainEqual(key);
       expect(b).toContainEqual(key);
     });
 
