@@ -294,6 +294,8 @@ test.describe('Parts pick queue — Menu and Cmd+K (AUT-2053, mocked)', () => {
     const ordersEntry = sidebar.getByRole('link', { name: 'Werkstattaufträge', exact: true });
     await expect(pickEntry).toHaveAttribute('aria-current', 'page');
     await expect(ordersEntry).not.toHaveAttribute('aria-current', 'page');
+    await pickEntry.scrollIntoViewIfNeeded();
+    await expect(pickEntry).toBeInViewport();
     await testInfo.attach('pick-menu-entry-active-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -318,6 +320,13 @@ test.describe('Parts pick queue — Menu and Cmd+K (AUT-2053, mocked)', () => {
       }
       await option.click();
       await expect(page).toHaveURL(/\/workshop\/pick-list$/);
+      if (query === 'Teile bereitstellen') {
+        await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
+        await testInfo.attach('pick-palette-teile-bereitstellen-opened-de-1280', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
     }
 
     expect(flowErrors.consoleErrors).toEqual([]);
