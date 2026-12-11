@@ -733,10 +733,58 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(await scroller.evaluate((el) => el.scrollWidth)).toBe(widthBefore)
     await testInfo.attach('aut-2064-drag-target-time-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.mouse.up()
+    // The last slot of the day ends after closing: AUT-2063 asks before saving.
+    await page.getByTestId('planner-outside-hours-dialog').getByRole('button', { name: 'Trotzdem planen' }).click()
 
     expect((await patch).postDataJSON()).toMatchObject({ bayId: secondBay.id, scheduledStartAt: targetStart })
     expect(errors).toEqual([])
   })
+
+  for (const confirm of [false, true]) {
+    test(`AUT-2063: WHEN a 4 h booking is dropped so it ends after closing THEN a question appears before saving and ${confirm ? 'confirming sends the PATCH' : 'cancelling sends no PATCH'}`, async ({ page }, testInfo) => {
+      await page.clock.setFixedTime(new Date('2026-08-10T09:00:00.000Z'))
+      await page.setViewportSize({ width: 1280, height: 812 })
+      const orderPath = '/api/workshop/orders/0063'
+      const consoleErrors = collectBrowserErrors(page)
+      const patches: Array<Record<string, string>> = []
+      await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+        if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
+        await route.fulfill({ json: { id: '0063', status: 'SCHEDULED' } })
+      })
+      await openLayout(page, 'day', [layoutBooking('0063', monday, '05:30', '09:30')])
+      const card = page.getByTestId('planner-booking-0063')
+      const target = page.getByTestId(`planner-slot-${secondBay.id}__${monday}T14:30:00.000Z`)
+      const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+      await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 25 })
+      await page.mouse.up()
+
+      const dialog = page.getByTestId('planner-outside-hours-dialog')
+      await expect(dialog).toContainText('16:30–20:30')
+      await expect(dialog).toContainText('07:30–17:00')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach('aut-2063-outside-hours-question-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+      if (confirm) {
+        await dialog.getByRole('button', { name: 'Trotzdem planen' }).click()
+        await expect.poll(() => patches.length).toBe(1)
+        expect(patches[0]).toMatchObject({
+          bayId: secondBay.id,
+          scheduledStartAt: `${monday}T14:30:00.000Z`,
+          scheduledEndAt: `${monday}T18:30:00.000Z`,
+        })
+      } else {
+        await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+        await expect(dialog).toHaveCount(0)
+        expect(patches).toHaveLength(0)
+        await expect(card).toHaveCount(1)
+        await testInfo.attach('aut-2063-outside-hours-cancelled-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+      }
+      expect(consoleErrors).toEqual([])
+    })
+  }
 
   test('Creates booking from empty day slot', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
@@ -1177,6 +1225,61 @@ test.describe('Blueprint: Workshop Planner', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  const unassignedOrder = {
+    orderId: 'wo-0009',
+    orderNumber: 'WO-2026-0009',
+    status: 'INTAKE',
+    mechanicId: 'mech-1',
+    mechanicName: 'Lukas Hofer',
+    scheduledStartAt: '2026-08-21T10:00:00.000Z',
+    scheduledEndAt: '2026-08-21T12:00:00.000Z',
+    customer: null,
+    vehicle: { id: 'veh-9', make: 'VW', model: 'Golf', year: 2020, plate: 'W-9A' },
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2072: WHEN an active order has no bay THEN the planner lists it with a count and opens the schedule sheet (${width}px)`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [unassignedOrder], unassignedTotal: 1 } as typeof mockPlanner)
+      await mockJson(page, '/api/workshop/orders/wo-0009', {
+        id: 'wo-0009',
+        order_number: 'WO-2026-0009',
+        status: 'INTAKE',
+        mechanicId: 'mech-1',
+        bayId: null,
+        scheduledStartAt: unassignedOrder.scheduledStartAt,
+        scheduledEndAt: unassignedOrder.scheduledEndAt,
+      })
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+      const list = page.getByTestId('planner-unassigned')
+      await expect(list.getByRole('heading', { name: 'Ohne Bühne (1)' })).toBeVisible()
+      await expect(list).toContainText('WO-2026-0009')
+      await expect(list).toContainText('Lukas Hofer')
+      const link = list.getByRole('link', { name: 'WO-2026-0009' })
+      expect((await visibleBox(link)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 16)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2072-unassigned-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      const schedule = list.getByRole('button', { name: 'WO-2026-0009 einplanen' })
+      expect((await visibleBox(schedule)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
+      await schedule.click()
+      await expect(page.getByRole('dialog')).toContainText(P.createSheet.scheduleTitle)
+      expect(problems, 'console, page and network errors').toEqual([])
+      await testInfo.attach(`aut-2072-schedule-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2072: WHEN no order lacks a bay THEN the unassigned list is absent', async ({ page }, testInfo) => {
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [], unassignedTotal: 0 } as typeof mockPlanner)
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
+    await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 

@@ -7,6 +7,8 @@ import {
 } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerClosedWeekDropDate, resolvePlannerDragReschedule } from '@/features/workshop/planner/planner-drag-reschedule'
+import { outsideOpeningHours, type OutsideHoursInfo } from '@/features/workshop/planner/planner-hours'
+import type { PlannerRescheduleRequest } from '@/features/workshop/planner/planner-drag-reschedule'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { createPlannerDragAnnouncements } from '@/features/workshop/planner/planner-drag-announcements'
 import { usePlannerDragTarget } from './usePlannerDragTarget'
@@ -15,6 +17,13 @@ import type { components } from '@/api/generated/openapi'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
+
+export type PendingOutsideHoursDrop = {
+  request: PlannerRescheduleRequest
+  startAt: Date
+  endAt: Date
+  hours: OutsideHoursInfo
+}
 
 export function usePlannerDragAndDrop(params: {
   bookings: PlannerBooking[]
@@ -26,6 +35,7 @@ export function usePlannerDragAndDrop(params: {
   performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => void
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
+  const [pendingOutsideHours, setPendingOutsideHours] = React.useState<PendingOutsideHoursDrop | null>(null)
   const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
   const sensors = useDndSensors({ keyboardStartCodes: ['Space'] })
 
@@ -71,6 +81,13 @@ export function usePlannerDragAndDrop(params: {
         : null
       if (!request) return
 
+      const startAt = new Date(request.startIso)
+      const endAt = new Date(startAt.getTime() + request.durationMs)
+      const hours = outsideOpeningHours(startAt, endAt, params.openings, params.holidays, params.plannerTimezone)
+      if (hours) {
+        setPendingOutsideHours({ request, startAt, endAt, hours })
+        return
+      }
       params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
     },
     [params, setTargetLabel],
@@ -89,5 +106,14 @@ export function usePlannerDragAndDrop(params: {
     [params.bookings, params.bays, params.openings, params.holidays, params.plannerTimezone, params.t],
   )
 
-  return { sensors, announcements, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
+  const confirmOutsideHours = React.useCallback(() => {
+    if (!pendingOutsideHours) return
+    const { request } = pendingOutsideHours
+    setPendingOutsideHours(null)
+    params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
+  }, [params, pendingOutsideHours])
+
+  const cancelOutsideHours = React.useCallback(() => setPendingOutsideHours(null), [])
+
+  return { pendingOutsideHours, confirmOutsideHours, cancelOutsideHours, sensors, announcements, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
 }

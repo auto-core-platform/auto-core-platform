@@ -21,6 +21,17 @@ export function pickQuantityExceedsReservedError(params: {
   });
 }
 
+export function pickQuantityNotWholeError(params: {
+  itemNo: string;
+  unit: string;
+}): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'WORKSHOP_PICK_QUANTITY_NOT_WHOLE',
+    message: `Quantity for ${params.itemNo} must be a whole number for unit "${params.unit}"`,
+    ...params,
+  });
+}
+
 export function pickStagingIncompleteError(params: {
   lineId: string;
   itemNo: string;

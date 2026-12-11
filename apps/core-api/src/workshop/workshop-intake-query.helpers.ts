@@ -126,7 +126,7 @@ export function buildOrderDetailInclude(tenantId: string) {
       include: {
         line_items: {
           include: {
-            catalog_item: { select: { ean: true } },
+            catalog_item: { select: { unit: true, ean: true } },
             parts_reservations: {
               where: {
                 tenant_id: tenantId,
