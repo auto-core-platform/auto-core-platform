@@ -149,6 +149,25 @@ describe('WorkshopSettingsService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it.each([
+    ['only one end set', '12:00', null],
+    ['ends before it starts', '12:30', '12:00'],
+    ['lies outside the open window', '17:00', '17:30'],
+  ])('rejects a break that %s', async (_name, breakStart, breakEnd) => {
+    const hours = openingHoursPayload();
+    hours[0] = { ...hours[0], breakStart, breakEnd } as never;
+
+    await expect(
+      service.updateSettings({
+        timezone: 'Europe/Vienna',
+        slotMinutes: 30,
+        holidayCountryIso: 'AT',
+        holidaySubdivisionCode: null,
+        openingHours: hours,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('rejects an invalid IANA timezone', async () => {
     await expect(
       service.updateSettings({

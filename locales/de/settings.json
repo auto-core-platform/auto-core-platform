@@ -731,7 +731,8 @@
       "importSuccess": "{{imported}} gesetzliche Feiertage importiert ({{skipped}} übersprungen)",
       "importFailed": "Gesetzliche Feiertage konnten nicht importiert werden",
       "holidayDeleted": "Feiertag gelöscht",
-      "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden"
+      "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden",
+      "breakInvalid": "Die Pause am {{day}} muss innerhalb der Öffnungszeit liegen"
     },
     "holidayDialog": {
       "editTitle": "Feiertag bearbeiten",
@@ -770,7 +771,15 @@
       "openPlanner": "Im Planer umplanen",
       "saveAnyway": "Trotzdem speichern",
       "checkFailed": "Auswirkung auf Termine konnte nicht geprüft werden"
-    }
+    },
+    "breakLabel": "Pause",
+    "breakAdd": "+ Pause",
+    "breakAddAria": "Pause hinzufügen {{day}}",
+    "breakRemove": "Entfernen",
+    "breakRemoveAria": "Pause entfernen {{day}}",
+    "breakStartAria": "Pausenbeginn {{day}}",
+    "breakEndAria": "Pausenende {{day}}",
+    "copyToWeekdays": "Mo auf Mo–Fr übernehmen"
   },
   "labor": {
     "categories": {

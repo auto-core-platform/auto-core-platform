@@ -15,6 +15,8 @@ export type EffectiveHours = {
   isClosed: boolean
   openTime: string | null
   closeTime: string | null
+  breakStart?: string | null
+  breakEnd?: string | null
   holidayName?: string
 }
 
@@ -40,6 +42,8 @@ export function getEffectiveHours(
     isClosed: opening?.isClosed ?? true,
     openTime: opening?.openTime ?? null,
     closeTime: opening?.closeTime ?? null,
+    breakStart: opening?.breakStart ?? null,
+    breakEnd: opening?.breakEnd ?? null,
   }
 }
 
@@ -47,6 +51,23 @@ export type PlannerSlot = {
   start: Date
   end: Date
   label: string
+  /** The slot lies in the day's break: it cannot be booked. */
+  isBreak: boolean
+}
+
+function breakWindowOf(
+  hours: EffectiveHours,
+  timezone: string,
+  date: string,
+): { start: Date; end: Date } | null {
+  if (hours.isClosed || !hours.breakStart || !hours.breakEnd) return null
+  const { year, month, day } = parseLocalDate(date)
+  const start = parseHhMm(hours.breakStart)
+  const end = parseHhMm(hours.breakEnd)
+  return {
+    start: zonedWallClockToUtc(timezone, year, month, day, start.hour, start.minute),
+    end: zonedWallClockToUtc(timezone, year, month, day, end.hour, end.minute),
+  }
 }
 
 export function buildDayWindow(
@@ -88,6 +109,7 @@ export function buildSlots(
   const slots: PlannerSlot[] = []
   let cursor = window.start
   const slotMs = slotMinutes * 60 * 1000
+  const pause = breakWindowOf(hours, timezone, date)
 
   while (cursor < window.end) {
     const next = new Date(cursor.getTime() + slotMs)
@@ -96,6 +118,7 @@ export function buildSlots(
       start: cursor,
       end: slotEnd,
       label: formatTimeInZone(cursor.toISOString(), timezone) ?? '',
+      isBreak: pause ? intervalsOverlap(cursor, slotEnd, pause.start, pause.end) : false,
     })
     cursor = next
   }

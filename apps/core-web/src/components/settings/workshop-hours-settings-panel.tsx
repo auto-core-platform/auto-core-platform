@@ -28,6 +28,11 @@ import {
   SettingsTabLoadingState,
   SettingsTabPanel,
 } from '@/components/settings/settings-tab-shared'
+import {
+  applyToWeekdays,
+  isBreakInvalid,
+  WorkshopHoursBreak,
+} from '@/components/settings/workshop-hours-break'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -61,6 +66,8 @@ type OpeningHourFormRow = {
   isClosed: boolean
   openTime: string
   closeTime: string
+  breakStart: string
+  breakEnd: string
 }
 
 type SettingsFormState = {
@@ -87,6 +94,8 @@ function settingsToFormState(settings: WorkshopSettingsResponse): SettingsFormSt
       isClosed: hour.isClosed,
       openTime: normalizeTimeValue(hour.openTime),
       closeTime: normalizeTimeValue(hour.closeTime),
+      breakStart: hour.breakStart ? normalizeTimeValue(hour.breakStart) : '',
+      breakEnd: hour.breakEnd ? normalizeTimeValue(hour.breakEnd) : '',
     })),
   }
 }
@@ -204,6 +213,16 @@ export function WorkshopHoursSettingsPanel() {
       }
     }
 
+    const invalidBreak = formState.openingHours.find(isBreakInvalid)
+    if (invalidBreak) {
+      toast.error(
+        t('workshopHours.toast.breakInvalid', {
+          day: t(`workshopHours.weekdays.${invalidBreak.weekday as WeekdayNumber}`),
+        }),
+      )
+      return
+    }
+
     const payload: UpdateWorkshopSettingsPayload = {
       timezone: formState.timezone.trim(),
       slotMinutes: formState.slotMinutes,
@@ -214,6 +233,8 @@ export function WorkshopHoursSettingsPanel() {
         isClosed: hour.isClosed,
         openTime: normalizeTimeValue(hour.openTime),
         closeTime: normalizeTimeValue(hour.closeTime),
+        breakStart: !hour.isClosed && hour.breakStart ? normalizeTimeValue(hour.breakStart) : null,
+        breakEnd: !hour.isClosed && hour.breakEnd ? normalizeTimeValue(hour.breakEnd) : null,
       })),
     }
 
@@ -365,13 +386,30 @@ export function WorkshopHoursSettingsPanel() {
           </div>
 
           <div className='space-y-3'>
-            <h3 className='text-sm font-medium'>{t('workshopHours.weekdaysTitle')}</h3>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <h3 className='text-sm font-medium'>{t('workshopHours.weekdaysTitle')}</h3>
+              {canManage ? (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  className='max-sm:min-h-11'
+                  onClick={() => {
+                    setFormState((previous) =>
+                      previous
+                        ? { ...previous, openingHours: applyToWeekdays(previous.openingHours, 1) }
+                        : previous,
+                    )
+                  }}
+                >
+                  {t('workshopHours.copyToWeekdays')}
+                </Button>
+              ) : null}
+            </div>
             <div className='space-y-2'>
               {formState.openingHours.map((hour) => (
-                <div
-                  key={hour.weekday}
-                  className='grid gap-3 items-center md:grid-cols-[140px_120px_1fr_1fr] border rounded-md p-3'
-                >
+                <div key={hour.weekday} className='space-y-2 border rounded-md p-3'>
+                <div className='grid gap-3 items-center md:grid-cols-[140px_120px_1fr_1fr]'>
                   <span className='text-sm font-medium'>{t(`workshopHours.weekdays.${hour.weekday as WeekdayNumber}`)}</span>
                   <Label className='flex max-sm:min-h-11 cursor-pointer items-center gap-2'>
                     <Checkbox
@@ -398,6 +436,15 @@ export function WorkshopHoursSettingsPanel() {
                     disabled={!canManage || hour.isClosed}
                     onChange={(time) => {
                       updateOpeningHour(hour.weekday, { closeTime: time })
+                    }}
+                  />
+                </div>
+                  <WorkshopHoursBreak
+                    day={t(`workshopHours.weekdays.${hour.weekday as WeekdayNumber}`)}
+                    row={hour}
+                    disabled={!canManage}
+                    onChange={(patch) => {
+                      updateOpeningHour(hour.weekday, patch)
                     }}
                   />
                 </div>

@@ -4958,6 +4958,9 @@ model WorkshopOpeningHour {
   is_closed  Boolean @default(false)
   open_time  String  @default("07:30")
   close_time String  @default("17:00")
+  /// Optional break inside the open window (HH:MM); both set or both null.
+  break_start String?
+  break_end   String?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, weekday])
