@@ -302,6 +302,10 @@ function PlannerBoardProviders({
   )
 }
 
+function visibleDatesFor(viewMode: PlannerViewMode, anchorDate: string, weekDates: string[]): string[] {
+  return viewMode === 'day' ? [anchorDate] : weekDates
+}
+
 function WorkshopPlannerBoard({
   viewMode,
   rowMode,
@@ -325,7 +329,7 @@ function WorkshopPlannerBoard({
   const away = usePlannerAway(
     bookings,
     employeesAway,
-    viewMode === 'day' ? [anchorDate] : weekDates,
+    visibleDatesFor(viewMode, anchorDate, weekDates),
     plannerTimezone,
   )
   return (
