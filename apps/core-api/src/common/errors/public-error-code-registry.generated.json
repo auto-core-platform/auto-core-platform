@@ -2020,6 +2020,14 @@
         "minOdometer"
       ]
     },
+    "LOANER_ORDER_CUSTOMER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_ORDER_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
     "LOANER_RETURN_BEFORE_HANDOVER": {
       "public": true,
       "params": []

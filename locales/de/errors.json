@@ -491,6 +491,8 @@
     "LOANER_INVALID_HANDOVER_STATE": "Nur reservierte Buchungen können übergeben oder geändert werden.",
     "LOANER_NOT_PERMITTED": "Ihre Rolle darf keinen Leihwagen reservieren.",
     "LOANER_ODOMETER_IN_INVALID": "Der Kilometerstand muss mindestens {{minOdometer}} sein (Stand bei Übergabe).",
+    "LOANER_ORDER_CUSTOMER_MISMATCH": "Dieser Werkstattauftrag gehört zu einem anderen Kunden.",
+    "LOANER_ORDER_NOT_OPEN": "Dieser Werkstattauftrag ist bereits abgeschlossen oder abgerechnet.",
     "LOANER_RETURN_BEFORE_HANDOVER": "Der Wagen muss erst übergeben werden, bevor er zurückgegeben wird.",
     "LOANER_VEHICLE_ON_LOAN": "Der Wagen ist noch auf einer anderen Buchung verliehen.",
     "LOANER_VEHICLE_OVERDUE": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",

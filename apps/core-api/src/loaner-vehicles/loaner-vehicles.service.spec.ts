@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { LoanerBookingStatus, Prisma } from '@prisma/client';
 import {
   LOANER_BOOKING_OVERLAP,
+  LOANER_ORDER_CUSTOMER_MISMATCH,
+  LOANER_ORDER_NOT_OPEN,
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
 import { getLoanerNow, setLoanerNowForTests } from './loaner-clock.js';
@@ -156,13 +158,11 @@ describe('LoanerVehiclesService', () => {
     it('names the conflicting period when createBooking hits the constraint', async () => {
       const prisma = {
         loanerVehicle: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              id: 'lv-1',
-              active: true,
-              status: 'AVAILABLE',
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'lv-1',
+            active: true,
+            status: 'AVAILABLE',
+          }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
         loanerBooking: {
@@ -212,16 +212,20 @@ describe('LoanerVehiclesService', () => {
     it('throws the real period from the pre-check in the transactional create', async () => {
       const tx = {
         loanerVehicle: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              id: 'lv-1',
-              active: true,
-              status: 'AVAILABLE',
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'lv-1',
+            active: true,
+            status: 'AVAILABLE',
+          }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
-        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'o1' }) },
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'o1',
+            customer_id: 'c1',
+            status: 'IN_PROGRESS',
+          }),
+        },
         loanerBooking: {
           findFirst: bookingLookup,
           create: jest.fn(),
@@ -430,7 +434,11 @@ describe('LoanerVehiclesService', () => {
 
     expect(rows.map((row) => [row.entity_id, row.reason, row.due_at])).toEqual([
       ['handed', 'LOANER_RETURN_OVERDUE', new Date('2026-10-04T08:00:00.000Z')],
-      ['reserved', 'LOANER_NOT_PICKED_UP', new Date('2026-10-02T08:00:00.000Z')],
+      [
+        'reserved',
+        'LOANER_NOT_PICKED_UP',
+        new Date('2026-10-02T08:00:00.000Z'),
+      ],
     ]);
     expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -620,6 +628,168 @@ describe('LoanerVehiclesService', () => {
       expect(
         ((error as ConflictException).getResponse() as { code?: string }).code,
       ).toBe(LOANER_VEHICLE_OVERDUE);
+    });
+  });
+  describe('workshop order must match customer and be open (AUT-2005)', () => {
+    const fleetVehicle = { id: 'lv-1', active: true, status: 'AVAILABLE' };
+    const dto = {
+      loanerVehicleId: 'lv-1',
+      customerId: 'cust-1',
+      workshopOrderId: 'wo-1',
+      plannedFrom: '2026-12-21T07:00:00.000Z',
+      plannedTo: '2026-12-22T16:00:00.000Z',
+    };
+
+    function build(order: object | null, existing?: object) {
+      const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
+      const orderFind = jest.fn().mockResolvedValue(order);
+      const prisma = {
+        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
+        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
+        workshopOrder: { findFirst: orderFind },
+        loanerBooking: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValueOnce(existing ?? null)
+            .mockResolvedValue(null),
+          create,
+          updateMany: jest.fn(),
+        },
+        $transaction: jest.fn(),
+      };
+      const svc = new LoanerVehiclesService(
+        prisma as never,
+        {
+          getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+          getAuthenticatedUser: jest.fn().mockReturnValue(null),
+        } as never,
+        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: jest.fn() } as never,
+      );
+      return { svc, create, orderFind, prisma };
+    }
+
+    const codeOf = (e: unknown) =>
+      ((e as BadRequestException).getResponse() as { code?: string }).code;
+
+    it('createBooking rejects an order of another customer', async () => {
+      const { svc, create, orderFind } = build({
+        id: 'wo-1',
+        customer_id: 'other',
+        status: 'IN_PROGRESS',
+      });
+      const error = await svc.createBooking(dto).catch((e: unknown) => e);
+      expect(codeOf(error)).toBe(LOANER_ORDER_CUSTOMER_MISMATCH);
+      expect(create).not.toHaveBeenCalled();
+      expect(orderFind).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            site_id: 'site-1',
+          }),
+        }),
+      );
+    });
+
+    it.each(['COMPLETED', 'INVOICED'])(
+      'createBooking rejects a %s order',
+      async (status) => {
+        const { svc, create } = build({
+          id: 'wo-1',
+          customer_id: 'cust-1',
+          status,
+        });
+        const error = await svc.createBooking(dto).catch((e: unknown) => e);
+        expect(codeOf(error)).toBe(LOANER_ORDER_NOT_OPEN);
+        expect(create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('createBooking accepts an open order of the same customer', async () => {
+      const { svc, create } = build({
+        id: 'wo-1',
+        customer_id: 'cust-1',
+        status: 'IN_PROGRESS',
+      });
+      await svc.createBooking(dto);
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ workshop_order_id: 'wo-1' }),
+        }),
+      );
+    });
+
+    it('updateBooking rejects a customer change when the linked order belongs to the old customer', async () => {
+      const existing = {
+        id: 'b-1',
+        loaner_vehicle_id: 'lv-1',
+        customer_id: 'cust-1',
+        workshop_order_id: 'wo-1',
+        status: LoanerBookingStatus.RESERVED,
+        planned_from: new Date('2026-12-21T07:00:00.000Z'),
+        planned_to: new Date('2026-12-22T16:00:00.000Z'),
+      };
+      const { svc, prisma } = build(
+        { id: 'wo-1', customer_id: 'cust-1', status: 'IN_PROGRESS' },
+        existing,
+      );
+      (prisma.customer.findFirst as jest.Mock).mockResolvedValue({
+        id: 'cust-2',
+      });
+      const error = await svc
+        .updateBooking('b-1', { customerId: 'cust-2' })
+        .catch((e: unknown) => e);
+      expect(codeOf(error)).toBe(LOANER_ORDER_CUSTOMER_MISMATCH);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('updateBooking rejects linking an invoiced order', async () => {
+      const existing = {
+        id: 'b-1',
+        loaner_vehicle_id: 'lv-1',
+        customer_id: 'cust-1',
+        workshop_order_id: null,
+        status: LoanerBookingStatus.RESERVED,
+        planned_from: new Date('2026-12-21T07:00:00.000Z'),
+        planned_to: new Date('2026-12-22T16:00:00.000Z'),
+      };
+      const { svc, prisma } = build(
+        { id: 'wo-6', customer_id: 'cust-1', status: 'INVOICED' },
+        existing,
+      );
+      const error = await svc
+        .updateBooking('b-1', { workshopOrderId: 'wo-6' })
+        .catch((e: unknown) => e);
+      expect(codeOf(error)).toBe(LOANER_ORDER_NOT_OPEN);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('createReservedBookingInTransaction rejects an order of another customer', async () => {
+      const { svc } = build(null);
+      const tx = {
+        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
+        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'wo-1',
+            customer_id: 'other',
+            status: 'IN_PROGRESS',
+          }),
+        },
+        loanerBooking: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+        },
+      };
+      const error = await svc
+        .createReservedBookingInTransaction(tx as never, {
+          tenantId: 'tenant-1',
+          siteId: 'site-1',
+          ...dto,
+        })
+        .catch((e: unknown) => e);
+      expect(codeOf(error)).toBe(LOANER_ORDER_CUSTOMER_MISMATCH);
+      expect(tx.loanerBooking.create).not.toHaveBeenCalled();
     });
   });
 });
