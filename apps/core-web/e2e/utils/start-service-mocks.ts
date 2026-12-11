@@ -9,6 +9,12 @@ export async function mockJson(page: Page, path: string, body: unknown) {
   })
 }
 
+export async function mockEmptyLastOdometer(page: Page) {
+  await mockJson(page, '/api/workshop/orders/last-odometer', {
+    odometer: null, recordedAt: null, orderNumber: null, source: null,
+  })
+}
+
 /** The GET endpoints behind the vehicle detail page, where "Service starten" opens the dialog. */
 export async function mockVehicleDetailRoutes(page: Page, vehicle: { id: string; customer: { id: string } }) {
   await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
@@ -22,4 +28,5 @@ export async function mockVehicleDetailRoutes(page: Page, vehicle: { id: string;
   await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })
+  await mockEmptyLastOdometer(page)
 }

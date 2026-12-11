@@ -102,6 +102,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
 
     mockScheduledOrders([])
+    vi.mocked(workshopApi.useLastKnownOdometer).mockReturnValue({ data: undefined } as never)
 
     ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       mutateAsync: vi.fn(),
@@ -131,6 +132,52 @@ describe('WorkshopOrderIntakeDialog', () => {
 
   afterEach(() => {
     cleanup()
+  })
+
+  it('shows the last reading and submits an odometer with a thousands separator (AUT-1960)', async () => {
+    vi.mocked(workshopApi.useLastKnownOdometer).mockReturnValue({
+      data: { odometer: 82310, recordedAt: '2026-03-14T09:00:00.000Z', orderNumber: 'WO-3', source: 'ORDER' },
+    } as never)
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const input = screen.getByLabelText(oi.odometerPlaceholder)
+    expect(input).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getByTestId('odometer-last-known')).toHaveTextContent('Zuletzt: 82.310 km am 14.03.2026 (WO-3)')
+    fireEvent.change(input, { target: { value: '87.450' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ odometer: 87450 })))
+  })
+
+  it('requires confirmation before submitting a lower reading (AUT-1960)', async () => {
+    vi.mocked(workshopApi.useLastKnownOdometer).mockReturnValue({
+      data: { odometer: 82310, recordedAt: null, orderNumber: null, source: 'VEHICLE' },
+    } as never)
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    expect(screen.getByText(oi.odometerLower)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: oi.confirmSubmit }))
+    expect(screen.getByRole('alert')).toHaveTextContent(oi.odometerConfirmed)
+    expect(createOrder).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ odometer: 12000 })))
+  })
+
+  it('rejects invalid text and shows no history or warning without a previous reading (AUT-1960)', () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const input = screen.getByLabelText(oi.odometerPlaceholder)
+    fireEvent.change(input, { target: { value: '12abc' } })
+    expect(input).toHaveAccessibleDescription(oi.odometerInvalid)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.queryByTestId('odometer-last-known')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows the backend error message when workshop order creation fails', async () => {

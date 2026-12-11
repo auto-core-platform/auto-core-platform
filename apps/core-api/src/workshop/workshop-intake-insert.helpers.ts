@@ -28,6 +28,7 @@ import {
   appendWorkshopOrderScheduledDomainEvent,
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
+import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -305,6 +306,7 @@ export async function executeCreateOrder(
       domainEventStore,
     );
     if (promoted) {
+      await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);
       if (afterPromoteScheduledOrder) {
         await afterPromoteScheduledOrder(tx, promoted.id);
       }
@@ -344,6 +346,9 @@ export async function executeCreateOrder(
     orderNumber,
     billToCustomerId,
   });
+  if (!isScheduled) {
+    await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);
+  }
   if (isScheduled && booked) {
     const occurredAt = booked.start;
     await appendWorkshopOrderScheduledDomainEvent(tx, domainEventStore, {
