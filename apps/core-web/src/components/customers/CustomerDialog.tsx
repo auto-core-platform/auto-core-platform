@@ -35,6 +35,7 @@ import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
+import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { CustomerDialogActions } from './CustomerDialogActions'
 
 interface CustomerDialogProps {
@@ -273,6 +274,13 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 <CustomerDialogBlockFields control={form.control} blockLevel={blockLevel} />
                             ) : null}
                         </CustomerMoreDetails>
+
+                        <CreateCustomFieldsSection
+                                entity="CUSTOMER"
+                                disabled={isEdit}
+                                value={form.getValues('custom_fields')}
+                                onChange={(value) => form.setValue('custom_fields', value)}
+                            />
                     </form>
                 </Form>
                 <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>

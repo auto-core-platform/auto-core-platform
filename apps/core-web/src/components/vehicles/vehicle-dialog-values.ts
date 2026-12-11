@@ -44,6 +44,7 @@ export function createFormValues(initial?: CreateVehicleDto): VehicleFormValues 
     engine_code: initial.engine_code ?? '',
     vin: initial.vin ?? '',
     plate: initial.plate ?? '',
+    custom_fields: initial.custom_fields,
   }
 }
 

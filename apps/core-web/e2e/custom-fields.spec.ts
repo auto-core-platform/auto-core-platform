@@ -145,4 +145,65 @@ test.describe("Custom fields (AUT-1043)", () => {
       contentType: "image/png",
     });
   });
+
+  for (const viewport of [{ name: "375", width: 375, height: 800 }, { name: "1280", width: 1280, height: 800 }]) {
+    test(`vehicle create dialog saves the custom field with the vehicle (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.addInitScript(() => {
+        window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+      });
+      await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              id: "def-key",
+              entity: "VEHICLE",
+              key: "schluesselnummer",
+              label: "Schlüsselnummer",
+              type: "TEXT",
+              options: null,
+              purpose: "Schlüsselverwaltung",
+              personal_data: false,
+              retention_class: "PARENT_OBJECT",
+              archived: false,
+              sort_order: 0,
+              createdAt: "2026-11-24T00:00:00.000Z",
+              updatedAt: "2026-11-24T00:00:00.000Z",
+            },
+          ]),
+        });
+      });
+      let created: Record<string, unknown> | null = null;
+      await page.route(AutoCorePage.apiRouteMatcher("/api/vehicles"), async (route) => {
+        if (route.request().method() === "POST") {
+          created = route.request().postDataJSON();
+          await route.fulfill({
+            status: 201,
+            contentType: "application/json",
+            body: JSON.stringify({ id: "veh-new", ...created }),
+          });
+          return;
+        }
+        await route.fallback();
+      });
+
+      await page.goto("/vehicles?action=vehicle.create");
+      const dialog = page.getByRole("dialog");
+      const section = dialog.getByTestId("custom-fields-create-vehicle");
+      await expect(section).toBeVisible();
+      await dialog.getByLabel("Marke").fill("VW");
+      await dialog.getByLabel("Modell").fill("Golf");
+      await dialog.getByLabel("Baujahr").fill("2021");
+      await section.getByLabel("Schlüsselnummer").fill("K-4711");
+      await section.scrollIntoViewIfNeeded();
+      await testInfo.attach(`custom-fields-vehicle-create-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      await dialog.getByRole("button", { name: "Fahrzeug anlegen" }).click();
+      await expect.poll(() => created?.custom_fields).toEqual({ schluesselnummer: "K-4711" });
+    });
+  }
 });

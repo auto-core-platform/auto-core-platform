@@ -45,6 +45,7 @@ import {
 import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
 import { VinDuplicateNotice, parseVinDuplicate } from './vehicle-vin-duplicate'
 import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
+import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { VehiclePlateField } from './VehiclePlateField'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
 
@@ -358,6 +359,13 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                 }}
                             />
                         </VehicleMoreDetails>
+
+                        <CreateCustomFieldsSection
+                                entity="VEHICLE"
+                                disabled={isEdit}
+                                value={form.getValues('custom_fields')}
+                                onChange={(value) => form.setValue('custom_fields', value)}
+                            />
 
                         <p className="text-xs text-muted-foreground">{t('vehicles:dialog.requiredNote')}</p>
                     </form>
