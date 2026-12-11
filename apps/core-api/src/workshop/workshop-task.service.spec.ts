@@ -159,7 +159,25 @@ describe('WorkshopTaskService', () => {
       expect(readyEmail.onOrderCompletedInTx).not.toHaveBeenCalled();
     });
 
-    it.each(['TECHNICIAN', 'VIEWER', 'MECHANIC'])(
+    it.each(['SALES', 'DEMO'])(
+      'honours the opt-out for role %s',
+      async (role) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+          userId: 'u-2',
+          email: 'x@example.com',
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          role,
+        });
+        const readyEmail = module.get(WorkshopOrderReadyEmailService);
+        await service.updateTask('wo-1', 't-1', {
+          status: WorkshopTaskStatus.DONE,
+          notifyCustomer: false,
+        });
+        expect(readyEmail.onOrderCompletedInTx).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['TECH', 'ACCOUNTING'])(
       'refuses the opt-out for role %s',
       async (role) => {
         mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({

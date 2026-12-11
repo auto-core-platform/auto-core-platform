@@ -48,6 +48,7 @@ describe('command palette task status: finishing the order (AUT-2026)', () => {
   beforeEach(async () => {
     await registerGermanUiForTests()
     updateTaskMutate.mockReset().mockResolvedValue({})
+    order.tasks[0]!.status = 'DONE'
   })
 
   it('asks before the last task is set to DONE and sends nothing when cancelled', async () => {
@@ -84,6 +85,5 @@ describe('command palette task status: finishing the order (AUT-2026)', () => {
 
     expect(screen.queryByRole('heading', { name: /fertigmelden/ })).not.toBeInTheDocument()
     expect(updateTaskMutate).toHaveBeenCalledTimes(1)
-    order.tasks[0]!.status = 'DONE'
   })
 })

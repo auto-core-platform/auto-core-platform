@@ -36,6 +36,7 @@ export function askFinishOrder(order: WorkshopOrder, taskId: string): Promise<Fi
 export async function confirmFinishForTaskStatus(
   input: { orderId: string; taskId: string; status: WorkshopTaskStatus },
 ): Promise<{ notifyCustomer?: false } | null> {
+  if (input.status !== 'DONE') return {}
   const order = await workshopOrderDetailQueryOptions(input.orderId).queryFn().catch(() => null)
   if (!order || !completesOrder(order.tasks ?? [], input.taskId, input.status)) return {}
   const decision = await askFinishOrder(order, input.taskId)

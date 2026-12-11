@@ -45,6 +45,12 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     expect(within(summary).queryByText(/Keine Arbeitszeit gestempelt/)).not.toBeInTheDocument()
   })
 
+  it('hints at 0,00 h when no labor time is clocked and hides the empty open-items heading', async () => {
+    renderDialog({ ...ORDER, tasks: [{ id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', lineItems: [] }] } as unknown as WorkshopOrder)
+    expect(await screen.findByText('Keine Arbeitszeit gestempelt (Ist 0,00 h).')).toBeInTheDocument()
+    expect(screen.queryByText('Offene Punkte')).not.toBeInTheDocument()
+  })
+
   it('lists an unapproved estimate and open parts as open items', async () => {
     fetchEstimate.mockResolvedValue({ estimate_number: 'KV-2026-0004', versions: [{ status: 'DRAFT' }] })
     renderDialog(ORDER)
@@ -53,7 +59,7 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     expect(within(items).getByText('1 Teil noch nicht entnommen.')).toBeInTheDocument()
   })
 
-  it('lists an open loaner and shows no open items when nothing is open', async () => {
+  it('lists an open loaner car', async () => {
     renderDialog({ ...ORDER, tasks: [], loanerBooking: { status: 'HANDED_OVER' } } as unknown as WorkshopOrder)
     expect(await screen.findByText('Ersatzwagen noch nicht zurückgegeben.')).toBeInTheDocument()
   })

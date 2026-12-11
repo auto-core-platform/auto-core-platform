@@ -95,16 +95,16 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
             </ul>
             {total === 0 && <p className='mt-1 text-warning'>{t('orderDetail.finishOrder.noTime')}</p>}
           </section>
-          <section>
-            <h3 className='font-medium'>{t('orderDetail.finishOrder.openHeading')}</h3>
-            {openItems.length > 0 ? (
+          {openItems.length > 0 ? (
+            <section>
+              <h3 className='font-medium'>{t('orderDetail.finishOrder.openHeading')}</h3>
               <ul className='mt-1 list-disc space-y-0.5 pl-5' data-testid='finish-order-open-items'>
                 {openItems.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-            ) : null}
-          </section>
+            </section>
+          ) : null}
           <div className='flex items-center gap-1'>
             <Label className='flex min-h-11 cursor-pointer items-center gap-2'>
               <Checkbox checked={notifyCustomer} onCheckedChange={(checked) => setNotifyCustomer(checked === true)} />
