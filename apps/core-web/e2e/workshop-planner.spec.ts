@@ -439,6 +439,31 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2083: WHEN the week opens on a tablet THEN all seven days list without sideways scroll', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await openLayout(page, 'week', overlapping)
+    const compact = page.getByTestId('planner-week-compact')
+    await expect(compact).toBeVisible()
+    await expect(compact.getByRole('heading')).toHaveCount(7)
+    await expect(compact.getByTestId('planner-booking-0003')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2083-week-compact-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2083: WHEN the desktop week and day grids scroll sideways THEN the bay column stays pinned', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1100, height: 812 })
+    await openLayout(page, 'day', overlapping)
+    const scroller = page.locator('div.overflow-x-auto').filter({ hasText: P.grid.bay }).first()
+    await scroller.evaluate((el) => { el.scrollLeft = 400 })
+    const label = scroller.getByText('Planner Bay 02', { exact: true })
+    const [box, host] = await Promise.all([label.boundingBox(), scroller.boundingBox()])
+    expect(Math.abs(box!.x - host!.x)).toBeLessThan(4)
+    expect(await label.evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
+    await testInfo.attach('aut-2083-day-bay-pinned-de-1100', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   for (const mode of ['day', 'week'] as const) {
     test(`AUT-1117: dragging the second ${mode} card reschedules to the target slot`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 812 })
