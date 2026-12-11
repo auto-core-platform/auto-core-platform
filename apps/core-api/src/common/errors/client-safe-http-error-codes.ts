@@ -760,6 +760,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it.
+  'BRAND_NAME_EXISTS',
+  'BRAND_IN_USE_CATALOG_ITEMS',
+  'BRAND_IN_USE_VENDORS',
+  'BRAND_IN_USE_MARGIN_RULES',
+  'BRAND_IN_USE_LABOR_OPERATIONS',
+  'BRAND_IN_USE_VEHICLES',
+  'BRAND_IN_USE_MAKE_ALIASES',
+  'BRAND_IN_USE_OEM_CONCERNS',
+  'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',
   'PURCHASE_INVOICE_HAS_PAYMENTS',
@@ -886,6 +896,16 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // Brand master data (AUT-2149).
+  BRAND_NAME_EXISTS: ['existingName'],
+  BRAND_IN_USE_CATALOG_ITEMS: ['brandName', 'count'],
+  BRAND_IN_USE_VENDORS: ['brandName', 'count'],
+  BRAND_IN_USE_MARGIN_RULES: ['brandName', 'count'],
+  BRAND_IN_USE_LABOR_OPERATIONS: ['brandName', 'count'],
+  BRAND_IN_USE_VEHICLES: ['brandName', 'count'],
+  BRAND_IN_USE_MAKE_ALIASES: ['brandName', 'count'],
+  BRAND_IN_USE_OEM_CONCERNS: ['brandName', 'count'],
+  BRAND_IN_USE_PARTS_REQUISITIONS: ['brandName', 'count'],
   // AUT-1895: names the online request that holds the bay, so the client can link it.
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
     'bookingRequestId',

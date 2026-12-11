@@ -480,6 +480,15 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  BRAND_NAME_EXISTS: 'The brand "{{existingName}}" already exists.',
+  BRAND_IN_USE_CATALOG_ITEMS: '{{brandName}} is used by {{count}} catalog items and cannot be deleted.',
+  BRAND_IN_USE_VENDORS: '{{brandName}} is used by {{count}} vendors and cannot be deleted.',
+  BRAND_IN_USE_MARGIN_RULES: '{{brandName}} is used by {{count}} margin rules and cannot be deleted.',
+  BRAND_IN_USE_LABOR_OPERATIONS: '{{brandName}} is used by {{count}} labor operations and cannot be deleted.',
+  BRAND_IN_USE_VEHICLES: '{{brandName}} is used by {{count}} vehicles and cannot be deleted.',
+  BRAND_IN_USE_MAKE_ALIASES: '{{brandName}} is used by {{count}} make aliases and cannot be deleted.',
+  BRAND_IN_USE_OEM_CONCERNS: '{{brandName}} is used by {{count}} OEM concern assignments and cannot be deleted.',
+  BRAND_IN_USE_PARTS_REQUISITIONS: '{{brandName}} is used by {{count}} parts requisitions and cannot be deleted.',
   EMPLOYEE_NOT_FOUND:
     'This employee was not found.',
   EMPLOYEE_HAS_WORKSHOP_ORDERS:

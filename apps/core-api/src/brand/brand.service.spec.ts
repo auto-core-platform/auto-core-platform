@@ -64,6 +64,7 @@ describe('BrandService', () => {
     // Replace the private repository with our mock
     (service as any).brandRepository = mockRepository;
     jest.clearAllMocks();
+    mockPrisma.brand.findFirst.mockReset();
     mockTenantContext.getTenantId.mockResolvedValue('test-tenant-id');
   });
 
@@ -284,16 +285,67 @@ describe('BrandService', () => {
     });
   });
 
+  describe('duplicate names (AUT-2149)', () => {
+    const dto = {
+      name: '  cupra ',
+      isVehicleMake: true,
+      isPartManufacturer: false,
+    };
+
+    it('names the existing brand when creating a duplicate', async () => {
+      mockPrisma.brand.findFirst.mockResolvedValue({ name: 'Cupra' });
+
+      await expect(service.create(dto)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'BRAND_NAME_EXISTS',
+          existingName: 'Cupra',
+        }),
+      });
+      expect(mockPrisma.brand.findFirst).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'test-tenant-id',
+          normalized_name: 'CUPRA',
+        },
+        select: { name: true },
+      });
+      expect(mockRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('names the other brand when a rename collides, ignoring the brand itself', async () => {
+      mockPrisma.brand.findFirst
+        .mockResolvedValueOnce({ id: 2, tenant_id: 'test-tenant-id' })
+        .mockResolvedValueOnce({ name: 'Cupra' });
+
+      await expect(service.update(2, { name: 'cupra' })).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'BRAND_NAME_EXISTS',
+          existingName: 'Cupra',
+        }),
+      });
+      expect(mockPrisma.brand.findFirst).toHaveBeenLastCalledWith({
+        where: {
+          tenant_id: 'test-tenant-id',
+          normalized_name: 'CUPRA',
+          id: { not: 2 },
+        },
+        select: { name: true },
+      });
+      expect(mockRepository.update).not.toHaveBeenCalled();
+    });
+  });
+
   // ── update ────────────────────────────────────────────────────────────
 
   describe('update', () => {
     it('updates a brand successfully (name only, no flag validation)', async () => {
-      mockPrisma.brand.findFirst.mockResolvedValue({
-        id: 1,
-        name: 'Toyota',
-        isVehicleMake: true,
-        tenant_id: 'test-tenant-id',
-      });
+      mockPrisma.brand.findFirst
+        .mockResolvedValueOnce({
+          id: 1,
+          name: 'Toyota',
+          isVehicleMake: true,
+          tenant_id: 'test-tenant-id',
+        })
+        .mockResolvedValueOnce(null);
       const dto = { name: 'Toyota Updated' };
       const mockBrand = { id: 1, name: 'Toyota Updated', isVehicleMake: true };
       mockRepository.update.mockResolvedValue(mockBrand);
@@ -325,13 +377,15 @@ describe('BrandService', () => {
     );
 
     it('persists the exact normalized name key when renaming a brand', async () => {
-      mockPrisma.brand.findFirst.mockResolvedValue({
-        id: 1,
-        name: 'Citroen',
-        isVehicleMake: true,
-        isPartManufacturer: true,
-        tenant_id: 'test-tenant-id',
-      });
+      mockPrisma.brand.findFirst
+        .mockResolvedValueOnce({
+          id: 1,
+          name: 'Citroen',
+          isVehicleMake: true,
+          isPartManufacturer: true,
+          tenant_id: 'test-tenant-id',
+        })
+        .mockResolvedValueOnce(null);
       const dto = { name: 'Citroën SA' };
       mockRepository.update.mockResolvedValue({
         id: 1,
@@ -412,12 +466,14 @@ describe('BrandService', () => {
     });
 
     it('maps ConflictError to ConflictException', async () => {
-      mockPrisma.brand.findFirst.mockResolvedValue({
-        id: 1,
-        tenant_id: 'test-tenant-id',
-        isVehicleMake: true,
-        isPartManufacturer: false,
-      });
+      mockPrisma.brand.findFirst
+        .mockResolvedValueOnce({
+          id: 1,
+          tenant_id: 'test-tenant-id',
+          isVehicleMake: true,
+          isPartManufacturer: false,
+        })
+        .mockResolvedValueOnce(null);
       mockRepository.update.mockRejectedValue(
         new ConflictError('Unique constraint violated on: name', 'name'),
       );
@@ -465,6 +521,23 @@ describe('BrandService', () => {
       await expect(service.remove(1)).rejects.toThrow(ConflictException);
       // Repository delete should NOT be called
       expect(mockRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('names the brand, the count and the kind of the blocking records', async () => {
+      mockPrisma.brand.findFirst.mockResolvedValue({
+        id: 1,
+        name: 'Audi',
+        tenant_id: 'test-tenant-id',
+      });
+      mockPrisma.catalogItem.count.mockResolvedValue(4);
+
+      await expect(service.remove(1)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'BRAND_IN_USE_CATALOG_ITEMS',
+          brandName: 'Audi',
+          count: '4',
+        }),
+      });
     });
 
     it('throws ConflictException if vendors linked', async () => {
