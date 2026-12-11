@@ -798,6 +798,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
   // Completing a stocktake with lines nobody counted (AUT-2114).
   'INVENTORY_COUNT_UNCOUNTED_LINES',
+  // Four-eyes rule: the completer may not post a stocktake (AUT-2122).
+  'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {

@@ -67,6 +67,7 @@
   "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Buchen nicht möglich: Der Bestand von {{sku}} in {{locationCode}} fiele unter den reservierten Bestand.",
   "INVENTORY_COUNT_OVERLAP": "{{countNumber}} zählt diese Lagerplätze bereits. Bitte zuerst {{countNumber}} buchen oder abbrechen.",
   "INVENTORY_COUNT_POSTING_NO_VALUATION": "Buchen nicht möglich: Für {{sku}} in {{locationCode}} gibt es keinen Durchschnitts- oder letzten Einkaufspreis. Bitte zuerst einen Zugang buchen oder einen Preis erfassen.",
+  "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.",
   "INVENTORY_COUNT_UNCOUNTED_LINES": "Abschließen nicht möglich: {{uncountedCount}} ungezählt.",
   "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Buchen nicht möglich: {{sku}} in {{locationCode}} wurde nach der Zählung bereits durch eine andere Inventur gebucht.",
   "BRAND_LOGO_TOO_LARGE": "Das Logo ist zu groß. Maximale Größe: {{maxMiB}} MiB.",

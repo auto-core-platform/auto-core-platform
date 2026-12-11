@@ -455,6 +455,16 @@
         "LAST_EK": "Letzter EK",
         "MANUAL": "Manuell"
       },
+      "history": {
+        "title": "Verlauf",
+        "created": "Angelegt",
+        "opened": "Geöffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "cancelled": "Storniert",
+        "by": "von {{name}}",
+        "at": "am {{date}}"
+      },
       "cancelReason": "Grund der Stornierung"
     },
     "post": {

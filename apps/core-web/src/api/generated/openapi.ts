@@ -11904,6 +11904,7 @@ export interface components {
             bank_reconciliation_enabled: boolean;
             split_invoicing_enabled: boolean;
             dunning_enabled: boolean;
+            inventory_count_four_eyes: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -11914,6 +11915,8 @@ export interface components {
             /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
             split_invoicing_enabled?: boolean;
             dunning_enabled?: boolean;
+            /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
+            inventory_count_four_eyes?: boolean;
         };
         CostBearerPayerResponseDto: {
             id: string;
@@ -18345,6 +18348,11 @@ export interface components {
             cancelledAt?: string | null;
             cancelReason?: string | null;
             createdAt: string;
+            createdByName?: string | null;
+            openedByName?: string | null;
+            completedByName?: string | null;
+            postedByName?: string | null;
+            cancelledByName?: string | null;
             lineCount: number;
             countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];

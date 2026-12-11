@@ -536,6 +536,8 @@ export const CANONICAL_EN_MESSAGES = {
   INVENTORY_ITEM_SKU_EXISTS: '{{sku}} already exists.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_FOUR_EYES_REQUIRED:
+    'Cannot post: a second person must post a count completed by you.',
   INVENTORY_COUNT_UNCOUNTED_LINES:
     'Cannot complete: {{uncountedCount}} uncounted.',
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED:

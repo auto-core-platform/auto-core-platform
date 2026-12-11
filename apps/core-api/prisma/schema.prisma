@@ -393,6 +393,10 @@ model User {
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
   transfersReceived                 StockTransfer[]              @relation("StockTransferReceivedBy")
   inventoryCountsCreated            InventoryCount[]             @relation("InventoryCountCreatedBy")
+  inventoryCountsOpened             InventoryCount[]             @relation("InventoryCountOpenedBy")
+  inventoryCountsCompleted          InventoryCount[]             @relation("InventoryCountCompletedBy")
+  inventoryCountsPosted             InventoryCount[]             @relation("InventoryCountPostedBy")
+  inventoryCountsCancelled          InventoryCount[]             @relation("InventoryCountCancelledBy")
   inventoryCountEntries             InventoryCountEntry[]        @relation("InventoryCountEntryCountedBy")
   confirmedDocumentBrandProfiles    DocumentBrandProfile[]       @relation("DocumentBrandConfirmedBy")
   requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
@@ -1248,6 +1252,8 @@ model FinanceSettings {
   /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
   split_invoicing_enabled        Boolean   @default(false)
   dunning_enabled                Boolean   @default(false)
+  /// AUT-2122: a stocktake may not be posted by the user who completed it.
+  inventory_count_four_eyes      Boolean   @default(false)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
 
@@ -7542,9 +7548,18 @@ model InventoryCount {
   created_by_user_id   String?
   created_by           User?                @relation("InventoryCountCreatedBy", fields: [created_by_user_id], references: [id])
   opened_at            DateTime?
+  /// AUT-2122: who moved the count through each step (null for counts that predate the columns).
+  opened_by_user_id    String?
+  opened_by            User?                @relation("InventoryCountOpenedBy", fields: [opened_by_user_id], references: [id])
   completed_at         DateTime?
+  completed_by_user_id String?
+  completed_by         User?                @relation("InventoryCountCompletedBy", fields: [completed_by_user_id], references: [id])
   posted_at            DateTime?
+  posted_by_user_id    String?
+  posted_by            User?                @relation("InventoryCountPostedBy", fields: [posted_by_user_id], references: [id])
   cancelled_at         DateTime?
+  cancelled_by_user_id String?
+  cancelled_by         User?                @relation("InventoryCountCancelledBy", fields: [cancelled_by_user_id], references: [id])
   /// Why the count was cancelled (mandatory on cancel).
   cancel_reason        String?
   lines                InventoryCountLine[]

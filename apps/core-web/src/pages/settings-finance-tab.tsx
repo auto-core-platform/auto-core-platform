@@ -23,6 +23,7 @@ import {
     AlertDialogTitle
 } from "@/components/ui/alert-dialog"
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
+import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-count-four-eyes-settings'
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
@@ -259,6 +260,7 @@ export function FinanceSettingsTab({
             <TabsContent value="fiscal" className="space-y-6">
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
                 {canEdit ? <SplitInvoicingSettings /> : null}
+                {canEdit ? <InventoryCountFourEyesSettings /> : null}
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">

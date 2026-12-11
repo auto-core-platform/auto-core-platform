@@ -1620,6 +1620,10 @@
       "public": false,
       "params": []
     },
+    "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_COUNT_INVALID_STATE": {
       "public": true,
       "params": []
