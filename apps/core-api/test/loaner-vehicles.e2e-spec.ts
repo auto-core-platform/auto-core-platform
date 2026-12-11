@@ -37,6 +37,7 @@ describe('Loaner vehicles (e2e)', () => {
   let advisorToken: string;
   let salesToken: string;
   let mechanicToken: string;
+  let mechanicUserId: string;
   let siteId: string;
   let customerId: string;
   let loanerVehicleId: string;
@@ -198,6 +199,7 @@ describe('Loaner vehicles (e2e)', () => {
           email: `loaner-mech-${Date.now()}@test.local`,
         },
       });
+      mechanicUserId = mechanicUser.id;
       await seedTestTenantMember(basePrisma, {
         tenantId: tenant.tenantId,
         userId: mechanicUser.id,
@@ -578,6 +580,21 @@ describe('Loaner vehicles (e2e)', () => {
           sales: salesToken,
           mechanic: mechanicToken,
         }[who];
+        if (who === 'mechanic') {
+          // Reading needs an active site; the shared mechanic fixture has none.
+          await prisma.siteMembership.create({
+            data: {
+              tenant_id: tenant.tenantId,
+              user_id: mechanicUserId,
+              site_id: siteId,
+              is_active: true,
+            },
+          });
+          await basePrisma.user.update({
+            where: { id: mechanicUserId },
+            data: { active_site_id: siteId },
+          });
+        }
         const response = await request(app.getHttpServer())
           .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
           .set('Authorization', `Bearer ${token}`)
