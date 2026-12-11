@@ -10,6 +10,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { TYRE_SET_LIST_SORT_FIELDS } from '../tyre-set-list.sort.js';
@@ -25,9 +26,14 @@ export class TyreSetListQueryDto {
   @IsString()
   vehicleSearch?: string;
 
-  @ApiPropertyOptional({ description: 'Tyre set number, e.g. TS-000042.' })
+  @ApiPropertyOptional({
+    description:
+      'Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.',
+    maxLength: 100,
+  })
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   search?: string;
 
   @ApiPropertyOptional()
