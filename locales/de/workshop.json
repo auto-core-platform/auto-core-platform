@@ -807,8 +807,7 @@
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
-      "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
-      "emptyFilteredAction": "Alle anzeigen"
+      "emptyFiltered": "Keine Aufträge in dieser Ansicht."
     },
     "peek": {
       "titleFallback": "Werkstattauftrag",

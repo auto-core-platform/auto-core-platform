@@ -148,7 +148,7 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
     expect(lastStatuses(requests)).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
   })
 
-  test('an empty view explains itself and offers "show all"', async ({ page }, testInfo) => {
+  test('an empty view explains itself and "all" stays one click away', async ({ page }, testInfo) => {
     const requests: URL[] = []
     await mockOrderList(page, requests)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
@@ -160,7 +160,7 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
       body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
-    await page.getByRole('button', { name: deWorkshop.orders.list.emptyFilteredAction }).click()
+    await page.getByRole('button', { name: QUICK.all }).click()
     await expect(page).toHaveURL(/filter_status=all/)
   })
 

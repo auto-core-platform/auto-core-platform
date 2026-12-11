@@ -807,8 +807,7 @@
         "ready": "Done – not invoiced",
         "all": "All"
       },
-      "emptyFiltered": "No orders in this view.",
-      "emptyFilteredAction": "Show all"
+      "emptyFiltered": "No orders in this view."
     },
     "peek": {
       "titleFallback": "Workshop order",

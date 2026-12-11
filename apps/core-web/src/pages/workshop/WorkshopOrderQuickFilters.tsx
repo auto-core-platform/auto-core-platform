@@ -9,7 +9,6 @@ import {
   type WorkshopOrderQuickFilter,
 } from '@/api/workshop-order-filters'
 import { StatusQuickFilterToggle } from '@/components/data-table/data-table-status-quick-filters'
-import { Button } from '@/components/ui/button'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 
 function quickFilterLabel(t: TFunction<'workshop'>, key: WorkshopOrderQuickFilter): string {
@@ -70,13 +69,6 @@ export function useWorkshopOrderQuickFilter(
   const emptyState = (createAction: ReactNode) =>
     active === 'all'
       ? { message: t('orders.list.empty'), action: createAction }
-      : {
-          message: t('orders.list.emptyFiltered'),
-          action: (
-            <Button variant='outline' onClick={() => select('all')}>
-              {t('orders.list.emptyFilteredAction')}
-            </Button>
-          ),
-        }
+      : { message: t('orders.list.emptyFiltered') }
   return { active, select, emptyState }
 }
