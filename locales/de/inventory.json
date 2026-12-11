@@ -720,7 +720,7 @@
           "remindedAt": "Erinnert am {{date}}",
           "dialogTitle": "Erinnerung senden",
           "hintLabel": "Hinweis zum Versand",
-          "hint": "Die E-Mail enthält den Buchungslink für den Reifenwechsel. Sie geht nur an Kunden mit Einwilligung; alle anderen werden ausgewiesen und übersprungen.",
+          "consentNote": "Nur Kunden mit Einwilligung erhalten die Mail.",
           "loading": "Vorschau wird erstellt…",
           "previewError": "Vorschau nicht möglich.",
           "summary_one": "{{count}} Kunde wird benachrichtigt.",

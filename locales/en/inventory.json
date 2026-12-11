@@ -720,7 +720,7 @@
           "remindedAt": "Reminded {{date}}",
           "dialogTitle": "Send reminder",
           "hintLabel": "Note on sending",
-          "hint": "The email contains the booking link for the tyre change. It only goes to customers with consent; all others are listed and skipped.",
+          "consentNote": "Only customers with consent get the email.",
           "loading": "Preparing preview…",
           "previewError": "Preview not possible.",
           "summary_one": "{{count}} customer will be notified.",

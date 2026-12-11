@@ -145,6 +145,7 @@ async function postSwapReminders<T>(path: 'reminders/preview' | 'reminders', tyr
 /** Who would be mailed for these due sets and who is skipped (no write). */
 export function usePreviewTyreSwapReminders() {
   return useMutation({
+    mutationKey: ['tyre-sets', 'swap-reminders', 'preview'],
     mutationFn: (tyreSetIds: string[]) => postSwapReminders<TyreSwapReminderPreview>('reminders/preview', tyreSetIds),
   })
 }
@@ -153,6 +154,7 @@ export function usePreviewTyreSwapReminders() {
 export function useSendTyreSwapReminders() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['tyre-sets', 'swap-reminders', 'send'],
     mutationFn: (tyreSetIds: string[]) => postSwapReminders<TyreSwapReminderSendResult>('reminders', tyreSetIds),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all }),
   })

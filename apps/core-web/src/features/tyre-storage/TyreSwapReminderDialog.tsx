@@ -114,7 +114,7 @@ export function TyreSwapReminderDialog({ tyreSetIds, onClose, rows, onSent }: Pr
           <div className="flex items-center gap-1">
             <DialogTitle>{t('tyreStorage.list.due.reminder.dialogTitle')}</DialogTitle>
             <InfoHint label={t('tyreStorage.list.due.reminder.hintLabel')}>
-              {t('tyreStorage.list.due.reminder.hint')}
+              {t('tyreStorage.list.due.reminder.consentNote')}
             </InfoHint>
           </div>
         </DialogHeader>
