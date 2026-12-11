@@ -1,5 +1,5 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -34,9 +34,16 @@ interface WorkshopPickQueueRow {
   pickProgress: { open: number; total: number }
 }
 
-/** Card rows have no column header: label the value there, hide the label in the table. */
-function CardLabel({ label }: { label: string }) {
-  return <span className='hidden text-muted-foreground in-data-[table-list=true]:block'>{label}</span>
+/** Card rows have no column header: the label is a CSS pseudo-element (card mode only), not text in the table cell. */
+function CardValue({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span
+      data-label={label}
+      className='in-data-[table-list=true]:before:block in-data-[table-list=true]:before:text-muted-foreground in-data-[table-list=true]:before:content-[attr(data-label)]'
+    >
+      {children}
+    </span>
+  )
 }
 
 export default function WorkshopPickList() {
@@ -96,10 +103,9 @@ export default function WorkshopPickList() {
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.plate')} />
       ),
       cell: ({ row }) => (
-        <>
-          <CardLabel label={t('pick.queue.columns.plate')} />
+        <CardValue label={t('pick.queue.columns.plate')}>
           {row.original.plate || <span className='text-muted-foreground'>—</span>}
-        </>
+        </CardValue>
       ),
     },
     {
@@ -109,14 +115,13 @@ export default function WorkshopPickList() {
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.neededFrom')} />
       ),
       cell: ({ row }) => (
-        <>
-          <CardLabel label={t('pick.queue.columns.neededFrom')} />
+        <CardValue label={t('pick.queue.columns.neededFrom')}>
           {row.original.neededFrom ? (
             <span className='tabular-nums'>{formatDateTime(row.original.neededFrom)}</span>
           ) : (
             <span className='text-muted-foreground'>—</span>
           )}
-        </>
+        </CardValue>
       ),
     },
     {
@@ -126,10 +131,9 @@ export default function WorkshopPickList() {
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.mechanic')} />
       ),
       cell: ({ row }) => (
-        <>
-          <CardLabel label={t('pick.queue.columns.mechanic')} />
+        <CardValue label={t('pick.queue.columns.mechanic')}>
           {row.original.mechanic || <span className='text-muted-foreground'>—</span>}
-        </>
+        </CardValue>
       ),
     },
     {
@@ -139,10 +143,9 @@ export default function WorkshopPickList() {
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
       ),
       cell: ({ row }) => (
-        <>
-          <CardLabel label={t('pick.queue.columns.progress')} />
+        <CardValue label={t('pick.queue.columns.progress')}>
           <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
-        </>
+        </CardValue>
       ),
     },
     {
