@@ -62,7 +62,6 @@ export async function seedUiAuditLoaners(
   const overdue = await loaners.createBooking({
     loanerVehicleId: fleetIds[0],
     customerId: master.vehicles.passat.customerId,
-    workshopOrderId: orderIds['UIA-WO-06'],
     plannedFrom: viennaDateTime(-3, 8).toISOString(),
     plannedTo: viennaDateTime(-1, 17).toISOString(),
     notes:

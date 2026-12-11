@@ -1,4 +1,5 @@
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
+import { enumerateDates, toIsoDate } from './workshop-kpi-reports.math.js';
 
 export type ScheduleRecord = {
   employee_id: string;
@@ -13,27 +14,9 @@ export type ScheduleRecord = {
   }>;
 };
 
-export function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /** Availability never counts days after today (site time zone). */
 export function effectiveEndDate(to: string, today: string): string {
   return to > today ? today : to;
-}
-
-export function enumerateDates(from: string, to: string): string[] {
-  const dates: string[] = [];
-  const start = new Date(`${from}T00:00:00.000Z`);
-  const end = new Date(`${to}T00:00:00.000Z`);
-  for (
-    let current = start;
-    current <= end;
-    current.setUTCDate(current.getUTCDate() + 1)
-  ) {
-    dates.push(toIsoDate(current));
-  }
-  return dates;
 }
 
 export function dateOnly(isoDate: string): Date {

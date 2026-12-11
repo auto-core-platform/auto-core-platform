@@ -13972,6 +13972,30 @@ export interface components {
             unvalued_stock_item_count: number;
             slow_movers: components["schemas"]["WorkshopKpiSlowMoverDto"][];
         };
+        WorkshopKpiThroughputPeriodDto: {
+            period: string;
+            /** @description Orders whose last labor entry ended in the period. */
+            completed_orders: number;
+            /** @description Average hours from completed check-in to last labor entry. */
+            avg_lead_time_hours: string | null;
+            /** @description Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded. */
+            avg_ready_to_invoice_days: string | null;
+        };
+        WorkshopKpiLongestOrderDto: {
+            workshop_order_id: string;
+            order_number: string;
+            vehicle_label: string;
+            /** Format: date-time */
+            intake_at: string;
+            /** Format: date-time */
+            completed_at: string;
+            lead_time_hours: string;
+        };
+        WorkshopKpiThroughputDto: {
+            periods: components["schemas"]["WorkshopKpiThroughputPeriodDto"][];
+            totals: components["schemas"]["WorkshopKpiThroughputPeriodDto"];
+            longest_orders: components["schemas"]["WorkshopKpiLongestOrderDto"][];
+        };
         WorkshopKpiOpenLaborEntryDto: {
             id: string;
             period: string;
@@ -13995,6 +14019,7 @@ export interface components {
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
             parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            throughput: components["schemas"]["WorkshopKpiThroughputDto"];
             /** @description Labor entries without end that started before the range end, including entries started before `from`. */
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
             /** @description Completed, not yet invoiced orders of the site up to the end of the range. */

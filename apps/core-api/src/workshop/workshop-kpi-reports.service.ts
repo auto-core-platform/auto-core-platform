@@ -20,11 +20,9 @@ import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import {
   dateOnly,
   effectiveEndDate,
-  enumerateDates,
   isHolidayClosed,
   leaveMinutesByEmployeeDate,
   resolveSchedule,
-  toIsoDate,
   weekdayForDate,
   type ScheduleRecord,
 } from './workshop-kpi-schedule.js';
@@ -40,11 +38,14 @@ import {
   calculatePartsTurnover,
   calculateProductivity,
   calculateUtilisation,
+  enumerateDates,
   localDateStartUtc,
   localDateForInstant,
+  toIsoDate,
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
   collectInternalTransferKeys,
@@ -1069,6 +1070,7 @@ export class WorkshopKpiReportsService {
         canReadAttendance,
       ),
       parts_turnover: partsTurnover,
+      throughput: await loadThroughput(this.prisma, tenantId, query, site),
       unbilled_work: await unbilled,
       open_labor_entries: openLaborEntries,
     };
