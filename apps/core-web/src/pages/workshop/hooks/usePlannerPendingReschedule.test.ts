@@ -115,7 +115,12 @@ describe('usePlannerPendingReschedule', () => {
     await act(async () => {
       result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
     })
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'planner.page.rescheduled',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'planner.page.undo' }) }),
+      ),
+    )
     const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as { action: { onClick: () => void } }
 
     mutateAsync.mockRejectedValue(new Error('fail'))

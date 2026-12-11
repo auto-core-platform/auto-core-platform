@@ -39,10 +39,18 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
 
   const undoReschedule = React.useCallback(
     (orderId: string, previous: Slot) => {
+      setPendingMoves((current) => new Set(current).add(orderId))
       patchSlot(orderId, previous)
         .then(() => toast.success(t('planner.page.rescheduleUndone')))
         .catch((error: unknown) => {
           toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+        })
+        .finally(() => {
+          setPendingMoves((current) => {
+            const remaining = new Set(current)
+            remaining.delete(orderId)
+            return remaining
+          })
         })
     },
     [patchSlot, t],
