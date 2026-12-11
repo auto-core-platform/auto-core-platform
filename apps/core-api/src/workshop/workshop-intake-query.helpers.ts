@@ -216,6 +216,7 @@ export function buildWorkshopOrderFindAllWhere(
     return { tenant_id: tenantId, site_id: siteId };
   }
 
+  const plateNormalized = normalizePlate(query);
   const terms = splitSearchTerms(query);
   const digitsPhone = phoneWhere(query);
 
@@ -247,6 +248,10 @@ export function buildWorkshopOrderFindAllWhere(
             { make: { contains: query, mode: 'insensitive' } },
             { model: { contains: query, mode: 'insensitive' } },
             { plate: { contains: query, mode: 'insensitive' } },
+            // "W3301UA", "w 3301 ua", "W-3301-UA" all hit the stored "W-3301UA".
+            ...(plateNormalized
+              ? [{ plate_normalized: { contains: plateNormalized } }]
+              : []),
             { vin: { contains: query, mode: 'insensitive' } },
           ],
         },

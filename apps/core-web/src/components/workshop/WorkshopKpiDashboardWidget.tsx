@@ -11,6 +11,7 @@ import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
+import { workshopKpiReportPath } from '@/pages/reports/workshop-kpi-url'
 
 const isoDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -38,6 +39,9 @@ function percentage(value: string | null | undefined) {
 }
 
 type KpiQuery = ReturnType<typeof useWorkshopKpiReport>
+type KpiLinks = { current: string; previous: string }
+
+const VALUE_LINK = 'underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
 
 function KpiMetric({
   label,
@@ -45,30 +49,34 @@ function KpiMetric({
   previous,
   previousValue,
   day,
+  links,
 }: {
   label: string
   value: string | null | undefined
   previous: KpiQuery
   previousValue: string | null | undefined
   day: number
+  links: KpiLinks
 }) {
   const { t } = useTranslation('workshop')
   return (
     <div>
       <p className="text-muted-foreground">{label}</p>
       <p className="font-semibold">
-        {percentage(value)}{' '}
+        <Link to={links.current} className={VALUE_LINK}>
+          {percentage(value)}
+        </Link>{' '}
         {previous.isError ? null : (
-          <span className="text-xs font-normal text-muted-foreground">
+          <Link to={links.previous} className={`text-xs font-normal text-muted-foreground ${VALUE_LINK}`}>
             {t('kpi.previousMonth', { day, value: percentage(previousValue) })}
-          </span>
+          </Link>
         )}
       </p>
     </div>
   )
 }
 
-function WorkshopKpiBody({ current, previous, day }: { current: KpiQuery; previous: KpiQuery; day: number }) {
+function WorkshopKpiBody({ current, previous, day, links }: { current: KpiQuery; previous: KpiQuery; day: number; links: KpiLinks }) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -93,6 +101,7 @@ function WorkshopKpiBody({ current, previous, day }: { current: KpiQuery; previo
             previous={previous}
             previousValue={previous.data?.totals.utilisation_percent}
             day={day}
+            links={links}
           />
           <KpiMetric
             label={t('kpi.productivity')}
@@ -100,6 +109,7 @@ function WorkshopKpiBody({ current, previous, day }: { current: KpiQuery; previo
             previous={previous}
             previousValue={previous.data?.totals.productivity_percent}
             day={day}
+            links={links}
           />
           {previous.isError ? (
             <div className="col-span-2">
@@ -131,6 +141,11 @@ export function WorkshopKpiDashboardWidget() {
   const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
   const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
+  const links = {
+    current: workshopKpiReportPath({ siteId, ...ranges.current, groupBy: 'mechanic' }),
+    previous: workshopKpiReportPath({ siteId, ...ranges.previous, groupBy: 'mechanic' }),
+  }
+
   if (!canReadReport || bundleStatus !== 'ready') {
     return null
   }
@@ -141,9 +156,9 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle>{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} />
+        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} />
         <Link
-          to="/workshop/reports/kpis"
+          to={links.current}
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
         >
           {t('kpi.reportLink')}

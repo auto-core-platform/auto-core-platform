@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
-import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
+import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
 
@@ -133,6 +133,17 @@ function CardValue({ label, value, delta }: { label: string; value: ReactNode; d
   )
 }
 
+function AttendanceHintItems() {
+  const { t } = useTranslation('reports')
+  return (
+    <>
+      <li>{t('workshopKpi.laborPerformance.hints.attended')}</li>
+      <li>{t('workshopKpi.laborPerformance.hints.presenceUtilisation')}</li>
+      <li>{t('workshopKpi.laborPerformance.hints.missingDays')}</li>
+    </>
+  )
+}
+
 /** Narrow screens: one card per row with the core values, no sideways scrolling; also carries the loading and empty state the hidden table would show. */
 export function LaborCards({ report, previousReport, isLoading, missing }: { report: WorkshopKpiReport | undefined; previousReport: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
   const { t } = useTranslation('reports')
@@ -153,6 +164,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     )
   }
   const { rows, periodGrouped } = splitKpiRows(report)
+  const showAttendance = hasAttendanceData(report)
   const label = {
     utilisation: t('workshopKpi.laborPerformance.columns.utilisation'),
     productivity: t('workshopKpi.laborPerformance.columns.productivity'),
@@ -161,6 +173,9 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     partsNet: t('workshopKpi.laborPerformance.columns.partsNet'),
     feesNet: t('workshopKpi.laborPerformance.columns.feesNet'),
     orders: t('workshopKpi.laborPerformance.columns.orders'),
+    attended: t('workshopKpi.laborPerformance.columns.attended'),
+    presenceUtilisation: t('workshopKpi.laborPerformance.columns.presenceUtilisation'),
+    missingDays: t('workshopKpi.laborPerformance.columns.missingDays'),
     openTimes: t('workshopKpi.laborPerformance.columns.openTimes'),
     effectiveHourlyRate: t('workshopKpi.laborPerformance.columns.effectiveHourlyRate'),
     revenuePerClockedHour: t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
@@ -178,6 +193,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
           <li>{t('workshopKpi.laborPerformance.hints.available')}</li>
           <li>{t('workshopKpi.laborPerformance.hints.openTimes')}</li>
           <li>{t('workshopKpi.laborPerformance.hints.avgNetPerOrder')}</li>
+          {showAttendance && <AttendanceHintItems />}
         </ul>
       </InfoHint>
     </div>
@@ -202,6 +218,13 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />
+              {showAttendance && (
+                <>
+                  <CardValue label={label.attended} value={number(row.attended_hours, ' h', missing)} />
+                  <CardValue label={label.presenceUtilisation} value={number(row.presence_utilisation_percent, ' %', missing)} />
+                  <CardValue label={label.missingDays} value={row.missing_attendance_days ?? missing} />
+                </>
+              )}
               <CardValue label={label.orders} value={String(row.closed_orders)} />
               <CardValue
                 label={label.openTimes}
