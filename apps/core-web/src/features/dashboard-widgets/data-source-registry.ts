@@ -2,6 +2,7 @@ import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import {
+  activeWorkshopOrderQuickFilter,
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
   WORKSHOP_ORDER_EXACT_FILTER_MAP,
@@ -20,16 +21,43 @@ type WidgetSourceDefinition = {
   searchSentToApi?: false
   /** `filter_*` fields the API applies exactly: they are not applied again on the client, so the server total stays exact. */
   serverFilterFields?: readonly string[]
+  /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
+  widgetHref?: (href: string) => string
+}
+
+/**
+ * Widgets saved before the list had quick filters, and the default donut, use a bare `/workshop/orders` for "all
+ * orders": only an explicit `filter_status` applies a quick filter to a widget.
+ */
+function withWidgetQuickFilter(queryParams: DataTableQueryParams): DataTableQueryParams {
+  return queryParams.filters.some((filter) => filter.field === 'status')
+    ? resolveWorkshopOrderQuickFilter(queryParams)
+    : queryParams
+}
+
+/** The list shows open orders by default, so a widget saved from it must say so. */
+function explicitWorkshopOrderHref(href: string): string {
+  const url = new URL(href, 'http://localhost')
+  const filters = parseDataTableQueryParams(url.searchParams).filters
+  if (activeWorkshopOrderQuickFilter(filters) !== 'open' || filters.some((filter) => filter.field === 'status')) return href
+  url.searchParams.set('filter_status', 'open')
+  return `${url.pathname}${url.search}`
+}
+
+/** The href to store for a widget created from the list the user is looking at. */
+export function widgetHrefForList(sourceKey: string, href: string): string {
+  return widgetSourceDefinitions.find((source) => source.key === sourceKey)?.widgetHref?.(href) ?? href
 }
 
 const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'workshop-orders',
     pathPrefix: '/workshop/orders',
+    widgetHref: explicitWorkshopOrderHref,
     // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
     serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
     buildApiUrl: (queryParams) =>
-      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(resolveWorkshopOrderQuickFilter(queryParams)), {
+      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams)), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
         searchFallbackFilterFields: [
           'order_number',

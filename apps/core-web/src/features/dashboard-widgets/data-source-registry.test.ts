@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchWidgetRows, resolveWidgetRequest } from './data-source-registry'
+import { fetchWidgetRows, resolveWidgetRequest, widgetHrefForList } from './data-source-registry'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
@@ -55,7 +55,8 @@ describe('resolveWidgetRequest vehicles kind (AUT-1758)', () => {
 
 describe('resolveWidgetRequest workshop orders (AUT-2034)', () => {
   it.each([
-    ['the default open view', '/workshop/orders', 'SCHEDULED,INTAKE,IN_PROGRESS', null],
+    ['a bare href (all orders, as saved widgets and the status donut mean it)', '/workshop/orders', null, null],
+    ['filter_status=open', '/workshop/orders?filter_status=open', 'SCHEDULED,INTAKE,IN_PROGRESS', null],
     ['filter_status=waiting', '/workshop/orders?filter_status=waiting', 'SCHEDULED,INTAKE,IN_PROGRESS', 'true'],
     ['filter_status=ready', '/workshop/orders?filter_status=ready', 'COMPLETED', null],
     ['filter_status=all', '/workshop/orders?filter_status=all', null, null],
@@ -66,5 +67,25 @@ describe('resolveWidgetRequest workshop orders (AUT-2034)', () => {
     expect(params.get('statuses')).toBe(statuses)
     expect(params.get('waitingTasks')).toBe(waiting)
     expect(request?.hasClientOnlyFilters).toBe(false)
+  })
+})
+
+describe('widgetHrefForList workshop orders (AUT-2034)', () => {
+  it.each([
+    ['the default view becomes explicitly open', '/workshop/orders', '/workshop/orders?filter_status=open'],
+    ['a quick filter stays', '/workshop/orders?filter_status=waiting', '/workshop/orders?filter_status=waiting'],
+    ['an explicit status filter stays', '/workshop/orders?filter_statuses=COMPLETED', '/workshop/orders?filter_statuses=COMPLETED'],
+    ['a search keeps its params and gets the open filter', '/workshop/orders?search=golf', '/workshop/orders?search=golf&filter_status=open'],
+  ])('WHEN a widget is saved from %s', (_name, href, stored) => {
+    expect(widgetHrefForList('workshop-orders', href)).toBe(stored)
+  })
+
+  it('WHEN the widget source has no list default THEN the href is stored unchanged', () => {
+    expect(widgetHrefForList('vehicles', '/vehicles?kind=stock')).toBe('/vehicles?kind=stock')
+  })
+
+  it('WHEN the default status donut href is requested THEN completed, invoiced and cancelled orders stay included', () => {
+    const params = new URL(resolveWidgetRequest('/workshop/orders')?.apiUrl ?? '', 'http://localhost').searchParams
+    expect(params.get('statuses')).toBeNull()
   })
 })
