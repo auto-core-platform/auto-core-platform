@@ -2202,6 +2202,8 @@ describe('Tyre storage (e2e)', () => {
   });
   describe('column sort (AUT-2092)', () => {
     let sortCustomerId: string;
+    const inDays = (days: number) =>
+      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
     const sorted = (query: Record<string, string | number>) =>
       request(app.getHttpServer())
         .get('/api/tyre-sets')
@@ -2249,13 +2251,13 @@ describe('Tyre storage (e2e)', () => {
       ).id;
       // 7 dated sets in shuffled insert order plus 2 without a date.
       for (const [label, date] of [
-        ['D-05', '2027-05-01'],
-        ['D-02', '2027-02-01'],
-        ['D-07', '2027-07-01'],
-        ['D-01', '2027-01-01'],
-        ['D-06', '2027-06-01'],
-        ['D-03', '2027-03-01'],
-        ['D-04', '2027-04-01'],
+        ['D-05', inDays(150)],
+        ['D-02', inDays(60)],
+        ['D-07', inDays(210)],
+        ['D-01', inDays(30)],
+        ['D-06', inDays(180)],
+        ['D-03', inDays(90)],
+        ['D-04', inDays(120)],
       ]) {
         await seed(label, { plannedSwapOn: date });
       }

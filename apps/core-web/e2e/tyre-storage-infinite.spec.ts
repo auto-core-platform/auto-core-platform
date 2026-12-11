@@ -143,6 +143,11 @@ test.describe('Reifenlager infinite list (AUT-962)', () => {
     const key = (row: (typeof rows)[number], field: string) =>
       field === 'binLabel' ? `${row.locationCode} ${row.binLabel}` : String((row as Record<string, unknown>)[field] ?? '')
     await mockSupportRoutes(page)
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      )
+    }
     const requests = await mockCursorList(page, {
       path: '/api/tyre-sets',
       rows,
