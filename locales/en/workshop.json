@@ -708,6 +708,14 @@
       "plus60": "+1 h",
       "untilClose": "Until closing"
     },
+    "quickRegister": {
+      "open": "New customer / vehicle",
+      "title": "New customer with vehicle",
+      "save": "Create and select",
+      "cancel": "Cancel",
+      "created": "Customer and vehicle created.",
+      "duplicateTitle": "Already exists?"
+    },
     "outsideHoursDialog": {
       "title": "Outside workshop hours",
       "message": "{{range}} is outside opening hours ({{hours}}). Schedule anyway?",

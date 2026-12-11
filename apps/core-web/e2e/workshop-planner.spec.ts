@@ -2,7 +2,9 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockJson, watchForErrors } from './helpers/quick-register'
+import { trackErrors } from './utils/track-errors'
 import { createMockBay, createMockEmployee } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
@@ -1046,6 +1048,155 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.locator('#planner-search').fill('Unbekannt')
     await expect(page.getByTestId('planner-search-empty')).toHaveText(P.createSheet.noResults)
     await testInfo.attach('aut-2075-search-empty-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  const emptySearch = (route: import('@playwright/test').Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 20, totalPages: 0 } }),
+    })
+  const registeredVehicle = {
+    id: 'veh-new',
+    make: 'Fiat',
+    model: 'Punto',
+    year: 2012,
+    plate: 'W-NEU2',
+    customer: { id: 'cust-new', first_name: 'Susanne', last_name: 'Andere' },
+  }
+  const intake = deWorkshop.orderIntake
+
+  async function openUnknownPlateSheet(page: Page, term: string) {
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
+    await setupPlannerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), emptySearch)
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.locator('#planner-search').fill(term)
+    await expect(page.getByTestId('planner-search-empty')).toBeVisible()
+  }
+
+  async function fillQuickRegister(page: Page, values: Record<string, string>) {
+    const form = page.getByTestId('planner-quick-register')
+    for (const [placeholder, value] of Object.entries(values)) await form.getByPlaceholder(placeholder).fill(value)
+  }
+  const customerAndCar = {
+    [intake.firstName]: 'Susanne',
+    [intake.lastName]: 'Andere',
+    [intake.makePlaceholder]: 'Fiat',
+    [intake.modelPlaceholder]: 'Punto',
+    [intake.yearPlaceholder]: '2012',
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2076: WHEN a plate finds nothing THEN the sheet registers customer and vehicle, selects it and keeps the slot at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const errors = trackErrors(page)
+      let registerBody: Record<string, unknown> | undefined
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+        registerBody = route.request().postDataJSON()
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(registeredVehicle) })
+      })
+      await openUnknownPlateSheet(page, 'w-neu2')
+      const startBefore = await page.locator('#planner-start').inputValue()
+
+      await page.getByTestId('planner-quick-register-open').click()
+      await expect(page.getByTestId('planner-quick-register').getByPlaceholder(intake.platePlaceholder)).toHaveValue('W-NEU2')
+      await fillQuickRegister(page, { ...customerAndCar, [intake.phone]: '0699 1111111' })
+      await testInfo.attach(`aut-2076-quick-register-form-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: P.quickRegister.save }).click()
+      await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Susanne Andere')
+      await expect(page.getByTestId('planner-quick-register')).toHaveCount(0)
+      await expect(page.locator('#planner-start')).toHaveValue(startBefore)
+      await expect(page.getByRole('button', { name: P.page.createOrder }).first()).toBeEnabled()
+      expect(registerBody).toMatchObject({ plate: 'W-NEU2', firstName: 'Susanne', lastName: 'Andere', phone: '0699 1111111', make: 'Fiat', year: 2012 })
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-2076-vehicle-selected-slot-kept-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2076: WHEN the phone matches a known customer THEN a duplicate hint shows before saving', async ({ page }, testInfo) => {
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => {
+      if (!route.request().url().includes('0699')) return emptySearch(route)
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: { vehicles: [], customers: [{ id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', phone: '0699 1111111', vehicles: [] }] },
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        }),
+      })
+    })
+    await page.getByTestId('planner-quick-register-open').click()
+    await page.getByTestId('planner-quick-register').getByPlaceholder(intake.phone).fill('0699 1111111')
+    await expect(page.getByTestId('planner-quick-register-duplicate')).toContainText('Max Mustermann')
+    await testInfo.attach('aut-2076-duplicate-hint-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2076: WHEN register answers with an email/phone match THEN the advisor picks the existing customer and the vehicle is selected with the slot unchanged at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const bodies: Record<string, unknown>[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+      if (bodies.length === 1) {
+        await route.fulfill({
+          status: 409,
+          json: {
+            statusCode: 409,
+            code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+            message: 'Customer exists',
+            candidateCustomerId: 'cust-max',
+            candidateName: 'Max Mustermann',
+            candidatePhone: '0699 1111111',
+          },
+        })
+        return
+      }
+      await route.fulfill({ status: 201, json: { ...registeredVehicle, customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' } } })
+    })
+    const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/register' })
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    const startBefore = await page.locator('#planner-start').inputValue()
+    await page.getByTestId('planner-quick-register-open').click()
+    await fillQuickRegister(page, { ...customerAndCar, [intake.phone]: '0699 1111111' })
+    await page.getByRole('button', { name: P.quickRegister.save }).click()
+
+    const match = page.getByTestId('customer-match')
+    await expect(match).toContainText('Max Mustermann')
+    await match.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2076-customer-match-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await match.getByRole('button', { name: deWorkshop.quickRegister.match.useExisting }).click()
+    await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Max Mustermann')
+    await expect(page.locator('#planner-start')).toHaveValue(startBefore)
+    expect(bodies[1]).toMatchObject({ customerId: 'cust-max' })
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2076-match-existing-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2076: WHEN the register call fails THEN an error toast shows and the form stays', async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 400, urlSuffix: '/api/workshop/register' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) =>
+      route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: deWorkshop.quickRegister.error }) }),
+    )
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    await page.getByTestId('planner-quick-register-open').click()
+    await fillQuickRegister(page, customerAndCar)
+    await page.getByRole('button', { name: P.quickRegister.save }).click()
+    await expect(page.locator('[data-sonner-toast]')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('planner-quick-register')).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2076-register-error-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2076: WHEN DEMO (no register permission) finds nothing THEN no create button is offered', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    await expect(page.getByTestId('planner-quick-register-open')).toHaveCount(0)
+    await testInfo.attach('aut-2076-demo-no-register-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('Shows no bays empty state', async ({ page }) => {

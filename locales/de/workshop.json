@@ -708,6 +708,14 @@
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
     },
+    "quickRegister": {
+      "open": "Neuer Kunde / neues Fahrzeug",
+      "title": "Neuer Kunde mit Fahrzeug",
+      "save": "Anlegen und wählen",
+      "cancel": "Abbrechen",
+      "created": "Kunde und Fahrzeug angelegt.",
+      "duplicateTitle": "Bereits vorhanden?"
+    },
     "outsideHoursDialog": {
       "title": "Außerhalb der Öffnungszeiten",
       "message": "{{range}} Uhr liegt außerhalb der Öffnungszeiten ({{hours}}). Trotzdem planen?",
