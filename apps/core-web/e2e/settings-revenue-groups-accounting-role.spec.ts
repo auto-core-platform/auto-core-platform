@@ -38,14 +38,14 @@ async function openRevenueGroups(page: import('@playwright/test').Page, role: 'A
   await page.waitForLoadState('networkidle');
 }
 
-test.describe('Settings revenue groups create button (AUT-2173)', () => {
-  test('ACCOUNTING sees the groups but no add button', async ({ page }, testInfo) => {
+test.describe('Settings revenue groups create button (AUT-2173, AUT-2174)', () => {
+  test('ACCOUNTING sees the groups and the add button', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await openRevenueGroups(page, 'ACCOUNTING');
     await expect(page.getByText('Werkstatt').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: ADD_BUTTON })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: ADD_BUTTON }).first()).toBeVisible();
     expect(errors).toEqual([]);
-    await testInfo.attach('revenue-groups-accounting-no-add-de', {
+    await testInfo.attach('revenue-groups-accounting-add-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

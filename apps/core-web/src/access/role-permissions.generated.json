@@ -1104,6 +1104,7 @@
     "finance.dunning.read",
     "finance.receivables.read",
     "finance.revenue_analytics.read",
+    "finance.revenue_group.create",
     "finance.revenue_group.read",
     "finance.settings.read",
     "hr.self.clock.read",
