@@ -756,6 +756,16 @@
         "NOT_NEEDED": "Keine Benachrichtigung nötig vermerkt"
       }
     },
+    "moveMechanic": {
+      "awayTitle": "{{name}} ist am {{date}} abwesend",
+      "overlapTitle": "{{name}} ist am {{date}} schon belegt",
+      "awayDescription": "Auftrag {{orderNumber}} verschieben?",
+      "overlapDescription": "Überschneidung mit Auftrag {{other}}. {{orderNumber}} trotzdem verschieben?",
+      "change": "Mechaniker ändern",
+      "without": "Ohne Mechaniker",
+      "anyway": "Trotzdem verschieben",
+      "cancel": "Abbrechen"
+    },
     "rows": {
       "label": "Zeilen",
       "bay": "Hebebühne",

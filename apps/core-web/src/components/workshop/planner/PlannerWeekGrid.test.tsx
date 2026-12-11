@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
 import { PlannerWeekGrid } from './PlannerWeekGrid'
 
-function renderWeek(bookings: PlannerBooking[]) {
+function renderWeek(bookings: PlannerBooking[], overrides: Partial<ComponentProps<typeof PlannerWeekGrid>> = {}) {
   render(
     <MemoryRouter>
       <PlannerWeekGrid
@@ -18,6 +19,7 @@ function renderWeek(bookings: PlannerBooking[]) {
         bookings={bookings}
         onDayClick={() => undefined}
         onShowDay={() => undefined}
+        {...overrides}
       />
     </MemoryRouter>,
   )
@@ -145,5 +147,43 @@ describe('PlannerWeekGrid', () => {
       </MemoryRouter>,
     )
     expect(screen.getByTestId('planner-booking-0001').dataset.conflict).toBeUndefined()
+  })
+})
+
+describe('PlannerWeekGrid compact and sticky layout (AUT-2083)', () => {
+  const originalMatchMedia = window.matchMedia
+  const setCompact = (matches: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      matches,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+  }
+  beforeEach(() => setCompact(false))
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
+  it('pins the bay column and the day header in the wide grid', () => {
+    renderWeek([])
+    expect(screen.getByText('Bay 2').className).toContain('left-0')
+    expect(screen.getByText(deWorkshop.planner.grid.bay).className).toContain('top-0')
+    expect(screen.queryByTestId('planner-week-compact')).toBeNull()
+  })
+
+  it('lists each day with its bay rows below lg and keeps the cell test ids', () => {
+    setCompact(true)
+    renderWeek([plannerBooking('0074', '08:00', '09:30')])
+    const compact = screen.getByTestId('planner-week-compact')
+    expect(within(compact).getAllByRole('heading')).toHaveLength(1)
+    const cell = within(compact).getByTestId('planner-week-slot-bay-2__2026-08-21')
+    expect(within(cell).getByTestId('planner-booking-0074').textContent).toContain('W-0074A')
+  })
+
+  it('shows the closed hint for a bay without bookings in the compact list', () => {
+    setCompact(true)
+    renderWeek([], { dates: ['2026-08-23'], openings: [], now: new Date('2026-08-17T04:00:00.000Z') })
+    expect(screen.getByTestId('planner-week-compact').textContent).toContain(deWorkshop.planner.grid.closed)
   })
 })

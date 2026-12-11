@@ -12,7 +12,7 @@ type PerformReschedule = (
   startIso: string,
   durationMs: number,
   onMoved?: () => void,
-) => void
+) => Promise<boolean>
 
 /**
  * A drag that moves a customer appointment to another date or time opens the "Kunde informieren" dialog once the
@@ -26,7 +26,7 @@ export function usePlannerRescheduleNotice(bookings: PlannerBooking[], performRe
     (orderId: string, bayId: string, startIso: string, durationMs: number) => {
       const booking = bookings.find((entry) => entry.orderId === orderId)
       const offerNotice = booking !== undefined && movesCustomerAppointment(booking, startIso)
-      performReschedule(
+      return performReschedule(
         orderId,
         bayId,
         startIso,

@@ -10,10 +10,15 @@ const booking = plannerBooking('0010', '08:00', '09:00', {
 
 describe('usePlannerRescheduleNotice (AUT-2078)', () => {
   it('opens the dialog target once the server accepted a move to another time', () => {
-    const performReschedule = vi.fn((_o, _b, _s, _d, onMoved?: () => void) => onMoved?.())
+    const performReschedule = vi.fn((_o, _b, _s, _d, onMoved?: () => void) => {
+      onMoved?.()
+      return Promise.resolve(true)
+    })
     const { result } = renderHook(() => usePlannerRescheduleNotice([booking], performReschedule))
 
-    act(() => result.current.performRescheduleWithNotice('0010', 'bay-2', '2026-08-23T08:00:00.000Z', 3_600_000))
+    act(() => {
+      void result.current.performRescheduleWithNotice('0010', 'bay-2', '2026-08-23T08:00:00.000Z', 3_600_000)
+    })
 
     expect(result.current.target).toEqual({
       orderId: '0010',
@@ -25,19 +30,23 @@ describe('usePlannerRescheduleNotice (AUT-2078)', () => {
   })
 
   it('does not wait for the server: nothing opens before the move succeeded', () => {
-    const performReschedule = vi.fn()
+    const performReschedule = vi.fn(() => Promise.resolve(true))
     const { result } = renderHook(() => usePlannerRescheduleNotice([booking], performReschedule))
 
-    act(() => result.current.performRescheduleWithNotice('0010', 'bay-2', '2026-08-23T08:00:00.000Z', 3_600_000))
+    act(() => {
+      void result.current.performRescheduleWithNotice('0010', 'bay-2', '2026-08-23T08:00:00.000Z', 3_600_000)
+    })
 
     expect(result.current.target).toBeNull()
   })
 
   it('offers nothing when only the bay changes on the same start', () => {
-    const performReschedule = vi.fn()
+    const performReschedule = vi.fn(() => Promise.resolve(true))
     const { result } = renderHook(() => usePlannerRescheduleNotice([booking], performReschedule))
 
-    act(() => result.current.performRescheduleWithNotice('0010', 'bay-3', '2026-08-21T08:00:00.000Z', 3_600_000))
+    act(() => {
+      void result.current.performRescheduleWithNotice('0010', 'bay-3', '2026-08-21T08:00:00.000Z', 3_600_000)
+    })
 
     expect(performReschedule).toHaveBeenCalledWith('0010', 'bay-3', '2026-08-21T08:00:00.000Z', 3_600_000, undefined)
   })

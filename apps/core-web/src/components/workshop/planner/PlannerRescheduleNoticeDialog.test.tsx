@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { workshopKeys } from '@/api/workshop'
 import { PlannerRescheduleNoticeDialog } from './PlannerRescheduleNoticeDialog'
 
 const mutateAsync = vi.fn()
@@ -12,9 +13,9 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const target = { orderId: 'order-1', orderNumber: 'WO-2026-0010', customerName: 'Susi Sorglos' }
 
-function renderDialog(onClose = vi.fn()) {
+function renderDialog(onClose = vi.fn(), client = new QueryClient()) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <PlannerRescheduleNoticeDialog target={target} onClose={onClose} />
     </QueryClientProvider>,
   )
@@ -70,6 +71,21 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(screen.queryByTestId('planner-reschedule-notice-error')).toBeNull()
+  })
+
+  it.each([
+    ['a recorded decision', undefined],
+    ['a case that is no longer open', Object.assign(new Error('not pending'), { data: { code: 'RESCHEDULE_NOTICE_NOT_PENDING' } })],
+  ])('refreshes the order detail after %s, so Cmd+K stops offering the action', async (_label, failure) => {
+    if (failure) mutateAsync.mockRejectedValue(failure)
+    const client = new QueryClient()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const onClose = renderDialog(vi.fn(), client)
+
+    fireEvent.click(screen.getByTestId('planner-reschedule-notice-PHONE'))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopKeys.detail('order-1') })
   })
 
   it('keeps the case open when the advisor chooses later', () => {

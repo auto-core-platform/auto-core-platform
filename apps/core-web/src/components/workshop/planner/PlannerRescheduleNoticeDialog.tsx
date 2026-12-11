@@ -43,6 +43,7 @@ export function PlannerRescheduleNoticeDialog({
     Promise.all([
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() }),
       queryClient.invalidateQueries({ queryKey: workshopCommunicationKeys.order(orderId) }),
+      queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) }),
     ])
 
   const choose = async (decision: RescheduleNoticeDecision) => {
