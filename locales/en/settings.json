@@ -2211,7 +2211,13 @@
     "summerDay": "Summer: day",
     "summerMonth": "Summer: month",
     "winterDay": "Winter: day",
-    "winterMonth": "Winter: month"
+    "winterMonth": "Winter: month",
+    "fee": {
+      "title": "Storage fee",
+      "hint": "Net per season. Empty = no fee. On check-in the fee is added to the chosen order as a line; you can untick it.",
+      "amount": "Net amount (€)",
+      "text": "Line text"
+    }
   },
   "webhooks": {
     "createButton": "+ Webhook",

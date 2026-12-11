@@ -8,7 +8,10 @@ import {
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
-import { buildTyreSetListWhere } from './tyre-set-list.query.js';
+import {
+  buildTyreSetListWhere,
+  type TyreSetFeeOpenPeriod,
+} from './tyre-set-list.query.js';
 
 export const TYRE_SET_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.tyreSets;
 
@@ -33,6 +36,7 @@ export type TyreSetListFilters = Pick<
   | 'status'
   | 'dueFrom'
   | 'dueTo'
+  | 'feeOpen'
 >;
 
 export type TyreSetCursorQuery = TyreSetListFilters & {
@@ -90,6 +94,7 @@ export function tyreSetListFilterContext(query: TyreSetListFilters) {
     status: query.status ?? '',
     dueFrom: query.dueFrom ?? '',
     dueTo: query.dueTo ?? '',
+    ...(query.feeOpen ? { feeOpen: true } : {}),
   };
 }
 
@@ -98,6 +103,7 @@ export function buildTyreSetCursorWhere(
   tenantId: string,
   siteId: string,
   query: TyreSetListFilters,
+  feeOpenPeriod?: TyreSetFeeOpenPeriod,
 ): Prisma.TyreSetWhereInput {
-  return buildTyreSetListWhere(tenantId, siteId, query);
+  return buildTyreSetListWhere(tenantId, siteId, query, feeOpenPeriod);
 }

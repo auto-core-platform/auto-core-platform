@@ -679,7 +679,9 @@
         "new": "Nicht eingelagert",
         "inStorage": "Eingelagert",
         "onVehicle": "Am Fahrzeug",
-        "disposed": "Entsorgt"
+        "disposed": "Entsorgt",
+        "fee": "Gebühr",
+        "feeOpen": "Gebühr offen"
       },
       "columns": {
         "number": "Nummer",
@@ -913,6 +915,9 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    },
+    "fee": {
+      "option": "Einlagerungsgebühr {{amount}} auf Auftrag"
     }
   },
   "unit": {

@@ -37,6 +37,7 @@ export function initialDraft(existing: TyreSet | null | undefined, vehicleId: st
     binLabel: existing?.binLabel ?? '',
     workshopOrderId: '',
     odometer: '',
+    billStorageFee: true,
   }
 }
 
@@ -105,12 +106,14 @@ type SaveInput = {
   onClose: () => void
   /** A failed save: the error stays with the measurement form, which shows it and keeps every value. */
   onFail: () => void
+  /** The fee is offered and ticked: the order gets the position with this save. */
+  billFee: boolean
 }
 
 const STATE_CHANGED = 'TYRE_SET_STATE_CHANGED'
 
 /** One request per save. A double tap on Re-Einlagern that hits 409 STATE_CHANGED refetches the stored result. */
-export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput) {
+export function useEinlagernSave({ existing, draft, onClose, onFail, billFee }: SaveInput) {
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -126,8 +129,8 @@ export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput
   return async (measurement: Measurement) => {
     try {
       const saved = existing
-        ? await action.mutateAsync({ id: existing.id, action: 'check-in', body: buildCheckInBody(draft, measurement) })
-        : await create.mutateAsync({ body: buildCreateBody(draft, measurement), idempotencyKey: idempotencyKey.current })
+        ? await action.mutateAsync({ id: existing.id, action: 'check-in', body: buildCheckInBody(draft, measurement, billFee) })
+        : await create.mutateAsync({ body: buildCreateBody(draft, measurement, billFee), idempotencyKey: idempotencyKey.current })
       writeLastLocationId(draft.locationId)
       toast.success(t('tyreStorage.einlagern.success'))
       onSaved(saved.id)

@@ -679,7 +679,9 @@
         "new": "Not stored",
         "inStorage": "In storage",
         "onVehicle": "On Vehicle",
-        "disposed": "Disposed"
+        "disposed": "Disposed",
+        "fee": "Fee",
+        "feeOpen": "Fee open"
       },
       "columns": {
         "number": "Number",
@@ -913,6 +915,9 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    },
+    "fee": {
+      "option": "Storage fee {{amount}} on order"
     }
   },
   "unit": {

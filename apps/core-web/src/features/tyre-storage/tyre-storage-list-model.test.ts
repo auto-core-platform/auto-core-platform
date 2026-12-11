@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import type { StorageLocation } from '@/api/locations'
 
-import { TYRE_STORAGE_FILTER_ALL } from './tyre-storage-list-constants'
+import { TYRE_STORAGE_FEE_OPEN, TYRE_STORAGE_FILTER_ALL } from './tyre-storage-list-constants'
 import {
   buildTyreSetListParams,
+  countActiveTyreStorageFilters,
   filterCustomerStorageLocations,
   filtersLockedForDueView,
   tyreStoragePageSizeOptions,
@@ -26,6 +27,7 @@ describe('buildTyreSetListParams', () => {
           customerId: 'cust-1',
           dueFrom: '',
           dueTo: '2026-12-01',
+          fee: TYRE_STORAGE_FILTER_ALL,
         },
         { page: 2, pageSize: 25 },
       ),
@@ -37,6 +39,28 @@ describe('buildTyreSetListParams', () => {
       page: 2,
       pageSize: 25,
     })
+  })
+})
+
+describe('fee filter (AUT-2099)', () => {
+  const base = {
+    search: '',
+    season: TYRE_STORAGE_FILTER_ALL,
+    status: TYRE_STORAGE_FILTER_ALL,
+    locationId: TYRE_STORAGE_FILTER_ALL,
+    dueFrom: '',
+    dueTo: '',
+  }
+
+  it('sends feeOpen only for the open-fee filter', () => {
+    const page = { page: 1, pageSize: 25 }
+    expect(buildTyreSetListParams({ ...base, fee: TYRE_STORAGE_FEE_OPEN }, page).feeOpen).toBe('true')
+    expect(buildTyreSetListParams({ ...base, fee: TYRE_STORAGE_FILTER_ALL }, page).feeOpen).toBeUndefined()
+  })
+
+  it('counts the fee filter as active', () => {
+    expect(countActiveTyreStorageFilters({ ...base, fee: TYRE_STORAGE_FEE_OPEN })).toBe(1)
+    expect(countActiveTyreStorageFilters({ ...base, fee: TYRE_STORAGE_FILTER_ALL })).toBe(0)
   })
 })
 

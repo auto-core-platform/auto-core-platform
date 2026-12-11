@@ -16,6 +16,7 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { useStorageFeeChoice } from './StorageFeeOption'
 import { EinlagernSections } from './tyre-einlagern-sections'
 import { useDiscardGuard, useEinlagernData, useEinlagernSteps, useFocusFirstInvalid } from './use-einlagern-dialog-state'
 import { useEinlagernDraft, useEinlagernSave } from './use-einlagern-flow'
@@ -61,7 +62,8 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
   const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
-  const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
+  const { feeCents, billFee } = useStorageFeeChoice(true, draft.workshopOrderId, existing?.storageFeePeriod, draft.billStorageFee)
+  const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement'), billFee })
   const measurement = useTyreMeasurementForm({
     onSave: save,
     initial: prefill,
@@ -90,7 +92,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
             </DialogHeader>
             <EinlagernSections steps={steps} step={step} onStep={goToStep} existing={existing} presetCustomer={customerId}
               draft={draft} update={update} hydrate={hydrate} vehicles={vehicles} locations={storageLocations}
-              showErrors={showErrors} measurement={measurement.body} />
+              showErrors={showErrors} measurement={measurement.body} feeCents={feeCents} />
             {measurement.footer}
           </form>
         </DialogContent>

@@ -19040,6 +19040,13 @@ export interface components {
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
             prepareLeadWorkingDays: number;
+            storageFeeCents: number | null;
+            storageFeeDescription: string | null;
+            /**
+             * @description Storage season a fee billed today belongs to; null while no fee is configured.
+             * @example 2026-W
+             */
+            storageFeeCurrentPeriod: string | null;
         };
         UpdateTyreStorageSettingsDto: {
             /** @description Profile-keyed amber overrides; may only raise defaults. Omission preserves saved values; {} resets them. Legal minima cannot change. */
@@ -19058,6 +19065,10 @@ export interface components {
             tyrePrepareListEnabled?: boolean;
             tyreStorageReceiptEnabled?: boolean;
             prepareLeadWorkingDays?: number;
+            /** @description Net storage fee per season in cents; null removes the fee. Omission keeps the saved value. */
+            storageFeeCents?: number | null;
+            /** @description Text of the fee position on the order. */
+            storageFeeDescription?: string | null;
         };
         /** @enum {string} */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";
@@ -19203,6 +19214,11 @@ export interface components {
             storedSince?: string | null;
             plannedSwapOn?: string | null;
             binLabel?: string | null;
+            /**
+             * @description Storage season the fee was put on an order for.
+             * @example 2026-W
+             */
+            storageFeePeriod?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
@@ -19329,6 +19345,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             workshopOrderId?: string;
             odometer?: number;
+            /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
+            billStorageFee?: boolean;
         };
         UpdateTyreSetDto: {
             vehicleId?: Record<string, never>;
@@ -19363,6 +19381,8 @@ export interface components {
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;
+            /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
+            billStorageFee?: boolean;
         };
         TyrePrepareTickDto: {
             workshopOrderId: string;
@@ -35557,6 +35577,8 @@ export interface operations {
                 customerId?: string;
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Stored sets whose storage fee is not billed for the current season (needs a configured fee). */
+                feeOpen?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 locationId?: string;
@@ -35597,6 +35619,8 @@ export interface operations {
                 customerId?: string;
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Stored sets whose storage fee is not billed for the current season (needs a configured fee). */
+                feeOpen?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 locationId?: string;

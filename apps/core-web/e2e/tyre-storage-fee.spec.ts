@@ -1,0 +1,199 @@
+import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { DE_INVENTORY } from './helpers/de-inventory'
+import { trackFlowErrors } from './helpers/flow-errors'
+import { waitForDeNamespace } from './helpers/wait-for-i18n'
+import { expectNoPageScroll } from './utils/phone-layout'
+import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+
+/** AUT-2099: storage fee per season on the order at check-in, and the "Gebühr offen" list filter. */
+
+const EINLAGERN = DE_INVENTORY.tyreStorage.einlagern
+const FILTERS = DE_INVENTORY.tyreStorage.list.filters
+const TREAD_LABEL = deWorkshop.tyreReport.positions
+const TREAD_FIELD = 'Geringste Profiltiefe (mm)'
+
+const baseSet = {
+  customerId: 'cust-1',
+  vehicleId: 'veh-1',
+  siteId: 'site-1',
+  tyreCount: 4,
+  rimType: 'ALLOY',
+  dotCodes: [],
+  events: [],
+  customerName: 'Demo Kunde',
+  season: 'WINTER',
+  status: 'IN_STORAGE',
+  locationId: 'loc-1',
+  locationCode: 'RACK-A',
+  plannedSwapOn: '2027-03-01',
+  binLabel: 'R3-F2-07',
+  latestMeasurement: measurement,
+}
+const unbilledSet = { ...baseSet, id: 'set-open', number: 'TS-000101', label: 'Winter offen', vehiclePlate: 'W-OPEN-1', storageFeePeriod: null }
+const billedSet = { ...baseSet, id: 'set-billed', number: 'TS-000102', label: 'Winter berechnet', vehiclePlate: 'W-PAID-2', storageFeePeriod: '2026-W' }
+const returnedSet = { ...unbilledSet, id: 'set-back', number: 'TS-000103', label: 'Winter zurück', status: 'RETURNED', locationId: null, locationCode: null }
+
+const settingsWithFee = {
+  recommendationOverrides: {},
+  summerSwapMonth: 4,
+  summerSwapDay: 15,
+  winterSwapMonth: 10,
+  winterSwapDay: 15,
+  dueForSwapDays: 14,
+  tyreQrScanEnabled: false,
+  tyrePrepareListEnabled: false,
+  tyreStorageReceiptEnabled: false,
+  prepareLeadWorkingDays: 1,
+  storageFeeCents: 4500,
+  storageFeeDescription: 'Einlagerung Winterräder',
+  storageFeeCurrentPeriod: '2026-W',
+}
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+async function mockCommon(page: Page, settings: Record<string, unknown>) {
+  await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'ADMIN'))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/settings'), (route) => json(route, settings))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+    json(route, [{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+    json(route, [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) => json(route, { data: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) => json(route, { data: [] }))
+}
+
+async function mockReturnedSetWithOrder(page: Page) {
+  const order = {
+    ...createMockWorkshopOrder({ id: 'wo-2099', order_number: 'WO-2026-0099', status: 'SCHEDULED' }),
+    scheduled_start_at: '2026-12-11T09:00:00.000Z',
+    createdAt: '2026-12-01T08:00:00.000Z',
+  }
+  const checkIns: Record<string, unknown>[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/set-back'), (route) => json(route, returnedSet))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1'), (route) => json(route, { data: [] }))
+  await page.route(/\/api\/tyre-sets\/set-back\/check-in$/, (route) => {
+    checkIns.push(route.request().postDataJSON() as Record<string, unknown>)
+    return json(route, { ...returnedSet, status: 'IN_STORAGE', locationId: 'loc-1', storageFeePeriod: '2026-W' })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+    const matches = new URL(route.request().url()).searchParams.get('vehicleId') === 'veh-1'
+    return json(route, createMockListResponse(matches ? [order] : []))
+  })
+  return checkIns
+}
+
+async function fillTreads(page: Page) {
+  for (const position of ['FL', 'FR', 'RL', 'RR'] as const) {
+    await page.getByLabel(`${TREAD_LABEL[position]} ${TREAD_FIELD}`).fill('4,5')
+  }
+}
+
+async function startReEinlagern(page: Page): Promise<Locator> {
+  await page.clock.setFixedTime(new Date('2026-12-11T09:00:00+01:00'))
+  await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/set-back')
+  await waitForDeNamespace(page, 'inventory')
+  await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+  const dialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
+  await fillTreads(page)
+  await page.getByRole('navigation', { name: EINLAGERN.stepsAria }).getByRole('button', { name: EINLAGERN.steps.storage }).click()
+  await page.getByRole('combobox', { name: EINLAGERN.rack }).click()
+  await page.getByRole('option', { name: /RACK-A/ }).click()
+  return dialog
+}
+
+test.describe('AUT-2099: Einlagerungsgebühr', () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN a set is checked in with an order and the fee is ticked THEN the check-in asks the API to bill it (${viewport.width})`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page)
+      await page.setViewportSize(viewport)
+      await mockCommon(page, settingsWithFee)
+      const checkIns = await mockReturnedSetWithOrder(page)
+      const dialog = await startReEinlagern(page)
+
+      const fee = dialog.getByRole('checkbox', { name: /Einlagerungsgebühr.*45,00/ })
+      await expect(fee).toBeChecked()
+      expect((await fee.locator('xpath=ancestor::label[1]').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2099-fee-offered-ticked-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+      await expect(dialog).toBeHidden()
+      expect(checkIns).toHaveLength(1)
+      expect(checkIns[0]).toMatchObject({ workshopOrderId: 'wo-2099', billStorageFee: true })
+      expect(flowErrors.consoleErrors).toEqual([])
+    })
+  }
+
+  test('WHEN the fee is unticked THEN the check-in is sent without a fee', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCommon(page, settingsWithFee)
+    const checkIns = await mockReturnedSetWithOrder(page)
+    const dialog = await startReEinlagern(page)
+
+    const fee = dialog.getByRole('checkbox', { name: /Einlagerungsgebühr/ })
+    await fee.click()
+    await expect(fee).not.toBeChecked()
+    await testInfo.attach('aut-2099-fee-unticked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(dialog).toBeHidden()
+    expect(checkIns).toHaveLength(1)
+    expect(checkIns[0].billStorageFee).toBeUndefined()
+  })
+
+  test('WHEN no fee is configured THEN the check-in offers no fee option (empty state)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCommon(page, { ...settingsWithFee, storageFeeCents: null, storageFeeDescription: null, storageFeeCurrentPeriod: null })
+    await mockReturnedSetWithOrder(page)
+    const dialog = await startReEinlagern(page)
+
+    await expect(page.getByRole('combobox', { name: EINLAGERN.order })).toContainText('WO-2026-0099')
+    await expect(dialog.getByTestId('storage-fee-option')).toHaveCount(0)
+    await testInfo.attach('aut-2099-no-fee-configured-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the filter Gebühr offen is chosen THEN only sets without a fee for this season are requested and listed', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCommon(page, settingsWithFee)
+    const requests = await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows: [unbilledSet, billedSet],
+      filterRows: (all, params) => (params.get('feeOpen') === 'true' ? all.filter((row) => row.storageFeePeriod !== '2026-W') : all),
+    })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByText('Winter berechnet').first()).toBeVisible()
+    await expect(page.getByText('Winter offen').first()).toBeVisible()
+
+    await page.getByTestId('tyre-fee-filter').click()
+    await page.getByRole('option', { name: FILTERS.feeOpen }).click()
+    await expect(page).toHaveURL(/fee=OPEN/)
+    await expect(page.getByText('Winter berechnet')).toHaveCount(0)
+    await expect(page.getByText('Winter offen').first()).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('feeOpen') === 'true')).toBe(true)
+    await testInfo.attach('aut-2099-fee-open-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors.consoleErrors).toEqual([])
+  })
+
+  test('WHEN every stored set is billed THEN the filter shows an empty list', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCommon(page, settingsWithFee)
+    await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows: [billedSet],
+      filterRows: (all, params) => (params.get('feeOpen') === 'true' ? all.filter((row) => row.storageFeePeriod !== '2026-W') : all),
+    })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?fee=OPEN')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByText('Winter berechnet')).toHaveCount(0)
+    await expect(page.getByTestId('tyre-filters-toggle')).toContainText('1')
+    await testInfo.attach('aut-2099-fee-open-filter-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

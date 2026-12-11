@@ -12,6 +12,7 @@ import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
 import { NoRackHint } from './NoRackHint'
+import { StorageFeeOption } from './StorageFeeOption'
 import { seasonLabelKey, type EinlagernDraft, type EinlagernStep } from './tyre-einlagern-model'
 
 type Season = components['schemas']['TyreSeason']
@@ -157,13 +158,15 @@ type StorageSectionProps = {
   vehicleId?: string | null
   customerId?: string | null
   showErrors: boolean
+  /** Set while the storage fee can be put on the chosen order. */
+  feeCents?: number | null
 }
 
 function locationLabel(location: StorageLocation): string {
   return location.name && location.name !== location.code ? `${location.name} · ${location.code}` : location.code
 }
 
-export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors }: StorageSectionProps) {
+export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, feeCents }: StorageSectionProps) {
   const { t } = useTranslation('inventory')
   const noRack = showErrors && !draft.locationId
   return (
@@ -188,6 +191,9 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
           customerId={customerId} value={draft.workshopOrderId} preselectToday
           onChange={(workshopOrderId) => hydrate({ workshopOrderId })} />
       </Field>
+      {feeCents != null && (
+        <StorageFeeOption id="einlagern-fee" cents={feeCents} checked={draft.billStorageFee} onChange={(billStorageFee) => update({ billStorageFee })} />
+      )}
       <Field id="einlagern-odometer" label={t('tyreStorage.einlagern.odometer')} invalid={false}>
         <Input id="einlagern-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="done" value={draft.odometer}
           onChange={(event) => update({ odometer: event.target.value.replace(/\D/g, '') })} />
@@ -209,6 +215,7 @@ type SectionsProps = {
   locations: StorageLocation[]
   showErrors: boolean
   measurement: React.ReactNode
+  feeCents?: number | null
 }
 
 /** Stepper and the three sections of the dialog form (the measurement body comes from the measurement form hook). */
@@ -231,7 +238,7 @@ export function EinlagernSections(props: SectionsProps) {
       </EinlagernSection>
       <EinlagernSection id="storage" active={step === 'storage'}>
         <StorageSectionFields draft={draft} update={update} hydrate={hydrate} locations={props.locations}
-          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} />
+          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} feeCents={props.feeCents} />
       </EinlagernSection>
     </>
   )
