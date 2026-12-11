@@ -41,7 +41,7 @@ describe('OrderPickupField (AUT-1962)', () => {
     fireEvent.click(screen.getByTestId('order-pickup-trigger'))
     fireEvent.click(await screen.findByRole('button', { name: op.clear }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', pickupPromisedAt: null }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(op.saveFailed))
   })
 
   it('shows "not set" and no editor for a locked order', () => {

@@ -85,6 +85,7 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
     const created: Array<Record<string, unknown>> = []
     const dialog = await openDialog(page, { ...customer, phone: null }, created)
     await expect(dialog.getByLabel(ss.callbackPhone)).toHaveValue('')
+    await dialog.getByLabel(ss.callbackPhone).scrollIntoViewIfNeeded()
     await testInfo.attach('aut1962-intake-no-phone-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect.poll(() => created.length).toBe(1)
