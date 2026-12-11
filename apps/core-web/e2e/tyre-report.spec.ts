@@ -745,7 +745,7 @@ test.describe('Per-axle tyre measurement form (AUT-1129)', () => {
     return { state, dialog }
   }
 
-  test('@mobile WHEN the last field is focused with the keyboard open THEN the save button stays inside the viewport', async ({ page }, testInfo) => {
+  test('@mobile WHEN the last field is focused with the keyboard open THEN the save button stays inside the viewport', { tag: ['@smoke'] }, async ({ page }, testInfo) => {
     const { dialog } = await openHotelForm(page)
 
     await test.step('front axle: left and right treads side by side, one Rad einzeln link per axle', async () => {

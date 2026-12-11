@@ -104,7 +104,7 @@ const SALES = ['customer.read', 'workshop.order.read', 'workshop.order.register'
 
 test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
   for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 800 }]) {
-    test(`WHEN the advisor clicks + Fahrzeug on a customer without vehicles THEN the customer is preselected and customerId is sent (${viewport.width}px)`, async ({ page }, testInfo) => {
+    test(`WHEN the advisor clicks + Fahrzeug on a customer without vehicles THEN the customer is preselected and customerId is sent (${viewport.width}px)`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       let body: Record<string, unknown> | null = null
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) => {

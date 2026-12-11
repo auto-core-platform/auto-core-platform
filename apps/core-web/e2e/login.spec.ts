@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { DE_SHELL } from './helpers/de-shell';
 import { expectNoCriticalA11yViolations } from './utils/a11y';
 
-test.describe('Login Page', () => {
+test.describe('Login Page', { tag: ['@smoke'] }, () => {
   test('passes accessibility checks', async ({ page }) => {
     // Intercept firebase.ts to trick AuthProvider into rendering the form
     // without actually calling Firebase APIs

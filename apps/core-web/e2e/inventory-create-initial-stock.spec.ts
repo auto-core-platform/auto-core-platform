@@ -73,7 +73,7 @@ async function fillItem(page: Page) {
 test.describe('Inventory create with opening stock (AUT-1464)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('WHEN an admin enters bin and quantity THEN one create request books the stock and the toast opens the item (de, 375)', async ({
+  test('WHEN an admin enters bin and quantity THEN one create request books the stock and the toast opens the item (de, 375)', { tag: ['@golden-stock'] }, async ({
     page,
   }, testInfo) => {
     const requests: CreateRequest[] = []

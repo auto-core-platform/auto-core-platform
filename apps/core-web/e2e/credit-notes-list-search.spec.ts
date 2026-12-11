@@ -70,7 +70,7 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
 }
 
 test.describe('Credit note list search (AUT-1341)', () => {
-  test('WHEN the list opens THEN customer and a link to the original invoice show', async ({ page }, testInfo) => {
+  test('WHEN the list opens THEN customer and a link to the original invoice show', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await mockShell(page)
     await mockCursorList(page, {

@@ -47,7 +47,7 @@ async function openBoardAs(page: Page, role: 'ACCOUNTING' | 'DEMO' | 'ADMIN') {
 }
 
 test.describe('Workshop board role access (AUT-1855)', () => {
-  test('WHEN ACCOUNTING opens the board THEN the menu entry is gone and the route shows no access', async ({ page }, testInfo) => {
+  test('WHEN ACCOUNTING opens the board THEN the menu entry is gone and the route shows no access', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await openBoardAs(page, 'ACCOUNTING')
     await expect(page.getByRole('status').filter({ hasText: deCommon.access.none })).toBeVisible()
@@ -57,7 +57,7 @@ test.describe('Workshop board role access (AUT-1855)', () => {
     await testInfo.attach('workshop-board-accounting-no-access-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN DEMO (board.read only) opens the board THEN orders show without Zuweisen and drag grip', async ({ page }, testInfo) => {
+  test('WHEN DEMO (board.read only) opens the board THEN orders show without Zuweisen and drag grip', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await openBoardAs(page, 'DEMO')
     await expect(page.getByText(ORDER_NUMBER)).toBeVisible()
@@ -67,7 +67,7 @@ test.describe('Workshop board role access (AUT-1855)', () => {
     await testInfo.attach('workshop-board-demo-read-only-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN ADMIN opens the board THEN Zuweisen and drag grip are offered', async ({ page }, testInfo) => {
+  test('WHEN ADMIN opens the board THEN Zuweisen and drag grip are offered', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await openBoardAs(page, 'ADMIN')
     await expect(page.getByRole('heading', { name: DE_WORKSHOP.board.title })).toBeVisible()

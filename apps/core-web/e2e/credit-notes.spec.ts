@@ -239,7 +239,7 @@ test.describe('Credit notes UI', () => {
     });
   });
 
-  test('AUT-705 opens the shared void confirmation from the current credit note', async ({ page }, testInfo) => {
+  test('AUT-705 opens the shared void confirmation from the current credit note', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
       route.fulfill({ json: draft }),
@@ -258,7 +258,7 @@ test.describe('Credit notes UI', () => {
     await testInfo.attach('credit-note-void-from-palette', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('happy path: create draft from invoice detail and autosave on credit note detail', async ({
+  test('happy path: create draft from invoice detail and autosave on credit note detail', { tag: ['@golden-invoice'] }, async ({
     page,
   }) => {
     await mockShellApis(page);
@@ -433,7 +433,7 @@ test.describe('Credit notes UI', () => {
     });
   }
 
-  test('blocked: draft original invoice hides credit note action', async ({ page }) => {
+  test('blocked: draft original invoice hides credit note action', { tag: ['@golden-invoice'] }, async ({ page }) => {
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
       async (route) => {
@@ -502,7 +502,7 @@ test.describe('Credit notes UI', () => {
     await expect(page.getByText(deErrorCode('FISCAL_PERIOD_LOCKED'))).toBeVisible();
   });
 
-  test('blocked: over-credit finalize conflict surfaces error', async ({ page }) => {
+  test('blocked: over-credit finalize conflict surfaces error', { tag: ['@golden-invoice'] }, async ({ page }) => {
     const staleDraft = createMockCreditNote({
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
@@ -554,7 +554,7 @@ test.describe('Credit notes UI', () => {
     await expect(page.getByText(deErrorCode('CREDIT_LIMIT_EXCEEDED'))).toBeVisible();
   });
 
-  test('blocked: margin invoice only allows full credit in dialog', async ({ page }) => {
+  test('blocked: margin invoice only allows full credit in dialog', { tag: ['@golden-vehicle'] }, async ({ page }) => {
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
       async (route) => {
@@ -592,7 +592,7 @@ test.describe('Credit notes UI', () => {
     ['0,5', '0.5'],
     ['0.5', '0.5'],
   ]) {
-    test(`partial create sends credited line quantities: ${typed} -> ${sent}`, async ({ page }, testInfo) => {
+    test(`partial create sends credited line quantities: ${typed} -> ${sent}`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
       await mockShellApis(page);
       const problems = watchForErrors(page);
       const draftCredit = createMockCreditNote({
@@ -673,7 +673,7 @@ test.describe('Credit notes UI', () => {
     });
   }
 
-  test('finalize success downloads credit note PDF', async ({ page }) => {
+  test('finalize success downloads credit note PDF', { tag: ['@golden-invoice'] }, async ({ page }) => {
     const draftCredit = createMockCreditNote({
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
@@ -905,7 +905,7 @@ test.describe('Credit notes UI', () => {
     });
   });
 
-  test('AUT-330 regression: print waits for POST before GET and recovers from initial 404', async ({
+  test('AUT-330 regression: print waits for POST before GET and recovers from initial 404', { tag: ['@golden-invoice'] }, async ({
     page,
   }) => {
     const finalizedCredit = createMockCreditNote({
@@ -1024,7 +1024,7 @@ test.describe('Credit notes UI', () => {
     await expect(printButton).toBeEnabled();
   });
 
-  test('autosave failure blocks finalize', async ({ page }) => {
+  test('autosave failure blocks finalize', { tag: ['@golden-invoice'] }, async ({ page }) => {
     const staleDraft = createMockCreditNote({
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
@@ -1342,7 +1342,7 @@ async function mockCreateFromListApis(page: Page, rows: unknown[] = [finalizedIn
 }
 
 test.describe('Create credit note from the list (AUT-1344)', () => {
-  test('WHEN OWNER picks an invoice in the list dialog THEN the draft is created in at most 5 clicks without page change', async ({ page }, testInfo) => {
+  test('WHEN OWNER picks an invoice in the list dialog THEN the draft is created in at most 5 clicks without page change', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await mockCreateFromListApis(page);
     const problems = watchForErrors(page);
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });

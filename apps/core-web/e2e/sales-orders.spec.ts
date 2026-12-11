@@ -847,7 +847,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     })
   })
 
-  test('creating the invoice from a 10 percent order opens a draft with the discount', async ({ page }, testInfo) => {
+  test('creating the invoice from a 10 percent order opens a draft with the discount', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const errors = watchErrors(page)
     const order = {
       ...createMockSalesOrder({ id: 'so-inv', status: 'CONFIRMED', total_amount: '90.00', customer }),
@@ -932,7 +932,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
 })
 
 test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
-  test('offers opening the draft instead of creating a second invoice', async ({ page }, testInfo) => {
+  test('offers opening the draft instead of creating a second invoice', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const order = {
       ...createMockSalesOrder({ id: 'so-has-draft', status: 'CONFIRMED' }),
       items: [{ id: 'line-1' }],
@@ -962,7 +962,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     expect(health.createInvoiceRequests).toEqual([])
   })
 
-  test('a refused create (race) shows the message and opens the existing draft', async ({ page }, testInfo) => {
+  test('a refused create (race) shows the message and opens the existing draft', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     // The detail page edits the lines until the invoice exists, so the order needs a complete line.
     const order = {
       ...createMockSalesOrder({ id: 'so-race', status: 'CONFIRMED' }),

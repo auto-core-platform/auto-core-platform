@@ -272,7 +272,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await testInfo.attach('mechanic-part-request-free-text-submitted-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
-  test('request a part by search: suggestions without prices, pick, submit with part number (AUT-1484)', async ({ page }, testInfo) => {
+  test('request a part by search: suggestions without prices, pick, submit with part number (AUT-1484)', { tag: ['@golden-stock', '@golden-workshop'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     const problems: string[] = [];
     page.on('console', (message) => {

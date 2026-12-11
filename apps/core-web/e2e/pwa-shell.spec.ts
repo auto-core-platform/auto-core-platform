@@ -21,7 +21,7 @@ async function gotoOffline(page: Page) {
   }).toPass({ timeout: 10_000 })
 }
 
-test.describe('PWA shell (production build)', () => {
+test.describe('PWA shell (production build)', { tag: ['@smoke'] }, () => {
   test('serves the manifest, the service worker and the offline page from the root', async ({ request }) => {
     const manifest = await request.get('/manifest.webmanifest')
     expect(manifest.ok()).toBe(true)

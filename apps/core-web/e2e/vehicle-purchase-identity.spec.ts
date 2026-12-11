@@ -55,7 +55,7 @@ async function openNewAndFill(page: Page, values: { vin: string; make: string; m
 }
 
 test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
-  test('WHEN VIN is 123, make is blank and year is 2099 THEN each field shows its error and nothing is saved', async ({
+  test('WHEN VIN is 123, make is blank and year is 2099 THEN each field shows its error and nothing is saved', { tag: ['@golden-vehicle'] }, async ({
     page,
   }, testInfo) => {
     await mockPurchaseBase(page);
@@ -95,7 +95,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     });
   });
 
-  test('WHEN the values are valid, with spaces around them and year next year THEN the trimmed payload is saved', async ({
+  test('WHEN the values are valid, with spaces around them and year next year THEN the trimmed payload is saved', { tag: ['@golden-vehicle'] }, async ({
     page,
   }, testInfo) => {
     await mockPurchaseBase(page);

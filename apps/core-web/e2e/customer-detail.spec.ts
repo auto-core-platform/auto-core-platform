@@ -422,7 +422,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     ]);
   }
 
-  test('Scenario 1: 2-LE tenant defaults to active site LE without selector when customer has no prior state', async ({ page }, testInfo) => {
+  test('Scenario 1: 2-LE tenant defaults to active site LE without selector when customer has no prior state', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const requestedLeIds: string[] = [];
     await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], []);
     await mockMultiLeConsentEndpoints(page, requestedLeIds);

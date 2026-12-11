@@ -115,7 +115,7 @@ test.describe('AUT-663: global search palette', () => {
     });
   }
 
-  test('WHEN +43 664 1234567 is typed THEN the request keeps the plus and the customer is shown without errors', async ({ page }, testInfo) => {
+  test('WHEN +43 664 1234567 is typed THEN the request keeps the plus and the customer is shown without errors', { tag: ['@smoke'] }, async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     const errors: string[] = [];
     page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()));
@@ -514,7 +514,7 @@ test.describe('AUT-663: global search palette', () => {
     expect(errors).toEqual([])
   })
 
-  test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
+  test('keeps typed text in the input and filters the results', { tag: ['@smoke'] }, async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests, async ({ q }) => {
       const results = [

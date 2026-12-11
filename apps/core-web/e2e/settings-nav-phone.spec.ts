@@ -100,7 +100,7 @@ for (const width of [1280, 375] as const) {
 test.describe('Settings overview non-admin visibility (AUT-1051)', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test('non-admin sees only non-admin tiles in their groups', async ({ page }, testInfo) => {
+  test('non-admin sees only non-admin tiles in their groups', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     await new AutoCorePage(page, '').navigate('/settings')
 

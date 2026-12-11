@@ -1083,7 +1083,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     });
   });
 
-  test('AUT-1455: WHEN a correction with note is booked THEN the ledger shows author, note and balance after', async ({ page }, testInfo) => {
+  test('AUT-1455: WHEN a correction with note is booked THEN the ledger shows author, note and balance after', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockLedger(page, [
       {

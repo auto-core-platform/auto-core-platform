@@ -54,7 +54,7 @@ async function mockNewSale(page: Page, listing: unknown | null) {
 const priceField = (page: Page) => page.getByLabel(deVehicleStock.sale.salePriceGross);
 
 test.describe('Vehicle sale listing price', () => {
-  test('prefills the listing price and shows discount and margin', async ({ page }, testInfo) => {
+  test('prefills the listing price and shows discount and margin', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle);
     await mockNewSale(page, { price_display: { price_gross_eur: 24990 } });
 

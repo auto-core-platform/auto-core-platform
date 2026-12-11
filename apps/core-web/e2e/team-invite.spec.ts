@@ -151,7 +151,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(problems).toEqual([])
   })
 
-  test('invites with two sites, the active one preselected (AUT-1647)', async ({ page }, testInfo) => {
+  test('invites with two sites, the active one preselected (AUT-1647)', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const problems = await openTeam(page, [])
     const posts: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route: Route) => {
@@ -176,7 +176,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(problems).toEqual([])
   })
 
-  test('member details show the sites and add or remove one (AUT-1647)', async ({ page }, testInfo) => {
+  test('member details show the sites and add or remove one (AUT-1647)', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED')])
     let siteIds = ['e2e-site-id', 'site-archived']
     const puts: unknown[] = []

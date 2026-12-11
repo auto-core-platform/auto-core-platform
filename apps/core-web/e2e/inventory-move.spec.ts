@@ -127,7 +127,7 @@ for (const viewport of [
 test.describe('Umlagern states at 375px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('WHEN the quantity exceeds the free stock THEN the field reports it before submit and nothing is posted', async ({ page }, testInfo) => {
+  test('WHEN the quantity exceeds the free stock THEN the field reports it before submit and nothing is posted', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     const bodies: unknown[] = [];
     await openParts(page, bodies);
 

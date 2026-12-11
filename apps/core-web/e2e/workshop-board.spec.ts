@@ -175,7 +175,7 @@ test.describe('Blueprint: Workshop Board', () => {
     { width: 1280, height: 800 },
     { width: 375, height: 800 },
   ]) {
-    test(`AUT-1861 Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, async ({ page }, testInfo) => {
+    test(`AUT-1861 Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
       await page.setViewportSize(viewport)
@@ -492,7 +492,7 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   })
 
-  test('Quick assign button calls PATCH /api/workshop/board/assign and moves the card', async ({ page }) => {
+  test('Quick assign button calls PATCH /api/workshop/board/assign and moves the card', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 
     let assignCalled = false

@@ -155,7 +155,7 @@ for (const { name, width, height } of [
   { name: '1280', width: 1280, height: 800 },
 ]) {
 
-  test(`reports page: margin rows link sale, vehicle and invoice, row click opens the sale (${name})`, async ({ page }, testInfo) => {
+  test(`reports page: margin rows link sale, vehicle and invoice, row click opens the sale (${name})`, { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
     await ensureDefaultScopeContextHandshake(page);

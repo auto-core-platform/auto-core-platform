@@ -8,7 +8,7 @@ const oi = deWorkshop.orderIntake
 test.describe('AUT-1941/AUT-1961: Annahme ohne E-Mail', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('registers the new vehicle without email and sends no empty string', async ({ page }, testInfo) => {
+  test('registers the new vehicle without email and sends no empty string', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     let body: Record<string, unknown> | undefined
     const problems = watchForErrors(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {

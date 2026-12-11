@@ -41,7 +41,7 @@ const searchResult = {
   meta: { laborCount: 0, partCount: 1, limit: 20 },
 }
 
-test('WHEN a part is picked from the line search THEN the request carries its stock item and free-text lines are marked (de and en, 375px)', async ({ page }, testInfo) => {
+test('WHEN a part is picked from the line search THEN the request carries its stock item and free-text lines are marked (de and en, 375px)', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
   const consoleErrors: string[] = []
   const failedResponses: string[] = []
   page.on('console', (message) => {

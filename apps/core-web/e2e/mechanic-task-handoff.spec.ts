@@ -95,7 +95,7 @@ for (const viewport of [
   test.describe(`Mechanic task handoff (AUT-1499, ${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test('after Abschließen the next task is offered and starts with one tap', async ({ page }, testInfo) => {
+    test('after Abschließen the next task is offered and starts with one tap', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
       const problems = collectProblems(page)
       await mockApis(page, [
         queueItem(TASK_ID, 'Bremsen prüfen', 'IN_PROGRESS', 1),

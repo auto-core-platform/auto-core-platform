@@ -32,7 +32,7 @@ function watchForErrors(page: Page) {
   return problems
 }
 
-test('AUT-1342 status=DRAFT in the URL shows only drafts and the draft count (1280px and 375px)', async ({ page }, testInfo) => {
+test('AUT-1342 status=DRAFT in the URL shows only drafts and the draft count (1280px and 375px)', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
   const problems = watchForErrors(page)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))

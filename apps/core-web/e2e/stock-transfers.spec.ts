@@ -470,7 +470,7 @@ async function routeMainGrzTransfers(
 }
 
 test.describe('Stock Transfers — MAIN <-> GRZ (AUT-466)', () => {
-  test('MAIN -> GRZ with the optional source bin on MAIN opens the new request', async ({
+  test('MAIN -> GRZ with the optional source bin on MAIN opens the new request', { tag: ['@golden-stock'] }, async ({
     page,
   }) => {
     const bodies: CreateStockTransferBody[] = []
@@ -1009,7 +1009,7 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
 /** AUT-1680: the site hint carries a button that switches the active site without leaving the page. */
 test.describe('Stock Transfer site switch hint (AUT-1680)', () => {
   for (const { width, height } of PHONE_SIZES) {
-    test(`WHEN the receiving site is not active THEN the hint button switches there and the receive controls appear at ${width}x${height}`, async ({
+    test(`WHEN the receiving site is not active THEN the hint button switches there and the receive controls appear at ${width}x${height}`, { tag: ['@golden-auth'] }, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height })
@@ -1280,7 +1280,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
     return { getReceiveCalls: () => receiveCalls }
   }
 
-  test('WHEN an ADMIN with active site GRZ receives the remaining qty on a shipped transfer and the server succeeds THEN, without reload, the page shows Abgeschlossen and Empfangen is not active', async ({
+  test('WHEN an ADMIN with active site GRZ receives the remaining qty on a shipped transfer and the server succeeds THEN, without reload, the page shows Abgeschlossen and Empfangen is not active', { tag: ['@golden-stock'] }, async ({
     page,
   }) => {
     await setupShippedTransfer(page)
@@ -1311,7 +1311,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
     await expect(receivedCell).toHaveText('4')
   })
 
-  test('WHEN Empfangen is activated again after a successful receive THEN stock is not received a second time', async ({
+  test('WHEN Empfangen is activated again after a successful receive THEN stock is not received a second time', { tag: ['@golden-stock'] }, async ({
     page,
   }) => {
     const { getReceiveCalls } = await setupShippedTransfer(page, { receiveDelayMs: 200 })
@@ -1875,7 +1875,7 @@ test.describe('Stock transfer partial approval (AUT-1672)', () => {
   }
 
   for (const { width, height } of PHONE_SIZES) {
-    test(`WHEN 3 are requested and 2 are approved at ${width}px THEN approve sends approvedQty 2 and the detail shows the partial approval`, async ({ page }, testInfo) => {
+    test(`WHEN 3 are requested and 2 are approved at ${width}px THEN approve sends approvedQty 2 and the detail shows the partial approval`, { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
       const consoleErrors: string[] = []
       page.on('console', (msg) => {
@@ -2021,7 +2021,7 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
     })
   }
 
-  test('Graz: Zu erledigen shows the shipped transfer to receive', async ({ page }, testInfo) => {
+  test('Graz: Zu erledigen shows the shipped transfer to receive', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const errors = await openList(page, GRZ_SITE_ID, '/stock-transfers?filter_todo=1')
     const main = page.locator('main')
     await expect(main.getByText('TR-2026-0003').first()).toBeVisible()
@@ -2324,7 +2324,7 @@ test.describe('Stock Transfer action errors name the position (AUT-1674)', () =>
       { width: 1280, height: 900 },
       { width: 375, height: 812 },
     ]) {
-      test(`WHEN ${failure.endpoint} fails with ${failure.body.code} THEN the toast and the position name part and bin, no UUID (${size.width}px)`, async ({
+      test(`WHEN ${failure.endpoint} fails with ${failure.body.code} THEN the toast and the position name part and bin, no UUID (${size.width}px)`, { tag: ['@golden-stock'] }, async ({
         page,
       }, testInfo) => {
         const consoleErrors: string[] = []

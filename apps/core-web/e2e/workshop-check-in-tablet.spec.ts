@@ -15,7 +15,7 @@ test.use({
 })
 
 test.describe('AUT-557: workshop check-in tablet flow', () => {
-  test('three-screen flow with autosave, upload, and conflict recovery', async ({
+  test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
   }) => {
     await page.addInitScript((siteId) => {

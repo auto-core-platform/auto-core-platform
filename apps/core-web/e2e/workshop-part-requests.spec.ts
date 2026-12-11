@@ -90,7 +90,7 @@ async function mockPickList(page: Page, requests: unknown[]) {
 }
 
 test.describe('Open part requests on the pick list (AUT-2048)', () => {
-  test('requested part shows mechanic and time, then assigning clears it', async ({ page }, testInfo) => {
+  test('requested part shows mechanic and time, then assigning clears it', { tag: ['@golden-stock', '@golden-workshop'] }, async ({ page }, testInfo) => {
     const errors = collectBrowserErrors(page)
     const assigned = await mockPickList(page, [REQUEST])
 

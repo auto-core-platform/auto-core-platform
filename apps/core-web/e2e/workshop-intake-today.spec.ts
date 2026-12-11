@@ -114,7 +114,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await testInfo.attach('aut-1956-intake-today-search-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
-  test('WHEN accepting an open appointment THEN the order moves to intake and the check-in opens', async ({ page }, testInfo) => {
+  test('WHEN accepting an open appointment THEN the order moves to intake and the check-in opens', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const checkIn = {
       id: '51500000-0000-4000-8000-000000001956',
       workshop_order_id: '1001',

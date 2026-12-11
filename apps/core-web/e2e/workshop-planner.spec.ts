@@ -666,7 +666,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(errors).toEqual([])
   })
 
-  test('Creates booking from empty day slot', async ({ page }) => {
+  test('Creates booking from empty day slot', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page)
 
@@ -789,7 +789,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-1926: orderId schedules the existing order instead of creating a second one', async ({ page }, testInfo) => {
+  test('AUT-1926: orderId schedules the existing order instead of creating a second one', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellRoutes(page)
     const corePage = new AutoCorePage(page, P.page.title)

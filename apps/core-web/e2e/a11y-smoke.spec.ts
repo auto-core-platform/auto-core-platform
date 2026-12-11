@@ -63,7 +63,7 @@ async function expectNoHorizontalScroll(page: Page) {
 test.describe('A11y smoke: axe serious, critical and color-contrast (AUT-482)', () => {
 
   for (const route of A11Y_SMOKE_ROUTES) {
-    test(`${route.name} has no serious, critical or contrast violations`, async ({ page }) => {
+    test(`${route.name} has no serious, critical or contrast violations`, { tag: ['@smoke'] }, async ({ page }) => {
       await openRoute(page, route);
       await expectNoCriticalA11yViolations(page);
     });
