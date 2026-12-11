@@ -251,7 +251,11 @@ function DragTargetLabel({ isDragging, label, blockedLabel }: { isDragging: bool
         {label}
       </p>
       {blockedLabel && (
-        <p data-testid="planner-drag-blocked" role="status" className="max-w-full truncate font-semibold text-destructive">
+        <p
+          data-testid="planner-drag-blocked"
+          role="status"
+          className="absolute left-0 top-full z-30 mt-1 w-max max-w-64 rounded-md bg-destructive px-2 py-1 font-semibold text-destructive-foreground shadow-md"
+        >
           {blockedLabel}
         </p>
       )}

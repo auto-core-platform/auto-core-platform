@@ -621,12 +621,18 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
     await page.mouse.down()
     await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
-    await expect(page.getByTestId('planner-drag-blocked')).toHaveText('Belegt durch WO-2026-0001')
+    const blocked = page.getByTestId('planner-drag-blocked')
+    await expect(blocked).toHaveText('Belegt durch WO-2026-0001')
+    await expect(blocked).toBeInViewport({ ratio: 1 })
     await testInfo.attach('aut-2065-drag-occupied-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.mouse.up()
 
     const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'WO-2026-0001' })
     await expect(toast).toContainText('08:00–10:00')
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    await expect(toast).toHaveCSS('opacity', '1')
+    // The drag overlay copy of the card is gone once the drop animation ends.
+    await expect(page.getByTestId('planner-booking-0065')).toHaveCount(1)
     await expect(toast).not.toContainText('already occupied')
     await expect(toast).not.toContainText(P.page.rescheduleFailed)
     // Only the intentionally mocked 409 may fail.
