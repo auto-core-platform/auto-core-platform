@@ -187,51 +187,31 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       }
     });
 
-    await page.setViewportSize({ width: 375, height: 844 });
-    await page.goto(`/purchase-orders/${PO_ID}`);
-    await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
+    await test.step("empty draft disables send and receive with a hint", async () => {
+      await page.setViewportSize({ width: 375, height: 844 });
+      await page.goto(`/purchase-orders/${PO_ID}`);
+      await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
 
-    await expect(page.getByRole("button", { name: DE_FINANCE.actions.markAsSent })).toBeDisabled();
-    await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeDisabled();
-    await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
-    expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
-    await expectNoPageScroll(page);
-    await testInfo.attach("purchase-order-no-items-actions-disabled-de-375", {
-      body: await page.screenshot(),
-      contentType: "image/png",
+      await expect(page.getByRole("button", { name: DE_FINANCE.actions.markAsSent })).toBeDisabled();
+      await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeDisabled();
+      await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
+      expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
+      await expectNoPageScroll(page);
+      await testInfo.attach("purchase-order-no-items-actions-disabled-de-375", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
     });
-  });
 
-  // AUT-659 scenario 5: the purchase order header (PageHeader migration) keeps the phone layout.
-  test("WHEN the purchase order detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px", async ({ page }) => {
-    const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
-    const mockPO = createMockPurchaseOrder({
-      id: PO_ID,
-      order_number: "PO-2026-0002",
-      status: "DRAFT",
-      vendor_id: VENDOR_ID,
-      vendor: mockVendor,
-      items: [],
+    // AUT-659 scenario 5: the purchase order header (PageHeader migration) keeps the phone layout.
+    await test.step("header actions fit 375px with 44px targets", async () => {
+      for (const name of [DE_FINANCE.actions.markAsSent, DE_FINANCE.actions.receiveGoods]) {
+        const box = (await page.getByRole("button", { name }).first().boundingBox())!;
+        expect(box.x + box.width, name).toBeLessThanOrEqual(375);
+        expect(box.height, name).toBeGreaterThanOrEqual(44);
+      }
+      await expectNoPageScroll(page);
     });
-    const json = (body: unknown) => async (route: import("@playwright/test").Route) => {
-      if (route.request().method() !== "GET") return route.fallback();
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-    };
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(mockPO));
-    await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
-    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([createMockInventoryItem()])));
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
-
-    await page.setViewportSize({ width: 375, height: 844 });
-    await page.goto(`/purchase-orders/${PO_ID}`);
-    await expect(page.getByRole("heading", { name: "PO-2026-0002", exact: true })).toBeVisible();
-
-    for (const name of [DE_FINANCE.actions.markAsSent, DE_FINANCE.actions.receiveGoods]) {
-      const box = (await page.getByRole("button", { name }).first().boundingBox())!;
-      expect(box.x + box.width, name).toBeLessThanOrEqual(375);
-      expect(box.height, name).toBeGreaterThanOrEqual(44);
-    }
-    await expectNoPageScroll(page);
   });
 
   // AUT-964 scenario 4: PO receive updates confirmed quantities and shows a success toast.

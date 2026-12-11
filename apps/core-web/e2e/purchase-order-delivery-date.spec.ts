@@ -58,31 +58,36 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     const errors = trackErrors(page);
     await mockShell(page);
     await mockCursorList(page, { path: '/api/purchase-orders', rows: [overdue, onTime, noDate], filterRows });
-    await page.goto('/purchase-orders');
 
-    const row = page.getByRole('row').filter({ hasText: overdue.order_number });
-    await expect(page.getByRole('columnheader', { name: DE_FINANCE.columns.deliveryDate })).toBeVisible();
-    await expect(row.getByText(deDate(dayFromToday(-1)))).toBeVisible();
-    await expect(row.getByText(OVERDUE_LABEL, { exact: true })).toBeVisible();
-    await expect(page.getByRole('row').filter({ hasText: onTime.order_number }).getByText(OVERDUE_LABEL)).toHaveCount(0);
-    await testInfo.attach('purchase-order-list-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-    expect(errors).toEqual([]);
-  });
+    await test.step('desktop list marks the overdue order and shows the date', async () => {
+      await page.goto('/purchase-orders');
 
-  test('WHEN the list is opened on a phone THEN the overdue marker is visible without page scroll', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await mockCursorList(page, { path: '/api/purchase-orders', rows: [overdue, onTime], filterRows });
-    await page.goto('/purchase-orders');
+      const row = page.getByRole('row').filter({ hasText: overdue.order_number });
+      await expect(page.getByRole('columnheader', { name: DE_FINANCE.columns.deliveryDate })).toBeVisible();
+      await expect(row.getByText(deDate(dayFromToday(-1)))).toBeVisible();
+      await expect(row.getByText(OVERDUE_LABEL, { exact: true })).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: onTime.order_number }).getByText(OVERDUE_LABEL)).toHaveCount(0);
+      await testInfo.attach('purchase-order-list-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
 
-    const card = page.locator('li[data-table-row="true"]').filter({ hasText: overdue.order_number });
-    await expect(card.getByText(OVERDUE_LABEL, { exact: true })).toBeInViewport({ ratio: 1 });
-    await expectNoPageScroll(page);
-    await testInfo.attach('purchase-order-list-overdue-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await test.step('phone card shows the overdue marker without page scroll', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/purchase-orders');
+
+      const card = page.locator('li[data-table-row="true"]').filter({ hasText: overdue.order_number });
+      await expect(card.getByText(OVERDUE_LABEL, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expectNoPageScroll(page);
+      await testInfo.attach('purchase-order-list-overdue-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    });
   });
 
   test('WHEN the overdue filter is applied THEN only overdue orders remain, the search stays and the chip toggles the filter off', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockShell(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+    );
     const requests = await mockCursorList(page, {
       path: '/api/purchase-orders',
       rows: [overdue, onTime, noDate],
@@ -91,40 +96,32 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     await page.goto('/purchase-orders');
     await expect(page.getByText(onTime.order_number)).toBeVisible();
 
-    const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.list.searchPlaceholder);
-    await search.fill('PO-2026-01');
-    await expect(search).toHaveValue('PO-2026-01');
-    await page.getByTestId('status-quick-filter-OVERDUE').click();
-    await expect(page.getByText(onTime.order_number)).toHaveCount(0);
-    await expect(page.getByText(overdue.order_number)).toBeVisible();
-    await expect(search).toHaveValue('PO-2026-01');
-    await expect(page.getByTestId('status-quick-filter-OVERDUE')).toHaveAttribute('aria-pressed', 'true');
-    expect(requests.list.some((url) => url.searchParams.get('status') === 'OVERDUE' && url.searchParams.get('search') === 'PO-2026-01')).toBe(true);
-    await testInfo.attach('purchase-order-list-overdue-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await test.step('chip filters overdue orders, keeps the search and toggles off', async () => {
+      const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.list.searchPlaceholder);
+      await search.fill('PO-2026-01');
+      await expect(search).toHaveValue('PO-2026-01');
+      await page.getByTestId('status-quick-filter-OVERDUE').click();
+      await expect(page.getByText(onTime.order_number)).toHaveCount(0);
+      await expect(page.getByText(overdue.order_number)).toBeVisible();
+      await expect(search).toHaveValue('PO-2026-01');
+      await expect(page.getByTestId('status-quick-filter-OVERDUE')).toHaveAttribute('aria-pressed', 'true');
+      expect(requests.list.some((url) => url.searchParams.get('status') === 'OVERDUE' && url.searchParams.get('search') === 'PO-2026-01')).toBe(true);
+      await testInfo.attach('purchase-order-list-overdue-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
-    await page.getByTestId('status-quick-filter-OVERDUE').click();
-    await expect(page.getByText(onTime.order_number)).toBeVisible();
-    expect(errors).toEqual([]);
-  });
+      await page.getByTestId('status-quick-filter-OVERDUE').click();
+      await expect(page.getByText(onTime.order_number)).toBeVisible();
+    });
 
-  test('WHEN "Überfällig" is chosen in Cmd+K THEN the list shows only overdue orders', async ({ page }, testInfo) => {
-    const errors = trackErrors(page);
-    await mockShell(page);
-    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
-    );
-    await mockCursorList(page, { path: '/api/purchase-orders', rows: [overdue, onTime, noDate], filterRows });
-    await page.goto('/purchase-orders');
-    await expect(page.getByText(onTime.order_number)).toBeVisible();
-
-    await page.keyboard.press('ControlOrMeta+k');
-    const palette = page.getByRole('dialog');
-    await palette.getByText(OVERDUE_LABEL, { exact: true }).click();
-    await expect(page.getByTestId('status-quick-filter-OVERDUE')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText(onTime.order_number)).toHaveCount(0);
-    await expect(page.getByText(overdue.order_number)).toBeVisible();
-    await testInfo.attach('purchase-order-list-overdue-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-    expect(errors).toEqual([]);
+    await test.step('Cmd+K Überfällig sets the overdue filter again', async () => {
+      await page.keyboard.press('ControlOrMeta+k');
+      const palette = page.getByRole('dialog');
+      await palette.getByText(OVERDUE_LABEL, { exact: true }).click();
+      await expect(page.getByTestId('status-quick-filter-OVERDUE')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByText(onTime.order_number)).toHaveCount(0);
+      await expect(page.getByText(overdue.order_number)).toBeVisible();
+      await testInfo.attach('purchase-order-list-overdue-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
   });
 
   test('WHEN no order is overdue THEN the filtered list shows the empty state', async ({ page }, testInfo) => {
