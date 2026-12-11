@@ -15,6 +15,7 @@ import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { resolvePrismaModelDelegate } from './prisma-delegate.js';
 import { PrismaTransactionContext } from './prisma-transaction-context.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
+import { deriveAuditEntityLabel } from '../audit/audit-entity-label.util.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { runWithDeferredVehicleMediaPurges } from '../vehicle-stock/vehicle-media/vehicle-media-purge.extension.js';
 import { runWithDeferredDashboardRealtimeEmits } from './prisma-dashboard-realtime.extension.js';
@@ -52,6 +53,7 @@ export interface AuditActorContext {
 interface AuditRecordPayload {
   model: string;
   entityId: string;
+  entityLabel: string | null;
   action: 'CREATE' | 'UPDATE' | 'DELETE';
   before: unknown;
   after: unknown;
@@ -464,6 +466,7 @@ function buildAuditLogData(
     tenant_id: actor.tenantId,
     entity_type: payload.model,
     entity_id: payload.entityId,
+    entity_label: payload.entityLabel,
     action: payload.action,
     actor_user_id: actor.user.userId ?? null,
     actor_email: actor.user.email ?? null,
@@ -624,6 +627,7 @@ function createUpdateRecord(
   return {
     model,
     entityId,
+    entityLabel: deriveAuditEntityLabel(model, afterRaw, beforeRaw),
     action: 'UPDATE',
     before: changeSet.before,
     after: changeSet.after,
@@ -643,6 +647,7 @@ function createDeleteRecord(
   return {
     model,
     entityId,
+    entityLabel: deriveAuditEntityLabel(model, beforeRaw),
     action: 'DELETE',
     before: redactedBefore.value,
     after: null,
@@ -734,6 +739,7 @@ function createCreateRecord(
   return {
     model,
     entityId,
+    entityLabel: deriveAuditEntityLabel(model, afterRaw),
     action: 'CREATE',
     before: null,
     after: redactedAfter.value,

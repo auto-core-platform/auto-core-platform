@@ -50,7 +50,8 @@ async function installApi(page: Page, requests: URL[]) {
         (!q.get('actorUserId') || row.actorUserId === q.get('actorUserId')) &&
         (!q.get('startDate') || row.occurredAt >= q.get('startDate')!) &&
         (!q.get('endDate') || row.occurredAt <= q.get('endDate')!) &&
-        (!search || row.entityId.toLowerCase().includes(search)),
+        (!q.get('entityType') || row.entityType === q.get('entityType')) &&
+        (!search || row.entityId.toLowerCase().includes(search) || String(row.entityLabel ?? '').toLowerCase().includes(search)),
     )
     if (q.get('sortField') === 'entityId') {
       const dir = q.get('sortDirection') === 'asc' ? 1 : -1
@@ -65,6 +66,9 @@ async function installApi(page: Page, requests: URL[]) {
       }),
     )
   })
+  await page.route(/\/api\/audit-logs\/entity-types$/, (route) =>
+    route.fulfill(json({ data: ['Customer', 'Invoice', 'TenantApiKey'] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/tenant-members(\?.*)?$/, (route) =>
@@ -136,6 +140,44 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
+    test('AUT-2194: the type is picked by its German name and the search finds the record by customer name', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests: URL[] = []
+      const customerRow: Row = {
+        ...rows[0]!,
+        id: 'audit-customer-huber',
+        entityType: 'Customer',
+        entityId: '5b0c1c4e-7a41-4d51-9f3d-0f4b2f6f9a11',
+        entityLabel: 'Hans Huber',
+        changedFields: ['phone'],
+      }
+      await installApi(page, requests)
+      await page.route(/\/api\/audit-logs\?.*/, (route) => {
+        const url = new URL(route.request().url())
+        requests.push(url)
+        const q = url.searchParams
+        const match = q.get('entityType') === 'Customer' && (q.get('search') ?? '').toLowerCase() === 'huber'
+        return route.fulfill(
+          json({ data: match ? [customerRow] : [], meta: { total: match ? 1 : 0, page: 1, limit: 20, totalPages: 1 } }),
+        )
+      })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await page.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType }).click()
+      await expect(page.getByRole('option', { name: deSettings.auditLogs.entityTypes.TenantApiKey })).toBeVisible()
+      await expect(page.getByRole('option', { name: 'TenantApiKey' })).toHaveCount(0)
+      await page.getByRole('option', { name: deSettings.auditLogs.entityTypes.Customer }).click()
+      await page.getByPlaceholder(deSettings.auditLogs.searchPlaceholder).first().fill('Huber')
+
+      await expect.poll(() => requests.some((url) => url.searchParams.get('entityType') === 'Customer' && url.searchParams.get('search') === 'Huber')).toBe(true)
+      await expect(page.getByRole('button', { name: new RegExp(customerRow.entityId) }).first()).toBeVisible()
+      if (width === 1280) await expect(page.getByText('Hans Huber').first()).toBeVisible()
+      await expect(page.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType })).toContainText(deSettings.auditLogs.entityTypes.Customer)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-logs-type-select-search-huber-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
     test('AUT-1648: a removed member shows as a DELETE row for TenantMember with the acting admin', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const removedMemberId = 'member-removed-1'
@@ -164,7 +206,7 @@ for (const width of [375, 1280] as const) {
       await entry.click()
       const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
       await expect(sheet).toBeVisible()
-      await expect(sheet).toContainText('TenantMember')
+      await expect(sheet).toContainText(deSettings.auditLogs.entityTypes.TenantMember)
       await expect(sheet).toContainText(removedMemberId)
       await expect(sheet).toContainText('anna@example.test')
       await testInfo.attach(`audit-logs-member-removed-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

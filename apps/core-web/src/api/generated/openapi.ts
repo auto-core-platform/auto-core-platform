@@ -543,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/entity-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audited entity types
+         * @description Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.
+         */
+        get: operations["AuditController_findEntityTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -9775,6 +9795,8 @@ export interface components {
             entityType: string;
             /** @description Target entity record ID */
             entityId: string;
+            /** @description Human-readable record name stored with the entry (customer name, document number, plate) */
+            entityLabel?: string | null;
             /**
              * @description Mutation action type
              * @enum {string}
@@ -9848,6 +9870,10 @@ export interface components {
             data: components["schemas"]["AuditLogResponseDto"][];
             /** @description Pagination metadata */
             meta: components["schemas"]["AuditLogPaginationMetaDto"];
+        };
+        AuditEntityTypeListResponseDto: {
+            /** @description Entity types that have audit entries in this tenant */
+            data: string[];
         };
         PurchaseOrderItemDto: {
             /**
@@ -22261,7 +22287,7 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId */
                 search?: string;
                 /** @description Sort direction (default: desc) */
                 sortDirection?: "asc" | "desc";
@@ -22283,6 +22309,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLogListResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_findEntityTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entity types with audit entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntityTypeListResponseDto"];
                 };
             };
         };

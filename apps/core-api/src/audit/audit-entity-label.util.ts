@@ -1,0 +1,62 @@
+type LabelRecord = Record<string, unknown>;
+
+const MAX_LABEL_LENGTH = 200;
+
+/** Model -> columns whose values (space-joined) name a record for people: customer name, document number, plate. */
+const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  Customer: [['company_name'], ['first_name', 'last_name']],
+  Vendor: [['name']],
+  Vehicle: [['plate'], ['make', 'model']],
+  CatalogItem: [['sku', 'name']],
+  PurchaseOrder: [['order_number']],
+  PurchaseInvoice: [['invoice_number']],
+  SalesOrder: [['order_number']],
+  Invoice: [['invoice_number']],
+  WorkshopOrder: [['order_number']],
+  Employee: [['name']],
+  LegalEntity: [['name']],
+  Site: [['name']],
+  Brand: [['name']],
+  Bay: [['name']],
+  StorageLocation: [['name']],
+  LoanerVehicle: [['display_name']],
+};
+
+const asRecord = (value: unknown): LabelRecord | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as LabelRecord)
+    : undefined;
+
+const text = (record: LabelRecord, field: string): string | undefined => {
+  const value = record[field];
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+};
+
+function labelFromRecord(
+  fieldSets: readonly (readonly string[])[],
+  record: LabelRecord,
+): string | undefined {
+  for (const fields of fieldSets) {
+    const parts = fields.map((field) => text(record, field));
+    if (parts.every((part) => part !== undefined)) return parts.join(' ');
+  }
+  return undefined;
+}
+
+/**
+ * Human-readable name of an audited record ("Huber Hans", "RE-2026-0007"), stored on the audit row so the log can be
+ * searched by it. The first record that yields a label wins (pass the freshest snapshot first).
+ */
+export function deriveAuditEntityLabel(
+  model: string,
+  ...records: unknown[]
+): string | null {
+  const fieldSets = LABEL_FIELDS[model];
+  if (!fieldSets) return null;
+  for (const raw of records) {
+    const record = asRecord(raw);
+    const label = record ? labelFromRecord(fieldSets, record) : undefined;
+    if (label) return label.slice(0, MAX_LABEL_LENGTH);
+  }
+  return null;
+}

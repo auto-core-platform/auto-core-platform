@@ -1529,7 +1529,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityType, entityId, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId",
             "schema": {
               "type": "string"
             }
@@ -1585,6 +1585,29 @@
           }
         },
         "summary": "List tenant audit logs",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
+    "/api/audit-logs/entity-types": {
+      "get": {
+        "description": "Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.",
+        "operationId": "AuditController_findEntityTypes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Entity types with audit entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEntityTypeListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List audited entity types",
         "tags": [
           "Audit Logs"
         ]
@@ -31905,6 +31928,11 @@
             "type": "string",
             "description": "Target entity record ID"
           },
+          "entityLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable record name stored with the entry (customer name, document number, plate)"
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -32061,6 +32089,21 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AuditEntityTypeListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Entity types that have audit entries in this tenant",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "PurchaseOrderItemDto": {

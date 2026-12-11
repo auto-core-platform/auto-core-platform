@@ -4,7 +4,7 @@ import { Eye, ShieldAlert, User, Server, Terminal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import type { AuditLog } from '@/api/audit'
-import { useAuditLogs } from '@/api/audit'
+import { useAuditEntityTypes, useAuditLogs } from '@/api/audit'
 import { useWorkshopSettings } from '@/api/workshop'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { useTenantMembers } from '@/api/tenant-members'
+import { AuditEntityIdCell, AuditEntityTypeBadge } from './AuditEntityCells'
 import { AuditLogFilters } from './AuditLogFilters'
 import {
   auditPresetRange,
@@ -91,6 +92,7 @@ export function AuditLogsTab() {
   const { data: responseData, isLoading, isError, refetch } = useAuditLogs(
     buildAuditLogQuery(queryParams, filters, timezone),
   )
+  const { data: entityTypes } = useAuditEntityTypes()
   const { data: members } = useTenantMembers({ limit: 100, includeInactive: true })
 
   const logs = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
@@ -123,22 +125,13 @@ export function AuditLogsTab() {
         accessorKey: 'entityType',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityType')} />,
         cell: ({ row }) => (
-          <Badge variant="outline" className="font-semibold text-foreground bg-muted/50">
-            {row.original.entityType}
-          </Badge>
+          <AuditEntityTypeBadge entityType={row.original.entityType} className="font-semibold text-foreground bg-muted/50" />
         ),
       },
       {
         accessorKey: 'entityId',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityId')} />,
-        cell: ({ row }) => (
-          <span
-            className="font-mono text-xs text-muted-foreground truncate max-w-[130px] block"
-            title={row.original.entityId}
-          >
-            {row.original.entityId}
-          </span>
-        ),
+        cell: ({ row }) => <AuditEntityIdCell log={row.original} />,
       },
       {
         id: 'actor',
@@ -218,6 +211,7 @@ export function AuditLogsTab() {
       <AuditLogFilters
         filters={filters}
         members={members?.data ?? []}
+        entityTypes={entityTypes}
         onChange={setFilter}
         onPreset={applyPreset}
       />
@@ -243,9 +237,7 @@ export function AuditLogsTab() {
               <SheetHeader>
                 <div className="flex items-center gap-2 mb-1">
                   <StatusBadge status={selectedLog.action} />
-                  <Badge variant="outline" className="font-semibold">
-                    {selectedLog.entityType}
-                  </Badge>
+                  <AuditEntityTypeBadge entityType={selectedLog.entityType} className="font-semibold" />
                 </div>
                 <SheetTitle className="text-xl">{t('auditLogs.sheet.title')}</SheetTitle>
                 <SheetDescription className="font-mono text-xs text-muted-foreground break-all">

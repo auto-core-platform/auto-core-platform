@@ -63,6 +63,7 @@ export function mapAuditLogRecordToDto(record: AuditLog): AuditLogResponseDto {
     tenantId: record.tenant_id,
     entityType: record.entity_type,
     entityId: record.entity_id,
+    entityLabel: record.entity_label,
     action: record.action,
     actorUserId: record.actor_user_id,
     actorEmail: record.actor_email,
@@ -183,6 +184,7 @@ export class AuditQueryBuilder {
     return [
       { entity_type: { contains: trimmed, mode: 'insensitive' } },
       { entity_id: { contains: trimmed, mode: 'insensitive' } },
+      { entity_label: { contains: trimmed, mode: 'insensitive' } },
       { actor_email: { contains: trimmed, mode: 'insensitive' } },
       { request_id: { contains: trimmed, mode: 'insensitive' } },
     ];
