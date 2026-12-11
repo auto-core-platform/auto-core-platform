@@ -45952,7 +45952,8 @@
           },
           "attended_hours": {
             "type": "string",
-            "description": "Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site."
+            "nullable": true,
+            "description": "Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read."
           },
           "clocked_hours": {
             "type": "string"
@@ -45984,7 +45985,8 @@
           },
           "missing_attendance_days": {
             "type": "number",
-            "description": "Past scheduled working days without any clock-in, without booked leave and not a closed holiday."
+            "nullable": true,
+            "description": "Past scheduled working days without any clock-in, without booked leave and not a closed holiday. Null without hr.attendance.read."
           },
           "closed_orders": {
             "type": "number"

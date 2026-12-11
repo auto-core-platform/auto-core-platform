@@ -84,6 +84,21 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.queryByTestId('kpi-missing-attendance')).not.toBeInTheDocument()
   })
 
+  it('hides the attendance columns and note when the API sends no attendance figures', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    const hidden = { ...row, attended_hours: null, presence_utilisation_percent: null, missing_attendance_days: null }
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { ...reportData, data: [hidden], totals: { ...reportData.totals, ...hidden, key: 'total' } },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const columns = deReports.workshopKpi.laborPerformance.columns
+    expect(screen.queryByRole('columnheader', { name: columns.attended })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: columns.missingDays })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-missing-attendance')).not.toBeInTheDocument()
+  })
+
   it.each([
     ['the range ends today', { effective_to: '2026-01-31' }],
     ['the API sends no effective_to', { effective_to: undefined, to: '2026-12-31' }],

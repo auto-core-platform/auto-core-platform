@@ -5,7 +5,7 @@ import {
   localDateStartUtc,
 } from './workshop-kpi-reports.math.js';
 
-type KpiAttendanceEvent = {
+export type KpiAttendanceEvent = {
   employee_id: string;
   type: AttendanceEventType;
   occurred_at: Date;
@@ -14,6 +14,8 @@ type KpiAttendanceEvent = {
 /** Present minutes per `employeeId:date` (site-local day) and the local "today" used for the open-day rule. */
 export type KpiAttendanceIndex = {
   minutes: Map<string, number>;
+  /** `employeeId:date` keys with at least one CLOCK_IN. */
+  clockedIn: Set<string>;
   today: string;
 };
 
@@ -26,6 +28,8 @@ function nextIsoDate(isoDate: string): string {
 /**
  * Present time per employee and local day from the effective attendance events
  * (CLOCK_IN until the next event; breaks and doctor visits excluded, same rule as the clock summary).
+ * Events are grouped by site-local day and only those inside the report range are read, so the part of a shift
+ * after midnight is not carried over to the next day.
  */
 export function buildAttendanceIndex(
   events: readonly KpiAttendanceEvent[],
@@ -38,6 +42,7 @@ export function buildAttendanceIndex(
     byDay.set(key, [...(byDay.get(key) ?? []), event]);
   }
   const minutes = new Map<string, number>();
+  const clockedIn = new Set<string>();
   for (const [key, dayEvents] of byDay) {
     const date = key.slice(key.indexOf(':') + 1);
     const summary = summarizeAttendanceDay(
@@ -50,8 +55,10 @@ export function buildAttendanceIndex(
       localDateStartUtc(nextIsoDate(date), timezone),
     );
     minutes.set(key, summary.workMinutes);
+    if (dayEvents.some((event) => event.type === 'CLOCK_IN'))
+      clockedIn.add(key);
   }
-  return { minutes, today: localDateForInstant(now, timezone) };
+  return { minutes, clockedIn, today: localDateForInstant(now, timezone) };
 }
 
 /**
@@ -67,7 +74,7 @@ export function attendanceForDay(
 ): { attendedMinutes: number; missing: boolean } {
   const attendedMinutes = index.minutes.get(`${employeeId}:${date}`) ?? 0;
   const missing =
-    attendedMinutes === 0 &&
+    !index.clockedIn.has(`${employeeId}:${date}`) &&
     availableMinutes > 0 &&
     !leaveMinutes &&
     date < index.today;

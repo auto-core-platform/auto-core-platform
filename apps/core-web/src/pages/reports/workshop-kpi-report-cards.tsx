@@ -10,7 +10,7 @@ import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableFooter, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
-import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
+import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
 import { KpiDelta, deltaValue, previousRowFor, type KpiCompareMode, type KpiDeltaMetric } from './workshop-kpi-compare'
@@ -121,6 +121,7 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
   const first = periodGrouped ? (isTotal ? `${label} · ${period}` : period) : label
   const FirstCell = isTotal ? TableHead : TableCell
   const unassigned = row.key === KPI_UNASSIGNED_ROW_KEY
+  const showAttendance = hasAttendanceData(report)
 
   return (
     <>
@@ -148,10 +149,10 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
       <TableCell>{money(row.effective_hourly_rate, missing)}</TableCell>
       <TableCell>{money(row.revenue_per_clocked_hour, missing)}</TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
-      <TableCell>{number(row.attended_hours, '', missing)}</TableCell>
+      {showAttendance && <TableCell>{number(row.attended_hours, '', missing)}</TableCell>}
       <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
-      <TableCell>{number(row.presence_utilisation_percent, ' %', missing)}</TableCell>
-      <TableCell>{row.missing_attendance_days}</TableCell>
+      {showAttendance && <TableCell>{number(row.presence_utilisation_percent, ' %', missing)}</TableCell>}
+      {showAttendance && <TableCell>{row.missing_attendance_days ?? missing}</TableCell>}
       <TableCell>
         <OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />
       </TableCell>
@@ -198,6 +199,7 @@ export function LaborPerformanceCard({
 }) {
   const { t } = useTranslation(['reports', 'common'])
   const periodGrouped = Boolean(report && report.meta.groupBy !== 'mechanic')
+  const showAttendance = hasAttendanceData(report)
   const headings = useMemo(
     () => [
       ...(periodGrouped
@@ -214,13 +216,14 @@ export function LaborPerformanceCard({
       t('workshopKpi.laborPerformance.columns.effectiveHourlyRate'),
       t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
       t('workshopKpi.laborPerformance.columns.available'),
-      t('workshopKpi.laborPerformance.columns.attended'),
+      ...(showAttendance ? [t('workshopKpi.laborPerformance.columns.attended')] : []),
       t('workshopKpi.laborPerformance.columns.clocked'),
-      t('workshopKpi.laborPerformance.columns.presenceUtilisation'),
-      t('workshopKpi.laborPerformance.columns.missingDays'),
+      ...(showAttendance
+        ? [t('workshopKpi.laborPerformance.columns.presenceUtilisation'), t('workshopKpi.laborPerformance.columns.missingDays')]
+        : []),
       t('workshopKpi.laborPerformance.columns.openTimes'),
     ],
-    [t, periodGrouped],
+    [t, periodGrouped, showAttendance],
   )
   const totals = report && report.data.length > 0 ? splitKpiRows(report).totals : null
 
@@ -258,7 +261,7 @@ export function LaborPerformanceCard({
           )}
         </Table>
         </div>
-        {totals && totals.missing_attendance_days > 0 && (
+        {totals && (totals.missing_attendance_days ?? 0) > 0 && (
           <p role="status" className="mt-3 text-sm" data-testid="kpi-missing-attendance">
             {t('workshopKpi.laborPerformance.missingNote', { count: totals.missing_attendance_days })}
           </p>

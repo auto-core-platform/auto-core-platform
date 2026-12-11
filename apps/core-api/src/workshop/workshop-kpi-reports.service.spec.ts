@@ -1923,4 +1923,75 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       missing_attendance_days: 0,
     });
   });
+
+  it('counts only days scheduled at the report site, not clock-ins from days at another site', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    const { service } = reportService({
+      ...base,
+      schedules: [
+        schedule,
+        {
+          ...schedule,
+          site_id: 'site-2',
+          effective_from: new Date('2026-12-09T00:00:00.000Z'),
+        },
+      ],
+      attendanceEvents: [
+        at('CLOCK_IN', '2026-12-07T08:00:00Z'),
+        at('CLOCK_OUT', '2026-12-07T16:00:00Z'),
+        // Wed 09.12. onwards the mechanic works at site-2: these 8 h belong to that site
+        at('CLOCK_IN', '2026-12-09T08:00:00Z'),
+        at('CLOCK_OUT', '2026-12-09T16:00:00Z'),
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    // Mon + Tue at site-1: 8 h present, Tue has no clock-in
+    expect(report.totals).toMatchObject({
+      available_hours: '16.00',
+      attended_hours: '8.00',
+      missing_attendance_days: 1,
+    });
+  });
+
+  it('does not count a day with a clock-in but no clock-out as missing', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    const { service } = reportService({
+      ...base,
+      attendanceEvents: [
+        at('CLOCK_IN', '2026-12-07T08:00:00Z'),
+        at('DOCTOR', '2026-12-08T08:00:00Z'),
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    // Mon: open clock-in, Tue: doctor only (no CLOCK_IN) -> Tue, Wed, Thu, Fri
+    expect(report.totals.missing_attendance_days).toBe(4);
+  });
+
+  it('hides attendance figures and skips the attendance query without hr.attendance.read (SALES)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    const { service, prisma } = reportService({
+      ...base,
+      role: 'SALES',
+      attendanceEvents: [
+        at('CLOCK_IN', '2026-12-07T08:00:00Z'),
+        at('CLOCK_OUT', '2026-12-07T16:00:00Z'),
+      ],
+    });
+
+    const report = await service.getReport({ ...query, groupBy: 'mechanic' });
+
+    expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
+    for (const row of [...report.data, report.totals]) {
+      expect(row).toMatchObject({
+        attended_hours: null,
+        presence_utilisation_percent: null,
+        missing_attendance_days: null,
+        available_hours: '40.00',
+      });
+    }
+  });
 });

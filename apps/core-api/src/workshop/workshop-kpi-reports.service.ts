@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
+import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
 import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import {
   dateOnly,
@@ -31,6 +32,7 @@ import {
 import {
   attendanceForDay,
   buildAttendanceIndex,
+  type KpiAttendanceEvent,
   type KpiAttendanceIndex,
 } from './workshop-kpi-attendance.js';
 import {
@@ -229,6 +231,21 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   };
 }
 
+/** Attendance figures are HR data: without hr.attendance.read they are null, not zero. */
+function withAttendanceAccess(
+  row: WorkshopKpiReportRowDto,
+  allowed: boolean,
+): WorkshopKpiReportRowDto {
+  return allowed
+    ? row
+    : {
+        ...row,
+        attended_hours: null,
+        presence_utilisation_percent: null,
+        missing_attendance_days: null,
+      };
+}
+
 function addHours(target: MetricAccumulator, hours: Prisma.Decimal): void {
   target.clockedHours = target.clockedHours.plus(hours);
 }
@@ -404,12 +421,13 @@ function availableMinutesOnDate(
 
 function addAttendance(
   accumulator: MetricAccumulator,
-  attendance: KpiAttendanceIndex,
+  attendance: KpiAttendanceIndex | null,
   employeeId: string,
   date: string,
   availableMinutes: number,
   leaveMinutes: number | undefined,
 ): void {
+  if (!attendance) return;
   const day = attendanceForDay(
     attendance,
     employeeId,
@@ -429,7 +447,7 @@ function addAvailableMinutes(
     'employees' | 'schedules' | 'leaveRequests' | 'holidays'
   >,
   dates: string[],
-  attendance: KpiAttendanceIndex,
+  attendance: KpiAttendanceIndex | null,
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -988,11 +1006,16 @@ export class WorkshopKpiReportsService {
     const availableDates = dates.filter((date) => date <= effectiveTo);
     const rangeStart = localDateStartUtc(query.from, site.timezone);
     const rangeEnd = localDateStartUtc(this.nextDate(query.to), site.timezone);
+    // Time-clock data is HR data (hr.attendance.read, ADMINS): other report readers get null attendance figures.
+    const canReadAttendance = canReadBoardAttendance(
+      this.tenantContext.getAuthenticatedUser()?.role,
+    );
     const data = await this.loadReportData(
       tenantId,
       query,
       rangeStart,
       rangeEnd,
+      canReadAttendance,
     );
 
     const buckets = createBuckets(query, site.timezone, data.employees, dates);
@@ -1000,7 +1023,9 @@ export class WorkshopKpiReportsService {
       buckets,
       data,
       availableDates,
-      buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date()),
+      canReadAttendance
+        ? buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date())
+        : null,
     );
     addClockedHours(
       buckets,
@@ -1040,7 +1065,9 @@ export class WorkshopKpiReportsService {
     );
 
     return {
-      data: entries.map(rowFromAccumulator),
+      data: entries.map((entry) =>
+        withAttendanceAccess(rowFromAccumulator(entry), canReadAttendance),
+      ),
       meta: {
         from: query.from,
         to: query.to,
@@ -1052,7 +1079,10 @@ export class WorkshopKpiReportsService {
           ([id, orderNumber]) => ({ id, order_number: orderNumber }),
         ),
       },
-      totals: totalRow(query, entries, invoiceTotals, data.invoices),
+      totals: withAttendanceAccess(
+        totalRow(query, entries, invoiceTotals, data.invoices),
+        canReadAttendance,
+      ),
       parts_turnover: partsTurnover,
       open_labor_entries: openLaborEntries,
     };
@@ -1095,6 +1125,7 @@ export class WorkshopKpiReportsService {
     query: WorkshopKpiReportQueryDto,
     rangeStart: Date,
     rangeEnd: Date,
+    canReadAttendance: boolean,
   ) {
     const [
       employees,
@@ -1219,18 +1250,20 @@ export class WorkshopKpiReportsService {
           },
         },
       }),
-      this.prisma.attendanceEvent.findMany({
-        where: {
-          tenant_id: tenantId,
-          employee: {
-            is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC },
-          },
-          occurred_at: { gte: rangeStart, lt: rangeEnd },
-          ...EFFECTIVE_ATTENDANCE_WHERE,
-        },
-        select: { employee_id: true, type: true, occurred_at: true },
-        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-      }),
+      canReadAttendance
+        ? this.prisma.attendanceEvent.findMany({
+            where: {
+              tenant_id: tenantId,
+              employee: {
+                is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC },
+              },
+              occurred_at: { gte: rangeStart, lt: rangeEnd },
+              ...EFFECTIVE_ATTENDANCE_WHERE,
+            },
+            select: { employee_id: true, type: true, occurred_at: true },
+            orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+          })
+        : Promise.resolve([] as KpiAttendanceEvent[]),
     ]);
     return {
       employees,

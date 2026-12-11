@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
-import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
+import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
 
@@ -137,6 +137,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     )
   }
   const { rows, periodGrouped } = splitKpiRows(report)
+  const showAttendance = hasAttendanceData(report)
   const label = {
     utilisation: t('workshopKpi.laborPerformance.columns.utilisation'),
     productivity: t('workshopKpi.laborPerformance.columns.productivity'),
@@ -174,9 +175,13 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />
-              <CardValue label={label.attended} value={number(row.attended_hours, ' h', missing)} />
-              <CardValue label={label.presenceUtilisation} value={number(row.presence_utilisation_percent, ' %', missing)} />
-              <CardValue label={label.missingDays} value={String(row.missing_attendance_days)} />
+              {showAttendance && (
+                <>
+                  <CardValue label={label.attended} value={number(row.attended_hours, ' h', missing)} />
+                  <CardValue label={label.presenceUtilisation} value={number(row.presence_utilisation_percent, ' %', missing)} />
+                  <CardValue label={label.missingDays} value={row.missing_attendance_days ?? missing} />
+                </>
+              )}
               <CardValue label={label.orders} value={String(row.closed_orders)} />
               <CardValue
                 label={label.openTimes}
