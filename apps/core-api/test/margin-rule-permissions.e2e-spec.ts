@@ -26,6 +26,7 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
   let prisma: PrismaService;
   let tenant: Awaited<ReturnType<typeof createTestTenant>>;
   const bearers = {} as Record<Role, string>;
+  let ruleId: string;
 
   const get = (path: string, role: Role) =>
     request(app.getHttpServer())
@@ -58,6 +59,12 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
         role,
       );
     }
+    const created = await request(app.getHttpServer())
+      .post('/api/margin-rules')
+      .set('Authorization', bearers.ADMIN)
+      .send({ name: 'Seed Rule', markup_percent: 20, priority: 5 })
+      .expect(201);
+    ruleId = created.body.id;
   });
 
   afterAll(async () => {
@@ -65,23 +72,64 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
     await teardownTestApp(app);
   });
 
-  describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it('refuses list and threshold reads with 403', async () => {
-      await get('', role).expect(403);
-      await get('/threshold', role).expect(403);
-    });
+  const writes: ReadonlyArray<{
+    label: string;
+    send: (auth: string) => request.Test;
+  }> = [
+    {
+      label: 'POST /',
+      send: (auth) =>
+        request(app.getHttpServer())
+          .post('/api/margin-rules')
+          .set('Authorization', auth)
+          .send({ name: 'Denied', markup_percent: 10 }),
+    },
+    {
+      label: 'PUT /threshold',
+      send: (auth) =>
+        request(app.getHttpServer())
+          .put('/api/margin-rules/threshold')
+          .set('Authorization', auth)
+          .send({ price_jump_threshold_percent: 15 }),
+    },
+    {
+      label: 'PUT /:id',
+      send: (auth) =>
+        request(app.getHttpServer())
+          .put(`/api/margin-rules/${ruleId}`)
+          .set('Authorization', auth)
+          .send({ name: 'Denied', markup_percent: 11 }),
+    },
+    {
+      label: 'PATCH /:id',
+      send: (auth) =>
+        request(app.getHttpServer())
+          .patch(`/api/margin-rules/${ruleId}`)
+          .set('Authorization', auth)
+          .send({ markup_percent: 12 }),
+    },
+    {
+      label: 'DELETE /:id',
+      send: (auth) =>
+        request(app.getHttpServer())
+          .delete(`/api/margin-rules/${ruleId}`)
+          .set('Authorization', auth),
+    },
+  ];
 
-    it('refuses writes with 403', async () => {
-      await request(app.getHttpServer())
-        .post('/api/margin-rules')
-        .set('Authorization', bearers[role])
-        .send({ name: 'Denied', markup_percent: 10 })
-        .expect(403);
-      await request(app.getHttpServer())
-        .put('/api/margin-rules/threshold')
-        .set('Authorization', bearers[role])
-        .send({ price_jump_threshold_percent: 15 })
-        .expect(403);
+  describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
+    it('refuses list and threshold reads with 403 from the permission guard', async () => {
+      for (const path of ['', '/threshold']) {
+        const res = await get(path, role).expect(403);
+        expect(res.body.message).toBe('Missing permission for this operation.');
+      }
+    });
+  });
+
+  describe.each(['ACCOUNTING', 'TECH', 'SALES'] as const)('role %s', (role) => {
+    it.each(writes)('refuses $label with 403', async ({ send }) => {
+      const res = await send(bearers[role]).expect(403);
+      expect(res.body.message).toBe('Missing permission for this operation.');
     });
   });
 
@@ -94,12 +142,24 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
     });
   });
 
-  it('refuses SALES writes with 403 and lets ADMIN create and delete in tenant scope', async () => {
-    await request(app.getHttpServer())
-      .post('/api/margin-rules')
-      .set('Authorization', bearers.SALES)
-      .send({ name: 'Sales Rule', markup_percent: 10 })
-      .expect(403);
+  describe.each(['OWNER', 'ADMIN'] as const)('role %s', (role) => {
+    it('updates a rule with PUT and PATCH in tenant scope', async () => {
+      const put = await request(app.getHttpServer())
+        .put(`/api/margin-rules/${ruleId}`)
+        .set('Authorization', bearers[role])
+        .send({ name: `Put by ${role}`, markup_percent: 21 })
+        .expect(200);
+      expect(put.body).toMatchObject({ id: ruleId, name: `Put by ${role}` });
+      const patch = await request(app.getHttpServer())
+        .patch(`/api/margin-rules/${ruleId}`)
+        .set('Authorization', bearers[role])
+        .send({ markup_percent: 22 })
+        .expect(200);
+      expect(patch.body.id).toBe(ruleId);
+    });
+  });
+
+  it('lets ADMIN create and delete a rule', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/margin-rules')
       .set('Authorization', bearers.ADMIN)
