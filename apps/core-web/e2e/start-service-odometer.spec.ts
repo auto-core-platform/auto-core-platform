@@ -32,6 +32,7 @@ async function mockJson(page: Page, path: string, body: unknown) {
 
 async function openDialog(page: Page, lastOdometer: unknown, viewport: { width: number; height: number }) {
   const posted: Array<Record<string, unknown>> = []
+  await mockJson(page, `/api/customers/${vehicle.customer.id}`, { id: vehicle.customer.id, phone: null })
   await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
   await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
   await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])

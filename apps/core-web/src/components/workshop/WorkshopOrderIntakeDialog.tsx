@@ -132,8 +132,9 @@ export function WorkshopOrderIntakeDialog({
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const loaner = useIntakeLoaner()
   // The callback number is prefilled from the customer the order will belong to (AUT-1962).
-  const commitmentCustomerId =
-    (activeTab === 'existing' ? selectedVehicle?.customer?.id : customerMode === 'existing' ? selectedCustomer?.id : undefined) ?? ''
+  const commitmentCustomerId = pickerlMode
+    ? ''
+    : ((activeTab === 'existing' ? selectedVehicle?.customer?.id : customerMode === 'existing' ? selectedCustomer?.id : undefined) ?? '')
   const commitments = useIntakeCommitments(commitmentCustomerId)
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
