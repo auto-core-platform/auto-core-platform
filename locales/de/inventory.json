@@ -796,6 +796,7 @@
       "dispose": "Entsorgen",
       "location": "Lagerort",
       "selectRack": "Regal wählen",
+      "bin": "Fach",
       "noRack": "Noch kein Reifenregal angelegt.",
       "noRackLink": "Lagerort anlegen",
       "noOtherRack": "Kein anderes Reifenregal vorhanden.",
@@ -940,6 +941,12 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    },
+    "binOccupancy": {
+      "occupied": "Belegt durch {{occupants}}",
+      "confirm": "Trotzdem belegen",
+      "suggest": "Nächstes freies Fach: {{bin}}",
+      "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
     "swap": {
       "title": "Räderwechsel",

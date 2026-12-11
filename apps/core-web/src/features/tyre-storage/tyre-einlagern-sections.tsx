@@ -12,6 +12,8 @@ import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
 import { NoRackHint } from './NoRackHint'
+import { TyreBinField } from './TyreBinField'
+import type { BinOccupancyGate } from './use-bin-occupancy-gate'
 import { SameSeasonSets } from './SameSeasonSets'
 import { seasonLabelKey, type EinlagernDraft, type EinlagernStep } from './tyre-einlagern-model'
 
@@ -162,13 +164,14 @@ type StorageSectionProps = {
   vehicleId?: string | null
   customerId?: string | null
   showErrors: boolean
+  bin: BinOccupancyGate
 }
 
 function locationLabel(location: StorageLocation): string {
   return location.name && location.name !== location.code ? `${location.name} · ${location.code}` : location.code
 }
 
-export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors }: StorageSectionProps) {
+export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, bin }: StorageSectionProps) {
   const { t } = useTranslation('inventory')
   const noRack = showErrors && !draft.locationId
   return (
@@ -184,10 +187,8 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
         </Select>
         <NoRackHint show={locations.length === 0} />
       </Field>
-      <Field id="einlagern-bin" label={t('tyreStorage.einlagern.bin')} invalid={false}>
-        <Input id="einlagern-bin" className="min-h-11" value={draft.binLabel} maxLength={64}
-          onChange={(event) => update({ binLabel: event.target.value })} />
-      </Field>
+      <TyreBinField id="einlagern-bin" label={t('tyreStorage.einlagern.bin')} value={draft.binLabel} gate={bin}
+        showErrors={showErrors} onChange={(binLabel) => update({ binLabel })} />
       <Field id="einlagern-order" label={t('tyreStorage.einlagern.order')} invalid={false}>
         <WorkshopOrderPicker id="einlagern-order" ariaLabel={t('tyreStorage.einlagern.order')} vehicleId={vehicleId}
           customerId={customerId} value={draft.workshopOrderId} preselectToday
@@ -213,6 +214,7 @@ type SectionsProps = {
   vehicles: VehicleOption[]
   locations: StorageLocation[]
   showErrors: boolean
+  bin: BinOccupancyGate
   measurement: React.ReactNode
   sameSeasonSets: TyreSet[]
   onReuse: (set: TyreSet) => void
@@ -239,7 +241,7 @@ export function EinlagernSections(props: SectionsProps) {
       </EinlagernSection>
       <EinlagernSection id="storage" active={step === 'storage'}>
         <StorageSectionFields draft={draft} update={update} hydrate={hydrate} locations={props.locations}
-          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} />
+          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} bin={props.bin} />
       </EinlagernSection>
     </>
   )

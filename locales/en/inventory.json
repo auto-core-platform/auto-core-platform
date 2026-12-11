@@ -796,6 +796,7 @@
       "dispose": "Dispose",
       "location": "Location",
       "selectRack": "Select rack",
+      "bin": "Bin",
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
       "noOtherRack": "No other tyre rack available.",
@@ -940,6 +941,12 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    },
+    "binOccupancy": {
+      "occupied": "Occupied by {{occupants}}",
+      "confirm": "Use anyway",
+      "suggest": "Next free bin: {{bin}}",
+      "loadFailed": "Could not load bin occupancy."
     },
     "swap": {
       "title": "Wheel swap",
