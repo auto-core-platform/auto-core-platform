@@ -995,6 +995,13 @@
       "sourceFile": "api/workshop-site-copy.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Copying holidays skips dates that collide with existing ones; the server checks admin role and source-site authorization and reports copied and skipped counts."
+    },
+    {
+      "operationId": "marginRule.preview",
+      "owningHook": "usePreviewMarginRule",
+      "sourceFile": "api/margin-rules.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Read-only sample calculation: the server evaluates the active rules and nothing is written, so there is nothing to apply optimistically."
     }
   ]
 }

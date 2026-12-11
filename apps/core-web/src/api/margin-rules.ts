@@ -134,6 +134,7 @@ export { useVendorArticles } from './vendors'
 
 export function usePreviewMarginRule() {
   return useMutation({
+    mutationKey: ['margin-rules', 'preview'],
     mutationFn: async (payload: PreviewMarginRulePayload) => {
       const response = await fetchWithAuth('/api/margin-rules/preview', {
         method: 'POST',

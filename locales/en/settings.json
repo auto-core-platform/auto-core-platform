@@ -422,7 +422,7 @@
       "brand": "Brand (optional)",
       "revenueGroup": "Revenue group (optional)",
       "submit": "Calculate",
-      "hint": "Uses the active rules like the price list import. The sample saves nothing.",
+      "info": "Uses the active rules like the price list import. The sample saves nothing.",
       "infoAria": "Show sample hint",
       "costInvalid": "Enter a cost price above 0.",
       "failed": "Could not calculate the sample",

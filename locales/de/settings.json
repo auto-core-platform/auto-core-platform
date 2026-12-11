@@ -422,7 +422,7 @@
       "brand": "Marke (optional)",
       "revenueGroup": "Erlösgruppe (optional)",
       "submit": "Berechnen",
-      "hint": "Rechnet mit den aktiven Regeln wie der Preislistenimport. Die Probe speichert nichts.",
+      "info": "Rechnet mit den aktiven Regeln wie der Preislistenimport. Die Probe speichert nichts.",
       "infoAria": "Hinweis zur Probe anzeigen",
       "costInvalid": "Bitte einen Einkaufspreis über 0 angeben.",
       "failed": "Probe konnte nicht berechnet werden",

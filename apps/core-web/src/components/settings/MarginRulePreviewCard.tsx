@@ -130,7 +130,7 @@ export function MarginRulePreviewCard({
             {t("marginRules.preview.title")}
           </CardTitle>
           <InfoHint label={t("marginRules.preview.infoAria")}>
-            {t("marginRules.preview.hint")}
+            {t("marginRules.preview.info")}
           </InfoHint>
         </div>
       </CardHeader>
