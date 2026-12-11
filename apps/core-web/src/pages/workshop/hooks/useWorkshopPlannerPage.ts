@@ -13,7 +13,11 @@ export function useWorkshopPlannerPage() {
   const navigate = useNavigate()
   const [viewMode, setViewMode] = usePlannerViewMode()
   const query = useWorkshopPlannerQuery(viewMode)
-  const { performReschedule, pendingMoves } = usePlannerPendingReschedule(t)
+  const rescheduleContext = React.useMemo(
+    () => ({ bookings: query.bookings, bays: query.bays, plannerTimezone: query.plannerTimezone }),
+    [query.bookings, query.bays, query.plannerTimezone],
+  )
+  const { performReschedule, pendingMoves } = usePlannerPendingReschedule(t, rescheduleContext)
 
   const extendBooking = React.useCallback<PlannerExtendHandler>(
     (booking, endIso) => {
