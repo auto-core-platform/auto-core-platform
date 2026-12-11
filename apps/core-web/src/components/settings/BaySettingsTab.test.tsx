@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBays } from '@/api/bays'
@@ -78,5 +78,44 @@ describe('BaySettingsTab', () => {
     const activeRow = screen.getByText('Bühne 1').closest('tr')!
     expect(activeRow).not.toHaveTextContent(deSettings.bays.active)
     expect(screen.getByText(deSettings.bays.inactive)).toBeInTheDocument()
+  })
+
+  describe('update and delete permissions (AUT-2142)', () => {
+    const bayRows = () =>
+      vi.mocked(useBays).mockReturnValue({
+        data: {
+          data: [{ id: 'bay-1', name: 'Bühne 1', isActive: true, sortOrder: 1 }],
+          meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+        },
+        isLoading: false,
+      } as never)
+
+    const renderTab = () =>
+      render(
+        <MemoryRouter>
+          <BaySettingsTab />
+        </MemoryRouter>,
+      )
+
+    it('WHEN the member holds bay.update and bay.delete THEN the name is inline editable and both row actions show', () => {
+      access.role = 'ADMIN'
+      bayRows()
+      renderTab()
+      expect(screen.getByRole('button', { name: /Bühne 1/ })).toBeInTheDocument()
+      fireEvent.contextMenu(screen.getByText('Bühne 1').closest('tr')!)
+      expect(screen.getByText(deSettings.bays.delete)).toBeInTheDocument()
+      expect(screen.getByText(deSettings.legalEntities.table.deactivate)).toBeInTheDocument()
+    })
+
+    it('WHEN the member holds neither bay.update nor bay.delete THEN the name is read-only and no row action shows', () => {
+      access.role = 'ACCOUNTING'
+      bayRows()
+      renderTab()
+      expect(screen.getByText('Bühne 1')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Bühne 1/ })).not.toBeInTheDocument()
+      fireEvent.contextMenu(screen.getByText('Bühne 1').closest('tr')!)
+      expect(screen.queryByText(deSettings.bays.delete)).not.toBeInTheDocument()
+      expect(screen.queryByText(deSettings.legalEntities.table.deactivate)).not.toBeInTheDocument()
+    })
   })
 })

@@ -4,7 +4,7 @@
     "title": "Settings",
     "description": "Manage your platform configuration, master data, and storage locations.",
     "backToOverview": "Back to settings",
-    "sectionRestricted": "This section is available to administrators only.",
+    "sectionRestricted": "No permission for this section.",
     "readOnly": "Read-only – changes by admin"
   },
   "overview": {

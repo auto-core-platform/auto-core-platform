@@ -3,6 +3,7 @@ import {
   authSessionResult,
   brandsResult,
   financeSettingsResult,
+  locationTreeResult,
   revenueGroupsResult,
   updateFinanceSettingsResult,
 } from './SettingsPage.test.support.test'
@@ -99,6 +100,8 @@ function submitFinanceForm() {
 beforeEach(() => {
   vi.clearAllMocks()
   setRole('ADMIN')
+  accessState.without = []
+  Object.assign(locationTreeResult, { data: [], isLoading: false })
   authSessionResult.isLoading = false
   Object.assign(financeSettingsResult, { data: { ...defaultFinanceData }, isLoading: false })
   Object.assign(updateFinanceSettingsResult, { isPending: false })
@@ -563,5 +566,31 @@ describe('SettingsPage characterization: accounting export sub tab', () => {
 
     expect(await screen.findByText('Accounting export tab content')).toBeVisible()
     expect(screen.queryByLabelText(deSettings.finance.invoicing.prefix)).not.toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142)', () => {
+  const location = { id: 'loc-1', name: 'Hauptlager', code: 'HL', type: 'warehouse', children: [] as never[] }
+
+  it('WHEN the member reads but cannot manage locations THEN no create card, no delete button, read-only hint', () => {
+    setRole('SALES')
+    accessState.without = ['stock.location.manage']
+    Object.assign(locationTreeResult, { data: [location] })
+    renderSettings('/locations')
+
+    expect(screen.getByText('Hauptlager')).toBeVisible()
+    expect(screen.queryByText(deSettings.storageLocations.add.title)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lagerort Hauptlager/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('settings-read-only-hint')).toHaveTextContent(deSettings.page.readOnly)
+  })
+
+  it('WHEN the member can manage locations THEN create card and delete button show without hint', () => {
+    setRole('SALES')
+    Object.assign(locationTreeResult, { data: [location] })
+    renderSettings('/locations')
+
+    expect(screen.getAllByText(deSettings.storageLocations.add.title).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Lagerort Hauptlager/ })).toBeVisible()
+    expect(screen.queryByTestId('settings-read-only-hint')).not.toBeInTheDocument()
   })
 })
