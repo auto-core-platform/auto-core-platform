@@ -23,7 +23,10 @@ type CommitmentError = 'pickupPast' | 'limitInvalid'
 export function useIntakeCommitments(customerId: string) {
   const customer = useCustomer<{ phone?: string | null }>(customerId)
   const [pickup, setPickup] = useState('')
-  const [phoneInput, setPhoneInput] = useState<string | null>(null)
+  const [edited, setEdited] = useState<{ customerId: string; value: string } | null>(null)
+  // An edited number belongs to the customer it was typed for: another customer gets their own number.
+  const phoneInput = edited?.customerId === customerId ? edited.value : null
+  const setPhoneInput = (value: string | null) => setEdited(value === null ? null : { customerId, value })
   const [limit, setLimit] = useState('')
   const [error, setError] = useState<CommitmentError | null>(null)
   const phone = phoneInput ?? customer.data?.phone ?? ''
