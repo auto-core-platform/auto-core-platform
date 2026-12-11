@@ -8,35 +8,45 @@ const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
 // Off-axis offset weighs more than distance along the axis, so Left/Right stays in the bay and Up/Down in the time column.
 const CROSS_AXIS_WEIGHT = 10
 
+type Rect = { left: number; right: number; top: number; bottom: number; width: number; height: number }
+
+const centreOf = (rect: Rect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+
+/** Distance the candidate lies beyond the origin's edge in the key's direction (negative = overlapping or behind). */
+function distanceBeyondEdge(origin: Rect, rect: Rect, horizontal: boolean, sign: number): number {
+  if (horizontal) return sign < 0 ? origin.left - rect.right : rect.left - origin.right
+  return sign < 0 ? origin.top - rect.bottom : rect.top - origin.bottom
+}
+
+/** Lower is better: close along the key's axis, and strongly penalised for leaving the row (or column). */
+function slotScore(origin: Rect, rect: Rect, horizontal: boolean, sign: number): number | null {
+  if (distanceBeyondEdge(origin, rect, horizontal, sign) < -1) return null
+  const from = centreOf(origin)
+  const to = centreOf(rect)
+  const along = (horizontal ? to.x - from.x : to.y - from.y) * sign
+  const cross = Math.abs(horizontal ? to.y - from.y : to.x - from.x)
+  return along + cross * CROSS_AXIS_WEIGHT
+}
+
 /**
  * Arrow keys jump from slot to slot (Left/Right: previous/next slot in the row, Up/Down: neighbouring bay)
- * instead of moving the card by a fixed pixel step.
+ * instead of moving the card by a fixed pixel step. Rows differ in height (overlapping bookings double a bay
+ * row), so it steps from the slot the card is over, not from the card's centre.
  */
 export const plannerKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
-  const code = event.code
-  if (!ARROWS.includes(code)) return undefined
+  if (!ARROWS.includes(event.code)) return undefined
   const { collisionRect, droppableRects, droppableContainers, over } = context
-  // Rows differ in height (overlapping bookings double a bay row), so step from the slot the card is over, not from the card's centre.
   const origin = (over ? droppableRects.get(over.id) : undefined) ?? collisionRect
   if (!origin) return undefined
   event.preventDefault()
 
-  const horizontal = code === 'ArrowLeft' || code === 'ArrowRight'
-  const sign = code === 'ArrowLeft' || code === 'ArrowUp' ? -1 : 1
-  const centre = { x: origin.left + origin.width / 2, y: origin.top + origin.height / 2 }
-
+  const horizontal = event.code === 'ArrowLeft' || event.code === 'ArrowRight'
+  const sign = event.code === 'ArrowLeft' || event.code === 'ArrowUp' ? -1 : 1
   let best: { x: number; y: number; score: number } | null = null
   for (const container of droppableContainers.getEnabled()) {
     const rect = droppableRects.get(container.id)
-    if (!rect) continue
-    const beyondEdge = horizontal
-      ? sign < 0 ? origin.left - rect.right : rect.left - origin.right
-      : sign < 0 ? origin.top - rect.bottom : rect.top - origin.bottom
-    if (beyondEdge < -1) continue
-    const along = (horizontal ? rect.left + rect.width / 2 - centre.x : rect.top + rect.height / 2 - centre.y) * sign
-    const cross = Math.abs(horizontal ? rect.top + rect.height / 2 - centre.y : rect.left + rect.width / 2 - centre.x)
-    const score = along + cross * CROSS_AXIS_WEIGHT
-    if (!best || score < best.score) best = { x: rect.left, y: rect.top, score }
+    const score = rect ? slotScore(origin, rect, horizontal, sign) : null
+    if (rect && score !== null && (!best || score < best.score)) best = { x: rect.left, y: rect.top, score }
   }
   return best ? { x: best.x, y: best.y } : currentCoordinates
 }
