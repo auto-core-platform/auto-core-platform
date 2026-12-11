@@ -320,11 +320,20 @@ describe('LoanerVehiclesService', () => {
               first_name: 'Pilot',
               last_name: 'Customer',
               company_name: null,
+              phone: '+43 664 1234567',
             },
             loaner_vehicle: {
               id: 'lv-1',
               display_name: 'Pool 1',
               site_id: 'site-1',
+              vehicle: {
+                id: 'veh-1',
+                make: 'VW',
+                model: 'Polo',
+                year: 2020,
+                plate: 'W-ERS1UA',
+                vin: null,
+              },
             },
           },
         ]),
@@ -351,9 +360,16 @@ describe('LoanerVehiclesService', () => {
     const result = await overdueService.listOverdue();
     expect(result.asOf).toBe(fixedNow.toISOString());
     expect(result.data).toHaveLength(1);
+    expect(result.data[0].customer?.phone).toBe('+43 664 1234567');
+    expect(result.data[0].loanerVehicle?.vehicle).toMatchObject({
+      make: 'VW',
+      model: 'Polo',
+      plate: 'W-ERS1UA',
+    });
     expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
+          tenant_id: 'tenant-1',
           planned_to: { lt: fixedNow },
           status: LoanerBookingStatus.HANDED_OVER,
         }),
