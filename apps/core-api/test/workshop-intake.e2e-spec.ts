@@ -577,7 +577,9 @@ describe('Workshop Intake Module (e2e)', () => {
         name: 'Cupra Service',
         makeBrandId: brand.id,
         version: {
-          validFrom: '2020-01-01',
+          validFrom: new Date(Date.now() - 30 * 86_400_000)
+            .toISOString()
+            .slice(0, 10),
           validTo: null,
           fixedPriceNet: 100,
           items: [
@@ -593,32 +595,37 @@ describe('Workshop Intake Module (e2e)', () => {
       })
       .expect(201);
 
-    const registered = await request(app.getHttpServer())
-      .post('/api/workshop/register')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        plate: `CU-${stamp}`.slice(0, 12),
-        make: `cupra ${stamp}`,
-        model: 'Born',
-        year: 2023,
-        firstName: 'Brand',
-        lastName: 'Link',
-        email: `brand-link-${stamp}@test.com`,
-      })
-      .expect(201);
+    try {
+      const registered = await request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          plate: `CU-${stamp}`.slice(0, 12),
+          make: `cupra ${stamp}`,
+          model: 'Born',
+          year: 2023,
+          firstName: 'Brand',
+          lastName: 'Link',
+          email: `brand-link-${stamp}@test.com`,
+        })
+        .expect(201);
 
-    const vehicle = await prisma.vehicle.findFirstOrThrow({
-      where: { id: registered.body.id, tenant_id: tenantId },
-      select: { make_brand_id: true },
-    });
-    expect(vehicle.make_brand_id).toBe(brand.id);
-    const applicable = await request(app.getHttpServer())
-      .get(`/api/labor/packages/applicable?vehicleId=${registered.body.id}`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-    expect(
-      (applicable.body.items as { code: string }[]).map((item) => item.code),
-    ).toContain(packageCode);
+      const vehicle = await prisma.vehicle.findFirstOrThrow({
+        where: { id: registered.body.id, tenant_id: tenantId },
+        select: { make_brand_id: true },
+      });
+      expect(vehicle.make_brand_id).toBe(brand.id);
+      const applicable = await request(app.getHttpServer())
+        .get(`/api/labor/packages/applicable?vehicleId=${registered.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(
+        (applicable.body.items as { code: string }[]).map((item) => item.code),
+      ).toContain(packageCode);
+    } finally {
+      // Package items reference the labor operation, which the tenant cleanup deletes.
+      await prisma.laborPackage.deleteMany({ where: { code: packageCode } });
+    }
   });
 
   it('/api/workshop/register (POST) - AUT-1946 rejects whitespace-only required fields and creates nothing', async () => {
