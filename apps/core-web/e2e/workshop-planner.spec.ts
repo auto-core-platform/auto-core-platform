@@ -518,6 +518,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(errors).toEqual([])
 
     await page.getByTestId('planner-booking-0003').click()
+    await page.getByTestId('planner-peek-open-0003').click()
     await expect(page).toHaveURL(/\/workshop\/orders\/0003/)
     await page.goBack()
     await expect(page).toHaveURL(/date=2026-08-24/)
