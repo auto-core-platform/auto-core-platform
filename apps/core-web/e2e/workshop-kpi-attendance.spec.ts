@@ -50,7 +50,7 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
 
     await expect(page.getByRole('columnheader', { name: reportsDe.workshopKpi.laborPerformance.columns.attended, exact: true })).toBeVisible()
     await page.getByTestId('kpi-rate-hint').click()
-    await expect(page.getByText(reportsDe.workshopKpi.laborPerformance.hint)).toBeVisible()
+    await expect(page.getByText(reportsDe.workshopKpi.laborPerformance.attendanceInfo)).toBeVisible()
     await testInfo.attach('aut1984-kpi-attendance-hint-open-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

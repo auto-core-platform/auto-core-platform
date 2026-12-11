@@ -55,7 +55,7 @@
         "revenuePerClockedHour": "Erlös/Std. gestempelt",
         "openTimes": "Offene Zeiten"
       },
-      "hint": "„Anwesend“ kommt aus der Stempeluhr (Kommen/Gehen ohne Pausen). „Zeit/Anwesend“ = gebuchte Auftragszeit ÷ Anwesenheit. „Ohne Stempelung“ zählt vergangene Soll-Tage ohne Stempelung, ohne gebuchten Urlaub und ohne geschlossenen Feiertag.",
+      "attendanceInfo": "„Anwesend“ kommt aus der Stempeluhr (Kommen/Gehen ohne Pausen). „Zeit/Anwesend“ = gebuchte Auftragszeit ÷ Anwesenheit. „Ohne Stempelung“ zählt vergangene Soll-Tage ohne Stempelung, ohne gebuchten Urlaub und ohne geschlossenen Feiertag.",
       "missingNote_one": "{{count}} Tag ohne Stempelung, kein Urlaub gebucht",
       "missingNote_other": "{{count}} Tage ohne Stempelung, kein Urlaub gebucht"
     },

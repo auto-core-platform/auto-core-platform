@@ -55,7 +55,7 @@
         "revenuePerClockedHour": "Revenue/clocked hr",
         "openTimes": "Open time entries"
       },
-      "hint": "“Present” comes from the time clock (clock-in/out without breaks). “Time/present” = clocked order time ÷ attendance. “No clock-in” counts past target days without a clock-in, booked leave or closed holiday.",
+      "attendanceInfo": "“Present” comes from the time clock (clock-in/out without breaks). “Time/present” = clocked order time ÷ attendance. “No clock-in” counts past target days without a clock-in, booked leave or closed holiday.",
       "missingNote_one": "{{count}} day without clock-in, no leave booked",
       "missingNote_other": "{{count}} days without clock-in, no leave booked"
     },

@@ -231,7 +231,7 @@ export function LaborPerformanceCard({
           <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
           <InfoHint label={t('workshopKpi.laborPerformance.rateHintLabel')} data-testid="kpi-rate-hint">
             <p>{t('workshopKpi.laborPerformance.rateHint')}</p>
-            <p className="mt-2">{t('workshopKpi.laborPerformance.hint')}</p>
+            <p className="mt-2">{t('workshopKpi.laborPerformance.attendanceInfo')}</p>
           </InfoHint>
         </div>
       </CardHeader>
