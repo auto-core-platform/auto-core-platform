@@ -12865,6 +12865,8 @@ export interface components {
         PlannerBayDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             sortOrder: number;
             isActive: boolean;
         };
@@ -18031,6 +18033,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive: boolean;
             sortOrder: number;
             /** Format: date-time */
@@ -18054,11 +18058,15 @@ export interface components {
         };
         CreateBayDto: {
             name: string;
+            /** @enum {string} */
+            kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
         };
         UpdateBayDto: {
             name?: string;
+            /** @enum {string} */
+            kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
         };
@@ -20007,6 +20015,8 @@ export interface components {
             name: string;
             defaultDurationMinutes: number;
             isOnlineBookable: boolean;
+            /** @enum {string|null} */
+            requiredBayKind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
             isActive: boolean;
             sortOrder: number;
         };
@@ -20015,11 +20025,15 @@ export interface components {
             defaultDurationMinutes: number;
             /** @default false */
             isOnlineBookable: boolean;
+            /** @enum {string|null} */
+            requiredBayKind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
         };
         UpdateWorkshopAppointmentTypeDto: {
             name?: string;
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
+            /** @enum {string|null} */
+            requiredBayKind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
             isActive?: boolean;
         };
         BookingRequestOpenOrderDto: {

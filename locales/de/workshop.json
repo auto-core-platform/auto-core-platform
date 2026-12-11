@@ -637,7 +637,13 @@
       "awayRegion": "Abwesenheiten",
       "conflict": "Außerhalb der Zeiten",
       "customerNotInformed": "Nicht informiert",
-      "customerNotInformedTitle": "Kunde noch nicht informiert"
+      "customerNotInformedTitle": "Kunde noch nicht informiert",
+      "bayKind": {
+        "LIFT": "Hebebühne",
+        "ALIGNMENT": "Achsmessstand",
+        "WASH": "Waschplatz",
+        "OTHER": "Sonstiges"
+      }
     },
     "page": {
       "title": "Werkstattplaner",

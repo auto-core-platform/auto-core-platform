@@ -12,9 +12,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 const MAX_NAME_LENGTH = 80
 const MAX_DURATION_MINUTES = 600
+const ANY_BAY = 'ANY'
+const BAY_KINDS = ['LIFT', 'ALIGNMENT', 'WASH', 'OTHER'] as const
+type BayKindValue = (typeof BAY_KINDS)[number]
 
 type AppointmentTypeDialogProps = {
   open: boolean
@@ -29,6 +33,7 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing }: Appointme
   const [name, setName] = React.useState('')
   const [duration, setDuration] = React.useState('60')
   const [bookable, setBookable] = React.useState(false)
+  const [bayKind, setBayKind] = React.useState<string>(ANY_BAY)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -36,6 +41,7 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing }: Appointme
     setName(editing?.name ?? '')
     setDuration(String(editing?.defaultDurationMinutes ?? 60))
     setBookable(editing?.isOnlineBookable ?? false)
+    setBayKind(editing?.requiredBayKind ?? ANY_BAY)
     setErrorMessage(null)
   }, [open, editing])
 
@@ -48,7 +54,12 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing }: Appointme
     event.preventDefault()
     if (!valid) return
     setErrorMessage(null)
-    const data = { name: name.trim(), defaultDurationMinutes: minutes, isOnlineBookable: bookable }
+    const data = {
+      name: name.trim(),
+      defaultDurationMinutes: minutes,
+      isOnlineBookable: bookable,
+      requiredBayKind: bayKind === ANY_BAY ? null : (bayKind as BayKindValue),
+    }
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, data })
@@ -93,6 +104,22 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing }: Appointme
               className="max-sm:min-h-11"
               onChange={(e) => setDuration(e.target.value)}
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="appointment-type-bay">{t('settings:onlineBooking.types.requiredBay')}</Label>
+            <Select value={bayKind} onValueChange={setBayKind}>
+              <SelectTrigger id="appointment-type-bay">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY_BAY}>{t('settings:onlineBooking.types.anyBay')}</SelectItem>
+                {BAY_KINDS.map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {t(`settings:onlineBooking.types.bayKinds.${kind}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex min-h-11 items-center gap-3">
             <Checkbox

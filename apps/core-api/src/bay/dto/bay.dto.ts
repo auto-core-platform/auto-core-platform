@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -9,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BayKind } from '@prisma/client';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -34,6 +36,11 @@ export class CreateBayDto {
   @IsNotEmpty()
   name!: string;
 
+  @ApiPropertyOptional({ enum: BayKind })
+  @IsOptional()
+  @IsEnum(BayKind)
+  kind?: BayKind;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -53,6 +60,11 @@ export class UpdateBayDto {
   @IsString()
   @IsNotEmpty()
   name?: string;
+
+  @ApiPropertyOptional({ enum: BayKind })
+  @IsOptional()
+  @IsEnum(BayKind)
+  kind?: BayKind;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -101,6 +113,9 @@ export class BayResponseDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ enum: BayKind })
+  kind!: BayKind;
 
   @ApiProperty()
   isActive!: boolean;

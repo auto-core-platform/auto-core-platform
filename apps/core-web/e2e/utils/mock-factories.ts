@@ -600,6 +600,7 @@ export const createMockEmployee = (
 type MockBay = {
   id: string;
   name: string;
+  kind: 'LIFT' | 'ALIGNMENT' | 'WASH' | 'OTHER';
   isActive: boolean;
   sortOrder: number;
   createdAt: string;
@@ -611,6 +612,7 @@ export const createMockBay = (
 ): MockBay => ({
   id: 'bay-1',
   name: 'Bay 01',
+  kind: 'OTHER',
   isActive: true,
   sortOrder: 1,
   createdAt: '2026-04-21T09:15:00.000Z',

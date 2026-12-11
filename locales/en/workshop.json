@@ -637,7 +637,13 @@
       "awayRegion": "Absences",
       "conflict": "Outside hours",
       "customerNotInformed": "Not informed",
-      "customerNotInformedTitle": "Customer not informed yet"
+      "customerNotInformedTitle": "Customer not informed yet",
+      "bayKind": {
+        "LIFT": "Lift",
+        "ALIGNMENT": "Alignment rig",
+        "WASH": "Wash bay",
+        "OTHER": "Other"
+      }
     },
     "page": {
       "title": "Workshop Planner",

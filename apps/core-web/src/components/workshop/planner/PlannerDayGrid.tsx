@@ -5,7 +5,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import { buildDayWindow, closingTimeOf, isBookingInHoursConflict } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
-import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
+import { bayKindLabel, plannerBayLabel, useBayKindLabels, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerExtendMenu } from './PlannerExtendMenu'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
@@ -189,6 +189,7 @@ export function PlannerDayGrid({
   now = new Date(),
 }: PlannerDayGridProps) {
   const { t } = useTranslation('workshop')
+  const bayKindLabels = useBayKindLabels()
   const dayWindow = buildDayWindow(hours, timezone, date)
   const closingTime = closingTimeOf(hours, dayWindow)
   const isConflict = (booking: PlannerBooking) => isBookingInHoursConflict(booking, hours, timezone, date, now)
@@ -196,7 +197,7 @@ export function PlannerDayGrid({
   const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow, canExtend)
   const rows = bays.map((bay) => ({
     ...bay,
-    label: plannerBayLabel(bay, t('planner.grid.inactiveBay')),
+    label: plannerBayLabel(bay, t('planner.grid.inactiveBay'), bayKindLabel(bay, bayKindLabels)),
     bookings: positionedBookings.filter(({ booking }) => booking.bayId === bay.id),
   }))
 

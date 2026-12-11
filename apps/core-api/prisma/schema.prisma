@@ -4921,6 +4921,14 @@ enum WorkshopVoiceNoteDraftStatus {
   ACCEPTED
 }
 
+/// AUT-2153: what a bay is. Appointment types may require one kind.
+enum BayKind {
+  LIFT
+  ALIGNMENT
+  WASH
+  OTHER
+}
+
 model Bay {
   id              String                   @id @default(uuid())
   tenant_id       String
@@ -4928,6 +4936,7 @@ model Bay {
   site_id         String
   site            Site                     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   name            String
+  kind            BayKind                  @default(OTHER)
   is_active       Boolean                  @default(true)
   sort_order      Int                      @default(0)
   workshopOrders  WorkshopOrder[]
@@ -7324,6 +7333,8 @@ model WorkshopAppointmentType {
   name                     String   @db.VarChar(80)
   default_duration_minutes Int
   is_online_bookable       Boolean  @default(false)
+  /// AUT-2153: null = any bay; otherwise only bays of this kind can take the appointment.
+  required_bay_kind        BayKind?
   is_active                Boolean  @default(true)
   sort_order               Int      @default(0)
   /// Set only on the five rows seeded when the flag is first enabled.

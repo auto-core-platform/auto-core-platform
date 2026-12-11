@@ -490,7 +490,7 @@ export class OnlineBookingRequestService {
         is_active: true,
         is_online_bookable: true,
       },
-      select: { default_duration_minutes: true },
+      select: { default_duration_minutes: true, required_bay_kind: true },
     });
     if (!type) {
       throw new NotFoundException(ONLINE_BOOKING_NOT_FOUND);
@@ -511,11 +511,11 @@ export class OnlineBookingRequestService {
     }
 
     const range = { from: start, to: end };
-    const [bays, holidays, orders, holds] = await Promise.all([
+    const [allBays, holidays, orders, holds] = await Promise.all([
       tx.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, ...plannerBayFilter() },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { id: true, sort_order: true },
+        select: { id: true, sort_order: true, kind: true },
       }),
       tx.workshopHoliday.findMany({
         where: { tenant_id: tenantId, site_id: siteId },
@@ -546,6 +546,10 @@ export class OnlineBookingRequestService {
         overlapping: { from: start, to: end },
       }),
     ]);
+    // Only bays of the kind the appointment type requires take part (AUT-2153).
+    const bays = type.required_bay_kind
+      ? allBays.filter((bay) => bay.kind === type.required_bay_kind)
+      : allBays;
     const candidates = findWorkshopSlots({
       timeZone: settings.timezone,
       slotMinutes: settings.slot_minutes,
@@ -571,7 +575,7 @@ export class OnlineBookingRequestService {
       timeZone: settings.timezone,
       holidays,
       openingHours: settings.openingHours,
-      activeBayCount: bays.length,
+      activeBayCount: allBays.length,
       emailNormalized: request.email_normalized,
       plateNormalized: request.plate_normalized,
     });

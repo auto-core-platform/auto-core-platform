@@ -42420,6 +42420,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "sortOrder": {
             "type": "number"
           },
@@ -42430,6 +42439,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "sortOrder",
           "isActive"
         ]
@@ -59982,6 +59992,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -60000,6 +60019,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "isActive",
           "sortOrder",
           "createdAt",
@@ -60065,6 +60085,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -60082,6 +60111,15 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
           },
           "isActive": {
             "type": "boolean"
@@ -66018,6 +66056,16 @@
           "isOnlineBookable": {
             "type": "boolean"
           },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -66030,6 +66078,7 @@
           "name",
           "defaultDurationMinutes",
           "isOnlineBookable",
+          "requiredBayKind",
           "isActive",
           "sortOrder"
         ]
@@ -66049,6 +66098,16 @@
           "isOnlineBookable": {
             "type": "boolean",
             "default": false
+          },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -66070,6 +66129,16 @@
           },
           "isOnlineBookable": {
             "type": "boolean"
+          },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
           },
           "isActive": {
             "type": "boolean"

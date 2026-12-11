@@ -1,4 +1,8 @@
-import type { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
+import type {
+  BayKind,
+  WorkshopHoliday,
+  WorkshopOpeningHour,
+} from '@prisma/client';
 import type {
   PlannerBayDto,
   PlannerEmployeeAwayDto,
@@ -31,6 +35,7 @@ export type PlannerGridSettings = {
 export type PlannerBayRow = {
   id: string;
   name: string;
+  kind: BayKind;
   sort_order: number;
   is_active: boolean;
 };
@@ -128,6 +133,7 @@ function toPlannerBay(bay: PlannerBayRow): PlannerBayDto {
   return {
     id: bay.id,
     name: bay.name,
+    kind: bay.kind,
     sortOrder: bay.sort_order,
     isActive: bay.is_active,
   };
