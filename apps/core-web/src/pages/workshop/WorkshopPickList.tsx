@@ -97,6 +97,18 @@ export default function WorkshopPickList() {
       ),
     },
     {
+      accessorKey: 'pickProgress',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
+      ),
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.progress')}>
+          <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
+        </CardValue>
+      ),
+    },
+    {
       accessorKey: 'plate',
       meta: { mobile: 'additional' },
       header: ({ column }) => (
@@ -133,18 +145,6 @@ export default function WorkshopPickList() {
       cell: ({ row }) => (
         <CardValue label={t('pick.queue.columns.mechanic')}>
           {row.original.mechanic || <span className='text-muted-foreground'>—</span>}
-        </CardValue>
-      ),
-    },
-    {
-      accessorKey: 'pickProgress',
-      meta: { mobile: 'additional' },
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
-      ),
-      cell: ({ row }) => (
-        <CardValue label={t('pick.queue.columns.progress')}>
-          <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
         </CardValue>
       ),
     },

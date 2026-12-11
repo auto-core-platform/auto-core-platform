@@ -5,7 +5,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop';
 import { deErrorCode } from './helpers/de-errors';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
-import { trackFlowErrors } from './helpers/flow-errors';
+import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -94,6 +94,9 @@ const pickTask = (lineItems: unknown[]) => [
 ];
 
 async function mockQueueOrders(page: Page, orders: unknown[]) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) });
+  });
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     await route.fulfill({
       status: 200,
@@ -307,6 +310,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   });
 
   test('counts only open lines in the queue row at desktop width', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockMixedQueue(page);
 
@@ -318,16 +322,19 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(row).toHaveCount(1);
     // Progress is open / pickable lines (1 / 2), never a quantity summed over different parts (AUT-2049).
     const cells = row.getByRole('cell');
-    await expect(cells.nth(6)).toHaveText('1 / 2');
+    await expect(cells.nth(3)).toHaveText('1 / 2');
     await expect(page.getByRole('columnheader', { name: 'Gesamtmenge' })).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await testInfo.attach('pick-queue-open-line-counts-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+    expect(flowErrors).toEqual([]);
   });
 
   // AUT-2049: urgency order, plate, start and mechanic visible.
   test('sorts by urgency and shows plate, start and mechanic at desktop width', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     const open = (id: string) => pickTask([pickPart(`l-${id}`, `OPEN-${id}`, 'PENDING_PICK')]);
     await mockQueueOrders(page, [
@@ -362,13 +369,16 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const soonRow = page.getByRole('row').filter({ hasText: 'WO-2026-0003' });
     await expect(soonRow.getByText('W-12345A', { exact: true })).toBeVisible();
     await expect(soonRow.getByText('Max Mechaniker', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await testInfo.attach('pick-queue-urgency-order-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+    expect(flowErrors).toEqual([]);
   });
 
   test('shows plate, start and mechanic on the card at 375px', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await mockQueueOrders(page, [
       createMockWorkshopOrder({
@@ -381,10 +391,14 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await page.waitForLoadState('networkidle');
     const card = page.locator('[data-table-row="true"]').first();
     await expect(card.getByText('Max Mechaniker')).toBeVisible();
+    await expect(card.getByText('SK-2020-OCT')).toBeVisible();
+    await expect(card.getByText(/10\.06\.2026/)).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await testInfo.attach('pick-queue-columns-card-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+    expect(flowErrors).toEqual([]);
   });
 
   test('shows an empty queue when every order is fully picked at 375px', async ({
