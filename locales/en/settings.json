@@ -1182,7 +1182,7 @@
     },
     "deleteConfirm": {
       "title": "Delete bay?",
-      "description": "“{{name}}” will be deleted permanently.",
+      "question": "“{{name}}” will be deleted permanently.",
       "confirm": "Delete"
     }
   },

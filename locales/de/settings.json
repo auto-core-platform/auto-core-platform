@@ -1182,7 +1182,7 @@
     },
     "deleteConfirm": {
       "title": "Arbeitsplatz löschen?",
-      "description": "„{{name}}“ wird endgültig gelöscht.",
+      "question": "„{{name}}“ wird endgültig gelöscht.",
       "confirm": "Löschen"
     }
   },

@@ -29,7 +29,7 @@ export function BayDeleteDialog({ request, onConfirm, onCancel }: BayDeleteDialo
         <AlertDialogHeader>
           <AlertDialogTitle>{t('bays.deleteConfirm.title')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {request ? t('bays.deleteConfirm.description', { name: request.name }) : null}
+            {request ? t('bays.deleteConfirm.question', { name: request.name }) : null}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
