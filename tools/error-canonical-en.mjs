@@ -542,11 +542,11 @@ export const CANONICAL_EN_MESSAGES = {
   PICK_STOCK_SHORTAGE:
     '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   LOCATION_PARENT_TYPE_INVALID:
-    'This location type cannot be placed under the chosen location (e.g. no bin under a bin). Choose a suitable parent.',
+    'This type is not allowed under the chosen location.',
   LOCATION_HAS_STOCK:
-    'This location still holds stock ({{stockCount}} positions). Move the stock first.',
+    'Location still holds stock ({{stockCount}} lines). Move it first.',
   LOCATION_HAS_CHILDREN:
-    'This location still has sub-locations. Delete or move them first.',
+    'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:

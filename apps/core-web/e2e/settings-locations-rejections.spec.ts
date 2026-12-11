@@ -23,36 +23,77 @@ async function openLocations(page: Page, tree: unknown[], reject: { code: string
   await waitForDeNamespace(page, 'settings')
 }
 
+type Case = {
+  title: string
+  tree: unknown[]
+  reject: { code: string; message: string; stockCount?: string }
+  expected: string
+  attachment: string
+  act: (page: Page) => Promise<void>
+}
+
+async function submitBinUnderBin(page: Page) {
+  await page.getByLabel(FORM.name).fill('Fach 2')
+  await page.getByLabel(FORM.code, { exact: true }).fill('F-2')
+  await page.getByLabel(FORM.type).click()
+  await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.bin, exact: true }).click()
+  await page.getByLabel(FORM.parent).click()
+  await page.getByRole('option', { name: /Fach 1/ }).click()
+  await page.getByRole('button', { name: FORM.submit }).click()
+}
+
+async function deleteShelf(page: Page) {
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Lagerort Regal A (R-A) löschen' }).click()
+}
+
+const CASES: Case[] = [
+  {
+    title: 'Fach unter Fach nennt den Grund',
+    tree: [BIN],
+    reject: { code: 'LOCATION_PARENT_TYPE_INVALID', message: 'x' },
+    expected: deErrorCode('LOCATION_PARENT_TYPE_INVALID'),
+    attachment: 'locations-bin-under-bin-rejected-de',
+    act: submitBinUnderBin,
+  },
+  {
+    title: 'Löschen mit Bestand nennt die Menge',
+    tree: [SHELF],
+    reject: { code: 'LOCATION_HAS_STOCK', message: 'x', stockCount: '3' },
+    expected: deErrorCode('LOCATION_HAS_STOCK').replace('{{stockCount}}', '3'),
+    attachment: 'locations-delete-with-stock-rejected-de',
+    act: deleteShelf,
+  },
+  {
+    title: 'Löschen mit Unterorten nennt den Grund',
+    tree: [SHELF],
+    reject: { code: 'LOCATION_HAS_CHILDREN', message: 'x' },
+    expected: deErrorCode('LOCATION_HAS_CHILDREN'),
+    attachment: 'locations-delete-with-children-rejected-de',
+    act: deleteShelf,
+  },
+]
+
 test.describe('AUT-2160: Lagerorte, abgelehnte Aktionen', () => {
-  test('Fach unter Fach nennt den Grund', async ({ page }, testInfo) => {
-    await openLocations(page, [BIN], { code: 'LOCATION_PARENT_TYPE_INVALID', message: 'x' })
-    await page.getByLabel(FORM.name).fill('Fach 2')
-    await page.getByLabel(FORM.code, { exact: true }).fill('F-2')
-    await page.getByLabel(FORM.type).click()
-    await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.bin, exact: true }).click()
-    await page.getByLabel(FORM.parent).click()
-    await page.getByRole('option', { name: /Fach 1/ }).click()
-    await page.getByRole('button', { name: FORM.submit }).click()
-    await expect(page.getByText(deErrorCode('LOCATION_PARENT_TYPE_INVALID'))).toBeVisible()
-    await expect(page.getByText(GENERIC)).toHaveCount(0)
-    await testInfo.attach('locations-bin-under-bin-rejected-de', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('Löschen mit Bestand nennt die Menge', async ({ page }, testInfo) => {
-    await openLocations(page, [SHELF], { code: 'LOCATION_HAS_STOCK', message: 'x', stockCount: '3' })
-    page.once('dialog', (d) => d.accept())
-    await page.getByRole('button', { name: 'Lagerort Regal A (R-A) löschen' }).click()
-    await expect(page.getByText(deErrorCode('LOCATION_HAS_STOCK').replace('{{stockCount}}', '3'))).toBeVisible()
-    await expect(page.getByText(GENERIC)).toHaveCount(0)
-    await testInfo.attach('locations-delete-with-stock-rejected-de', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('Löschen mit Unterorten nennt den Grund', async ({ page }, testInfo) => {
-    await openLocations(page, [SHELF], { code: 'LOCATION_HAS_CHILDREN', message: 'x' })
-    page.once('dialog', (d) => d.accept())
-    await page.getByRole('button', { name: 'Lagerort Regal A (R-A) löschen' }).click()
-    await expect(page.getByText(deErrorCode('LOCATION_HAS_CHILDREN'))).toBeVisible()
-    await expect(page.getByText(GENERIC)).toHaveCount(0)
-    await testInfo.attach('locations-delete-with-children-rejected-de', { body: await page.screenshot(), contentType: 'image/png' })
-  })
+  for (const c of CASES) {
+    test(c.title, async ({ page }, testInfo) => {
+      await openLocations(page, c.tree, c.reject)
+      await c.act(page)
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: c.expected })
+      await expect(toast).toBeVisible()
+      await expect(toast).toHaveAttribute('data-mounted', 'true')
+      await expect(page.getByText(GENERIC)).toHaveCount(0)
+      // Wait until the slide-in animation has finished and the toast lies inside the viewport.
+      await expect
+        .poll(async () => {
+          const box = await toast.boundingBox()
+          const viewport = page.viewportSize()
+          return Boolean(box && viewport && box.y >= 0 && box.y + box.height <= viewport.height
+            && box.x >= 0 && box.x + box.width <= viewport.width)
+        })
+        .toBe(true)
+      await page.waitForTimeout(500)
+      await testInfo.attach(c.attachment, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    })
+  }
 })
