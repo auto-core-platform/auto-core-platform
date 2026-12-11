@@ -25,6 +25,8 @@ export interface WorkshopRequiredPartLine {
   itemNo: string
   description: string
   requiredQuantity: number
+  /** Catalog unit ('pcs', 'l', 'm'); null when the order payload carries none. */
+  unit?: string | null
 }
 
 export function getRequiredPartLines(order: WorkshopOrder | null | undefined): WorkshopRequiredPartLine[] {
@@ -46,6 +48,7 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         itemNo: lineItem.itemNo,
         description: lineItem.description,
         requiredQuantity,
+        unit: lineItem.unit ?? null,
       })
     }
   }

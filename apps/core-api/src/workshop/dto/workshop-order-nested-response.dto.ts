@@ -109,6 +109,14 @@ export class WorkshopTaskLineItemResponseDto {
   catalogItemId?: string | null;
 
   @ApiProperty({
+    type: String,
+    required: false,
+    description:
+      'Unit of the catalog item (order detail only); decides whether fractional quantities can be picked.',
+  })
+  unit?: string;
+
+  @ApiProperty({
     enum: WorkshopPartLineExecutionStatus,
     required: false,
     nullable: true,

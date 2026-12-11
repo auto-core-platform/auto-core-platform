@@ -13540,6 +13540,8 @@ export interface components {
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
+            /** @description Unit of the catalog item (order detail only); decides whether fractional quantities can be picked. */
+            unit?: string;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             laborOperationId?: string | null;

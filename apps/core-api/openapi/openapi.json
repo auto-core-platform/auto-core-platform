@@ -44675,6 +44675,10 @@
             "type": "string",
             "nullable": true
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the catalog item (order detail only); decides whether fractional quantities can be picked."
+          },
           "partExecutionStatus": {
             "type": "string",
             "enum": [

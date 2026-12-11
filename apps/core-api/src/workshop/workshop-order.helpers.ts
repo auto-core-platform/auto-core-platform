@@ -114,6 +114,13 @@ type LineWithReservations = {
   }[];
 };
 
+type LineWithCatalogUnit = { catalog_item?: { unit: string } | null };
+
+/** AUT-2057: catalog unit of a part line, only when the catalog item was loaded. */
+function unitField(line: LineWithCatalogUnit) {
+  return line.catalog_item ? { unit: line.catalog_item.unit } : {};
+}
+
 /** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
 function pickedQuantityField(line: LineWithReservations) {
   if (!line.parts_reservations) return {};
@@ -164,6 +171,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),
             catalogItemId: line.catalog_item_id,
+            ...unitField(line as LineWithCatalogUnit),
             partExecutionStatus: line.part_execution_status,
             laborOperationId: line.labor_operation_id,
             packageVersionId: line.package_version_id ?? null,

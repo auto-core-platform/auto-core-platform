@@ -754,6 +754,8 @@
       "noParts": "Keine kommissionierbaren Teile für diesen Auftrag.",
       "notEligible": "Dieser Auftrag ist nicht für Kommissionierung freigegeben.",
       "qtyInvalid": "Menge für {{itemNo}} muss eine ganze Zahl ≥ 0 sein.",
+      "qtyInvalidDecimal": "Menge für {{itemNo}}: Zahl ≥ 0, max. 3 Nachkommastellen.",
+      "unitPcs": "Stk.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
       "useAvailable": "Auf {{available}} setzen",
