@@ -701,6 +701,7 @@
   "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": "Die Ankaufsdaten weichen vom bekannten Fahrzeug ab. Bitte bestätigen Sie die Änderungen.",
   "VEHICLE_PURCHASE_VIN_IN_STOCK": "Dieses Fahrzeug ist bereits im Bestand. Bitte öffnen Sie das vorhandene Fahrzeug.",
   "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": "{{itemNo}}: {{available}} reserviert, {{requested}} benötigt.",
+  "WORKSHOP_PICK_QUANTITY_NOT_WHOLE": "{{itemNo}}: nur ganze Mengen.",
   "WORKSHOP_PICK_STAGING_INCOMPLETE": "{{itemNo}}: nicht vollständig verfügbar.",
   "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": "Nur Katalogteile sind kommissionierbar.",
   "WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE": "Quell-Lagerplatz nicht verfügbar.",
@@ -914,5 +915,6 @@
   "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
   "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Diese Bühne ist durch eine Online-Anfrage von {{customerName}} reserviert.",
   "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Diese Bühne ist durch eine Online-Anfrage reserviert.",
+  "WORKSHOP_BAY_OCCUPIED": "Diese Bühne ist durch {{orderNumber}} belegt.",
   "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto."
 }

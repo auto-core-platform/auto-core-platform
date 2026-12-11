@@ -93,4 +93,11 @@ describe('marking the failed line', () => {
     expect(lineErrorOf({ code: 'HTTP_422' }, lines)).toBeNull()
     expect(lineErrorOf({ code: 'WORKSHOP_PICK_STAGING_INCOMPLETE', lineId: 'other', itemNo: 'X' }, lines)).toBeNull()
   })
+
+  it('marks the row of a piece article that was sent a fraction', () => {
+    const context = setup(
+      apiError(422, { statusCode: 422, code: 'WORKSHOP_PICK_QUANTITY_NOT_WHOLE', itemNo: 'OIL-1', unit: 'pcs' }),
+    )
+    expect(context.onLineError).toHaveBeenCalledWith(expect.objectContaining({ lineId: 'line-1', available: null }))
+  })
 })

@@ -71,6 +71,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1895: staff scheduling onto a bay that a verified online request holds.
   'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
   'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS',
+  // AUT-2065: staff scheduling onto a bay that another order occupies in that window.
+  'WORKSHOP_BAY_OCCUPIED',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'VEHICLE_COST_ENTRY_NOT_FOUND',
@@ -84,6 +86,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
+  'WORKSHOP_PICK_QUANTITY_NOT_WHOLE',
   'WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED',
   'WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE',
   'WORKSHOP_PICK_SOURCE_BIN_MISSING',
@@ -889,6 +892,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'endAt',
   ],
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
+  WORKSHOP_BAY_OCCUPIED: ['orderNumber', 'startAt', 'endAt'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',
@@ -951,6 +955,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   PURCHASE_ORDER_QTY_TOO_LARGE: ['max'],
   PURCHASE_ORDER_UNIT_COST_TOO_LARGE: ['max'],
   WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
+  WORKSHOP_PICK_QUANTITY_NOT_WHOLE: ['itemNo', 'unit'],
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
   WORKSHOP_PICK_INSUFFICIENT_STOCK: ['itemNo', 'requested', 'available'],

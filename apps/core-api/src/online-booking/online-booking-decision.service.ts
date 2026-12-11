@@ -1,6 +1,7 @@
 import {
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
   WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+  WORKSHOP_BAY_OCCUPIED_CODE,
 } from '../workshop/workshop-booking-holds.js';
 import {
   BadRequestException,
@@ -95,9 +96,10 @@ function notHeld(): ConflictException {
 const BAY_HELD_CODES: readonly string[] = [
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
   WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+  WORKSHOP_BAY_OCCUPIED_CODE,
 ];
 
-/** A booking-guard conflict: no domain code (bay taken by an order) or a bay held by an online request. */
+/** A booking-guard conflict: bay taken by an order or a bay held by an online request. */
 function isBayConflict(error: ConflictException): boolean {
   const code = (error.getResponse() as { code?: unknown }).code;
   return typeof code !== 'string' || BAY_HELD_CODES.includes(code);

@@ -1,6 +1,7 @@
 import { WorkshopOrderStatus } from '@prisma/client';
 import {
   buildPlannerBookings,
+  buildUnassignedOrders,
   type PlannerBookableOrder,
 } from './workshop-planner.bookings.js';
 
@@ -177,5 +178,59 @@ describe('workshop-planner.bookings', () => {
     );
 
     expect(booking.vehicle.plate).toBeUndefined();
+  });
+
+  describe('buildUnassignedOrders', () => {
+    it('maps an intake order without a bay to an unassigned entry with its slot and mechanic', () => {
+      const [entry] = buildUnassignedOrders([
+        bookableOrder({
+          id: 'wo-9',
+          order_number: 'WO-2026-0009',
+          status: WorkshopOrderStatus.INTAKE,
+          bay_id: null,
+          mechanic_id: 'employee-1',
+          mechanic: { name: 'Lukas Hofer' },
+        }),
+      ]);
+
+      expect(entry).toEqual({
+        orderId: 'wo-9',
+        orderNumber: 'WO-2026-0009',
+        status: 'INTAKE',
+        mechanicId: 'employee-1',
+        mechanicName: 'Lukas Hofer',
+        scheduledStartAt: '2026-08-24T08:00:00.000Z',
+        scheduledEndAt: '2026-08-24T09:00:00.000Z',
+        customer: null,
+        vehicle: {
+          id: 'v-1',
+          make: 'VW',
+          model: 'Golf',
+          year: 2019,
+          plate: 'W-1',
+        },
+      });
+    });
+
+    it('keeps orders without slot or vehicle and skips orders that have a bay', () => {
+      const result = buildUnassignedOrders([
+        bookableOrder({
+          id: 'wo-2',
+          bay_id: null,
+          vehicle: null,
+          scheduled_start_at: null,
+          scheduled_end_at: null,
+        }),
+        bookableOrder({ id: 'wo-3' }),
+      ]);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        orderId: 'wo-2',
+        scheduledStartAt: null,
+        scheduledEndAt: null,
+        vehicle: null,
+      });
+    });
   });
 });

@@ -1,6 +1,7 @@
 import type { WorkshopOrderStatus } from '@prisma/client';
 import type {
   PlannerBookingDto,
+  PlannerUnassignedOrderDto,
   PlannerCustomerDto,
   PlannerTyreSetDto,
   PlannerVehicleDto,
@@ -56,6 +57,25 @@ export function buildPlannerBookings(
       .flatMap((order) => bookingForOrder(order, unscheduledWindow))
       .map((booking) => withTyreSets(booking, tyreSetsByVehicle)),
   );
+}
+
+/** Orders without a bay, for the "not yet planned" list. Start and end are passed on as stored, each null when missing. */
+export function buildUnassignedOrders(
+  orders: PlannerBookableOrder[],
+): PlannerUnassignedOrderDto[] {
+  return orders
+    .filter((order) => !order.bay_id)
+    .map((order) => ({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      status: order.status as PlannerUnassignedOrderDto['status'],
+      mechanicId: order.mechanic_id,
+      mechanicName: order.mechanic?.name ?? null,
+      scheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
+      scheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
+      customer: toPlannerCustomer(order.customer),
+      vehicle: order.vehicle ? toPlannerVehicle(order.vehicle) : null,
+    }));
 }
 
 /** Adds `tyreSets` only when the vehicle has stored sets; absent otherwise. */
