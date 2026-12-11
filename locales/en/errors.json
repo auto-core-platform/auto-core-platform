@@ -517,6 +517,7 @@
     "LOCATION_PARENT_TYPE_INVALID": "This type is not allowed under the chosen location.",
     "MANUAL_EXPIRY_AMBIGUITY": "Mehrere manuelle Begutachtungen am selben Tag mit unterschiedlicher Plaketten-Gültigkeit.",
     "MARGIN_RULE_MARKUP_REQUIRED": "Enter a markup, or prefer the supplier RRP.",
+    "MARGIN_RULE_PRIORITY_DUPLICATE": "This priority is already taken. Choose a free priority.",
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": "Margin scheme seller country unsupported.",
     "MAX_ATTEMPTS_EXCEEDED": "Max attempts exceeded.",
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "This Idempotency-Key was already used with different data.",

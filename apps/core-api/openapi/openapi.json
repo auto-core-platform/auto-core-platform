@@ -231,7 +231,16 @@
     "/api/inventory/locations/tree": {
       "get": {
         "operationId": "LocationController_getTree",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -312,7 +321,16 @@
     "/api/inventory/locations": {
       "get": {
         "operationId": "LocationController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -30411,6 +30429,9 @@
             "type": "string",
             "nullable": true
           },
+          "is_active": {
+            "type": "boolean"
+          },
           "parent": {
             "$ref": "#/components/schemas/LocationParentResponseDto"
           },
@@ -30437,6 +30458,7 @@
           "name",
           "code",
           "type",
+          "is_active",
           "createdAt",
           "updatedAt",
           "children"
@@ -30471,6 +30493,9 @@
             "type": "string",
             "nullable": true
           },
+          "is_active": {
+            "type": "boolean"
+          },
           "parent": {
             "$ref": "#/components/schemas/LocationParentResponseDto"
           },
@@ -30491,6 +30516,7 @@
           "name",
           "code",
           "type",
+          "is_active",
           "createdAt",
           "updatedAt"
         ]
@@ -31404,6 +31430,10 @@
             "type": "number",
             "nullable": true
           },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
@@ -31746,6 +31776,10 @@
             "type": "string"
           },
           "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "revenue_group_id": {
             "type": "number",
             "nullable": true
           },
@@ -42712,6 +42746,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "sortOrder": {
             "type": "number"
           },
@@ -42722,6 +42765,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "sortOrder",
           "isActive"
         ]
@@ -43418,6 +43462,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "sortOrder": {
             "type": "number"
           },
@@ -43434,6 +43487,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "sortOrder",
           "isActive",
           "days"
@@ -60320,6 +60374,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -60338,6 +60401,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "isActive",
           "sortOrder",
           "createdAt",
@@ -60400,8 +60464,14 @@
       "CreateBayDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
           },
           "isActive": {
             "type": "boolean"
@@ -60409,6 +60479,9 @@
           "sortOrder": {
             "type": "number",
             "minimum": 0
+          },
+          "name": {
+            "type": "string"
           }
         },
         "required": [
@@ -60418,8 +60491,14 @@
       "UpdateBayDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
           },
           "isActive": {
             "type": "boolean"
@@ -60427,6 +60506,9 @@
           "sortOrder": {
             "type": "number",
             "minimum": 0
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -66599,6 +66681,16 @@
           "isOnlineBookable": {
             "type": "boolean"
           },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -66611,6 +66703,7 @@
           "name",
           "defaultDurationMinutes",
           "isOnlineBookable",
+          "requiredBayKind",
           "isActive",
           "sortOrder"
         ]
@@ -66630,6 +66723,16 @@
           "isOnlineBookable": {
             "type": "boolean",
             "default": false
+          },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -66651,6 +66754,16 @@
           },
           "isOnlineBookable": {
             "type": "boolean"
+          },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
           },
           "isActive": {
             "type": "boolean"

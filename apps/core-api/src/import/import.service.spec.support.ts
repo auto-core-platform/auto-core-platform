@@ -50,6 +50,7 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
   vendor: ['findFirst', 'findMany'],
   marginRule: ['findMany'],
   brand: ['findMany', 'findFirst'],
+  revenueGroup: ['findFirst'],
   financeSettings: ['findFirst'],
   catalogItem: [
     'findMany',

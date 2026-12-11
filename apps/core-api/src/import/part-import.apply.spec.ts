@@ -14,6 +14,9 @@ function createTxMock() {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    revenueGroup: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     externalIdMapping: {
       create: jest.fn(),
       upsert: jest.fn(),
@@ -109,6 +112,30 @@ describe('part-import.apply', () => {
         }),
       }),
     );
+  });
+
+  it('assigns the tenant default revenue group when the row has none (AUT-2168)', async () => {
+    const tx = createTxMock();
+    tx.revenueGroup.findFirst.mockResolvedValue({ id: 9 });
+    tx.catalogItem.create.mockResolvedValue({ id: 'item-2', sku: 'X-1' });
+
+    await applyPartImportRow(tx as unknown as Prisma.TransactionClient, ctx, {
+      row_no: 1,
+      action: ImportRowAction.CREATE,
+      entity_id: null,
+      external_id: 'P-002',
+      normalized_json: {
+        external_id: 'P-002',
+        sku: 'X-1',
+        name: 'Filter',
+        unit: 'pcs',
+        retail_price: 3,
+      },
+    });
+
+    expect(tx.catalogItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ revenue_group_id: 9 }),
+    });
   });
 
   it('resolves supersession chains in a second pass', async () => {

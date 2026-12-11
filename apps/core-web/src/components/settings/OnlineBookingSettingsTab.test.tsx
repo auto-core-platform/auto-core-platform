@@ -182,6 +182,7 @@ describe('OnlineBookingSettingsTab', () => {
         name: '§57a',
         defaultDurationMinutes: 60,
         isOnlineBookable: false,
+        requiredBayKind: null,
       })
     })
   })
