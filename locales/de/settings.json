@@ -1052,7 +1052,14 @@
         "quantity": "Menge muss größer 0 sein",
         "ref": "Referenz (Arbeitscode, Teilenummer) bzw. Text angeben"
       },
-      "loadMore": "Mehr laden"
+      "loadMore": "Mehr laden",
+      "itemRef": "Code / Text",
+      "operationSearch": "Code oder Text suchen",
+      "operationNoHits": "Kein Arbeitswert gefunden",
+      "itemsTotal": "Summe Positionen",
+      "packagePrice": "Paketpreis",
+      "operationHits": "Treffer",
+      "priceFromMaster": "{{count}} Position(en) ohne Preis: Preis aus Stamm, nicht enthalten"
     }
   },
   "voiceTranslation": {

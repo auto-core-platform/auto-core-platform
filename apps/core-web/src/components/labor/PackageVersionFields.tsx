@@ -2,16 +2,17 @@ import { useTranslation } from 'react-i18next'
 
 import {
   emptyPackageItem,
+  packageItemsTotal,
+  packagePrice,
+  packageUnknownPriceCount,
   type PackageItemForm,
-  type PackageItemType,
   type PackageVersionForm,
 } from '@/components/settings/labor-package-model'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-
-const TYPES: readonly PackageItemType[] = ['LABOR', 'PART', 'TEXT']
+import { formatCurrency } from '@/lib/utils'
+import { PACKAGE_ITEM_GRID, PackageItemRow } from './PackageItemRow'
 
 function Field({ id, label, ...props }: { id: string; label: string } & React.ComponentProps<typeof Input>) {
   return (
@@ -25,9 +26,11 @@ function Field({ id, label, ...props }: { id: string; label: string } & React.Co
 /** Validity, fixed price, fitment and item rows of one package version. */
 export function PackageVersionFields({
   form,
+  itemErrors,
   onChange,
 }: {
   form: PackageVersionForm
+  itemErrors?: Record<number, string>
   onChange: (form: PackageVersionForm) => void
 }) {
   const { t } = useTranslation('settings')
@@ -50,37 +53,40 @@ export function PackageVersionFields({
       </div>
       <div className="space-y-2">
         <Label>{t('labor.packages.items')}</Label>
+        <div className={`${PACKAGE_ITEM_GRID} hidden px-2 text-xs font-medium text-muted-foreground sm:grid`} data-testid="package-item-headers">
+          <span>{t('labor.packages.itemType')}</span>
+          <span>{t('labor.packages.itemRef')}</span>
+          <span>{t('labor.packages.quantity')}</span>
+          <span>{t('labor.packages.unitPrice')}</span>
+          <span className="sr-only">{t('labor.packages.removeItem')}</span>
+        </div>
         {form.items.map((item, index) => (
-          <div key={index} className="grid grid-cols-2 gap-2 rounded-md border p-2 sm:grid-cols-[8rem_1fr_6rem_6rem_auto]">
-            <Select value={item.type} onValueChange={(value) => setItem(index, { type: value as PackageItemType })}>
-              <SelectTrigger className="min-h-11" aria-label={t('labor.packages.itemType')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {t(`labor.packages.types.${type}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              className="min-h-11"
-              aria-label={item.type === 'PART' ? t('labor.packages.partSku') : t('labor.packages.operationCode')}
-              placeholder={item.type === 'TEXT' ? t('labor.packages.textLabel') : item.type === 'PART' ? t('labor.packages.partSku') : t('labor.packages.operationCode')}
-              value={item.type === 'TEXT' ? item.description : item.ref}
-              onChange={(e) => setItem(index, item.type === 'TEXT' ? { description: e.target.value } : { ref: e.target.value })}
-            />
-            <Input className="min-h-11" inputMode="decimal" aria-label={t('labor.packages.quantity')} disabled={item.type === 'TEXT'} value={item.quantity} onChange={(e) => setItem(index, { quantity: e.target.value })} />
-            <Input className="min-h-11" inputMode="decimal" aria-label={t('labor.packages.unitPrice')} disabled={item.type === 'TEXT'} value={item.unitPrice} onChange={(e) => setItem(index, { unitPrice: e.target.value })} />
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => set({ items: form.items.filter((_, i) => i !== index) })}>
-              {t('labor.packages.removeItem')}
-            </Button>
-          </div>
+          <PackageItemRow
+            key={index}
+            item={item}
+            error={itemErrors?.[index]}
+            onChange={(patch) => setItem(index, patch)}
+            onRemove={() => set({ items: form.items.filter((_, i) => i !== index) })}
+          />
         ))}
         <Button type="button" variant="outline" className="min-h-11" onClick={() => set({ items: [...form.items, emptyPackageItem()] })}>
           {t('labor.packages.addItem')}
         </Button>
+        <dl className="space-y-0.5 text-sm" data-testid="package-totals">
+          <div className="flex justify-between gap-2">
+            <dt>{t('labor.packages.itemsTotal')}</dt>
+            <dd>{formatCurrency(packageItemsTotal(form))}</dd>
+          </div>
+          <div className="flex justify-between gap-2 font-medium">
+            <dt>{t('labor.packages.packagePrice')}</dt>
+            <dd data-testid="package-price">{formatCurrency(packagePrice(form))}</dd>
+          </div>
+        </dl>
+        {!form.fixedPriceNet.trim() && packageUnknownPriceCount(form) > 0 ? (
+          <p className="text-xs text-muted-foreground" data-testid="package-price-from-master">
+            {t('labor.packages.priceFromMaster', { count: packageUnknownPriceCount(form) })}
+          </p>
+        ) : null}
       </div>
     </div>
   )
