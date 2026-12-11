@@ -41,6 +41,7 @@ describe('mechanic-queue.mapper', () => {
         reported_issue: 'Squeaking sound',
         scheduled_start_at: new Date('2026-09-10T08:00:00Z'),
         scheduled_end_at: null,
+        stagingLocation: { code: 'ZZ-TOTE-W1' },
         vehicle: {
           id: 'v-1',
           make: 'Audi',
@@ -76,6 +77,7 @@ describe('mechanic-queue.mapper', () => {
         plate: 'W-1234',
       },
       bay: { id: 'bay-1', name: 'Bay 1' },
+      stagingToteCode: 'ZZ-TOTE-W1',
       sequence: 1,
       scheduledDate: '2026-09-10',
       orderScheduledStartAt: '2026-09-10T08:00:00.000Z',
@@ -111,6 +113,7 @@ describe('mechanic-queue.mapper', () => {
         odometer: 45000,
         mechanic_id: 'tech-1',
         bay_id: null,
+        stagingLocation: null,
         vehicle: {
           id: 'v-2',
           make: 'BMW',
@@ -157,6 +160,7 @@ describe('mechanic-queue.mapper', () => {
         plate: 'W-5678',
       },
       bay: null,
+      stagingToteCode: null,
       sequence: 2,
       scheduledDate: null,
       blockedByParts: false,

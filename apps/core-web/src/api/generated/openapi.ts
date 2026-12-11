@@ -10595,7 +10595,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -15499,6 +15499,8 @@ export interface components {
             reportedComplaint?: string | null;
             vehicle: components["schemas"]["MechanicVehicleDto"];
             bay?: components["schemas"]["MechanicBayDto"] | null;
+            /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
+            stagingToteCode?: string | null;
             sequence: number;
             scheduledDate?: string | null;
             /** @description Order appointment start (ISO instant). No customer data. */
@@ -15578,6 +15580,8 @@ export interface components {
             odometer: number | null;
             vehicle: components["schemas"]["MechanicTaskVehicleDto"];
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
+            /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
+            stagingToteCode?: string | null;
             sequence: number;
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */

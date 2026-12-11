@@ -160,6 +160,15 @@ export class MechanicTaskDetailDto {
   })
   bay?: MechanicTaskBayDto | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Code of the staging tote that holds the order parts (Teileausgabe), when picked.',
+  })
+  stagingToteCode?: string | null;
+
   @ApiProperty()
   sequence!: number;
 
