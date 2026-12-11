@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { WebhookEndpoint, WebhookEndpointListItem } from '@/api/webhook-endpoints'
@@ -19,6 +18,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format'
+import { OneTimeSecretDialog, OneTimeSecretField } from './OneTimeSecretDialog'
 import { WebhookEventPicker } from './webhook-event-picker'
 import { webhookState } from './webhook-endpoint-form'
 import { WebhookDeliveriesPanel, WebhookDeliverySummary } from './webhook-deliveries'
@@ -173,50 +173,26 @@ export function WebhookCreateDialog(props: {
 
 export function WebhookSecretDialog(props: {
   reveal: SecretReveal | null
-  onCopy: (secret: string) => void
+  onCopy: (secret: string) => Promise<boolean>
   onClose: () => void
 }) {
   const { t } = useTranslation('settings')
   const { reveal } = props
 
   return (
-    <Dialog open={reveal !== null} onOpenChange={(open) => { if (!open) props.onClose() }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {reveal?.rotated ? t('webhooks.secretDialog.rotatedTitle') : t('webhooks.secretDialog.createdTitle')}
-          </DialogTitle>
-        </DialogHeader>
-        <div className='space-y-2'>
-          <Label htmlFor='webhook-secret'>{t('webhooks.secretDialog.label')}</Label>
-          <div className='flex flex-wrap gap-2 sm:flex-nowrap'>
-            <Input
-              id='webhook-secret'
-              readOnly
-              value={reveal?.secret ?? ''}
-              className='font-mono text-xs'
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <Button
-              type='button'
-              variant='outline'
-              className={WEBHOOK_BUTTON_CLASS}
-              onClick={() => {
-                if (reveal) props.onCopy(reveal.secret)
-              }}
-            >
-              <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
-              {t('webhooks.secretDialog.copy')}
-            </Button>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button className={WEBHOOK_BUTTON_CLASS} onClick={props.onClose}>
-            {t('webhooks.secretDialog.done')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <OneTimeSecretDialog
+      open={reveal !== null}
+      title={reveal?.rotated ? t('webhooks.secretDialog.rotatedTitle') : t('webhooks.secretDialog.createdTitle')}
+      onClose={props.onClose}
+    >
+      <OneTimeSecretField
+        id='webhook-secret'
+        label={t('webhooks.secretDialog.label')}
+        copyLabel={t('webhooks.secretDialog.copy')}
+        value={reveal?.secret ?? ''}
+        onCopy={props.onCopy}
+      />
+    </OneTimeSecretDialog>
   )
 }
 

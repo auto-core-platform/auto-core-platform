@@ -466,10 +466,8 @@
     },
     "createdDialog": {
       "title": "Copy your new API key",
-      "description": "This is the only time the full key is shown. Store it in your integration's secret store now.",
       "label": "API key",
-      "copy": "Copy",
-      "done": "Done"
+      "copy": "Copy"
     },
     "revokeDialog": {
       "title": "Revoke API key?",
@@ -561,8 +559,7 @@
       "title": "Credentials (shown once)",
       "username": "Username",
       "accessKey": "Access key",
-      "token": "AuthenticationToken",
-      "done": "Done"
+      "token": "AuthenticationToken"
     },
     "rotateDialog": {
       "title": "Rotate key?",
@@ -2340,8 +2337,7 @@
       "createdTitle": "New webhook secret",
       "rotatedTitle": "Secret rotated",
       "label": "Secret",
-      "copy": "Copy",
-      "done": "Done"
+      "copy": "Copy"
     },
     "revokeDialog": {
       "title": "Revoke webhook?",
@@ -2470,5 +2466,15 @@
       "failed": "Copy failed"
     },
     "hintLabel": "About copying"
+  },
+  "oneTimeSecret": {
+    "onlyOnce": "Visible only now. Cannot be retrieved later.",
+    "done": "I have saved it",
+    "confirm": {
+      "title": "Already saved?",
+      "body": "If you have not saved it, the value is lost.",
+      "back": "Go back",
+      "discard": "Close without saving"
+    }
   }
 }

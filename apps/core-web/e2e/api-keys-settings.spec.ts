@@ -4,6 +4,7 @@ import { DE_SETTINGS } from "./helpers/de-settings";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { deErrorCode } from "./helpers/de-errors";
 import rolePermissions from "../src/access/role-permissions.generated.json" with { type: "json" };
+import { expectEscapeAsksBeforeClosing } from "./helpers/one-time-secret";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 
 /**
@@ -115,7 +116,7 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
 }
 
 test.describe("Blueprint: API keys settings", () => {
-  test("OWNER/ADMIN creates a key, sees the token once, then revokes it", async ({ page }) => {
+  test("OWNER/ADMIN creates a key, sees the token once, then revokes it", async ({ page }, testInfo) => {
     await mockSettingsBootstrap(page);
     const { calls } = await mockApiKeys(page, [seededKey]);
 
@@ -147,7 +148,8 @@ test.describe("Blueprint: API keys settings", () => {
     const tokenDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title });
     await expect(tokenDialog).toBeVisible();
     await expect(tokenDialog.getByLabel(DE_SETTINGS.apiKeys.createdDialog.label)).toHaveValue(NEW_KEY_TOKEN);
-    await tokenDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createdDialog.done }).click();
+    await expectEscapeAsksBeforeClosing(page, tokenDialog, testInfo, "api-key-escape-confirm-de-1280");
+    await tokenDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
     await expect(tokenDialog).toBeHidden();
 
     // The list shows the new key but never its token.
@@ -222,7 +224,7 @@ test.describe("Blueprint: API keys settings", () => {
           await writeScope.click();
           await createDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createDialog.submit }).click();
           const tokenDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title });
-          await tokenDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createdDialog.done }).click();
+          await tokenDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
           await expect(tokenDialog).toBeHidden();
           await expect(rowFor(page, "Termin-Feed")).toContainText("appointments:write");
           await testInfo.attach(`api-key-write-scope-listed-de-${viewport.name}`, {

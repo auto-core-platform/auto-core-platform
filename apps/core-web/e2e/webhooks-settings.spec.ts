@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
+import { expectEscapeAsksBeforeClosing } from "./helpers/one-time-secret";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 import { trackErrors } from "./utils/track-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
@@ -250,7 +251,8 @@ test.describe("Blueprint: webhook settings", () => {
         contentType: "image/png",
       });
       await noHorizontalOverflow(page);
-      await secretDialog.getByRole("button", { name: W.secretDialog.done }).click();
+      await expectEscapeAsksBeforeClosing(page, secretDialog, testInfo, `webhooks-escape-confirm-de-${viewport.name}`);
+      await secretDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
       await expect(secretDialog).toBeHidden();
 
       // The secret is gone from the page and from every later list response.
@@ -267,7 +269,7 @@ test.describe("Blueprint: webhook settings", () => {
         .click();
       const rotatedDialog = page.getByRole("dialog", { name: W.secretDialog.rotatedTitle });
       await expect(rotatedDialog.getByLabel(W.secretDialog.label)).toHaveValue(ROTATED_SECRET);
-      await rotatedDialog.getByRole("button", { name: W.secretDialog.done }).click();
+      await rotatedDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
       await expect(page.getByText(ROTATED_SECRET)).toHaveCount(0);
       await expect(createdRow.getByText(W.rotationActive)).toBeVisible();
       expect(listBodies.join("") + responseTexts.join("")).not.toContain(ROTATED_SECRET);

@@ -466,10 +466,8 @@
     },
     "createdDialog": {
       "title": "Neuen API-Schlüssel kopieren",
-      "description": "Der vollständige Schlüssel wird nur dieses eine Mal angezeigt. Speichern Sie ihn jetzt im Secret-Speicher Ihrer Integration.",
       "label": "API-Schlüssel",
-      "copy": "Kopieren",
-      "done": "Fertig"
+      "copy": "Kopieren"
     },
     "revokeDialog": {
       "title": "API-Schlüssel widerrufen?",
@@ -561,8 +559,7 @@
       "title": "Zugangsdaten (einmalig sichtbar)",
       "username": "Benutzername",
       "accessKey": "Zugangsschlüssel",
-      "token": "AuthenticationToken",
-      "done": "Fertig"
+      "token": "AuthenticationToken"
     },
     "rotateDialog": {
       "title": "Schlüssel erneuern?",
@@ -2340,8 +2337,7 @@
       "createdTitle": "Neues Webhook-Secret",
       "rotatedTitle": "Secret erneuert",
       "label": "Secret",
-      "copy": "Kopieren",
-      "done": "Fertig"
+      "copy": "Kopieren"
     },
     "revokeDialog": {
       "title": "Webhook widerrufen?",
@@ -2470,5 +2466,15 @@
       "failed": "Übernahme fehlgeschlagen"
     },
     "hintLabel": "Hinweis zur Übernahme"
+  },
+  "oneTimeSecret": {
+    "onlyOnce": "Nur jetzt sichtbar. Danach nicht mehr abrufbar.",
+    "done": "Ich habe es gespeichert",
+    "confirm": {
+      "title": "Schon gespeichert?",
+      "body": "Ohne Speichern ist der Wert verloren.",
+      "back": "Zurück",
+      "discard": "Ohne Speichern schließen"
+    }
   }
 }

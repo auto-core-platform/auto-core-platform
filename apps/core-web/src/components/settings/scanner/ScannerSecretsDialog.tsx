@@ -4,19 +4,21 @@ import { toast } from 'sonner'
 
 import type { ScannerSecrets } from '@/api/scanner-integrations'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
+import { OneTimeSecretDialog, useOneTimeSecret } from '../OneTimeSecretDialog'
 import { scannerEndpointUrl } from './scanner-endpoint'
 
 type CopyFieldProps = { id: string; label: string; value: string }
 
 export function CopyField({ id, label, value }: CopyFieldProps) {
   const { t } = useTranslation('settings')
+  const { markCopied } = useOneTimeSecret()
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value)
+      markCopied()
       toast.success(t('scanner.toast.copied'))
     } catch {
       toast.error(t('scanner.toast.copyFailed'))
@@ -41,19 +43,11 @@ type ScannerSecretsDialogProps = { secrets: ScannerSecrets | null; onClose: () =
 export function ScannerSecretsDialog({ secrets, onClose }: ScannerSecretsDialogProps) {
   const { t } = useTranslation('settings')
   return (
-    <Dialog open={secrets !== null} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{t('scanner.secretsDialog.title')}</DialogTitle>
-        </DialogHeader>
-        <CopyField id='scanner-secret-endpoint' label={t('scanner.endpointLabel')} value={scannerEndpointUrl()} />
-        <CopyField id='scanner-secret-username' label={t('scanner.secretsDialog.username')} value={secrets?.basicUsername ?? ''} />
-        <CopyField id='scanner-secret-key' label={t('scanner.secretsDialog.accessKey')} value={secrets?.accessKey ?? ''} />
-        <CopyField id='scanner-secret-token' label={t('scanner.secretsDialog.token')} value={secrets?.authenticationToken ?? ''} />
-        <DialogFooter>
-          <Button className='min-h-11' onClick={onClose}>{t('scanner.secretsDialog.done')}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <OneTimeSecretDialog open={secrets !== null} title={t('scanner.secretsDialog.title')} onClose={onClose}>
+      <CopyField id='scanner-secret-endpoint' label={t('scanner.endpointLabel')} value={scannerEndpointUrl()} />
+      <CopyField id='scanner-secret-username' label={t('scanner.secretsDialog.username')} value={secrets?.basicUsername ?? ''} />
+      <CopyField id='scanner-secret-key' label={t('scanner.secretsDialog.accessKey')} value={secrets?.accessKey ?? ''} />
+      <CopyField id='scanner-secret-token' label={t('scanner.secretsDialog.token')} value={secrets?.authenticationToken ?? ''} />
+    </OneTimeSecretDialog>
   )
 }

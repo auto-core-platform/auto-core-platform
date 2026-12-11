@@ -116,8 +116,10 @@ export function WebhooksSettingsTab() {
     try {
       await navigator.clipboard.writeText(secret)
       toast.success(t('webhooks.toast.copied'))
+      return true
     } catch {
       toast.error(t('webhooks.toast.copyFailed'))
+      return false
     }
   }
 
@@ -176,7 +178,7 @@ export function WebhooksSettingsTab() {
         onOpenChange={setCreateOpen}
         onSubmit={handleCreate}
       />
-      <WebhookSecretDialog reveal={reveal} onCopy={(secret) => void copySecret(secret)} onClose={() => setReveal(null)} />
+      <WebhookSecretDialog reveal={reveal} onCopy={copySecret} onClose={() => setReveal(null)} />
       <WebhookConfirmDialog
         kind='rotateDialog'
         target={rotateTarget}
