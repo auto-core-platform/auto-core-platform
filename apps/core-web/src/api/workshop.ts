@@ -31,17 +31,10 @@ import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interac
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
-import {
-  getOpenPickPartLines,
-  comparePickUrgency,
-  getWorkshopCustomerDisplayName,
-  hasOpenPickQuantity,
-} from '@/features/workshop/pick-utils'
 
 const WORKSHOP_API = '/api/workshop'
 const LABOR_API = '/api/labor'
 const CATALOG_API = '/api/catalog'
-const PICK_LIST_SOURCE_PAGE_SIZE = 100
 
 export interface WorkshopTaskChecklist {
   id: string
@@ -72,6 +65,8 @@ export const workshopKeys = {
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
+  /** Under `pickList()`: every pick, conflict and part-request assignment that invalidates the queue refreshes the Fehlmenge badges too. */
+  pickShortages: (orderIds: string[]) => [...workshopKeys.pickList(), 'shortages', ...orderIds] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
@@ -408,64 +403,8 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
   }
 }
 
-function countPickablePartLines(order: WorkshopOrder) {
-  return getOpenPickPartLines(order).length
-}
-
-type PickListComparator = (left: WorkshopOrder, right: WorkshopOrder) => number
-
-const byText = (value: (order: WorkshopOrder) => string): PickListComparator => (left, right) =>
-  value(left).localeCompare(value(right))
-const byNumber = (value: (order: WorkshopOrder) => number): PickListComparator => (left, right) =>
-  value(left) - value(right)
-const createdAtMs = (order: WorkshopOrder) => Number(new Date(order.createdAt))
-
-const vehicleText = (order: WorkshopOrder) => `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}`
-
-const PICK_LIST_COMPARATORS: Record<string, PickListComparator> = {
-  orderNo: byText((order) => order.order_number ?? ''),
-  order_number: byText((order) => order.order_number ?? ''),
-  customer: byText(getWorkshopCustomerDisplayName),
-  vehicle: byText(vehicleText),
-  status: byText((order) => order.status),
-  partLines: byNumber(countPickablePartLines),
-  pickProgress: byNumber(countPickablePartLines),
-  neededFrom: comparePickUrgency,
-  mechanic: byText((order) => order.mechanic_name ?? ''),
-  plate: byText((order) => order.vehicle.plate ?? ''),
-  createdAt: byNumber(createdAtMs),
-  openedAt: byNumber(createdAtMs),
-}
-
-function comparePickListOrders(
-  left: WorkshopOrder,
-  right: WorkshopOrder,
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'desc',
-) {
-  const comparator = sortField ? PICK_LIST_COMPARATORS[sortField] : undefined
-  if (!comparator) return comparePickUrgency(left, right)
-  return (sortDirection === 'asc' ? 1 : -1) * comparator(left, right)
-}
-
 async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {
   return parseHttpError(response, fallbackMessage)
-}
-
-async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promise<WorkshopOrderResponse> {
-  const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
-    searchFallbackFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
-    exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
-  })
-
-  const response = await fetchWithAuth(url)
-  if (!response.ok) throw new Error('Failed to fetch workshop pick list')
-
-  const json = await response.json()
-  return {
-    ...json,
-    data: (json.data ?? []).map(normalizeOrder),
-  }
 }
 
 /** Old links and saved views put the search into these filters; the offset and the cursor list read them alike. */
@@ -498,49 +437,23 @@ export function useWorkshopOrders(
   })
 }
 
+/** AUT-2051: one request per page; the API filters (open pick quantity, site), sorts and pages. */
 export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
   return useQuery<WorkshopOrderResponse>({
     queryKey: workshopKeys.pickListPage(queryParams),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const sourceQueryParams: DataTableQueryParams = {
-        page: 1,
-        pageSize: PICK_LIST_SOURCE_PAGE_SIZE,
-        search: queryParams?.search,
-        sortField: queryParams?.sortField,
-        sortDirection: queryParams?.sortDirection,
-        filters: queryParams?.filters ?? [],
-      }
-      const firstPage = await fetchWorkshopOrdersPage(sourceQueryParams)
-      const sourcePageCount = Math.max(1, firstPage.meta.pageCount)
-      const additionalPages = sourcePageCount > 1
-        ? await Promise.all(
-          Array.from({ length: sourcePageCount - 1 }, (_, index) => fetchWorkshopOrdersPage({
-            ...sourceQueryParams,
-            page: index + 2,
-          })),
-        )
-        : []
-
-      const normalizedOrders = [firstPage, ...additionalPages].flatMap((page) => page.data)
-      const filteredOrders = normalizedOrders.filter(hasOpenPickQuantity)
-      const sortedOrders = [...filteredOrders].sort((left, right) =>
-        comparePickListOrders(left, right, queryParams?.sortField, queryParams?.sortDirection),
-      )
-
-      const page = queryParams?.page ?? 1
-      const pageSize = queryParams?.pageSize ?? 25
-      const offset = (page - 1) * pageSize
-      const pagedOrders = sortedOrders.slice(offset, offset + pageSize)
-      const pageCount = Math.max(1, Math.ceil(sortedOrders.length / pageSize))
-
+      const url = buildDataTableUrl(`${WORKSHOP_API}/pick-list`, queryParams, {
+        searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
+        // Pick progress facet (open, partial): the API filters it.
+        exactFilterMap: { pickState: 'pickState' },
+      })
+      const response = await fetchWithAuth(url)
+      if (!response.ok) throw new Error('Failed to fetch workshop pick list')
+      const json = await response.json()
       return {
-        data: pagedOrders,
-        meta: {
-          total: sortedOrders.length,
-          page,
-          pageSize,
-          pageCount,
-        },
+        ...json,
+        data: (json.data ?? []).map(normalizeOrder),
       }
     },
   })
@@ -1011,6 +924,20 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
       return response.json()
     },
     enabled: enabled && !!orderId,
+  })
+}
+
+/** Orders of the visible queue page that have a Fehlmenge: one request for the whole page. */
+export function useWorkshopPickShortages(orderIds: string[]) {
+  return useQuery<{ shortageOrderIds: string[] }>({
+    queryKey: workshopKeys.pickShortages(orderIds),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/pick-shortages?orderIds=${orderIds.join(',')}`)
+      if (!response.ok) throw new Error('Failed to fetch pick shortages')
+      return response.json()
+    },
+    enabled: orderIds.length > 0,
+    retry: false,
   })
 }
 

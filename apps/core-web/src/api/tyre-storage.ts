@@ -42,13 +42,6 @@ export const tyreStorageKeys = {
     [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
 }
 
-const TYRE_SET_NUMBER_SEARCH = /^ts-/i
-
-/** A term that starts like a set number (TS-…) searches the number; everything else searches vehicle plate/VIN. */
-export function tyreSetSearchParam(term: string): 'search' | 'vehicleSearch' {
-  return TYRE_SET_NUMBER_SEARCH.test(term.trim()) ? 'search' : 'vehicleSearch'
-}
-
 export type TyreSetOffsetListParams = {
   search?: string
   status?: string
@@ -59,6 +52,8 @@ export type TyreSetOffsetListParams = {
   dueTo?: string
   page?: number
   pageSize?: number
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
 }
 
 export function useTyreSets(
@@ -67,7 +62,7 @@ export function useTyreSets(
   options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
 ) {
   const query = new URLSearchParams()
-  if (params.search) query.set(tyreSetSearchParam(params.search), params.search)
+  if (params.search) query.set('search', params.search)
   if (params.status) query.set('status', params.status)
   if (params.season) query.set('season', params.season)
   if (params.customerId) query.set('customerId', params.customerId)
@@ -76,6 +71,10 @@ export function useTyreSets(
   if (params.dueTo) query.set('dueTo', params.dueTo)
   if (params.page) query.set('page', String(params.page))
   if (params.pageSize) query.set('pageSize', String(params.pageSize))
+  if (params.sortField) {
+    query.set('sortField', params.sortField)
+    query.set('sortDirection', params.sortDirection ?? 'asc')
+  }
   const scopeDigest = options?.scopeDigest
 
   return useQuery<TyreSetListResponse>({

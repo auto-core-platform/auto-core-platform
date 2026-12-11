@@ -8,6 +8,8 @@ import {
   createMockCustomerDetailResponse,
   createMockWorkshopOrder,
 } from './utils/mock-factories'
+import { DE_COMMON } from './helpers/de-common'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { DE_STATUS } from './helpers/de-enums'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
@@ -742,6 +744,84 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     })
   })
 
+  test('WHEN a customer name is typed into the list search THEN the API gets it as search and the match is listed', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    const gruber = { ...mockTyreSet, customerName: 'Markus Gruber', label: 'Octavia Winter' }
+    const requests = await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows: [gruber, { ...mockTyreSet, id: 'tyre-set-2', number: 'TS-000043', customerName: 'Anna Berger' }],
+      filterRows: (rows, params) =>
+        rows.filter((row) => (row as typeof gruber).customerName.includes(params.get('search') ?? '')),
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    const search = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
+    expect(await placeholderFits(search), 'search placeholder fits at 375px').toBe(true)
+    await search.fill('Gruber')
+    await expect(page).toHaveURL(/plate=Gruber/)
+    await expect(page.getByText('Markus Gruber').first()).toBeVisible()
+    await expect(page.getByText('Anna Berger')).toHaveCount(0)
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'Gruber')).toBe(true)
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2094-list-search-customer-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the list search matches nothing THEN the empty state shows', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    const requests = await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?plate=Nobody')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByText(/Keine/).first()).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'Nobody')).toBe(true)
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2094-list-search-empty-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('WHEN status Eingelagert and plate W-1130QA are in the URL THEN reload keeps both', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
@@ -795,6 +875,58 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
   })
 })
 
+test.describe('AUT-2093: Reifenlager single search field', () => {
+  test('WHEN G-482UA is searched THEN only the plate/VIN field exists, search=G-482UA is requested, one row shows, and reload keeps it', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const flowErrors = trackFlowErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    const rows = [
+      { ...mockTyreSet, id: 'set-g', number: 'TS-000002', label: 'Winterräder G-482UA', vehiclePlate: 'G-482UA' },
+      { ...mockTyreSet, id: 'set-w', number: 'TS-000003', label: 'Sommerräder W-77', vehiclePlate: 'W-77' },
+    ]
+    const requests = await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows,
+      filterRows: (all, params) => {
+        const search = params.get('search')
+        return search ? all.filter((row) => row.vehiclePlate.includes(search)) : all
+      },
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByText('Sommerräder W-77').first()).toBeVisible()
+
+    const plate = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
+    await plate.fill('G-482UA')
+    await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
+    await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'G-482UA')).toBe(true)
+    await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
+
+    await page.reload()
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page).toHaveURL(/plate=G-482UA/)
+    await expect(plate).toHaveValue('G-482UA')
+    await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
+    await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
+    expect(requests.list.at(-1)?.searchParams.get('search')).toBe('G-482UA')
+    await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2093-single-search-reload-1280-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+})
+
 test.describe('AUT-1130: one-step Einlagern flow', () => {
   const customer = createMockCustomerDetailResponse({
     id: 'cust-1130', first_name: 'Anna', last_name: 'Berger', email: 'anna.berger@example.com',
@@ -843,6 +975,7 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => json(route, createMockListResponse([customer])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1130'), (route) => json(route, customer))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => json(route, []))
     await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) => json(route, { data: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       json(route, [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]))
@@ -910,6 +1043,77 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       await testInfo.attach(`aut-1130-einlagern-success-detail-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  /** Console errors, page errors and >= 400 responses of the flow; each AUT-2096 test asserts them empty. */
+  function collectBrowserErrors(page: Page) {
+    const errors: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`console: ${msg.text()}`) })
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`) })
+    return errors
+  }
+  const SAME = EINLAGERN.sameSeason
+  const existingSummer = {
+    ...newSet, id: 'tyre-set-summer', label: 'Sommer W-1130R', season: 'SUMMER', vehicleId: 'veh-1130',
+    number: 'TS-000004',
+  }
+  async function mockVehicleSets(page: Page, sets: unknown[]) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1130'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: sets }) }))
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2096: WHEN the vehicle already has a stored summer set THEN the dialog shows its place and a second set needs confirmation (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      const errors = collectBrowserErrors(page)
+      const { created } = await mockEinlagernRoutes(page)
+      await mockVehicleSets(page, [{ ...existingSummer, status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: 'R-01' }])
+      const dialog = await openFlowFromList(page)
+      await dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) }).click()
+      await page.getByRole('option', { name: /Anna Berger/ }).click()
+      await dialog.getByLabel(EINLAGERN.season).selectOption('SUMMER')
+
+      const hint = dialog.getByTestId('same-season-sets')
+      await expect(hint).toContainText('Bereits eingelagert in RL-A · R-01')
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2096-stored-set-warning-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+      await expect(hint.getByText(EINLAGERN.required)).toBeVisible()
+      expect(created).toHaveLength(0)
+      await testInfo.attach(`aut-2096-duplicate-unconfirmed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('AUT-2096: WHEN the vehicle has its summer set on the vehicle THEN it can be stored again from the dialog as a check-in', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = collectBrowserErrors(page)
+    const { created, checkIns } = await mockEinlagernRoutes(page)
+    await mockVehicleSets(page, [{ ...existingSummer, status: 'ON_VEHICLE', locationId: null, locationCode: null }])
+    const dialog = await openFlowFromList(page)
+    await dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) }).click()
+    await page.getByRole('option', { name: /Anna Berger/ }).click()
+    await dialog.getByLabel(EINLAGERN.season).selectOption('SUMMER')
+    const hint = dialog.getByTestId('same-season-sets')
+    await expect(hint).toContainText(SAME.onVehicle)
+    await testInfo.attach('aut-2096-on-vehicle-reuse-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await hint.getByRole('button', { name: SAME.reuse }).click()
+    const checkInDialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
+    await expect(checkInDialog).toBeVisible()
+    await expect(checkInDialog.getByLabel(EINLAGERN.customer)).toHaveCount(0)
+    await fillEinlagernTreads(page)
+    await checkInDialog.getByRole('combobox', { name: EINLAGERN.rack }).click()
+    await page.getByRole('option', { name: /QA1130R-R01/ }).click()
+    await testInfo.attach('aut-2096-reuse-check-in-form-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await checkInDialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(page.getByText(EINLAGERN.success)).toBeVisible()
+    expect(checkIns).toHaveLength(1)
+    expect(checkIns[0]).toContain('/tyre-sets/tyre-set-summer/check-in')
+    expect(created).toHaveLength(0)
+    expect(errors).toEqual([])
+  })
 
   test('WHEN the flow is shown at 390px THEN every checkbox hit area is at least 44px and the save button stays in the viewport on the measurement step', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })

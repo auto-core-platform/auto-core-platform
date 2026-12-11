@@ -871,6 +871,7 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Intervall- und Toleranztabellen folgen WKO-Hinweisseiten; sie sind in diesem Motor nicht einzeln gegen RIS §57a geprüft.",
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Diese Bühne ist durch eine Online-Anfrage von {{customerName}} reserviert.",
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Diese Bühne ist durch eine Online-Anfrage reserviert.",
+    "WORKSHOP_BAY_OCCUPIED": "Diese Bühne ist durch {{orderNumber}} belegt.",
     "WORKSHOP_BOARD_BAY_INACTIVE": "Auftrag {{orderNumber}}: Hebebühne ist inaktiv. Board aktualisiert.",
     "WORKSHOP_BOARD_BAY_NOT_FOUND": "Auftrag {{orderNumber}}: Hebebühne nicht gefunden. Board aktualisiert.",
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": "Der Auftrag ist schon begonnen. Bitte die Übergabe bestätigen.",

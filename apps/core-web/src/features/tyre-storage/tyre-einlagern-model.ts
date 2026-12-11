@@ -25,6 +25,8 @@ export type EinlagernDraft = {
   binLabel: string
   workshopOrderId: string
   odometer: string
+  /** The user accepted a second stored set of the same season for this vehicle. */
+  duplicateConfirmed: boolean
 }
 
 export type EinlagernStep = 'set' | 'measurement' | 'storage'
@@ -41,8 +43,8 @@ export function seasonLabelKey(season: Season) {
 }
 
 /** The first step whose required fields are missing, so a save attempt can jump there. */
-export function firstInvalidStep(draft: EinlagernDraft, existing: boolean, binBlocked = false): EinlagernStep | null {
-  if (!isSetStepValid(draft, existing)) return 'set'
+export function firstInvalidStep(draft: EinlagernDraft, existing: boolean, needsConfirm = false, binBlocked = false): EinlagernStep | null {
+  if (!isSetStepValid(draft, existing) || (needsConfirm && !draft.duplicateConfirmed)) return 'set'
   return isStorageStepValid(draft) && !binBlocked ? null : 'storage'
 }
 
@@ -93,6 +95,12 @@ export function pickPrefillMeasurement(sets: readonly TyreSet[], season: Season 
     .filter((set) => set.season === season && set.id !== excludeSetId && set.latestMeasurement)
     .map((set) => set.latestMeasurement as Measurement)
     .sort((a, b) => b.measuredAt.localeCompare(a.measuredAt))[0]
+}
+
+/** Sets of the vehicle in the chosen season that are stored or on the vehicle (a new set would duplicate them). */
+export function pickSameSeasonSets(sets: readonly TyreSet[], season: Season | '', excludeSetId?: string): TyreSet[] {
+  if (!season) return []
+  return sets.filter((set) => set.season === season && set.id !== excludeSetId && (set.status === 'IN_STORAGE' || set.status === 'ON_VEHICLE'))
 }
 
 function isSetStepValid(draft: EinlagernDraft, existing: boolean): boolean {

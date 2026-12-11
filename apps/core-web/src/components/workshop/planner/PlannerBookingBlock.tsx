@@ -15,6 +15,7 @@ import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
+import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 
 interface PlannerBookingBlockProps {
   booking: PlannerBooking
@@ -23,7 +24,11 @@ interface PlannerBookingBlockProps {
   /** Booked on a closed day or outside opening hours (AUT-2137). */
   isConflict?: boolean
   targetLabel?: string | null
+  /** Drag overlay only: the drop window is already taken by another order (AUT-2065). */
+  blockedLabel?: string | null
   week?: { date: string; timezone: string }
+  /** Mechanic rows: moving between cells is not a bay move, so the card stays put. */
+  noDrag?: boolean
 }
 
 function BookingStatus({
@@ -73,6 +78,20 @@ function MechanicAwayMarker() {
 function MechanicLine({ name, isAway }: { name?: string | null; isAway: boolean }) {
   if (isAway) return <MechanicAwayMarker />
   return name ? <p className="max-w-full truncate text-muted-foreground">{name}</p> : null
+}
+
+function MechanicInitialsChip({ booking }: { booking: PlannerBooking }) {
+  const initials = mechanicInitials(booking.mechanicName)
+  if (!initials) return null
+  return (
+    <span
+      title={booking.mechanicName ?? undefined}
+      data-testid={`planner-mechanic-initials-${booking.orderId}`}
+      className="shrink-0 rounded bg-muted px-1 text-xs font-semibold leading-4 text-muted-foreground"
+    >
+      {initials}
+    </span>
+  )
 }
 
 function OverlapMarker({ booking }: { booking: PlannerBooking }) {
@@ -144,9 +163,11 @@ function BookingHeader({
   isMoving,
   isConflict,
   reserveTrigger,
+  showInitials,
   children,
 }: {
   booking: PlannerBooking
+  showInitials: boolean
   isMoving: boolean
   isConflict: boolean
   /** Day cards with the extend trigger keep its 44px top-right corner free (AUT-2073). */
@@ -161,6 +182,7 @@ function BookingHeader({
       <div className="flex max-w-full items-center gap-1">
         {isMoving && <Spinner className="size-2.5 shrink-0" />}
         <span className="block truncate font-medium">{booking.orderNumber}</span>
+        {showInitials && <MechanicInitialsChip booking={booking} />}
         <OverlapMarker booking={booking} />
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
@@ -188,7 +210,7 @@ function BookingDetails({
   showMenu: boolean
 }) {
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const header = { booking, isMoving, isConflict, reserveTrigger }
+  const header = { booking, isMoving, isConflict, reserveTrigger, showInitials: !!week }
 
   if (week) {
     return (
@@ -238,12 +260,26 @@ function blockClassName(opts: {
   )
 }
 
-function DragTargetLabel({ label }: { label?: string | null }) {
-  if (!label) return null
+function DragTargetLabel({ isDragging, label, blockedLabel }: { isDragging: boolean; label?: string | null; blockedLabel?: string | null }) {
+  if (!isDragging || !label) return null
   return (
-    <p data-testid="planner-drag-target" className="max-w-full truncate font-medium tabular-nums text-primary">
-      {label}
-    </p>
+    <>
+      <p
+        data-testid="planner-drag-target"
+        className={`max-w-full truncate font-medium tabular-nums ${blockedLabel ? 'text-destructive' : 'text-primary'}`}
+      >
+        {label}
+      </p>
+      {blockedLabel && (
+        <p
+          data-testid="planner-drag-blocked"
+          role="status"
+          className="absolute left-0 top-full z-30 mt-1 w-max max-w-64 rounded-md bg-destructive px-2 py-1 font-semibold text-destructive-foreground shadow-md"
+        >
+          {blockedLabel}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -253,7 +289,9 @@ export function PlannerBookingBlock({
   isDragging = false,
   isConflict = false,
   targetLabel,
+  blockedLabel,
   week,
+  noDrag = false,
 }: PlannerBookingBlockProps) {
   const navigate = useNavigate()
   const hasMenu = React.useContext(PlannerMechanicContext) !== null
@@ -262,7 +300,7 @@ export function PlannerBookingBlock({
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
   const reserveTrigger = canExtend && !week && !isDragging && hasExtendTrigger(booking)
   const isDraggable =
-    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
+    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging && !noDrag
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
@@ -289,7 +327,7 @@ export function PlannerBookingBlock({
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
       <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
-      <DragTargetLabel label={isDragging ? targetLabel : null} />
+      <DragTargetLabel isDragging={isDragging} label={targetLabel} blockedLabel={blockedLabel} />
     </button>
   )
 }

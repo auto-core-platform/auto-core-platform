@@ -601,6 +601,15 @@
       "show": "Anzeigen",
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
     },
+    "unassigned": {
+      "showAll": "Alle anzeigen",
+      "region": "Noch nicht eingeplant",
+      "title": "Ohne Bühne ({{count}})",
+      "schedule": "Einplanen",
+      "scheduleFor": "{{orderNumber}} einplanen",
+      "noMechanic": "Kein Mechaniker",
+      "noSlot": "Kein Termin"
+    },
     "onlineRequest": {
       "region": "Online-Anfragen",
       "label": "Online-Anfrage ({{name}})",
@@ -636,7 +645,18 @@
       "goToSettings": "Zu den Einstellungen",
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
+      "dragA11y": {
+        "pickedUp": "{{order}} aufgenommen. Mit den Pfeiltasten verschieben, Leertaste zum Ablegen, Escape zum Abbrechen.",
+        "overTarget": "{{order}} befindet sich über {{target}}.",
+        "notOverTarget": "{{order}} befindet sich nicht mehr über einem Termin-Feld.",
+        "droppedOn": "{{order}} abgelegt auf {{target}}.",
+        "droppedOutside": "{{order}} wurde außerhalb eines Termin-Felds abgelegt und nicht verschoben.",
+        "cancelled": "Ziehen abgebrochen. {{order}} wurde nicht verschoben.",
+        "orderFallback": "Werkstattauftrag"
+      },
       "closedDayDrop": "Werkstatt am {{date}} geschlossen",
+      "bayOccupied": "Bühne am {{date}} von {{range}} durch {{orderNumber}} belegt",
+      "dragOccupied": "Belegt durch {{orderNumber}}",
       "rescheduled": "{{orderNumber}} verschoben: {{target}}",
       "rescheduledNoNumber": "Verschoben: {{target}}",
       "undo": "Rückgängig",
@@ -673,7 +693,28 @@
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
-      "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden"
+      "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
+      "confirmation": {
+        "label": "Terminbestätigung per E-Mail senden",
+        "preview": "An {{email}} · {{time}}",
+        "toastQueued": "Terminbestätigung wird gesendet.",
+        "toast": {
+          "notSent": "Terminbestätigung nicht gesendet.",
+          "consentBlocked": "Terminbestätigung nicht gesendet: Kunde nicht kontaktierbar."
+        },
+        "unavailable": {
+          "noCustomer": "Kein Kunde gewählt.",
+          "noEmail": "Keine E-Mail-Adresse hinterlegt.",
+          "emailNotConfirmed": "E-Mail-Adresse nicht bestätigt."
+        }
+      },
+      "appointmentType": "Terminart",
+      "appointmentTypeNone": "Freitext-Termin",
+      "appointmentTypeOption": "{{name}} ({{minutes}} min)",
+      "duration": "Dauer",
+      "durationHours": "{{hours}} h",
+      "durationDay": "Ganzer Tag",
+      "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Dringend",
@@ -696,6 +737,21 @@
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "rows": {
+      "label": "Zeilen",
+      "bay": "Hebebühne",
+      "mechanic": "Mechaniker",
+      "none": "Ohne Mechaniker",
+      "showDay": "Tag {{date}} anzeigen"
+    },
+    "quickRegister": {
+      "open": "Neuer Kunde / neues Fahrzeug",
+      "title": "Neuer Kunde mit Fahrzeug",
+      "save": "Anlegen und wählen",
+      "cancel": "Abbrechen",
+      "created": "Kunde und Fahrzeug angelegt.",
+      "duplicateTitle": "Bereits vorhanden?"
     },
     "outsideHoursDialog": {
       "title": "Außerhalb der Öffnungszeiten",
@@ -731,7 +787,16 @@
         "neededFrom": "Benötigt ab",
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
-        "status": "Status"
+        "staging": "Kommissionierung"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} bereitgelegt",
+        "shortage": "Fehlmenge",
+        "tote": "Behälter {{code}}",
+        "state": {
+          "open": "Offen",
+          "partial": "Teilweise"
+        }
       }
     },
     "drawer": {
@@ -833,7 +898,16 @@
         "mechanic": "Mechaniker",
         "total": "Summe (netto)"
       },
-      "overdue": "Überfällig"
+      "overdue": "Überfällig",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen",
+        "today": "Heute fällig",
+        "waiting": "Wartet (Teile/Kunde)",
+        "ready": "Fertig – nicht abgerechnet",
+        "all": "Alle"
+      },
+      "emptyFiltered": "Keine Aufträge in dieser Ansicht."
     },
     "peek": {
       "titleFallback": "Werkstattauftrag",
@@ -1579,6 +1653,13 @@
     "readyPhone": {
       "by": "Kunde telefonisch informiert, dass das Auto fertig ist (von {{actor}})",
       "plain": "Kunde telefonisch informiert, dass das Auto fertig ist"
+    },
+    "appointmentEmail": {
+      "QUEUED": "Die Terminbestätigung wird per E-Mail versendet",
+      "SENT": "Die Terminbestätigung wurde per E-Mail gesendet",
+      "FAILED": "Die Terminbestätigung konnte nicht per E-Mail gesendet werden",
+      "SUPPRESSED": "Die Terminbestätigung wurde nicht per E-Mail gesendet",
+      "default": "Terminbestätigung per E-Mail"
     }
   },
   "loaner": {

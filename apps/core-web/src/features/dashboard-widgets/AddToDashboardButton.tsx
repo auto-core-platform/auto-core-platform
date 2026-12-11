@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { TooltipHint } from '@/components/ui/tooltip'
 import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
+import { widgetHrefForList } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import type { DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 
@@ -38,7 +39,7 @@ export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
             ...values,
             sourceKey: source.sourceKey,
             sourceLabel: t(source.labelKey),
-            href: `${location.pathname}${location.search}`,
+            href: widgetHrefForList(source.sourceKey, `${location.pathname}${location.search}`),
           })
           toast.success(t('dashboard.widgetAdded'))
           setOpen(false)

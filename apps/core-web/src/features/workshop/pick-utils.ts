@@ -84,13 +84,6 @@ export function getOpenPickPartLines(order: WorkshopOrder | null | undefined): W
   return getRequiredPartLines(order).filter((line) => !closedLineIds.has(line.workshopTaskLineItemId))
 }
 
-/** Pick queue membership: eligible order status and at least one open pick line. */
-export function hasOpenPickQuantity(order: WorkshopOrder | null | undefined): boolean {
-  if (!order) return false
-  if (!PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has(order.status)) return false
-  return getOpenPickPartLines(order).length > 0
-}
-
 /** Start of the job (appointment or work start); the pick queue sorts and shows by it (AUT-2049). */
 export function getPickNeededFrom(order: WorkshopOrder): string | null {
   return order.scheduled_start_at ?? order.scheduledStartAt ?? null
@@ -99,19 +92,4 @@ export function getPickNeededFrom(order: WorkshopOrder): string | null {
 /** Pick progress of one order: open pick lines out of all pickable lines (never a sum over different parts). */
 export function getPickProgress(order: WorkshopOrder): { open: number; total: number } {
   return { open: getOpenPickPartLines(order).length, total: getRequiredPartLines(order).length }
-}
-
-/** Urgency order: running jobs first, then earliest start; jobs without a start last, then oldest first. */
-export function comparePickUrgency(left: WorkshopOrder, right: WorkshopOrder): number {
-  const leftRunning = left.status === 'IN_PROGRESS' ? 0 : 1
-  const rightRunning = right.status === 'IN_PROGRESS' ? 0 : 1
-  if (leftRunning !== rightRunning) return leftRunning - rightRunning
-
-  const leftStart = getPickNeededFrom(left)
-  const rightStart = getPickNeededFrom(right)
-  if (leftStart && rightStart && leftStart !== rightStart) return Number(new Date(leftStart)) - Number(new Date(rightStart))
-  if (leftStart && !rightStart) return -1
-  if (!leftStart && rightStart) return 1
-
-  return Number(new Date(left.createdAt)) - Number(new Date(right.createdAt))
 }

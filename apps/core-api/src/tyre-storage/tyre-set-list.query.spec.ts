@@ -43,7 +43,7 @@ function containsNormalized(vehicleSearch: string) {
   );
 }
 
-describe('buildTyreSetListWhere vehicleSearch', () => {
+describe('buildTyreSetListWhere vehicleSearch and search', () => {
   it.each([
     ['plate typed with spaces', 'W 471 TS'],
     ['lower case with hyphen', 'w-471-ts'],
@@ -85,14 +85,57 @@ describe('buildTyreSetListWhere vehicleSearch', () => {
     expect(where.site_id).toBe(SITE_ID);
   });
 
+  function searchClauses(search: string): Prisma.TyreSetWhereInput[] {
+    const and = buildTyreSetListWhere(TENANT_ID, SITE_ID, { search }).AND;
+    return (and as Prisma.TyreSetWhereInput[])[0]?.OR ?? [];
+  }
+
   it.each([
     ['TS-000042', { equals: 'TS-000042' }],
     ['ts-42', { equals: 'TS-000042' }],
     ['TS42', { equals: 'TS-000042' }],
     ['TS-', { contains: 'TS-', mode: 'insensitive' }],
-  ])('maps the number search %s to a number filter', (search, expected) => {
-    expect(buildTyreSetListWhere(TENANT_ID, SITE_ID, { search }).number).toEqual(
-      expected,
+  ])('maps the number search %s to a number clause', (search, expected) => {
+    expect(searchClauses(search)).toContainEqual({ number: expected });
+  });
+
+  it('searches label, rack, bin, brand, customer words and plate like Ctrl+K', () => {
+    const clauses = searchClauses('Markus Gruber');
+    const ci = (v: string) => ({ contains: v, mode: 'insensitive' });
+    expect(clauses).toEqual(
+      expect.arrayContaining([
+        { label: ci('Markus Gruber') },
+        { bin_label: ci('Markus Gruber') },
+        { brand: ci('Markus Gruber') },
+        { location: { code: ci('Markus Gruber') } },
+        {
+          customer: {
+            AND: ['Markus', 'Gruber'].map((w) => ({
+              OR: [
+                { first_name: ci(w) },
+                { last_name: ci(w) },
+                { company_name: ci(w) },
+              ],
+            })),
+          },
+        },
+      ]),
     );
+  });
+
+  it('keeps plate normalisation in the search clause', () => {
+    expect(searchClauses('g 482 ua')).toContainEqual({
+      vehicle: {
+        OR: expect.arrayContaining([
+          { plate_normalized: { contains: normalizePlate('G-482UA') } },
+        ]),
+      },
+    });
+  });
+
+  it('keeps tenant and site scoping next to the search', () => {
+    const where = buildTyreSetListWhere(TENANT_ID, SITE_ID, { search: 'R-02' });
+    expect(where.tenant_id).toBe(TENANT_ID);
+    expect(where.site_id).toBe(SITE_ID);
   });
 });

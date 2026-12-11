@@ -601,6 +601,15 @@
       "show": "Show",
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
     },
+    "unassigned": {
+      "showAll": "Show all",
+      "region": "Not yet planned",
+      "title": "No bay ({{count}})",
+      "schedule": "Plan",
+      "scheduleFor": "Plan {{orderNumber}}",
+      "noMechanic": "No mechanic",
+      "noSlot": "No slot"
+    },
     "onlineRequest": {
       "region": "Online requests",
       "label": "Online request ({{name}})",
@@ -636,7 +645,18 @@
       "goToSettings": "Go to Settings",
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
+      "dragA11y": {
+        "pickedUp": "{{order}} picked up. Use arrow keys to move, Space to drop, Escape to cancel.",
+        "overTarget": "{{order}} is over {{target}}.",
+        "notOverTarget": "{{order}} is no longer over a time slot.",
+        "droppedOn": "{{order}} dropped on {{target}}.",
+        "droppedOutside": "{{order}} was dropped outside a time slot and not moved.",
+        "cancelled": "Dragging cancelled. {{order}} was not moved.",
+        "orderFallback": "Workshop order"
+      },
       "closedDayDrop": "Workshop closed on {{date}}",
+      "bayOccupied": "Bay occupied by {{orderNumber}} on {{date}}, {{range}}",
+      "dragOccupied": "Occupied by {{orderNumber}}",
       "rescheduled": "{{orderNumber}} moved: {{target}}",
       "rescheduledNoNumber": "Moved: {{target}}",
       "undo": "Undo",
@@ -673,7 +693,28 @@
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
-      "toastCreateFailed": "Failed to create workshop order"
+      "toastCreateFailed": "Failed to create workshop order",
+      "confirmation": {
+        "label": "Send appointment confirmation by email",
+        "preview": "To {{email}} · {{time}}",
+        "toastQueued": "Appointment confirmation is being sent.",
+        "toast": {
+          "notSent": "Appointment confirmation not sent.",
+          "consentBlocked": "Appointment confirmation not sent: customer cannot be contacted."
+        },
+        "unavailable": {
+          "noCustomer": "No customer selected.",
+          "noEmail": "No email address on file.",
+          "emailNotConfirmed": "Email address not confirmed."
+        }
+      },
+      "appointmentType": "Appointment type",
+      "appointmentTypeNone": "Free-text appointment",
+      "appointmentTypeOption": "{{name}} ({{minutes}} min)",
+      "duration": "Duration",
+      "durationHours": "{{hours}} h",
+      "durationDay": "Full day",
+      "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Urgent",
@@ -696,6 +737,21 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "rows": {
+      "label": "Rows",
+      "bay": "Bay",
+      "mechanic": "Mechanic",
+      "none": "No mechanic",
+      "showDay": "Show day {{date}}"
+    },
+    "quickRegister": {
+      "open": "New customer / vehicle",
+      "title": "New customer with vehicle",
+      "save": "Create and select",
+      "cancel": "Cancel",
+      "created": "Customer and vehicle created.",
+      "duplicateTitle": "Already exists?"
     },
     "outsideHoursDialog": {
       "title": "Outside workshop hours",
@@ -731,7 +787,16 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "status": "Status"
+        "staging": "Picking"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} staged",
+        "shortage": "Shortage",
+        "tote": "Tote {{code}}",
+        "state": {
+          "open": "Open",
+          "partial": "Partial"
+        }
       }
     },
     "drawer": {
@@ -833,7 +898,16 @@
         "mechanic": "Mechanic",
         "total": "Total (net)"
       },
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open",
+        "today": "Due today",
+        "waiting": "Waiting (parts/customer)",
+        "ready": "Done – not invoiced",
+        "all": "All"
+      },
+      "emptyFiltered": "No orders in this view."
     },
     "peek": {
       "titleFallback": "Workshop order",
@@ -1579,6 +1653,13 @@
     "readyPhone": {
       "by": "Customer informed by phone that the car is ready (by {{actor}})",
       "plain": "Customer informed by phone that the car is ready"
+    },
+    "appointmentEmail": {
+      "QUEUED": "The appointment confirmation is being emailed",
+      "SENT": "The appointment confirmation was emailed",
+      "FAILED": "The appointment confirmation could not be emailed",
+      "SUPPRESSED": "The appointment confirmation was not emailed",
+      "default": "Appointment confirmation by email"
     }
   },
   "loaner": {

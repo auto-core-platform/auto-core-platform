@@ -5,21 +5,18 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
+import { persistPlannerViewMode } from '@/features/workshop/planner/planner-view-mode'
 import { usePlannerViewMode } from './usePlannerViewMode'
+import { usePlannerRowMode } from './usePlannerRowMode'
 import { useWorkshopPlannerQuery } from './useWorkshopPlannerQuery'
 
 export function useWorkshopPlannerPage() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
+  const [, setSearchParams] = useSearchParams()
   const [viewMode, setViewMode] = usePlannerViewMode()
+  const [rowMode, setRowMode] = usePlannerRowMode()
   const query = useWorkshopPlannerQuery(viewMode)
-  const [searchParams] = useSearchParams()
-  const hasDateAndBay = !!searchParams.get('date') && !!searchParams.get('bayId')
-  React.useEffect(() => {
-    // A capacity cell link names one day: show that day, not the remembered week view.
-    if (hasDateAndBay) setViewMode('day')
-  }, [hasDateAndBay, setViewMode])
-
   const rescheduleContext = React.useMemo(
     () => ({ bookings: query.bookings, bays: query.bays, plannerTimezone: query.plannerTimezone }),
     [query.bookings, query.bays, query.plannerTimezone],
@@ -50,9 +47,18 @@ export function useWorkshopPlannerPage() {
     performReschedule,
   })
 
+  // One URL write: two separate updates would each start from the same old params and drop one.
   function showDay(date: string) {
-    query.setAnchorDate(date)
-    setViewMode('day')
+    persistPlannerViewMode('day')
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('date', date)
+        next.set('view', 'day')
+        return next
+      },
+      { replace: true },
+    )
   }
 
   return {
@@ -60,6 +66,8 @@ export function useWorkshopPlannerPage() {
     navigate,
     viewMode,
     setViewMode,
+    rowMode,
+    setRowMode,
     showDay,
     pendingMoves,
     extendBooking,

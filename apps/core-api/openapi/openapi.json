@@ -10268,6 +10268,18 @@
             }
           },
           {
+            "name": "waitingTasks",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -10384,6 +10396,18 @@
             }
           },
           {
+            "name": "waitingTasks",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -10405,6 +10429,103 @@
           }
         },
         "summary": "Bounded match count for the workshop order list (ADR-0035)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/pick-list": {
+      "get": {
+        "operationId": "WorkshopController_pickList",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (max 100)",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pickState",
+            "required": false,
+            "in": "query",
+            "description": "Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)",
+            "schema": {
+              "example": "open,partial",
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Free-text search: order number, customer, plate or vehicle",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "orderNo, customer, vehicle, status, partLines, requiredQty; default createdAt",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051)",
         "tags": [
           "Workshop"
         ]
@@ -10824,6 +10945,39 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/pick-shortages": {
+      "get": {
+        "operationId": "WorkshopController_getPickShortages",
+        "parameters": [
+          {
+            "name": "orderIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated workshop order ids (1 to 100) of the visible pick queue page.",
+            "schema": {
+              "example": "3f1c2d0e-7b1a-4c53-9a54-0d9a1a2b3c4d",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orders of the given ids that have a Fehlmenge at the active site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickShortagesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
         "tags": [
           "Workshop"
         ]
@@ -12165,6 +12319,36 @@
         "responses": {
           "204": {
             "description": "Phone notification recorded in the timeline."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/appointment-confirmation": {
+      "post": {
+        "operationId": "WorkshopAppointmentConfirmationController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentConfirmationDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -24839,8 +25023,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -24871,7 +25056,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },
@@ -25007,8 +25200,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -25039,7 +25233,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },
@@ -42468,6 +42670,64 @@
           "end"
         ]
       },
+      "PlannerUnassignedOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS"
+            ]
+          },
+          "mechanicId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerVehicleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "status"
+        ]
+      },
       "PlannerGridResponseDto": {
         "type": "object",
         "properties": {
@@ -42515,6 +42775,17 @@
             "items": {
               "$ref": "#/components/schemas/PlannerOnlineRequestDto"
             }
+          },
+          "unassignedOrders": {
+            "description": "Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerUnassignedOrderDto"
+            }
+          },
+          "unassignedTotal": {
+            "type": "number",
+            "description": "Number of all matching unassigned orders (not limited)."
           }
         },
         "required": [
@@ -42526,7 +42797,9 @@
           "holidays",
           "employeesAway",
           "bookings",
-          "onlineRequests"
+          "onlineRequests",
+          "unassignedOrders",
+          "unassignedTotal"
         ]
       },
       "PlannerFreeSlotDto": {
@@ -44561,6 +44834,11 @@
           "fuelLevel": {
             "type": "number"
           },
+          "appointmentTypeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist)."
+          },
           "reportedIssue": {
             "type": "string"
           },
@@ -45690,6 +45968,22 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "WorkshopPickShortagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "shortageOrderIds": {
+            "description": "Subset of the requested orders with at least one line in Fehlmenge at the active site.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "shortageOrderIds"
         ]
       },
       "WorkshopPickAvailabilityLocationDto": {
@@ -47151,6 +47445,7 @@
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "READY_PHONE",
+              "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
@@ -48024,6 +48319,36 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopAppointmentConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "SKIPPED"
+            ]
+          },
+          "skip_reason": {
+            "type": "string",
+            "enum": [
+              "NO_CUSTOMER",
+              "EMAIL_MISSING",
+              "EMAIL_INVALID",
+              "EMAIL_NOT_CONFIRMED",
+              "NOT_BUILDABLE",
+              "SELLER_INCOMPLETE",
+              "CONSENT_BLOCKED"
+            ],
+            "nullable": true,
+            "description": "Why no mail was queued. Null when it was queued."
+          }
+        },
+        "required": [
+          "status",
+          "skip_reason"
         ]
       },
       "CreateWorkshopCheckInDto": {

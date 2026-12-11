@@ -6,6 +6,7 @@ import {
   buildCreateBody,
   firstInvalidStep,
   pickPrefillMeasurement,
+  pickSameSeasonSets,
   suggestLabel,
   suggestPlannedSwapOn,
   type EinlagernDraft,
@@ -76,7 +77,7 @@ describe('firstInvalidStep', () => {
     expect(firstInvalidStep({ ...draft, locationId: '' }, false)).toBe('storage')
     expect(firstInvalidStep({ ...draft, season: '', locationId: '' }, true)).toBe('storage')
     expect(firstInvalidStep(draft, false)).toBeNull()
-    expect(firstInvalidStep(draft, false, true)).toBe('storage')
+    expect(firstInvalidStep(draft, false, false, true)).toBe('storage')
   })
 })
 
@@ -91,5 +92,19 @@ describe('request bodies', () => {
   it('builds the check-in body without set fields', () => {
     const body = buildCheckInBody({ ...draft, odometer: '', workshopOrderId: 'order-1' }, { wheels, weightClass: 'OVER_3500_KG' })
     expect(body).toEqual({ locationId: 'rack-1', binLabel: 'A3', workshopOrderId: 'order-1', odometer: undefined, wheels, weightClass: 'OVER_3500_KG' })
+  })
+})
+
+describe('pickSameSeasonSets / confirmation gate', () => {
+  const set = (id: string, season: 'SUMMER' | 'WINTER', status: 'IN_STORAGE' | 'ON_VEHICLE' | 'RETURNED') =>
+    ({ id, season, status }) as Parameters<typeof pickSameSeasonSets>[0][number]
+  it('keeps stored and on-vehicle sets of the season only', () => {
+    const sets = [set('a', 'SUMMER', 'IN_STORAGE'), set('b', 'SUMMER', 'ON_VEHICLE'), set('c', 'SUMMER', 'RETURNED'), set('d', 'WINTER', 'IN_STORAGE')]
+    expect(pickSameSeasonSets(sets, 'SUMMER').map((s) => s.id)).toEqual(['a', 'b'])
+    expect(pickSameSeasonSets(sets, '')).toEqual([])
+  })
+  it('blocks the set step until a duplicate is confirmed', () => {
+    expect(firstInvalidStep(draft, false, true)).toBe('set')
+    expect(firstInvalidStep({ ...draft, duplicateConfirmed: true }, false, true)).toBeNull()
   })
 })

@@ -7,11 +7,12 @@ import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBa
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
 import {
   type PlannerBooking,
-  useCreateWorkshopOrder,
   useWorkshopResources,
 } from '@/api/workshop'
+import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
+import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
 import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { canSubmitPlannerSheet, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
@@ -20,19 +21,15 @@ import {
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
+import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
+import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
+import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
 import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   Sheet,
   SheetContent,
@@ -86,7 +83,6 @@ export function PlannerCreateSheet({
 }: PlannerCreateSheetProps) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
-  const createOrder = useCreateWorkshopOrder()
   const { data: resources } = useWorkshopResources()
   const scheduledOrderId = open ? prefill?.orderId : undefined
 
@@ -99,9 +95,17 @@ export function PlannerCreateSheet({
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
+  const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const typeSelection = usePlannerAppointmentTypeSelection({
+    open,
+    scheduledOrderId,
+    startAt,
+    setEndAt,
+    setReportedIssue,
+  })
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), 250)
+    const timer = setTimeout(() => setDebouncedSearch(search), search ? 250 : 0)
     return () => clearTimeout(timer)
   }, [search])
 
@@ -185,15 +189,14 @@ export function PlannerCreateSheet({
         scheduledStartAt: startAt,
         scheduledEndAt: endAt,
         reportedIssue: reportedIssue || undefined,
+        appointmentTypeId: typeSelection.payloadTypeId,
       })
       toast.success(t('planner.createSheet.toastScheduled'))
+      await confirmation.notifyAfterCreate(order.id)
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
-      const message = getErrorMessage(error, t('planner.createSheet.toastCreateFailed'))
-      const requestId = heldByOnlineRequestId(error)
-      if (requestId) setHeldBay({ requestId, message })
-      else toast.error(message)
+      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay)
     }
   }
 
@@ -231,44 +234,32 @@ export function PlannerCreateSheet({
                 onSelect={setSelectedVehicle}
               />
             )}
+            <PlannerQuickRegisterSlot
+              showResults={showResults}
+              results={searchResults}
+              selectedVehicle={selectedVehicle}
+              searchTerm={debouncedSearch}
+              onSelect={setSelectedVehicle}
+              onSearch={setSearch}
+            />
           </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>{t('planner.createSheet.bay')}</Label>
-              <Select value={bayId} onValueChange={setBayId}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t('planner.createSheet.selectBay')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {bookablePlannerBays(bays).map((bay) => (
-                    <SelectItem key={bay.id} value={bay.id}>{bay.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>{t('planner.createSheet.mechanicOptional')}</Label>
-              <Select
-                value={mechanicId ?? 'none'}
-                onValueChange={(value) => setMechanicId(value === 'none' ? null : value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t('planner.createSheet.unassigned')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t('planner.createSheet.unassigned')}</SelectItem>
-                  {mechanics.map((mechanic) => (
-                    <SelectItem key={mechanic.id} value={mechanic.id}>
-                      {mechanic.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <PlannerResourceFields
+            bays={bookablePlannerBays(bays)}
+            mechanics={mechanics}
+            bayId={bayId}
+            onBayChange={setBayId}
+            mechanicId={mechanicId}
+            onMechanicChange={setMechanicId}
+          />
 
+          <PlannerDurationPicker
+            selection={typeSelection}
+            scheduledOrderId={scheduledOrderId}
+            window={{ startAt, endAt, openings, holidays, timezone }}
+            onEndChange={setEndAt}
+          />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="planner-start">{t('planner.createSheet.start')}</Label>
@@ -293,6 +284,8 @@ export function PlannerCreateSheet({
               />
             </div>
           </div>
+
+          {confirmation.option}
 
           {!scheduledOrderId && (
           <div className="space-y-2">
@@ -350,6 +343,18 @@ export function PlannerCreateSheet({
       </SheetContent>
     </Sheet>
   )
+}
+
+/** A bay held by an online request shows the held-bay alert; every other failure is a toast. */
+function reportCreateFailure(
+  error: unknown,
+  fallback: string,
+  setHeldBay: (held: { requestId: string; message: string }) => void,
+) {
+  const message = getErrorMessage(error, fallback)
+  const requestId = heldByOnlineRequestId(error)
+  if (requestId) setHeldBay({ requestId, message })
+  else toast.error(message)
 }
 
 type PrefillSetters = Record<'setBayId' | 'setStartAt' | 'setEndAt' | 'setReportedIssue', (update: (current: string) => string) => void>

@@ -21,9 +21,38 @@ import {
   findOccupyingHolds,
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
   WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+  WORKSHOP_BAY_OCCUPIED_CODE,
 } from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+
+type OccupyingOrder = {
+  order_number: string;
+  status: WorkshopOrderStatus;
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+};
+
+/** First active order whose window overlaps [start, end); running orders without a window hold today. */
+function findBlockingWindow(
+  occupying: OccupyingOrder[],
+  todayWindow: { start: Date; end: Date },
+  range: { start: Date; end: Date },
+): { orderNumber: string; start: Date; end: Date } | null {
+  for (const order of occupying) {
+    const window =
+      order.scheduled_start_at && order.scheduled_end_at
+        ? { start: order.scheduled_start_at, end: order.scheduled_end_at }
+        : order.status === WorkshopOrderStatus.INTAKE ||
+            order.status === WorkshopOrderStatus.IN_PROGRESS
+          ? todayWindow
+          : null;
+    if (window && window.start < range.end && window.end > range.start) {
+      return { orderNumber: order.order_number, ...window };
+    }
+  }
+  return null;
+}
 
 export const WORKSHOP_SCHEDULE_DAY_CLOSED_CODE = 'WORKSHOP_SCHEDULE_DAY_CLOSED';
 
@@ -364,69 +393,63 @@ export class WorkshopScheduleService {
     const holidays = await input.db.workshopHoliday.findMany({
       where: { tenant_id: input.tenantId, site_id: input.siteId },
     });
+    const todayWindow = this.todayOpeningWindow(settings, holidays);
+    const blocking = findBlockingWindow(occupying, todayWindow, input);
+    if (blocking) {
+      throw new ConflictException({
+        message: `Bay is already occupied by ${blocking.orderNumber}`,
+        code: WORKSHOP_BAY_OCCUPIED_CODE,
+        orderNumber: blocking.orderNumber,
+        startAt: blocking.start.toISOString(),
+        endAt: blocking.end.toISOString(),
+      });
+    }
+  }
+
+  /** Opening hours of today at the site, or the whole local day when closed (for orders without a window). */
+  private todayOpeningWindow(
+    settings: { timezone: string; openingHours: unknown },
+    holidays: Parameters<WorkshopPlannerService['effectiveHours']>[1],
+  ): { start: Date; end: Date } {
     const todayLocal = formatLocalDate(new Date(), settings.timezone);
     const todayHours = this.plannerService.effectiveHours(
       todayLocal,
       holidays,
-      settings.openingHours,
+      settings.openingHours as Parameters<
+        WorkshopPlannerService['effectiveHours']
+      >[2],
     );
     const { year, month, day } = parseLocalDate(todayLocal);
-    const todayWindow =
-      todayHours.isClosed || !todayHours.openTime || !todayHours.closeTime
-        ? {
-            start: zonedWallClockToUtc(
-              settings.timezone,
-              year,
-              month,
-              day,
-              0,
-              0,
-            ),
-            end: zonedWallClockToUtc(
-              settings.timezone,
-              year,
-              month,
-              day + 1,
-              0,
-              0,
-            ),
-          }
-        : {
-            start: zonedWallClockToUtc(
-              settings.timezone,
-              year,
-              month,
-              day,
-              parseHhMm(todayHours.openTime).hour,
-              parseHhMm(todayHours.openTime).minute,
-            ),
-            end: zonedWallClockToUtc(
-              settings.timezone,
-              year,
-              month,
-              day,
-              parseHhMm(todayHours.closeTime).hour,
-              parseHhMm(todayHours.closeTime).minute,
-            ),
-          };
-
-    for (const order of occupying) {
-      const window =
-        order.scheduled_start_at && order.scheduled_end_at
-          ? { start: order.scheduled_start_at, end: order.scheduled_end_at }
-          : order.status === WorkshopOrderStatus.INTAKE ||
-              order.status === WorkshopOrderStatus.IN_PROGRESS
-            ? todayWindow
-            : null;
-      if (!window) {
-        continue;
-      }
-      if (window.start < input.end && window.end > input.start) {
-        throw new ConflictException(
-          `Bay is already occupied by ${order.order_number}`,
-        );
-      }
-    }
+    return todayHours.isClosed || !todayHours.openTime || !todayHours.closeTime
+      ? {
+          start: zonedWallClockToUtc(settings.timezone, year, month, day, 0, 0),
+          end: zonedWallClockToUtc(
+            settings.timezone,
+            year,
+            month,
+            day + 1,
+            0,
+            0,
+          ),
+        }
+      : {
+          start: zonedWallClockToUtc(
+            settings.timezone,
+            year,
+            month,
+            day,
+            parseHhMm(todayHours.openTime).hour,
+            parseHhMm(todayHours.openTime).minute,
+          ),
+          end: zonedWallClockToUtc(
+            settings.timezone,
+            year,
+            month,
+            day,
+            parseHhMm(todayHours.closeTime).hour,
+            parseHhMm(todayHours.closeTime).minute,
+          ),
+        };
   }
 
   async rescheduleOrder(

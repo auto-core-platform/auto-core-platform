@@ -2,8 +2,10 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockJson, watchForErrors } from './helpers/quick-register'
-import { createMockBay, createMockEmployee } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
+import { createMockBay, createMockEmployee, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
 
@@ -439,6 +441,31 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2080: WHEN the planner pages to another week and switches the view THEN the URL, Back and reload keep both', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await openLayout(page, 'day', [layoutBooking('0003', '2026-08-25', '05:30', '08:30')])
+
+    await page.getByRole('radio', { name: P.viewMode.week }).click()
+    await expect(page).toHaveURL(/view=week/)
+    await page.getByRole('button', { name: P.page.next }).click()
+    await expect(page).toHaveURL(/date=2026-08-24/)
+    await expect(page).toHaveURL(/view=week/)
+
+    await page.reload()
+    await expect(page).toHaveURL(/date=2026-08-24/)
+    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeChecked()
+    await testInfo.attach('aut-2080-week-paged-after-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    expect(errors).toEqual([])
+
+    await page.getByTestId('planner-booking-0003').click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/0003/)
+    await page.goBack()
+    await expect(page).toHaveURL(/date=2026-08-24/)
+    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeChecked()
+    await testInfo.attach('aut-2080-week-paged-after-back-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   for (const mode of ['day', 'week'] as const) {
     test(`AUT-1117: dragging the second ${mode} card reschedules to the target slot`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 812 })
@@ -517,6 +544,43 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
     expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2066-move-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2084: WHEN a booking is moved with the keyboard THEN ArrowUp moves it to the neighbouring bay and the German live region names order, bay and time without ids', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    const bookings = overlapping.map((booking) => ({ ...booking }))
+    const consoleErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') Object.assign(bookings[1]!, route.request().postDataJSON())
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await openLayout(page, 'day', bookings)
+    const card = page.getByTestId('planner-booking-0011')
+    await card.focus()
+    await page.keyboard.press('Space')
+    const liveRegion = page.locator('[aria-live]')
+    await expect(liveRegion.filter({ hasText: /WO-2026-0011 befindet sich über Planner Bay/ })).toHaveCount(1)
+    const move = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    // One ArrowUp = the neighbouring bay (Planner Bay 01), not a pixel step.
+    await page.keyboard.press('ArrowUp')
+    await expect(liveRegion.filter({ hasText: /WO-2026-0011 befindet sich über Planner Bay 01/ })).toHaveCount(1)
+    await page.keyboard.press('Space')
+    const body = (await move).postDataJSON()
+    expect(body).toEqual({
+      bayId: BAY_ID,
+      scheduledStartAt: `${monday}T05:30:00.000Z`,
+      scheduledEndAt: `${monday}T07:00:00.000Z`,
+    })
+
+    const texts = (await liveRegion.allInnerTexts()).join(' ')
+    expect(texts).toContain('WO-2026-0011 abgelegt auf Planner Bay 01, Mo., 17. Aug. 2026 07:30.')
+    expect(texts).not.toMatch(/Draggable|droppable|planner-(week-)?slot|[0-9a-f]{8}-[0-9a-f]{4}/)
+    await expect(page.getByText(/WO-2026-0011 verschoben:/)).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2084-keyboard-move-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const width of [375, 1280]) {
@@ -633,6 +697,53 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(pageErrors).toEqual([])
     expect(networkErrors).toEqual([])
     await testInfo.attach('aut-2061-week-drop-closed-sunday-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2065: WHEN a card is dragged onto an occupied bay window THEN the drag names the blocker and the rejected move names order and window', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0065'
+    const consoleErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      await route.fulfill({
+        status: 409,
+        json: {
+          statusCode: 409,
+          message: 'Bay is already occupied by WO-2026-0001',
+          code: 'WORKSHOP_BAY_OCCUPIED',
+          orderNumber: 'WO-2026-0001',
+          startAt: `${monday}T06:00:00.000Z`,
+          endAt: `${monday}T08:00:00.000Z`,
+        },
+      })
+    })
+    await openLayout(page, 'week', [
+      { ...layoutBooking('0001', monday, '06:00', '08:00'), orderNumber: 'WO-2026-0001' },
+      layoutBooking('0065', tuesday, '06:00', '10:00'),
+    ])
+    const card = page.getByTestId('planner-booking-0065')
+    const target = page.getByTestId(`planner-week-slot-${secondBay.id}__${monday}`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    const blocked = page.getByTestId('planner-drag-blocked')
+    await expect(blocked).toHaveText('Belegt durch WO-2026-0001')
+    await expect(blocked).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-2065-drag-occupied-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.mouse.up()
+
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'WO-2026-0001' })
+    await expect(toast).toContainText('08:00–10:00')
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    await expect(toast).toHaveCSS('opacity', '1')
+    // The drag overlay copy of the card is gone once the drop animation ends.
+    await expect(page.getByTestId('planner-booking-0065')).toHaveCount(1)
+    await expect(toast).not.toContainText('already occupied')
+    await expect(toast).not.toContainText(P.page.rescheduleFailed)
+    // Only the intentionally mocked 409 may fail.
+    expect(consoleErrors.filter((error) => !error.startsWith('409 '))).toEqual([])
+    await testInfo.attach('aut-2065-reschedule-occupied-toast-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const width of [1280, 375]) {
@@ -976,6 +1087,155 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2075-search-empty-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  const emptySearch = (route: import('@playwright/test').Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 20, totalPages: 0 } }),
+    })
+  const registeredVehicle = {
+    id: 'veh-new',
+    make: 'Fiat',
+    model: 'Punto',
+    year: 2012,
+    plate: 'W-NEU2',
+    customer: { id: 'cust-new', first_name: 'Susanne', last_name: 'Andere' },
+  }
+  const intake = deWorkshop.orderIntake
+
+  async function openUnknownPlateSheet(page: Page, term: string) {
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
+    await setupPlannerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), emptySearch)
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.locator('#planner-search').fill(term)
+    await expect(page.getByTestId('planner-search-empty')).toBeVisible()
+  }
+
+  async function fillQuickRegister(page: Page, values: Record<string, string>) {
+    const form = page.getByTestId('planner-quick-register')
+    for (const [placeholder, value] of Object.entries(values)) await form.getByPlaceholder(placeholder).fill(value)
+  }
+  const customerAndCar = {
+    [intake.firstName]: 'Susanne',
+    [intake.lastName]: 'Andere',
+    [intake.makePlaceholder]: 'Fiat',
+    [intake.modelPlaceholder]: 'Punto',
+    [intake.yearPlaceholder]: '2012',
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2076: WHEN a plate finds nothing THEN the sheet registers customer and vehicle, selects it and keeps the slot at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const errors = trackErrors(page)
+      let registerBody: Record<string, unknown> | undefined
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+        registerBody = route.request().postDataJSON()
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(registeredVehicle) })
+      })
+      await openUnknownPlateSheet(page, 'w-neu2')
+      const startBefore = await page.locator('#planner-start').inputValue()
+
+      await page.getByTestId('planner-quick-register-open').click()
+      await expect(page.getByTestId('planner-quick-register').getByPlaceholder(intake.platePlaceholder)).toHaveValue('W-NEU2')
+      await fillQuickRegister(page, { ...customerAndCar, [intake.phone]: '0699 1111111' })
+      await testInfo.attach(`aut-2076-quick-register-form-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: P.quickRegister.save }).click()
+      await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Susanne Andere')
+      await expect(page.getByTestId('planner-quick-register')).toHaveCount(0)
+      await expect(page.locator('#planner-start')).toHaveValue(startBefore)
+      await expect(page.getByRole('button', { name: P.page.createOrder }).first()).toBeEnabled()
+      expect(registerBody).toMatchObject({ plate: 'W-NEU2', firstName: 'Susanne', lastName: 'Andere', phone: '0699 1111111', make: 'Fiat', year: 2012 })
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-2076-vehicle-selected-slot-kept-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2076: WHEN the phone matches a known customer THEN a duplicate hint shows before saving', async ({ page }, testInfo) => {
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => {
+      if (!route.request().url().includes('0699')) return emptySearch(route)
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: { vehicles: [], customers: [{ id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', phone: '0699 1111111', vehicles: [] }] },
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        }),
+      })
+    })
+    await page.getByTestId('planner-quick-register-open').click()
+    await page.getByTestId('planner-quick-register').getByPlaceholder(intake.phone).fill('0699 1111111')
+    await expect(page.getByTestId('planner-quick-register-duplicate')).toContainText('Max Mustermann')
+    await testInfo.attach('aut-2076-duplicate-hint-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2076: WHEN register answers with an email/phone match THEN the advisor picks the existing customer and the vehicle is selected with the slot unchanged at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const bodies: Record<string, unknown>[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+      if (bodies.length === 1) {
+        await route.fulfill({
+          status: 409,
+          json: {
+            statusCode: 409,
+            code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+            message: 'Customer exists',
+            candidateCustomerId: 'cust-max',
+            candidateName: 'Max Mustermann',
+            candidatePhone: '0699 1111111',
+          },
+        })
+        return
+      }
+      await route.fulfill({ status: 201, json: { ...registeredVehicle, customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' } } })
+    })
+    const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/register' })
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    const startBefore = await page.locator('#planner-start').inputValue()
+    await page.getByTestId('planner-quick-register-open').click()
+    await fillQuickRegister(page, { ...customerAndCar, [intake.phone]: '0699 1111111' })
+    await page.getByRole('button', { name: P.quickRegister.save }).click()
+
+    const match = page.getByTestId('customer-match')
+    await expect(match).toContainText('Max Mustermann')
+    await match.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2076-customer-match-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await match.getByRole('button', { name: deWorkshop.quickRegister.match.useExisting }).click()
+    await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Max Mustermann')
+    await expect(page.locator('#planner-start')).toHaveValue(startBefore)
+    expect(bodies[1]).toMatchObject({ customerId: 'cust-max' })
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2076-match-existing-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2076: WHEN the register call fails THEN an error toast shows and the form stays', async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 400, urlSuffix: '/api/workshop/register' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) =>
+      route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: deWorkshop.quickRegister.error }) }),
+    )
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    await page.getByTestId('planner-quick-register-open').click()
+    await fillQuickRegister(page, customerAndCar)
+    await page.getByRole('button', { name: P.quickRegister.save }).click()
+    await expect(page.locator('[data-sonner-toast]')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('planner-quick-register')).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2076-register-error-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2076: WHEN DEMO (no register permission) finds nothing THEN no create button is offered', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    await expect(page.getByTestId('planner-quick-register-open')).toHaveCount(0)
+    await testInfo.attach('aut-2076-demo-no-register-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('Shows no bays empty state', async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page, { ...mockPlanner, bays: [] })
@@ -1015,6 +1275,174 @@ test.describe('Blueprint: Workshop Planner', () => {
       page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.'),
     ).toBeVisible()
     await expect(page.getByText('Bay is already occupied by WO-2026-0099')).not.toBeVisible()
+  })
+
+  const CONFIRM = P.createSheet.confirmation
+
+  /** Renders the order page the sheet navigates to, so the flow ends on a loaded page without unmocked calls. */
+  async function mockCreatedOrderPage(page: Page, communications: unknown[] = []) {
+    const order = createMockWorkshopOrder({ id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' })
+    const vehicleId = order.vehicle?.id ?? 'veh-1'
+    await mockJson(page, '/api/workshop/orders/order-new', order)
+    await mockJson(page, '/api/workshop/orders/order-new/**', [])
+    for (const sub of ['estimates', 'mechanic-findings']) await mockJson(page, `/api/workshop/orders/order-new/${sub}`, [])
+    await mockJson(page, '/api/workshop/orders/order-new/check-in', null)
+    await mockJson(page, '/api/workshop/orders/order-new/communications', { data: communications })
+    await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: [] })
+    await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicleId}`, [])
+    await mockJson(page, '/api/workshop-orders/order-new/tyre-measurements', { data: [] })
+    await mockJson(page, '/api/workshop-orders/order-new/tyre-measurements/media', { data: [] })
+    const emptyPage = { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } }
+    await mockJson(page, `/api/vehicles/${vehicleId}`, createMockVehicle({ id: vehicleId }))
+    await mockJson(page, `/api/vehicles/${vehicleId}/notices`, { data: [], open_count: 0 })
+    await mockJson(page, `/api/vehicles/${vehicleId}/inspection-records`, emptyPage)
+    await mockJson(page, '/api/workshop-orders/order-new/measurements', emptyPage)
+    await mockJson(page, '/api/workshop-orders/inspection-device-sources', emptyPage)
+    await mockJson(page, '/api/settings/catalog-providers', [])
+    await mockJson(page, '/api/finance/settings', {})
+  }
+
+  /** Waits until the toast is fully faded in, so a screenshot shows it and not a half-transparent frame. */
+  async function settledToast(page: Page, text: string) {
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: text })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
+  }
+
+  async function setupConfirmationFlow(
+    page: Page,
+    customer: Record<string, unknown>,
+    confirmation: { status: 'QUEUED' | 'SKIPPED'; skip_reason: string | null },
+  ) {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page)
+    await mockCreatedOrderPage(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            vehicles: [
+              { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345', customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', ...customer } },
+            ],
+            customers: [],
+          },
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' }) })
+        : route.continue(),
+    )
+    const requests: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/order-new/appointment-confirmation'), (route) => {
+      requests.push(route.request().url())
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(confirmation) })
+    })
+    return { requests, problems }
+  }
+
+  async function pickVehicleInSlotSheet(page: Page) {
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+    await page.getByText('2020 VW Golf').click()
+  }
+
+  async function createAndLand(page: Page) {
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    await expect(page.getByRole('heading', { name: 'WO-2026-0200' })).toBeVisible()
+  }
+
+  const QUEUED = { status: 'QUEUED', skip_reason: null } as const
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2079: WHEN the customer has a confirmed email THEN the confirmation is preselected with a preview and sent after creating at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const { requests, problems } = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, QUEUED)
+      await pickVehicleInSlotSheet(page)
+
+      const option = page.getByTestId('planner-confirmation')
+      await expect(option.getByRole('checkbox')).toBeChecked()
+      await expect(page.getByTestId('planner-confirmation-preview')).toHaveText(`An kunde@example.com · 21.08.2026, 09:30`)
+      const box = await option.locator('label').boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const checkboxBox = await option.getByRole('checkbox').boundingBox()
+      expect(checkboxBox?.height ?? 0).toBeLessThanOrEqual(20)
+      // At 375px the sticky footer covers the option below the time fields: centre it, then prove it is not covered.
+      await option.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await option.getByRole('checkbox').click({ trial: true })
+      await testInfo.attach(`aut-2079-confirmation-preselected-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await createAndLand(page)
+      await settledToast(page, CONFIRM.toastQueued)
+      expect(requests).toHaveLength(1)
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-2079-confirmation-queued-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2079: WHEN the advisor unticks the confirmation THEN no confirmation request is sent', async ({ page }, testInfo) => {
+    const { requests, problems } = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, QUEUED)
+    await pickVehicleInSlotSheet(page)
+    await page.getByTestId('planner-confirmation').getByRole('checkbox').click()
+    await expect(page.getByTestId('planner-confirmation').getByRole('checkbox')).not.toBeChecked()
+    await testInfo.attach('aut-2079-confirmation-unticked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await createAndLand(page)
+    expect(requests).toHaveLength(0)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2079: WHEN the customer has no email THEN the option is disabled with the reason and nothing is sent', async ({ page }, testInfo) => {
+    const { requests, problems } = await setupConfirmationFlow(page, { email: null, contact_email_ok: false }, QUEUED)
+    await pickVehicleInSlotSheet(page)
+    await expect(page.getByTestId('planner-confirmation').getByRole('checkbox')).toBeDisabled()
+    await expect(page.getByTestId('planner-confirmation-preview')).toHaveText(CONFIRM.unavailable.noEmail)
+    await testInfo.attach('aut-2079-confirmation-no-email-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await createAndLand(page)
+    expect(requests).toHaveLength(0)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2079: WHEN the server refuses for missing consent THEN the order stays planned and a warning shows', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    const { requests, problems } = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, { status: 'SKIPPED', skip_reason: 'CONSENT_BLOCKED' })
+    await pickVehicleInSlotSheet(page)
+    await createAndLand(page)
+    await settledToast(page, CONFIRM.toast.consentBlocked)
+    await settledToast(page, P.createSheet.toastScheduled)
+    expect(requests).toHaveLength(1)
+    expect(problems).toEqual([])
+    await testInfo.attach('aut-2079-confirmation-consent-blocked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2079: WHEN the order has a sent confirmation THEN the communication history lists it', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await mockCreatedOrderPage(page, [
+      {
+        id: 'outbox-1',
+        kind: 'APPOINTMENT_CONFIRMATION_EMAIL',
+        channel: 'EMAIL',
+        version: null,
+        occurred_at: '2026-08-17T06:00:00.000Z',
+        status: 'SENT',
+        decision: null,
+        actor_name: null,
+      },
+    ])
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await new AutoCorePage(page, '').navigate('/workshop/orders/order-new')
+    const entry = page.getByText(deWorkshop.communicationTimeline.appointmentEmail.SENT)
+    await entry.scrollIntoViewIfNeeded()
+    await expect(entry).toBeVisible()
+    expect(problems).toEqual([])
+    await testInfo.attach('aut-2079-communication-history-confirmation-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   const onlineRequest = {
@@ -1195,6 +1623,161 @@ test.describe('Blueprint: Workshop Planner', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  // AUT-2077: appointment type + quick durations in the create dialog.
+  const appointmentTypes = [
+    { id: 'type-service', name: 'Service', defaultDurationMinutes: 120, isOnlineBookable: true, isActive: true, sortOrder: 1 },
+    { id: 'type-pickerl', name: '§57a-Begutachtung', defaultDurationMinutes: 60, isOnlineBookable: true, isActive: true, sortOrder: 2 },
+  ]
+
+  // Screenshots must not catch the button colour transition half way.
+  async function freezeTransitions(page: Page) {
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+  }
+
+  async function openCreateWithVehicle(page: Page, role: 'SALES' | 'DEMO', types: unknown[] | null) {
+    await page.addInitScript((activeRole) => {
+      window.localStorage.setItem('e2e-online-booking-enabled', 'true')
+      window.localStorage.setItem('e2e-active-role', activeRole)
+    }, role)
+    await mockShellRoutes(page)
+    await mockJson(page, '/api/online-booking/requests/summary', { count: 0, nextExpiresAt: null })
+    await mockJson(page, '/api/online-booking/requests', { items: [] })
+    await setupPlannerRoutes(page)
+    const typeRequests: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/appointment-types'), (route) => {
+      typeRequests.push(route.request().url())
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(types ?? []) })
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+    await page.getByText('2020 VW Golf').click()
+    await freezeTransitions(page)
+    return typeRequests
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2077: WHEN an appointment type is chosen THEN the end is start + duration and the order is created with its type at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      let body: Record<string, unknown> | null = null
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        if (route.request().method() !== 'POST') return route.continue()
+        body = route.request().postDataJSON()
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'order-new', order_number: 'WO-2026-0201', status: 'SCHEDULED' }),
+        })
+      })
+      await openCreateWithVehicle(page, 'SALES', appointmentTypes)
+      await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T10:30')
+
+      const trigger = page.locator('#planner-appointment-type')
+      if (width === 375) expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await trigger.click()
+      await page.getByRole('option', { name: 'Service (120 min)' }).click()
+
+      await expect(page.locator('#planner-start')).toHaveValue('2026-08-21T09:30')
+      await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T11:30')
+      await expect(page.locator('#planner-issue')).toHaveValue('Service')
+      await expect(page.getByRole('button', { name: '2 h' })).toHaveAttribute('aria-pressed', 'true')
+      await testInfo.attach(`aut-2077-type-chosen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: P.page.createOrder }).last().click()
+      await expect(page.getByText(P.createSheet.toastScheduled)).toBeVisible()
+      expect(body).toMatchObject({ appointmentTypeId: 'type-service', reportedIssue: 'Service', scheduledEndAt: '2026-08-21T09:30:00.000Z' })
+      expect(problems.filter((problem) => !problem.includes('/api/workshop/orders/order-new'))).toEqual([])
+    })
+  }
+
+  test('AUT-2077: WHEN a quick duration is tapped THEN the end follows (0,5 h, 4 h, full day until closing)', async ({ page }, testInfo) => {
+    await openCreateWithVehicle(page, 'SALES', appointmentTypes)
+    await page.locator('#planner-appointment-type').click()
+    await page.getByRole('option', { name: 'Service (120 min)' }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T11:30')
+    await page.getByRole('button', { name: P.createSheet.durationMinutes.replace('{{minutes}}', '30') }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T10:00')
+    // A hand-picked duration drops the type, so the task never claims another duration.
+    await expect(page.locator('#planner-appointment-type')).toContainText(P.createSheet.appointmentTypeNone)
+    await page.getByRole('button', { name: P.createSheet.durationHours.replace('{{hours}}', '4') }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T13:30')
+    await page.getByRole('button', { name: P.createSheet.durationDay }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T17:00')
+    await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toHaveAttribute('aria-pressed', 'true')
+    await testInfo.attach('aut-2077-duration-full-day-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2077: WHEN the tenant has no appointment types THEN only the quick durations show', async ({ page }, testInfo) => {
+    await openCreateWithVehicle(page, 'SALES', [])
+    await expect(page.locator('#planner-appointment-type')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeVisible()
+    await testInfo.attach('aut-2077-no-types-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2077: WHEN the role may not read appointment types THEN no request is sent and the picker is hidden', async ({ page }, testInfo) => {
+    const typeRequests = await openCreateWithVehicle(page, 'DEMO', appointmentTypes)
+    await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeVisible()
+    await expect(page.locator('#planner-appointment-type')).toHaveCount(0)
+    expect(typeRequests).toEqual([])
+    await testInfo.attach('aut-2077-role-without-types-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  const unassignedOrder = {
+    orderId: 'wo-0009',
+    orderNumber: 'WO-2026-0009',
+    status: 'INTAKE',
+    mechanicId: 'mech-1',
+    mechanicName: 'Lukas Hofer',
+    scheduledStartAt: '2026-08-21T10:00:00.000Z',
+    scheduledEndAt: '2026-08-21T12:00:00.000Z',
+    customer: null,
+    vehicle: { id: 'veh-9', make: 'VW', model: 'Golf', year: 2020, plate: 'W-9A' },
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2072: WHEN an active order has no bay THEN the planner lists it with a count and opens the schedule sheet (${width}px)`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [unassignedOrder], unassignedTotal: 1 } as typeof mockPlanner)
+      await mockJson(page, '/api/workshop/orders/wo-0009', {
+        id: 'wo-0009',
+        order_number: 'WO-2026-0009',
+        status: 'INTAKE',
+        mechanicId: 'mech-1',
+        bayId: null,
+        scheduledStartAt: unassignedOrder.scheduledStartAt,
+        scheduledEndAt: unassignedOrder.scheduledEndAt,
+      })
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+      const list = page.getByTestId('planner-unassigned')
+      await expect(list.getByRole('heading', { name: 'Ohne Bühne (1)' })).toBeVisible()
+      await expect(list).toContainText('WO-2026-0009')
+      await expect(list).toContainText('Lukas Hofer')
+      const link = list.getByRole('link', { name: 'WO-2026-0009' })
+      expect((await visibleBox(link)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 16)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2072-unassigned-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      const schedule = list.getByRole('button', { name: 'WO-2026-0009 einplanen' })
+      expect((await visibleBox(schedule)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
+      await schedule.click()
+      await expect(page.getByRole('dialog')).toContainText(P.createSheet.scheduleTitle)
+      expect(problems, 'console, page and network errors').toEqual([])
+      await testInfo.attach(`aut-2072-schedule-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2072: WHEN no order lacks a bay THEN the unassigned list is absent', async ({ page }, testInfo) => {
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [], unassignedTotal: 0 } as typeof mockPlanner)
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
+    await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
@@ -1532,4 +2115,3 @@ test.describe('AUT-1160: planner Tag/Woche toggle touch targets', () => {
     }
   })
 })
-

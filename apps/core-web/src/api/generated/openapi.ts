@@ -3058,6 +3058,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/pick-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051) */
+        get: operations["WorkshopController_pickList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/last-odometer": {
         parameters: {
             query?: never;
@@ -3217,6 +3234,22 @@ export interface paths {
         put?: never;
         /** Link a part request to a catalog article so it can be picked */
         post: operations["WorkshopController_assignPartRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/pick-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getPickShortages"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3603,6 +3636,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderReadyEmailController_recordPhoneInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/appointment-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopAppointmentConfirmationController_send"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12871,6 +12920,18 @@ export interface components {
             /** Format: date-time */
             end: string;
         };
+        PlannerUnassignedOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            mechanicId?: string | null;
+            mechanicName?: string | null;
+            scheduledStartAt?: string | null;
+            scheduledEndAt?: string | null;
+            customer?: components["schemas"]["PlannerCustomerDto"] | null;
+            vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
+        };
         PlannerGridResponseDto: {
             timezone: string;
             slotMinutes: number;
@@ -12881,6 +12942,10 @@ export interface components {
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
+            /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal. */
+            unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
+            /** @description Number of all matching unassigned orders (not limited). */
+            unassignedTotal: number;
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -13516,6 +13581,11 @@ export interface components {
             approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
+            /**
+             * Format: uuid
+             * @description Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist).
+             */
+            appointmentTypeId?: string;
             reportedIssue?: string;
             notes?: string;
             overrideCustomerBlock?: boolean;
@@ -13825,6 +13895,10 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        WorkshopPickShortagesResponseDto: {
+            /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
+            shortageOrderIds: string[];
         };
         WorkshopPickAvailabilityLocationDto: {
             /** Format: uuid */
@@ -14252,7 +14326,7 @@ export interface components {
             /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -14498,6 +14572,15 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        WorkshopAppointmentConfirmationDto: {
+            /** @enum {string} */
+            status: "QUEUED" | "SKIPPED";
+            /**
+             * @description Why no mail was queued. Null when it was queued.
+             * @enum {string|null}
+             */
+            skip_reason: "NO_CUSTOMER" | "EMAIL_MISSING" | "EMAIL_INVALID" | "EMAIL_NOT_CONFIRMED" | "NOT_BUILDABLE" | "SELLER_INCOMPLETE" | "CONSENT_BLOCKED" | null;
         };
         CreateWorkshopCheckInDto: {
             /** Format: uuid */
@@ -26823,6 +26906,8 @@ export interface operations {
                 statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
+                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                waitingTasks?: "true";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -26891,6 +26976,8 @@ export interface operations {
                 statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
+                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                waitingTasks?: "true";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -26906,6 +26993,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_pickList: {
+        parameters: {
+            query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Items per page (max 100) */
+                pageSize?: number;
+                /** @description Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged) */
+                pickState?: string;
+                /** @description Free-text search: order number, customer, plate or vehicle */
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description orderNo, customer, vehicle, status, partLines, requiredQty; default createdAt */
+                sortField?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                        data?: components["schemas"]["WorkshopOrderResponseDto"][];
+                    };
                 };
             };
         };
@@ -27188,6 +27308,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getPickShortages: {
+        parameters: {
+            query: {
+                /** @description Comma-separated workshop order ids (1 to 100) of the visible pick queue page. */
+                orderIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Orders of the given ids that have a Fehlmenge at the active site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickShortagesResponseDto"];
+                };
             };
         };
     };
@@ -27954,6 +28097,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopAppointmentConfirmationController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentConfirmationDto"];
+                };
             };
         };
     };
@@ -35545,11 +35709,11 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
-                /** @description Tyre set number, e.g. TS-000042. */
+                /** @description Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name. */
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
-                sortField?: "updatedAt";
+                sortField?: "updatedAt" | "label" | "number" | "customerName" | "vehiclePlate" | "season" | "status" | "binLabel" | "plannedSwapOn";
                 status?: components["schemas"]["TyreSetStatus"];
                 vehicleSearch?: string;
             };
@@ -35586,11 +35750,11 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
-                /** @description Tyre set number, e.g. TS-000042. */
+                /** @description Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name. */
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
-                sortField?: "updatedAt";
+                sortField?: "updatedAt" | "label" | "number" | "customerName" | "vehiclePlate" | "season" | "status" | "binLabel" | "plannedSwapOn";
                 status?: components["schemas"]["TyreSetStatus"];
                 vehicleSearch?: string;
             };
