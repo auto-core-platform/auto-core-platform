@@ -229,6 +229,8 @@ export async function createPipelineDryRunFixture(options?: {
         return CONTRACT_CUSTOMER;
       }),
     },
+    brand: { findFirst: jest.fn().mockResolvedValue(null) },
+    vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicle: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({
