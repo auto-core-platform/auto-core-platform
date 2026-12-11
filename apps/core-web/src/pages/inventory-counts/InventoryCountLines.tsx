@@ -52,7 +52,7 @@ function EntryTrail({ entries }: { entries: InventoryCountEntry[] }) {
   )
 }
 
-function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; actions: LineActions; onEntered: () => void }) {
+function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; actions: LineActions; onEntered: (lineId: string) => void }) {
   const { t } = useTranslation(['inventory', 'common'])
   const [value, setValue] = useState('')
 
@@ -66,7 +66,7 @@ function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; act
       await actions.onEnter(line.id, quantity)
       setValue('')
       toast.success(t('inventory:inventoryCounts.detail.entered', { sku: line.sku, location: line.locationCode, quantity: formatNumber(quantity) }))
-      onEntered()
+      onEntered(line.id)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.entryFailed')))
     }
@@ -157,7 +157,7 @@ function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
-function LineCard({ line, actions, valued, active, onEntered }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: () => void }) {
+function LineCard({ line, actions, valued, active, onEntered }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
@@ -223,6 +223,7 @@ function LineCard({ line, actions, valued, active, onEntered }: { line: Inventor
 /** Scanner flow: Enter picks the single match (or the arrow-selected one) and focuses its quantity field. */
 function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<HTMLUListElement | null>) {
   const [activeId, setActiveId] = useState<string | null>(null)
+  const scannedId = useRef<string | null>(null)
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (rows.length < 2) return
@@ -235,9 +236,17 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
     if (event.key !== 'Enter') return
     event.preventDefault()
     const target = rows.length === 1 ? rows[0] : rows.find((row) => row.id === activeId)
-    listRef.current?.querySelector<HTMLInputElement>(`[data-line-id="${target?.id}"] input[type="number"]`)?.focus()
+    const field = listRef.current?.querySelector<HTMLInputElement>(`[data-line-id="${target?.id}"] input[type="number"]`)
+    scannedId.current = field && target ? target.id : null
+    field?.focus()
   }
-  return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), onKeyDown }
+  /** True once, for the entry of the line the scan flow focused; entries made elsewhere in the list keep search, page and focus. */
+  const consumeScan = (lineId: string) => {
+    const scanned = scannedId.current === lineId
+    scannedId.current = null
+    return scanned
+  }
+  return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), consumeScan, onKeyDown }
 }
 
 const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount']
@@ -265,7 +274,8 @@ export function InventoryCountLines({
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const scan = useScanSearch(view.rows, listRef)
-  const backToSearch = () => {
+  const backToSearch = (lineId: string) => {
+    if (!scan.consumeScan(lineId)) return
     setSearch('')
     setPage(0)
     scan.resetActive()

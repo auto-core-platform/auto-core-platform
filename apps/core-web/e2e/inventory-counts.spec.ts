@@ -217,6 +217,29 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-scan-receipt-de-768')
   })
 
+  test('AUT-2117 list mode: a direct entry on page 2 keeps the page, the search text and the focus on the quantity', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const lines = Array.from({ length: 120 }, (_, index) =>
+      createMockInventoryCountLine({ id: `bulk-${index}`, sku: `BULK-${String(index).padStart(3, '0')}`, locationCode: `BIN-${index}` }),
+    )
+    const mock = await mockCounts(page, countIn('OPEN', { lines, lineCount: 120 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const search = page.getByLabel(T.detail.searchPlaceholder)
+    await search.fill('BULK-0')
+    await page.getByRole('button', { name: T.detail.next }).click()
+    const pageLabel = T.detail.pageOf.replace('{{page}}', '2').replace('{{total}}', '2')
+    await expect(page.getByTestId('inventory-count-page')).toHaveText(pageLabel)
+    const quantity = page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'BULK-060').replace('{{location}}', 'BIN-60'))
+    await quantity.fill('4')
+    await quantity.press('Enter')
+
+    await expect(page.getByText('BULK-060 @ BIN-60: 4 erfasst')).toBeVisible()
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/bulk-60/entries`)
+    await expect(page.getByTestId('inventory-count-page')).toHaveText(pageLabel)
+    await expect(search).toHaveValue('BULK-0')
+    await expect(search).not.toBeFocused()
+  })
+
   test('AUT-2117 scan mode: several matches are chosen with the arrow keys before Enter focuses the quantity', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 })
     await mockCounts(page, countIn('COUNTING'))
@@ -255,6 +278,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await search.press('Enter')
     await page.keyboard.type('3')
     await page.keyboard.press('Enter')
+    await expect(page.getByText(T.errors.entryFailed)).toBeVisible()
     await expect(page.getByText('BRAKE-02 @ BIN-B2: 3 erfasst')).toHaveCount(0)
     await expect(page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'BRAKE-02').replace('{{location}}', 'BIN-B2'))).toHaveValue('3')
     await attach(page, testInfo, 'inventory-count-scan-entry-error-de-768')
