@@ -918,6 +918,17 @@ describe('WorkshopPickPartsService', () => {
             : null,
         },
       ]);
+      if (hasLocation) {
+        const locationQuery =
+          mockPrisma.storageLocation.findMany.mock.calls[0][0];
+        expect(locationQuery.where).toMatchObject({
+          id: { in: ['bin-a'] },
+          tenant_id: '00000000-0000-0000-0000-000000000001',
+          site_id: 'site-1',
+        });
+      } else {
+        expect(mockPrisma.storageLocation.findMany).not.toHaveBeenCalled();
+      }
       const stockQuery = mockPrisma.inventoryStock.findMany.mock.calls[0][0];
       expect(stockQuery.where).toMatchObject({
         tenant_id: '00000000-0000-0000-0000-000000000001',

@@ -393,8 +393,11 @@ export async function calculatePickAvailability(
     const shortage = Decimal.max(remaining.sub(covered).sub(fromStock), 0);
     locationIdByLine.set(
       line.id,
-      line.parts_reservations.find((reservation) => reservation.location_id)
-        ?.location_id ??
+      line.parts_reservations.find(
+        (reservation) =>
+          reservation.location_id &&
+          reservation.status === PartsReservationStatus.OPEN,
+      )?.location_id ??
         firstBinByItem.get(catalogItemId) ??
         null,
     );

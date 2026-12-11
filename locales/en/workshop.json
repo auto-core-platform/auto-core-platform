@@ -766,8 +766,8 @@
       "available": "Available",
       "sortByLocation": "By bin",
       "reason": {
-        "noStock": "Cannot pick: no stock",
-        "partialStock": "Cannot pick in full: not enough stock"
+        "noStock": "no stock",
+        "partialStock": "not enough stock"
       }
     },
     "requests": {

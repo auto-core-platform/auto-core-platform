@@ -24,7 +24,7 @@ export function PickLineStock({ entry }: { entry: WorkshopPickAvailabilityLine |
         <div data-testid='pick-line-blocked'>
           <StatusBadge
             status='OUT_OF_STOCK'
-            label={t(`pick.drawer.reason.${reason}`)}
+            label={`${t('pick.drawer.shortage', { qty: entry.shortage })} · ${t(`pick.drawer.reason.${reason}`)}`}
             className='whitespace-normal text-left'
           />
         </div>

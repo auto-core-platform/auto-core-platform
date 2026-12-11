@@ -766,8 +766,8 @@
       "available": "Verfügbar",
       "sortByLocation": "Nach Lagerplatz",
       "reason": {
-        "noStock": "Nicht kommissionierbar: kein Bestand",
-        "partialStock": "Nicht voll kommissionierbar: Bestand reicht nicht"
+        "noStock": "kein Bestand",
+        "partialStock": "Bestand reicht nicht"
       }
     },
     "requests": {

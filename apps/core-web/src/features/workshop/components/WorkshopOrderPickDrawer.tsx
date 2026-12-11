@@ -136,20 +136,6 @@ function getOccupyingOrder(error: unknown): string {
   return typeof orderNumber === 'string' ? orderNumber : ''
 }
 
-function shortageQty(entry: WorkshopPickAvailabilityLine | undefined): string | undefined {
-  return entry && Number(entry.shortage) > 0 ? entry.shortage : undefined
-}
-
-function PickLineShortage({ qty }: { qty: string | undefined }) {
-  const { t } = useTranslation('workshop')
-  if (!qty) return null
-  return (
-    <Badge variant='outline' className='mt-1 border-warning/40 bg-warning/10 text-warning' data-testid='pick-line-shortage'>
-      {t('pick.drawer.shortage', { qty })}
-    </Badge>
-  )
-}
-
 function PickDrawerNotEligibleNotice({
   isOrderLoading,
   hasOrder,
@@ -610,7 +596,6 @@ function WorkshopOrderPickDrawerBody({
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{line.description}</div>
-                      <PickLineShortage qty={shortageQty(availabilityByLineId.get(line.workshopTaskLineItemId))} />
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {formatQuantity(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {formatQuantity(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {formatQuantity(line.openQuantity)}
