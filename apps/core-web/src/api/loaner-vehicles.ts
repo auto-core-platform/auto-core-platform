@@ -52,6 +52,7 @@ export const loanerKeys = {
   bookings: (loanerVehicleId?: string) =>
     [...loanerKeys.all, 'bookings', loanerVehicleId ?? 'all'] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
+  lastOdometer: (id: string) => [...loanerKeys.all, 'last-odometer', id] as const,
   returnCost: (id: string) => [...loanerKeys.all, 'return-cost', id] as const,
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
   notPickedUp: (asOf?: string) => [...loanerKeys.all, 'not-picked-up', asOf ?? ''] as const,
@@ -73,6 +74,21 @@ export function useLoanerFleet(options?: ListLoanerFleetOptions, { enabled = tru
       );
     },
   });
+}
+
+export type LoanerLastOdometer = components['schemas']['LoanerLastOdometerResponseDto']
+
+/** Last known odometer of a loaner vehicle (vehicle record, else newest return reading). */
+export function useLoanerLastOdometer(loanerVehicleId: string | undefined) {
+  return useQuery<LoanerLastOdometer>({
+    queryKey: loanerKeys.lastOdometer(loanerVehicleId ?? ''),
+    enabled: Boolean(loanerVehicleId),
+    queryFn: () =>
+      fetchJsonWithAuth(
+        `${LOANER_VEHICLES_API}/${loanerVehicleId}/last-odometer`,
+        'Failed to fetch last odometer',
+      ),
+  })
 }
 
 export function useLoanerAvailability(from: string, to: string, { enabled = true }: { enabled?: boolean } = {}) {

@@ -75,6 +75,13 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   }
 
+  async function mockLastOdometer(page: Page, body: { odometer: number | null; recordedAt: string | null }) {
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/last-odometer'),
+      (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+    )
+  }
+
   async function setupLoanerRoutes(page: Page, notPickedUp: unknown[] = []) {
     await mockScopeContextHandshake(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
@@ -101,6 +108,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         body: JSON.stringify({ data: mockFleet }),
       })
     })
+
+    await mockLastOdometer(page, { odometer: null, recordedAt: null })
 
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'),
@@ -849,6 +858,108 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     const toast = await expectMountedToast(page, 'noch auf einer anderen Buchung verliehen')
     await expect(page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.')).toHaveCount(0)
     await attachToastShots(page, testInfo, toast, 'loaner-handover-on-loan-de')
+    expect(problems).toEqual([])
+  })
+
+  for (const viewport of [
+    { name: '375', width: 375, height: 812 },
+    { name: 'desktop', width: 1280, height: 800 },
+  ]) {
+    test(`AUT-2012: hand-over shows the last reading, rejects lower km and asks to confirm a jump (de, ${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const problems = trackBrowserErrors(page, 400)
+      let handOverBody: Record<string, unknown> | undefined
+      await setupLoanerRoutes(page)
+      await mockLastOdometer(page, { odometer: 18712, recordedAt: '2026-12-06T10:00:00.000Z' })
+      await page.route(
+        AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
+        async (route) => {
+          handOverBody = route.request().postDataJSON() as Record<string, unknown>
+          await route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify({ ...mockBookings.data[0], status: 'HANDED_OVER' }),
+          })
+        },
+      )
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      const odometer = page.getByLabel('Kilometerstand')
+      await expect(odometer).toHaveValue('18712')
+      await expect(page.getByTestId('handover-odometer-last')).toContainText('Zuletzt 18.712 km am')
+      await testInfo.attach(`loaner-handover-last-odometer-prefilled-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByLabel('Tankfüllung (%)').fill('80')
+      await page.getByLabel('Führerschein geprüft').check()
+      await odometer.fill('1871')
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Kleiner als der letzte Stand')).toBeVisible()
+      expect(handOverBody).toBeUndefined()
+      await testInfo.attach(`loaner-handover-km-below-last-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await odometer.fill('19713')
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Sprung über 1.000 km: bitte bestätigen')).toBeVisible()
+      await expect(page.getByLabel(/Über 1\.000 km mehr als zuletzt/)).toBeVisible()
+      expect(handOverBody).toBeUndefined()
+      await testInfo.attach(`loaner-handover-km-jump-confirm-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByLabel(/Über 1\.000 km mehr als zuletzt/).check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect.poll(() => handOverBody).toMatchObject({ odometerOut: 19713, confirmOdometerJump: true })
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('AUT-2012: vehicle without a known reading starts with an empty km field (empty state, de)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 400)
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await expect(page.getByLabel('Kilometerstand')).toHaveValue('')
+    await expect(page.getByTestId('handover-odometer-last')).toHaveCount(0)
+    await testInfo.attach('loaner-handover-no-last-odometer-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2012: server rejects a stale hand-over reading below the last one (error state, de)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 400)
+    await setupLoanerRoutes(page)
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
+      (route) =>
+        route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 400,
+            message: 'Handover odometer must not be below the last known odometer of the vehicle.',
+            code: 'LOANER_ODOMETER_OUT_BELOW_LAST',
+            params: { minOdometer: '18712' },
+          }),
+        }),
+    )
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByLabel('Kilometerstand').fill('15000')
+    await page.getByLabel('Tankfüllung (%)').fill('80')
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    const toast = await expectMountedToast(page, 'mindestens 18712 sein')
+    await attachToastShots(page, testInfo, toast, 'loaner-handover-km-below-last-server-de')
     expect(problems).toEqual([])
   })
 
