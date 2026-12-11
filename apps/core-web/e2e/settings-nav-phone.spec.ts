@@ -105,7 +105,8 @@ test.describe('Settings overview non-admin visibility (AUT-1051)', () => {
     await new AutoCorePage(page, '').navigate('/settings')
 
     const tiles = page.locator('[data-testid^="settings-group-"] a')
-    await expect(tiles).toHaveCount(11)
+    await expect(tiles).toHaveCount(10)
+    await expect(page.getByRole('link', { name: new RegExp(deSettings.tabs.voiceTranslation) })).toHaveCount(0)
     await expect(tiles.filter({ hasText: deSettings.tabs.tyreStorage })).toHaveCount(1)
     await expect(page.getByRole('link', { name: new RegExp(deSettings.tabs.auditLogs) })).toHaveCount(0)
     await expect(page.getByRole('link', { name: new RegExp(deSettings.tabs.team) })).toHaveCount(0)
