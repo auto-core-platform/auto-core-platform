@@ -22,6 +22,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
   orderReady: 'customer.order_ready',
   appointmentRescheduled: 'customer.appointment_rescheduled',
+  appointmentConfirmation: 'customer.appointment_confirmation',
 } as const;
 
 /** The recipient and sender details every customer message shares. */
@@ -66,6 +67,13 @@ export interface AppointmentRescheduledInput extends CustomerMessageContext {
   previousStart: Date;
   /** The start the appointment moved to. */
   newStart: Date;
+}
+
+export interface AppointmentConfirmationInput extends CustomerMessageContext {
+  orderNumber: string;
+  vehicleLabel: string;
+  /** The appointment start, already formatted in the site time zone (AUT-2079). */
+  appointmentLabel: string;
 }
 
 function resolveDocumentLocale(input: CustomerMessageContext): DisplayLanguage {
@@ -165,6 +173,33 @@ export function renderAppointmentRescheduledEmail(
           newStart,
         }),
         t('customer.appointmentRescheduled.footer', { contactSentence }),
+      ],
+    },
+  );
+}
+
+export function renderAppointmentConfirmationEmail(
+  input: AppointmentConfirmationInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
+  const appointment = requiredText('appointmentLabel', input.appointmentLabel);
+  const contactSentence = t('shared.contactSentence');
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.appointmentConfirmation,
+    documentLocale,
+    {
+      subject: t('customer.appointmentConfirmation.subject', { orderNumber }),
+      paragraphs: [
+        t('customer.appointmentConfirmation.body', {
+          vehicleLabel,
+          appointment,
+        }),
+        contactSentence,
+        t('customer.appointmentConfirmation.footer', { orderNumber }),
       ],
     },
   );

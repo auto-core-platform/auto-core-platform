@@ -512,3 +512,27 @@ describe('buildWorkshopOrderCommunications for moved appointments (AUT-2078)', (
     expect(entries[1].actor_name).toBe('Anna Berger');
   });
 });
+
+describe('buildWorkshopOrderCommunications for appointment confirmations', () => {
+  it('lists the confirmation mail with its delivery status', () => {
+    const [entry] = buildWorkshopOrderCommunications({
+      emails: [],
+      readyEmails: [],
+      appointmentEmails: [
+        {
+          id: 'appt-1',
+          status: 'ACCEPTED',
+          createdAt: new Date('2026-12-09T08:00:00.000Z'),
+        },
+      ],
+      approvals: [],
+      versionNumbers: new Map(),
+    });
+    expect(entry).toMatchObject({
+      id: 'appt-1',
+      kind: 'APPOINTMENT_CONFIRMATION_EMAIL',
+      channel: 'EMAIL',
+      status: 'SENT',
+    });
+  });
+});

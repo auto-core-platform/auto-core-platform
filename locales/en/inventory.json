@@ -892,7 +892,15 @@
       },
       "lastMeasurement": "Last measurement: {{date}}",
       "noMeasurement": "No measurement yet",
-      "required": "Required"
+      "required": "Required",
+      "sameSeason": {
+        "sameSeasonTitle": "Existing set",
+        "onVehicle": "On vehicle",
+        "inStorage": "In storage",
+        "reuse": "Store this set again",
+        "alreadyStored": "Already stored in {{place}}",
+        "confirmDuplicate": "Create a new set anyway"
+      }
     },
     "receipt": {
       "title": "Storage receipt",

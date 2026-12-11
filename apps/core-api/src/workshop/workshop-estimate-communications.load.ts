@@ -30,6 +30,26 @@ function actorName(
   return name === '' ? null : name;
 }
 
+/** Appointment confirmation mails of the order (AUT-2079), tenant-scoped like the other outbox reads. */
+function findAppointmentEmails(
+  prisma: PrismaService,
+  scope: EstimateScope,
+  orderId: string,
+) {
+  return prisma.notificationOutbox.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      workshop_order_id: orderId,
+      event_type: NotificationEventType.WORKSHOP_APPOINTMENT_CONFIRMATION,
+      channel: NotificationChannel.EMAIL,
+      recipient_kind: NotificationRecipientKind.CUSTOMER,
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: WORKSHOP_COMMUNICATIONS_LIMIT,
+    select: { id: true, status: true, createdAt: true },
+  });
+}
+
 export async function loadWorkshopOrderCommunications(
   prisma: PrismaService,
   scope: EstimateScope,
@@ -53,6 +73,7 @@ export async function loadWorkshopOrderCommunications(
   const [
     emails,
     readyEmails,
+    appointmentEmails,
     phoneAudits,
     rescheduleEmails,
     rescheduleAudits,
@@ -93,6 +114,7 @@ export async function loadWorkshopOrderCommunications(
         createdAt: true,
       },
     }),
+    findAppointmentEmails(prisma, scope, orderId),
     prisma.auditLog.findMany({
       where: {
         tenant_id: scope.tenantId,
@@ -227,6 +249,7 @@ export async function loadWorkshopOrderCommunications(
       sentVersions,
       emails,
       readyEmails,
+      appointmentEmails,
       readyPhones,
       rescheduleEmails,
       rescheduleDecisions,

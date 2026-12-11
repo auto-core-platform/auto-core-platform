@@ -3658,6 +3658,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/appointment-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopAppointmentConfirmationController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/check-in": {
         parameters: {
             query?: never;
@@ -14313,7 +14329,7 @@ export interface components {
             /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -14566,6 +14582,15 @@ export interface components {
              * @enum {string}
              */
             decision: "EMAIL" | "PHONE" | "NOT_NEEDED";
+        };
+        WorkshopAppointmentConfirmationDto: {
+            /** @enum {string} */
+            status: "QUEUED" | "SKIPPED";
+            /**
+             * @description Why no mail was queued. Null when it was queued.
+             * @enum {string|null}
+             */
+            skip_reason: "NO_CUSTOMER" | "EMAIL_MISSING" | "EMAIL_INVALID" | "EMAIL_NOT_CONFIRMED" | "NOT_BUILDABLE" | "SELLER_INCOMPLETE" | "CONSENT_BLOCKED" | null;
         };
         CreateWorkshopCheckInDto: {
             /** Format: uuid */
@@ -28093,6 +28118,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopAppointmentConfirmationController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentConfirmationDto"];
+                };
             };
         };
     };
