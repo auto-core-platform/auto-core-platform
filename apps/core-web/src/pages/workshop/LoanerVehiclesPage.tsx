@@ -62,6 +62,8 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { LoanerDailyRateField } from './LoanerDailyRateField'
+import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
+import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
 import { formatLoanerDailyRate } from './loaner-return-cost'
 
@@ -115,7 +117,7 @@ export default function LoanerVehiclesPage() {
     return toLocalDateTimeInput(end.toISOString())
   })
 
-  const [handOverOdometer, setHandOverOdometer] = useState('')
+  const handOverOdometer = useLoanerHandOverOdometer(handOverBooking)
   const [handOverFuel, setHandOverFuel] = useState('')
   const [handOverLicenceChecked, setHandOverLicenceChecked] = useState(false)
   const [handOverDamageNotes, setHandOverDamageNotes] = useState('')
@@ -270,7 +272,9 @@ export default function LoanerVehiclesPage() {
 
   function validateHandOverInputs() {
     const errors = validateLoanerProtocol({
-      odometer: handOverOdometer,
+      odometer: handOverOdometer.value,
+      lastOdometer: handOverOdometer.last?.odometer,
+      jumpConfirmed: handOverOdometer.jumpConfirmed,
       fuel: handOverFuel,
       licenceChecked: handOverLicenceChecked,
     })
@@ -284,7 +288,8 @@ export default function LoanerVehiclesPage() {
       await handOver.mutateAsync({
         id: handOverBooking.id,
         data: {
-          odometerOut: Number(handOverOdometer),
+          odometerOut: Number(handOverOdometer.value),
+          confirmOdometerJump: handOverOdometer.jumpConfirmed || undefined,
           fuelOut: Number(handOverFuel),
           driverLicenceChecked: handOverLicenceChecked,
           damageNotesOut: handOverDamageNotes.trim() || undefined,
@@ -298,7 +303,6 @@ export default function LoanerVehiclesPage() {
   }
 
   function openHandOverDialog(booking: LoanerBooking) {
-    setHandOverOdometer('')
     setHandOverFuel('')
     setHandOverLicenceChecked(false)
     setHandOverDamageNotes('')
@@ -554,13 +558,7 @@ export default function LoanerVehiclesPage() {
             <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
           </DialogHeader>
           <div className='space-y-4'>
-            <LoanerNumberField
-              id='handover-odometer'
-              label={t('loaner.odometer')}
-              value={handOverOdometer}
-              error={handOverErrors.odometer}
-              onChange={setHandOverOdometer}
-            />
+            <LoanerHandOverOdometerField odometer={handOverOdometer} error={handOverErrors.odometer} />
             <LoanerNumberField
               id='handover-fuel'
               label={t('loaner.fuel')}

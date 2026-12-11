@@ -3842,6 +3842,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-vehicles/{id}/last-odometer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerVehiclesController_lastOdometer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-vehicles/{id}": {
         parameters: {
             query?: never;
@@ -14643,6 +14659,11 @@ export interface components {
             to: string;
             asOf?: string;
         };
+        LoanerLastOdometerResponseDto: {
+            odometer: number | null;
+            /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
+            recordedAt: string | null;
+        };
         CreateLoanerVehicleDto: {
             vehicleId: string;
             displayName: string;
@@ -14764,6 +14785,8 @@ export interface components {
         };
         HandOverLoanerBookingDto: {
             odometerOut: number;
+            /** @description Confirms a reading far above the last known odometer of the vehicle. */
+            confirmOdometerJump?: boolean;
             fuelOut: number;
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;
@@ -28226,6 +28249,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_lastOdometer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerLastOdometerResponseDto"];
                 };
             };
         };
