@@ -163,21 +163,12 @@ function AddedMark({ line }: { line: Pick<InventoryCountLine, 'addedOnWeb' | 'ad
   )
 }
 
-function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions: LineActions; valued: boolean }) {
+function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
-  const moved = movedSinceOpen(line)
   return (
-    <li className="space-y-3 rounded-md border border-border p-3" data-testid="inventory-count-line">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="font-medium">
-          {line.sku} <span className="font-normal text-muted-foreground">{line.itemName}</span>
-        </p>
-        <p className="text-sm text-muted-foreground">{line.locationCode}</p>
-      </div>
-      <AddedMark line={line} />
-      <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
+    <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}
           value={line.expectedQtySnapshot == null ? t('inventoryCounts.detail.hidden') : formatNumber(line.expectedQtySnapshot)}
@@ -193,7 +184,40 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
           testId="inventory-count-difference"
         />
         <ValueStat line={line} valued={valued} />
-      </dl>
+    </dl>
+  )
+}
+
+function TrailToggle({ entries }: { entries: InventoryCountEntry[] }) {
+  const { t } = useTranslation('inventory')
+  if (entries.length === 0) return null
+  return (
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2">
+          {t('inventoryCounts.detail.showTrail', { count: entries.length })}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-2">
+        <EntryTrail entries={entries} />
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions: LineActions; valued: boolean }) {
+  const { t } = useTranslation('inventory')
+  const moved = movedSinceOpen(line)
+  return (
+    <li className="space-y-3 rounded-md border border-border p-3" data-testid="inventory-count-line">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <p className="font-medium">
+          {line.sku} <span className="font-normal text-muted-foreground">{line.itemName}</span>
+        </p>
+        <p className="text-sm text-muted-foreground">{line.locationCode}</p>
+      </div>
+      <AddedMark line={line} />
+      <LineStats line={line} valued={valued} />
       {moved == null ? null : (
         <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
           {t('inventoryCounts.detail.movedSinceOpen', { delta: formatNumber(moved, { signDisplay: 'exceptZero' }) })}
@@ -206,18 +230,7 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
       ) : null}
       {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
-      {line.entries.length > 0 ? (
-        <Collapsible>
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2">
-              {t('inventoryCounts.detail.showTrail', { count: line.entries.length })}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-2">
-            <EntryTrail entries={line.entries} />
-          </CollapsibleContent>
-        </Collapsible>
-      ) : null}
+      <TrailToggle entries={line.entries} />
     </li>
   )
 }

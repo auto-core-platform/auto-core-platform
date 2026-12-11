@@ -14,8 +14,7 @@ import {
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { createInventoryCountAddLineAction, createInventoryCountDetailActions, type InventoryCountAddLineContext, type InventoryCountDetailContext } from '@/features/actions/inventory-count-actions'
-import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
+import { createInventoryCountDetailActions, type InventoryCountDetailContext } from '@/features/actions/inventory-count-actions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -26,8 +25,8 @@ import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
-import { canEnterCounts, defaultLineFilter, itemListItemsWithoutLines, uncountedLineCount, type LineFilter } from './inventory-count-logic'
-import { InventoryCountAddLineDialog } from './InventoryCountAddLineDialog'
+import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { InventoryCountAddLineControl } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
@@ -73,11 +72,28 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
   )
 }
 
+/** Item-list items that have no line yet: the counter has to pick a bin for them. */
+function ItemsWithoutStockNote({ count, visible }: { count: number; visible: boolean }) {
+  const { t } = useTranslation('inventory')
+  if (count === 0 || !visible) return null
+  return (
+    <p className="rounded-md border border-border bg-muted/40 p-3 text-sm" role="status" data-testid="inventory-count-items-without-stock">
+      {t('inventoryCounts.detail.itemsWithoutStock', { count })}
+    </p>
+  )
+}
+
+function EmptyLinesText({ status, canAdd }: { status: InventoryCount['status']; canAdd: boolean }) {
+  const { t } = useTranslation('inventory')
+  const key = emptyLinesKey(status, canAdd)
+  if (key === 'draft') return <>{t('inventoryCounts.detail.emptyDraft')}</>
+  return <>{key === 'open' ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')}</>
+}
+
 function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; filter: LineFilter; onFilterChange: (filter: LineFilter) => void }) {
   const { t } = useTranslation('inventory')
   const access = useAccess()
   const canEnter = canEnterCounts(count.status, access)
-  const [addOpen, setAddOpen] = useState(false)
   const write = useWriteInventoryCountEntry(count.id)
   const recount = useRequestInventoryRecount(count.id)
   const { mutateAsync: requestRecount } = recount
@@ -86,32 +102,23 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
     () => ({ id: count.id, status: count.status, countNumber: count.countNumber }),
     [count.id, count.status, count.countNumber],
   )
-  const addLineAction = useMemo(() => createInventoryCountAddLineAction(t), [t])
-  const addLineContext = useMemo<InventoryCountAddLineContext>(() => ({ openAddLine: () => setAddOpen(true) }), [])
-  const addLineDefinitions = useMemo(() => [addLineAction], [addLineAction])
-  const addLineRecords = useMemo(() => [count], [count])
-  usePublishMountedRecordActions('inventory_count', addLineRecords, addLineDefinitions, addLineContext, access, count.countNumber)
   const withoutStock = itemListItemsWithoutLines(count)
-  const addButton = (
-    <RegistryActionButton action={addLineAction} record={count} runContext={addLineContext} access={access} variant="outline" showIcon={false} className="min-h-11" />
-  )
   return (
     <Card>
       <CardHeader className="flex-row flex-wrap items-center gap-2 space-y-0">
         <CardTitle className="text-base font-semibold">{t('inventoryCounts.detail.lines')}</CardTitle>
         <InfoHint label={t('inventoryCounts.detail.linesHintLabel')}>{t('inventoryCounts.detail.linesHint')}</InfoHint>
-        {canEnter ? <div className="ml-auto max-sm:w-full">{addButton}</div> : null}
+        {canEnter ? (
+          <div className="ml-auto max-sm:w-full">
+            <InventoryCountAddLineControl count={count} />
+          </div>
+        ) : null}
       </CardHeader>
       <CardContent className="space-y-3">
-        {withoutStock > 0 && canEnter ? (
-          <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status" data-testid="inventory-count-items-without-stock">
-            {t('inventoryCounts.detail.itemsWithoutStock', { count: withoutStock })}
-          </p>
-        ) : null}
-        <InventoryCountAddLineDialog countId={count.id} open={addOpen} onOpenChange={setAddOpen} />
+        <ItemsWithoutStockNote count={withoutStock} visible={canEnter} />
         {count.lines.length === 0 ? (
           <p className="text-sm text-muted-foreground" data-testid="inventory-count-empty">
-            {count.status === 'DRAFT' ? t('inventoryCounts.detail.emptyDraft') : canEnter ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')}
+            <EmptyLinesText status={count.status} canAdd={canEnter} />
           </p>
         ) : (
           <InventoryCountLines

@@ -24,9 +24,9 @@ function ItemSearch({ picked, onPick }: { picked: PickedItem | null; onPick: (it
         <span className="min-w-0 truncate">
           <span className="font-medium">{picked.sku}</span> <span className="text-muted-foreground">{picked.name}</span>
         </span>
-        <Button type="button" variant="ghost" size="sm" className="min-h-11 shrink-0" onClick={() => onPick(null)}>
+        <button type="button" className="inline-flex min-h-11 shrink-0 items-center rounded-md px-2 text-sm hover:bg-muted/50" onClick={() => onPick(null)}>
           {t('inventoryCounts.addLine.changeItem')}
-        </Button>
+        </button>
       </div>
     )
   }

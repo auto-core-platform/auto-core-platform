@@ -136,3 +136,9 @@ export function itemListItemsWithoutLines(count: Pick<InventoryCount, 'scope' | 
 
 /** Bins a count line can sit on: the server only keeps stock in bins and staging totes. */
 export const COUNTABLE_LOCATION_TYPES: readonly string[] = ['bin', 'staging_tote']
+
+/** Which empty-lines message applies: before opening, a running count the user can add to (explains why it is empty), or plain empty. */
+export function emptyLinesKey(status: InventoryCountStatus, canAdd: boolean): 'draft' | 'open' | 'plain' {
+  if (status === 'DRAFT') return 'draft'
+  return canAdd ? 'open' : 'plain'
+}

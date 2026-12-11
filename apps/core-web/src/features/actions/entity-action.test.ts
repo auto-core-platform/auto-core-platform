@@ -63,7 +63,7 @@ import {
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
-import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
+import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import {
   createStockTransferCreateAction,
   createStockTransferDetailActions,
@@ -217,6 +217,7 @@ describe('entity action registry helpers', () => {
       createInventoryCountCreateAction(passthroughT as TFunction<'inventory'>),
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),
+      createInventoryCountAddLineAction(passthroughT as TFunction<'inventory'>),
       createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
       createStockTransferSwitchSiteAction(passthroughT as TFunction<'inventory'>, null),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
