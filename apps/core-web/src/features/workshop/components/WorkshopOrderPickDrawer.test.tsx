@@ -131,6 +131,36 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
   })
 
+  // AUT-2052: scan mode counts +1 per scan and rejects wrong articles.
+  it('counts scanned parts from zero and reports unknown articles without booking', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1', 2), isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const scanInput = screen.getByTestId('pick-scan-input')
+    const scan = (code: string) => {
+      fireEvent.change(scanInput, { target: { value: code } })
+      fireEvent.keyDown(scanInput, { key: 'Enter' })
+    }
+
+    scan('part001')
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('PART-001: 1 von 2')
+
+    scan('WRONG-9')
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('WRONG-9')
+
+    scan('PART-001')
+    scan('PART-001')
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue(2)
+    expect(screen.getByRole('alert')).toHaveTextContent('bereits komplett')
+  })
+
   // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
   it('prefills the open quantity and shows picked and open per line after a partial pick', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
