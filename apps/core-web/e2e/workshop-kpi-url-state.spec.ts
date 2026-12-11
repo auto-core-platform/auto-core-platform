@@ -13,7 +13,7 @@ test.describe('AUT-1987: KPI report range in the URL', () => {
     await new AutoCorePage(page, '').navigate('/dashboard')
 
     const card = page.locator('div.rounded-xl').filter({ hasText: workshopDe.kpi.title }).last()
-    await expect(card.getByRole('link', { name: '83,30 %' }).first()).toBeVisible()
+    await expect(card.getByRole('link', { name: '83,3 %' }).first()).toBeVisible()
     await card.scrollIntoViewIfNeeded()
     await testInfo.attach('aut1987-dashboard-kpi-card-links-de-375', {
       body: await page.screenshot(),

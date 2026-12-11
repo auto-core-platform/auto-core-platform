@@ -32,16 +32,21 @@ export async function mockWorkshopKpiApi(page: Page, requests: URLSearchParams[]
   })
 }
 
-/** Collects console errors, page errors and failed or >=400 responses of the tested flow. */
+/** Requests of the tested flow; other dashboard endpoints are not mocked and answer 502 without a backend. */
+const FLOW_URL = /\/api\/(reports\/workshop-kpis|me\/sites)/
+
+/** Collects page errors and failed or >=400 requests of the KPI/site endpoints (and console errors that are not network noise). */
 export function collectBrowserErrors(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('requestfailed', (request) => {
+    if (FLOW_URL.test(request.url())) errors.push(`requestfailed: ${request.url()}`)
+  })
   page.on('response', (response) => {
-    if (response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`)
+    if (response.status() >= 400 && FLOW_URL.test(response.url())) errors.push(`${response.status()}: ${response.url()}`)
   })
   return errors
 }
