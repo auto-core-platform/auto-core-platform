@@ -3642,6 +3642,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reschedule-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopOrderRescheduleNoticeController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/appointment-confirmation": {
         parameters: {
             query?: never;
@@ -12919,6 +12935,8 @@ export interface components {
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
+            /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */
+            customerNotInformed?: boolean;
             /** @description Reason for the visit as reported on the order; absent when empty. */
             reportedIssue?: string;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
@@ -13785,6 +13803,8 @@ export interface components {
             /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
             mechanic_name?: string | null;
             scheduled_start_at?: string | null;
+            /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
+            reschedule_notice_from_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
             staging_location_id?: string | null;
@@ -14343,7 +14363,7 @@ export interface components {
             /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -14589,6 +14609,13 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        RecordRescheduleNoticeDto: {
+            /**
+             * @description How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed.
+             * @enum {string}
+             */
+            decision: "EMAIL" | "PHONE" | "NOT_NEEDED";
         };
         WorkshopAppointmentConfirmationDto: {
             /** @enum {string} */
@@ -28102,6 +28129,30 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Phone notification recorded in the timeline. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopOrderRescheduleNoticeController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRescheduleNoticeDto"];
+            };
+        };
+        responses: {
+            /** @description The decision is recorded in the communication timeline; an email is queued for EMAIL. */
             204: {
                 headers: {
                     [name: string]: unknown;

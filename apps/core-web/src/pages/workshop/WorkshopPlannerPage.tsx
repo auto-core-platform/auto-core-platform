@@ -18,6 +18,8 @@ import { PlannerUnassignedBar, type PlannerUnassignedOrder } from '@/components/
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
+import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
+import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
@@ -29,6 +31,7 @@ import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCre
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
 import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
+import type { usePlannerRescheduleNotice } from './hooks/usePlannerRescheduleNotice'
 import { usePlannerAway } from './hooks/usePlannerAway'
 import { PlannerMoveMechanicPrompt } from '@/components/workshop/planner/PlannerMoveMechanicPrompt'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
@@ -97,6 +100,7 @@ type WorkshopPlannerPageViewProps = {
   showClosedDay: boolean
   createSheet: ReturnType<typeof usePlannerCreateSheet>
   drag: ReturnType<typeof usePlannerDragAndDrop>
+  rescheduleNotice: ReturnType<typeof usePlannerRescheduleNotice>
 }
 
 function WorkshopPlannerPageSkeleton() {
@@ -138,6 +142,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     showClosedDay,
     createSheet,
     drag,
+    rescheduleNotice,
   } = props
   const { setCreatePrefill, setCreateOpen } = createSheet
   const [searchQuery, setSearchQuery] = useState('')
@@ -255,6 +260,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
           </PlannerHighlightContext.Provider>
         </>
       )}
+      <PlannerRescheduleNoticeDialog target={rescheduleNotice.target} onClose={rescheduleNotice.close} />
 
       <PlannerCreateUrlOpener
         setPrefill={createSheet.setCreatePrefill}
@@ -371,7 +377,11 @@ function WorkshopPlannerBoard({
   away,
 }: WorkshopPlannerBoardProps) {
   return (
-    <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
+    <PlannerBoardProviders
+      pendingMoves={pendingMoves}
+      extendBooking={extendBooking}
+      awayOrderIds={away.affectedIds}
+    >
       <PlannerMechanicContext.Provider
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
       >
@@ -423,5 +433,10 @@ function WorkshopPlannerBoard({
 }
 
 export default function WorkshopPlannerPage() {
-  return <WorkshopPlannerPageContent {...useWorkshopPlannerPage()} />
+  const page = useWorkshopPlannerPage()
+  return (
+    <PlannerRescheduleNoticeContext.Provider value={page.rescheduleNotice.open}>
+      <WorkshopPlannerPageContent {...page} />
+    </PlannerRescheduleNoticeContext.Provider>
+  )
 }

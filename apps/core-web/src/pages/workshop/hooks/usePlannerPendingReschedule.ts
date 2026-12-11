@@ -58,7 +58,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
   )
 
   const performReschedule = React.useCallback(
-    (orderId: string, bayId: string, startIso: string, durationMs: number): Promise<boolean> => {
+    (orderId: string, bayId: string, startIso: string, durationMs: number, onMoved?: () => void): Promise<boolean> => {
       if (pendingMoves.has(orderId)) return Promise.resolve(false)
       const start = new Date(startIso)
       const next: Slot = {
@@ -85,7 +85,10 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
               : undefined,
           )
         })
-        .then(() => true)
+        .then(() => {
+          onMoved?.()
+          return true
+        })
         .catch((error: unknown) => {
           toast.error(
             bayOccupiedMessage(error, t, context.plannerTimezone) ??

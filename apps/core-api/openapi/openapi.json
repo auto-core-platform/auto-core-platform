@@ -12326,6 +12326,39 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/reschedule-notice": {
+      "post": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRescheduleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The decision is recorded in the communication timeline; an email is queued for EMAIL."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/appointment-confirmation": {
       "post": {
         "operationId": "WorkshopAppointmentConfirmationController_send",
@@ -42632,6 +42665,10 @@
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
           },
+          "customerNotInformed": {
+            "type": "boolean",
+            "description": "True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise."
+          },
           "reportedIssue": {
             "type": "string",
             "description": "Reason for the visit as reported on the order; absent when empty."
@@ -45533,6 +45570,11 @@
             "type": "string",
             "nullable": true
           },
+          "reschedule_notice_from_start_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078)."
+          },
           "callback_phone": {
             "type": "string",
             "nullable": true
@@ -47468,6 +47510,9 @@
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "READY_PHONE",
+              "RESCHEDULE_EMAIL",
+              "RESCHEDULE_PHONE",
+              "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
@@ -48342,6 +48387,23 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "RecordRescheduleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "NOT_NEEDED"
+            ],
+            "description": "How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed."
+          }
+        },
+        "required": [
+          "decision"
         ]
       },
       "WorkshopAppointmentConfirmationDto": {

@@ -16,6 +16,10 @@ import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import { executeUpdateOrderRetargeting } from './workshop-intake-retarget.helpers.js';
+import {
+  resolveRescheduleNoticeMarker,
+  type RescheduleNoticeSubject,
+} from './workshop-reschedule-notice.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 
 export type PositionPlanIntakeHooks = {
@@ -63,7 +67,10 @@ export interface ExecuteRescheduleOrderParams {
     scheduled_start_at: Date | null;
     scheduled_end_at: Date | null;
     status: WorkshopOrderStatus;
-  };
+  } & Pick<
+    RescheduleNoticeSubject,
+    'purpose' | 'customer_id' | 'reschedule_notice_from_start_at'
+  >;
   dto: UpdateWorkshopOrderDto;
 }
 
@@ -83,6 +90,7 @@ export function buildWorkshopOrderScheduleUpdateData(
     start: Date;
     end: Date;
   },
+  rescheduleNoticeFrom?: Date | null,
 ): Prisma.WorkshopOrderUncheckedUpdateManyInput {
   return {
     reported_issue: dto.reportedIssue,
@@ -95,6 +103,9 @@ export function buildWorkshopOrderScheduleUpdateData(
     mechanic_id: scheduleData.mechanicId,
     scheduled_start_at: scheduleData.start,
     scheduled_end_at: scheduleData.end,
+    ...(rescheduleNoticeFrom !== undefined
+      ? { reschedule_notice_from_start_at: rescheduleNoticeFrom }
+      : {}),
   };
 }
 
@@ -128,7 +139,11 @@ export async function executeRescheduleOrder(
 
     const updateResult = await tx.workshopOrder.updateMany({
       where: { id, tenant_id: tenantId, site_id: siteId },
-      data: buildWorkshopOrderScheduleUpdateData(dto, scheduleData),
+      data: buildWorkshopOrderScheduleUpdateData(
+        dto,
+        scheduleData,
+        resolveRescheduleNoticeMarker(existing, scheduleData.start),
+      ),
     });
     if (updateResult.count === 0) {
       throw new NotFoundException(`Workshop order ${id} not found`);

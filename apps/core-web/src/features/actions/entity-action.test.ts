@@ -77,6 +77,7 @@ import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
 import { createWorkOrderEstimateActions } from './work-order-estimate-actions'
+import { createWorkOrderRescheduleNoticeActions } from './work-order-reschedule-notice-actions'
 import { createWorkOrderReadyEmailActions } from './work-order-ready-email-actions'
 import { createWorkOrderMeasurementActions } from './work-order-measurement-actions'
 import { createWarrantyClaimActions } from './warranty-claim-actions'
@@ -198,6 +199,7 @@ describe('entity action registry helpers', () => {
       ...createWorkOrderMeasurementActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderEstimateActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderReadyEmailActions(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderRescheduleNoticeActions(passthroughT as TFunction<'workshop'>),
       ...createWarrantyClaimActions(passthroughT as TFunction<'workshop'>),
       ...createBookingRequestActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),

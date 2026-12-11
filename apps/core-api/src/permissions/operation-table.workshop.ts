@@ -368,6 +368,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderRescheduleNoticeController.record': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopAppointmentConfirmationController.send': op(
     'workshop.ready_email.resend',
     BACK_OFFICE,

@@ -53,6 +53,8 @@ import { WorkshopAppointmentConfirmationController } from './workshop-appointmen
 import { WorkshopAppointmentConfirmationService } from './workshop-appointment-confirmation.service.js';
 import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.controller.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
+import { WorkshopOrderRescheduleNoticeController } from './workshop-order-reschedule-notice.controller.js';
+import { WorkshopOrderRescheduleNoticeService } from './workshop-order-reschedule-notice.service.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { WorkshopPdfService } from './workshop-pdf.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
@@ -125,6 +127,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateController,
     WorkshopWaitingTasksController,
     WorkshopOrderReadyEmailController,
+    WorkshopOrderRescheduleNoticeController,
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
     WorkshopEstimateDecidedConsumerWorkerController,
@@ -152,6 +155,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopWaitingTasksService,
     WorkshopNoticeTaskService,
     WorkshopOrderReadyEmailService,
+    WorkshopOrderRescheduleNoticeService,
     WorkshopAppointmentConfirmationService,
     WorkshopEstimatePdfService,
     WorkshopEstimatePdfRenderer,

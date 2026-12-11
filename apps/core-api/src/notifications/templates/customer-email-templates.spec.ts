@@ -8,6 +8,7 @@ import {
   CUSTOMER_TEMPLATE_VERSION,
   renderEstimateApprovalConfirmedEmail,
   renderEstimateSentEmail,
+  renderAppointmentRescheduledEmail,
   renderOrderReadyEmail,
 } from './customer-email-templates.js';
 
@@ -101,6 +102,31 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     );
     expect(draft.text).not.toContain('Termin');
     expect(draft.text).not.toMatch(INFORMAL_FORM);
+  });
+
+  it('renders the moved-appointment draft with the old and the new time in the Sie form (AUT-2078)', () => {
+    const de = renderAppointmentRescheduledEmail({
+      ...RECIPIENT,
+      orderNumber: 'WO-2026-0010',
+      vehicleLabel: 'Audi A4',
+      previousStart: new Date('2026-12-07T07:00:00Z'),
+      newStart: new Date('2026-12-09T07:00:00Z'),
+    });
+    const en = renderAppointmentRescheduledEmail({
+      ...RECIPIENT,
+      orderNumber: 'WO-2026-0010',
+      vehicleLabel: 'Audi A4',
+      previousStart: new Date('2026-12-07T07:00:00Z'),
+      newStart: new Date('2026-12-09T07:00:00Z'),
+      documentLocale: 'en',
+    });
+
+    expect(de.subject).toContain('WO-2026-0010');
+    expect(de.text).toContain('07.12.2026, 08:00');
+    expect(de.text).toContain('09.12.2026, 08:00');
+    expect(de.text).not.toMatch(INFORMAL_FORM);
+    expect(en.text).toContain('has been moved');
+    expect(en.text).toContain('09.12.2026, 08:00');
   });
 
   it('uses a personal salutation when the caller supplies one', () => {
