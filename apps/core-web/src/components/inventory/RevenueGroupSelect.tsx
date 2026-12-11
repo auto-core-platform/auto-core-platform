@@ -10,8 +10,8 @@ const NONE = 'none'
  * Revenue group of an item. `undefined` = untouched: a new item then takes the tenant's default group,
  * `null` = explicitly no group.
  */
-export function useRevenueGroupChoice(initial?: number | null) {
-  const groups = useRevenueGroups()
+export function useRevenueGroupChoice(enabled: boolean, initial?: number | null) {
+  const groups = useRevenueGroups(enabled)
   const [chosen, setChosen] = React.useState<number | null | undefined>(initial)
   const defaultId = groups.data?.find((group) => group.is_default)?.id
   return {

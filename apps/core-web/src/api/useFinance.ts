@@ -38,8 +38,9 @@ export function useUpdateFinanceSettings() {
     })
 }
 
-export function useRevenueGroups() {
+export function useRevenueGroups(enabled = true) {
     return useQuery<RevenueGroup[]>({
+        enabled,
         queryKey: financeKeys.revenueGroups(),
         queryFn: async () => {
             const response = await fetchWithAuth('/api/finance/revenue-groups')

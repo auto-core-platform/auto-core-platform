@@ -71,7 +71,7 @@ export function AddItemDialog({
     useActionParamOpen(INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
     const [unit, setUnit] = React.useState<InventoryUnit>(DEFAULT_INVENTORY_UNIT)
-    const revenueGroup = useRevenueGroupChoice()
+    const revenueGroup = useRevenueGroupChoice(open)
     const { reset: resetRevenueGroup } = revenueGroup
     const [initialStock, setInitialStock] = React.useState(EMPTY_INITIAL_STOCK)
     const canReceive = canReceiveInventoryStock(useActionAccess())

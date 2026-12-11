@@ -39,7 +39,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
 
   const [unit, setUnit] = React.useState<string>(item.unit)
   const storedGroupId = item.revenue_group_id ?? null
-  const revenueGroup = useRevenueGroupChoice(storedGroupId)
+  const revenueGroup = useRevenueGroupChoice(open, storedGroupId)
   const { reset: resetRevenueGroup } = revenueGroup
 
   React.useEffect(() => {
