@@ -34,6 +34,7 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
     search: resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS),
     customerId: queryParams.filters.find((filter) => filter.field === 'customer_id')?.value,
     statuses: queryParams.filters.find((filter) => filter.field === 'statuses')?.value,
+    estimateStates: queryParams.filters.find((filter) => filter.field === 'estimate_state')?.value,
     scheduledFrom: queryParams.filters.find((filter) => filter.field === 'scheduled_from')?.value,
     scheduledBefore: queryParams.filters.find((filter) => filter.field === 'scheduled_before')?.value,
   }
@@ -45,6 +46,7 @@ function workshopOrderEpisodeKey(queryParams: DataTableQueryParams) {
     search: filters.search ?? '',
     customerId: filters.customerId ?? '',
     statuses: filters.statuses ?? '',
+    estimateStates: filters.estimateStates ?? '',
     scheduledFrom: filters.scheduledFrom ?? '',
     scheduledBefore: filters.scheduledBefore ?? '',
     sortField: queryParams.sortField ?? '',

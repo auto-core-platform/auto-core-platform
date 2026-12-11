@@ -17,11 +17,17 @@ import { assertAssignableBoardResources } from './workshop-board-assign.helpers.
 import {
   findLiveOrderForVehicle,
   ORDER_WITH_RELATIONS,
-  pickClosestScheduledOrder,
 } from './workshop-intake-query.helpers.js';
+import {
+  resolveScheduledOrderTarget,
+  vehicleHasActiveOrderConflict,
+} from './workshop-intake-scheduled.helpers.js';
 import { createPickerlTaskAndInspection } from './workshop-pickerl.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { appendWorkshopOrderScheduledDomainEvent } from './workshop-domain-event.helpers.js';
+import {
+  appendWorkshopOrderScheduledDomainEvent,
+  appendWorkshopOrderStatusChangedDomainEvent,
+} from './workshop-domain-event.helpers.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -54,29 +60,20 @@ export interface InsertWorkshopOrderParams {
   billToCustomerId?: string | null;
 }
 
-/**
- * 409 for a vehicle that already has a live order. The body names the order so the intake dialog can link to it;
- * the global filter forwards `orderId` and `orderNumber` for this code only.
- */
-export function vehicleHasActiveOrderConflict(order: {
-  id: string;
-  order_number: string;
-}): ConflictException {
-  return new ConflictException({
-    code: 'VEHICLE_HAS_ACTIVE_ORDER',
-    message: `Vehicle already has active order ${order.order_number}`,
-    orderId: order.id,
-    orderNumber: order.order_number,
-  });
-}
-
 export async function assertNoLiveOrderForVehicle(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
   vehicleId: string,
+  ignoreScheduled = false,
 ): Promise<void> {
-  const live = await findLiveOrderForVehicle(tx, tenantId, siteId, vehicleId);
+  const live = await findLiveOrderForVehicle(
+    tx,
+    tenantId,
+    siteId,
+    vehicleId,
+    ignoreScheduled,
+  );
   if (live) {
     throw vehicleHasActiveOrderConflict(live);
   }
@@ -102,24 +99,12 @@ export async function tryPromoteScheduledOrder(
   tenantId: string,
   siteId: string,
   dto: CreateWorkshopOrderDto,
+  domainEventStore: DomainEventStoreService,
 ): Promise<WorkshopOrderWithRelations | null> {
-  const scheduledOrders = await tx.workshopOrder.findMany({
-    where: {
-      tenant_id: tenantId,
-      site_id: siteId,
-      vehicle_id: dto.vehicleId,
-      status: WorkshopOrderStatus.SCHEDULED,
-    },
-    select: {
-      id: true,
-      scheduled_start_at: true,
-    },
-  });
-  if (scheduledOrders.length === 0) {
+  const target = await resolveScheduledOrderTarget(tx, tenantId, siteId, dto);
+  if (!target) {
     return null;
   }
-
-  const target = pickClosestScheduledOrder(scheduledOrders);
   const promoted = await tx.workshopOrder.updateMany({
     where: {
       id: target.id,
@@ -149,6 +134,14 @@ export async function tryPromoteScheduledOrder(
     }
     return null;
   }
+
+  await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
+    tenantId,
+    siteId,
+    orderId: target.id,
+    fromStatus: WorkshopOrderStatus.SCHEDULED,
+    toStatus: WorkshopOrderStatus.INTAKE,
+  });
 
   const order = await tx.workshopOrder.findFirst({
     where: { id: target.id, tenant_id: tenantId, site_id: siteId },
@@ -321,7 +314,13 @@ export async function executeCreateOrder(
       mechanicId: dto.mechanicId,
       bayId: dto.bayId,
     });
-    const promoted = await tryPromoteScheduledOrder(tx, tenantId, siteId, dto);
+    const promoted = await tryPromoteScheduledOrder(
+      tx,
+      tenantId,
+      siteId,
+      dto,
+      domainEventStore,
+    );
     if (promoted) {
       if (afterPromoteScheduledOrder) {
         await afterPromoteScheduledOrder(tx, promoted.id);
@@ -335,7 +334,13 @@ export async function executeCreateOrder(
       );
     }
   }
-  await assertNoLiveOrderForVehicle(tx, tenantId, siteId, dto.vehicleId);
+  await assertNoLiveOrderForVehicle(
+    tx,
+    tenantId,
+    siteId,
+    dto.vehicleId,
+    !isScheduled && dto.createSeparate === true,
+  );
 
   if (purpose === WorkshopOrderPurpose.STOCK_PREP) {
     await reserveStockPrepVehicle(tx, tenantId, vehicleId);

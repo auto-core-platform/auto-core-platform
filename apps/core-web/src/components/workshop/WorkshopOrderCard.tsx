@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/lib/format/display'
 import {
   type BoardScheduleDelay,
   formatBoardScheduleWindow,
@@ -23,6 +24,7 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { EstimateStateBadge } from './EstimateStateBadge'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -189,6 +191,16 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   )
 }
 
+function OrderLaborHours({ order }: { order: BoardOrder }) {
+  const { t } = useTranslation('workshop')
+  if (!order.plannedLaborHours) return null
+  return (
+    <p data-testid={`order-card-labor-hours-${order.id}`} className="text-xs font-medium text-foreground tabular-nums mt-1">
+      {t('orderCard.laborHours', { hours: formatNumber(order.plannedLaborHours, { maximumFractionDigits: 1 }) })}
+    </p>
+  )
+}
+
 function QuickAssignMenu({
   orderNumber,
   targets,
@@ -282,6 +294,7 @@ function OrderBadgesRow({
       {order.partsStatus !== 'NO_PARTS' ? (
         <StatusBadge status={order.partsStatus} label={formatStatusLabel(order.partsStatus)} />
       ) : null}
+      <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
         targets={targets}
@@ -359,6 +372,8 @@ export function WorkshopOrderCardContent({
           <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
         )}
       </p>
+
+      <OrderLaborHours order={order} />
 
       <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
 

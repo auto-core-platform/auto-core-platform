@@ -1,0 +1,189 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_WORKSHOP } from './helpers/de-workshop'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+
+const ORDER_ID = 'order-aut2002'
+const BOOKING_ID = 'booking-aut2002'
+
+const costPreview = {
+  dailyRateCents: 3900,
+  plannedDays: 2,
+  actualDays: 3,
+  lateDays: 1,
+  suggestedCents: 11700,
+  fuelOut: 80,
+  workshopOrderId: ORDER_ID,
+  orderInvoiced: true,
+  splitInvoicingEnabled: true,
+}
+
+const loanerSummary = {
+  id: BOOKING_ID,
+  status: 'HANDED_OVER',
+  plannedFrom: '2026-12-01T08:00:00.000Z',
+  plannedTo: '2026-12-05T18:00:00.000Z',
+  loanerVehicleId: 'loaner-1',
+  displayName: 'Polo Ersatz',
+  vehicleMake: 'VW',
+  vehicleModel: 'Polo',
+  vehiclePlate: 'W-ERS1UA',
+}
+
+/** Console errors (failed resource loads included), page errors, failed requests and HTTP >= 400 responses. */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
+async function openOrder(
+  page: Page,
+  options: { status: string; loaner: Record<string, unknown> | null; returnStatus?: number },
+) {
+  const state = { loanerClosed: false }
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  // App shell and side panels of the order page: empty answers, so an unmocked 5xx cannot hide in the error check.
+  const emptyPaths = [
+    '/api/saved-views',
+    '/api/finance/settings',
+    '/api/settings/catalog-providers',
+    '/api/workshop-orders/inspection-device-sources',
+    `/api/workshop-orders/${ORDER_ID}/measurements`,
+    `/api/workshop-orders/${ORDER_ID}/tyre-measurements`,
+    `/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`,
+    '/api/vehicles/veh-123/inspection-records',
+    '/api/vehicles/veh-123/notices',
+  ]
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill(json({ mechanics: [], bays: [], resources: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  for (const path of emptyPaths) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json({ data: [] })))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) =>
+    route.fulfill(json(createMockWorkshopOrder().vehicle)),
+  )
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => {
+    const order = {
+      ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0006' }),
+      status: options.status,
+      loanerBooking: state.loanerClosed ? null : options.loaner,
+    }
+    return route.fulfill(json(order))
+  })
+  for (const sub of ['estimates', 'mechanic-findings', 'communications']) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/${sub}`), (route) => route.fulfill(json([])))
+  }
+  await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return-cost-preview`), (route) =>
+    route.fulfill(json(costPreview)),
+  )
+  for (const action of ['no-show', 'cancel']) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/${action}`), (route) => {
+      state.loanerClosed = true
+      return route.fulfill(json({ id: BOOKING_ID, status: action === 'cancel' ? 'CANCELLED' : 'NO_SHOW' }, 201))
+    })
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return`), (route) => {
+    if (options.returnStatus && options.returnStatus >= 400) return route.fulfill(json({ message: 'Rückgabe fehlgeschlagen' }, options.returnStatus))
+    state.loanerClosed = true
+    return route.fulfill(json({ id: BOOKING_ID, status: 'RETURNED', feeOutcome: 'ORDER_INVOICED' }, 201))
+  })
+  await page.goto(`/workshop/orders/${ORDER_ID}`)
+}
+
+async function fillReturn(page: Page) {
+  await page.getByLabel('Kilometerstand').fill('15100')
+  await page.getByLabel('Tankfüllung (%)').fill('20')
+}
+
+test.describe('Workshop order with open loaner (AUT-2002)', () => {
+  test('invoiced order with handed-over loaner warns and the return is recorded in place', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await openOrder(page, { status: 'INVOICED', loaner: loanerSummary })
+
+    const notice = page.getByTestId('order-open-loaner-notice')
+    await expect(notice).toContainText(DE_WORKSHOP.orderHeader.loanerOpenTitle)
+    await expect(notice).toContainText('W-ERS1UA')
+    await testInfo.attach('order-open-loaner-notice-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await fillReturn(page)
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    await testInfo.attach('order-open-loaner-return-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.getByTestId('order-open-loaner-notice')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('order-open-loaner-returned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('completed order with reserved loaner shows its own text with no-show and cancel actions at 375px', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
+    const notice = page.getByTestId('order-open-loaner-notice')
+    await expect(notice).toBeVisible()
+    await expect(notice).toContainText(DE_WORKSHOP.orderHeader.loanerReservedTitle)
+    await expect(notice).not.toContainText(DE_WORKSHOP.orderHeader.loanerOpenTitle)
+    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenNoShow })).toBeVisible()
+    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenCancel })).toBeVisible()
+    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('order-open-loaner-reserved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test.describe('reserved loaner actions', () => {
+    const cases = [
+      { action: 'no-show', open: DE_WORKSHOP.orderHeader.loanerOpenNoShow, confirm: 'Nicht erschienen' },
+      { action: 'cancel', open: DE_WORKSHOP.orderHeader.loanerOpenCancel, confirm: 'Buchung stornieren' },
+    ]
+    for (const { action, open, confirm } of cases) {
+      test(`${action} from the notice removes the notice`, async ({ page }, testInfo) => {
+        const errors = collectBrowserErrors(page)
+        await page.setViewportSize({ width: 375, height: 800 })
+        await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
+        const notice = page.getByTestId('order-open-loaner-notice')
+        await notice.getByRole('button', { name: open }).click()
+        await page.getByRole('alertdialog').getByRole('button', { name: confirm }).click()
+        await expect(notice).toHaveCount(0)
+        expect(errors).toEqual([])
+        await testInfo.attach(`order-open-loaner-${action}-done-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+  })
+
+  test('a failed return keeps the dialog and the notice', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openOrder(page, { status: 'INVOICED', loaner: loanerSummary, returnStatus: 500 })
+    const button = page.getByTestId('order-open-loaner-notice').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await button.click()
+    await fillReturn(page)
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await testInfo.attach('order-open-loaner-return-failed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('an invoiced order without loaner shows no notice', async ({ page }, testInfo) => {
+    await openOrder(page, { status: 'INVOICED', loaner: null })
+    await expect(page.getByText('WO-2026-0006').first()).toBeVisible()
+    await expect(page.getByTestId('order-open-loaner-notice')).toHaveCount(0)
+    await testInfo.attach('order-no-loaner-no-notice-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

@@ -48,9 +48,9 @@ describe('import source key validation', () => {
     });
 
     it('normalizes each segment of a canonical key', () => {
-      expect(normalizeImportSourceKey('  Synthetic DMS : Synth Fixture  ')).toBe(
-        'synthetic-dms:synth-fixture',
-      );
+      expect(
+        normalizeImportSourceKey('  Synthetic DMS : Synth Fixture  '),
+      ).toBe('synthetic-dms:synth-fixture');
     });
 
     it('keeps extra colons for validation to reject', () => {

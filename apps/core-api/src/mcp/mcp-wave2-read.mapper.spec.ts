@@ -15,6 +15,7 @@ describe('mcp-wave2-read.mapper', () => {
       occurred_at: '2026-10-01T10:00:00.000Z',
       status: 'SENT',
       decision: null,
+      actor_name: null,
     });
     expect(row.recipient_masked).toBeNull();
     expect(row.template_id).toBeNull();
@@ -32,6 +33,7 @@ describe('mcp-wave2-read.mapper', () => {
       channel: null,
       total_net: null,
       total_gross: null,
+      overrun: null,
       estimate: {
         estimate_number: 'EST-2',
         workshop_order_id: '00000000-0000-4000-8000-000000000041',

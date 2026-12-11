@@ -6,6 +6,7 @@ import type { components } from './generated/openapi'
 export type VehicleNotice = components['schemas']['VehicleNoticeResponseDto']
 export type VehicleNoticesResponse = components['schemas']['VehicleNoticesResponseDto']
 export type OpenVehicleNoticesResponse = components['schemas']['OpenVehicleNoticesResponseDto']
+export type OpenNoticeMakeOption = components['schemas']['OpenVehicleNoticeMakeDto']
 type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
 export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
@@ -29,6 +30,7 @@ export const vehicleNoticeKeys = {
   forVehicle: (vehicleId: string) => [...vehicleNoticeKeys.all, 'vehicle', vehicleId] as const,
   list: (vehicleId: string, status?: 'OPEN') => [...vehicleNoticeKeys.forVehicle(vehicleId), status ?? 'all'] as const,
   open: (filters: OpenNoticeFilters) => [...vehicleNoticeKeys.all, 'open', filters] as const,
+  openMakes: () => [...vehicleNoticeKeys.all, 'open-makes'] as const,
 }
 
 const requestNotice = requestVehicleJson
@@ -68,8 +70,22 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
   })
 }
 
+export function useOpenNoticeMakes() {
+  return useQuery<OpenNoticeMakeOption[]>({
+    queryKey: vehicleNoticeKeys.openMakes(),
+    queryFn: async () =>
+      (
+        await requestNotice<{ data: OpenNoticeMakeOption[] }>(
+          '/api/vehicle-notices/open/makes',
+          {},
+          'Failed to fetch open campaign makes',
+        )
+      ).data,
+  })
+}
+
 function useNoticeMutation<TVars, TResult>(
-  vehicleId: string,
+  vehicleIdOf: string | ((variables: TVars) => string),
   key: string,
   run: (variables: TVars) => Promise<TResult>,
 ) {
@@ -77,7 +93,8 @@ function useNoticeMutation<TVars, TResult>(
   return useMutation({
     mutationKey: [...vehicleNoticeKeys.all, key],
     mutationFn: run,
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
+      const vehicleId = typeof vehicleIdOf === 'function' ? vehicleIdOf(variables) : vehicleIdOf
       void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.detail(vehicleId) })
     },
@@ -111,6 +128,20 @@ export function useResolveVehicleNotice(vehicleId: string) {
       { method: 'POST', body: JSON.stringify(input.data) },
       'Failed to resolve vehicle notice',
     ),
+  )
+}
+
+/** Resolves a notice from a cross-vehicle list: the vehicle is part of the call, not of the hook. */
+export function useResolveOpenNotice() {
+  return useNoticeMutation(
+    (input: { vehicleId: string; id: string; data: ResolveVehicleNoticeDto }) => input.vehicleId,
+    'resolve-open',
+    (input: { vehicleId: string; id: string; data: ResolveVehicleNoticeDto }) =>
+      requestNotice<VehicleNotice>(
+        `${noticesUrl(input.vehicleId)}/${encodeURIComponent(input.id)}/resolve`,
+        { method: 'POST', body: JSON.stringify(input.data) },
+        'Failed to resolve vehicle notice',
+      ),
   )
 }
 

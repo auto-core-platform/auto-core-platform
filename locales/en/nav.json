@@ -21,7 +21,11 @@
     "mainNavigation": "Main navigation",
     "navigatedTo": "Navigated to {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} open step",
-    "stockTransfersOpenSteps_other": "{{count}} open steps"
+    "stockTransfersOpenSteps_other": "{{count}} open steps",
+    "bookingRequestsOpen_one": "{{count}} open booking request",
+    "bookingRequestsOpen_other": "{{count}} open booking requests",
+    "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
+    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon"
   },
   "phoneNav": {
     "aria": "Quick access",
@@ -86,6 +90,9 @@
     "openCampaigns": "Open campaigns",
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests"
+  },
+  "navKeywords": {
+    "openCampaigns": "recall campaign manufacturer action recall code"
   },
   "search": {
     "label": "Search",
@@ -167,6 +174,7 @@
       "purchaseOrder": "Purchase orders",
       "purchaseInvoice": "Purchase bills",
       "stockTransfer": "Stock transfers",
+      "vehicleNotice": "Campaigns",
       "employee": "Employees",
       "user": "Users",
       "legalEntity": "Legal entities",
@@ -238,6 +246,10 @@
       "findFreeSlot": {
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."
+      },
+      "orderShortages": {
+        "label": "Order missing parts",
+        "description": "Order open parts requests from workshop orders."
       },
       "createEstimate": {
         "label": "New estimate",

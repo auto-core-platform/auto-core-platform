@@ -54,6 +54,10 @@ async function mockVendorApi(page: Page, rows: MockVendor[]) {
   })
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/(articles|unbilled-receipts)$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/bank-history$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/payables$/, (route) => route.fulfill(json({ open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 })))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/invoices$/, (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 0 } })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/payables'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/open-orders(\?.*)?$/, (route) => route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })))
 }
 
 /** Errors of a flow without the one the test provokes on purpose (the refused delete). */

@@ -658,7 +658,7 @@ describe('Workshop command (e2e)', () => {
     expect(response.body.code).toBe('SESSION_NOT_FOUND');
   });
 
-  it('forbids sales from proposing but lets them interpret without the loaner', async () => {
+  it('forbids sales from proposing but lets them interpret including the loaner', async () => {
     const salesToken = await createSalesCaller();
 
     const proposal = await request(app.getHttpServer())
@@ -680,30 +680,14 @@ describe('Workshop command (e2e)', () => {
         text: FULL_SENTENCE,
       })
       .expect(200);
-    expect(withLoaner.body.status).toBe('clarification');
-    expect(withLoaner.body.code).toBe('LOANER_NOT_PERMITTED');
-    expect(withLoaner.body.choices).toEqual([
+    // AUT-2009: loaner write access follows the role permission, SALES needs no employee record.
+    expect(withLoaner.body.status).toBe('ready');
+    expect(withLoaner.body.loaner).toEqual(
       expect.objectContaining({
-        slot: 'loaner',
-        value: 'continue_without_loaner',
+        requested: true,
+        loaner_vehicle_id: loanerVehicleId,
       }),
-    ]);
-
-    const withoutLoaner = await request(app.getHttpServer())
-      .post(INTERPRET_PATH)
-      .set('Authorization', salesToken)
-      .send({
-        contract_version: CONTRACT_VERSION,
-        command_id: commandId,
-        source: 'keyboard',
-        locale: 'de-AT',
-        text: FULL_SENTENCE,
-        selections: [{ slot: 'loaner', value: 'continue_without_loaner' }],
-      })
-      .expect(200);
-    expect(withoutLoaner.body.status).toBe('ready');
-    expect(withoutLoaner.body.loaner.requested).toBe(false);
-    expect(withoutLoaner.body.loaner.loaner_vehicle_id).toBeNull();
+    );
   });
 
   it('refuses to propose directly when the last interpret ended in a clarification', async () => {

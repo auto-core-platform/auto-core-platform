@@ -2292,6 +2292,18 @@
       "workshop_order_ready_v1": {
         "name": "Werkstattauftrag fertig",
         "description": "Ein Werkstattauftrag ist zur Abholung bereit."
+      },
+      "workshop_order_status_changed_v1": {
+        "name": "Auftragsstatus geändert",
+        "description": "Der Status eines Werkstattauftrags hat sich geändert."
+      },
+      "workshop_order_rescheduled_v1": {
+        "name": "Auftrag umgeplant",
+        "description": "Arbeitsplatz oder Zeitfenster eines Werkstattauftrags hat sich geändert."
+      },
+      "workshop_order_cancelled_v1": {
+        "name": "Auftrag storniert",
+        "description": "Ein Werkstattauftrag wurde vor Arbeitsbeginn storniert."
       }
     },
     "deliveries": {

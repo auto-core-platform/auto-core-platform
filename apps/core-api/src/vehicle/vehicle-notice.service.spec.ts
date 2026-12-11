@@ -115,23 +115,45 @@ describe('VehicleNoticeService', () => {
   describe('listOpen', () => {
     it('filters open campaigns and recalls by campaign code and make', async () => {
       const { service, prisma } = buildService();
-      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+      prisma.vehicleNotice.findMany
+        .mockResolvedValueOnce([
+          { vehicle: { make: 'Skoda', make_brand_id: null, makeBrand: null } },
+          { vehicle: { make: 'Škoda', make_brand_id: null, makeBrand: null } },
+          {
+            vehicle: {
+              make: 'Volkswagen',
+              make_brand_id: null,
+              makeBrand: null,
+            },
+          },
+        ])
+        .mockResolvedValueOnce([]);
       prisma.vehicleNotice.count.mockResolvedValue(0);
 
       const result = await service.listOpen({
         external_ref: 'camp',
-        make: 'Skoda',
+        make: 'SKODA',
         page: 2,
         limit: 10,
       });
 
-      const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
+      const args = prisma.vehicleNotice.findMany.mock.calls[1][0];
+      expect(prisma.vehicleNotice.findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: tenantId,
+        status: VehicleNoticeStatus.OPEN,
+        type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+      });
       expect(args.where).toEqual({
         tenant_id: tenantId,
         status: VehicleNoticeStatus.OPEN,
         type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
         external_ref: { contains: 'camp', mode: 'insensitive' },
-        vehicle: { make: { equals: 'Skoda', mode: 'insensitive' } },
+        vehicle: {
+          OR: [
+            { make_brand_id: { in: [] } },
+            { make_brand_id: null, make: { in: ['Skoda', 'Škoda'] } },
+          ],
+        },
       });
       expect(args.skip).toBe(10);
       expect(args.take).toBe(10);
@@ -152,6 +174,75 @@ describe('VehicleNoticeService', () => {
       });
     });
 
+    it('matches a brand-linked make like VW to Volkswagen via the brand', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany
+        .mockResolvedValueOnce([
+          {
+            vehicle: {
+              make: 'VW',
+              make_brand_id: 7,
+              makeBrand: { name: 'Volkswagen' },
+            },
+          },
+          {
+            vehicle: {
+              make: 'Volkswagen',
+              make_brand_id: 7,
+              makeBrand: { name: 'Volkswagen' },
+            },
+          },
+          // unlinked vehicle with the same make text: belongs to its own "VW" option
+          {
+            vehicle: {
+              make: 'VW',
+              make_brand_id: null,
+              makeBrand: null,
+            },
+          },
+          { vehicle: { make: 'Audi', make_brand_id: null, makeBrand: null } },
+        ])
+        .mockResolvedValueOnce([]);
+      prisma.vehicleNotice.count.mockResolvedValue(0);
+
+      await service.listOpen({ make: 'VOLKSWAGEN' });
+
+      expect(
+        prisma.vehicleNotice.findMany.mock.calls[1][0].where.vehicle,
+      ).toEqual({
+        OR: [
+          { make_brand_id: { in: [7] } },
+          { make_brand_id: null, make: { in: [] } },
+        ],
+      });
+    });
+
+    it('lists makes of open actions with counts, merged across spellings', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([
+        { vehicle: { make: 'Skoda', make_brand_id: null, makeBrand: null } },
+        { vehicle: { make: 'Škoda', make_brand_id: null, makeBrand: null } },
+        { vehicle: { make: 'VW', makeBrand: { name: 'Volkswagen' } } },
+      ]);
+
+      const result = await service.listOpenMakes();
+
+      expect(result.data).toEqual([
+        { key: 'SKODA', label: 'Skoda', count: 2 },
+        { key: 'VOLKSWAGEN', label: 'Volkswagen', count: 1 },
+      ]);
+      expect(
+        prisma.vehicleNotice.findMany.mock.calls[0][0].where,
+      ).toMatchObject({ tenant_id: tenantId });
+    });
+
+    it('returns no makes when nothing is open', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+
+      await expect(service.listOpenMakes()).resolves.toEqual({ data: [] });
+    });
+
     it('combines make and search inside the tenant', async () => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany.mockResolvedValue([]);
@@ -159,10 +250,15 @@ describe('VehicleNoticeService', () => {
 
       await service.listOpen({ make: 'VW', search: ' w-12345ab ' });
 
-      const where = prisma.vehicleNotice.findMany.mock.calls[0][0].where;
+      const where = prisma.vehicleNotice.findMany.mock.calls[1][0].where;
       expect(where.tenant_id).toBe(tenantId);
       expect(where.vehicle.AND).toEqual([
-        { make: { equals: 'VW', mode: 'insensitive' } },
+        {
+          OR: [
+            { make_brand_id: { in: [] } },
+            { make_brand_id: null, make: { in: [] } },
+          ],
+        },
         vehicleNoticeSearchWhere('w-12345ab'),
       ]);
     });
@@ -259,7 +355,7 @@ describe('VehicleNoticeService', () => {
         tenant_id: tenantId,
         site_id: 'site-1',
         vehicle_id: { in: [vehicleId, 'vehicle-2'] },
-        status: { notIn: ['COMPLETED', 'INVOICED'] },
+        status: { notIn: ['COMPLETED', 'INVOICED', 'CANCELLED'] },
       });
       expect(result.data[0].open_order).toEqual({
         id: 'order-new',
@@ -374,7 +470,12 @@ describe('VehicleNoticeService', () => {
       for (const call of prisma.vehicleNotice.groupBy.mock.calls) {
         expect(call[0].where).toMatchObject({
           tenant_id: tenantId,
-          vehicle: { make: { equals: 'VW', mode: 'insensitive' } },
+          vehicle: {
+            OR: [
+              { make_brand_id: { in: [] } },
+              { make_brand_id: null, make: { in: [] } },
+            ],
+          },
         });
       }
     });

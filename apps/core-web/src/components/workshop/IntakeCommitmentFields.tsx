@@ -47,7 +47,14 @@ export function useIntakeCommitments(customerId: string) {
     return null
   }
 
-  return { pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build }
+  const reset = () => {
+    setPickup('')
+    setPhoneInput(null)
+    setLimit('')
+    setError(null)
+  }
+
+  return { pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset }
 }
 
 export type IntakeCommitments = ReturnType<typeof useIntakeCommitments>

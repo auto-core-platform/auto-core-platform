@@ -34,6 +34,14 @@ export class CreateWorkshopOrderDto {
   @IsBoolean()
   createPickerlTask?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Confirms creating a §57a order although one is already open for the vehicle at another site.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmPickerlOtherSite?: boolean;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
@@ -69,7 +77,7 @@ export class CreateWorkshopOrderDto {
 
   @ApiPropertyOptional({
     enum: [WorkshopOrderStatus.SCHEDULED, WorkshopOrderStatus.INTAKE],
-    enumName: 'WorkshopOrderStatus',
+    enumName: 'WorkshopOrderCreateStatus',
   })
   @IsOptional()
   @IsIn([WorkshopOrderStatus.SCHEDULED, WorkshopOrderStatus.INTAKE])
@@ -158,6 +166,23 @@ export class CreateWorkshopOrderDto {
   @IsOptional()
   @IsString()
   blockOverrideReason?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED.',
+  })
+  @IsOptional()
+  @IsUUID()
+  scheduledOrderId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Intake only: create a new order and leave the scheduled appointments of the vehicle untouched.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  createSeparate?: boolean;
 
   @AllowPastStartField()
   allowPastStart?: boolean;

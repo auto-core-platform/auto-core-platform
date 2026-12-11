@@ -20,11 +20,14 @@ describe('importWorkerChunkBudgetAllowsAnotherUnit', () => {
   it('requires the reconcile unit transaction reserve before another unit', () => {
     const reserve = importWorkerReconcileUnitBudgetReserveMs();
     const deadline = 100_000;
-    expect(importWorkerChunkBudgetAllowsAnotherUnit(deadline - reserve, deadline)).toBe(
-      true,
-    );
     expect(
-      importWorkerChunkBudgetAllowsAnotherUnit(deadline - reserve + 1, deadline),
+      importWorkerChunkBudgetAllowsAnotherUnit(deadline - reserve, deadline),
+    ).toBe(true);
+    expect(
+      importWorkerChunkBudgetAllowsAnotherUnit(
+        deadline - reserve + 1,
+        deadline,
+      ),
     ).toBe(false);
   });
 });

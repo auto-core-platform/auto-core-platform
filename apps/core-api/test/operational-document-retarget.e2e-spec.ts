@@ -355,6 +355,21 @@ describe('Operational Document Retarget (e2e)', () => {
 
       expect(retargetRes.body.site_id).toBe(siteB.id);
       expect(retargetRes.body.bay_id).toBe(baySiteB.id);
+
+      // AUT-1159: a retarget that moves the bay commits one reschedule event on the new site.
+      const events = await tenantPrisma.domainEvent.findMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          entity_id: createRes.body.id,
+          event_type: 'workshop_order.rescheduled.v1',
+        },
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0].site_id).toBe(siteB.id);
+      expect(events[0].payload).toMatchObject({
+        previous: { bay_id: baySiteA.id },
+        current: { bay_id: baySiteB.id },
+      });
     });
   });
 
@@ -584,6 +599,7 @@ describe('Operational Document Retarget (e2e)', () => {
           vehicleId: scheduled.body.vehicle_id,
           odometer: 12000,
           fuelLevel: 60,
+          scheduledOrderId: scheduled.body.id,
         })
         .expect(201);
 

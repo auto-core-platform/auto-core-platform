@@ -45,7 +45,7 @@ export const mockPrisma = {
     update: jest.fn(),
     updateMany: jest.fn(),
   },
-  workshopOrder: { updateMany: jest.fn() },
+  workshopOrder: { findFirst: jest.fn(), updateMany: jest.fn() },
   $queryRaw: jest.fn().mockResolvedValue([]),
   $transaction: jest.fn(),
 } as unknown as PrismaService;

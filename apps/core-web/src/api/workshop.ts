@@ -82,7 +82,8 @@ export const workshopKeys = {
     from && to
       ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
       : ([...workshopKeys.all, 'planner'] as const),
-  capacity: (weekStart?: string) => [...workshopKeys.all, 'capacity', weekStart ?? 'current'] as const,
+  capacity: (weekStart?: string, siteId?: string) =>
+    [...workshopKeys.all, 'capacity', weekStart ?? 'current', siteId ?? 'active'] as const,
   freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
   settings: () => [...workshopKeys.all, 'settings'] as const,
   holidays: (from?: string, to?: string) =>
@@ -159,6 +160,7 @@ export type PlannerGridResponse = components['schemas']['PlannerGridResponseDto'
 export type PlannerBooking = components['schemas']['PlannerBookingDto']
 export type WorkshopCapacityWeek = components['schemas']['WorkshopCapacityWeekDto']
 export type WorkshopCapacityBay = components['schemas']['WorkshopCapacityBayDto']
+export type WorkshopCapacityMechanicCell = components['schemas']['WorkshopCapacityMechanicCellDto']
 export type WorkshopCapacityCell = components['schemas']['WorkshopCapacityCellDto']
 export type WorkshopCapacityOrder = components['schemas']['WorkshopCapacityOrderDto']
 
@@ -320,14 +322,18 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
   })
 }
 
-/** Bays x days for one week of the active site; `weekStart` is any date in the week. */
-export function useWorkshopCapacityWeek(weekStart?: string) {
+/**
+ * Bays x days for one week; `weekStart` is any date in the week. `siteId` is a view
+ * filter (the active site stays unchanged); without it the active site is shown.
+ */
+export function useWorkshopCapacityWeek(weekStart?: string, siteId?: string) {
   const params = new URLSearchParams()
   if (weekStart) params.set('weekStart', weekStart)
+  if (siteId) params.set('siteId', siteId)
   const query = params.toString()
 
   return useQuery<WorkshopCapacityWeek>({
-    queryKey: workshopKeys.capacity(weekStart),
+    queryKey: workshopKeys.capacity(weekStart, siteId),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/capacity${query ? `?${query}` : ''}`)
       if (!response.ok) throw new Error('Failed to fetch workshop capacity')
@@ -1082,19 +1088,20 @@ export type BoardAssignmentTarget = {
 
 export const boardKeys = {
   all: ['workshop'] as const,
-  resources: () => workshopKeys.boardResources(),
+  resources: (date?: string) => (date ? ([...workshopKeys.boardResources(), date] as const) : workshopKeys.boardResources()),
   /** Without a day this is the prefix of every board day (invalidation, optimistic patches). */
   active: (date?: string) => (date ? ([...workshopKeys.boardActive(), date] as const) : workshopKeys.boardActive()),
 }
 
 /** Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty. */
-export function useWorkshopResources() {
+export function useWorkshopResources(date?: string) {
   const access = useAccess()
   return useQuery<WorkshopResourcesResponse>({
     enabled: can(access, 'workshop.board.read'),
-    queryKey: boardKeys.resources(),
+    queryKey: boardKeys.resources(date),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/resources`)
+      const query = date ? `?date=${encodeURIComponent(date)}` : ''
+      const response = await fetchWithAuth(`${WORKSHOP_API}/resources${query}`)
       if (!response.ok) throw new Error('Failed to fetch workshop resources')
       return response.json()
     },

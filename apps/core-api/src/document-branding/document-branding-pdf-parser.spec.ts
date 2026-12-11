@@ -1,3 +1,4 @@
+import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 import { DocumentBrandingPdfParser } from './document-branding-pdf-parser.js';
 
 describe('DocumentBrandingPdfParser', () => {
@@ -46,6 +47,27 @@ describe('DocumentBrandingPdfParser', () => {
     });
   });
 
+  it('accepts PDFs whose stream data contains action and embedded-file tokens', async () => {
+    const result = await parser.validateAndRasterize(
+      createPdf({ streamData: '/EF /AF /AA /OpenAction /Encrypt ' }),
+    );
+
+    expect(result.pageCount).toBe(1);
+    expect(result.raster.subarray(0, 8)).toEqual(
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    );
+  });
+
+  it('scans unterminated stream keywords in linear time', async () => {
+    const started = Date.now();
+    const text = pdfStructureText(
+      Buffer.from('%PDF-1.7\n' + 'stream\n'.repeat(1_500_000), 'latin1'),
+    );
+
+    expect(text.length).toBeGreaterThan(0);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('rejects documents with more than five pages before rasterizing', async () => {
     await expect(
       parser.validateAndRasterize(createPdf({ pageCount: 6 })),
@@ -66,6 +88,7 @@ function createPdf(
     encrypted?: boolean;
     openAction?: boolean;
     embeddedFile?: boolean;
+    streamData?: string;
   } = {},
 ): Buffer {
   const pageCount = options.pageCount ?? 1;
@@ -79,9 +102,14 @@ function createPdf(
     ...Array.from(
       { length: pageCount },
       (_, index) =>
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >>${options.streamData !== undefined ? ` /Contents ${pageCount + 3} 0 R` : ''} >>`,
     ),
   ];
+  if (options.streamData !== undefined) {
+    objects.push(
+      `<< /Length ${options.streamData.length} >>\nstream\n${options.streamData}\nendstream`,
+    );
+  }
   if (options.openAction) {
     objects.push('<< /S /JavaScript /JS (app.alert) >>');
   }

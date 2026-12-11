@@ -25,6 +25,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
+import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -181,6 +182,7 @@ export function OrderTopBar({
                 </p>
               ) : null}
               <OrderOnlineRequestBadge order={order} />
+              <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
               <OrderTopBarLoanerBadge order={order} />
               <OrderTopBarCatalogBanners
                 catalogSearchSession={catalogSearchSession}

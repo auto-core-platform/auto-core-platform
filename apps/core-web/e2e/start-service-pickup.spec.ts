@@ -5,8 +5,9 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
 
-/** AUT-1962: Service starten captures the promised pickup, the callback number and the approval limit. */
+/** AUT-1962: the intake dialog captures the promised pickup, the callback number and the approval limit. */
 const ss = deWorkshop.startService
+const oi = deWorkshop.orderIntake
 const customer = createMockCustomer({ id: 'cust-pickup', first_name: 'Anna', last_name: 'Muster', phone: '+43 660 1234567' })
 const vehicle = {
   ...createMockVehicleListItem({ id: 'veh-pickup', year: 2021, make: 'VW', model: 'Golf', plate: 'W-1962AB' }),
@@ -44,9 +45,9 @@ async function openDialog(page: Page, customerBody: unknown, created: unknown[])
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
   await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
-  const dialog = page.getByRole('dialog', { name: ss.title })
-  await dialog.getByLabel(ss.odometer).fill('12000')
-  await dialog.getByLabel(ss.fuelLevel).fill('50')
+  const dialog = page.getByRole('dialog', { name: oi.title })
+  await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
+  await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
   return dialog
 }
 
@@ -63,7 +64,7 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
       expect((await dialog.getByRole('button', { name: label }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('aut1962-intake-pickup-filled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: ss.submit }).click()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect.poll(() => created.length).toBe(1)
     expect(created[0]).toMatchObject({ callbackPhone: '+43 660 1234567', approvalLimitCents: 20000 })
     expect(typeof created[0].pickupPromisedAt).toBe('string')
@@ -73,7 +74,7 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
     const created: unknown[] = []
     const dialog = await openDialog(page, customer, created)
     await dialog.getByLabel(ss.pickup.label).fill('2001-01-01T10:00')
-    await dialog.getByRole('button', { name: ss.submit }).click()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect(dialog.getByText(ss.pickup.past)).toBeVisible()
     await dialog.getByText(ss.pickup.past).scrollIntoViewIfNeeded()
     await testInfo.attach('aut1962-intake-pickup-past-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -85,7 +86,7 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
     const dialog = await openDialog(page, { ...customer, phone: null }, created)
     await expect(dialog.getByLabel(ss.callbackPhone)).toHaveValue('')
     await testInfo.attach('aut1962-intake-no-phone-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: ss.submit }).click()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect.poll(() => created.length).toBe(1)
     expect(created[0]).not.toHaveProperty('pickupPromisedAt')
     expect(created[0]).not.toHaveProperty('callbackPhone')

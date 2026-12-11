@@ -1,3 +1,4 @@
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { jest as esmJest } from '@jest/globals';
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -70,6 +71,10 @@ describe('InvoicesService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         InvoicesService,
+        {
+          provide: DomainEventStoreService,
+          useValue: { appendInTx: jest.fn() },
+        },
         { provide: PrismaService, useValue: mockPrisma },
         {
           provide: FinanceService,

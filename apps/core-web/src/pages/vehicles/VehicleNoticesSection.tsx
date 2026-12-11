@@ -22,7 +22,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
 import { NoticeResolveDialog, type NoticeOrderChoice, type NoticeResolveConfirm } from './NoticeResolveDialog'
 import { VehicleNoticeDialog } from './VehicleNoticeDialog'
-import { canManageVehicleNotices, formatVehicleNoticeType, isOpenNotice } from './vehicle-notice-model'
+import { buildResolveBody, canManageVehicleNotices, formatVehicleNoticeType, isOpenNotice } from './vehicle-notice-model'
 
 type NoticeRowProps = {
   notice: VehicleNotice
@@ -153,20 +153,6 @@ type NoticeResolution = {
   dialog: SectionDialog | null
   setDialog: (dialog: SectionDialog | null) => void
   runResolve: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', result: NoticeResolveConfirm) => Promise<void>
-}
-
-/** DISMISSED never links an order; DONE sends the chosen order (null = none) and, without one, the reason. */
-function buildResolveBody(status: 'DONE' | 'DISMISSED', { orderId, reason, note }: NoticeResolveConfirm) {
-  return {
-    status,
-    ...(status === 'DONE' ? { workshop_order_id: orderId } : {}),
-    ...(reason
-      ? {
-          resolution_reason: reason,
-          ...(note ? { resolution_note: note } : {}),
-        }
-      : {}),
-  }
 }
 
 /** Dialog state and the resolve call shared by the panel buttons and the Cmd+K links. */

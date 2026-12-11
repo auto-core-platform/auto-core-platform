@@ -104,6 +104,7 @@ export class WorkshopOrdersController {
       statuses: query.statuses,
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
+      estimateStates: query.estimateStates,
     });
   }
 
@@ -130,6 +131,19 @@ export class WorkshopOrdersController {
     @Body() dto: UndoWorkshopOrderNotesDto,
   ) {
     return this.intakeService.undoOrderNotes(id, dto);
+  }
+
+  @Post('orders/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_cancelOrder',
+    summary:
+      'Cancel a scheduled or checked-in order before work starts (AUT-1159)',
+  })
+  @DryRunSupported()
+  @ApiWorkshopOrderOkResponse()
+  cancelOrder(@Param('id') id: string) {
+    return this.intakeService.cancelOrder(id);
   }
 
   @Post('orders/:id/create-invoice')

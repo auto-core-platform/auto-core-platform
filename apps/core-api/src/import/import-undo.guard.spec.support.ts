@@ -45,10 +45,7 @@ export function createMockClient(): UndoGuardPrismaClient {
   return client as unknown as UndoGuardPrismaClient;
 }
 
-export function delegateOf(
-  client: UndoGuardPrismaClient,
-  model: GuardModel,
-) {
+export function delegateOf(client: UndoGuardPrismaClient, model: GuardModel) {
   return client[model] as unknown as MockDelegate;
 }
 
