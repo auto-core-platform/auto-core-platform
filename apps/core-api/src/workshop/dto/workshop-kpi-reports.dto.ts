@@ -105,7 +105,8 @@ export class WorkshopKpiThroughputPeriodDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded.',
+    description:
+      'Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded.',
   })
   avg_ready_to_invoice_days!: string | null;
 }
