@@ -437,6 +437,25 @@ function availableMinutesOnDate(
   return Number(available.mul(60).toFixed(0));
 }
 
+function addAttendance(
+  accumulator: MetricAccumulator,
+  attendance: KpiAttendanceIndex,
+  employeeId: string,
+  date: string,
+  availableMinutes: number,
+  leaveMinutes: number | undefined,
+): void {
+  const day = attendanceForDay(
+    attendance,
+    employeeId,
+    date,
+    availableMinutes,
+    leaveMinutes,
+  );
+  accumulator.attendedMinutes += day.attendedMinutes;
+  accumulator.missingAttendanceDays += day.missing ? 1 : 0;
+}
+
 /** Adds scheduled availability for active mechanics at the site; returns mechanics without a site on some day. */
 function addAvailableMinutes(
   buckets: ReportBuckets,
@@ -481,15 +500,14 @@ function addAvailableMinutes(
       );
       if (!accumulator) continue;
       accumulator.availableMinutes += minutes;
-      const day = attendanceForDay(
+      addAttendance(
+        accumulator,
         attendance,
         employee.id,
         date,
         minutes,
         leaveMinutes,
       );
-      accumulator.attendedMinutes += day.attendedMinutes;
-      if (day.missing) accumulator.missingAttendanceDays += 1;
     }
   }
   return employeesMissingSite;
