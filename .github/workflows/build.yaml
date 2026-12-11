@@ -857,6 +857,15 @@ jobs:
         if: matrix.shard == 1
         run: npm run error-codes:check:test
 
+      - name: Verify golden-path Playwright tags
+        # Pull requests run only @golden-*/@smoke UI tests (plus changed specs); this keeps that selection from shrinking.
+        if: matrix.shard == 1
+        run: npm run golden-tags:check
+
+      - name: Verify golden-path tag check script (unit tests)
+        if: matrix.shard == 1
+        run: npm run golden-tags:check:test
+
       - name: Build frontend
         if: matrix.shard == 1
         # PR workflow uses this build for compile-time validation only.
