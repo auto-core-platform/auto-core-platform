@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -11,8 +11,9 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
-import { dateDaysAgo, KPI_UNASSIGNED_ROW_KEY, localIsoDate, splitKpiRows } from './workshop-kpi-format'
-import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { KPI_UNASSIGNED_ROW_KEY, splitKpiRows } from './workshop-kpi-format'
+import { useWorkshopKpiUrlState } from './workshop-kpi-url'
+import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard } from './workshop-kpi-report-cards'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 type ReportsTranslate = TFunction<'reports'>
@@ -141,10 +142,7 @@ export default function WorkshopKpiReportsPage() {
 
   const session = useAuthSession()
   const sites = useMySites()
-  const [siteId, setSiteId] = useState('')
-  const [from, setFrom] = useState(() => dateDaysAgo(29))
-  const [to, setTo] = useState(() => localIsoDate(new Date()))
-  const [groupBy, setGroupBy] = useState<KpiGroupBy>('mechanic')
+  const { siteId, from, to, groupBy, update } = useWorkshopKpiUrlState()
   const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
   const report = useWorkshopKpiReport({ siteId: selectedSiteId, from, to, groupBy })
   const missingValue = t('common:placeholders.missing')
@@ -172,10 +170,10 @@ export default function WorkshopKpiReportsPage() {
         from={from}
         to={to}
         groupBy={groupBy}
-        onSiteChange={setSiteId}
-        onFromChange={setFrom}
-        onToChange={setTo}
-        onGroupByChange={setGroupBy}
+        onSiteChange={(value) => update('siteId', value)}
+        onFromChange={(value) => update('from', value)}
+        onToChange={(value) => update('to', value)}
+        onGroupByChange={(value) => update('groupBy', value)}
       />
       {report.isError && (
         <p role="alert" className="text-sm text-destructive">
