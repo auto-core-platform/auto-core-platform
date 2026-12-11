@@ -190,6 +190,7 @@
       "defaultCheckbox": "Set as default for new items",
       "creating": "Creating...",
       "create": "Create Group",
+      "accountInUse": "Also used by “{{name}}”",
       "taxRateOther": "Other rate…",
       "taxRateCustom": "Custom rate (%)",
       "taxRateConfirm": "Confirm non-standard rate",

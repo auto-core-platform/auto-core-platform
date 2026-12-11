@@ -2769,6 +2769,22 @@
       "public": false,
       "params": []
     },
+    "REVENUE_GROUP_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "REVENUE_GROUP_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "REVENUE_GROUP_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "REVENUE_GROUP_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
     "REVIEW_REQUIRED": {
       "public": true,
       "params": []

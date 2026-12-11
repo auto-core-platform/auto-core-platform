@@ -1,18 +1,22 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsNumber,
-  IsBoolean,
-  IsOptional,
-  Min,
-  Max,
-} from 'class-validator';
+import { IsNumber, IsBoolean, IsOptional, Min, Max } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export const REVENUE_GROUP_TEXT_ERROR_CODES = {
+  summary: 'REVENUE_GROUP_VALIDATION_FAILED',
+  blank: 'REVENUE_GROUP_FIELD_BLANK',
+  tooLong: 'REVENUE_GROUP_FIELD_TOO_LONG',
+};
+
+export const REVENUE_GROUP_NAME_MAX_LENGTH = 200;
+export const REVENUE_GROUP_ACCOUNT_NUMBER_MAX_LENGTH = 50;
 
 export class CreateRevenueGroupDto {
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(
+    REVENUE_GROUP_NAME_MAX_LENGTH,
+    REVENUE_GROUP_TEXT_ERROR_CODES,
+  )
   name!: string;
 
   @ApiProperty({ minimum: 0, maximum: 100, example: 20 })
@@ -25,8 +29,10 @@ export class CreateRevenueGroupDto {
   tax_rate!: number;
 
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(
+    REVENUE_GROUP_ACCOUNT_NUMBER_MAX_LENGTH,
+    REVENUE_GROUP_TEXT_ERROR_CODES,
+  )
   account_number!: string;
 
   @ApiPropertyOptional()
