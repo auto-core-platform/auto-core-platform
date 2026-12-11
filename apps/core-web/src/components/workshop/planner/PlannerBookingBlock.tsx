@@ -240,8 +240,8 @@ function blockClassName(opts: {
   )
 }
 
-function DragTargetLabel({ label, blockedLabel }: { label?: string | null; blockedLabel?: string | null }) {
-  if (!label) return null
+function DragTargetLabel({ isDragging, label, blockedLabel }: { isDragging: boolean; label?: string | null; blockedLabel?: string | null }) {
+  if (!isDragging || !label) return null
   return (
     <>
       <p
@@ -302,7 +302,7 @@ export function PlannerBookingBlock({
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
       <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
-      <DragTargetLabel label={isDragging ? targetLabel : null} blockedLabel={isDragging ? blockedLabel : null} />
+      <DragTargetLabel isDragging={isDragging} label={targetLabel} blockedLabel={blockedLabel} />
     </button>
   )
 }
