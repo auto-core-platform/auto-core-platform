@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { deErrorCode } from './helpers/de-errors'
 import { DE_SETTINGS } from './helpers/de-settings'
 import { createMockBay, createMockListResponse } from './utils/mock-factories'
 
@@ -88,8 +89,8 @@ for (const [width, height] of [
         .click()
 
       const toast = page
-        .locator('[data-sonner-toast][data-type="error"][data-mounted="true"]')
-        .filter({ hasText: DE_SETTINGS.bays.toast.deleteFailed })
+        .locator('[data-sonner-toast][data-type="error"]')
+        .filter({ hasText: deErrorCode('HTTP_409') })
       await expect(toast).toBeVisible()
       await expect(toast).toHaveCSS('opacity', '1')
       await testInfo.attach(`bay-delete-failed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
