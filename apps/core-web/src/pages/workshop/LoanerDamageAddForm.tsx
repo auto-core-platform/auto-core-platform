@@ -2,8 +2,8 @@ import { Camera } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { LoanerFormButton } from './LoanerFormButton'
 import { downscalePhoto, LOANER_DAMAGE_SKETCH_ROWS, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
 
 function ZoneSketch({ zone, onSelect }: { zone: LoanerDamageZone | null; onSelect: (zone: LoanerDamageZone) => void }) {
@@ -11,7 +11,7 @@ function ZoneSketch({ zone, onSelect }: { zone: LoanerDamageZone | null; onSelec
   return (
     <div role='group' aria-label={t('loaner.damage.sketchLabel')} className='mx-auto grid max-w-xs grid-cols-3 gap-2'>
       {LOANER_DAMAGE_SKETCH_ROWS.flat().map((cell) => (
-        <Button
+        <LoanerFormButton
           key={cell}
           type='button'
           variant={zone === cell ? 'default' : 'outline'}
@@ -20,7 +20,7 @@ function ZoneSketch({ zone, onSelect }: { zone: LoanerDamageZone | null; onSelec
           onClick={() => onSelect(cell)}
         >
           {t(`loaner.damage.zone.${cell}`)}
-        </Button>
+        </LoanerFormButton>
       ))}
     </div>
   )
@@ -55,10 +55,10 @@ function PhotoPicker({ photo, onPhoto }: { photo: string | undefined; onPhoto: (
           event.target.value = ''
         }}
       />
-      <Button type='button' variant='outline' className='h-11' onClick={() => fileInput.current?.click()}>
+      <LoanerFormButton type='button' variant='outline' className='h-11' onClick={() => fileInput.current?.click()}>
         <Camera className='mr-2 h-4 w-4' />
         {photo ? t('loaner.damage.photoReplace') : t('loaner.damage.photoAdd')}
-      </Button>
+      </LoanerFormButton>
       {photo ? <img src={photo} alt={t('loaner.damage.photoAlt')} className='h-11 w-11 rounded object-cover' /> : null}
     </>
   )
@@ -109,9 +109,9 @@ export function LoanerDamageAddForm({ onAdd }: { onAdd: (draft: LoanerDamageDraf
       </div>
       <div className='flex flex-wrap items-center gap-2'>
         <PhotoPicker photo={photo} onPhoto={setPhoto} />
-        <Button type='button' className='ml-auto h-11' onClick={handleAdd}>
+        <LoanerFormButton type='button' className='ml-auto h-11' onClick={handleAdd}>
           {t('loaner.damage.add')}
-        </Button>
+        </LoanerFormButton>
       </div>
     </div>
   )
