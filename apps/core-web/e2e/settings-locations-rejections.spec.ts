@@ -28,7 +28,7 @@ type Case = {
   tree: unknown[]
   reject: { code: string; message: string; stockCount?: string }
   expected: string
-  attachment: string
+  slug: string
   act: (page: Page) => Promise<void>
 }
 
@@ -53,7 +53,7 @@ const CASES: Case[] = [
     tree: [BIN],
     reject: { code: 'LOCATION_PARENT_TYPE_INVALID', message: 'x' },
     expected: deErrorCode('LOCATION_PARENT_TYPE_INVALID'),
-    attachment: 'locations-bin-under-bin-rejected-de',
+    slug: 'bin-under-bin-rejected',
     act: submitBinUnderBin,
   },
   {
@@ -61,7 +61,7 @@ const CASES: Case[] = [
     tree: [SHELF],
     reject: { code: 'LOCATION_HAS_STOCK', message: 'x', stockCount: '3' },
     expected: deErrorCode('LOCATION_HAS_STOCK').replace('{{stockCount}}', '3'),
-    attachment: 'locations-delete-with-stock-rejected-de',
+    slug: 'delete-with-stock-rejected',
     act: deleteShelf,
   },
   {
@@ -69,7 +69,7 @@ const CASES: Case[] = [
     tree: [SHELF],
     reject: { code: 'LOCATION_HAS_CHILDREN', message: 'x' },
     expected: deErrorCode('LOCATION_HAS_CHILDREN'),
-    attachment: 'locations-delete-with-children-rejected-de',
+    slug: 'delete-with-children-rejected',
     act: deleteShelf,
   },
 ]
@@ -93,7 +93,7 @@ test.describe('AUT-2160: Lagerorte, abgelehnte Aktionen', () => {
         })
         .toBe(true)
       await page.waitForTimeout(500)
-      await testInfo.attach(c.attachment, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+      await testInfo.attach(`locations-${c.slug}-de`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
   }
 })
