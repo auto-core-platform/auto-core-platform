@@ -98,38 +98,12 @@ describe('planner-hours', () => {
     const tuesday = [{ weekday: 2, isClosed: false, openTime: '07:30', closeTime: '17:00' }]
     const tz = 'Europe/Vienna'
 
-    it('flags a 4 h window starting 16:30 that ends after closing', () => {
-      const info = outsideOpeningHours(
-        new Date('2026-12-08T15:30:00.000Z'),
-        new Date('2026-12-08T19:30:00.000Z'),
-        tuesday,
-        [],
-        tz,
-      )
-      expect(info).toEqual({ isClosed: false, openTime: '07:30', closeTime: '17:00' })
-    })
-
-    it('accepts a window inside the opening hours', () => {
-      expect(
-        outsideOpeningHours(
-          new Date('2026-12-08T08:00:00.000Z'),
-          new Date('2026-12-08T12:00:00.000Z'),
-          tuesday,
-          [],
-          tz,
-        ),
-      ).toBeNull()
-    })
-
-    it('flags a closed day', () => {
-      const info = outsideOpeningHours(
-        new Date('2026-12-09T08:00:00.000Z'),
-        new Date('2026-12-09T09:00:00.000Z'),
-        tuesday,
-        [],
-        tz,
-      )
-      expect(info?.isClosed).toBe(true)
+    it.each([
+      { name: 'a 4 h window starting 16:30 that ends after closing', start: '2026-12-08T15:30:00.000Z', end: '2026-12-08T19:30:00.000Z', expected: { isClosed: false, openTime: '07:30', closeTime: '17:00' } },
+      { name: 'a window inside the opening hours', start: '2026-12-08T08:00:00.000Z', end: '2026-12-08T12:00:00.000Z', expected: null },
+      { name: 'a closed day', start: '2026-12-09T08:00:00.000Z', end: '2026-12-09T09:00:00.000Z', expected: { isClosed: true, openTime: null, closeTime: null } },
+    ])('$name', ({ start, end, expected }) => {
+      expect(outsideOpeningHours(new Date(start), new Date(end), tuesday, [], tz)).toEqual(expected)
     })
   })
 })
