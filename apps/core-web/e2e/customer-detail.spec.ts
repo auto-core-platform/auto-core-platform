@@ -536,7 +536,11 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     });
 
     await page.setViewportSize({ width: 375, height: 812 });
-    const vehiclesEmpty = page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered);
+    // useIsMobile swaps the desktop table for the mobile card after the resize;
+    // wait for that swap so the empty-state text is not the detaching table cell.
+    const vehiclesPanel = page.getByRole('tabpanel', { name: DE_CUSTOMERS.detail.tabs.vehicles, exact: true });
+    await expect(vehiclesPanel.getByRole('table')).toHaveCount(0);
+    const vehiclesEmpty = vehiclesPanel.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered);
     await expect(vehiclesEmpty).toBeVisible();
     await vehiclesEmpty.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-error-tabs-still-switch-de-375', {
