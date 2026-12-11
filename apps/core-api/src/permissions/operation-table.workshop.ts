@@ -469,6 +469,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     EVERY_ROLE,
     'site',
   ),
+  'LoanerVehiclesController.damagePhoto': op(
+    'loaner.vehicle.read',
+    EVERY_ROLE,
+    'site',
+  ),
   'LoanerVehiclesController.damages': op(
     'loaner.vehicle.read',
     EVERY_ROLE,

@@ -1725,7 +1725,10 @@
         "GLASS": "Glass",
         "WHEELS": "Wheels",
         "INTERIOR": "Interior"
-      }
+      },
+      "photoShow": "Show photo",
+      "photoLoadFailed": "Photo not available",
+      "orderFailed": "Order could not be created"
     }
   },
   "taskList": {

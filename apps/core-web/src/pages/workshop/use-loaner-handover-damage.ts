@@ -7,7 +7,8 @@ export function useLoanerHandoverDamage(vehicleId: string | null | undefined) {
   const [drafts, setDrafts] = useState<LoanerDamageDraft[]>([])
   const [confirmed, setConfirmedState] = useState(false)
   const [unconfirmed, setUnconfirmed] = useState(false)
-  const knownCount = useLoanerVehicleDamages(vehicleId).data?.data.length ?? 0
+  const known = useLoanerVehicleDamages(vehicleId)
+  const knownCount = known.data?.data.length ?? 0
 
   function setConfirmed(value: boolean) {
     setConfirmedState(value)
@@ -20,8 +21,9 @@ export function useLoanerHandoverDamage(vehicleId: string | null | undefined) {
     setUnconfirmed(false)
   }
 
-  /** False (and flags the checkbox) while known damages are not confirmed. */
+  /** False while known damages are loading, failed to load, or are not confirmed (flags the checkbox). */
   function validate() {
+    if (known.isLoading || known.isError) return false
     const missing = knownCount > 0 && !confirmed
     setUnconfirmed(missing)
     return !missing

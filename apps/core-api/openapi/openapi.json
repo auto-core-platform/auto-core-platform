@@ -12962,6 +12962,44 @@
         ]
       }
     },
+    "/api/workshop/loaner-vehicles/{id}/damages/{damageId}/photo": {
+      "get": {
+        "operationId": "LoanerVehiclesController_damagePhoto",
+        "parameters": [
+          {
+            "name": "damageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamagePhotoResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-vehicles/{id}/damages": {
       "get": {
         "operationId": "LoanerVehiclesController_damages",
@@ -48849,6 +48887,17 @@
           "to"
         ]
       },
+      "LoanerDamagePhotoResponseDto": {
+        "type": "object",
+        "properties": {
+          "photoDataUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "photoDataUrl"
+        ]
+      },
       "LoanerDamageResponseDto": {
         "type": "object",
         "properties": {
@@ -48888,9 +48937,9 @@
           "note": {
             "type": "string"
           },
-          "photoDataUrl": {
-            "type": "string",
-            "nullable": true
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "The photo is served by the photo endpoint."
           },
           "createdAt": {
             "format": "date-time",
@@ -48904,7 +48953,7 @@
           "phase",
           "zone",
           "note",
-          "photoDataUrl",
+          "hasPhoto",
           "createdAt"
         ]
       },
@@ -49423,7 +49472,7 @@
           "photoDataUrl": {
             "type": "string",
             "description": "Downscaled camera photo as image data URL (jpeg, png or webp).",
-            "maxLength": 800000
+            "maxLength": 400000
           }
         },
         "required": [

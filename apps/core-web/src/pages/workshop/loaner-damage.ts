@@ -13,7 +13,9 @@ export const LOANER_DAMAGE_SKETCH_ROWS: ReadonlyArray<ReadonlyArray<LoanerDamage
 export type LoanerDamageDraft = LoanerDamageInput & { key: string }
 
 const MAX_PHOTO_EDGE = 1280
-const MAX_PHOTO_CHARS = 700_000
+/** Keep in line with the API: `loaner-damage.rules.ts` (400k chars per photo, 4 new damages per protocol). */
+export const LOANER_DAMAGE_MAX_DRAFTS = 4
+const MAX_PHOTO_CHARS = 380_000
 
 /** Downscales a camera photo to a JPEG data URL that fits the API limit. */
 export async function downscalePhoto(file: File): Promise<string> {

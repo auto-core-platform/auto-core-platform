@@ -4,8 +4,11 @@ import type {
   Prisma,
 } from '@prisma/client';
 import type { LoanerDamageInputDto } from './dto/loaner-damage.dto.js';
+import { LOANER_DAMAGE_LIST_LIMIT } from './loaner-damage.rules.js';
 
-export function mapLoanerDamage(row: LoanerVehicleDamage) {
+type DamageListRow = Omit<LoanerVehicleDamage, 'photo_data_url'>;
+
+export function mapLoanerDamage(row: DamageListRow, hasPhoto: boolean) {
   return {
     id: row.id,
     loanerVehicleId: row.loaner_vehicle_id,
@@ -13,22 +16,63 @@ export function mapLoanerDamage(row: LoanerVehicleDamage) {
     phase: row.phase,
     zone: row.zone,
     note: row.note,
-    photoDataUrl: row.photo_data_url,
+    hasPhoto,
     createdAt: row.createdAt,
   };
 }
 
-/** Known damages of a fleet vehicle, oldest first (tenant-scoped). */
+/** Newest known damages of a fleet vehicle, oldest first, without photos (tenant-scoped). */
 export async function listLoanerVehicleDamages(
   db: Pick<Prisma.TransactionClient, 'loanerVehicleDamage'>,
   tenantId: string,
   loanerVehicleId: string,
 ) {
+  const where = { tenant_id: tenantId, loaner_vehicle_id: loanerVehicleId };
   const rows = await db.loanerVehicleDamage.findMany({
-    where: { tenant_id: tenantId, loaner_vehicle_id: loanerVehicleId },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    where,
+    select: {
+      id: true,
+      tenant_id: true,
+      loaner_vehicle_id: true,
+      booking_id: true,
+      phase: true,
+      zone: true,
+      note: true,
+      createdAt: true,
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: LOANER_DAMAGE_LIST_LIMIT,
   });
-  return rows.map(mapLoanerDamage);
+  const withPhoto = await db.loanerVehicleDamage.findMany({
+    where: {
+      ...where,
+      id: { in: rows.map((row) => row.id) },
+      photo_data_url: { not: null },
+    },
+    select: { id: true },
+  });
+  const photoIds = new Set(withPhoto.map((row) => row.id));
+  return rows
+    .reverse()
+    .map((row) => mapLoanerDamage(row, photoIds.has(row.id)));
+}
+
+/** Photo of one damage of a fleet vehicle, or null (tenant-scoped). */
+export async function findLoanerDamagePhoto(
+  db: Pick<Prisma.TransactionClient, 'loanerVehicleDamage'>,
+  tenantId: string,
+  loanerVehicleId: string,
+  damageId: string,
+): Promise<string | null> {
+  const row = await db.loanerVehicleDamage.findFirst({
+    where: {
+      tenant_id: tenantId,
+      loaner_vehicle_id: loanerVehicleId,
+      id: damageId,
+    },
+    select: { photo_data_url: true },
+  });
+  return row?.photo_data_url ?? null;
 }
 
 /** Persists the damages captured in a hand-over or return protocol; returns how many were stored. */

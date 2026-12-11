@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LoanerDamageAddForm } from './LoanerDamageAddForm'
 import { LoanerDamageKnownList, type LoanerDamageConfirm } from './LoanerDamageKnownList'
-import type { LoanerDamageDraft } from './loaner-damage'
+import { LOANER_DAMAGE_MAX_DRAFTS, type LoanerDamageDraft } from './loaner-damage'
 
 type Props = {
   vehicleId: string | null | undefined
@@ -22,7 +22,7 @@ export function LoanerDamageSection({ vehicleId, drafts, onDraftsChange, confirm
       <LoanerDamageKnownList vehicleId={vehicleId} confirm={confirm} />
       <h3 className='pt-1 text-sm font-semibold'>{t(newTitleKey)}</h3>
       <LoanerDamageDraftList drafts={drafts} onChange={onDraftsChange} />
-      <LoanerDamageAddForm onAdd={(draft) => onDraftsChange([...drafts, draft])} />
+      <LoanerDamageAddForm full={drafts.length >= LOANER_DAMAGE_MAX_DRAFTS} onAdd={(draft) => onDraftsChange([...drafts, draft])} />
     </section>
   )
 }

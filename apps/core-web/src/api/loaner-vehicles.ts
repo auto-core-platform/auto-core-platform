@@ -56,6 +56,8 @@ export const loanerKeys = {
     [...loanerKeys.all, 'bookings', loanerVehicleId ?? 'all'] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
   damages: (vehicleId: string) => [...loanerKeys.all, 'damages', vehicleId] as const,
+  damagePhoto: (vehicleId: string, damageId: string) =>
+    [...loanerKeys.all, 'damage-photo', vehicleId, damageId] as const,
   lastOdometer: (id: string) => [...loanerKeys.all, 'last-odometer', id] as const,
   returnCost: (id: string) => [...loanerKeys.all, 'return-cost', id] as const,
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
@@ -181,6 +183,21 @@ export function useLoanerVehicleDamages(vehicleId: string | null | undefined) {
       return fetchJsonWithAuth(
         `/api/workshop/loaner-vehicles/${vehicleId}/damages`,
         "Failed to fetch loaner damages",
+      );
+    },
+  });
+}
+
+/** Photo of one damage, loaded on demand (the damage list carries no photos). */
+export function useLoanerDamagePhoto(vehicleId: string, damageId: string, enabled: boolean) {
+  return useQuery<{ photoDataUrl: string }>({
+    queryKey: loanerKeys.damagePhoto(vehicleId, damageId),
+    enabled,
+    staleTime: Infinity,
+    queryFn: async () => {
+      return fetchJsonWithAuth(
+        `/api/workshop/loaner-vehicles/${vehicleId}/damages/${damageId}/photo`,
+        "Failed to fetch loaner damage photo",
       );
     },
   });

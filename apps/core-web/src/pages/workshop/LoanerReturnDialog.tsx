@@ -43,30 +43,30 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
 
   return (
     <>
-      <LoanerDamageFollowUpDialog vehicleId={followUp?.vehicleId ?? null} count={followUp?.count ?? 0} onClose={onClose} />
-    <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-w-lg'>
-        <DialogHeader>
-          <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
-        </DialogHeader>
-        <form className='space-y-4' noValidate onSubmit={handleSubmit}>
-          {booking?.odometerOut !== undefined ? (
-            <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
-          ) : null}
-          <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
-          <DialogFooter className='gap-2 sm:gap-0'>
-            <DialogClose asChild>
-              <Button type='button' variant='outline'>
-                {t('actions.cancel')}
+      <LoanerDamageFollowUpDialog followUp={followUp} onClose={onClose} />
+      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className='max-w-lg'>
+          <DialogHeader>
+            <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
+          </DialogHeader>
+          <form className='space-y-4' noValidate onSubmit={handleSubmit}>
+            {booking?.odometerOut !== undefined ? (
+              <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
+            ) : null}
+            <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
+            <DialogFooter className='gap-2 sm:gap-0'>
+              <DialogClose asChild>
+                <Button type='button' variant='outline'>
+                  {t('actions.cancel')}
+                </Button>
+              </DialogClose>
+              <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
+                {t('loaner.saveReturn')}
               </Button>
-            </DialogClose>
-            <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
-              {t('loaner.saveReturn')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-    </>
-  )
-}
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      </>
+    )
+  }

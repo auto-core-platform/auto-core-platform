@@ -4,7 +4,8 @@ import { toast } from 'sonner'
 import { useReturnLoanerBooking, type LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import type { LoanerReturnTarget } from './loaner-return-summary'
 import { getErrorMessage } from '@/lib/error-utils'
-import { toDamagePayload, type LoanerDamageDraft } from './loaner-damage'
+import type { LoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
+import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
 import { buildReturnCostPayload, type LoanerReturnCostForm } from './loaner-return-cost'
 
 type Input = {
@@ -15,7 +16,7 @@ type Input = {
   validate: () => boolean
   onClose: () => void
   /** New damage was recorded: the caller offers follow-up actions instead of closing. */
-  onDamageRecorded: (vehicleId: string, count: number) => void
+  onDamageRecorded: (followUp: LoanerDamageFollowUp) => void
 }
 
 function buildReturnPayload(
@@ -30,6 +31,19 @@ function buildReturnPayload(
     damageNotesIn: values.damageNotes.trim() || undefined,
     newDamages: toDamagePayload(values.damageDrafts),
     ...cost,
+  }
+}
+
+function buildFollowUp(
+  result: { loanerVehicleId: string; newDamageCount?: number },
+  values: Input['values'],
+  zoneLabel: (zone: LoanerDamageZone) => string,
+): LoanerDamageFollowUp {
+  return {
+    vehicleId: result.loanerVehicleId,
+    count: result.newDamageCount ?? 0,
+    notes: values.damageDrafts.map((draft) => `${zoneLabel(draft.zone)}: ${draft.note}`).join('\n'),
+    odometer: Number(values.odometer),
   }
 }
 
@@ -54,7 +68,7 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
       })
       const saved = returnSavedToast(result?.feeOutcome)
       toast[saved.level](t(saved.key))
-      if (result?.newDamageCount) onDamageRecorded(result.loanerVehicleId, result.newDamageCount)
+      if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, (zone) => t(`loaner.damage.zone.${zone}`)))
       else onClose()
     } catch (error) {
       toast.error(getErrorMessage(error, t('loaner.toast.returnFailed')))

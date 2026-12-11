@@ -990,5 +990,64 @@ describe('LoanerVehiclesService', () => {
         );
       },
     );
+
+  it('records damage found at hand-over with phase HANDOVER for the tenant (AUT-2014)', async () => {
+    const reserved = {
+      id: 'b1',
+      loaner_vehicle_id: 'lv-1',
+      status: 'RESERVED',
+      loaner_vehicle: { vehicle_id: 'v-1' },
+    };
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      loanerBooking: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+      },
+      loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+      loanerVehicleDamage: { createMany },
+    };
+    const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+      employee: { findFirst: jest.fn().mockResolvedValue(null) },
+      loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
+      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
+      loanerVehicle: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'lv-1',
+          vehicle_id: 'v-1',
+          active: true,
+          status: 'AVAILABLE',
+        }),
+      },
+      $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('t1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+      } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertWriteAccess: jest.fn() } as never,
+    );
+
+    await svc.handOverBooking('b1', {
+      odometerOut: 100,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
+    });
+
+    expect(createMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({
+        tenant_id: 't1',
+        loaner_vehicle_id: 'lv-1',
+        booking_id: 'b1',
+        phase: 'HANDOVER',
+        zone: 'ROOF',
+      }),
+    ]);
+  });
   });
 });

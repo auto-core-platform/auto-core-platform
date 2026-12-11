@@ -33,6 +33,7 @@ import type {
 } from './dto/loaner-vehicle.dto.js';
 import { getLoanerNow } from './loaner-clock.js';
 import {
+  findLoanerDamagePhoto,
   listLoanerVehicleDamages,
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
@@ -902,6 +903,24 @@ export class LoanerVehiclesService {
         loanerVehicleId,
       ),
     };
+  }
+
+  async getVehicleDamagePhoto(loanerVehicleId: string, damageId: string) {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    await this.findFleetVehicleOrThrow(tenantId, siteId, loanerVehicleId);
+    const photoDataUrl = await findLoanerDamagePhoto(
+      this.prisma,
+      tenantId,
+      loanerVehicleId,
+      damageId,
+    );
+    if (!photoDataUrl) {
+      throw new NotFoundException(`Loaner damage photo ${damageId} not found`);
+    }
+    return { photoDataUrl };
   }
 
   async returnBooking(id: string, dto: ReturnLoanerBookingDto) {

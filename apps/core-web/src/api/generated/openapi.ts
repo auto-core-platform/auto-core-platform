@@ -3842,6 +3842,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-vehicles/{id}/damages/{damageId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerVehiclesController_damagePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-vehicles/{id}/damages": {
         parameters: {
             query?: never;
@@ -14677,6 +14693,9 @@ export interface components {
             to: string;
             asOf?: string;
         };
+        LoanerDamagePhotoResponseDto: {
+            photoDataUrl: string;
+        };
         LoanerDamageResponseDto: {
             id: string;
             loanerVehicleId: string;
@@ -14686,7 +14705,8 @@ export interface components {
             /** @enum {string} */
             zone: "FRONT" | "FRONT_LEFT" | "FRONT_RIGHT" | "LEFT" | "RIGHT" | "REAR" | "REAR_LEFT" | "REAR_RIGHT" | "ROOF" | "GLASS" | "WHEELS" | "INTERIOR";
             note: string;
-            photoDataUrl: string | null;
+            /** @description The photo is served by the photo endpoint. */
+            hasPhoto: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -28296,6 +28316,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damagePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                damageId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamagePhotoResponseDto"];
                 };
             };
         };

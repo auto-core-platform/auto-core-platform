@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLoanerVehicleDamages } from '@/api/loaner-vehicles'
+import { useLoanerDamagePhoto, useLoanerVehicleDamages, type LoanerDamage } from '@/api/loaner-vehicles'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { LoanerFormButton } from './LoanerFormButton'
 import { formatDate } from '@/lib/format'
 
 export type LoanerDamageConfirm = { checked: boolean; onChange: (checked: boolean) => void; error?: boolean }
@@ -21,6 +23,20 @@ function KnownStatus({ loading, failed, empty }: { loading: boolean; failed: boo
     <p className='text-sm text-muted-foreground' data-testid='loaner-damage-empty'>
       {t('loaner.damage.none')}
     </p>
+  )
+}
+
+function KnownDamagePhoto({ damage }: { damage: LoanerDamage }) {
+  const { t } = useTranslation('workshop')
+  const [shown, setShown] = useState(false)
+  const { data, isError } = useLoanerDamagePhoto(damage.loanerVehicleId, damage.id, shown)
+  if (data) {
+    return <img src={data.photoDataUrl} alt={t('loaner.damage.photoAlt')} className='mt-1 max-h-48 rounded object-contain' />
+  }
+  return (
+    <LoanerFormButton variant='outline' className='mt-1 h-11' disabled={shown && !isError} onClick={() => setShown(true)}>
+      {isError ? t('loaner.damage.photoLoadFailed') : t('loaner.damage.photoShow')}
+    </LoanerFormButton>
   )
 }
 
@@ -62,14 +78,12 @@ export function LoanerDamageKnownList({ vehicleId, confirm }: { vehicleId: strin
         <ul className='space-y-2' data-testid='loaner-damage-known'>
           {known.map((damage) => (
             <li key={damage.id} className='flex items-start gap-3 rounded-md border border-border p-2 text-sm'>
-              {damage.photoDataUrl ? (
-                <img src={damage.photoDataUrl} alt={t('loaner.damage.photoAlt')} className='h-14 w-14 rounded object-cover' />
-              ) : null}
               <div className='min-w-0'>
                 <p className='font-medium'>
                   {t(`loaner.damage.zone.${damage.zone}`)} · {formatDate(damage.createdAt)}
                 </p>
                 <p className='break-words text-muted-foreground'>{damage.note}</p>
+                {damage.hasPhoto ? <KnownDamagePhoto damage={damage} /> : null}
               </div>
             </li>
           ))}

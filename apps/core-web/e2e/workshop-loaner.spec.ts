@@ -287,7 +287,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     phase: 'RETURN',
     zone: 'REAR_RIGHT',
     note: 'Kratzer Stoßstange hinten rechts',
-    photoDataUrl: null,
+    hasPhoto: false,
     createdAt: '2026-12-01T08:00:00.000Z',
   }
 
@@ -391,6 +391,49 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  test('AUT-2014: the return dialog lists the known damage of the vehicle (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    knownDamages = [knownScratch]
+    await setupReturnRoutes(page, costPreview, () => ({ status: 201, body: {} }))
+    await expect(page.getByTestId('loaner-damage-known')).toContainText('Kratzer Stoßstange hinten rechts')
+    await page.getByTestId('loaner-damage-section').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-known-damage-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2014: Schadensauftrag anlegen creates an order for the loaner vehicle and opens it (de, 375px)', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 201,
+      body: { ...mockBookings.data[0], status: 'RETURNED', newDamageCount: 1 },
+    }))
+    let orderBody: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      orderBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'order-77' }) })
+    })
+    await page.getByRole('button', { name: 'Hinten rechts' }).click()
+    await page.getByLabel('Beschreibung').fill('Kratzer Stoßstange')
+    await page.getByRole('button', { name: 'Schaden hinzufügen' }).click()
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await page.getByRole('button', { name: 'Schadensauftrag anlegen' }).click()
+    await expect.poll(() => orderBody).toEqual({
+      vehicleId: 'veh-loaner-1',
+      purpose: 'STOCK_PREP',
+      odometer: 15100,
+      notes: 'Hinten rechts: Kratzer Stoßstange',
+    })
+    await expect(page).toHaveURL(/\/workshop\/orders\/order-77$/)
   })
 
   test('AUT-2014: a damage without position or description is rejected (error state, de, 375px)', async ({ page }, testInfo) => {

@@ -1725,7 +1725,10 @@
         "GLASS": "Scheiben",
         "WHEELS": "Räder",
         "INTERIOR": "Innenraum"
-      }
+      },
+      "photoShow": "Foto anzeigen",
+      "photoLoadFailed": "Foto nicht ladbar",
+      "orderFailed": "Auftrag konnte nicht angelegt werden"
     }
   },
   "taskList": {

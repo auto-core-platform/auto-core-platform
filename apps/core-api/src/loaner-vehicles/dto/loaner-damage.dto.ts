@@ -74,8 +74,8 @@ export class LoanerDamageResponseDto {
   @ApiProperty()
   note!: string;
 
-  @ApiProperty({ type: String, nullable: true })
-  photoDataUrl!: string | null;
+  @ApiProperty({ description: 'The photo is served by the photo endpoint.' })
+  hasPhoto!: boolean;
 
   @ApiProperty()
   createdAt!: Date;
@@ -84,4 +84,9 @@ export class LoanerDamageResponseDto {
 export class LoanerDamageListResponseDto {
   @ApiProperty({ type: [LoanerDamageResponseDto] })
   data!: LoanerDamageResponseDto[];
+}
+
+export class LoanerDamagePhotoResponseDto {
+  @ApiProperty()
+  photoDataUrl!: string;
 }

@@ -65,7 +65,7 @@ function PhotoPicker({ photo, onPhoto }: { photo: string | undefined; onPhoto: (
 }
 
 /** Capture of one new damage: position on the sketch, description, optional camera photo. */
-export function LoanerDamageAddForm({ onAdd }: { onAdd: (draft: LoanerDamageDraft) => void }) {
+export function LoanerDamageAddForm({ onAdd, full }: { onAdd: (draft: LoanerDamageDraft) => void; full: boolean }) {
   const { t } = useTranslation('workshop')
   const noteId = useId()
   const [zone, setZone] = useState<LoanerDamageZone | null>(null)
@@ -109,7 +109,7 @@ export function LoanerDamageAddForm({ onAdd }: { onAdd: (draft: LoanerDamageDraf
       </div>
       <div className='flex flex-wrap items-center gap-2'>
         <PhotoPicker photo={photo} onPhoto={setPhoto} />
-        <LoanerFormButton type='button' className='ml-auto h-11' onClick={handleAdd}>
+        <LoanerFormButton className='ml-auto h-11' disabled={full} onClick={handleAdd}>
           {t('loaner.damage.add')}
         </LoanerFormButton>
       </div>
