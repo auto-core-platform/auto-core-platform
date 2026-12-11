@@ -725,6 +725,13 @@
       "anyway": "Trotzdem verschieben",
       "cancel": "Abbrechen"
     },
+    "rows": {
+      "label": "Zeilen",
+      "bay": "Hebebühne",
+      "mechanic": "Mechaniker",
+      "none": "Ohne Mechaniker",
+      "showDay": "Tag {{date}} anzeigen"
+    },
     "quickRegister": {
       "open": "Neuer Kunde / neues Fahrzeug",
       "title": "Neuer Kunde mit Fahrzeug",
@@ -767,7 +774,16 @@
         "neededFrom": "Benötigt ab",
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
-        "status": "Status"
+        "staging": "Kommissionierung"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} bereitgelegt",
+        "shortage": "Fehlmenge",
+        "tote": "Behälter {{code}}",
+        "state": {
+          "open": "Offen",
+          "partial": "Teilweise"
+        }
       }
     },
     "drawer": {

@@ -8,9 +8,7 @@ import { ArrowRight, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { StatusBadge } from '@/components/status/StatusBadge'
-import { useWorkshopPickList } from '@/api/workshop'
-import type { WorkshopOrder } from '@/api/types'
+import { useWorkshopPickList, useWorkshopPickShortages } from '@/api/workshop'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { WorkshopOrderPickDrawer } from '@/features/workshop/components/WorkshopOrderPickDrawer'
 import {
@@ -18,6 +16,8 @@ import {
   getPickNeededFrom,
   getPickProgress,
 } from '@/features/workshop/pick-utils'
+import { PickQueueProgressCell } from '@/features/workshop/components/PickQueueProgressCell'
+import { getPickStagingProgress, PICK_PROGRESS_FILTER_FIELD, type PickStagingProgress } from '@/features/workshop/pick-progress'
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -29,7 +29,8 @@ interface WorkshopPickQueueRow {
   plate: string
   mechanic: string
   neededFrom: string | null
-  status: WorkshopOrder['status']
+  stagingProgress: PickStagingProgress
+  stagingLocationId: string | null
   pickProgress: { open: number; total: number }
 }
 
@@ -54,6 +55,10 @@ export default function WorkshopPickList() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, isLoading } = useWorkshopPickList(queryParams)
 
+  const pageOrderIds = useMemo(() => (responseData?.data ?? []).map((order) => order.id), [responseData])
+  const { data: shortages } = useWorkshopPickShortages(pageOrderIds)
+  const shortageIds = useMemo(() => new Set(shortages?.shortageOrderIds ?? []), [shortages])
+
   const rows = useMemo<WorkshopPickQueueRow[]>(() => {
     const source = responseData?.data ?? []
     return source.map((order) => {
@@ -65,7 +70,8 @@ export default function WorkshopPickList() {
         plate: order.vehicle.plate ?? '',
         mechanic: order.mechanic_name ?? '',
         neededFrom: getPickNeededFrom(order),
-        status: order.status,
+        stagingProgress: getPickStagingProgress(order),
+        stagingLocationId: order.stagingLocationId ?? null,
         pickProgress: getPickProgress(order),
       }
     })
@@ -79,6 +85,33 @@ export default function WorkshopPickList() {
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.orderNo')} />
       ),
       cell: ({ row }) => <span className='font-medium'>{row.original.orderNo}</span>,
+    },
+    {
+      id: PICK_PROGRESS_FILTER_FIELD,
+      accessorFn: (row) => row.stagingProgress.state,
+      enableSorting: false,
+      meta: {
+        mobile: 'status',
+        label: t('pick.queue.columns.staging'),
+        filter: {
+          type: 'faceted',
+          title: t('pick.queue.columns.staging'),
+          options: [
+            { value: 'open', label: t('pick.queue.progress.state.open') },
+            { value: 'partial', label: t('pick.queue.progress.state.partial') },
+          ],
+        },
+      },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.staging')} />
+      ),
+      cell: ({ row }) => (
+        <PickQueueProgressCell
+          hasShortage={shortageIds.has(row.original.id)}
+          progress={row.original.stagingProgress}
+          stagingLocationId={row.original.stagingLocationId}
+        />
+      ),
     },
     {
       accessorKey: 'neededFrom',
@@ -145,14 +178,6 @@ export default function WorkshopPickList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.vehicle')} />
       ),
-    },
-    {
-      accessorKey: 'status',
-      meta: { mobile: 'status' },
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.status')} />
-      ),
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
     },
   ]
 

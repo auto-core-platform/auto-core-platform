@@ -2200,4 +2200,142 @@ describe('Tyre storage (e2e)', () => {
       expect(statements).toBeLessThanOrEqual(25);
     });
   });
+  describe('column sort (AUT-2092)', () => {
+    let sortCustomerId: string;
+    const inDays = (days: number) =>
+      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const sorted = (query: Record<string, string | number>) =>
+      request(app.getHttpServer())
+        .get('/api/tyre-sets')
+        .query({ customerId: sortCustomerId, ...query })
+        .set('Authorization', `Bearer ${authToken}`);
+    const labelsOf = (body: { data: Array<{ label: string }> }) =>
+      body.data.map((row) => row.label);
+
+    async function seed(
+      label: string,
+      extra: {
+        plannedSwapOn?: string;
+        locationId?: string;
+        binLabel?: string;
+      } = {},
+    ) {
+      await tenantPrisma.tyreSet.create({
+        data: {
+          number: testTyreSetNumber(),
+          tenant_id: tenantId,
+          customer_id: sortCustomerId,
+          site_id: siteId,
+          label,
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+          planned_swap_on: extra.plannedSwapOn
+            ? new Date(extra.plannedSwapOn)
+            : null,
+          location_id: extra.locationId ?? null,
+          bin_label: extra.binLabel ?? null,
+        },
+      });
+    }
+
+    beforeAll(async () => {
+      sortCustomerId = (
+        await tenantPrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            first_name: 'Sort',
+            last_name: 'Customer',
+            type: 'PRIVATE',
+          },
+        })
+      ).id;
+      // 7 dated sets in shuffled insert order plus 2 without a date.
+      for (const [label, date] of [
+        ['D-05', inDays(150)],
+        ['D-02', inDays(60)],
+        ['D-07', inDays(210)],
+        ['D-01', inDays(30)],
+        ['D-06', inDays(180)],
+        ['D-03', inDays(90)],
+        ['D-04', inDays(120)],
+      ]) {
+        await seed(label, { plannedSwapOn: date });
+      }
+      await seed('D-NONE-1');
+      await seed('D-NONE-2');
+      // Racks: TYRE-RACK-2 holds B1/A2, TYRE-RACK-3 holds A1; the rest have no rack.
+      await seed('R-3-A1', { locationId: storageLocation3Id, binLabel: 'A1' });
+      await seed('R-2-B1', { locationId: storageLocation2Id, binLabel: 'B1' });
+      await seed('R-2-A2', { locationId: storageLocation2Id, binLabel: 'A2' });
+      await seed('R-2-A1', { locationId: storageLocation2Id, binLabel: 'A1' });
+      await seed('R-NONE', { binLabel: 'A1' });
+    });
+
+    it('WHEN plannedSwapOn is sorted asc THEN all pages are ordered, undated last', async () => {
+      const dated = ['D-01', 'D-02', 'D-03', 'D-04', 'D-05', 'D-06', 'D-07'];
+      const page1 = await sorted({
+        sortField: 'plannedSwapOn',
+        sortDirection: 'asc',
+        pageSize: 5,
+        page: 1,
+      }).expect(200);
+      const page2 = await sorted({
+        sortField: 'plannedSwapOn',
+        sortDirection: 'asc',
+        pageSize: 5,
+        page: 2,
+      }).expect(200);
+      expect(labelsOf(page1.body)).toEqual(dated.slice(0, 5));
+      expect(labelsOf(page2.body).slice(0, 2)).toEqual(dated.slice(5));
+      expect(page1.body.meta.total).toBe(14);
+    });
+
+    it('WHEN plannedSwapOn is sorted desc THEN dates descend across pages', async () => {
+      const page1 = await sorted({
+        sortField: 'plannedSwapOn',
+        sortDirection: 'desc',
+        pageSize: 5,
+        page: 1,
+      }).expect(200);
+      const page2 = await sorted({
+        sortField: 'plannedSwapOn',
+        sortDirection: 'desc',
+        pageSize: 5,
+        page: 2,
+      }).expect(200);
+      const dated = [...page1.body.data, ...page2.body.data]
+        .filter((row: { plannedSwapOn: string | null }) => row.plannedSwapOn)
+        .map((row: { label: string }) => row.label);
+      expect(dated).toEqual(['D-07', 'D-06', 'D-05', 'D-04', 'D-03', 'D-02', 'D-01']);
+    });
+
+    it('WHEN binLabel is sorted asc THEN rack comes first, then bin, no rack last', async () => {
+      const res = await sorted({
+        sortField: 'binLabel',
+        sortDirection: 'asc',
+        pageSize: 100,
+      }).expect(200);
+      const racked = labelsOf(res.body).filter((label: string) =>
+        label.startsWith('R-'),
+      );
+      expect(racked).toEqual(['R-2-A1', 'R-2-A2', 'R-2-B1', 'R-3-A1', 'R-NONE']);
+    });
+
+    it('WHEN binLabel is sorted desc THEN racked sets run in reverse order', async () => {
+      const res = await sorted({
+        sortField: 'binLabel',
+        sortDirection: 'desc',
+        pageSize: 100,
+      }).expect(200);
+      const racked = labelsOf(res.body).filter(
+        (label: string) => label.startsWith('R-') && label !== 'R-NONE',
+      );
+      expect(racked).toEqual(['R-3-A1', 'R-2-B1', 'R-2-A2', 'R-2-A1']);
+    });
+
+    it('WHEN sortField is unknown THEN the list answers 400', async () => {
+      const res = await sorted({ sortField: 'tenant_id' }).expect(400);
+      expect(JSON.stringify(res.body)).toContain('sortField');
+    });
+  });
 });

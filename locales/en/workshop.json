@@ -725,6 +725,13 @@
       "anyway": "Move anyway",
       "cancel": "Cancel"
     },
+    "rows": {
+      "label": "Rows",
+      "bay": "Bay",
+      "mechanic": "Mechanic",
+      "none": "No mechanic",
+      "showDay": "Show day {{date}}"
+    },
     "quickRegister": {
       "open": "New customer / vehicle",
       "title": "New customer with vehicle",
@@ -767,7 +774,16 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "status": "Status"
+        "staging": "Picking"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} staged",
+        "shortage": "Shortage",
+        "tote": "Tote {{code}}",
+        "state": {
+          "open": "Open",
+          "partial": "Partial"
+        }
       }
     },
     "drawer": {

@@ -3240,6 +3240,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/pick-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getPickShortages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-availability": {
         parameters: {
             query?: never;
@@ -13846,6 +13862,10 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        WorkshopPickShortagesResponseDto: {
+            /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
+            shortageOrderIds: string[];
         };
         WorkshopPickAvailabilityLocationDto: {
             /** Format: uuid */
@@ -26929,6 +26949,8 @@ export interface operations {
                 page?: number;
                 /** @description Items per page (max 100) */
                 pageSize?: number;
+                /** @description Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged) */
+                pickState?: string;
                 /** @description Free-text search: order number, customer, plate or vehicle */
                 search?: string;
                 sortDirection?: "asc" | "desc";
@@ -27231,6 +27253,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getPickShortages: {
+        parameters: {
+            query: {
+                /** @description Comma-separated workshop order ids (1 to 100) of the visible pick queue page. */
+                orderIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Orders of the given ids that have a Fehlmenge at the active site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickShortagesResponseDto"];
+                };
             };
         };
     };
@@ -35567,7 +35612,7 @@ export interface operations {
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
-                sortField?: "updatedAt";
+                sortField?: "updatedAt" | "label" | "number" | "customerName" | "vehiclePlate" | "season" | "status" | "binLabel" | "plannedSwapOn";
                 status?: components["schemas"]["TyreSetStatus"];
                 vehicleSearch?: string;
             };
@@ -35608,7 +35653,7 @@ export interface operations {
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
-                sortField?: "updatedAt";
+                sortField?: "updatedAt" | "label" | "number" | "customerName" | "vehiclePlate" | "season" | "status" | "binLabel" | "plannedSwapOn";
                 status?: components["schemas"]["TyreSetStatus"];
                 vehicleSearch?: string;
             };
