@@ -75,7 +75,7 @@ export function ThroughputCard({
       <CardHeader>
         <div className="flex items-center gap-1">
           <CardTitle>{t('workshopKpi.throughput.title')}</CardTitle>
-          <InfoHint label={t('workshopKpi.throughput.title')}>{t('workshopKpi.throughput.hint')}</InfoHint>
+          <InfoHint label={t('workshopKpi.throughput.title')}>{t('workshopKpi.throughput.info')}</InfoHint>
         </div>
       </CardHeader>
       <CardContent className="[contain:inline-size]">

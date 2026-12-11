@@ -70,7 +70,7 @@
     },
     "throughput": {
       "title": "Lead time",
-      "hint": "Ready = last finished time entry of the order. Intake = completed check-in, otherwise order creation. Invoice = first finalised invoice.",
+      "info": "Ready = last finished time entry of the order. Intake = completed check-in, otherwise order creation. Invoice = first finalised invoice.",
       "columns": {
         "period": "Period",
         "completed": "Completed",

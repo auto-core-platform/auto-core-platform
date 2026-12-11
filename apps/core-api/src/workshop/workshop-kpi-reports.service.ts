@@ -27,11 +27,7 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
-import {
-  buildThroughput,
-  throughputOrderSelect,
-  throughputOrderWhere,
-} from './workshop-kpi-throughput.js';
+import { loadThroughput } from './workshop-kpi-throughput.js';
 import {
   collectOpenEntries,
   openEntriesQuery,
@@ -1114,11 +1110,6 @@ export class WorkshopKpiReportsService {
       rangeEnd,
     );
 
-    const throughputOrders = await this.prisma.workshopOrder.findMany({
-      where: throughputOrderWhere(tenantId, query.siteId, rangeStart, rangeEnd),
-      select: throughputOrderSelect(tenantId),
-    });
-
     return {
       data: entries.map(rowFromAccumulator),
       meta: {
@@ -1134,13 +1125,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
-      throughput: buildThroughput(throughputOrders, {
-        groupBy: query.groupBy,
-        timezone: site.timezone,
-        rangeLabel: rangeLabel(query),
-        rangeStart,
-        rangeEnd,
-      }),
+      throughput: await loadThroughput(this.prisma, tenantId, query, site),
       open_labor_entries: openLaborEntries,
     };
   }

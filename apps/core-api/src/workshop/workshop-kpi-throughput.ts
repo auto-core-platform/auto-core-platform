@@ -1,10 +1,13 @@
 import { InvoiceStatus, Prisma, WorkshopOrderStatus } from '@prisma/client';
 import {
   localDateForInstant,
+  localDateStartUtc,
   reportPeriodKey,
 } from './workshop-kpi-reports.math.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import type {
   WorkshopKpiLongestOrderDto,
+  WorkshopKpiReportQueryDto,
   WorkshopKpiThroughputDto,
   WorkshopKpiThroughputPeriodDto,
 } from './dto/workshop-kpi-reports.dto.js';
@@ -22,7 +25,7 @@ const FINAL_INVOICE_STATUSES = [
  * labor entry of the order, "intake" as the completed check-in (fallback:
  * order creation) and "invoiced" as the first final invoice date.
  */
-export function throughputOrderSelect(tenantId: string) {
+function throughputOrderSelect(tenantId: string) {
   return {
     id: true,
     order_number: true,
@@ -47,7 +50,7 @@ export function throughputOrderSelect(tenantId: string) {
   } satisfies Prisma.WorkshopOrderSelect;
 }
 
-export function throughputOrderWhere(
+function throughputOrderWhere(
   tenantId: string,
   siteId: string,
   rangeStart: Date,
@@ -73,7 +76,7 @@ export function throughputOrderWhere(
   };
 }
 
-export type ThroughputOrder = Prisma.WorkshopOrderGetPayload<{
+type ThroughputOrder = Prisma.WorkshopOrderGetPayload<{
   select: ReturnType<typeof throughputOrderSelect>;
 }>;
 
@@ -200,4 +203,34 @@ export function buildThroughput(
       .slice(0, LONGEST_ORDER_LIMIT)
       .map(longestRow),
   };
+}
+
+export async function loadThroughput(
+  prisma: PrismaService,
+  tenantId: string,
+  query: WorkshopKpiReportQueryDto,
+  site: { timezone: string },
+): Promise<WorkshopKpiThroughputDto> {
+  const rangeStart = localDateStartUtc(query.from, site.timezone);
+  const dayAfterTo = new Date(`${query.to}T00:00:00.000Z`);
+  dayAfterTo.setUTCDate(dayAfterTo.getUTCDate() + 1);
+  const rangeEnd = localDateStartUtc(
+    dayAfterTo.toISOString().slice(0, 10),
+    site.timezone,
+  );
+  const orders = await prisma.workshopOrder.findMany({
+    where: {
+      ...throughputOrderWhere(tenantId, query.siteId, rangeStart, rangeEnd),
+      tenant_id: tenantId,
+      site_id: query.siteId,
+    },
+    select: throughputOrderSelect(tenantId),
+  });
+  return buildThroughput(orders, {
+    groupBy: query.groupBy,
+    timezone: site.timezone,
+    rangeLabel: `${query.from}–${query.to}`,
+    rangeStart,
+    rangeEnd,
+  });
 }

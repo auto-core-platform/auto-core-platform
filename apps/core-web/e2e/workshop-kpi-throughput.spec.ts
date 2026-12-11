@@ -82,7 +82,7 @@ test.describe('AUT-1982: workshop KPI lead time', () => {
     await mockApi(page, { message: 'boom' }, 500)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 
-    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByText('Werkstatt-KPIs konnten nicht geladen werden')).toBeVisible()
     await expect(page.getByRole('link', { name: /^WO-/ })).toHaveCount(0)
     await testInfo.attach('aut1982-throughput-error-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
