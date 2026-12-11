@@ -13,7 +13,6 @@ import type { CountLineState } from './inventory-count-posting.service.js';
 
 export const INVENTORY_COUNT_INCLUDE = {
   lines: {
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
       catalog_item: { select: { sku: true, name: true } },
       location: { select: { code: true } },

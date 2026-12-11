@@ -172,7 +172,6 @@ export class ScannerInventoryReadService {
         lines: {
           where: scope ? { location_id: { in: [...scope] } } : {},
           select: lineSelect,
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },
       },
     });

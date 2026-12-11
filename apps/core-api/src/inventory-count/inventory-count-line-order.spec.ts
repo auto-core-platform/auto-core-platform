@@ -25,4 +25,14 @@ describe('compareCountLineOrder', () => {
     ]);
     expect([...rows].reverse().sort(compareCountLineOrder)).toEqual(sorted);
   });
+
+  it('keeps bins that differ only in case in separate runs', () => {
+    const sorted = [
+      row('1', 'a01', 'B'),
+      row('2', 'A01', 'C'),
+      row('3', 'a01', 'A'),
+      row('4', 'A01', 'D'),
+    ].sort(compareCountLineOrder);
+    expect(sorted.map((r) => r.binCode)).toEqual(['A01', 'A01', 'a01', 'a01']);
+  });
 });

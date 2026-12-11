@@ -742,6 +742,62 @@ describe('Inventory count (e2e)', () => {
     expect((await stockRow()).quantity_on_hand.toString()).toBe('4');
   });
 
+  it('AUT-2118: lines come back in walking order (bin natural, then part number) on open and on every reload', async () => {
+    const tp = createTenantAwarePrisma(prisma, tenantId);
+    // Created in a non-walking order on purpose: GEN, A10, A2 (twice, SKU descending), A2.
+    const rows = [
+      { bin: 'W-GEN', sku: 'W-5' },
+      { bin: 'W-A10', sku: 'W-1' },
+      { bin: 'W-A2', sku: 'W-4' },
+      { bin: 'W-A2', sku: 'W-2' },
+    ];
+    const binIds = new Map<string, string>();
+    const itemIds: string[] = [];
+    for (const row of rows) {
+      if (!binIds.has(row.bin)) {
+        const bin = await tp.storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            code: row.bin,
+            name: row.bin,
+            type: LocationType.bin,
+            site_id: siteId,
+          },
+        });
+        binIds.set(row.bin, bin.id);
+      }
+      const item = await tp.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku: row.sku,
+          name: `Part ${row.sku}`,
+          cost_price: 5,
+          retail_price: 9,
+        },
+      });
+      itemIds.push(item.id);
+      await http()
+        .post(`/api/inventory/${item.id}/receive`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ locationId: binIds.get(row.bin), quantity: 3 })
+        .expect(204);
+    }
+    const created = await createCount({ scope: 'ITEM_LIST', itemIds });
+    const opened = await act(created.id, 'open', 200);
+    const expected = ['W-1', 'W-2', 'W-4', 'W-5'];
+
+    expect(opened.lines.map((line) => line.sku)).toEqual(expected);
+    for (let reload = 0; reload < 2; reload += 1) {
+      const res = await http()
+        .get(`/api/inventory-counts/${created.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect((res.body as CountBody).lines.map((line) => line.sku)).toEqual(
+        expected,
+      );
+    }
+  });
+
   it('scopes a count to a location subtree or an item list and rejects inconsistent input', async () => {
     await receive(10);
     const warehouse = await createTenantAwarePrisma(

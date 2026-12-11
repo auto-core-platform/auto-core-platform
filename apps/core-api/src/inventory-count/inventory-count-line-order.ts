@@ -7,6 +7,12 @@ export function compareCountLineOrder(
 ): number {
   return (
     NATURAL.compare(left.binCode, right.binCode) ||
+    // Codes are case-sensitive and only unique per site: keep 'a01' and 'A01' in separate runs.
+    (left.binCode < right.binCode
+      ? -1
+      : left.binCode > right.binCode
+        ? 1
+        : 0) ||
     NATURAL.compare(left.sku, right.sku) ||
     (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
   );
