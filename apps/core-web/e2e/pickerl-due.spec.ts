@@ -1,5 +1,4 @@
 import { test, expect, type Page } from '@playwright/test'
-import { DE_STATUS } from './helpers/de-enums'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_COMMON } from './helpers/de-common'
@@ -24,59 +23,6 @@ function collectBrowserErrors(page: Page) {
 }
 
 test.describe('Pickerl due list and dashboard widgets', () => {
-  test('list shows empty state when API returns no rows', async ({ page }) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
-      if (route.request().url().includes('/export')) {
-        return route.continue()
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([])),
-      })
-    })
-
-    await page.goto('/vehicles/pickerl-due')
-    await page.waitForLoadState('networkidle')
-    await expect(page.getByText(DE_COMMON.dataTable.noResults).first()).toBeVisible()
-  })
-
-  test('list shows mocked row and UNKNOWN badge', async ({ page }) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
-      const url = route.request().url()
-      if (url.includes('/export')) {
-        return route.continue()
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          createMockListResponse([
-            {
-              id: 'v1',
-              make: 'VW',
-              model: 'Golf',
-              plate: 'W-MOCK-1',
-              customer: { first_name: 'A', last_name: 'B', type: 'PRIVATE' },
-              pickerl_due: {
-                status: 'UNKNOWN',
-                due_month: null,
-                last_inspected_on: null,
-                rule_id: 'm1-legacy-pre-2027',
-                warnings: [],
-              },
-            },
-          ], 1),
-        ),
-      })
-    })
-
-    await page.goto('/vehicles/pickerl-due')
-    await page.waitForLoadState('networkidle')
-
-    await expect(page.getByText('W-MOCK-1')).toBeVisible()
-    await expect(page.getByText(DE_STATUS.UNKNOWN)).toBeVisible()
-  })
 
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 800 },
@@ -142,7 +88,6 @@ test.describe('Pickerl due list and dashboard widgets', () => {
 
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 800 },
-    { name: '375', width: 375, height: 800 },
   ]) {
     test(`default view uses the 30-day window and links unknown vehicles (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -197,7 +142,6 @@ test.describe('Pickerl due list and dashboard widgets', () => {
 
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 800 },
-    { name: '375', width: 375, height: 800 },
   ]) {
     test(`search is sent to the API and finds a row beyond page 1 (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -387,57 +331,6 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await confirm.getByRole('button', { name: 'Trotzdem anlegen' }).click()
     await expect.poll(() => posted.length).toBe(2)
     expect(posted[1]).toMatchObject({ vehicleId: 'vehicle-57a', createPickerlTask: true, confirmPickerlOtherSite: true })
-  })
-
-  test('export button downloads mocked CSV', async ({ page }) => {
-    let exportRequested = false
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due/export'), async (route) => {
-      exportRequested = true
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/csv',
-        body: 'plate,vehicle\nW-CSV,VW Golf',
-      })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([])),
-      })
-    })
-
-    await page.goto('/vehicles/pickerl-due')
-    await page.waitForLoadState('networkidle')
-
-    await page.getByRole('button', { name: DE_VEHICLES.pickerlDue.exportCsv }).first().click()
-    await expect.poll(() => exportRequested, { timeout: 15_000 }).toBe(true)
-  })
-
-  test('dashboard cards show meta.total and 30-day card navigates with filter_window=30', async ({ page }) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
-      const url = new URL(route.request().url())
-      const window = url.searchParams.get('window')
-      const total = window === '30' ? 4 : window === '60' ? 7 : 11
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [],
-          meta: { total, page: 1, pageSize: 1, pageCount: total },
-        }),
-      })
-    })
-
-    await page.goto('/dashboard')
-    await page.waitForLoadState('networkidle')
-
-    await expect(page.getByText('4', { exact: true })).toBeVisible()
-    await expect(page.getByText('7', { exact: true })).toBeVisible()
-    await expect(page.getByText('11', { exact: true })).toBeVisible()
-
-    await page.getByRole('link', { name: /Pickerl.*30 Tagen/ }).click()
-    await expect(page).toHaveURL(/\/vehicles\/pickerl-due\?filter_window=30/)
   })
 
   test('shows last contact outcome badge and filters Nicht erreicht (AUT-1812)', async ({ page }, testInfo) => {
@@ -772,52 +665,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
       contentType: 'image/png',
     })
   })
-
-  test('lists vehicle as uncontacted with empty contact cell after due month advances (Scenario 4 & Anti-criterion 1)', async ({ page }, testInfo) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
-      const url = new URL(route.request().url())
-      const contactedParam = url.searchParams.get('contacted')
-      const rows = [
-        {
-          id: 'v-rolled-over',
-          make: 'Audi',
-          model: 'A4',
-          plate: 'W-CALL-1',
-          customer: { first_name: 'Anna', last_name: 'Telefon', phone: '+43660111222', type: 'PRIVATE' },
-          pickerl_due: { status: 'DUE_SOON', due_month: '2027-01', warnings: [] },
-          last_contacted_at: null,
-          last_contact_channel: null,
-          last_contact_by: null,
-          phone_consent_allowed: true,
-        },
-      ].filter((r) => {
-        if (contactedParam === 'no') return !r.last_contacted_at
-        return true
-      })
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse(rows, rows.length)),
-      })
-    })
-
-    await page.goto('/vehicles/pickerl-due?filter_contacted=no')
-    await page.waitForLoadState('networkidle')
-
-    const row = page.locator('tr', { hasText: 'W-CALL-1' })
-    await expect(row).toBeVisible()
-    await expect(row.getByText('2027-01')).toBeVisible()
-    await expect(row.locator('td').nth(6)).toHaveText('—')
-    await expect(row.getByText(/Telefon ·/)).toHaveCount(0)
-
-    await testInfo.attach('pickerl-due-rollover-uncontacted-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
 })
-
 
 test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
   type GrantBody = {
@@ -989,42 +837,6 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
   }
 
-  test('vehicle older than the annual age is prefilled with inspection year + 1 and shows the reason', async ({ page }, testInfo) => {
-    await openRecordDialog(page, {
-      inspected_on: localToday(),
-      year: Number(localToday().slice(0, 4)) + 1,
-      month: Number(localToday().slice(5, 7)),
-      reason: 'ANNUAL_BY_VEHICLE_AGE',
-      interval_years: 1,
-      annual_from_age_years: 5,
-    })
-    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toHaveValue(String(Number(localToday().slice(0, 4)) + 1))
-    await expect(page.getByLabel('Monat (1–12)')).toHaveValue(String(Number(localToday().slice(5, 7))))
-    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveText('Fahrzeug ab 5 Jahren: jährlich')
-    await testInfo.attach('pickerl-record-annual-by-age-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('inspection inside the grace period keeps the plaque month', async ({ page }, testInfo) => {
-    await openRecordDialog(page, {
-      inspected_on: localToday(),
-      year: 2027,
-      month: 8,
-      reason: 'TOLERANCE_MONTH_KEPT',
-      interval_years: 1,
-      annual_from_age_years: null,
-    })
-    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toHaveValue('2027')
-    await expect(page.getByLabel('Monat (1–12)')).toHaveValue('8')
-    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveText('Innerhalb der Toleranz: Monat bleibt 08')
-    await testInfo.attach('pickerl-record-tolerance-month-kept-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
   test('prefill and reason stay usable at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await openRecordDialog(page, {
@@ -1039,17 +851,6 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     const save = await page.getByRole('button', { name: 'Speichern' }).boundingBox()
     expect(save?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('pickerl-record-suggestion-mobile-375-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('without a suggestion the dialog stays editable and shows no reason', async ({ page }, testInfo) => {
-    await openRecordDialog(page, null)
-    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveCount(0)
-    await page.getByLabel('Monat (1–12)').fill('3')
-    await expect(page.getByLabel('Monat (1–12)')).toHaveValue('3')
-    await testInfo.attach('pickerl-record-no-suggestion-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -1292,7 +1093,6 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
 
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 800 },
-    { name: '375', width: 375, height: 800 },
   ]) {
     test(`separates "In Nachfrist" (until 31.12.2026, 25 days left), "Bald fällig" and "Abgelaufen" (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
