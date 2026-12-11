@@ -224,6 +224,38 @@ export class MechanicMediaStorage {
     return { storageBucket: bucketName, storageKey };
   }
 
+  async uploadTyreStoragePhoto(params: {
+    tenantId: string;
+    bytes: Buffer;
+    mimeType: string;
+    objectId: string;
+  }): Promise<{ storageBucket: string; storageKey: string }> {
+    if (params.mimeType !== 'image/jpeg') {
+      throw new BadRequestException(
+        `Tyre storage photos must be stored as image/jpeg (got ${params.mimeType}).`,
+      );
+    }
+    const bucketName = this.getBucketName();
+    const storageKey = `tenants/${params.tenantId}/tyre-storage/${params.objectId}.jpg`;
+    const file = this.storage.bucket(bucketName).file(storageKey);
+    try {
+      await file.save(params.bytes, {
+        resumable: false,
+        contentType: params.mimeType,
+        metadata: { cacheControl: 'private, max-age=0' },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to store tyre storage photo key=${storageKey}: ${message}`,
+      );
+      throw new InternalServerErrorException(
+        'Failed to store tyre photo. Please try again.',
+      );
+    }
+    return { storageBucket: bucketName, storageKey };
+  }
+
   async uploadCheckInSignature(params: {
     tenantId: string;
     orderId: string;

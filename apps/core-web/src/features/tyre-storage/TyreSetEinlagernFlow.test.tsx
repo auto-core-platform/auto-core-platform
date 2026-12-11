@@ -16,6 +16,7 @@ type Measurement = components['schemas']['TyreMeasurementResponseDto']
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  upload: vi.fn(),
   action: vi.fn(),
   vehicleSets: { data: [] as unknown[] },
   locations: [] as Array<{ id: string; code: string; name?: string; type: string }>,
@@ -33,6 +34,10 @@ vi.mock('@/api/tyre-storage', () => ({
   useTyreSetsByVehicle: () => ({ data: mocks.vehicleSets }),
   useTyreStorageSettings: () => ({ data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15 } }),
   tyreStorageKeys: { all: ['tyre-sets'] },
+}))
+vi.mock('@/api/tyre-measurements', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/tyre-measurements')>()),
+  uploadTyreStorageMedia: mocks.upload,
 }))
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
@@ -88,6 +93,7 @@ beforeEach(() => {
     hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
   })
   mocks.create.mockReset().mockResolvedValue({ id: 'new-1' })
+  mocks.upload.mockReset().mockResolvedValue({ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' })
   mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
   mocks.vehicleSets = { data: [] }
   mocks.locations = [
@@ -138,6 +144,39 @@ describe('TyreSetEinlagernFlow', () => {
     expect(window.localStorage.getItem(LAST_LOCATION_STORAGE_KEY)).toBe('rack-2')
   })
 
+  it('takes a wheel photo without a work order and sends its id with the wheel', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+    const [frontLeft] = await screen.findAllByLabelText(/Reifenfoto aufnehmen/)
+    fireEvent.change(frontLeft, { target: { files: [new File(['x'], 'fl.jpg', { type: 'image/jpeg' })] } })
+
+    expect(await screen.findByRole('img', { name: /Reifenfoto/ })).toHaveAttribute('src', 'https://example.test/fl.jpg')
+    expect(mocks.upload).toHaveBeenCalledWith({ file: expect.any(File), clientUploadId: expect.any(String) })
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    const { wheels } = mocks.create.mock.calls[0][0].body
+    expect(wheels.filter((wheel: { mediaId?: string }) => wheel.mediaId === 'photo-1')).toHaveLength(1)
+  })
+
+  it('keeps the form and the values when the photo upload fails', async () => {
+    mocks.upload.mockRejectedValue(new Error('upload failed'))
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    const [frontLeft] = await screen.findAllByLabelText(/Reifenfoto aufnehmen/)
+    fireEvent.change(frontLeft, { target: { files: [new File(['x'], 'fl.jpg', { type: 'image/jpeg' })] } })
+
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('img', { name: /Reifenfoto/ })).toBeNull()
+    expect(screen.getAllByLabelText(new RegExp(TREAD_LABEL.replace(/[()]/g, '.')))[0]).toHaveValue('4,5')
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
   it('shows the last set of the same season as axle summary and never prefills treads', async () => {
     mocks.vehicleSets = { data: [{ ...storedSet, id: 'old-winter' }] }
     renderFlow({ customerId: 'cust-1' })
@@ -184,6 +223,73 @@ describe('TyreSetEinlagernFlow', () => {
     await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
     chooseSeason('WINTER')
     expect(screen.queryByTestId('axle-detail-summary')).not.toBeInTheDocument()
+  })
+
+  it('offers to store the on-vehicle set of the same season again and checks it in without creating', async () => {
+    mocks.vehicleSets = { data: [storedSet] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    const hint = await screen.findByTestId('same-season-sets')
+    expect(hint).toHaveTextContent('TS-000042')
+    expect(hint).toHaveTextContent(e.sameSeason.onVehicle)
+    fireEvent.click(within(hint).getByRole('button', { name: e.sameSeason.reuse }))
+
+    expect(await screen.findByRole('button', { name: e.steps.measurement })).toHaveAttribute('aria-current', 'step')
+    expect(screen.queryByLabelText(e.customer)).not.toBeInTheDocument()
+    fillTreads('5')
+    await chooseRack(/R2/)
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+    expect(mocks.action.mock.calls[0][0]).toMatchObject({ id: 'set-1', action: 'check-in' })
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('starts at step 1 again when reopened after a reused set was saved', async () => {
+    mocks.vehicleSets = { data: [storedSet] }
+    const queryClient = new QueryClient()
+    const tree = (open: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter><TyreSetEinlagernFlow open={open} onOpenChange={vi.fn()} customerId="cust-1" /></MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tree(true))
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fireEvent.click(await screen.findByRole('button', { name: e.sameSeason.reuse }))
+    await screen.findByRole('button', { name: e.steps.measurement })
+    expect(screen.queryByLabelText(e.vehicle)).not.toBeInTheDocument()
+
+    rerender(tree(false))
+    rerender(tree(true))
+    expect(await screen.findByLabelText(e.vehicle)).toBeInTheDocument()
+  })
+
+  it('warns about a stored set of the same season with its place and creates a second one only after confirmation', async () => {
+    mocks.vehicleSets = { data: [{ ...storedSet, status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: 'R-01' }] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    const hint = await screen.findByTestId('same-season-sets')
+    expect(hint).toHaveTextContent('Bereits eingelagert in RL-A · R-01')
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    expect(await screen.findByText(e.required)).toBeVisible()
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByLabelText(e.sameSeason.confirmDuplicate))
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows no hint for a set of another season', async () => {
+    mocks.vehicleSets = { data: [{ ...storedSet, season: 'SUMMER', status: 'IN_STORAGE' }] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    expect(screen.queryByTestId('same-season-sets')).not.toBeInTheDocument()
   })
 
   it('uses the order picker and no free text field for the workshop order', async () => {

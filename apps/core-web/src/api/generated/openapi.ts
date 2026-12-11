@@ -3642,6 +3642,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/appointment-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopAppointmentConfirmationController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/check-in": {
         parameters: {
             query?: never;
@@ -7821,6 +7837,38 @@ export interface paths {
         get: operations["TyreMeasurementController_listOrderMedia"];
         put?: never;
         post: operations["TyreMeasurementController_uploadOrderMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-storage/tyre-measurements/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreMeasurementController_uploadStorageMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/tyre-measurements/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TyreMeasurementController_listSetMedia"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14293,7 +14341,7 @@ export interface components {
             /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -14539,6 +14587,15 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        WorkshopAppointmentConfirmationDto: {
+            /** @enum {string} */
+            status: "QUEUED" | "SKIPPED";
+            /**
+             * @description Why no mail was queued. Null when it was queued.
+             * @enum {string|null}
+             */
+            skip_reason: "NO_CUSTOMER" | "EMAIL_MISSING" | "EMAIL_INVALID" | "EMAIL_NOT_CONFIRMED" | "NOT_BUILDABLE" | "SELLER_INCOMPLETE" | "CONSENT_BLOCKED" | null;
         };
         CreateWorkshopCheckInDto: {
             /** Format: uuid */
@@ -18175,6 +18232,8 @@ export interface components {
             addedOnScanner: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
+            /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
+            implausible: boolean;
             countedQty?: string | null;
             /** @description On-hand when the latest entry was counted (completed or posted counts). */
             onHandAtCount?: string | null;
@@ -28045,6 +28104,27 @@ export interface operations {
             };
         };
     };
+    WorkshopAppointmentConfirmationController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentConfirmationDto"];
+                };
+            };
+        };
+    };
     WorkshopCheckInController_get: {
         parameters: {
             query?: never;
@@ -36148,6 +36228,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderTyreMediaItemDto"];
+                };
+            };
+        };
+    };
+    TyreMeasurementController_uploadStorageMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadOrderTyreMediaBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaItemDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaItemDto"];
+                };
+            };
+        };
+    };
+    TyreMeasurementController_listSetMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaListDto"];
                 };
             };
         };

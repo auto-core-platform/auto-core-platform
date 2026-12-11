@@ -28,6 +28,8 @@ export type TyreMeasurementRowInput = {
   source?: TyreMeasurementSource;
   /** Unique per tenant; the scanner uses it to recognise a repeated reading. */
   sourceRef?: string | null;
+  /** Where `wheel.mediaId` points to; defaults to the work-order media table. */
+  mediaSource?: 'workshop' | 'storage';
 };
 
 export type TyreMeasurementRow = TyreMeasurement & {
@@ -63,7 +65,7 @@ export async function createTyreMeasurementRow(
       source_ref: input.sourceRef ?? null,
       wheels: {
         create: input.wheels.map((wheel) =>
-          captureTyreWheel(wheel, evaluationContext),
+          captureTyreWheel(wheel, evaluationContext, input.mediaSource),
         ),
       },
     },

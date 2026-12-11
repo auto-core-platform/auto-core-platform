@@ -133,7 +133,11 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     } else if (key === `POST /${COUNT_ID}/cancel`) mock.count = countIn('CANCELLED')
     else if (key.startsWith(`POST /${COUNT_ID}/lines/`)) {
       const quantity = String((request.postDataJSON() as { quantity: number }).quantity)
-      const lines = mock.count.lines.map((l) => (l.id === 'count-line-2' ? { ...l, countedQty: quantity, entries: [{ ...ENTRIES[0], id: 'e3', quantity }] } : l))
+      const lines = mock.count.lines.map((l) =>
+        l.id === 'count-line-2'
+          ? { ...l, countedQty: quantity, implausible: quantity === '25' && l.countedQty !== '25', entries: [...l.entries, { ...ENTRIES[0], id: `e-${l.entries.length + 3}`, quantity }] }
+          : l,
+      )
       mock.count = countIn('COUNTING', { lines, countedLineCount: lines.filter((l) => l.countedQty != null).length })
     } else return route.fulfill(json({ code: 'NOT_FOUND' }, 404))
     return route.fulfill(json(mock.count))
@@ -521,6 +525,62 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     expect(await controlsShorterThan44(dialog)).toEqual([])
     await attach(page, testInfo, 'inventory-count-complete-uncounted-prompt-de-375')
+  })
+
+  test('AUT-2116 scenario 1: a blind count entry far off the expected quantity asks for a recount without revealing it, the same quantity again confirms', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('COUNTING', { blindCount: true }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const field = page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'BRAKE-02').replace('{{location}}', 'BIN-B2'))
+    const line = page.getByTestId('inventory-count-line').nth(1)
+    await field.fill('25')
+    await line.getByRole('button', { name: T.detail.enter }).click()
+    await expect(line.getByTestId('inventory-count-implausible')).toContainText(T.detail.implausibleBadge)
+    await expect(line.getByTestId('inventory-count-expected')).toHaveText(T.detail.hidden)
+    await attach(page, testInfo, 'inventory-count-implausible-blind-de-1280')
+    await field.fill('25')
+    await line.getByRole('button', { name: T.detail.enter }).click()
+    await expect(line.getByTestId('inventory-count-implausible')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-implausible-confirmed-de-1280')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('AUT-2116 scenario 2: conspicuous lines are marked in the review and the filter shows only them', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const base = countIn('COMPLETED')
+    const lines = base.lines.map((l, index) => (index === 1 ? { ...l, countedQty: '25', implausible: true } : l))
+    await mockCounts(page, { ...base, lines })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-implausible')).toHaveCount(1)
+    await page.getByLabel(T.detail.filter, { exact: true }).click()
+    await page.getByRole('option', { name: T.detail.filters.implausible, exact: true }).click()
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await expect(page.getByTestId('inventory-count-line')).toContainText('BRAKE-02')
+    await expect(page.getByTestId('inventory-count-implausible')).not.toContainText(T.detail.implausibleConfirm)
+    await attach(page, testInfo, 'inventory-count-implausible-filter-de-1280')
+  })
+
+  test('AUT-2116 empty state: the filter without conspicuous lines shows no matches', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.filter, { exact: true }).click()
+    await page.getByRole('option', { name: T.detail.filters.implausible, exact: true }).click()
+    await expect(page.getByText(T.detail.noMatches)).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-implausible-filter-empty-de-1280')
+  })
+
+  test('AUT-2116 phone: the notice at 375 px has no overflow and 44 px targets', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await mockCounts(page, countIn('COUNTING', { blindCount: true }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'BRAKE-02').replace('{{location}}', 'BIN-B2')).fill('25')
+    await page.getByTestId('inventory-count-line').nth(1).getByRole('button', { name: T.detail.enter }).click()
+    await expect(page.getByTestId('inventory-count-implausible')).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(page.getByTestId('inventory-count-line').nth(1))).toEqual([])
+    await attach(page, testInfo, 'inventory-count-implausible-de-375')
   })
 
   test('anti-criterion: a blind count never shows expected quantities while counting', async ({ page }, testInfo) => {
