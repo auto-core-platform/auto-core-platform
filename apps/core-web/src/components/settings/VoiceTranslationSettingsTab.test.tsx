@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import deSettings from '../../../../../locales/de/settings.json'
 import { VoiceTranslationSettingsTab } from './VoiceTranslationSettingsTab'
@@ -14,9 +14,12 @@ const mockSettings = vi.hoisted(() => ({
   isLoading: false,
 }))
 
+const mockTest = vi.hoisted(() => vi.fn())
+
 vi.mock('@/api/voice-translation', () => ({
   useVoiceTranslationSettings: () => mockSettings,
   useUpdateVoiceTranslationSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTestVoiceTranslationConnection: () => ({ mutateAsync: mockTest, isPending: false }),
 }))
 
 function renderTab() {
@@ -31,6 +34,7 @@ function renderTab() {
 describe('VoiceTranslationSettingsTab', () => {
   beforeEach(() => {
     mockSettings.data.hasGoogleCredential = false
+    mockTest.mockReset()
   })
 
   it('renders short status "Nicht konfiguriert" when credential is not configured', () => {
@@ -55,5 +59,37 @@ describe('VoiceTranslationSettingsTab', () => {
     expect(
       screen.getByRole('button', { name: deSettings.voiceTranslation.credentialInfoAria }),
     ).toBeInTheDocument()
+  })
+
+  it('names who is affected while the service is not configured', () => {
+    renderTab()
+
+    expect(screen.getByText(deSettings.voiceTranslation.dependentFeatures)).toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.notConfigured,
+    )
+  })
+
+  it('shows a connected status after a successful test', async () => {
+    mockSettings.data.hasGoogleCredential = true
+    mockTest.mockResolvedValue({ status: 'ok', code: 'OK', checkedAt: '2026-12-11T10:00:00.000Z' })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.result.OK)).toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.connected,
+    )
+  })
+
+  it('shows a plain error when Google rejects the credential', async () => {
+    mockSettings.data.hasGoogleCredential = true
+    mockTest.mockResolvedValue({ status: 'error', code: 'PROVIDER_REJECTED', checkedAt: '2026-12-11T10:00:00.000Z' })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.result.PROVIDER_REJECTED)).toBeInTheDocument()
   })
 })

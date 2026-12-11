@@ -695,6 +695,12 @@
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
+      },
+      "dependentIdentity": "Without an identity adapter, catalog search in orders is unavailable.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
+        "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
+        "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
       }
     },
     "oemConcerns": {
@@ -1115,7 +1121,8 @@
     "toast": {
       "saved": "Voice translation settings saved",
       "saveFailed": "Failed to save voice translation settings"
-    }
+    },
+    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable."
   },
   "sites": {
     "columns": {
@@ -2436,5 +2443,25 @@
       "failed": "Copy failed"
     },
     "hintLabel": "About copying"
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Not set up",
+      "configured": "Set up, not tested",
+      "connected": "Connected",
+      "error": "Error"
+    },
+    "test": "Test connection",
+    "testing": "Testing…",
+    "saveFirst": "Save first, then test.",
+    "result": {
+      "OK": "Connection works.",
+      "NOT_CONFIGURED": "Not set up.",
+      "ADAPTER_UNKNOWN": "Adapter unavailable. Please choose again.",
+      "CREDENTIAL_INVALID": "Credentials unreadable. Please enter again.",
+      "PROJECT_ID_MISSING": "Google project ID missing.",
+      "PROVIDER_REJECTED": "Google rejects the credentials.",
+      "TEST_REQUEST_FAILED": "Test failed. Please try again."
+    }
   }
 }

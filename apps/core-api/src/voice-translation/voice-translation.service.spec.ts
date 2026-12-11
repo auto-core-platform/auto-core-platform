@@ -1,10 +1,14 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { jest } from '@jest/globals';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
-const mockLongRunningRecognize = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-const mockTranslateText = jest.fn();
+const mockLongRunningRecognize =
+  jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockTranslateText = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockSpeechClientCtor = jest.fn();
 const mockTranslationClientCtor = jest.fn();
 
@@ -26,19 +30,21 @@ jest.unstable_mockModule('@google-cloud/translate', () => ({
   }),
 }));
 
-const { VoiceTranslationService } = await import('./voice-translation.service.js');
+const { VoiceTranslationService } =
+  await import('./voice-translation.service.js');
 
 describe('VoiceTranslationService', () => {
   const tenantId = 'tenant-1';
   const key = Buffer.alloc(32, 7).toString('base64');
 
   const mockFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const mockUpsert = jest.fn<
-    (args: {
-      create: Record<string, unknown>;
-      update: Record<string, unknown>;
-    }) => Promise<unknown>
-  >();
+  const mockUpsert =
+    jest.fn<
+      (args: {
+        create: Record<string, unknown>;
+        update: Record<string, unknown>;
+      }) => Promise<unknown>
+    >();
 
   const mockPrisma = {
     voiceTranslationSettings: {
@@ -245,5 +251,82 @@ describe('VoiceTranslationService', () => {
       model: 'latest_long',
     });
     expect(mockTranslateText).not.toHaveBeenCalled();
+  });
+
+  describe('testConnection', () => {
+    const serviceAccount = JSON.stringify({
+      client_email: 'service@project.iam.gserviceaccount.com',
+      private_key: 'secret',
+      project_id: 'my-project',
+    });
+
+    async function storedCredential(): Promise<string> {
+      await service.updateSettings({
+        googleServiceAccountJson: serviceAccount,
+      });
+      return mockUpsert.mock.calls[0][0].update
+        .google_service_account_encrypted as string;
+    }
+
+    it('returns not_configured without a credential', async () => {
+      mockFindFirst.mockResolvedValue(null);
+
+      const result = await service.testConnection();
+
+      expect(result).toMatchObject({
+        status: 'not_configured',
+        code: 'NOT_CONFIGURED',
+      });
+      expect(mockFindFirst.mock.calls[0][0]).toMatchObject({
+        where: { tenant_id: tenantId },
+      });
+      expect(mockTranslateText).not.toHaveBeenCalled();
+    });
+
+    it('returns ok and never exposes the credential', async () => {
+      mockFindFirst.mockResolvedValue({
+        google_project_id: 'my-project',
+        google_location: 'global',
+        google_service_account_encrypted: await storedCredential(),
+      });
+      mockTranslateText.mockResolvedValue([{ translations: [] }]);
+
+      const result = await service.testConnection();
+
+      expect(result).toMatchObject({ status: 'ok', code: 'OK' });
+      expect(JSON.stringify(result)).not.toContain('secret');
+    });
+
+    it('returns a generic error code when Google rejects the credential', async () => {
+      mockFindFirst.mockResolvedValue({
+        google_project_id: 'my-project',
+        google_location: 'global',
+        google_service_account_encrypted: await storedCredential(),
+      });
+      mockTranslateText.mockRejectedValue(
+        new Error('PERMISSION_DENIED: key abc'),
+      );
+
+      const result = await service.testConnection();
+
+      expect(result).toMatchObject({
+        status: 'error',
+        code: 'PROVIDER_REJECTED',
+      });
+      expect(JSON.stringify(result)).not.toContain('PERMISSION_DENIED');
+    });
+
+    it('returns an error when the stored credential cannot be read', async () => {
+      mockFindFirst.mockResolvedValue({
+        google_project_id: 'my-project',
+        google_location: 'global',
+        google_service_account_encrypted: 'garbage',
+      });
+
+      await expect(service.testConnection()).resolves.toMatchObject({
+        status: 'error',
+        code: 'CREDENTIAL_INVALID',
+      });
+    });
   });
 });

@@ -14,6 +14,8 @@ import { SANDBOX_CATALOG_ADAPTER_IDS } from '../catalog/catalog-adapter-ids.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  CatalogAdapterTestCheckDto,
+  CatalogProviderTestResponseDto,
   CatalogProviderDefaultLaborCategoryDto,
   CatalogProviderOemConcernResponseDto,
   CatalogProviderSettingsResponseDto,
@@ -74,6 +76,46 @@ export class CatalogProviderSettingsService {
     const settings = await this.getOrCreateSettings(tenantId);
     const concerns = await this.loadOemConcerns(tenantId);
     return this.toResponse(settings, concerns);
+  }
+
+  /**
+   * Tenant-scoped check of the three default adapter slots. Reports only
+   * status codes; credentials and provider details are never returned.
+   */
+  async testConnection(): Promise<CatalogProviderTestResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const settings = await this.getOrCreateSettings(tenantId);
+    const known = new Set<string>(Object.values(SANDBOX_CATALOG_ADAPTER_IDS));
+    const check = (
+      slot: CatalogAdapterTestCheckDto['slot'],
+      adapterId: string | null,
+    ): CatalogAdapterTestCheckDto => {
+      if (!adapterId) {
+        return {
+          slot,
+          adapterId: null,
+          status: 'not_configured',
+          code: 'NOT_CONFIGURED',
+        };
+      }
+      return known.has(adapterId)
+        ? { slot, adapterId, status: 'ok', code: 'OK' }
+        : { slot, adapterId, status: 'error', code: 'ADAPTER_UNKNOWN' };
+    };
+    return {
+      checks: [
+        check('identity', settings.default_identity_adapter_id),
+        check(
+          'partsAftermarket',
+          settings.default_parts_aftermarket_adapter_id,
+        ),
+        check(
+          'laborAftermarket',
+          settings.default_labor_aftermarket_adapter_id,
+        ),
+      ],
+      checkedAt: new Date(),
+    };
   }
 
   async updateSettings(

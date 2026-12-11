@@ -8,6 +8,7 @@ import { TranslationServiceClient } from '@google-cloud/translate';
 import { SpeechClient } from '@google-cloud/speech';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { IntegrationTestResultDto } from '../common/dto/integration-test-result.dto.js';
 import type {
   UpdateVoiceTranslationSettingsDto,
   VoiceTranslationSettingsResponseDto,
@@ -148,6 +149,45 @@ export class VoiceTranslationService {
     return this.mapSettings(updated);
   }
 
+  /**
+   * Probes the tenant's own Google credential with a one-word translation.
+   * Returns a status code only; provider errors and credentials never leave the server.
+   */
+  async testConnection(): Promise<IntegrationTestResultDto> {
+    const checkedAt = new Date();
+    const tenantId = await this.tenantContext.getTenantId();
+    const settings = await this.findProviderSettings(tenantId);
+    if (!settings?.google_service_account_encrypted) {
+      return { status: 'not_configured', code: 'NOT_CONFIGURED', checkedAt };
+    }
+
+    let credentials: GoogleServiceAccount;
+    try {
+      credentials = this.parseServiceAccount(
+        this.decryptCredential(settings.google_service_account_encrypted),
+      );
+    } catch {
+      return { status: 'error', code: 'CREDENTIAL_INVALID', checkedAt };
+    }
+    const projectId = settings.google_project_id ?? credentials.project_id;
+    if (!projectId) {
+      return { status: 'error', code: 'PROJECT_ID_MISSING', checkedAt };
+    }
+
+    try {
+      const { translation } = this.getOrCreateClients(credentials, projectId);
+      await translation.translateText({
+        parent: `projects/${projectId}/locations/${settings.google_location || DEFAULT_LOCATION}`,
+        targetLanguageCode: 'en',
+        contents: ['Hallo'],
+        mimeType: 'text/plain',
+      });
+      return { status: 'ok', code: 'OK', checkedAt };
+    } catch {
+      return { status: 'error', code: 'PROVIDER_REJECTED', checkedAt };
+    }
+  }
+
   async getTargetLanguageCode(tenantId: string): Promise<string> {
     const settings = await this.prisma.voiceTranslationSettings.findFirst({
       where: { tenant_id: tenantId },
@@ -245,14 +285,8 @@ export class VoiceTranslationService {
     };
   }
 
-  private async loadProviderContext(sourceLanguageCode: string): Promise<{
-    clients: GoogleClientBundle;
-    projectId: string;
-    location: string;
-    sourceLanguageCode: string;
-  }> {
-    const tenantId = await this.tenantContext.getTenantId();
-    const settings = await this.prisma.voiceTranslationSettings.findFirst({
+  private findProviderSettings(tenantId: string) {
+    return this.prisma.voiceTranslationSettings.findFirst({
       where: { tenant_id: tenantId },
       select: {
         google_project_id: true,
@@ -260,6 +294,16 @@ export class VoiceTranslationService {
         google_service_account_encrypted: true,
       },
     });
+  }
+
+  private async loadProviderContext(sourceLanguageCode: string): Promise<{
+    clients: GoogleClientBundle;
+    projectId: string;
+    location: string;
+    sourceLanguageCode: string;
+  }> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const settings = await this.findProviderSettings(tenantId);
 
     if (!settings?.google_service_account_encrypted) {
       throw new ServiceUnavailableException(

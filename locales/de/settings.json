@@ -695,6 +695,12 @@
         "identity": "Identitäts-Zugangsdaten konfiguriert",
         "parts": "Aftermarket-Teile-Zugangsdaten konfiguriert",
         "labor": "Aftermarket-Arbeits-Zugangsdaten konfiguriert"
+      },
+      "dependentIdentity": "Ohne Identitäts-Adapter ist im Auftrag keine Katalogsuche möglich.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo-Fahrzeugidentität (Testdaten)",
+        "sandbox-aftermarket-parts": "Demo-Teilekatalog (Testdaten)",
+        "sandbox-aftermarket-labor": "Demo-Arbeitskatalog (Testdaten)"
       }
     },
     "oemConcerns": {
@@ -1115,7 +1121,8 @@
     "toast": {
       "saved": "Einstellungen zur Sprachübersetzung gespeichert",
       "saveFailed": "Einstellungen zur Sprachübersetzung konnten nicht gespeichert werden"
-    }
+    },
+    "dependentFeatures": "Ohne Google-Zugang sind keine Sprachnotizen der Mechaniker möglich."
   },
   "sites": {
     "columns": {
@@ -2436,5 +2443,25 @@
       "failed": "Übernahme fehlgeschlagen"
     },
     "hintLabel": "Hinweis zur Übernahme"
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Nicht eingerichtet",
+      "configured": "Eingerichtet, nicht getestet",
+      "connected": "Verbunden",
+      "error": "Fehler"
+    },
+    "test": "Verbindung testen",
+    "testing": "Teste …",
+    "saveFirst": "Erst speichern, dann testen.",
+    "result": {
+      "OK": "Verbindung funktioniert.",
+      "NOT_CONFIGURED": "Nicht eingerichtet.",
+      "ADAPTER_UNKNOWN": "Adapter nicht verfügbar. Bitte neu wählen.",
+      "CREDENTIAL_INVALID": "Zugangsdaten unlesbar. Bitte neu eintragen.",
+      "PROJECT_ID_MISSING": "Google-Projekt-ID fehlt.",
+      "PROVIDER_REJECTED": "Google lehnt die Zugangsdaten ab.",
+      "TEST_REQUEST_FAILED": "Test nicht möglich. Bitte erneut versuchen."
+    }
   }
 }
