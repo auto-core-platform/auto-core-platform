@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /**
@@ -52,9 +53,14 @@ async function mockApis(page: Page) {
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(task)))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-orders/${ORDER_ID}/tyre-measurements`), (route) =>
-    route.fulfill(json({ data: [], total: 0, page: 1, limit: 20 })),
-  )
+  let saved: Array<typeof measurement> = [{ ...measurement, workshopOrderId: ORDER_ID }]
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-orders/${ORDER_ID}/tyre-measurements`), (route) => {
+    if (route.request().method() === 'POST') {
+      saved = [{ ...measurement, workshopOrderId: ORDER_ID, id: 'measurement-saved' }]
+      return route.fulfill(json(saved[0], 201))
+    }
+    return route.fulfill(json({ data: saved, total: saved.length, page: 1, limit: 20 }))
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`), (route) =>
     route.fulfill(json({ data: [] })),
   )
@@ -87,8 +93,28 @@ for (const viewport of [
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}\\?taskId=${TASK_ID}$`))
       const back = page.getByRole('link', { name: deWorkshop.tyreReport.backToTask })
       await expect(back).toBeVisible()
-      await expect(page.getByText(deWorkshop.tyreReport.title, { exact: true })).toBeVisible()
+      await expect(page.getByText(deWorkshop.tyreReport.title, { exact: true }).first()).toBeVisible()
       await testInfo.attach(`mechanic-tyre-report-back-to-task-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.locator('[data-action-id="workOrder.recordTyreMeasurement"]').click()
+      const dialog = page.getByRole('dialog', { name: deWorkshop.tyreReport.record })
+      await expect(dialog).toBeVisible()
+      for (const position of ['FL', 'FR', 'RL', 'RR'] as const) {
+        await dialog
+          .getByRole('textbox', { name: `${deWorkshop.tyreReport.positions[position]} ${deWorkshop.tyreReport.treadLabel}`, exact: true })
+          .fill('4,25')
+      }
+      const front = deWorkshop.tyreReport.axles.front
+      await dialog.getByRole('textbox', { name: `${front} ${deWorkshop.tyreReport.fields.dot}`, exact: true }).fill('1220')
+      await dialog.getByRole('textbox', { name: `${front} ${deWorkshop.tyreReport.fields.brand}`, exact: true }).fill('Synthetic brand')
+      await dialog.getByRole('button', { name: deWorkshop.tyreReport.save, exact: true }).click()
+      await expect(dialog).toBeHidden()
+      await expect(back).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`taskId=${TASK_ID}`))
+      await testInfo.attach(`mechanic-tyre-report-after-save-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

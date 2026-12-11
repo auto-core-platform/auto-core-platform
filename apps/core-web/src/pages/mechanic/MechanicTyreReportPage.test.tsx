@@ -20,7 +20,7 @@ function renderAt(url: string) {
 describe('MechanicTyreReportPage', () => {
   it('links back to the task when opened from a task', () => {
     renderAt('/workshop/orders/o1?taskId=t1')
-    expect(screen.getByRole('link', { name: /task|Aufgabe/i })).toHaveAttribute('href', '/mechanic/tasks/t1')
+    expect(screen.getByRole('link', { name: /Zurück zur Aufgabe/ })).toHaveAttribute('href', '/mechanic/tasks/t1')
     expect(screen.getByText('tyre-section')).toBeInTheDocument()
   })
 
