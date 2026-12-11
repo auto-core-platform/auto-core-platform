@@ -82,7 +82,7 @@ export function PlannerMechanicWeekGrid({ dates, timezone, openings, holidays, b
   const { t } = useTranslation('workshop')
   const { data: resources } = useWorkshopResources()
   const mechanics = (resources?.mechanics ?? []).filter((mechanic) => mechanic.isActive !== false)
-  const rows = buildMechanicRows(mechanics, bookings, employeesAway)
+  const rows = buildMechanicRows(mechanics, bookings)
   const days: DayRange[] = dates.map((date) => {
     const { from, to } = localDateRangeToUtc(date, addLocalDays(date, 1), timezone)
     return { date, from: Date.parse(from), to: Date.parse(to), isClosed: getEffectiveHours(date, openings, holidays).isClosed }

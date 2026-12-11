@@ -3,7 +3,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import { buildMechanicRows, isMechanicAwayOn, mechanicInitials, plannedHours } from './planner-mechanic-rows'
 
 const booking = (overrides: Partial<PlannerBooking>) =>
-  ({ orderId: 'o1', mechanicId: null, scheduledStartAt: '2026-12-07T08:00:00.000Z', scheduledEndAt: '2026-12-07T10:30:00.000Z', ...overrides }) as PlannerBooking
+  ({ orderId: 'o1', occupancyKind: 'BOOKING', mechanicId: null, scheduledStartAt: '2026-12-07T08:00:00.000Z', scheduledEndAt: '2026-12-07T10:30:00.000Z', ...overrides }) as PlannerBooking
 
 describe('planner mechanic rows', () => {
   it('builds initials', () => {
@@ -13,13 +13,12 @@ describe('planner mechanic rows', () => {
     expect(mechanicInitials(null)).toBe('')
   })
 
-  it('lists resource mechanics, then booking and absence mechanics once', () => {
+  it('lists resource mechanics, then booking mechanics once; absences alone add no row', () => {
     const rows = buildMechanicRows(
       [{ id: 'm1', name: 'Lukas Hofer' }],
       [booking({ mechanicId: 'm1' }), booking({ mechanicId: 'm2', mechanicName: 'Eva Roth' }), booking({})],
-      [{ employeeId: 'm3', name: 'Florian Brandl', startOn: '2026-12-07', endOn: '2026-12-08', leaveId: 'l1' }],
     )
-    expect(rows.map((row) => row.id)).toEqual(['m1', 'm2', 'm3'])
+    expect(rows.map((row) => row.id)).toEqual(['m1', 'm2'])
   })
 
   it('detects absence on a date inside the leave', () => {
@@ -32,6 +31,7 @@ describe('planner mechanic rows', () => {
   it('sums planned hours clipped to the day', () => {
     const day = Date.parse('2026-12-07T09:00:00.000Z')
     expect(plannedHours([booking({})], Date.parse('2026-12-07T00:00:00.000Z'), Date.parse('2026-12-08T00:00:00.000Z'))).toBe(2.5)
+    expect(plannedHours([booking({ occupancyKind: 'UNSCHEDULED_ON_FLOOR' })], Date.parse('2026-12-07T00:00:00.000Z'), Date.parse('2026-12-08T00:00:00.000Z'))).toBe(0)
     expect(plannedHours([booking({})], day, Date.parse('2026-12-08T00:00:00.000Z'))).toBe(1.5)
   })
 })

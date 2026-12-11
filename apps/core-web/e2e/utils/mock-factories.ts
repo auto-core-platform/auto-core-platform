@@ -615,6 +615,23 @@ export const createMockBay = (
   ...overrides,
 });
 
+export const createMockPlannerBooking = (overrides: Record<string, unknown> & { id: string }) => {
+  const { id, ...rest } = overrides
+  return {
+    orderId: `order-${id}`,
+    orderNumber: `WO-2026-${id}`,
+    status: 'SCHEDULED',
+    occupancyKind: 'BOOKING',
+    bayId: 'bay-1',
+    mechanicId: null,
+    mechanicName: null,
+    scheduledStartAt: '2026-12-07T08:00:00.000Z',
+    scheduledEndAt: '2026-12-07T09:00:00.000Z',
+    vehicle: { id: `veh-${id}`, make: 'VW', model: 'Golf', year: 2020, plate: `W-${id}A` },
+    ...rest,
+  }
+}
+
 type MockLaborCategoryChild = {
   id: string;
   name: string;
