@@ -222,37 +222,65 @@ test.describe('Accounting export readiness period quick select (AUT-1293)', () =
       if (message.type() === 'error') consoleErrors.push(message.text());
     });
     const { requests, failedResponses } = await openReadiness(page, 1);
-    const year = PICK_NOW.getFullYear();
-    const month = PICK_NOW.getMonth();
+    await test.step('current month sets first and last day, arrows move one month', async () => {
+      const year = PICK_NOW.getFullYear();
+      const month = PICK_NOW.getMonth();
 
-    await page.getByRole('button', { name: 'Aktueller Monat' }).click();
-    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month, 1));
-    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month, monthEnd(year, month)));
-    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
-    await testInfo.attach('period-quick-select-current-month-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await page.getByRole('button', { name: 'Aktueller Monat' }).click();
+      await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month, 1));
+      await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month, monthEnd(year, month)));
+      await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
+      await testInfo.attach('period-quick-select-current-month-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.getByRole('button', { name: 'Einen Monat zurück' }).click();
+      await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month - 1, 1));
+      await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
+      await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+      await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+      await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month + 1, 1));
+      await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month + 1, monthEnd(year, month + 1)));
+      for (const name of ['Vormonat', 'Aktueller Monat']) {
+        await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+      }
+      await testInfo.attach('period-quick-select-arrows-next-month-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(requests.at(-1)?.searchParams.get('dateFrom')).toBe(
+        `${year}-${String(month + 2).padStart(2, '0')}-01`,
+      );
+      expect(consoleErrors, 'console errors').toEqual([]);
+      expect(failedResponses, 'failed API responses').toEqual([]);
     });
 
-    await page.getByRole('button', { name: 'Einen Monat zurück' }).click();
-    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month - 1, 1));
-    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
-    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
-    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
-    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month + 1, 1));
-    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month + 1, monthEnd(year, month + 1)));
-    for (const name of ['Vormonat', 'Aktueller Monat']) {
-      await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
-    }
-    await testInfo.attach('period-quick-select-arrows-next-month-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+    await test.step('quick select is keyboard operable with 44px touch targets at 375px', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      // Load the page fresh at 375px, as openReadiness does (same routes and fixed clock).
+      await page.goto('/finance/accounting-export-readiness');
+      await expect(page.getByText('RE-2026-0001')).toBeVisible();
+      const previousMonth = page.getByRole('button', { name: 'Vormonat' });
+      await previousMonth.focus();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#readiness-from')).toHaveValue(
+        dotted(PICK_NOW.getFullYear(), PICK_NOW.getMonth(), 1),
+      );
+      const group = page.getByRole('group', { name: 'Zeitraum-Schnellwahl' });
+      for (const button of await group.getByRole('button').all()) {
+        const box = await button.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+      }
+      await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
+      expect(failedResponses, 'failed API responses').toEqual([]);
+      await testInfo.attach('period-quick-select-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
-    expect(requests.at(-1)?.searchParams.get('dateFrom')).toBe(
-      `${year}-${String(month + 2).padStart(2, '0')}-01`,
-    );
-    expect(consoleErrors, 'console errors').toEqual([]);
-    expect(failedResponses, 'failed API responses').toEqual([]);
   });
 
   test('quarter and fiscal year follow the fiscal year start month', async ({ page }, testInfo) => {
@@ -290,29 +318,6 @@ test.describe('Accounting export readiness period quick select (AUT-1293)', () =
     await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 6, 31));
   });
 
-  test('is keyboard operable with 44px touch targets at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    const { failedResponses } = await openReadiness(page, 1);
-    const previousMonth = page.getByRole('button', { name: 'Vormonat' });
-    await previousMonth.focus();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#readiness-from')).toHaveValue(
-      dotted(PICK_NOW.getFullYear(), PICK_NOW.getMonth(), 1),
-    );
-    const group = page.getByRole('group', { name: 'Zeitraum-Schnellwahl' });
-    for (const button of await group.getByRole('button').all()) {
-      const box = await button.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
-    }
-    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
-    expect(failedResponses, 'failed API responses').toEqual([]);
-    await testInfo.attach('period-quick-select-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
 });
 
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
