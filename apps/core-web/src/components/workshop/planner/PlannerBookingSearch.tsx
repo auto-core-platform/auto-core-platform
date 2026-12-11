@@ -16,7 +16,7 @@ export function PlannerBookingSearch({ value, onChange, matchIds }: PlannerBooki
   const firstId = matchIds[0]
   React.useEffect(() => {
     if (!firstId) return
-    document.querySelector(`[data-testid="planner-booking-${firstId}"]`)?.scrollIntoView?.({ block: 'center', inline: 'center' })
+    document.querySelector(`[data-order-id="${firstId}"]`)?.scrollIntoView?.({ block: 'center', inline: 'center' })
   }, [firstId])
 
   return (
@@ -30,7 +30,7 @@ export function PlannerBookingSearch({ value, onChange, matchIds }: PlannerBooki
           placeholder={t('planner.search.placeholder')}
           aria-label={t('planner.search.label')}
           data-testid="planner-booking-search"
-          className="w-48 pl-9 max-md:min-h-11"
+          className="w-48 pl-9 md:w-56 max-md:min-h-11"
         />
       </div>
       {value.trim() && (

@@ -24,8 +24,8 @@ interface PlannerBookingBlockProps {
   /** Booked on a closed day or outside opening hours (AUT-2137). */
   isConflict?: boolean
   targetLabel?: string | null
-  /** Planner timezone for the day view; the week view carries it in `week`. */
-  timezone?: string
+  /** Planner timezone, used for the peek times. */
+  timezone: string
   /** Drag overlay only: the drop window is already taken by another order (AUT-2065). */
   blockedLabel?: string | null
   week?: { date: string; timezone: string }
@@ -333,6 +333,7 @@ export function PlannerBookingBlock({
       ref={setNodeRef}
       style={{ ...style, ...dragStyle }}
       data-testid={`planner-booking-${booking.orderId}`}
+      data-order-id={booking.orderId}
       data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
       className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
@@ -343,7 +344,7 @@ export function PlannerBookingBlock({
     </button>
   )
   return (
-    <PeekTrigger booking={booking} timezone={week?.timezone ?? timezone ?? 'Europe/Vienna'} enabled={!isDragging}>
+    <PeekTrigger booking={booking} timezone={timezone} enabled={!isDragging}>
       {card}
     </PeekTrigger>
   )

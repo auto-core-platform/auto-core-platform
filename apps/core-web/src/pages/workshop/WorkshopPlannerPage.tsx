@@ -133,7 +133,17 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
   } = props
   const { setCreatePrefill, setCreateOpen } = createSheet
   const [searchQuery, setSearchQuery] = useState('')
-  const matches = useMemo(() => findPlannerBookingMatches(bookings, searchQuery), [bookings, searchQuery])
+  const away = usePlannerAway(
+    bookings,
+    employeesAway,
+    viewMode === 'day' ? [anchorDate] : weekDates,
+    plannerTimezone,
+  )
+  // Search only what the board renders: the "nur betroffene" filter hides bookings.
+  const matches = useMemo(
+    () => findPlannerBookingMatches(away.visibleBookings, searchQuery),
+    [away.visibleBookings, searchQuery],
+  )
   const matchIds = useMemo(() => matches.map((booking) => booking.orderId), [matches])
   const highlighted = useMemo(() => new Set(matchIds), [matchIds])
 
@@ -230,6 +240,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
               dayHours={dayHours}
               createSheet={createSheet}
               drag={drag}
+              away={away}
             />
           </PlannerHighlightContext.Provider>
         </>
@@ -273,8 +284,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'dayHours'
   | 'createSheet'
   | 'drag'
-
->
+> & { away: ReturnType<typeof usePlannerAway> }
 
 function PlannerBookingDragOverlay({
   drag,
@@ -296,6 +306,7 @@ function PlannerBookingDragOverlay({
           isDragging
           targetLabel={drag.targetLabel}
           blockedLabel={drag.blockedLabel}
+          timezone={timezone}
           week={overlayWeek}
         />
       )}
@@ -341,13 +352,8 @@ function WorkshopPlannerBoard({
   dayHours,
   createSheet,
   drag,
+  away,
 }: WorkshopPlannerBoardProps) {
-  const away = usePlannerAway(
-    bookings,
-    employeesAway,
-    viewMode === 'day' ? [anchorDate] : weekDates,
-    plannerTimezone,
-  )
   return (
     <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
       <PlannerMechanicContext.Provider

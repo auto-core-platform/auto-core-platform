@@ -716,7 +716,7 @@
       "untilClose": "Bis Betriebsschluss"
     },
     "search": {
-      "placeholder": "Kunde, Kennzeichen, Nr.",
+      "placeholder": "Kunde, Kennz., Nr.",
       "label": "Termine suchen",
       "count_one": "{{count}} Treffer",
       "count_other": "{{count}} Treffer",

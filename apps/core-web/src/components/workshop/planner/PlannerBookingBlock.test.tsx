@@ -20,7 +20,7 @@ function renderBlock(booking: PlannerBooking, week?: { date: string; timezone: s
   render(
     <MemoryRouter>
       <Routes>
-        <Route path="/" element={<PlannerBookingBlock booking={booking} week={week} />} />
+        <Route path="/" element={<PlannerBookingBlock timezone="Europe/Vienna" booking={booking} week={week} />} />
         <Route path="/workshop/tyre-storage/:id" element={<p>tyre set page</p>} />
         <Route path="/workshop/orders/:id" element={<p>order page</p>} />
       </Routes>

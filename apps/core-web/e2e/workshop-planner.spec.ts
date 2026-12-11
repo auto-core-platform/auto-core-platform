@@ -259,6 +259,28 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2082: search finds a booking folded into the week "+N" chip', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const crowded = [
+      { ...layoutBooking('0041', monday, '05:30', '06:30'), bayId: BAY_ID, customer: { id: 'c-41', displayName: 'Anna Aigner' } },
+      { ...layoutBooking('0042', monday, '07:00', '08:00'), bayId: BAY_ID, customer: { id: 'c-42', displayName: 'Berta Bauer' } },
+      { ...layoutBooking('0043', monday, '09:00', '10:00'), bayId: BAY_ID, customer: { id: 'c-43', displayName: 'Cäcilia Christ' } },
+    ]
+    await openLayout(page, 'week', crowded)
+    await expect(page.getByTestId('planner-booking-0043')).toHaveCount(0)
+
+    await page.getByTestId('planner-booking-search').fill('christ')
+
+    await expect(page.getByTestId('planner-booking-search-count')).toHaveText('1 Treffer')
+    const hit = page.getByTestId('planner-booking-0043')
+    await expect(hit).toBeVisible()
+    await expect(hit).toHaveClass(/ring-primary/)
+    await testInfo.attach('aut-2082-search-overflow-match-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
   test('AUT-2082: search highlights matches, reports no match and clears', async ({ page }, testInfo) => {
     await mockShellRoutes(page)
     await page.setViewportSize({ width: 1280, height: 812 })

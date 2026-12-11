@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { components } from '@/api/generated/openapi'
@@ -13,6 +13,7 @@ import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
 import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
 import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { PlannerHighlightContext } from './planner-pending-moves'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -50,6 +51,21 @@ function WeekCellNote({ isPast, hours }: { isPast: boolean; hours: EffectiveHour
   return <p className="text-xs text-muted-foreground px-1">{text}</p>
 }
 
+/** Search matches come first so a hit is never folded into the "+N" chip (AUT-2082). */
+function splitWeekCellBookings(bookings: PlannerBooking[], highlighted: ReadonlySet<string>) {
+  const sorted = [...bookings].sort(
+    (a, b) =>
+      Number(highlighted.has(b.orderId)) - Number(highlighted.has(a.orderId)) ||
+      Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt),
+  )
+  const hidden = sorted.slice(VISIBLE_BOOKINGS)
+  return {
+    visible: sorted.slice(0, VISIBLE_BOOKINGS),
+    hiddenCount: hidden.length,
+    hiddenMatch: hidden.some((booking) => highlighted.has(booking.orderId)),
+  }
+}
+
 function WeekDayCell({
   bayId,
   date,
@@ -79,10 +95,8 @@ function WeekDayCell({
   const { t } = useTranslation('workshop')
   const droppableId = `planner-week-slot-${bayId}__${date}`
   const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast || isInactiveBay })
-  const sortedBookings = [...bookings].sort(
-    (a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt),
-  )
-  const hiddenCount = sortedBookings.length - VISIBLE_BOOKINGS
+  const highlighted = useContext(PlannerHighlightContext)
+  const { visible, hiddenCount, hiddenMatch } = splitWeekCellBookings(bookings, highlighted)
 
   return (
     <div
@@ -99,18 +113,20 @@ function WeekDayCell({
         onClick={() => onDayClick(bayId, date, startIso)}
         aria-label={t('planner.grid.bookSlotAria')}
       />
-      {sortedBookings.slice(0, VISIBLE_BOOKINGS).map((booking) => (
+      {visible.map((booking) => (
         <PlannerBookingBlock
           key={booking.orderId}
           booking={booking}
           isConflict={isBookingInHoursConflict(booking, hours, timezone, date, now)}
+          timezone={timezone}
           week={{ date, timezone }}
         />
       ))}
       {hiddenCount > 0 && (
         <button
           type="button"
-          className="relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11"
+          data-highlighted={hiddenMatch ? 'true' : undefined}
+          className={`relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent ${hiddenMatch ? 'ring-2 ring-primary' : ''} focus-visible:ring-1 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11`}
           aria-label={t('planner.grid.moreOrders', { count: hiddenCount, date: formatDateLabel(date, timezone) })}
           onClick={() => onShowDay(date)}
         >
