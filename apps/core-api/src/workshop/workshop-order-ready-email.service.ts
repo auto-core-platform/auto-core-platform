@@ -138,20 +138,9 @@ export class WorkshopOrderReadyEmailService {
   }
 
   async resend(orderId: string): Promise<WorkshopReadyEmailNotice> {
-    assertBackOfficeRole(
-      this.tenantContext,
+    const { scope, actorUserId } = await this.resolveAdvisor(
       'Resending the ready-for-pickup email',
     );
-    const scope = await resolveEstimateScope({
-      prisma: this.prisma,
-      tenantContext: this.tenantContext,
-      siteContext: this.siteContext,
-    });
-    const actorUserId = await resolveActorUserId({
-      prisma: this.prisma,
-      tenantContext: this.tenantContext,
-      tenantId: scope.tenantId,
-    });
     const occurredAt = new Date();
     const occurrenceId = randomUUID();
     const queuedOutboxId = await this.prisma
@@ -251,20 +240,9 @@ export class WorkshopOrderReadyEmailService {
 
   /** Records that the advisor told the customer by phone (AUT-2028). The actor and time come from the audit row. */
   async recordPhoneInformed(orderId: string): Promise<void> {
-    assertBackOfficeRole(
-      this.tenantContext,
+    const { scope, actorUserId } = await this.resolveAdvisor(
       'Recording a phone ready notification',
     );
-    const scope = await resolveEstimateScope({
-      prisma: this.prisma,
-      tenantContext: this.tenantContext,
-      siteContext: this.siteContext,
-    });
-    const actorUserId = await resolveActorUserId({
-      prisma: this.prisma,
-      tenantContext: this.tenantContext,
-      tenantId: scope.tenantId,
-    });
     const order = await this.prisma.workshopOrder.findFirst({
       where: { id: orderId, tenant_id: scope.tenantId, site_id: scope.siteId },
       select: { status: true, purpose: true },
@@ -290,6 +268,22 @@ export class WorkshopOrderReadyEmailService {
       source: READY_PHONE_AUDIT_SOURCE,
       after: { workshop_order_id: orderId, channel: 'PHONE' },
     });
+  }
+
+  /** Role check, tenant/site scope and the signed-in advisor, shared by the advisor actions on the ready notice. */
+  private async resolveAdvisor(action: string) {
+    assertBackOfficeRole(this.tenantContext, action);
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    const actorUserId = await resolveActorUserId({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      tenantId: scope.tenantId,
+    });
+    return { scope, actorUserId };
   }
 
   async loadNoticeForOrder(

@@ -5,11 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Loader2, Mail } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  recordWorkshopReadyPhoneInformed,
-  resendWorkshopReadyEmail,
-  type WorkshopReadyEmailNotice,
-} from '@/api/workshop-ready-email'
+import { resendWorkshopReadyEmail, type WorkshopReadyEmailNotice } from '@/api/workshop-ready-email'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -21,6 +17,7 @@ import {
   type WorkOrderReadyEmailActionRecord,
 } from '@/features/actions/work-order-ready-email-actions'
 import { getErrorMessage } from '@/lib/error-utils'
+import { useReadyPhoneInformed } from './use-ready-phone-informed'
 import { ReadyEmailConfirmDialog } from './ReadyEmailConfirmDialog'
 import { canRecordPhoneInformed, isReadyEmailProblem, readyEmailFix } from './ready-email-actions'
 
@@ -72,6 +69,45 @@ function ResendButton({ pending, onClick }: { pending: boolean; onClick: () => v
       )}
     </Button>
   )
+}
+
+function PhoneInformedButton({
+  code,
+  pending,
+  onClick,
+}: {
+  code: WorkshopReadyEmailNotice['code']
+  pending: boolean
+  onClick: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  if (!canRecordPhoneInformed(code)) return null
+  return (
+    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={pending} onClick={onClick}>
+      {t('readyEmail.phoneInformed')}
+    </Button>
+  )
+}
+
+function DeliveryStatusLine({ code }: { code: WorkshopReadyEmailNotice['code'] }) {
+  const { t } = useTranslation('workshop')
+  if (code === 'QUEUED') {
+    return (
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+        {t('readyEmail.queued')}
+      </p>
+    )
+  }
+  if (code === 'SENT') {
+    return (
+      <p className="flex items-center gap-2 text-xs text-success">
+        <AlertTriangle className="h-3 w-3 opacity-0" aria-hidden="true" />
+        {t('readyEmail.sent')}
+      </p>
+    )
+  }
+  return null
 }
 
 function FixAction({
@@ -144,19 +180,7 @@ export function WorkshopReadyEmailNotice({
     },
   })
   const { mutate: resendMutate } = resend
-  const [phonePending, setPhonePending] = useState(false)
-  const recordPhone = useCallback(async () => {
-    setPhonePending(true)
-    try {
-      await recordWorkshopReadyPhoneInformed(orderId)
-      toast.success(t('readyEmail.phoneSuccess'))
-      await refresh()
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('readyEmail.phoneError')))
-    } finally {
-      setPhonePending(false)
-    }
-  }, [orderId, refresh, t])
+  const { pending: phonePending, record: recordPhone } = useReadyPhoneInformed(orderId, refresh)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const access = useAccess()
   const navigate = useNavigate()
@@ -196,31 +220,9 @@ export function WorkshopReadyEmailNotice({
             onResend={() => void resend.mutate()}
             onConfirm={() => setConfirmOpen(true)}
           />
-          {canRecordPhoneInformed(notice.code) ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              disabled={phonePending}
-              onClick={() => void recordPhone()}
-            >
-              {t('readyEmail.phoneInformed')}
-            </Button>
-          ) : null}
+          <PhoneInformedButton code={notice.code} pending={phonePending} onClick={() => void recordPhone()} />
         </div>
-        {notice.code === 'QUEUED' ? (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-            {t('readyEmail.queued')}
-          </p>
-        ) : null}
-        {notice.code === 'SENT' ? (
-          <p className="flex items-center gap-2 text-xs text-success">
-            <AlertTriangle className="h-3 w-3 opacity-0" aria-hidden="true" />
-            {t('readyEmail.sent')}
-          </p>
-        ) : null}
+        <DeliveryStatusLine code={notice.code} />
       </AlertDescription>
       <ReadyEmailConfirmDialog
         open={confirmOpen}
