@@ -10268,6 +10268,18 @@
             }
           },
           {
+            "name": "waitingTasks",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -10384,6 +10396,18 @@
             }
           },
           {
+            "name": "waitingTasks",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -10405,6 +10429,93 @@
           }
         },
         "summary": "Bounded match count for the workshop order list (ADR-0035)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/pick-list": {
+      "get": {
+        "operationId": "WorkshopController_pickList",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (max 100)",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Free-text search: order number, customer, plate or vehicle",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "orderNo, customer, vehicle, status, partLines, requiredQty; default createdAt",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051)",
         "tags": [
           "Workshop"
         ]
@@ -42418,6 +42529,64 @@
           "end"
         ]
       },
+      "PlannerUnassignedOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS"
+            ]
+          },
+          "mechanicId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerVehicleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "status"
+        ]
+      },
       "PlannerGridResponseDto": {
         "type": "object",
         "properties": {
@@ -42465,6 +42634,17 @@
             "items": {
               "$ref": "#/components/schemas/PlannerOnlineRequestDto"
             }
+          },
+          "unassignedOrders": {
+            "description": "Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerUnassignedOrderDto"
+            }
+          },
+          "unassignedTotal": {
+            "type": "number",
+            "description": "Number of all matching unassigned orders (not limited)."
           }
         },
         "required": [
@@ -42476,7 +42656,9 @@
           "holidays",
           "employeesAway",
           "bookings",
-          "onlineRequests"
+          "onlineRequests",
+          "unassignedOrders",
+          "unassignedTotal"
         ]
       },
       "PlannerFreeSlotDto": {
@@ -44511,6 +44693,11 @@
           "fuelLevel": {
             "type": "number"
           },
+          "appointmentTypeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist)."
+          },
           "reportedIssue": {
             "type": "string"
           },
@@ -44705,6 +44892,10 @@
           "catalogItemId": {
             "type": "string",
             "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the catalog item (order detail only); decides whether fractional quantities can be picked."
           },
           "partExecutionStatus": {
             "type": "string",

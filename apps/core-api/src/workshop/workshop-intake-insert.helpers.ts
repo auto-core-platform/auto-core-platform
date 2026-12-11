@@ -23,6 +23,7 @@ import {
   vehicleHasActiveOrderConflict,
 } from './workshop-intake-scheduled.helpers.js';
 import { createPickerlTaskAndInspection } from './workshop-pickerl.helpers.js';
+import { createAppointmentTypeTask } from '../online-booking/online-booking-accept-task.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   appendWorkshopOrderScheduledDomainEvent,
@@ -286,6 +287,34 @@ export async function attachPickerlTaskIfRequested(
   });
 }
 
+/**
+ * AUT-2077: a scheduled order created from the planner keeps its appointment type as a task (tenant-scoped,
+ * active types only). The order is reloaded so the caller receives the task graph.
+ */
+export async function attachAppointmentTypeTaskIfRequested(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  order: WorkshopOrderWithRelations,
+  appointmentTypeId: string | undefined,
+): Promise<WorkshopOrderWithRelations> {
+  if (!appointmentTypeId) {
+    return order;
+  }
+  const type = await tx.workshopAppointmentType.findFirst({
+    where: { id: appointmentTypeId, tenant_id: tenantId, is_active: true },
+    select: { id: true },
+  });
+  if (!type) {
+    throw new NotFoundException('Appointment type not found');
+  }
+  await createAppointmentTypeTask(tx, tenantId, order.id, type.id);
+  return tx.workshopOrder.findFirstOrThrow({
+    where: { id: order.id, tenant_id: tenantId, site_id: siteId },
+    include: ORDER_WITH_RELATIONS,
+  });
+}
+
 export async function executeCreateOrder(
   params: ExecuteCreateOrderParams,
 ): Promise<WorkshopOrderWithRelations> {
@@ -376,11 +405,18 @@ export async function executeCreateOrder(
       traceId: traceId ?? randomUUID(),
     });
   }
-  return attachPickerlTaskIfRequested(
+  const withTypeTask = await attachAppointmentTypeTaskIfRequested(
     tx,
     tenantId,
     siteId,
     order,
+    isScheduled ? dto.appointmentTypeId : undefined,
+  );
+  return attachPickerlTaskIfRequested(
+    tx,
+    tenantId,
+    siteId,
+    withTypeTask,
     dto.createPickerlTask,
   );
 }

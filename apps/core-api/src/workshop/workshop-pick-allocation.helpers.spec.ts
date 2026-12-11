@@ -202,6 +202,55 @@ describe('workshop-pick-allocation.helpers', () => {
       );
     });
 
+    it('rejects a fractional quantity for a piece article with WORKSHOP_PICK_QUANTITY_NOT_WHOLE', () => {
+      const pieceLine: PickLine = { ...line1, unit: 'pcs' };
+      const lines = new Map([['line-1', pieceLine]]);
+      const reservationsByLine = new Map([
+        ['line-1', [makeReservation('res-1', 5)]],
+      ]);
+      const requestedPicks = new Map([
+        [
+          'line-1',
+          { workshopTaskLineItemId: 'line-1', quantity: new Decimal('0.5') },
+        ],
+      ]);
+
+      expect(
+        thrownResponse(() =>
+          calculatePickAllocations(lines, reservationsByLine, requestedPicks),
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_PICK_QUANTITY_NOT_WHOLE',
+          itemNo: 'OIL-1',
+          unit: 'pcs',
+        }),
+      );
+    });
+
+    it('allows a decimal quantity such as 4.5 for a litre article', () => {
+      const litreLine: PickLine = { ...line1, unit: 'l' };
+      const lines = new Map([['line-1', litreLine]]);
+      const reservationsByLine = new Map([
+        ['line-1', [makeReservation('res-1', 5)]],
+      ]);
+      const requestedPicks = new Map([
+        [
+          'line-1',
+          { workshopTaskLineItemId: 'line-1', quantity: new Decimal('4.5') },
+        ],
+      ]);
+
+      const plans = calculatePickAllocations(
+        lines,
+        reservationsByLine,
+        requestedPicks,
+      );
+
+      expect(plans).toHaveLength(1);
+      expect(plans[0].quantity.toString()).toBe('4.5');
+    });
+
     it('throws UnprocessableEntityException if requested quantity exceeds available reservations', () => {
       const lines = new Map([['line-1', line1]]);
       const reservationsByLine = new Map([
@@ -381,6 +430,7 @@ describe('workshop-pick-allocation.helpers', () => {
         catalog_item_id: 'item-1',
         quantity: new Decimal(2),
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+        catalog_item: { unit: 'l' },
       };
       const resRow = {
         id: 'res-1',
@@ -415,7 +465,11 @@ describe('workshop-pick-allocation.helpers', () => {
         mockLockRows,
       );
 
-      expect(result.lines.get('line-1')).toEqual(lineRow);
+      const { catalog_item: _catalogItem, ...lineWithoutCatalog } = lineRow;
+      expect(result.lines.get('line-1')).toEqual({
+        ...lineWithoutCatalog,
+        unit: 'l',
+      });
       expect(result.reservationsByLine.get('line-1')).toEqual([resRow]);
       expect(mockLockRows).toHaveBeenCalledTimes(3);
       expect(mockLockRows).toHaveBeenCalledWith(

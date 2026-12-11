@@ -15,9 +15,11 @@ import {
 } from '@prisma/client';
 import type { RecordTransactionParams } from '../inventory/ledger.service.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
+import { isFractionalUnit } from './workshop-pick-units.js';
 import {
   pickInsufficientStockError,
   pickLineNotCatalogBackedError,
+  pickQuantityNotWholeError,
   pickQuantityExceedsReservedError,
   pickSourceBinMissingError,
   pickSourceLocationUnavailableError,
@@ -45,6 +47,8 @@ export type PickLine = {
   catalog_item_id: string | null;
   quantity: Decimal;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
+  /** Unit of the catalog item; decides whether fractions may be picked (AUT-2057). */
+  unit?: string | null;
 };
 
 export type ReservationSlice = {
@@ -237,6 +241,7 @@ export function calculatePickAllocations(
       );
     }
     assertCatalogBackedPickLines([line]);
+    assertQuantityAllowedForUnit(line, requestedPick.quantity);
 
     const reservations = (reservationsByLine.get(line.id) ?? []).filter(
       (reservation) => reservation.status === PartsReservationStatus.OPEN,
@@ -388,6 +393,15 @@ function assertCatalogBackedPickLines(
   }
 }
 
+/** AUT-2057: piece articles are picked in whole numbers; only litre/metre-like units take decimals. */
+function assertQuantityAllowedForUnit(line: PickLine, quantity: Decimal): void {
+  if (quantity.isInteger() || isFractionalUnit(line.unit)) return;
+  throw pickQuantityNotWholeError({
+    itemNo: line.item_no,
+    unit: line.unit ?? '',
+  });
+}
+
 /**
  * Async. Loads lines and reservations for the requested pick context and acquires row-level locks.
  */
@@ -426,6 +440,7 @@ export async function loadAndLockPickContext(
       catalog_item_id: true,
       quantity: true,
       part_execution_status: true,
+      catalog_item: { select: { unit: true } },
     },
   });
 
@@ -448,6 +463,7 @@ export async function loadAndLockPickContext(
       catalog_item_id: true,
       quantity: true,
       part_execution_status: true,
+      catalog_item: { select: { unit: true } },
     },
   });
   await lockRows(
@@ -493,7 +509,12 @@ export async function loadAndLockPickContext(
     reservations.map((reservation) => reservation.id),
   );
 
-  const linesById = new Map(lines.map((line) => [line.id, line]));
+  const linesById = new Map<string, PickLine>(
+    lines.map(({ catalog_item, ...line }) => [
+      line.id,
+      { ...line, unit: catalog_item?.unit ?? null },
+    ]),
+  );
   const reservationsByLine = new Map<string, ReservationSlice[]>();
   for (const reservation of reservations) {
     const lineReservations =
