@@ -60,6 +60,27 @@ Release consistency rule:
 - Backend env file: `apps/core-api/.env`
 - Frontend env file: `apps/core-web/.env.local`
 
+### ElevenLabs demo agent
+
+Store the ElevenLabs API key as a version of `acp-core-api-elevenlabs-api-key`
+in the `auto-core-platform` project. Local users who pull it need Secret Manager
+Secret Accessor on that secret. Keep the key in the backend environment.
+
+To include the key in a local pull, add this entry to `secrets` in the `core-api`
+target of your ignored `secrets/gsm-mapping.json`.
+
+```json
+"ELEVENLABS_API_KEY": {
+  "name": "acp-core-api-elevenlabs-api-key",
+  "projectId": "auto-core-platform"
+}
+```
+
+`npm --prefix apps/core-api run secrets:pull` replaces `apps/core-api/.env`
+with the mapped values. After the pull, set `ELEVENLABS_DEMO_AGENT_ID` to your
+agent ID in that file. Set `VITE_ENABLE_DEMO_AGENT=true` in
+`apps/core-web/.env.local` when preparing a local demo.
+
 ## 5. Recommended Team Practice
 
 1. Keep secret values only in GSM.
