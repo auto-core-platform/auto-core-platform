@@ -18,6 +18,7 @@ const totalsFor = (from: string) => ({
 export const kpiReport = (from: string, to: string, groupBy: string) => ({
   data: [], totals: totalsFor(from),
   meta: { from, to, effective_to: to > TODAY ? TODAY : to, timezone: 'Europe/Vienna', groupBy, unassigned_mechanic_count: 0, unassigned_orders: [] },
+  throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: { issued_cost: '0.00', workshop_issued_cost: '0.00', counter_issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
 })
 

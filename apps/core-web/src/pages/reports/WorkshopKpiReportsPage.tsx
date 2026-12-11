@@ -13,6 +13,7 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { KPI_UNASSIGNED_ROW_KEY, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
+import { ThroughputCard } from './workshop-kpi-throughput-card'
 import { KpiFilters, PartsTurnoverCard, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { KpiLaborSection } from './workshop-kpi-matrix-card'
 import { buildKpiMatrix, isMatrixReport, matrixMetricValue, matrixRowSums, type KpiMatrixMetric, type KpiPeriodMode } from './workshop-kpi-matrix'
@@ -256,6 +257,7 @@ export default function WorkshopKpiReportsPage() {
         metric={matrixMetric}
         onMetricChange={state.setMatrixMetric}
       />
+      <ThroughputCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
       <UnbilledWorkCard report={report.data} missing={missingValue} showLink={state.isActiveSite} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
