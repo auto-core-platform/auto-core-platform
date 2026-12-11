@@ -114,7 +114,8 @@ describe('WorkshopOrderPickDrawer', () => {
 
     const quantityInput = screen.getByLabelText(qtyLabel)
     expect(quantityInput).toHaveValue(2)
-    expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.getByTestId('pick-tote-assigned')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.queryByRole('combobox')).toBeNull()
 
     fireEvent.change(quantityInput, { target: { value: '1' } })
     expect(quantityInput).toHaveValue(1)
@@ -128,7 +129,7 @@ describe('WorkshopOrderPickDrawer', () => {
     )
 
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
-    expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
   // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
@@ -253,15 +254,15 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(toast.error).not.toHaveBeenCalled()
     })
 
-    it('keeps the order tote and shows no marker when nothing is occupied', () => {
+    it('locks the order tote and shows no marker when nothing is occupied', () => {
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
       mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({
         data: { totes: totes.totes.map((t) => ({ ...t, occupiedByOrderNumber: null })), suggestedLocationId: 'tote-1' },
       } as never)
       renderDrawer()
 
-      expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
-      fireEvent.click(screen.getByRole('combobox'))
+      expect(screen.getByTestId('pick-tote-assigned')).toHaveTextContent('TOTE-01 - Primary Tote')
+      expect(screen.queryByRole('combobox')).toBeNull()
       expect(screen.queryByTestId('pick-tote-occupied')).toBeNull()
     })
   })
