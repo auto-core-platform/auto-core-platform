@@ -9377,6 +9377,7 @@ export interface components {
             /** @enum {string} */
             type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
             parent_id?: string | null;
+            is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
             _count?: components["schemas"]["LocationCountsDto"];
             /** Format: date-time */
@@ -9392,6 +9393,7 @@ export interface components {
             /** @enum {string} */
             type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
             parent_id?: string | null;
+            is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
             _count?: components["schemas"]["LocationCountsDto"];
             /** Format: date-time */
@@ -21511,7 +21513,9 @@ export interface operations {
     };
     LocationController_getTree: {
         parameters: {
-            query?: never;
+            query?: {
+                includeInactive?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21570,7 +21574,9 @@ export interface operations {
     };
     LocationController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                includeInactive?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

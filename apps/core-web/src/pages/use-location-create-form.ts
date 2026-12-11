@@ -9,10 +9,10 @@ import type { SeriesRange } from './location-series-fields'
 const EMPTY_ITEM = { name: '', code: '', type: 'warehouse' as LocationType, parentId: '' }
 const DEFAULT_RANGE: SeriesRange = { from: '1', to: '50' }
 
-function flatten(nodes: StorageLocation[], result: StorageLocation[] = []) {
+export function flattenLocations(nodes: StorageLocation[], result: StorageLocation[] = []) {
     nodes.forEach(node => {
         result.push(node)
-        if (node.children) flatten(node.children, result)
+        if (node.children) flattenLocations(node.children, result)
     })
     return result
 }
@@ -33,7 +33,7 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
     const [seriesRange, setSeriesRange] = React.useState(DEFAULT_RANGE)
     const isTote = newItem.type === 'staging_tote'
 
-    const flatLocations = tree ? flatten(tree) : []
+    const flatLocations = tree ? flattenLocations(tree) : []
     const warehouses = flatLocations.filter(loc => loc.type === 'warehouse')
     const onlyWarehouseId = warehouses.length === 1 ? warehouses[0].id : ''
 

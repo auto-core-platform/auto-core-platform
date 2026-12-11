@@ -2,11 +2,15 @@ import { LocationType, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { LocationScope } from './location-hierarchy.helpers.js';
 
-const listWhere = (scope: LocationScope): Prisma.StorageLocationWhereInput => ({
+const listWhere = (
+  scope: LocationScope,
+  includeInactive = false,
+): Prisma.StorageLocationWhereInput => ({
   tenant_id: scope.tenantId,
   site_id: scope.siteId,
   is_system: false,
   deletedAt: null,
+  ...(includeInactive ? {} : { is_active: true }),
 });
 
 export type LocationListItem = Prisma.StorageLocationGetPayload<{
@@ -34,9 +38,14 @@ export function toLocationTree(
 
 export async function findScopedLocations<
   TInclude extends Prisma.StorageLocationInclude,
->(prisma: PrismaService, scope: LocationScope, include: TInclude) {
+>(
+  prisma: PrismaService,
+  scope: LocationScope,
+  include: TInclude,
+  includeInactive = false,
+) {
   return prisma.storageLocation.findMany({
-    where: listWhere(scope),
+    where: listWhere(scope, includeInactive),
     orderBy: { name: 'asc' },
     include,
   });

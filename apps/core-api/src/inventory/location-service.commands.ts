@@ -37,16 +37,21 @@ export class LocationService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  async findAll() {
+  async findAll(includeInactive = false) {
     const scope = await resolveLocationScope(
       this.tenantContext,
       this.siteContext,
     );
-    return findScopedLocations(this.prisma, scope, locationInclude);
+    return findScopedLocations(
+      this.prisma,
+      scope,
+      locationInclude,
+      includeInactive,
+    );
   }
 
-  async getTree(): Promise<LocationTreeNode[]> {
-    return toLocationTree(await this.findAll());
+  async getTree(includeInactive = false): Promise<LocationTreeNode[]> {
+    return toLocationTree(await this.findAll(includeInactive));
   }
 
   async getChildren(parentId: string) {
@@ -85,13 +90,17 @@ export class LocationService {
       code?: string;
       type?: LocationType;
       parentId?: string;
+      isActive?: boolean;
     },
   ) {
     const scope = await resolveLocationScope(
       this.tenantContext,
       this.siteContext,
     );
-    return updateStorageLocation(this.prisma, scope, id, data);
+    return this.prisma.$transaction(async (tx) => {
+      await lockActiveSiteForLocationWrites(tx, scope);
+      return updateStorageLocation(tx, scope, id, data);
+    });
   }
 
   async remove(id: string) {
