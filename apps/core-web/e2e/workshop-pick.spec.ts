@@ -325,6 +325,63 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  // AUT-2050: the search box sends the typed text to the backend, which matches part number, description and plate.
+  for (const term of ['BP-1014', 'bp1014', 'Brake', 'W7741UA']) {
+    test(`finds the order for "${term}" in the queue search at 375px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const searches: string[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        const search = new URL(route.request().url()).searchParams.get('search') ?? '';
+        searches.push(search);
+        const hit = search.toLowerCase() === term.toLowerCase();
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockListResponse(
+              hit
+                ? [
+                    createMockWorkshopOrder({
+                      id: 'ws-search',
+                      order_number: 'WO-2026-0003',
+                      status: 'IN_PROGRESS',
+                      tasks: pickTask([pickPart('l-open', 'BP-1014', 'PENDING_PICK')]),
+                    }),
+                  ]
+                : [],
+            ) as never,
+          ),
+        });
+      });
+
+      await page.goto('/workshop/pick-list');
+      await page.getByPlaceholder(PICK.queue.searchPlaceholder).fill(term);
+
+      const rows = page.locator('[data-table-row="true"]');
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first().getByText('WO-2026-0003', { exact: true })).toBeVisible();
+      expect(searches).toContain(term);
+      await testInfo.attach(`pick-queue-search-${term.toLowerCase()}-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('shows no row when the queue search matches nothing at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockQueueOrders(page, []);
+
+    await page.goto('/workshop/pick-list?search=NOPE-0000');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+    await testInfo.attach('pick-queue-search-no-match-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('shows an empty queue when every order is fully picked at 375px', async ({
     page,
   }, testInfo) => {
