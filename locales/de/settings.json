@@ -1102,6 +1102,7 @@
     }
   },
   "voiceTranslation": {
+    "loadFailed": "Einstellungen konnten nicht geladen werden.",
     "loading": "Einstellungen zur Sprachübersetzung werden geladen…",
     "targetLanguage": "Zielsprache",
     "projectId": "Google-Projekt-ID",

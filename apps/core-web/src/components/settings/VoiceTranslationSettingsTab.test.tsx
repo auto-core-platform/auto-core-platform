@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import deSettings from '../../../../../locales/de/settings.json'
 import { VoiceTranslationSettingsTab } from './VoiceTranslationSettingsTab'
@@ -12,6 +12,8 @@ const mockSettings = vi.hoisted(() => ({
     hasGoogleCredential: false,
   },
   isLoading: false,
+  isError: false,
+  refetch: vi.fn(),
 }))
 
 vi.mock('@/api/voice-translation', () => ({
@@ -31,6 +33,8 @@ function renderTab() {
 describe('VoiceTranslationSettingsTab', () => {
   beforeEach(() => {
     mockSettings.data.hasGoogleCredential = false
+    mockSettings.isError = false
+    mockSettings.refetch.mockClear()
   })
 
   it('renders short status "Nicht konfiguriert" when credential is not configured', () => {
@@ -55,5 +59,16 @@ describe('VoiceTranslationSettingsTab', () => {
     expect(
       screen.getByRole('button', { name: deSettings.voiceTranslation.credentialInfoAria }),
     ).toBeInTheDocument()
+  })
+
+  it('shows an error with retry instead of default values when loading fails', () => {
+    mockSettings.isError = true
+    renderTab()
+
+    expect(screen.getByText(deSettings.voiceTranslation.loadFailed)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deSettings.voiceTranslation.save })).not.toBeInTheDocument()
+    expect(screen.queryByText(deSettings.voiceTranslation.credentialNotConfigured)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(mockSettings.refetch).toHaveBeenCalledTimes(1)
   })
 })
