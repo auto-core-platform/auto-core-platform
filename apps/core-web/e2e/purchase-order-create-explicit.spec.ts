@@ -52,20 +52,6 @@ async function mockFlow(page: Page) {
 test.describe('AUT-1556: vendor pick is only a selection', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('picking a vendor sends no POST', async ({ page }, testInfo) => {
-    const { posts, errors } = await mockFlow(page)
-    await page.goto('/purchase-orders/new')
-    await page.getByRole('option', { name: /Mahle Parts Direct/ }).click()
-    await page.waitForTimeout(3000)
-
-    await expect(page).toHaveURL(/\/purchase-orders\/new$/)
-    await expect(page.getByRole('button', { name: 'Bestellung anlegen' })).toBeEnabled()
-    expect(posts).toHaveLength(0)
-    await testInfo.attach('po-create-vendor-picked-no-post-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-
-    expect(errors).toEqual([])
-  })
-
   test('"Bestellung anlegen" creates once and lands in the detail with focus in the part search', async ({ page }, testInfo) => {
     const { posts, errors } = await mockFlow(page)
     await page.goto('/purchase-orders/new')

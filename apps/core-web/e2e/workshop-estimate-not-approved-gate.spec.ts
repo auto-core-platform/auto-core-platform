@@ -179,7 +179,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
   })
 
-  test('proceeding without approval needs a reason and sends it with the repeat', async ({ page }, testInfo) => {
+  test('proceeding without approval needs a reason and sends it with the repeat', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     await mockOrder(page)
     const bodies = await mockTaskPatch(page)
     const problems = watchErrors(page)
@@ -228,7 +228,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await expect(dialog.getByRole('button', { name: 'Continue without approval' })).toBeVisible()
   })
 
-  test('the invoice draft asks the same and repeats with the reason', async ({ page }) => {
+  test('the invoice draft asks the same and repeats with the reason', { tag: ['@golden-invoice', '@golden-workshop'] }, async ({ page }) => {
     await mockOrder(page, 'COMPLETED')
     const draftBodies: Array<Record<string, unknown>> = []
     await page.route(DRAFT_INVOICE, async (route) => {

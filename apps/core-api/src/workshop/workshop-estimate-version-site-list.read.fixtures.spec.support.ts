@@ -9,6 +9,7 @@ export type EstimateVersionFixture = {
   total_net: null;
   total_gross: null;
   approvals: [];
+  overruns: [];
   estimate: {
     estimate_number: string;
     workshop_order_id: string;

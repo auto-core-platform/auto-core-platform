@@ -11,6 +11,14 @@ describe('Workshop orders dry-run endpoint wiring', () => {
     expect(isSupported).toBe(true);
   });
 
+  it('decorates POST /api/workshop/orders/:id/cancel (WorkshopOrdersController.cancelOrder)', () => {
+    const isSupported = Reflect.getMetadata(
+      DRY_RUN_SUPPORTED_KEY,
+      WorkshopOrdersController.prototype.cancelOrder,
+    );
+    expect(isSupported).toBe(true);
+  });
+
   it('decorates PATCH /api/workshop/orders/:orderId/tasks/:taskId/line-items (WorkshopOrderTasksController.replaceTaskLineItems)', () => {
     const isSupported = Reflect.getMetadata(
       DRY_RUN_SUPPORTED_KEY,

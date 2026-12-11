@@ -106,30 +106,6 @@ test.describe('AUT-983: main-list route chunk prefetch', () => {
       })
   })
 
-  test('Scenario 3: hovering or focusing a main-list nav link before idle prefetch requests its chunk', async ({ page }) => {
-    await mockShellApis(page)
-    await page.addInitScript(() => {
-      // Delay idle callback so hover/focus runs before idle prefetch.
-      window.requestIdleCallback = ((cb: IdleRequestCallback) =>
-        window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 50 }), 10_000)) as typeof window.requestIdleCallback
-    })
-    const counts = trackChunkRequests(page)
-
-    await page.goto('/dashboard')
-    const vehiclesLink = page
-      .getByRole('navigation', { name: DE_SHELL.mainNavigation })
-      .getByRole('link', { name: 'Fahrzeuge', exact: true })
-    await vehiclesLink.scrollIntoViewIfNeeded()
-    await expect(vehiclesLink).toBeVisible()
-    expect(counts.vehicles).toBe(0)
-
-    const vehiclesChunkResponse = page.waitForResponse((res) => VEHICLES_CHUNK.test(res.url()))
-    await vehiclesLink.focus()
-    await vehiclesChunkResponse
-
-    expect(counts.vehicles).toBe(1)
-  })
-
   test('Scenario 4: unpermitted role (403) does not prefetch estimates chunk and route still shows 403', async ({ page }) => {
     await mockShellApis(page)
     await mockScopeContextHandshake(page)

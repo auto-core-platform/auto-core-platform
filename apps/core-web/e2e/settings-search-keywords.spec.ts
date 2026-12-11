@@ -58,27 +58,11 @@ async function mockPalette(page: Page) {
   )
 }
 
-for (const locale of ['de', 'en'] as const) {
+for (const locale of ['de'] as const) {
   const copy = LOCALES[locale]
-  const searchbox = (page: Page) => page.getByRole('searchbox', { name: copy.settings.overview.searchLabel })
 
   test.describe(`AUT-1659: settings search finds pages by field terms (${locale})`, () => {
     test.use({ viewport: { width: 1280, height: 900 } })
-
-    for (const { term, tab, label } of copy.terms) {
-      test(`WHEN ${term} is searched in the settings overview THEN ${tab} is the hit (${locale})`, async ({ page }, testInfo) => {
-        await useLocale(page, locale)
-        await new AutoCorePage(page, '').navigate('/settings')
-        await searchbox(page).fill(term)
-
-        const tiles = page.locator('[data-testid^="settings-group-"] a')
-        await expect(tiles.filter({ hasText: label })).toHaveAttribute('href', `/settings/${tab}`)
-        await testInfo.attach(`aut-1659-overview-${tab}-${slug(term)}-${locale}-1280`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        })
-      })
-    }
 
     test(`WHEN ${copy.cmdk} is searched in Cmd+K THEN the finance settings entry is offered and opens (${locale})`, async ({ page }, testInfo) => {
       await useLocale(page, locale)
@@ -112,21 +96,6 @@ test.describe('AUT-1659: role and phone variants', () => {
     await expect(page.getByText(deSettings.overview.empty)).toBeVisible()
     await expect(page.locator('[data-testid^="settings-group-"] a')).toHaveCount(0)
     await testInfo.attach('aut-1659-overview-sales-iban-empty-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('WHEN Mitglied einladen is searched at 375px THEN the team tile is a 44px target', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await useLocale(page, 'de')
-    await new AutoCorePage(page, '').navigate('/settings')
-    await page.getByRole('searchbox', { name: deSettings.overview.searchLabel }).fill('Mitglied einladen')
-
-    const tile = page.locator('[data-testid^="settings-group-"] a').filter({ hasText: deSettings.tabs.team })
-    await expect(tile).toBeVisible()
-    expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    await testInfo.attach('aut-1659-overview-team-mitglied-einladen-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

@@ -116,7 +116,14 @@ describe('workshop-pickerl.helpers', () => {
         site_id: 'site-1',
         vehicle_id: 'vehicle-1',
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
-        tasks: { some: { title: '§57a Begutachtung' } },
+        inspections: {
+          some: {
+            inspection_template: {
+              tenant_id: 'tenant-1',
+              code: 'PICKERL_57A_PREP',
+            },
+          },
+        },
       },
       include: expect.any(Object),
     });

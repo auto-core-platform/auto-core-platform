@@ -133,32 +133,33 @@ test.describe('AUT-629: legacy history tab', () => {
     await shot(historyPanel(page), testInfo, 'legacy-history-error-de-375')
   })
 
-  test('opens a read-only detail grouped by job and offers only the correction action', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await mockCustomer(page, [summary])
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=history`)
-    await page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') }).click()
-
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText(legacy.job.replace('{{number}}', 'J1'))).toBeVisible()
-    await expect(dialog.getByText('Annual service')).toBeVisible()
-    await expect(dialog.getByText('Service labor')).toBeVisible()
-    await expect(dialog.getByText(/· 1 h/)).toBeVisible()
-    await expect(dialog.getByText(/1\.000/)).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: legacy.correction })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /stornieren|gutschrift|bearbeiten|drucken/i })).toHaveCount(0)
-    await shot(page, testInfo, 'legacy-history-detail-de-375')
-  })
-
   test('the correction prefills a new ACP document with the legacy number', async ({ page }, testInfo) => {
     await mockCustomer(page, [summary])
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=history`)
-    await page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') }).click()
-    await page.getByRole('dialog').getByRole('button', { name: legacy.correction }).click()
+    await test.step('the correction prefills a new ACP document with the legacy number (desktop)', async () => {
+      await page.goto(`/customers/${CUSTOMER_ID}?tab=history`)
+      await page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') }).click()
+      await page.getByRole('dialog').getByRole('button', { name: legacy.correction }).click()
 
-    await expect(page).toHaveURL(/\/sales-orders\/new\?.*legacyDocNo=OLD-001/)
-    await expect(page.locator(`input[value="${legacy.correctionNote.replace('{{number}}', 'OLD-001')}"]`)).toBeVisible()
-    await shot(page, testInfo, 'legacy-history-correction-prefill-de-desktop')
+      await expect(page).toHaveURL(/\/sales-orders\/new\?.*legacyDocNo=OLD-001/)
+      await expect(page.locator(`input[value="${legacy.correctionNote.replace('{{number}}', 'OLD-001')}"]`)).toBeVisible()
+      await shot(page, testInfo, 'legacy-history-correction-prefill-de-desktop')
+    })
+
+    await test.step('375px: the read-only detail is grouped by job and offers only the correction action', async () => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.goto(`/customers/${CUSTOMER_ID}?tab=history`)
+      await page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') }).click()
+
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText(legacy.job.replace('{{number}}', 'J1'))).toBeVisible()
+      await expect(dialog.getByText('Annual service')).toBeVisible()
+      await expect(dialog.getByText('Service labor')).toBeVisible()
+      await expect(dialog.getByText(/· 1 h/)).toBeVisible()
+      await expect(dialog.getByText(/1\.000/)).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: legacy.correction })).toBeVisible()
+      await expect(dialog.getByRole('button', { name: /stornieren|gutschrift|bearbeiten|drucken/i })).toHaveCount(0)
+      await shot(page, testInfo, 'legacy-history-detail-de-375')
+    })
   })
 
   test('lists the history on the vehicle detail tab (375px)', async ({ page }, testInfo) => {

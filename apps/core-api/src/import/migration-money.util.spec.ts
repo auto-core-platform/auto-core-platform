@@ -31,14 +31,7 @@ describe('computeMigrationStockValue', () => {
   it('uses per-line half-up before summing', () => {
     const header = headerOnlyCanonicalCsvBytes('stock_opening.csv');
     const headers = header.toString('utf8').trim().split(',');
-    const row = [
-      'row-1',
-      'part-1',
-      'SITE',
-      'BIN',
-      '0.004',
-      '36.25',
-    ].join(',');
+    const row = ['row-1', 'part-1', 'SITE', 'BIN', '0.004', '36.25'].join(',');
     const buffer = Buffer.from(`${headers.join(',')}\r\n${row}\r\n`, 'utf8');
     const parsed = parseCanonicalMigrationCsv(buffer);
     expect(computeMigrationStockValue(parsed)).toBe('0.15');

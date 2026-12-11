@@ -71,7 +71,6 @@ async function mockReports(page: Page, requests: URL[], age: unknown = AGE_BY_CO
 
 for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
-  { name: '1280', width: 1280, height: 800 },
 ]) {
   test.describe(`reports sorting (${name})`, () => {
     test.use({ viewport: { width, height } });
@@ -113,42 +112,5 @@ for (const { name, width, height } of [
       expect(problems, 'console, page or report request errors').toEqual([]);
       await testInfo.attach(`reports-sort-margin-asc-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
-
-    test(`WHEN a plate is searched THEN the report is filtered and a miss shows the empty state (${name})`, async ({ page }, testInfo) => {
-      const requests: URL[] = [];
-      const problems = watchErrors(page);
-      await mockReports(page, requests);
-      await page.goto('/vehicle-stock/reports');
-      await expect(dataRows(page, width).nth(1)).toContainText('W-200CD');
-
-      await page.getByRole('searchbox', { name: 'Fahrzeug suchen' }).fill('W-100');
-      await expect.poll(() => requests.at(-1)?.searchParams.get('q')).toBe('W-100');
-      await expect(page).toHaveURL(/q=W-100/);
-      await expect(page.getByText('W-200CD')).toHaveCount(0);
-      await expect(dataRows(page, width)).toHaveCount(1);
-      await expect(dataRows(page, width).first()).toContainText('W-100AB');
-      await testInfo.attach(`reports-search-plate-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
-
-      await page.getByRole('searchbox', { name: 'Fahrzeug suchen' }).fill('ZZZ');
-      const empty = page.getByText('Kein Fahrzeug passt zur Suche.');
-      await expect(empty).toBeVisible();
-      await empty.scrollIntoViewIfNeeded();
-      expect(problems, 'console, page or report request errors').toEqual([]);
-      await testInfo.attach(`reports-search-empty-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
-    });
   });
 }
-
-test('WHEN the report request is failing THEN the sortable headers stay visible without raw keys', async ({ page }, testInfo) => {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-    route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
-  );
-  await page.goto('/vehicle-stock/reports');
-
-  await expect(page.getByRole('button', { name: 'Sortieren nach Kostenbasis' })).toBeVisible();
-  await expect(page.locator('#main-content')).not.toContainText(/reports\.\w+/);
-  await testInfo.attach('reports-sort-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-});

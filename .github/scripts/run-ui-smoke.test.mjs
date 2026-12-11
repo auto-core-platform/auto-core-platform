@@ -28,7 +28,9 @@ if [ "$cmd" = "run" ] && { [ "$sub" = "build:e2e" ] || [ "$sub" = "build:pwa" ];
 fi
 if [ "$cmd" = "exec" ] && echo "$*" | grep -q "merge-reports"; then
   mkdir -p apps/core-web/playwright-report
-  echo "merged" > apps/core-web/playwright-report/merged.txt
+  for blob in apps/core-web/blob-report/*.zip; do
+    printf '%s\\n' "\${blob##*/}"
+  done > apps/core-web/playwright-report/merged.txt
   exit 0
 fi
 if [ "$cmd" = "run" ] && { [ "$sub" = "test:e2e:shard" ] || [ "$sub" = "test:e2e:last-failed" ]; }; then
@@ -38,6 +40,7 @@ if [ "$cmd" = "run" ] && { [ "$sub" = "test:e2e:shard" ] || [ "$sub" = "test:e2e
   count=$((count + 1))
   echo "$count" > count
   mkdir -p apps/core-web/playwright-report apps/core-web/test-results apps/core-web/blob-report
+  rm -f apps/core-web/blob-report/*.zip
   echo "attempt $count" > apps/core-web/playwright-report/result.txt
   echo "blob $count" > "apps/core-web/blob-report/attempt-\${count}.zip"
   if [ "$count" -le "${failures}" ]; then
@@ -75,7 +78,7 @@ exit 2
     stderr: result.stderr,
     summary: existsSync(summary) ? readFileSync(summary, 'utf8') : '',
     first: existsSync(firstReport) ? readFileSync(firstReport, 'utf8').trim() : null,
-    merged: existsSync(mergedReport) ? readFileSync(mergedReport, 'utf8').trim() : null,
+    merged: existsSync(mergedReport) ? readFileSync(mergedReport, 'utf8').trim().split('\n') : null,
     blobExists: existsSync(join(dir, 'apps/core-web/blob-report')),
     invocations: existsSync(invocationsPath)
       ? readFileSync(invocationsPath, 'utf8').trim().split('\n')
@@ -102,7 +105,7 @@ test('a successful retry uses --last-failed without rebuilding, merges blob repo
   assert.match(result.stdout, /::warning::/);
   assert.match(result.summary, /retry/i);
   assert.equal(result.first, 'attempt 1');
-  assert.equal(result.merged, 'merged');
+  assert.deepEqual(result.merged, ['attempt-1.zip', 'attempt-2.zip']);
   assert.equal(result.blobExists, false);
   assert.equal(result.buildCount, 2);
   assert.deepEqual(result.invocations, ['test:e2e:shard', 'test:e2e:last-failed']);
@@ -112,7 +115,7 @@ test('falls back to full shard retry when .last-run.json is absent', () => {
   const result = runScenario(1, { writeLastRun: false });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.first, 'attempt 1');
-  assert.equal(result.merged, 'merged');
+  assert.deepEqual(result.merged, ['attempt-1.zip', 'attempt-2.zip']);
   assert.equal(result.buildCount, 2);
   assert.deepEqual(result.invocations, ['test:e2e:shard', 'test:e2e:shard']);
 });
@@ -121,6 +124,6 @@ test('two failed attempts fail, merge reports, and preserve the first report', (
   const result = runScenario(2, { writeLastRun: true });
   assert.equal(result.status, 1, result.stderr);
   assert.equal(result.first, 'attempt 1');
-  assert.equal(result.merged, 'merged');
+  assert.deepEqual(result.merged, ['attempt-1.zip', 'attempt-2.zip']);
   assert.deepEqual(result.invocations, ['test:e2e:shard', 'test:e2e:last-failed']);
 });

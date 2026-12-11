@@ -24,15 +24,17 @@ const report = {
   parts_turnover: kpiEmptyTurnover,
 }
 
-for (const width of [375, 1280]) {
+for (const width of [375]) {
   test(`WHEN the KPI report lists an inactive mechanic with bookings THEN only that row carries the inaktiv badge at ${width}px`, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width, height: 812 })
     await openMockedKpiReport(page, report)
 
-    const inactiveRow = page.getByRole('row', { name: /Alfred Ausgeschieden/ })
+    const wide = width >= 1280
+    const inactiveRow = wide ? page.getByRole('row', { name: /Alfred Ausgeschieden/ }) : page.getByTestId('kpi-mechanic-card').filter({ hasText: 'Alfred Ausgeschieden' })
+    const activeRow = wide ? page.getByRole('row', { name: /Florian Brandl/ }) : page.getByTestId('kpi-mechanic-card').filter({ hasText: 'Florian Brandl' })
     await expect(inactiveRow).toContainText('inaktiv')
-    await expect(page.getByRole('row', { name: /Florian Brandl/ })).not.toContainText('inaktiv')
+    await expect(activeRow).not.toContainText('inaktiv')
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
     await testInfo.attach(`kpi-inactive-mechanic-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

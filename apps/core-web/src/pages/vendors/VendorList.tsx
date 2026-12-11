@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { useDeleteVendor, useUpdateVendor } from '@/api/vendors'
+import { useVendorPayablesByVendor, type VendorPayablesRow } from '@/api/vendor-payables'
+import { formatCurrency } from '@/lib/utils'
 import { normalizeApiError } from '@/api/api-error'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useBrands } from '@/api/brands'
 import { VENDOR_BRAND_FILTER_FIELD, useVendorListState } from '@/api/vendor-list'
+import { vendorDeleteErrorMessage } from './vendor-delete-error'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
@@ -48,9 +51,17 @@ function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (loc
     )
 }
 
+type PayablesByVendor = Map<string, VendorPayablesRow> | undefined
+
+function payablesCell(vendor: Vendor, payables: PayablesByVendor, field: 'open_amount' | 'overdue_amount') {
+    if (isDataTablePendingRow(vendor) || !payables) return null
+    return formatCurrency(Number(payables.get(vendor.id)?.[field] ?? 0))
+}
+
 function useVendorColumns(
     onDismiss: (localId: string) => void,
     t: ReturnType<typeof useTranslation<'finance'>>['t'],
+    payables: PayablesByVendor,
     brandOptions: { value: string; label: string }[],
 ): ColumnDef<Vendor>[] {
     return useMemo(() => [
@@ -83,7 +94,19 @@ function useVendorColumns(
                 </div>
             ),
         },
-    ], [onDismiss, t, brandOptions])
+        {
+            id: 'openAmount',
+            header: t('columns.openAmount'),
+            enableSorting: false,
+            cell: ({ row }) => payablesCell(row.original, payables, 'open_amount'),
+        },
+        {
+            id: 'overdueAmount',
+            header: t('columns.overdueAmount'),
+            enableSorting: false,
+            cell: ({ row }) => payablesCell(row.original, payables, 'overdue_amount'),
+        },
+    ], [onDismiss, t, payables, brandOptions])
 }
 
 /** Delete; when linked records block it, the toast offers to deactivate the vendor instead (AUT-1835). */
@@ -103,7 +126,7 @@ function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
             await deleteMutation.mutateAsync(id)
             toast.success(t('vendors.list.deleted'))
         } catch (error: unknown) {
-            const message = getErrorMessage(error, t('vendors.list.deleteFailed'))
+            const message = vendorDeleteErrorMessage(error, t)
             if (normalizeApiError(error)?.code === 'VENDOR_HAS_LINKED_RECORDS') {
                 toast.error(message, {
                     action: { label: t('vendors.list.deactivateInstead'), onClick: () => void deactivate(id) },
@@ -137,12 +160,13 @@ export default function VendorList() {
     const data = list.vendors
     const pending = useVendorPendingCreate(data, list.dataUpdatedAt)
     const hasPendingRows = pending.rows.length !== data.length
+    const { data: payables, error: payablesError } = useVendorPayablesByVendor()
     const brands = useBrands()
     const brandOptions = useMemo(
         () => (brands.data ?? []).map((brand) => ({ value: String(brand.id), label: brand.name })),
         [brands.data],
     )
-    const columns = useVendorColumns(pending.dismiss, t, brandOptions)
+    const columns = useVendorColumns(pending.dismiss, t, payables, brandOptions)
 
     return (
         <>
@@ -159,6 +183,11 @@ export default function VendorList() {
                     className="max-sm:min-h-11"
                 />
             </div>
+            {payablesError && (
+                <p role="alert" className="text-sm text-destructive" data-testid="vendor-list-payables-error">
+                    {getErrorMessage(payablesError)}
+                </p>
+            )}
 
             <DataTable
                 columns={columns}

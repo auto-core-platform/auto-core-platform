@@ -366,6 +366,57 @@ describe('LoanerVehiclesService', () => {
     expect(getLoanerNow().toISOString()).toBe(fixedNow.toISOString());
   });
 
+  it('maps the linked workshop order number and scopes the include by tenant relation', async () => {
+    const now = new Date('2026-10-05T12:00:00.000Z');
+    const row = {
+      id: 'booking-1',
+      loaner_vehicle_id: 'lv-1',
+      workshop_order_id: 'order-uuid',
+      customer_id: 'cust-1',
+      planned_from: now,
+      planned_to: now,
+      status: LoanerBookingStatus.RESERVED,
+      handed_over_at: null,
+      returned_at: null,
+      odometer_out: null,
+      odometer_in: null,
+      fuel_out: null,
+      fuel_in: null,
+      damage_notes_out: null,
+      damage_notes_in: null,
+      driver_licence_checked: false,
+      licence_checked_by_id: null,
+      notes: null,
+      createdAt: now,
+      updatedAt: now,
+      workshop_order: { id: 'order-uuid', order_number: 'WO-2026-0006' },
+    };
+    const prisma = {
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([row]) },
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+
+    const result = await svc.listBookings();
+
+    expect(result.data[0].workshopOrder).toEqual({
+      id: 'order-uuid',
+      orderNumber: 'WO-2026-0006',
+    });
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+        include: expect.objectContaining({
+          workshop_order: { select: { id: true, order_number: true } },
+        }),
+      }),
+    );
+  });
+
   it('lists not-picked-up reservations by planned pickup, not by planned return', async () => {
     const fixedNow = new Date('2026-10-05T12:00:00.000Z');
     setLoanerNowForTests(fixedNow);
@@ -691,7 +742,7 @@ describe('LoanerVehiclesService', () => {
       );
     });
 
-    it.each(['COMPLETED', 'INVOICED'])(
+    it.each(['COMPLETED', 'INVOICED', 'CANCELLED'])(
       'createBooking rejects a %s order',
       async (status) => {
         const { svc, create } = build({
@@ -791,5 +842,98 @@ describe('LoanerVehiclesService', () => {
       expect(codeOf(error)).toBe(LOANER_ORDER_CUSTOMER_MISMATCH);
       expect(tx.loanerBooking.create).not.toHaveBeenCalled();
     });
+  });
+
+  describe('licence checker at handover (AUT-2010)', () => {
+    const dto = {
+      odometerOut: 15000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+    };
+    const reserved = {
+      id: 'b1',
+      loaner_vehicle_id: 'lv-1',
+      status: 'RESERVED',
+    };
+
+    it.each([
+      {
+        name: 'explicit employee',
+        userId: undefined,
+        employee: { id: 'emp-explicit' },
+        explicitId: 'emp-explicit',
+        expected: 'emp-explicit',
+      },
+      {
+        name: 'employee of the signed-in user',
+        userId: 'fb-1',
+        employee: { id: 'emp-me' },
+        explicitId: undefined,
+        expected: 'emp-me',
+      },
+      {
+        name: 'no employee for the signed-in user',
+        userId: 'fb-1',
+        employee: null,
+        explicitId: undefined,
+        expected: null,
+      },
+      {
+        name: 'no signed-in user',
+        userId: undefined,
+        employee: null,
+        explicitId: undefined,
+        expected: null,
+      },
+    ])(
+      'writes licence_checked_by_id for $name',
+      async ({ userId, employee, explicitId, expected }) => {
+        const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+        const tx = {
+          loanerBooking: {
+            updateMany,
+            findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+          },
+          loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        };
+        const prisma = {
+          user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+          employee: { findFirst: jest.fn().mockResolvedValue(employee) },
+          loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
+          loanerVehicle: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({
+                id: 'lv-1',
+                active: true,
+                status: 'AVAILABLE',
+              }),
+          },
+          $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+        };
+        const svc = new LoanerVehiclesService(
+          prisma as never,
+          {
+            getTenantId: jest.fn().mockResolvedValue('t1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue(userId ? { userId } : undefined),
+          } as never,
+          { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+          { assertWriteAccess: jest.fn() } as never,
+        );
+
+        await svc.handOverBooking('b1', {
+          ...dto,
+          licenceCheckedById: explicitId,
+        });
+
+        expect(updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ licence_checked_by_id: expected }),
+          }),
+        );
+      },
+    );
   });
 });

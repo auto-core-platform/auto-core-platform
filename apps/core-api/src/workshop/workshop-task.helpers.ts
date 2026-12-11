@@ -1,3 +1,5 @@
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
 import {
   assertNoticeTaskTitleKept,
   completeNoticesForOrder,
@@ -620,7 +622,10 @@ function shouldSkipOrderStatusTransition(
   orderStatus: WorkshopOrderStatus,
   nextOrderStatus: WorkshopOrderStatus,
 ): { skip: boolean; result: boolean } {
-  if (orderStatus === WorkshopOrderStatus.INVOICED) {
+  if (
+    orderStatus === WorkshopOrderStatus.INVOICED ||
+    orderStatus === WorkshopOrderStatus.CANCELLED
+  ) {
     return { skip: true, result: false };
   }
   if (orderStatus === nextOrderStatus) {
@@ -635,6 +640,7 @@ export async function executeApplyDerivedOrderStatus(params: {
   siteId: string;
   orderId: string;
   nextOrderStatus: WorkshopOrderStatus;
+  domainEventStore: DomainEventStoreService;
   onStockPrepCompleted?: (
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -654,6 +660,7 @@ export async function executeApplyDerivedOrderStatus(params: {
     siteId,
     orderId,
     nextOrderStatus,
+    domainEventStore,
     onStockPrepCompleted,
     onOrderCompleted,
   } = params;
@@ -693,6 +700,14 @@ export async function executeApplyDerivedOrderStatus(params: {
     });
   }
 
+  await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
+    tenantId,
+    siteId,
+    orderId,
+    fromStatus: order.status,
+    toStatus: nextOrderStatus,
+  });
+
   if (nextOrderStatus === WorkshopOrderStatus.COMPLETED) {
     await handleStockPrepCompletion({
       tx,
@@ -715,6 +730,7 @@ export type ApplyDerivedOrderStatusParams = {
   siteId: string;
   orderId: string;
   nextOrderStatus: WorkshopOrderStatus;
+  domainEventStore: DomainEventStoreService;
 };
 
 export function applyDerivedOrderStatusWithStockPrep(

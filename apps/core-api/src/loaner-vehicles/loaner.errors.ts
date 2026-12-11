@@ -15,6 +15,7 @@ import {
   LOANER_ORDER_CUSTOMER_MISMATCH,
   LOANER_ORDER_NOT_OPEN,
   LOANER_RETURN_BEFORE_HANDOVER,
+  LOANER_VEHICLE_CUSTOMER_OWNED,
   LOANER_VEHICLE_ON_LOAN,
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
@@ -150,6 +151,18 @@ export function loanerFleetNotBookableException(
   });
 }
 
+/** A customer's own vehicle cannot join the fleet; `ownerName` names the holder for the client copy. */
+export function loanerVehicleCustomerOwnedException(
+  ownerName: string,
+): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_VEHICLE_CUSTOMER_OWNED,
+    message:
+      'A vehicle owned by a customer cannot be added to the loaner fleet.',
+    ownerName,
+  });
+}
+
 export function loanerFeeReasonRequiredException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_FEE_REASON_REQUIRED,
@@ -168,6 +181,6 @@ export function loanerOrderCustomerMismatchException(): BadRequestException {
 export function loanerOrderNotOpenException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_ORDER_NOT_OPEN,
-    message: 'This workshop order is already completed or invoiced.',
+    message: 'This workshop order is already completed, invoiced or cancelled.',
   });
 }

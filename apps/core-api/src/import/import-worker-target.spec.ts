@@ -22,6 +22,8 @@ describe('resolveImportWorkerTargetBaseUrl', () => {
 
   it('falls back to CLOUD_TASKS_TARGET_BASE_URL when notification is unset', () => {
     process.env.CLOUD_TASKS_TARGET_BASE_URL = 'https://local.example/api';
-    expect(resolveImportWorkerTargetBaseUrl()).toBe('https://local.example/api');
+    expect(resolveImportWorkerTargetBaseUrl()).toBe(
+      'https://local.example/api',
+    );
   });
 });

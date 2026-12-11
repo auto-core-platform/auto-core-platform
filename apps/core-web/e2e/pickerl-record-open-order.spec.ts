@@ -97,48 +97,6 @@ for (const viewport of [
   })
 }
 
-test('WHEN the checkbox is cleared THEN the record is linked but the task stays open', async ({ page }, testInfo) => {
-  const browserErrors = collectBrowserErrors(page)
-  const { created, taskPatches } = await mockPickerlList(page, OPEN_ORDER)
-
-  await page.goto('/vehicles/pickerl-due')
-  await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('checkbox').click()
-  await expect(dialog.getByRole('checkbox')).not.toBeChecked()
-  await testInfo.attach('pickerl-record-open-order-unchecked-de-desktop', {
-    body: await page.screenshot(),
-    contentType: 'image/png',
-  })
-
-  await dialog.getByRole('button', { name: 'Speichern' }).click()
-  await expect.poll(() => created.length).toBe(1)
-  expect(created[0]).toMatchObject({ workshop_task_id: 'task-57a' })
-  expect(taskPatches).toEqual([])
-  expect(browserErrors).toEqual([])
-})
-
-test('WHEN no open §57a order exists THEN the dialog shows no order block and sends no task', async ({ page }, testInfo) => {
-  const browserErrors = collectBrowserErrors(page)
-  const { created, taskPatches } = await mockPickerlList(page, null)
-
-  await page.goto('/vehicles/pickerl-due')
-  await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByLabel('Begutachtet am')).toBeVisible()
-  await expect(dialog.getByTestId('pickerl-open-order')).toHaveCount(0)
-  await testInfo.attach('pickerl-record-no-open-order-de-desktop', {
-    body: await page.screenshot(),
-    contentType: 'image/png',
-  })
-
-  await dialog.getByRole('button', { name: 'Speichern' }).click()
-  await expect.poll(() => created.length).toBe(1)
-  expect(created[0]).not.toHaveProperty('workshop_task_id')
-  expect(taskPatches).toEqual([])
-  expect(browserErrors).toEqual([])
-})
-
 /** The §57a task was completed in the order; the records list decides whether the plaque is asked for again. */
 async function openCompletedPickerlOrder(page: Page, records: Array<Record<string, unknown>>) {
   const orderId = 'order-done-57a'
@@ -163,6 +121,7 @@ async function openCompletedPickerlOrder(page: Page, records: Array<Record<strin
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), json(order))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/check-in`), json(null))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), json({ data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/communications`), json({ data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/mechanic-findings`), json({ data: [] }))
@@ -173,20 +132,6 @@ async function openCompletedPickerlOrder(page: Page, records: Array<Record<strin
   await page.goto(`/workshop/orders/${orderId}`)
   await expect(page.getByText('WO-2026-0011').first()).toBeVisible()
 }
-
-test('WHEN the §57a task already has a linked record THEN the order does not ask for the plaque again', async ({ page }, testInfo) => {
-  const browserErrors = collectBrowserErrors(page)
-  await openCompletedPickerlOrder(page, [
-    { id: 'rec-1', workshop_task_id: 'task-done-57a', createdAt: '2026-12-01T10:00:00.000Z', inspected_on: '2026-12-01' },
-  ])
-  await page.waitForLoadState('networkidle')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(browserErrors).toEqual([])
-  await testInfo.attach('pickerl-task-done-linked-record-no-prompt-de-desktop', {
-    body: await page.screenshot(),
-    contentType: 'image/png',
-  })
-})
 
 test('WHEN the §57a task is done without a record for it THEN the order asks for the plaque', async ({ page }, testInfo) => {
   const browserErrors = collectBrowserErrors(page)

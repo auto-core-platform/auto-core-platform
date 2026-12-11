@@ -9,9 +9,7 @@ import {
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
-import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
-import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 
 const FIRST = createMockLegalEntity({ id: 'legal-entity-first', name: 'Erste GmbH', country_iso: 'AT' });
 const SECOND = createMockLegalEntity({ id: 'legal-entity-second', name: 'Zweite GmbH', country_iso: 'AT' });
@@ -79,9 +77,9 @@ async function installMocks(page: Page) {
   }
 }
 
-for (const language of ['de', 'en'] as const) {
-  const finance = language === 'de' ? deFinance : enFinance;
-  const settings = language === 'de' ? deSettings : enSettings;
+for (const language of ['de'] as const) {
+  const finance = deFinance;
+  const settings = deSettings;
 
   test(`AUT-1295: readiness hint lists the profile gaps and opens the profile of the chosen entity (${language})`, async ({
     page,

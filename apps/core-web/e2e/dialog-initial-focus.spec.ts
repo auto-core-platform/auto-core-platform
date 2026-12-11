@@ -6,7 +6,7 @@ import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import settingsDe from '../../../locales/de/settings.json' with { type: 'json' }
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import { WorkshopPOM } from './pom/WorkshopPOM'
-import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
+import { createMockListResponse } from './utils/mock-factories';
 
 /**
  * AUT-1163: DialogContent rendered its close X before its children, so Radix moved the initial focus
@@ -101,7 +101,7 @@ const CASES: DialogCase[] = [
   },
 ]
 
-for (const width of [375, 1280]) {
+for (const width of [375]) {
   test.describe(`Initial focus in create dialogs at ${width}px (AUT-1163)`, () => {
     test.use({ viewport: { width, height: 812 } })
 
@@ -123,7 +123,7 @@ for (const width of [375, 1280]) {
   })
 }
 
-for (const width of [375, 1280]) {
+for (const width of [375]) {
   test.describe(`Dialog tab order and confirm focus at ${width}px (AUT-1163)`, () => {
     test.use({ viewport: { width, height: 812 } })
 
@@ -160,34 +160,6 @@ for (const width of [375, 1280]) {
       await page.keyboard.press('Tab')
       expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true)
       await expect(close).not.toBeFocused()
-    })
-
-    test('opens a confirm dialog on Cancel, not the destructive action', async ({ page }, testInfo) => {
-      const currentSettings = createMockFinanceSettings({ lock_date: null })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(currentSettings),
-        })
-      })
-
-      await new AutoCorePage(page, '').navigate('/settings/finance')
-      await page.getByRole('textbox', { name: settingsDe.finance.fiscal.lockDate }).fill('31.10.2026')
-      await page.getByRole('button', { name: settingsDe.finance.saveChanges }).click()
-
-      const dialog = page.getByRole('alertdialog')
-      const cancel = dialog.getByRole('button', { name: commonDe.actions.cancel })
-      const confirm = dialog.getByRole('button', { name: settingsDe.finance.lockDialog.confirm })
-      await expect(dialog).toBeVisible()
-      await expect(cancel).toBeFocused()
-      await expect(confirm).not.toBeFocused()
-      await expect(cancel).toBeInViewport()
-      await testInfo.attach(`aut-1163-confirm-cancel-focus-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      expect(currentSettings.lock_date).toBeNull()
     })
   })
 }

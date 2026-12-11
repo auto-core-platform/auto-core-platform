@@ -62,13 +62,14 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
   LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
   LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
-  LOANER_ORDER_NOT_OPEN: "This workshop order is already completed or invoiced.",
+  LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
@@ -373,8 +374,6 @@ export const CANONICAL_EN_MESSAGES = {
     'The supplier name is missing. Enter a name for this row.',
   IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR:
     'The supplier item number needs a supplier. Enter the supplier or remove the number.',
-  IMPORT_VENDOR_PLACEHOLDER_EMAIL:
-    'The email address is missing. A placeholder address was used instead.',
   IMPORT_VIN_CHECK_DIGIT:
     'The VIN check digit is invalid. Check the VIN; import is possible with a warning.',
   IMPORT_VIN_INVALID:
@@ -591,6 +590,12 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_RECIPIENT_INVALID:
+    'The recipient e-mail address is missing or invalid.',
+  PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
+    'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
+  PURCHASE_ORDER_PDF_UNAVAILABLE:
+    'The purchase order PDF could not be generated. Please try again later.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
   VEHICLE_YEAR_OUT_OF_RANGE:
@@ -600,6 +605,7 @@ export const CANONICAL_EN_MESSAGES = {
     'This legal entity still has active sites. Move or deactivate them first.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
+  SCHEDULED_ORDER_DECISION_REQUIRED: 'This vehicle has {{orderNumber}} scheduled on another day. Take the appointment or create a new order.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',
   VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',

@@ -23,6 +23,17 @@ export class OpenPickerlOrderDto {
   @ApiProperty()
   order_number!: string;
 
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  site_id!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  site_name!: string | null;
+
+  @ApiProperty({
+    description: "True when the order belongs to the caller's active site.",
+  })
+  is_active_site!: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   pickerl_task_id?: string | null;
 
@@ -39,7 +50,7 @@ export class VehicleResponseDto extends DryRunMetaDto {
     required: false,
     nullable: true,
   })
-  open_pickerl_order?: { id: string; order_number: string } | null;
+  open_pickerl_order?: OpenPickerlOrderDto | null;
 
   @ApiProperty()
   id!: string;

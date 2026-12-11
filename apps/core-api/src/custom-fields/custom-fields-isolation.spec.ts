@@ -116,11 +116,13 @@ describe('Custom fields secondary-use isolation (Anti-criterion 3)', () => {
         ]),
         count: jest.fn().mockResolvedValue(1),
       },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     const searchRes = await executeSearchWorkshop(
       prisma as never,
       'tenant-1',
+      'site-1',
       'Golf',
     );
     expect(searchRes.data.vehicles[0]).not.toHaveProperty('custom_fields');

@@ -13,3 +13,19 @@ export declare function parseShardArgs(argv: readonly string[]): {
   count: number
   extraArgs: string[]
 }
+export declare function parseChangedSpecs(value: string | undefined, knownSpecs: readonly string[]): string[]
+export declare function selectPullRequestUnits(
+  report: unknown,
+  changedSpecs: readonly string[],
+  fileWeights?: Record<string, number>,
+  defaultWeight?: number,
+): { units: string[]; weights: Record<string, number>; testCount: number }
+export declare function planShard(options: {
+  mode: string
+  index: number
+  count: number
+  changedSpecs?: string
+  webRoot?: string
+  weights: Record<string, number>
+  listTests: (webRoot: string) => unknown
+}): { entries: string[]; estimatedSec: number; summary: string }

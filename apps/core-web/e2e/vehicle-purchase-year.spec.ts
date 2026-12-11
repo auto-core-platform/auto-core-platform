@@ -40,7 +40,7 @@ function draftPurchase(year: number) {
 const RECEIVE_409 = (url: string, status: number) => status === 409 && url.endsWith(`${PURCHASE_ID}/receive`);
 
 test.describe('Vehicle purchase year (AUT-1689)', () => {
-  test('WHEN a new purchase is opened THEN the year is empty and required, and nothing is saved without it', async ({
+  test('WHEN a new purchase is opened THEN the year is empty and required, and nothing is saved without it', { tag: ['@golden-vehicle'] }, async ({
     page,
   }, testInfo) => {
     await mockPurchaseBase(page);
@@ -95,7 +95,7 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
     expect(problems).toEqual([]);
   });
 
-  test('WHEN receiving a known vehicle with a different year THEN the difference needs confirmation before the overwrite', async ({
+  test('WHEN receiving a known vehicle with a different year THEN the difference needs confirmation before the overwrite', { tag: ['@golden-vehicle'] }, async ({
     page,
   }, testInfo) => {
     await mockPurchaseBase(page);

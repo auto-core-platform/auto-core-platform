@@ -148,15 +148,12 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     };
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-        Object.values(mapping),
-        [
+        serializeCsv(Object.values(mapping), [
           ['c1', 'PRIVATE', 'A', 'One', 'dup@example.com', '', '', 'AT'],
           ['c2', 'PRIVATE', 'B', 'Two', '', '', '', 'AT'],
           ['c3', 'PRIVATE', 'C', 'Three', '', '', '', 'AT'],
           ['c4', 'PRIVATE', 'D', 'Four', 'dup@example.com', '', '', 'AT'],
-        ],
-        ),
+        ]),
         'utf8',
       ),
     );
@@ -171,11 +168,17 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     const sync = await plan(input, parsed);
     const batched = await planBatched(plan, input, parsed);
     expect(batched[3].action).toBe(ImportRowAction.CREATE);
-    await replanUnit(plan, input, parsed, {
-      context_from_row: 1,
-      context_to_row: 4,
-      replan_row_nos: [1, 4],
-    }, batched);
+    await replanUnit(
+      plan,
+      input,
+      parsed,
+      {
+        context_from_row: 1,
+        context_to_row: 4,
+        replan_row_nos: [1, 4],
+      },
+      batched,
+    );
     expect(signatures(batched)).toEqual(signatures(sync));
   });
 
@@ -192,18 +195,15 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     };
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-          Object.values(mapping),
-          [
-            ['c1', 'PRIVATE', 'A', 'One', 'dup@example.com', '', '', 'AT'],
-            ['c2', 'PRIVATE', 'B', 'Two', '', '', '', 'AT'],
-            ['c3', 'PRIVATE', 'C', 'Three', '', '', '', 'AT'],
-            ['c4', 'PRIVATE', 'D', 'Four', '', '', '', 'AT'],
-            ['c5', 'PRIVATE', 'E', 'Five', '', '', '', 'AT'],
-            ['c6', 'PRIVATE', 'F', 'Six', '', '', '', 'AT'],
-            ['c7', 'PRIVATE', 'G', 'Seven', 'dup@example.com', '', '', 'AT'],
-          ],
-        ),
+        serializeCsv(Object.values(mapping), [
+          ['c1', 'PRIVATE', 'A', 'One', 'dup@example.com', '', '', 'AT'],
+          ['c2', 'PRIVATE', 'B', 'Two', '', '', '', 'AT'],
+          ['c3', 'PRIVATE', 'C', 'Three', '', '', '', 'AT'],
+          ['c4', 'PRIVATE', 'D', 'Four', '', '', '', 'AT'],
+          ['c5', 'PRIVATE', 'E', 'Five', '', '', '', 'AT'],
+          ['c6', 'PRIVATE', 'F', 'Six', '', '', '', 'AT'],
+          ['c7', 'PRIVATE', 'G', 'Seven', 'dup@example.com', '', '', 'AT'],
+        ]),
         'utf8',
       ),
     );
@@ -257,15 +257,12 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     );
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-        Object.values(mapping),
-        [
+        serializeCsv(Object.values(mapping), [
           ['p1', 'VEH-1', 'CUST-1', 'OWNER', '2024-01-01', '', ''],
           ['p2', 'VEH-1', 'CUST-1', 'DRIVER', '2024-01-01', '', ''],
           ['p3', 'VEH-1', 'CUST-1', 'DRIVER', '2024-01-01', '', ''],
           ['dup', 'VEH-1', 'CUST-1', 'DRIVER', '2024-01-01', '', ''],
-        ],
-        ),
+        ]),
         'utf8',
       ),
     );
@@ -279,11 +276,17 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
       planVehiclePartyDryRun(prisma as never, dryRunInput, slice);
     const sync = await plan(input, parsed);
     const batched = await planBatched(plan, input, parsed);
-    await replanUnit(plan, input, parsed, {
-      context_from_row: 1,
-      context_to_row: 4,
-      replan_row_nos: [1, 2, 3, 4],
-    }, batched);
+    await replanUnit(
+      plan,
+      input,
+      parsed,
+      {
+        context_from_row: 1,
+        context_to_row: 4,
+        replan_row_nos: [1, 2, 3, 4],
+      },
+      batched,
+    );
     expect(signatures(batched)).toEqual(signatures(sync));
   });
 
@@ -300,15 +303,12 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     const vin = '1HGCM82633A004352';
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-          Object.values(mapping),
-          [
-            ['1', vin, '', 'Make', 'Model', '2020', ''],
-            ['2', '', '', 'Make', 'Model', '2020', ''],
-            ['3', '', '', 'Make', 'Model', '2020', ''],
-            ['4', vin, '', 'Make', 'Model', '2020', ''],
-          ],
-        ),
+        serializeCsv(Object.values(mapping), [
+          ['1', vin, '', 'Make', 'Model', '2020', ''],
+          ['2', '', '', 'Make', 'Model', '2020', ''],
+          ['3', '', '', 'Make', 'Model', '2020', ''],
+          ['4', vin, '', 'Make', 'Model', '2020', ''],
+        ]),
         'utf8',
       ),
     );
@@ -322,11 +322,17 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
       planVehicleDryRun(prisma as never, dryRunInput, slice);
     const sync = await plan(input, parsed);
     const batched = await planBatched(plan, input, parsed);
-    await replanUnit(plan, input, parsed, {
-      context_from_row: 1,
-      context_to_row: 4,
-      replan_row_nos: [1, 4],
-    }, batched);
+    await replanUnit(
+      plan,
+      input,
+      parsed,
+      {
+        context_from_row: 1,
+        context_to_row: 4,
+        replan_row_nos: [1, 4],
+      },
+      batched,
+    );
     expect(signatures(batched)).toEqual(signatures(sync));
   });
 
@@ -340,15 +346,12 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     };
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-          Object.values(mapping),
-          [
-            ['101', 'AW-100', 'First', '1', '80'],
-            ['102', 'AW-200', 'Second', '1', '80'],
-            ['103', 'AW-300', 'Third', '1', '80'],
-            ['104', 'AW-100', 'Dup', '1', '80'],
-          ],
-        ),
+        serializeCsv(Object.values(mapping), [
+          ['101', 'AW-100', 'First', '1', '80'],
+          ['102', 'AW-200', 'Second', '1', '80'],
+          ['103', 'AW-300', 'Third', '1', '80'],
+          ['104', 'AW-100', 'Dup', '1', '80'],
+        ]),
         'utf8',
       ),
     );
@@ -362,11 +365,17 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
       planLaborOperationDryRun(prisma as never, dryRunInput, slice);
     const sync = await plan(input, parsed);
     const batched = await planBatched(plan, input, parsed);
-    await replanUnit(plan, input, parsed, {
-      context_from_row: 1,
-      context_to_row: 4,
-      replan_row_nos: [1, 4],
-    }, batched);
+    await replanUnit(
+      plan,
+      input,
+      parsed,
+      {
+        context_from_row: 1,
+        context_to_row: 4,
+        replan_row_nos: [1, 4],
+      },
+      batched,
+    );
     expect(signatures(batched)).toEqual(signatures(sync));
   });
 
@@ -382,15 +391,12 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     };
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-          Object.values(mapping),
-          [
-            ['ART-1', '', 'One', '', '10,00', '', 'Stk'],
-            ['ART-2', '', 'Two', '', '20,00', '', 'Stk'],
-            ['ART-3', '', 'Three', '', '30,00', '', 'Stk'],
-            ['ART-1', '', 'Dup', '', '40,00', '', 'Stk'],
-          ],
-        ),
+        serializeCsv(Object.values(mapping), [
+          ['ART-1', '', 'One', '', '10,00', '', 'Stk'],
+          ['ART-2', '', 'Two', '', '20,00', '', 'Stk'],
+          ['ART-3', '', 'Three', '', '30,00', '', 'Stk'],
+          ['ART-1', '', 'Dup', '', '40,00', '', 'Stk'],
+        ]),
         'utf8',
       ),
     );
@@ -414,11 +420,17 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
       );
     const sync = await plan(input, parsed);
     const batched = await planBatched(plan, input, parsed);
-    await replanUnit(plan, input, parsed, {
-      context_from_row: 1,
-      context_to_row: 4,
-      replan_row_nos: [1, 4],
-    }, batched);
+    await replanUnit(
+      plan,
+      input,
+      parsed,
+      {
+        context_from_row: 1,
+        context_to_row: 4,
+        replan_row_nos: [1, 4],
+      },
+      batched,
+    );
     expect(signatures(batched)).toEqual(signatures(sync));
   });
 
@@ -450,27 +462,15 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     const dueTail = (
       externalRef: string,
       inspectedOn = '2026-06-15',
-    ): string[] => [
-      inspectedOn,
-      '2027',
-      '6',
-      '',
-      '',
-      externalRef,
-      '',
-      '',
-    ];
+    ): string[] => [inspectedOn, '2027', '6', '', '', externalRef, '', ''];
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-          Object.values(mapping),
-          [
-            ['DUE-1', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('REP-A')],
-            ['DUE-2', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('', '')],
-            ['DUE-3', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('', '')],
-            ['DUE-4', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('REP-B')],
-          ],
-        ),
+        serializeCsv(Object.values(mapping), [
+          ['DUE-1', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('REP-A')],
+          ['DUE-2', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('', '')],
+          ['DUE-3', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('', '')],
+          ['DUE-4', 'VEHICLE-001', 'INSPECTION_57A', ...dueTail('REP-B')],
+        ]),
         'utf8',
       ),
     );
@@ -484,11 +484,17 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
       planVehicleDueDateDryRun(prisma as never, dryRunInput, slice);
     const sync = await plan(input, parsed);
     const batched = await planBatched(plan, input, parsed);
-    await replanUnit(plan, input, parsed, {
-      context_from_row: 1,
-      context_to_row: 4,
-      replan_row_nos: [1, 4],
-    }, batched);
+    await replanUnit(
+      plan,
+      input,
+      parsed,
+      {
+        context_from_row: 1,
+        context_to_row: 4,
+        replan_row_nos: [1, 4],
+      },
+      batched,
+    );
     expect(signatures(batched)).toEqual(signatures(sync));
   });
 
@@ -538,17 +544,14 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     ];
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-          Object.values(mapping),
-          [
-            partyRow(1, 'CUSTOMER-A'),
-            partyRow(2, 'CUSTOMER-B', '2025-01-01'),
-            partyRow(3, 'CUSTOMER-A'),
-            partyRow(4, 'CUSTOMER-B', '2025-01-01'),
-            partyRow(5, 'CUSTOMER-A'),
-            partyRow(6, 'CUSTOMER-B', '2025-01-01'),
-          ],
-        ),
+        serializeCsv(Object.values(mapping), [
+          partyRow(1, 'CUSTOMER-A'),
+          partyRow(2, 'CUSTOMER-B', '2025-01-01'),
+          partyRow(3, 'CUSTOMER-A'),
+          partyRow(4, 'CUSTOMER-B', '2025-01-01'),
+          partyRow(5, 'CUSTOMER-A'),
+          partyRow(6, 'CUSTOMER-B', '2025-01-01'),
+        ]),
         'utf8',
       ),
     );
@@ -616,17 +619,14 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     ];
     const parsed = parseCsvFile(
       Buffer.from(
-        serializeCsv(
-          Object.values(mapping),
-          [
-            inspection(1, 'REP-1'),
-            inspection(2, 'REP-2'),
-            inspection(3, 'REP-3'),
-            inspection(4, 'REP-4'),
-            inspection(5, 'REP-5'),
-            inspection(6, 'REP-6'),
-          ],
-        ),
+        serializeCsv(Object.values(mapping), [
+          inspection(1, 'REP-1'),
+          inspection(2, 'REP-2'),
+          inspection(3, 'REP-3'),
+          inspection(4, 'REP-4'),
+          inspection(5, 'REP-5'),
+          inspection(6, 'REP-6'),
+        ]),
         'utf8',
       ),
     );

@@ -209,7 +209,7 @@ function createPrisma(world: World, vehicleCalls?: Json[]) {
 function buildResolver(world: World, vehicleCalls?: Json[]): WorkshopCommandResolver {
   const prisma = createPrisma(world, vehicleCalls);
   const authorization = {
-    assertWriteAccess: async () => undefined,
+    assertWriteAccess: () => undefined,
   } as unknown as LoanerVehiclesAuthorization;
   return new WorkshopCommandResolver(prisma as unknown as PrismaService, authorization);
 }

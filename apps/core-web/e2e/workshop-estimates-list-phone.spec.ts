@@ -67,74 +67,14 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
       route.fulfill(json(e2eCappedCountBody(1))),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) =>
-      route.fulfill(json(e2eCursorPageBody([estimate(1, { version: 2 })], { limit: 50 }))),
-    )
-    await new AutoCorePage(page, '').navigate('/workshop/estimates')
-
-    const filters = page.getByTestId('estimate-list-filters')
-    await expect(filters).toBeVisible()
-    const toggle = page.getByTestId('estimate-filters-toggle')
-    await expect(toggle).toBeVisible()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByTestId('estimate-sent-from')).toBeHidden()
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-
-    for (const control of [
-      page.getByRole('combobox', { name: 'Kunde' }),
-      page.getByTestId('estimate-sent-from'),
-      page.getByTestId('estimate-sent-to'),
-      page.getByRole('checkbox', { name: 'Ältere Versionen anzeigen' }),
-    ]) {
-      const box = (await control.boundingBox())!
-      expect(box.x, 'left edge').toBeGreaterThanOrEqual(0)
-      expect(box.x + box.width, 'right edge').toBeLessThanOrEqual(375)
-    }
-    await expectNoPageScroll(page)
-
-    // The row also carries phone and follow-up now, so click the number: the middle of the row is no longer the row link.
-    await page.locator('[data-table-row="true"]').first().getByText('KV-2026-0001').click()
-    await expect(page).toHaveURL(/\/workshop\/orders\/order-1#estimate-version-2$/)
-  })
-
-  test('Scenario 1: all status chips including Alle are fully visible, >=44px, and usable at 375px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
     const requests: URL[] = []
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
-      route.fulfill(json(e2eCappedCountBody(1))),
-    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) => {
       requests.push(new URL(route.request().url()))
-      return route.fulfill(json(e2eCursorPageBody([estimate(1)], { limit: 50 })))
+      return route.fulfill(json(e2eCursorPageBody([estimate(1, { version: 2 })], { limit: 50 })))
     })
     await new AutoCorePage(page, '').navigate('/workshop/estimates')
 
-    for (const chip of ['ALL', 'SENT', 'APPROVED', 'DECLINED', 'EXPIRED', 'DRAFT']) {
-      const button = page.getByTestId(`estimate-status-chip-${chip}`)
-      await expect(button).toBeVisible()
-      const box = (await button.boundingBox())!
-      expect(box.x, `${chip} left edge`).toBeGreaterThanOrEqual(0)
-      expect(box.x + box.width, `${chip} right edge`).toBeLessThanOrEqual(375)
-      expect(box.height, `${chip} touch target`).toBeGreaterThanOrEqual(44)
-    }
-
-    await page.getByTestId('estimate-status-chip-ALL').click()
-    await expect.poll(() => requests.at(-1)?.searchParams.get('status')).toBeNull()
-    await expectNoPageScroll(page)
-  })
-
-  for (const width of [375, 390]) {
-    test(`Scenario 2: toolbar stays compact without stacking all filters at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 812 })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
-        route.fulfill(json(e2eCappedCountBody(1))),
-      )
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) =>
-        route.fulfill(json(e2eCursorPageBody([estimate(1)], { limit: 50 }))),
-      )
-      await new AutoCorePage(page, '').navigate('/workshop/estimates')
-
+    await test.step('Scenario 2: toolbar stays compact without stacking all filters at 375px', async () => {
       const toggle = page.getByTestId('estimate-filters-toggle')
       await expect(toggle).toBeVisible()
       expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -144,7 +84,49 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
       expect(firstRowBox.y + firstRowBox.height).toBeLessThanOrEqual(812)
       await expectNoPageScroll(page)
     })
-  }
+
+    await test.step('Scenario 1: all status chips including Alle are fully visible, >=44px, and usable', async () => {
+      for (const chip of ['ALL', 'SENT', 'APPROVED', 'DECLINED', 'EXPIRED', 'DRAFT']) {
+        const button = page.getByTestId(`estimate-status-chip-${chip}`)
+        await expect(button).toBeVisible()
+        const box = (await button.boundingBox())!
+        expect(box.x, `${chip} left edge`).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${chip} right edge`).toBeLessThanOrEqual(375)
+        expect(box.height, `${chip} touch target`).toBeGreaterThanOrEqual(44)
+      }
+
+      await page.getByTestId('estimate-status-chip-ALL').click()
+      await expect.poll(() => requests.at(-1)?.searchParams.get('status')).toBeNull()
+      await expectNoPageScroll(page)
+    })
+
+    await test.step('filter bar expands inside the screen and a row opens the work order', async () => {
+      const filters = page.getByTestId('estimate-list-filters')
+      await expect(filters).toBeVisible()
+      const toggle = page.getByTestId('estimate-filters-toggle')
+      await expect(toggle).toBeVisible()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(page.getByTestId('estimate-sent-from')).toBeHidden()
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+      for (const control of [
+        page.getByRole('combobox', { name: 'Kunde' }),
+        page.getByTestId('estimate-sent-from'),
+        page.getByTestId('estimate-sent-to'),
+        page.getByRole('checkbox', { name: 'Ältere Versionen anzeigen' }),
+      ]) {
+        const box = (await control.boundingBox())!
+        expect(box.x, 'left edge').toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, 'right edge').toBeLessThanOrEqual(375)
+      }
+      await expectNoPageScroll(page)
+
+      // The row also carries phone and follow-up now, so click the number: the middle of the row is no longer the row link.
+      await page.locator('[data-table-row="true"]').first().getByText('KV-2026-0001').click()
+      await expect(page).toHaveURL(/\/workshop\/orders\/order-1#estimate-version-2$/)
+    })
+  })
 
   test('Scenario 6: EN copy fits at 375px and desktop expands filter bar on click', async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))

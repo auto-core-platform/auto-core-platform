@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test.describe('Landing demo email-link completion (smoke)', () => {
+test.describe('Landing demo email-link completion (smoke)', { tag: ['@smoke'] }, () => {
   test('shows the German completion UI for magic-link URLs', async ({ page }) => {
     await page.route('**/src/lib/firebase.ts*', async (route) => {
       const response = await route.fetch()

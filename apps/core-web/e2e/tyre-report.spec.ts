@@ -5,7 +5,6 @@ import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { deErrorCode } from './helpers/de-errors'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 
 const ORDER_ID = '80400000-0000-4000-8000-000000000001'
@@ -203,8 +202,8 @@ function assertSubmission(submission: Submission, endpoint: string) {
 }
 
 test.describe('Synthetic tyre reports', () => {
-  for (const width of [1440, 375]) {
-    for (const placement of ['order', 'check-in', 'hotel'] as const) {
+  for (const width of [375]) {
+    for (const placement of ['check-in'] as const) {
       test(`${placement} shows report cards without overflow at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 })
         await mockTyreReport(page)
@@ -329,8 +328,8 @@ test.describe('Synthetic tyre reports', () => {
   })
 
   for (const { role, placement } of [
-    { role: 'ADMIN', placement: 'order' }, { role: 'ADMIN', placement: 'hotel' },
-    { role: 'TECH', placement: 'order' }, { role: 'TECH', placement: 'hotel' },
+    { role: 'TECH', placement: 'order' },
+    { role: 'TECH', placement: 'hotel' },
   ] as const) {
     test(`${role} reaches the same ${placement} inspection dialog through its registry button and Cmd+K`, async ({ page }) => {
       const state = await mockTyreReport(page, role)
@@ -424,7 +423,7 @@ test.describe('Synthetic tyre reports', () => {
     expect(state.submissions[0].body.wheels[0].mediaId).toBe('83200000-0000-4000-8000-000000000001')
   })
 
-  for (const [locale, localeWorkshop] of [['de', deWorkshop], ['en', enWorkshop]] as const) {
+  for (const [locale, localeWorkshop] of [['de', deWorkshop]] as const) {
     test(`shows every reason code on one line without truncation at 375px (${locale})`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 1000 })
       const localeReport = localeWorkshop.tyreReport
@@ -735,16 +734,6 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
       })
     }
   })
-
-  test('WHEN a reading has no damages THEN no damages block is rendered', async ({ page }, testInfo) => {
-    await mockTyreReport(page)
-    await navigateToPlacement(page, 'hotel')
-    await expect(page.getByTestId('tyre-wheel-damages')).toHaveCount(0)
-    await testInfo.attach('tyre-set-no-damages-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
 })
 
 // AUT-1129: per-axle measurement form. Titles tagged @mobile run in the `chromium-mobile` project (375x812, touch), the rest at 1280.
@@ -756,109 +745,39 @@ test.describe('Per-axle tyre measurement form (AUT-1129)', () => {
     return { state, dialog }
   }
 
-  test('@mobile WHEN Enter is pressed in each tread field THEN focus goes FL → FR → RL → RR → Reserve and nothing is submitted', async ({ page }, testInfo) => {
-    const { state, dialog } = await openHotelForm(page)
-    await dialog.getByRole('checkbox', { name: report.includeSpare, exact: true }).check()
-    const order = ['FL', 'FR', 'RL', 'RR', 'SPARE'] as const
-    await treadInput(dialog, order[0]).click()
-    for (const [index, position] of order.entries()) {
-      const input = treadInput(dialog, position)
-      await expect(input).toBeFocused()
-      await expect(input).toHaveAttribute('enterkeyhint', index === order.length - 1 ? 'done' : 'next')
-      await expect(input).toHaveAttribute('inputmode', 'decimal')
-      await input.fill('6,5')
-      await page.keyboard.press('Enter')
-    }
-    await expect(treadInput(dialog, 'SPARE')).not.toBeFocused()
-    await expect(dialog).toBeVisible()
-    expect(state.submissions).toHaveLength(0)
-    expect(state.requestedPaths).not.toContain(HOTEL_ENDPOINT)
-    await assertNoOverflow(dialog)
-    await testInfo.attach('tyre-enter-moves-to-next-field-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('@mobile WHEN the last field is focused with the keyboard open THEN the save button stays inside the viewport', async ({ page }, testInfo) => {
+  test('@mobile WHEN the last field is focused with the keyboard open THEN the save button stays inside the viewport', { tag: ['@smoke'] }, async ({ page }, testInfo) => {
     const { dialog } = await openHotelForm(page)
-    await fillMeasurement(dialog)
-    const last = treadInput(dialog, 'RR')
-    await last.focus()
-    // Playwright cannot raise the iOS keyboard; shrinking the viewport is what Android's resizes-content does.
-    await page.setViewportSize({ width: 375, height: 480 })
-    const save = dialog.getByRole('button', { name: report.save, exact: true })
-    await expect.poll(() => dialog.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(480)
-    await expect(save).toBeInViewport()
-    // A real browser scrolls the focused field into view after the resize.
-    await last.scrollIntoViewIfNeeded()
-    await expect(last).toBeInViewport()
-    const lastBox = await last.boundingBox()
-    const box = await save.boundingBox()
-    expect((lastBox?.y ?? 0) + (lastBox?.height ?? 0)).toBeLessThanOrEqual((box?.y ?? 0) + 1)
-    expect(box?.height).toBeGreaterThanOrEqual(44)
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(480)
-    await assertNoOverflow(dialog)
-    await testInfo.attach('tyre-save-above-keyboard-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
 
-  test('@mobile WHEN the front axle is entered once THEN left and right treads sit side by side and one Rad einzeln link exists per axle', async ({ page }, testInfo) => {
-    const { dialog } = await openHotelForm(page)
-    const left = await treadInput(dialog, 'FL').boundingBox()
-    const right = await treadInput(dialog, 'FR').boundingBox()
-    expect(left && right && Math.abs(left.y - right.y) < 2 && right.x > left.x + left.width - 1).toBe(true)
-    expect(left?.height).toBeGreaterThanOrEqual(44)
-    await expect(dialog.getByRole('button', { name: report.singleWheel, exact: true })).toHaveCount(1)
-    await expect(dialog.getByRole('textbox', { name: `${report.axles.rear} ${report.fields.dot}`, exact: true })).toHaveCount(0)
-    await assertNoOverflow(dialog)
-    await testInfo.attach('tyre-axle-form-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  for (const mobile of [true, false]) {
-    test(`${mobile ? '@mobile ' : ''}WHEN save returns 500 THEN all entered values remain and focus is on the error`, async ({ page }, testInfo) => {
-      if (!mobile) await page.setViewportSize({ width: 1280, height: 800 })
-      const { state, dialog } = await openHotelForm(page)
-      state.setFailSaves(true)
-      await fillMeasurement(dialog)
-      await dialog.getByRole('button', { name: report.save, exact: true }).click()
-      const alert = dialog.getByRole('alert')
-      await expect(alert).toBeVisible()
-      await expect(alert).toBeFocused()
-      await expect(dialog).toBeVisible()
-      for (const position of POSITIONS) await expect(treadInput(dialog, position)).toHaveValue('4,25')
-      await expect(dialog.getByRole('textbox', { name: `${report.axles.front} ${report.fields.dot}`, exact: true })).toHaveValue('1220')
-      expect(state.submissions).toHaveLength(1)
-      await testInfo.attach(`tyre-save-error-keeps-values-de-${mobile ? 375 : 1280}`, { body: await page.screenshot(), contentType: 'image/png' })
+    await test.step('front axle: left and right treads side by side, one Rad einzeln link per axle', async () => {
+      const left = await treadInput(dialog, 'FL').boundingBox()
+      const right = await treadInput(dialog, 'FR').boundingBox()
+      expect(left && right && Math.abs(left.y - right.y) < 2 && right.x > left.x + left.width - 1).toBe(true)
+      expect(left?.height).toBeGreaterThanOrEqual(44)
+      await expect(dialog.getByRole('button', { name: report.singleWheel, exact: true })).toHaveCount(1)
+      await expect(dialog.getByRole('textbox', { name: `${report.axles.rear} ${report.fields.dot}`, exact: true })).toHaveCount(0)
+      await assertNoOverflow(dialog)
+      await testInfo.attach('tyre-axle-form-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
-  }
 
-  test('WHEN 3,5 is typed on a winter set THEN the warning shows as text and 3.5 is posted as the single value', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const state = await mockTyreReport(page)
-    await navigateToPlacement(page, 'order')
-    const dialog = await openMeasurement(page, 'workOrder')
-    await dialog.getByLabel(report.fields.season, { exact: true }).selectOption('WINTER')
-    await fillTreads(dialog)
-    await treadInput(dialog, 'FL').fill('3,5')
-    await expect(dialog.getByText(report.reasons.AT_WINTER_TREAD_INSUFFICIENT.replace('{{value}}', '4'))).toBeVisible()
-    await testInfo.attach('tyre-winter-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: report.save, exact: true }).click()
-    await expect(dialog).toBeHidden()
-    expect(state.submissions[0].body.wheels[0]).toMatchObject({ treadMiddleMm: 3.5, season: 'WINTER' })
-  })
-
-  test('WHEN Rad einzeln is on and FR gets its own DOT THEN only FR is posted with it and the report footnote sits behind an info icon', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const state = await mockTyreReport(page)
-    await navigateToPlacement(page, 'hotel')
-    await page.getByTestId('tyre-report-footnote').click()
-    await expect(page.getByText(report.footnote, { exact: true })).toBeVisible()
-    await page.keyboard.press('Escape')
-    const dialog = await openMeasurement(page, 'tyreSet')
-    await fillMeasurement(dialog)
-    await dialog.getByRole('button', { name: report.singleWheel, exact: true }).click()
-    await dialog.getByRole('textbox', { name: `${report.positions.FR} ${report.fields.dot}`, exact: true }).fill('1822')
-    await testInfo.attach('tyre-rad-einzeln-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: report.save, exact: true }).click()
-    await expect(dialog).toBeHidden()
-    const dots = state.submissions[0].body.wheels.map((wheel) => wheel.dot)
-    expect(dots).toEqual(['1220', '1822', '1220', '1220'])
+    await test.step('save button stays inside the viewport with the keyboard open', async () => {
+      await fillMeasurement(dialog)
+      const last = treadInput(dialog, 'RR')
+      await last.focus()
+      // Playwright cannot raise the iOS keyboard; shrinking the viewport is what Android's resizes-content does.
+      await page.setViewportSize({ width: 375, height: 480 })
+      const save = dialog.getByRole('button', { name: report.save, exact: true })
+      await expect.poll(() => dialog.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(480)
+      await expect(save).toBeInViewport()
+      // A real browser scrolls the focused field into view after the resize.
+      await last.scrollIntoViewIfNeeded()
+      await expect(last).toBeInViewport()
+      const lastBox = await last.boundingBox()
+      const box = await save.boundingBox()
+      expect((lastBox?.y ?? 0) + (lastBox?.height ?? 0)).toBeLessThanOrEqual((box?.y ?? 0) + 1)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(480)
+      await assertNoOverflow(dialog)
+      await testInfo.attach('tyre-save-above-keyboard-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 })

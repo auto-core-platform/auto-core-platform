@@ -70,7 +70,9 @@ test.describe('Vehicle list idles quietly on a phone (AUT-807)', () => {
     await page.mouse.wheel(0, 4000)
     await page.waitForTimeout(IDLE_MS)
 
-    expect(pagesOf(requests), 'pages requested while idle').toEqual([1])
+    // Page 1 only; the unknown-vehicles hint adds one extra page-1 request (status=UNKNOWN, pageSize=1).
+    expect([...new Set(pagesOf(requests))], 'pages requested while idle').toEqual([1])
+    expect(requests.length, 'no polling while idle').toBeLessThanOrEqual(2)
     expect(requests.every((url) => Number(url.searchParams.get('pageSize') ?? 25) <= 50), 'pageSize stays small').toBe(true)
   })
 

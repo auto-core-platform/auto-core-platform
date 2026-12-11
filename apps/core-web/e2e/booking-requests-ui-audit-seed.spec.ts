@@ -45,38 +45,39 @@ test.describe("AUT-1897: booking requests with UI audit seed data", () => {
   }, testInfo) => {
     await openSeededList(page, 1280);
 
-    await expect(
-      page.getByRole("heading", { name: deWorkshop.bookingRequests.title }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: deNav.modules.workshopBookingRequests }),
-    ).toBeVisible();
-    const cards = page.getByTestId("booking-request-card");
-    await expect(cards).toHaveCount(6);
-    for (const item of seeded.items) {
+    await test.step("seeded list at 1280px: nav entry and six requests", async () => {
       await expect(
-        page.getByText(item.customerName, { exact: true }).first(),
+        page.getByRole("heading", { name: deWorkshop.bookingRequests.title }),
       ).toBeVisible();
-    }
-    await attach(page, testInfo, "booking-requests-ui-audit-seed-de-1280");
-  });
+      await expect(
+        page.getByRole("link", { name: deNav.modules.workshopBookingRequests }),
+      ).toBeVisible();
+      const cards = page.getByTestId("booking-request-card");
+      await expect(cards).toHaveCount(6);
+      for (const item of seeded.items) {
+        await expect(
+          page.getByText(item.customerName, { exact: true }).first(),
+        ).toBeVisible();
+      }
+      await attach(page, testInfo, "booking-requests-ui-audit-seed-de-1280");
+    });
 
-  test("WHEN the seeded list opens at 375px THEN it has no horizontal overflow and the accept button is a 44px target", async ({
-    page,
-  }, testInfo) => {
-    await openSeededList(page, 375);
+    await test.step("seeded list at 375px: no overflow and 44px accept", async () => {
+      await page.setViewportSize({ width: 375, height: 900 });
+      await page.goto("/workshop/booking-requests");
 
-    const cards = page.getByTestId("booking-request-card");
-    await expect(cards).toHaveCount(6);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(overflow).toBe(false);
-    const box = await cards
-      .first()
-      .getByRole("button", { name: deWorkshop.bookingRequests.accept })
-      .boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
-    await attach(page, testInfo, "booking-requests-ui-audit-seed-de-375");
+      const cards = page.getByTestId("booking-request-card");
+      await expect(cards).toHaveCount(6);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow).toBe(false);
+      const box = await cards
+        .first()
+        .getByRole("button", { name: deWorkshop.bookingRequests.accept })
+        .boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+      await attach(page, testInfo, "booking-requests-ui-audit-seed-de-375");
+    });
   });
 });

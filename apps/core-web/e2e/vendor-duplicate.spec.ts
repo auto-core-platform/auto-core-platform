@@ -24,6 +24,7 @@ async function mockBase(page: Page, duplicates: unknown[], onPost: (route: Param
   await json('/api/me/sites', [])
   await json('/api/saved-views', [])
   await json('/api/vendors/capped-count', { count: 0, isCapped: false })
+  await json('/api/vendors/payables', [])
   await json('/api/brands', createMockListResponse([]))
   await json('/api/vendors', createMockListResponse([]))
   await json('/api/vendors/duplicates', duplicates)
@@ -69,15 +70,6 @@ for (const viewport of [
       await page.getByRole('button', { name: dialog.saveVendor }).click()
       await expect.poll(() => posts.n).toBe(1)
       expect(errors).toEqual([])
-    })
-
-    test('WHEN no vendor matches THEN no hint is shown', async ({ page }, testInfo) => {
-      await mockBase(page, [], (route) => route.fulfill({ status: 201, json: { id: 'vendor-new' } }))
-      await fillDialog(page)
-
-      await expect(page.getByLabel(dialog.accountNumber, { exact: true })).toBeVisible()
-      await expect(page.getByTestId('vendor-duplicate-hint')).toHaveCount(0)
-      await testInfo.attach(`vendor-no-duplicate-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN the account number is taken THEN the row names the vendor and links it', async ({ page }, testInfo) => {

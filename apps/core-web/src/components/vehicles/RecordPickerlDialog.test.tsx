@@ -190,6 +190,19 @@ describe('RecordPickerlDialog', () => {
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     })
 
+    it('offers no link, checkbox or task update for an order at another site', async () => {
+      openOrder = { ...order, is_active_site: false, site_name: 'Wien' }
+      const create = mockCreate()
+      renderDialog()
+
+      expect(screen.queryByTestId('pickerl-open-order')).not.toBeInTheDocument()
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+      expect(create.mock.calls[0][0].workshop_task_id).toBeUndefined()
+      expect(updateTask).not.toHaveBeenCalled()
+    })
+
     it('offers no other order when the dialog was opened for a specific task', async () => {
       openOrder = order
       const create = mockCreate()

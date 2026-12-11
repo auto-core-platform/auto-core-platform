@@ -82,6 +82,7 @@ beforeEach(() => {
       posts.push(JSON.parse(String(init.body)))
       return post
     }
+    if (path.startsWith('/api/vendors/payables')) return http(200, [])
     if (path.startsWith('/api/vendors')) {
       if (listGate) return listGate.promise
       return http(200, { data: vendors, meta: { total: vendors.length, page: 1, pageSize: 10, pageCount: 1 } })
@@ -126,6 +127,18 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     expect(rows()[0]).toHaveTextContent('K-88')
     expect(screen.queryByLabelText(deCommon.dataTable.loading.pendingRow)).not.toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('creates a vendor with the name only and sends no email or creditor number', async () => {
+    post = http(201, { id: 'vendor-2' })
+    renderList()
+    fireEvent.click(await screen.findByRole('button', { name: copy.list.create }))
+    fireEvent.change(await screen.findByLabelText(deFinance.columns.name), { target: { value: 'Händler ums Eck' } })
+    await act(() => {
+      screen.getByRole('button', { name: copy.dialog.saveVendor }).click()
+    })
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatchObject({ name: 'Händler ums Eck', email: null, accountNumber: null })
   })
 
   it('keeps the shell on 403 and shows the permission text without the server body', async () => {

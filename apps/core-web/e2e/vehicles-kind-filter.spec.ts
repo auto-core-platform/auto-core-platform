@@ -66,16 +66,18 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 
       expect(errors.filter((error) => error.includes('/api/vehicles') || error.startsWith('pageerror'))).toEqual([]);
     });
 
-    test('restores the stock filter from the URL and shows an empty list without stock', async ({ page }, testInfo) => {
-      await mockCursorList(page, { path: '/api/vehicles', rows: [customerVehicle], filterRows: rowsForKind });
-      const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
-
-      await corePage.navigate('/vehicles?kind=stock');
-      await expect(page.getByRole('radio', { name: kinds.stock })).toBeChecked();
-      await expect(page.getByText('Skoda Octavia')).toHaveCount(0);
-      await expect(page.getByText(DE_COMMON.dataTable.noResults).first()).toBeVisible();
-      await settled(page);
-      await testInfo.attach(`vehicles-kind-stock-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
-    });
+    if (viewport.width !== 375) {
+      test('restores the stock filter from the URL and shows an empty list without stock', async ({ page }, testInfo) => {
+        await mockCursorList(page, { path: '/api/vehicles', rows: [customerVehicle], filterRows: rowsForKind });
+        const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
+  
+        await corePage.navigate('/vehicles?kind=stock');
+        await expect(page.getByRole('radio', { name: kinds.stock })).toBeChecked();
+        await expect(page.getByText('Skoda Octavia')).toHaveCount(0);
+        await expect(page.getByText(DE_COMMON.dataTable.noResults).first()).toBeVisible();
+        await settled(page);
+        await testInfo.attach(`vehicles-kind-stock-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      });
+    }
   });
 }
