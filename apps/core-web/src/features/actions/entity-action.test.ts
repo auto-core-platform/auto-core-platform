@@ -62,7 +62,7 @@ import {
 } from './vehicle-row-actions'
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
-import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions, createTyreSwapAction } from './tyre-set-row-actions'
+import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions, createTyreOutboundRemoveAction, createTyreSwapAction } from './tyre-set-row-actions'
 import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import {
   createStockTransferCreateAction,
@@ -218,6 +218,7 @@ describe('entity action registry helpers', () => {
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSwapAction(passthroughT as TFunction<'inventory'>),
+      createTyreOutboundRemoveAction(passthroughT as TFunction<'inventory'>),
       createInventoryCountCreateAction(passthroughT as TFunction<'inventory'>),
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),

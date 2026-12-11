@@ -209,3 +209,21 @@ export function createTyreSwapAction(
     },
   }
 }
+
+export type TyreOutboundRemoveContext = { remove: () => void }
+
+/** Removes the outgoing set assignment of a booked order (AUT-2440); same gate as assigning. */
+export function createTyreOutboundRemoveAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<{ orderId: string }, TyreOutboundRemoveContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetOutboundRemove,
+    kind: 'run',
+    label: t('tyreStorage.outbound.remove'),
+    isAllowed: (access) => can(access, 'tyre.set.check_out'),
+    isEnabled: () => true,
+    run: (_record, context) => {
+      context.remove()
+    },
+  }
+}

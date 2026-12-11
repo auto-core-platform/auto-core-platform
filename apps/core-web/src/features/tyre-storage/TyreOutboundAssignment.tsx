@@ -4,7 +4,8 @@ import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
 import { useTyreOutboundChange, useTyreOutboundState, type TyreOutboundState } from '@/api/tyre-outbound'
-import { Button } from '@/components/ui/button'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createTyreOutboundRemoveAction } from '@/features/actions/tyre-set-row-actions'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -33,6 +34,7 @@ function stateMessageKey(state: TyreOutboundState['state']) {
 /** Outgoing set of a booked order: only this explicit choice makes the set pickable on the day (AUT-2440). */
 function TyreOutboundAssignmentForOrder({ orderId, sets }: Props) {
   const { t } = useTranslation('inventory')
+  const access = useAccess()
   const state = useTyreOutboundState(orderId, true)
   const change = useTyreOutboundChange(orderId)
   const stored = sets.filter((set) => set.status === 'IN_STORAGE')
@@ -66,9 +68,17 @@ function TyreOutboundAssignmentForOrder({ orderId, sets }: Props) {
             </SelectContent>
           </Select>
           {current?.set ? (
-            <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" disabled={change.isPending} onClick={() => run(null)}>
-              {t('tyreStorage.outbound.remove')}
-            </Button>
+            <RegistryActionButton
+              className="min-h-11 sm:min-h-9"
+              size="sm"
+              variant="outline"
+              disabled={change.isPending}
+              action={createTyreOutboundRemoveAction(t)}
+              record={{ orderId }}
+              runContext={{ remove: () => run(null) }}
+              access={access}
+              showIcon={false}
+            />
           ) : null}
         </div>
       )}

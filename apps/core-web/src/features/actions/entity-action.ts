@@ -133,6 +133,7 @@ export const ENTITY_ACTION_IDS = {
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
   tyreSetCreate: 'tyreSet.create',
   tyreSetSwap: 'tyreSet.swap',
+  tyreSetOutboundRemove: 'tyreSet.outboundRemove',
   tyreSetEdit: 'tyreSet.edit',
   tyreSetPrintTag: 'tyreSet.printTag',
   tyreSetCheckIn: 'tyreSet.checkIn',
