@@ -9,7 +9,7 @@ import { Plus } from 'lucide-react'
 import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
+import { LOANER_VEHICLE_SEARCH_PARAM } from '@/features/actions/loaner-actions'
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
@@ -17,6 +17,7 @@ import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerB
 import { LoanerBookingNote } from './LoanerBookingNote'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
+import { LoanerOverdueCard } from './components/LoanerOverdueCard'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -384,45 +385,7 @@ export default function LoanerVehiclesPage() {
 
       <LoanerNotPickedUpCard data={notPickedUpData} buttonProps={bookingButtonProps} />
 
-      {overdueCount > 0 ? (
-        <Card className='border-destructive/30 bg-destructive/5'>
-          <CardHeader>
-            <CardTitle className='text-destructive'>{t('loaner.overdueTitle')}</CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-2'>
-            {(overdueData?.data ?? []).map((booking) => (
-              <div
-                key={booking.id}
-                className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-card px-3 py-2 text-base md:text-sm'
-              >
-                <div className='min-w-0 space-y-1'>
-                  <span>
-                    {t('loaner.overdueUntil', {
-                      customer: getLoanerBookingCustomerLabel(booking),
-                      date: formatDateTime(booking.plannedTo),
-                    })}
-                  </span>
-                  <LoanerBookingNote booking={booking} />
-                </div>
-                <div className='flex flex-wrap gap-2'>
-                  <RegistryActionByIdButton
-                    {...bookingButtonProps(booking)}
-                    actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingExtend, booking.id)}
-                    variant='outline'
-                    label={t('loaner.extend')}
-                  />
-                  <RegistryActionByIdButton
-                    {...bookingButtonProps(booking)}
-                    actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingReturn, booking.id)}
-                    variant='outline'
-                    label={t('loaner.return')}
-                  />
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
+      <LoanerOverdueCard data={overdueData} buttonProps={bookingButtonProps} />
 
       <LoanerAddVehicleDialog open={addVehicleOpen} onOpenChange={setAddVehicleOpen} />
 

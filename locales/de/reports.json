@@ -148,6 +148,24 @@
       "laborNet": "Arbeit netto",
       "orders": "Aufträge",
       "error": "Nicht geladen"
+    },
+    "matrix": {
+      "title": "Mechaniker × Periode",
+      "period": "Perioden",
+      "periodOptions": {
+        "range": "Zeitraum",
+        "week": "Woche",
+        "month": "Monat"
+      },
+      "metric": "Kennzahl",
+      "metrics": {
+        "utilisation": "Auslastung",
+        "productivity": "Leistungsgrad",
+        "sold": "Fakturierte Std."
+      },
+      "total": "Summe",
+      "openCell": "Details {{mechanic}} {{period}}",
+      "detailsTitle": "Kennzahlen der Zelle"
     }
   }
 }
