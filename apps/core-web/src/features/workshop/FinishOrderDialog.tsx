@@ -17,7 +17,6 @@ import { Label } from '@/components/ui/label'
 import type { WorkshopOrder } from '@/api/types'
 import { fetchWorkshopOrderEstimate, workshopEstimateKeys } from '@/api/workshop-estimates'
 import { formatNumber } from '@/lib/format'
-import { hasOpenLoanerAtClosing } from '@/pages/workshop/components/OrderOpenLoanerNotice'
 import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
 import { unapprovedEstimate } from './estimate-approval-logic'
 
@@ -35,6 +34,7 @@ export interface FinishOrderDialogProps {
 }
 
 const hoursFormat = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+const OPEN_LOANER_STATES = new Set(['RESERVED', 'HANDED_OVER'])
 const OPEN_PART_STATES = new Set(['REQUESTED', 'PENDING_PICK'])
 
 /** Parts of the order that are requested but not picked yet. */
@@ -64,9 +64,8 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
   const hoursLabel = (hours: number) => t('orderDetail.finishOrder.hours', { value: formatNumber(hours, hoursFormat) })
   const rows = tasks.map((task) => ({ id: task.id, title: task.title, hours: calculateTaskRawTotals(task).laborActualHours }))
   const total = rows.reduce((sum, row) => sum + row.hours, 0)
-  // The order is not completed yet, so the loaner check looks at the state it will have once finished.
   const openItems = [
-    hasOpenLoanerAtClosing({ status: 'COMPLETED', loanerBooking: order.loanerBooking }) && t('orderDetail.finishOrder.openLoaner'),
+    OPEN_LOANER_STATES.has(order.loanerBooking?.status ?? '') && t('orderDetail.finishOrder.openLoaner'),
     unapprovedEstimate(estimate.data ?? null) &&
       t('orderDetail.finishOrder.openEstimate', { number: estimate.data?.estimate_number ?? '' }),
     countOpenParts(order) > 0 && t('orderDetail.finishOrder.openParts', { count: countOpenParts(order) }),
