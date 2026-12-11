@@ -739,17 +739,40 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect(errors.errors).toEqual([])
   })
 
-  test('AUT-2119 empty state: an item list without bin stock explains why and offers the add button (375px)', async ({ page }, testInfo) => {
+  test('AUT-2119 item list: items without bin stock are named and open the add dialog with the item filled in (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await mockCounts(page, countIn('OPEN', { scope: 'ITEM_LIST', itemIds: ['item-without-stock'], lines: [], lineCount: 0, countedLineCount: 0 }))
+    const mock = await mockCounts(page, countIn('OPEN', { scope: 'ITEM_LIST', itemIds: [FOUND.id], lines: [], lineCount: 0, countedLineCount: 0 }))
+    await mockAddLine(page, mock)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${FOUND.id}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...FOUND, cost_price: 4 }) }),
+    )
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const note = page.getByTestId('inventory-count-items-without-stock')
+    await expect(note).toContainText(T.detail.itemsWithoutStock_one.replace('{{count}}', '1'))
+    await expect(note).toContainText('FOUND-01')
+    await expect(note).toContainText('Bremsscheibe')
+    await expect(page.getByTestId('inventory-count-empty')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: T.actions.addLine, exact: true })).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(note)).toEqual([])
+    await attach(page, testInfo, 'inventory-count-item-list-items-named-de-375')
+
+    await note.getByRole('button', { name: /FOUND-01/ }).click()
+    await expect(page.getByTestId('inventory-count-add-item')).toContainText('FOUND-01')
+    await attach(page, testInfo, 'inventory-count-add-line-prefilled-item-de-375')
+  })
+
+  test('AUT-2119 empty state: a running count without lines explains why and offers the add button (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCounts(page, countIn('OPEN', { scope: 'SITE', lines: [], lineCount: 0, countedLineCount: 0 }))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
 
     await expect(page.getByTestId('inventory-count-empty')).toHaveText(T.detail.emptyOpen)
-    await expect(page.getByTestId('inventory-count-items-without-stock')).toContainText(T.detail.itemsWithoutStock_one.replace('{{count}}', '1'))
     await expect(page.getByRole('button', { name: T.actions.addLine, exact: true })).toBeVisible()
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     expect(await controlsShorterThan44(page.getByRole('button', { name: T.actions.addLine, exact: true }))).toEqual([])
-    await attach(page, testInfo, 'inventory-count-item-list-empty-add-de-375')
+    await attach(page, testInfo, 'inventory-count-empty-add-de-375')
   })
 
   test('AUT-2119 error state: a refused addition shows an error, keeps the dialog and adds no line', async ({ page }, testInfo) => {

@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { COUNTABLE_LOCATION_TYPES, parseCountQuantity } from './inventory-count-logic'
 
-type PickedItem = { id: string; sku: string; name: string }
+export type PickedItem = { id: string; sku: string; name: string }
 
 function ItemSearch({ picked, onPick }: { picked: PickedItem | null; onPick: (item: PickedItem | null) => void }) {
   const { t } = useTranslation('inventory')
@@ -59,15 +59,15 @@ function ItemSearch({ picked, onPick }: { picked: PickedItem | null; onPick: (it
   )
 }
 
-type DialogProps = { countId: string; open: boolean; onOpenChange: (open: boolean) => void }
+type DialogProps = { countId: string; open: boolean; onOpenChange: (open: boolean) => void; initialItem?: PickedItem | null }
 
 /** Adds a found item to a running count: item, bin and counted quantity in one step; the line is marked as a web addition. */
-export function InventoryCountAddLineDialog({ countId, open, onOpenChange }: DialogProps) {
+export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initialItem = null }: DialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const add = useAddInventoryCountLine(countId)
   const { data: locations = [] } = useLocations({ enabled: open })
   const bins = useMemo(() => locations.filter((location) => COUNTABLE_LOCATION_TYPES.includes(location.type)), [locations])
-  const [item, setItem] = useState<PickedItem | null>(null)
+  const [item, setItem] = useState<PickedItem | null>(initialItem)
   const [locationId, setLocationId] = useState('')
   const [quantity, setQuantity] = useState('')
 

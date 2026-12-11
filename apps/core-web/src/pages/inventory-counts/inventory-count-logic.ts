@@ -129,10 +129,10 @@ export function parseCountQuantity(value: string): number | null {
 }
 
 /** Items of an item-list count with no line (no stock in a bin at opening): they need a bin picked by hand. */
-export function itemListItemsWithoutLines(count: Pick<InventoryCount, 'scope' | 'status' | 'itemIds' | 'lines'>): number {
-  if (count.scope !== 'ITEM_LIST' || (count.status !== 'OPEN' && count.status !== 'COUNTING')) return 0
+export function itemListItemsWithoutLines(count: Pick<InventoryCount, 'scope' | 'status' | 'itemIds' | 'lines'>): string[] {
+  if (count.scope !== 'ITEM_LIST' || (count.status !== 'OPEN' && count.status !== 'COUNTING')) return []
   const covered = new Set(count.lines.map((line) => line.catalogItemId))
-  return count.itemIds.filter((id) => !covered.has(id)).length
+  return count.itemIds.filter((id) => !covered.has(id))
 }
 
 /** Bins a count line can sit on: the server only keeps stock in bins and staging totes. */

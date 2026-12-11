@@ -191,14 +191,14 @@ describe('AUT-2119: lines added by hand', () => {
 
   it('counts item-list items that have no line yet', () => {
     const covered = line({ id: 'l1', catalogItemId: 'item-1' })
-    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1', 'item-2', 'item-3'], lines: [covered] })).toBe(2)
-    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1'], lines: [covered] })).toBe(0)
+    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1', 'item-2', 'item-3'], lines: [covered] })).toEqual(['item-2', 'item-3'])
+    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1'], lines: [covered] })).toEqual([])
   })
 
   it('stays silent for other scopes and for counts nobody can add to', () => {
-    expect(itemListItemsWithoutLines({ ...base, scope: 'SITE', itemIds: ['item-9'], lines: [] })).toBe(0)
-    expect(itemListItemsWithoutLines({ ...base, status: 'COMPLETED', itemIds: ['item-9'], lines: [] })).toBe(0)
-    expect(itemListItemsWithoutLines({ ...base, status: 'COUNTING', itemIds: ['item-9'], lines: [] })).toBe(1)
+    expect(itemListItemsWithoutLines({ ...base, scope: 'SITE', itemIds: ['item-9'], lines: [] })).toEqual([])
+    expect(itemListItemsWithoutLines({ ...base, status: 'COMPLETED', itemIds: ['item-9'], lines: [] })).toEqual([])
+    expect(itemListItemsWithoutLines({ ...base, status: 'COUNTING', itemIds: ['item-9'], lines: [] })).toEqual(['item-9'])
   })
 
   it('parses a quantity of zero or more and refuses the rest', () => {
@@ -209,4 +209,3 @@ describe('AUT-2119: lines added by hand', () => {
     expect(parseCountQuantity('abc')).toBeNull()
   })
 })
-
