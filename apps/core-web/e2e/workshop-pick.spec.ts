@@ -328,7 +328,10 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   // AUT-2050: the search box sends the typed text to the backend, which matches part number, description and plate.
   for (const term of ['BP-1014', 'bp1014', 'Brake', 'W7741UA']) {
     test(`finds the order for "${term}" in the queue search at 375px`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page);
       await page.setViewportSize({ width: 375, height: 812 });
+      await mockPickQueueBaseRoutes(page);
+      await mockSettingsBootstrap(page);
       const searches: string[] = [];
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
         const search = new URL(route.request().url()).searchParams.get('search') ?? '';
@@ -361,6 +364,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       await expect(rows).toHaveCount(1);
       await expect(rows.first().getByText('WO-2026-0003', { exact: true })).toBeVisible();
       expect(searches).toContain(term);
+      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors.failedResponses).toEqual([]);
       await testInfo.attach(`pick-queue-search-${term.toLowerCase()}-de-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -369,13 +374,18 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   }
 
   test('shows no row when the queue search matches nothing at 375px', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
+    await mockPickQueueBaseRoutes(page);
+    await mockSettingsBootstrap(page);
     await mockQueueOrders(page, []);
 
     await page.goto('/workshop/pick-list?search=NOPE-0000');
     await page.waitForLoadState('networkidle');
 
     await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
     await testInfo.attach('pick-queue-search-no-match-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
