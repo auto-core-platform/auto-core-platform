@@ -795,6 +795,38 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
   })
 })
 
+test.describe('AUT-2093: Reifenlager single search field', () => {
+  test('WHEN the list is shown THEN only the plate/VIN field searches, no toolbar Filtern field, and the plate filter survives reload', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [mockTyreSet] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?plate=G-482UA')
+    await waitForDeNamespace(page, 'inventory')
+
+    const plate = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
+    await expect(plate).toHaveValue('G-482UA')
+    await expect(page.getByPlaceholder(/Filtern/)).toHaveCount(0)
+    await expect(page.getByRole('searchbox')).toHaveCount(0)
+
+    await page.reload()
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page).toHaveURL(/plate=G-482UA/)
+    await expect(plate).toHaveValue('G-482UA')
+    await expect(page.getByPlaceholder(/Filtern/)).toHaveCount(0)
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2093-single-search-reload-1280-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('AUT-1130: one-step Einlagern flow', () => {
   const customer = createMockCustomerDetailResponse({
     id: 'cust-1130', first_name: 'Anna', last_name: 'Berger', email: 'anna.berger@example.com',

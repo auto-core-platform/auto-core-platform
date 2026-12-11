@@ -99,6 +99,13 @@ describe('TyreStorageListPage', () => {
     })
   })
 
+  it('shows exactly one search field: the plate/VIN filter, no toolbar "Filtern…" search (AUT-2093)', () => {
+    renderPage()
+    expect(screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin)).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/Filtern/)).not.toBeInTheDocument()
+  })
+
   it('renders list action buttons from the registry with data-action-id (AUT-706)', () => {
     const { container } = renderPage()
     for (const id of ['tyreSet.exportDueCsv', 'tyreSet.create', 'tyreSet.showAll', 'tyreSet.showDue']) {
