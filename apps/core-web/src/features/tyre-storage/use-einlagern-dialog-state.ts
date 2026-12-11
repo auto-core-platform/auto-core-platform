@@ -8,6 +8,7 @@ import {
   EINLAGERN_STEPS,
   firstInvalidStep,
   pickPrefillMeasurement,
+  pickSameSeasonSets,
   type EinlagernDraft,
   type EinlagernStep,
 } from './tyre-einlagern-model'
@@ -33,16 +34,17 @@ export function useEinlagernData({ existing, customerId, draft, hydrate }: DataI
   const vehicleSets = useTyreSetsByVehicle(draft.vehicleId || undefined).data?.data
   useEinlagernAutofill({ draft, hydrate, existing, presetCustomer, vehicles, settings, locations: storageLocations })
   const prefill = existing?.latestMeasurement ?? pickPrefillMeasurement(vehicleSets ?? [], draft.season, existing?.id)
-  return { vehicles, storageLocations, prefill }
+  const sameSeasonSets = existing ? [] : pickSameSeasonSets(vehicleSets ?? [], draft.season)
+  return { vehicles, storageLocations, prefill, sameSeasonSets }
 }
 
 /** Phone steps, the required-field gate of a save attempt and the focus jump to the first missing field. */
-export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft) {
+export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft, needsConfirm = false) {
   const steps = existing ? EINLAGERN_STEPS.filter((id) => id !== 'set') : EINLAGERN_STEPS
   const [step, setStep] = useState<EinlagernStep>(steps[0])
   const [showErrors, setShowErrors] = useState(false)
   const [focusTick, setFocusTick] = useState(0)
-  const invalidStep = firstInvalidStep(draft, Boolean(existing))
+  const invalidStep = firstInvalidStep(draft, Boolean(existing), needsConfirm)
 
   const goToStep = (next: EinlagernStep) => {
     setStep(next)

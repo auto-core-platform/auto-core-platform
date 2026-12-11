@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TyreSet } from '@/api/tyre-storage'
 import {
@@ -49,7 +49,7 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
   )
 }
 
-function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit<Props, 'open'>) {
+function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReuse }: Omit<Props, 'open'> & { onReuse: (set: TyreSet) => void }) {
   const { t } = useTranslation(['inventory', 'common'])
   useKeyboardInset(true)
   useEffect(() => {
@@ -57,8 +57,8 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
   }, [])
 
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId)
-  const { vehicles, storageLocations, prefill } = useEinlagernData({ existing, customerId, draft, hydrate })
-  const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft)
+  const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate })
+  const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft, sameSeasonSets.some((set) => set.status === 'IN_STORAGE'))
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
@@ -90,7 +90,8 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
             </DialogHeader>
             <EinlagernSections steps={steps} step={step} onStep={goToStep} existing={existing} presetCustomer={customerId}
               draft={draft} update={update} hydrate={hydrate} vehicles={vehicles} locations={storageLocations}
-              showErrors={showErrors} measurement={measurement.body} />
+              showErrors={showErrors} measurement={measurement.body}
+              sameSeasonSets={sameSeasonSets} onReuse={onReuse} />
             {measurement.footer}
           </form>
         </DialogContent>
@@ -102,10 +103,12 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
 
 /** Satz → Messung → Lager in one dialog and one save (phone: three steps, from md: one page with an anchored stepper). */
 export function TyreSetEinlagernFlow({ open, ...rest }: Props) {
+  /** A set of the vehicle picked in step 1: the dialog restarts as Re-Einlagern on that set (data and history stay). */
+  const [reuse, setReuse] = useState<TyreSet | null>(null)
   if (!open) return null
   return (
     <LazyNamespaceContentGate namespaces={['workshop']}>
-      <EinlagernDialog {...rest} />
+      <EinlagernDialog key={reuse?.id ?? 'new'} {...rest} existing={reuse ?? rest.existing} onReuse={setReuse} />
     </LazyNamespaceContentGate>
   )
 }

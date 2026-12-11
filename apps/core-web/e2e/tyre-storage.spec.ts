@@ -911,6 +911,65 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     })
   }
 
+  const SAME = EINLAGERN.sameSeason
+  const existingSummer = {
+    ...newSet, id: 'tyre-set-summer', label: 'Sommer W-1130R', season: 'SUMMER', vehicleId: 'veh-1130',
+    number: 'TS-000004',
+  }
+  async function mockVehicleSets(page: Page, sets: unknown[]) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1130'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: sets }) }))
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2096: WHEN the vehicle already has a stored summer set THEN the dialog shows its place and a second set needs confirmation (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      const { created } = await mockEinlagernRoutes(page)
+      await mockVehicleSets(page, [{ ...existingSummer, status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: 'R-01' }])
+      const dialog = await openFlowFromList(page)
+      await dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) }).click()
+      await page.getByRole('option', { name: /Anna Berger/ }).click()
+      await dialog.getByLabel(EINLAGERN.season).selectOption('SUMMER')
+
+      const hint = dialog.getByTestId('same-season-sets')
+      await expect(hint).toContainText('Bereits eingelagert in RL-A · R-01')
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2096-stored-set-warning-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+      await expect(hint.getByText(EINLAGERN.required)).toBeVisible()
+      expect(created).toHaveLength(0)
+      await testInfo.attach(`aut-2096-duplicate-unconfirmed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2096: WHEN the vehicle has its summer set on the vehicle THEN it can be stored again from the dialog as a check-in', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const { created, checkIns } = await mockEinlagernRoutes(page)
+    await mockVehicleSets(page, [{ ...existingSummer, status: 'ON_VEHICLE', locationId: null, locationCode: null }])
+    const dialog = await openFlowFromList(page)
+    await dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) }).click()
+    await page.getByRole('option', { name: /Anna Berger/ }).click()
+    await dialog.getByLabel(EINLAGERN.season).selectOption('SUMMER')
+    const hint = dialog.getByTestId('same-season-sets')
+    await expect(hint).toContainText(SAME.onVehicle)
+    await testInfo.attach('aut-2096-on-vehicle-reuse-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await hint.getByRole('button', { name: SAME.reuse }).click()
+    const checkInDialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
+    await expect(checkInDialog).toBeVisible()
+    await expect(checkInDialog.getByLabel(EINLAGERN.customer)).toHaveCount(0)
+    await fillEinlagernTreads(page)
+    await checkInDialog.getByRole('combobox', { name: EINLAGERN.rack }).click()
+    await page.getByRole('option', { name: /QA1130R-R01/ }).click()
+    await testInfo.attach('aut-2096-reuse-check-in-form-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await checkInDialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(page.getByText(EINLAGERN.success)).toBeVisible()
+    expect(checkIns).toHaveLength(1)
+    expect(checkIns[0]).toContain('/tyre-sets/tyre-set-summer/check-in')
+    expect(created).toHaveLength(0)
+  })
+
   test('WHEN the flow is shown at 390px THEN every checkbox hit area is at least 44px and the save button stays in the viewport on the measurement step', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mockEinlagernRoutes(page)
