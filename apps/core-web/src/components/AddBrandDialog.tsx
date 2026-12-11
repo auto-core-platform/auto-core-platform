@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next"
 import { Plus } from "lucide-react"
 import { toast } from "sonner"
 
+import { can } from "@/access/access"
+import { useAccess } from "@/access/use-access"
 import { Button } from "@/components/ui/button"
 import {
     Dialog,
@@ -27,6 +29,7 @@ interface AddBrandDialogProps {
 export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
     const { t } = useTranslation(['settings', 'common'])
     const [open, setOpen] = React.useState(false)
+    const canCreate = can(useAccess(), 'brand.create')
     const createMutation = useCreateBrand()
     const updateMutation = useUpdateBrand()
     const [errors, setErrors] = React.useState<BrandFormErrors>({})
@@ -86,7 +89,7 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
 
     return (
         <Dialog open={open} onOpenChange={handleClose}>
-            {!brand && (
+            {!brand && canCreate && (
                 <DialogTrigger asChild>
                     <Button size="sm">
                         <Plus className="mr-2 h-4 w-4" /> {t('brands.addDialog.trigger')}

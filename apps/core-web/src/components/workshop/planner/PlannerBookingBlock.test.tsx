@@ -100,6 +100,22 @@ describe('PlannerBookingBlock mechanic overlap', () => {
   })
 })
 
+describe('PlannerBookingBlock customer notice marker (AUT-2078)', () => {
+  it('marks a moved appointment whose customer is not yet informed', () => {
+    renderBlock({ ...plannerBooking('0010', '08:00', '09:00'), customerNotInformed: true })
+
+    expect(screen.getByTestId('planner-booking-customer-not-informed')).toHaveTextContent(
+      /Nicht informiert|Not informed/,
+    )
+  })
+
+  it('shows no marker once the customer is informed', () => {
+    renderBlock(plannerBooking('0011', '08:00', '09:00'))
+
+    expect(screen.queryByTestId('planner-booking-customer-not-informed')).toBeNull()
+  })
+})
+
 describe('PlannerBookingBlock peek (AUT-2082)', () => {
   const withCustomer = {
     ...plannerBooking('0090', '08:00', '09:00'),

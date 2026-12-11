@@ -1806,6 +1806,54 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   })
 
+  // AUT-2081: today is Mo 17.08.2026 (fixed clock of this describe).
+  for (const width of [375, 1280]) {
+    test(`AUT-2081: WHEN the user jumps to a date and presses Heute THEN the planner shows that date and returns to today at ${width}`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await setupPlannerRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner')
+      await page.getByRole('radio', { name: P.viewMode.week, exact: true }).click()
+      await expect(page.getByRole('radio', { name: P.viewMode.week, exact: true })).toBeChecked()
+
+      const jump = page.getByTestId('planner-date-jump')
+      const today = page.getByRole('button', { name: P.page.today, exact: true })
+      await expect(jump).toHaveValue('17.08.2026')
+      await expect(today).toBeDisabled()
+      await expect(page.locator('[data-today="true"]')).toHaveCount(1)
+      await testInfo.attach(`planner-today-marked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await jump.fill('15.09.2026')
+      await expect(jump).toHaveValue('15.09.2026')
+      await expect(page.locator('[data-today="true"]')).toHaveCount(0)
+      await expect(today).toBeEnabled()
+      if (width === 375) expect((await today.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`planner-date-jumped-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await today.click()
+      await expect(jump).toHaveValue('17.08.2026')
+      await expect(page.locator('[data-today="true"]')).toHaveCount(1)
+      await expect(today).toBeDisabled()
+      await testInfo.attach(`planner-heute-returned-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('AUT-2081: WHEN T is pressed after paging THEN the planner returns to today', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page)
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner')
+    const jump = page.getByTestId('planner-date-jump')
+    await page.getByRole('button', { name: P.page.next, exact: true }).click()
+    await expect(jump).not.toHaveValue('17.08.2026')
+    await page.locator('body').press('t')
+    await expect(jump).toHaveValue('17.08.2026')
+    await testInfo.attach('planner-key-t-today-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
   // AUT-2077: appointment type + quick durations in the create dialog.
   const appointmentTypes = [
     { id: 'type-service', name: 'Service', defaultDurationMinutes: 120, isOnlineBookable: true, isActive: true, sortOrder: 1 },

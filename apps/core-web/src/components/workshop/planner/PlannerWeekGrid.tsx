@@ -10,7 +10,7 @@ import {
   type EffectiveHours,
 } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
-import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
+import { addLocalDays, formatDateLabel, formatLocalDate, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
 import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerHighlightContext } from './planner-pending-moves'
@@ -168,6 +168,7 @@ export function PlannerWeekGrid({
   now = new Date(),
 }: PlannerWeekGridProps) {
   const { t } = useTranslation('workshop')
+  const todayDate = formatLocalDate(now, timezone)
   const compact = usePlannerCompact()
   const days = dates.map((date) => {
     const hours = getEffectiveHours(date, openings, holidays)
@@ -213,7 +214,13 @@ export function PlannerWeekGrid({
       <div className="space-y-3" data-testid="planner-week-compact">
         {days.map((day) => (
           <section key={day.date} className="overflow-hidden rounded-lg border border-border bg-card">
-            <h3 className="border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground">
+            <h3
+              data-today={day.date === todayDate ? 'true' : undefined}
+              aria-current={day.date === todayDate ? 'date' : undefined}
+              className={`border-b border-border px-3 py-2 text-sm font-semibold ${
+                day.date === todayDate ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
+              }`}
+            >
               {formatDateLabel(day.date, timezone)}
             </h3>
             {bays.map((bay) => (
@@ -242,7 +249,11 @@ export function PlannerWeekGrid({
         {dates.map((date) => (
           <div
             key={date}
-            className="sticky top-0 z-40 border-b border-l border-border bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground"
+            data-today={date === todayDate ? 'true' : undefined}
+            aria-current={date === todayDate ? 'date' : undefined}
+            className={`sticky top-0 z-40 border-b border-l border-border px-2 py-2 text-center text-xs font-medium ${
+              date === todayDate ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+            }`}
           >
             {formatDateLabel(date, timezone)}
           </div>

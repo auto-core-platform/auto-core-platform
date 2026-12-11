@@ -245,6 +245,12 @@
         "label": "Reifen vorbereiten öffnen",
         "description": "Reifenjobs des Zieltags."
       },
+      "planner": {
+        "heading": "Werkstattplaner",
+        "today": { "label": "Planer: Heute", "description": "Zum heutigen Tag springen." },
+        "previous": { "label": "Planer: Zurück", "description": "Einen Tag bzw. eine Woche zurück." },
+        "next": { "label": "Planer: Weiter", "description": "Einen Tag bzw. eine Woche vor." }
+      },
       "findFreeSlot": {
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."

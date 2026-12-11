@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay } from '@dnd-kit/core'
-import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
+import { Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -18,10 +18,13 @@ import { PlannerUnassignedBar, type PlannerUnassignedOrder } from '@/components/
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
+import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
+import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
+import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
 import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
 import type { PlannerRowMode } from '@/features/workshop/planner/planner-view-mode'
@@ -29,6 +32,7 @@ import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCre
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
 import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
+import type { usePlannerRescheduleNotice } from './hooks/usePlannerRescheduleNotice'
 import { usePlannerAway } from './hooks/usePlannerAway'
 import { PlannerMoveMechanicPrompt } from '@/components/workshop/planner/PlannerMoveMechanicPrompt'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
@@ -78,6 +82,7 @@ type WorkshopPlannerPageViewProps = {
   showDay: (date: string) => void
   anchorDate: string
   shiftAnchor: (days: number) => void
+  setAnchorDate: (date: string) => void
   pendingMoves: ReadonlySet<string>
   extendBooking?: PlannerExtendHandler
   isLoading: boolean
@@ -97,6 +102,7 @@ type WorkshopPlannerPageViewProps = {
   showClosedDay: boolean
   createSheet: ReturnType<typeof usePlannerCreateSheet>
   drag: ReturnType<typeof usePlannerDragAndDrop>
+  rescheduleNotice: ReturnType<typeof usePlannerRescheduleNotice>
 }
 
 function WorkshopPlannerPageSkeleton() {
@@ -119,6 +125,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     showDay,
     anchorDate,
     shiftAnchor,
+    setAnchorDate,
     pendingMoves,
     extendBooking,
     isLoading,
@@ -138,6 +145,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     showClosedDay,
     createSheet,
     drag,
+    rescheduleNotice,
   } = props
   const { setCreatePrefill, setCreateOpen } = createSheet
   const [searchQuery, setSearchQuery] = useState('')
@@ -164,24 +172,13 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         actions={
           <>
             <PlannerBookingSearch value={searchQuery} onChange={setSearchQuery} matchIds={matchIds} />
-            <Button
-              variant="outline"
-              size="icon"
-              className="max-md:size-11"
-              onClick={() => shiftAnchor(viewMode === 'day' ? -1 : -7)}
-              aria-label={t('planner.page.previous')}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="max-md:size-11"
-              onClick={() => shiftAnchor(viewMode === 'day' ? 1 : 7)}
-              aria-label={t('planner.page.next')}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+            <PlannerDateNav
+              anchorDate={anchorDate}
+              viewMode={viewMode}
+              timezone={plannerTimezone}
+              shiftAnchor={shiftAnchor}
+              setAnchorDate={setAnchorDate}
+            />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
             <Button
@@ -255,6 +252,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
           </PlannerHighlightContext.Provider>
         </>
       )}
+      <PlannerRescheduleNoticeDialog target={rescheduleNotice.target} onClose={rescheduleNotice.close} />
 
       <PlannerCreateUrlOpener
         setPrefill={createSheet.setCreatePrefill}
@@ -371,7 +369,11 @@ function WorkshopPlannerBoard({
   away,
 }: WorkshopPlannerBoardProps) {
   return (
-    <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
+    <PlannerBoardProviders
+      pendingMoves={pendingMoves}
+      extendBooking={extendBooking}
+      awayOrderIds={away.affectedIds}
+    >
       <PlannerMechanicContext.Provider
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
       >
@@ -423,5 +425,10 @@ function WorkshopPlannerBoard({
 }
 
 export default function WorkshopPlannerPage() {
-  return <WorkshopPlannerPageContent {...useWorkshopPlannerPage()} />
+  const page = useWorkshopPlannerPage()
+  return (
+    <PlannerRescheduleNoticeContext.Provider value={page.rescheduleNotice.open}>
+      <WorkshopPlannerPageContent {...page} />
+    </PlannerRescheduleNoticeContext.Provider>
+  )
 }

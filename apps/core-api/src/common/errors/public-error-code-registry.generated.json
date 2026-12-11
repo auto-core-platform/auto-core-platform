@@ -2807,6 +2807,18 @@
       "public": true,
       "params": []
     },
+    "RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "RESCHEDULE_NOTICE_EMAIL_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "RESCHEDULE_NOTICE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []

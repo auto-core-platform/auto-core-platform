@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsDefined,
   IsEnum,
   IsInt,
   IsNumber,
@@ -170,6 +171,7 @@ export class CreateLaborPackageDto extends LaborPackageMetaDto {
   name!: string;
 
   @ApiProperty({ type: LaborPackageVersionInputDto })
+  @IsDefined()
   @ValidateNested()
   @Type(() => LaborPackageVersionInputDto)
   version!: LaborPackageVersionInputDto;

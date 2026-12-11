@@ -5,6 +5,11 @@ import deSettings from '../../../../locales/de/settings.json'
 
 const createBrand = vi.hoisted(() => vi.fn())
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN' as never) }
+})
+
 vi.mock('@/api/brands', () => ({
   useCreateBrand: () => ({ mutateAsync: createBrand, isPending: false }),
   useUpdateBrand: () => ({ mutateAsync: vi.fn(), isPending: false }),

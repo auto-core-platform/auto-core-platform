@@ -3642,6 +3642,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reschedule-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopOrderRescheduleNoticeController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/appointment-confirmation": {
         parameters: {
             query?: never;
@@ -7603,6 +7619,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["TyreStorageController_byVehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/bin-occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sets stored in a bin and the next free bin of the rack */
+        get: operations["TyreStorageController_binOccupancy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12919,6 +12952,8 @@ export interface components {
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
+            /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */
+            customerNotInformed?: boolean;
             /** @description Reason for the visit as reported on the order; absent when empty. */
             reportedIssue?: string;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
@@ -13785,6 +13820,8 @@ export interface components {
             /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
             mechanic_name?: string | null;
             scheduled_start_at?: string | null;
+            /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
+            reschedule_notice_from_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
             staging_location_id?: string | null;
@@ -14343,7 +14380,7 @@ export interface components {
             /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -14589,6 +14626,13 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        RecordRescheduleNoticeDto: {
+            /**
+             * @description How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed.
+             * @enum {string}
+             */
+            decision: "EMAIL" | "PHONE" | "NOT_NEEDED";
         };
         WorkshopAppointmentConfirmationDto: {
             /** @enum {string} */
@@ -18262,6 +18306,7 @@ export interface components {
             completedAt?: string | null;
             postedAt?: string | null;
             cancelledAt?: string | null;
+            cancelReason?: string | null;
             createdAt: string;
             lineCount: number;
             countedLineCount: number;
@@ -18318,6 +18363,10 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+        };
+        CancelInventoryCountDto: {
+            /** @description Why the count is cancelled; kept on the count and in the audit trail. */
+            reason: string;
         };
         PlatformTenantOnboardingStepsDto: {
             adminInvited: boolean;
@@ -19336,6 +19385,19 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreBinOccupantDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example TS-000004 */
+            number: string;
+            customerName: string;
+        };
+        TyreBinOccupancyResponseDto: {
+            /** @description Sets with status IN_STORAGE in the same bin of the rack */
+            occupants: components["schemas"]["TyreBinOccupantDto"][];
+            /** @description Next free numbered bin of the rack */
+            suggestedBinLabel: string;
         };
         TyreSetPaginatedResponseDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
@@ -28110,6 +28172,30 @@ export interface operations {
             };
         };
     };
+    WorkshopOrderRescheduleNoticeController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRescheduleNoticeDto"];
+            };
+        };
+        responses: {
+            /** @description The decision is recorded in the communication timeline; an email is queued for EMAIL. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopAppointmentConfirmationController_send: {
         parameters: {
             query?: never;
@@ -34566,7 +34652,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -35676,6 +35766,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_binOccupancy: {
+        parameters: {
+            query: {
+                binLabel?: string;
+                /** @description Set that is being moved or re-stored; never counts as occupant */
+                excludeSetId?: string;
+                /** @description Rack (storage location) */
+                locationId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreBinOccupancyResponseDto"];
                 };
             };
         };

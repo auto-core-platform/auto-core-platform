@@ -5,6 +5,11 @@ import type { Brand } from '@/api/types'
 import deSettings from '../../../../locales/de/settings.json'
 
 const deleteBrand = vi.hoisted(() => vi.fn())
+const access = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(access.role as never) }
+})
 
 vi.mock('@/api/brands', () => ({
   useDeleteBrand: () => ({ mutateAsync: deleteBrand, isPending: false }),
@@ -26,6 +31,16 @@ const deleteLabel = (name: string) => deSettings.brands.table.deleteAria.replace
 describe('BrandTable row actions', () => {
   afterEach(() => {
     cleanup()
+    access.role = 'ADMIN'
+  })
+
+  it('WHEN the member holds no brand write permission THEN no edit or delete button is rendered', () => {
+    access.role = 'ACCOUNTING'
+    render(<BrandTable brands={[brand({ name: 'Acme' })]} onEdit={vi.fn()} />)
+
+    expect(screen.getByText('Acme')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: editLabel('Acme') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deleteLabel('Acme') })).not.toBeInTheDocument()
   })
 
   it('names the edit and delete icon buttons after the brand they act on', () => {

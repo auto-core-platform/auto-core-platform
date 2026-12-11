@@ -262,4 +262,22 @@ describe('describeCommunication for AUT-355 entries', () => {
     )
     expect(describeCommunication(entry(phone))).toBe('Kunde telefonisch informiert, dass das Auto fertig ist')
   })
+
+  it('describes the notices about a moved appointment (AUT-2078)', () => {
+    expect(
+      describeCommunication(
+        entry({ kind: 'RESCHEDULE_EMAIL', channel: 'EMAIL', version: null, status: 'SENT', actor_name: null }),
+      ),
+    ).toBe('Die Terminverschiebung wurde dem Kunden per E-Mail mitgeteilt')
+    expect(
+      describeCommunication(
+        entry({ kind: 'RESCHEDULE_PHONE', channel: 'PHONE', version: null, status: null, actor_name: 'Anna Berger' }),
+      ),
+    ).toBe('Kunde über die Terminverschiebung telefonisch informiert (von Anna Berger)')
+    expect(
+      describeCommunication(
+        entry({ kind: 'RESCHEDULE_NOT_NEEDED', channel: null, version: null, status: null, actor_name: null }),
+      ),
+    ).toBe('Terminverschiebung: keine Benachrichtigung nötig')
+  })
 })
