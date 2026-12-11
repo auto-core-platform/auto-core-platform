@@ -953,7 +953,7 @@
     "backToOrders": "Zurück zu Werkstattaufträgen",
     "finishOrder": {
       "title": "Auftrag {{number}} fertigmelden?",
-      "description": "Mit „{{title}}“ ist die letzte offene Aufgabe erledigt. Der Auftrag wird auf „Abgeschlossen“ gesetzt.",
+      "lastTask": "Letzte offene Aufgabe: „{{title}}“.",
       "timeHeading": "Ist-Zeit",
       "hours": "{{value}} h",
       "timeTotal": "Gesamt",

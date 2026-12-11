@@ -40,7 +40,7 @@ export function FinishOrderDialog({ order, task, tasks, taskTotals, onCancel, on
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orderDetail.finishOrder.title', { number: order.order_number })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('orderDetail.finishOrder.description', { title: task?.title ?? '' })}
+            {t('orderDetail.finishOrder.lastTask', { title: task?.title ?? '' })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className='space-y-3 text-sm' data-testid='finish-order-summary'>

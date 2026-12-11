@@ -953,7 +953,7 @@
     "backToOrders": "Back to workshop orders",
     "finishOrder": {
       "title": "Mark order {{number}} as finished?",
-      "description": "\"{{title}}\" is the last open task. The order will be set to \"Completed\".",
+      "lastTask": "Last open task: \"{{title}}\".",
       "timeHeading": "Actual time",
       "hours": "{{value}} h",
       "timeTotal": "Total",
