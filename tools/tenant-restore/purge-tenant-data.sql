@@ -1177,9 +1177,9 @@ DELETE FROM public."vehicle_equipment_selections"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_free_text_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."tyre_set_outbound_assignments"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_preparations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_outbound_assignments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
