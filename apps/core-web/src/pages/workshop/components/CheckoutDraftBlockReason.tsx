@@ -1,14 +1,18 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
+import { WorkOrderDetailActionButton, type WorkOrderDetailActionBinding } from './WorkOrderDetailActionButton'
 import type { DraftBlockReason } from '../hooks/useWorkshopCheckout.logic'
 
 /** AUT-2029: visible reason (also on touch) why the draft invoice cannot be created yet. */
 export function CheckoutDraftBlockReason({
   reason,
   onOpenTask,
+  actionBinding,
 }: {
   reason: DraftBlockReason | null | undefined
   onOpenTask: (taskId: string) => void
+  actionBinding: WorkOrderDetailActionBinding
 }) {
   const { t } = useTranslation('workshop')
   if (!reason) return null
@@ -28,16 +32,17 @@ export function CheckoutDraftBlockReason({
         {reason.tasks.map((task) => (
           <li key={task.id} className='flex flex-wrap items-center justify-between gap-2 text-sm'>
             <span>{task.title}</span>
-            <Button
-              type='button'
+            <WorkOrderDetailActionButton
+              binding={actionBinding}
+              actionId={`${ENTITY_ACTION_IDS.workOrderReopenTask}.${sanitizeActionIdSegment(task.id)}`}
+              page={{ reopenTask: onOpenTask }}
               variant='outline'
               size='sm'
-              className='max-md:min-h-11'
+              showIcon={false}
+              label={t('checkoutSummary.openTask')}
               aria-label={t('checkoutSummary.openTaskLabel', { task: task.title })}
-              onClick={() => onOpenTask(task.id)}
-            >
-              {t('checkoutSummary.openTask')}
-            </Button>
+              className='max-md:min-h-11'
+            />
           </li>
         ))}
       </ul>

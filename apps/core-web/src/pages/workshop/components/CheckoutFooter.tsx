@@ -126,6 +126,7 @@ export function CheckoutFooter({
           <CheckoutDraftBlockReason
             reason={draftBlockReason}
             onOpenTask={summaryProps.onReopenTask}
+            actionBinding={summaryProps.actionBinding}
           />
           <CheckoutSummary {...summaryProps} />
         </div>
