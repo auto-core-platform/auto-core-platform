@@ -84,6 +84,9 @@ describe('WorkshopCatalogLineService', () => {
       updateMany: jest.fn(),
       create: jest.fn(),
     },
+    revenueGroup: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     catalogItem: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -297,6 +300,33 @@ describe('WorkshopCatalogLineService', () => {
       data: { line_items_version: { increment: 1 } },
     });
     expect(result.lineItemsVersion).toBe(4);
+  });
+
+  it('assigns the tenant default revenue group to a newly created article (AUT-2168)', async () => {
+    mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });
+    mockPrisma.catalogItem.findFirst.mockResolvedValue(null);
+    mockPrisma.revenueGroup.findFirst.mockResolvedValueOnce({ id: 8 });
+    mockPrisma.catalogItem.create.mockResolvedValue({
+      id: 'catalog-item-1',
+      sku: 'tecdoc-BOSCH-BP-001-12345678',
+    });
+    mockPrisma.workshopTaskLineItem.create.mockResolvedValue({
+      id: 'line-1',
+      type: 'PART',
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal('79.99'),
+      catalog_item_id: 'catalog-item-1',
+    });
+
+    await service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+      hitToken: createPartToken(),
+    });
+
+    expect(mockPrisma.catalogItem.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ revenue_group_id: 8 }),
+      }),
+    );
   });
 
   it('returns the existing line on same-token replay without incrementing version', async () => {

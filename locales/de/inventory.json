@@ -109,7 +109,8 @@
     "location": "Lagerort",
     "transferWorkflowHint": "Verwenden Sie eine Umlagerung, um Mengen zu verschieben und Buchungen zu erzeugen.",
     "notAvailable": "k. A.",
-    "onOrder": "Bestellt / unterwegs"
+    "onOrder": "Bestellt / unterwegs",
+    "revenueGroup": "Erlösgruppe"
   },
   "partsList": {
     "title": "Lager",
