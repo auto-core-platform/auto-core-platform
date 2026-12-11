@@ -738,6 +738,8 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
         (request) => request.method() === 'PATCH' && request.url().includes('/api/workshop/orders/w-detail/tasks/'),
       )
       await wrapper.click({ position: { x: 3, y: 3 } })
+      // The mocked order has a single task, so the tap completes the order and asks first (AUT-2026).
+      await page.getByRole('alertdialog').getByRole('button', { name: deWorkshop.orderDetail.finishOrder.confirm }).click()
       await expect(toggled).resolves.toBeTruthy()
       await shot(page, testInfo, `wo-task-checkbox-de-${width}`)
     }

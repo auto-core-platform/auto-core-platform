@@ -27,6 +27,7 @@ import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailure
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
+import { FinishOrderDialog } from "./components/FinishOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
@@ -225,6 +226,15 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
       <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
+
+      <FinishOrderDialog
+        order={order}
+        task={taskActions.taskPendingFinish}
+        tasks={checkout.tasks}
+        taskTotals={checkout.rawTaskTotals}
+        onCancel={taskActions.cancelFinishOrder}
+        onConfirm={taskActions.confirmFinishOrder}
+      />
 
       <DeleteTaskDialog
         task={taskActions.taskPendingDelete}

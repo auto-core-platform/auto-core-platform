@@ -64,6 +64,7 @@ export function useWorkshopTaskActions({
   const updateTask = useUpdateWorkshopTask()
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [taskPendingDelete, setTaskPendingDelete] = useState<WorkshopTask | null>(null)
+  const [pendingFinish, setPendingFinish] = useState<{ taskId: string; status: WorkshopTaskStatus } | null>(null)
   const [isAddingTask, setIsAddingTask] = useState(false)
   const isAddingRef = useRef(false)
 
@@ -92,10 +93,10 @@ export function useWorkshopTaskActions({
     }
   }
 
-  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
+  const sendTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
     if (isLocked) return
     const task = tasks.find((candidate) => candidate.id === taskId)
-    const resume = (reasonText?: string) => changeTaskStatus(taskId, status, reasonText ?? '')
+    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '')
     // Ask before sending, so the refusal of the server stays a backstop.
     if (await askAboutEstimateFirst({ gate: estimateGate, orderId: order.id, tasks, taskId, status, reason, resume })) return
     const saved = await runUpdateWorkshopOrderTaskStatus(
@@ -114,6 +115,22 @@ export function useWorkshopTaskActions({
     if (status === 'DONE' && task?.title === PICKERL_TASK_TITLE && pickerl.canManagePickerl) {
       pickerl.offerRecording()
     }
+  }
+
+  /** Checking off the last open task finishes the order: announce that first, nothing is sent until it is confirmed. */
+  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
+    if (!isLocked && reason === undefined && completesOrder(tasks, taskId, status)) {
+      setPendingFinish({ taskId, status })
+      return
+    }
+    await sendTaskStatus(taskId, status, reason)
+  }
+
+  const confirmFinishOrder = async () => {
+    if (!pendingFinish) return
+    const { taskId, status } = pendingFinish
+    setPendingFinish(null)
+    await sendTaskStatus(taskId, status)
   }
 
   const toggleTask = async (taskId: string, checked: boolean) => {
@@ -166,6 +183,9 @@ export function useWorkshopTaskActions({
     isDeletingTask: deleteTask.isPending,
     isAddingTask,
     taskPendingDelete,
+    taskPendingFinish: pendingFinish ? (tasks.find((task) => task.id === pendingFinish.taskId) ?? null) : null,
+    cancelFinishOrder: () => setPendingFinish(null),
+    confirmFinishOrder: () => void confirmFinishOrder(),
     cancelDeleteTask: () => setTaskPendingDelete(null),
     addTask,
     toggleTask,
