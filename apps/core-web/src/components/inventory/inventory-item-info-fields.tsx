@@ -200,7 +200,7 @@ export function LocationField({ item, editable }: Pick<ItemFieldProps, 'item' | 
 
 export function RevenueGroupField({ item }: Pick<ItemFieldProps, 'item'>) {
   const { t } = useTranslation('inventory')
-  const { data: groups = [] } = useRevenueGroups()
+  const { data: groups = [] } = useRevenueGroups({ enabled: item.revenue_group_id != null })
   const group = item.revenue_group_id == null ? undefined : groups.find((g) => g.id === item.revenue_group_id)
 
   if (!group) return null

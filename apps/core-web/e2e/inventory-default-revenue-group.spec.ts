@@ -118,7 +118,9 @@ for (const width of [375, 1280] as const) {
       );
       await new AutoCorePage(page, "").navigate("/settings/revenue-groups");
       await expect(
-        page.getByText(deSettings.revenueGroups.table.defaultBadge),
+        page.getByText(deSettings.revenueGroups.table.defaultBadge, {
+          exact: true,
+        }),
       ).toHaveCount(1);
 
       await page
@@ -131,7 +133,9 @@ for (const width of [375, 1280] as const) {
 
       await expect(page.getByText("Teile 20 %")).toBeVisible();
       await expect(
-        page.getByText(deSettings.revenueGroups.table.defaultBadge),
+        page.getByText(deSettings.revenueGroups.table.defaultBadge, {
+          exact: true,
+        }),
       ).toHaveCount(1);
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`revenue-group-single-default-badge-de-${width}`, {
