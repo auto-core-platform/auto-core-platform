@@ -119,7 +119,10 @@ function EvaluationRuleInfo() {
   const { t } = useTranslation('settings')
   return (
     <InfoHint label={t('marginRules.activeRules.infoAria')}>
-      {t('marginRules.activeRules.description')}
+      <span className="block">{t('marginRules.activeRules.description')}</span>
+      <span className="mt-2 block" data-testid="margin-rules-applies-to">
+        {t('marginRules.activeRules.appliesTo')}
+      </span>
     </InfoHint>
   )
 }
@@ -393,9 +396,6 @@ export function MarginRulesTab() {
             <CardTitle className="text-base font-medium">{t('marginRules.activeRules.title')}</CardTitle>
             <EvaluationRuleInfo />
           </div>
-          <p className="text-sm text-muted-foreground" data-testid="margin-rules-applies-to">
-            {t('marginRules.activeRules.appliesTo')}
-          </p>
         </CardHeader>
         <CardContent className="p-0">
           {isLoadingRules || sortedRules.length === 0 ? (

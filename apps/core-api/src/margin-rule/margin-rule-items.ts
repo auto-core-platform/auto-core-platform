@@ -1,6 +1,10 @@
 import type { MarginRule } from '@prisma/client';
 import type { MarginRuleItem } from './retail-from-cost.util.js';
 
+function decimalToNumber(value: MarginRule['cost_min']): number | null {
+  return value == null ? null : Number(value);
+}
+
 /** Maps stored margin rules to the items the retail price engine takes (import and suggestion share it). */
 export function toMarginRuleItems(
   rules: Pick<
@@ -18,16 +22,9 @@ export function toMarginRuleItems(
   >[],
 ): MarginRuleItem[] {
   return rules.map((rule) => ({
-    id: rule.id,
-    priority: rule.priority,
-    brand_id: rule.brand_id,
-    revenue_group_id: rule.revenue_group_id,
-    cost_min: rule.cost_min != null ? Number(rule.cost_min) : null,
-    cost_max: rule.cost_max != null ? Number(rule.cost_max) : null,
-    markup_percent:
-      rule.markup_percent != null ? Number(rule.markup_percent) : null,
-    use_supplier_rrp: rule.use_supplier_rrp,
-    rounding: rule.rounding,
-    is_active: rule.is_active,
+    ...rule,
+    cost_min: decimalToNumber(rule.cost_min),
+    cost_max: decimalToNumber(rule.cost_max),
+    markup_percent: decimalToNumber(rule.markup_percent),
   }));
 }

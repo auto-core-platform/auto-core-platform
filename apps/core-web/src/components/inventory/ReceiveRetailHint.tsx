@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useInventoryItem, useUpdateInventoryItem } from '@/api/inventory'
 import { usePriceJumpThreshold, useRetailSuggestion } from '@/api/margin-rules'
@@ -39,6 +40,18 @@ export function useApplyReceiveRetail(itemId: string) {
       brandId: item.brand_id ?? undefined,
     })
   }
+}
+
+/** Offer, tick state and the post-receipt save of the retail price adjustment of a goods receipt. */
+export function useReceiveRetailAdjust(itemId: string, open: boolean, enteredCost: number | null) {
+  const offer = useReceiveRetailOffer(itemId, open, enteredCost)
+  const applyRetail = useApplyReceiveRetail(itemId)
+  const [adjust, setAdjust] = React.useState(false)
+  React.useEffect(() => {
+    if (!open) setAdjust(false)
+  }, [open])
+  const afterReceive = offer && adjust ? () => applyRetail(offer) : undefined
+  return { offer, adjust, setAdjust, afterReceive }
 }
 
 /** Choice to adjust the retail price with the receipt; nothing is saved until the receipt is booked. */

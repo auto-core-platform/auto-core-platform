@@ -45,7 +45,7 @@ async function mockInventoryPage(page: Page, suggestion: Suggestion) {
       },
     }),
   )
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
@@ -80,6 +80,7 @@ async function openItemLedger(page: Page, suggestion: Suggestion, threshold = 20
   })
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
   await mockInventoryPageChrome(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) => route.fulfill({ json: [] }))
   await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
     route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
@@ -216,6 +217,7 @@ for (const { width, height } of [
         }),
       )
       await new AutoCorePage(page, '').navigate('/settings/margin-rules')
+      await page.getByRole('button', { name: deSettings.marginRules.activeRules.infoAria }).click()
       await expect(page.getByTestId('margin-rules-applies-to')).toHaveText(deSettings.marginRules.activeRules.appliesTo)
       await testInfo.attach(`margin-rules-applies-to-de-${width}`, {
         body: await page.screenshot(),

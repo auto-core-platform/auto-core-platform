@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ReceiveRetailHint, useApplyReceiveRetail, useReceiveRetailOffer } from './ReceiveRetailHint'
+import { ReceiveRetailHint, useReceiveRetailAdjust } from './ReceiveRetailHint'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
@@ -281,12 +281,7 @@ export function ReceiveInventoryStockDialog({
     if (!open) setQuantityError(null)
   }, [open])
   const { locationId, parsedUnitCost, averageCost, valuation } = form
-  const offer = useReceiveRetailOffer(itemId, open, typeof parsedUnitCost === 'number' ? parsedUnitCost : null)
-  const applyRetail = useApplyReceiveRetail(itemId)
-  const [adjustRetail, setAdjustRetail] = React.useState(false)
-  React.useEffect(() => {
-    if (!open) setAdjustRetail(false)
-  }, [open])
+  const retail = useReceiveRetailAdjust(itemId, open, typeof parsedUnitCost === 'number' ? parsedUnitCost : null)
 
   const handleSubmit = useReceiveSubmit({
     itemId,
@@ -294,7 +289,7 @@ export function ReceiveInventoryStockDialog({
     parsedUnitCost,
     onDone: () => onOpenChange(false),
     onQuantityError: setQuantityError,
-    afterReceive: offer && adjustRetail ? () => applyRetail(offer) : undefined,
+    afterReceive: retail.afterReceive,
   })
 
   return (
@@ -339,7 +334,9 @@ export function ReceiveInventoryStockDialog({
               onUnitCostChange={form.setUnitCostText}
               averageCost={averageCost}
             />
-            {offer ? <ReceiveRetailHint offer={offer} checked={adjustRetail} onCheckedChange={setAdjustRetail} /> : null}
+            {retail.offer ? (
+              <ReceiveRetailHint offer={retail.offer} checked={retail.adjust} onCheckedChange={retail.setAdjust} />
+            ) : null}
             {locationId ? (
               <ReceiveValueSummary
                 averageCost={averageCost}
