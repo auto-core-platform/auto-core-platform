@@ -11,6 +11,7 @@ import { outsideOpeningHours, type OutsideHoursInfo } from '@/features/workshop/
 import type { PlannerRescheduleRequest } from '@/features/workshop/planner/planner-drag-reschedule'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { createPlannerDragAnnouncements } from '@/features/workshop/planner/planner-drag-announcements'
+import { plannerKeyboardCoordinates } from '@/features/workshop/planner/planner-keyboard-dnd'
 import { usePlannerDragTarget } from './usePlannerDragTarget'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import type { components } from '@/api/generated/openapi'
@@ -37,7 +38,7 @@ export function usePlannerDragAndDrop(params: {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
   const [pendingOutsideHours, setPendingOutsideHours] = React.useState<PendingOutsideHoursDrop | null>(null)
   const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
-  const sensors = useDndSensors({ keyboardStartCodes: ['Space'] })
+  const sensors = useDndSensors({ keyboardStartCodes: ['Space'], keyboardCoordinateGetter: plannerKeyboardCoordinates })
 
   const activeBooking = activeBookingId
     ? params.bookings.find((booking) => booking.orderId === activeBookingId) ?? null
@@ -80,6 +81,14 @@ export function usePlannerDragAndDrop(params: {
           )
         : null
       if (!request) return
+      // Dropping back on the current slot (e.g. Space twice with the keyboard) is not a move.
+      if (
+        booking &&
+        request.bayId === booking.bayId &&
+        new Date(request.startIso).getTime() === new Date(booking.scheduledStartAt).getTime()
+      ) {
+        return
+      }
 
       const startAt = new Date(request.startIso)
       const endAt = new Date(startAt.getTime() + request.durationMs)

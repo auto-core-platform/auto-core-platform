@@ -649,7 +649,7 @@
         "pickedUp": "{{order}} aufgenommen. Mit den Pfeiltasten verschieben, Leertaste zum Ablegen, Escape zum Abbrechen.",
         "overTarget": "{{order}} befindet sich über {{target}}.",
         "notOverTarget": "{{order}} befindet sich nicht mehr über einem Termin-Feld.",
-        "droppedOn": "{{order}} auf {{target}} verschoben.",
+        "droppedOn": "{{order}} abgelegt auf {{target}}.",
         "droppedOutside": "{{order}} wurde außerhalb eines Termin-Felds abgelegt und nicht verschoben.",
         "cancelled": "Ziehen abgebrochen. {{order}} wurde nicht verschoben.",
         "orderFallback": "Werkstattauftrag"

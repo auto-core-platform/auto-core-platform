@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import type { PlannerBooking } from '@/api/workshop'
 import { formatDateLabel, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 import type { components } from '@/api/generated/openapi'
-import { resolvePlannerDragReschedule } from './planner-drag-reschedule'
+import { resolvePlannerDragTarget } from './planner-drag-target'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -27,14 +27,17 @@ export function createPlannerDragAnnouncements(params: PlannerAnnouncementParams
   const orderLabel = (active: Parameters<typeof findBooking>[0]) =>
     findBooking(active)?.orderNumber ?? t('planner.page.dragA11y.orderFallback')
   const targetLabel = (active: Parameters<typeof findBooking>[0], overId: UniqueIdentifier) => {
-    const booking = findBooking(active)
-    const request = booking
-      ? resolvePlannerDragReschedule(booking, String(overId), openings, holidays, timezone)
-      : null
-    if (!request) return null
-    const start = new Date(request.startIso)
-    const bay = bays.find((row) => row.id === request.bayId)?.name
-    const when = `${formatDateLabel(formatLocalDateInZone(start, timezone), timezone)} ${formatTimeInZone(request.startIso, timezone)}`
+    const target = resolvePlannerDragTarget({
+      booking: findBooking(active),
+      overId: String(overId),
+      bays,
+      openings,
+      holidays,
+      timezone,
+    })
+    if (!target) return null
+    const { request, bay } = target
+    const when = `${formatDateLabel(formatLocalDateInZone(new Date(request.startIso), timezone), timezone)} ${formatTimeInZone(request.startIso, timezone)}`
     return bay ? `${bay}, ${when}` : when
   }
 

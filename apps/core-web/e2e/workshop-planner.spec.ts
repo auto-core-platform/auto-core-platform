@@ -519,7 +519,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2066-move-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('AUT-2084: WHEN a booking is moved with the keyboard THEN it reschedules and the German live region names order, bay and time without ids', async ({ page }, testInfo) => {
+  test('AUT-2084: WHEN a booking is moved with the keyboard THEN ArrowUp moves it to the neighbouring bay and the German live region names order, bay and time without ids', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const orderPath = '/api/workshop/orders/0011'
     const bookings = overlapping.map((booking) => ({ ...booking }))
@@ -537,12 +537,19 @@ test.describe('Blueprint: Workshop Planner', () => {
     const move = page.waitForRequest((request) =>
       new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
     )
-    for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowUp')
+    // One ArrowUp = the neighbouring bay (Planner Bay 01), not a pixel step.
+    await page.keyboard.press('ArrowUp')
+    await expect(liveRegion.filter({ hasText: /WO-2026-0011 befindet sich über Planner Bay 01/ })).toHaveCount(1)
     await page.keyboard.press('Space')
-    expect((await move).postDataJSON()).toHaveProperty('scheduledStartAt')
+    const body = (await move).postDataJSON()
+    expect(body).toEqual({
+      bayId: BAY_ID,
+      scheduledStartAt: `${monday}T05:30:00.000Z`,
+      scheduledEndAt: `${monday}T07:00:00.000Z`,
+    })
 
     const texts = (await liveRegion.allInnerTexts()).join(' ')
-    expect(texts).toMatch(/WO-2026-0011 auf Planner Bay \d+, .*\d{2}:\d{2} verschoben/)
+    expect(texts).toContain('WO-2026-0011 abgelegt auf Planner Bay 01, Mo., 17. Aug. 2026 07:30.')
     expect(texts).not.toMatch(/Draggable|droppable|planner-(week-)?slot|[0-9a-f]{8}-[0-9a-f]{4}/)
     await expect(page.getByText(/WO-2026-0011 verschoben:/)).toBeVisible()
     expect(consoleErrors).toEqual([])
