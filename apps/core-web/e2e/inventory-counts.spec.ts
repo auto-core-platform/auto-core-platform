@@ -206,7 +206,9 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
 
-    await expect(page.getByText(/muss eine zweite Person buchen/)).toBeVisible()
+    const refusal = page.locator('[data-sonner-toast]').filter({ hasText: /muss eine zweite Person buchen/ })
+    await expect(refusal).toBeVisible()
+    await expect(refusal).toHaveCSS('opacity', '1')
     expect(mock.count.status).toBe('COMPLETED')
     await attach(page, testInfo, 'inventory-count-four-eyes-refused-de-1280')
     expect(errors.errors.filter((e) => !e.startsWith('409'))).toEqual([])

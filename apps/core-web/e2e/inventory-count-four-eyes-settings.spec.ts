@@ -47,6 +47,7 @@ test.describe('Inventory count four-eyes setting (AUT-2122)', () => {
       await toggle.scrollIntoViewIfNeeded()
       await attach(page, testInfo, `inventory-four-eyes-on-owner-de-${viewport.width}`)
 
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 })
       await toggle.click()
       await expect(toggle).not.toBeChecked()
       expect(patches).toContainEqual({ inventory_count_four_eyes: false })
@@ -67,6 +68,7 @@ test.describe('Inventory count four-eyes setting (AUT-2122)', () => {
     await expect(page.getByRole('checkbox', { name: copy.toggle })).toBeDisabled()
     await expect(page.getByTestId('inventory-count-four-eyes-settings').getByText(copy.ownerOnly)).toBeVisible()
     expect(patches).toEqual([])
+    await page.getByTestId('inventory-count-four-eyes-settings').scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-four-eyes-admin-read-only-de-1280')
   })
 })
