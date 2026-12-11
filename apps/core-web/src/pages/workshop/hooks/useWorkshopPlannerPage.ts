@@ -19,7 +19,12 @@ export function useWorkshopPlannerPage() {
     // A capacity cell link names one day: show that day, not the remembered week view.
     if (hasDateAndBay) setViewMode('day')
   }, [hasDateAndBay, setViewMode])
-  const { performReschedule, pendingMoves } = usePlannerPendingReschedule(t)
+  
+  const rescheduleContext = React.useMemo(
+    () => ({ bookings: query.bookings, bays: query.bays, plannerTimezone: query.plannerTimezone }),
+    [query.bookings, query.bays, query.plannerTimezone],
+  )
+  const { performReschedule, pendingMoves } = usePlannerPendingReschedule(t, rescheduleContext)
 
   const extendBooking = React.useCallback<PlannerExtendHandler>(
     (booking, endIso) => {

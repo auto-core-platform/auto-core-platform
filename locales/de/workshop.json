@@ -635,6 +635,10 @@
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
       "closedDayDrop": "Werkstatt am {{date}} geschlossen",
+      "rescheduled": "{{orderNumber}} verschoben: {{target}}",
+      "rescheduledNoNumber": "Verschoben: {{target}}",
+      "undo": "Rückgängig",
+      "rescheduleUndone": "Verschieben rückgängig gemacht",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {
