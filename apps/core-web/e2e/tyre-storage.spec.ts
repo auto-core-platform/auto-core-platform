@@ -417,6 +417,7 @@ test.describe('Reifenlager', () => {
             skipped: [
               { tyreSetId: 'set-c', reason: 'NO_EMAIL' },
               { tyreSetId: 'set-b', reason: 'NO_CONSENT' },
+              { tyreSetId: 'set-a', reason: 'NO_CONSENT' },
             ],
             sample: null,
           },
@@ -430,7 +431,7 @@ test.describe('Reifenlager', () => {
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByText('0 Kunden werden benachrichtigt.')).toBeVisible()
       await expect(dialog.getByText(reminder.reasons.NO_EMAIL)).toBeVisible()
-      await expect(dialog.getByText(reminder.reasons.NO_CONSENT)).toBeVisible()
+      await expect(dialog.getByText(reminder.reasons.NO_CONSENT)).toHaveCount(2)
       await expect(dialog.getByRole('button', { name: reminder.confirm.replace('{{count}}', '0') })).toBeDisabled()
       await testInfo.attach('tyre-reminder-all-skipped-de-1280', {
         body: await page.screenshot(),

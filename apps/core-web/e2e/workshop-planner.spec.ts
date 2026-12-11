@@ -441,6 +441,105 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2083: WHEN the week opens on a tablet THEN all seven days list without sideways scroll', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await openLayout(page, 'week', overlapping)
+    const compact = page.getByTestId('planner-week-compact')
+    await expect(compact).toBeVisible()
+    await expect(compact.getByRole('heading')).toHaveCount(7)
+    await expect(compact.getByTestId('planner-booking-0003')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2083-week-compact-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2083: WHEN the 1024px week grid scrolls sideways and down THEN bay names and the day header stay on top', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 1024, height: 700 })
+    const bays = [mockBay, secondBay, ...[3, 4, 5, 6, 7].map((n) => createMockBay({ id: `bay-planner-00${n}`, name: `Planner Bay 0${n}`, sortOrder: n }))]
+    await setupPlannerRoutes(page, { ...mockPlanner, bays, bookings: overlapping, employeesAway: [] })
+    await page.addInitScript(() => {
+      window.localStorage.setItem('workshop-planner-view', 'week')
+      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+    })
+    await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+
+    const scroller = page.locator('div.overflow-x-auto').filter({ hasText: P.grid.bay }).first()
+    const label = scroller.getByText('Planner Bay 02', { exact: true })
+    const header = scroller.getByText(P.grid.bay, { exact: true })
+    await expect(label).toBeVisible()
+    await scroller.evaluate((el) => {
+      el.scrollLeft = 300
+      el.scrollTop = 40
+    })
+    await scroller.scrollIntoViewIfNeeded()
+    const metrics = await scroller.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop }))
+    expect(metrics.left).toBeGreaterThan(0)
+    expect(metrics.top).toBeGreaterThan(0)
+
+    const host = (await scroller.boundingBox())!
+    const topmost = (locator: Locator) => locator.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return !!hit && el.contains(hit)
+    })
+    const labelBox = (await label.boundingBox())!
+    expect(Math.abs(labelBox.x - host.x)).toBeLessThan(4)
+    expect(await topmost(label)).toBe(true)
+    const dayHeader = scroller.getByText(/^Fr.*21\. Aug/)
+    const headerBox = (await dayHeader.boundingBox())!
+    expect(Math.abs(headerBox.y - host.y)).toBeLessThan(4)
+    expect(await topmost(dayHeader)).toBe(true)
+    expect(await topmost(header)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2083-week-pinned-scrolled-de-1024', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of [375, 768]) {
+    test(`AUT-2083: WHEN the page scrolls the day grid under the top bar at ${width}px THEN the sidebar toggle stays tappable`, async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
+      await page.setViewportSize({ width, height: 600 })
+      const bays = [mockBay, secondBay, ...[3, 4, 5, 6, 7].map((n) => createMockBay({ id: `bay-planner-00${n}`, name: `Planner Bay 0${n}`, sortOrder: n }))]
+      await setupPlannerRoutes(page, { ...mockPlanner, bays, bookings: overlapping, employeesAway: [] })
+      await page.addInitScript(() => {
+        window.localStorage.setItem('workshop-planner-view', 'day')
+        window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+      })
+      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+      const grid = page.getByTestId('planner-grid-scroll')
+      await expect(grid).toBeVisible()
+      const toggle = page.locator('[data-slot="sidebar-trigger"]').first()
+      await expect(toggle).toBeVisible()
+      const topBar = toggle.locator('xpath=ancestor::header[1]')
+
+      await grid.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top + 120))
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+
+      const [gridBox, barBox, toggleBox, labelBox] = await Promise.all([
+        grid.boundingBox(),
+        topBar.boundingBox(),
+        toggle.boundingBox(),
+        grid.getByText('Planner Bay 03', { exact: true }).boundingBox(),
+      ])
+      // Precondition: the grid really sits under the top bar, with its bay column beneath the toggle.
+      expect(gridBox!.y).toBeLessThan(barBox!.y + barBox!.height)
+      expect(gridBox!.y + gridBox!.height).toBeGreaterThan(barBox!.y + barBox!.height)
+      const toggleCentre = toggleBox!.x + toggleBox!.width / 2
+      expect(labelBox!.x).toBeLessThanOrEqual(toggleCentre)
+      expect(labelBox!.x + labelBox!.width + 24).toBeGreaterThan(toggleCentre)
+
+      const hitsToggle = await toggle.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return !!hit && el.contains(hit)
+      })
+      expect(hitsToggle).toBe(true)
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-2083-day-topbar-over-grid-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   test('AUT-2080: WHEN the planner pages to another week and switches the view THEN the URL, Back and reload keep both', async ({ page }, testInfo) => {
     const errors = collectBrowserErrors(page)
     await openLayout(page, 'day', [layoutBooking('0003', '2026-08-25', '05:30', '08:30')])

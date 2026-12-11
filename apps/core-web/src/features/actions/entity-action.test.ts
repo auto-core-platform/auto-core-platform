@@ -67,6 +67,7 @@ import {
   createTyreSetDetailActions,
   createTyreSetTyreMeasurementAction,
   createTyreStorageListActions,
+  createTyreSwapAction,
 } from './tyre-set-row-actions'
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import {
@@ -220,6 +221,7 @@ describe('entity action registry helpers', () => {
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSendReminderAction(passthroughT as TFunction<'inventory'>),
+      createTyreSwapAction(passthroughT as TFunction<'inventory'>),
       createInventoryCountCreateAction(passthroughT as TFunction<'inventory'>),
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),

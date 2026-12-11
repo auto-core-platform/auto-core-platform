@@ -26074,6 +26074,77 @@
         ]
       }
     },
+    "/api/tyre-storage/tyre-measurements/media": {
+      "post": {
+        "operationId": "TyreMeasurementController_uploadStorageMedia",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadOrderTyreMediaBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/tyre-measurements/media": {
+      "get": {
+        "operationId": "TyreMeasurementController_listSetMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      }
+    },
     "/api/workshop-check-ins/{id}/tyre-measurements": {
       "post": {
         "operationId": "TyreMeasurementController_createForCheckIn",
@@ -60712,6 +60783,10 @@
             "type": "boolean",
             "description": "A reviewer asked for this line to be counted again."
           },
+          "implausible": {
+            "type": "boolean",
+            "description": "The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself."
+          },
           "countedQty": {
             "type": "string",
             "nullable": true
@@ -60742,6 +60817,7 @@
           "locationCode",
           "addedOnScanner",
           "recountRequested",
+          "implausible",
           "entries"
         ]
       },

@@ -109,7 +109,10 @@ export function TyreSwapReminderDialog({ tyreSetIds, onClose, rows, onSent }: Pr
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <div className="flex items-center gap-1">
             <DialogTitle>{t('tyreStorage.list.due.reminder.dialogTitle')}</DialogTitle>

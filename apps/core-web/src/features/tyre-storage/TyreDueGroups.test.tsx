@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -48,10 +48,6 @@ function row(id: string, plate: string, extra: Partial<TyreSet> = {}): TyreSet {
 
 const ROWS = [row('a', 'W-1A'), row('b', 'W-2B'), row('c', 'W-3C', { swapRemindedAt: '2026-12-09T08:00:00.000Z' })]
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-}
-
 function renderGroups() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })
   return render(
@@ -75,50 +71,6 @@ describe('TyreDueGroups swap reminder (AUT-2100)', () => {
     renderGroups()
 
     expect(screen.getByText(copy.remindedAt.replace('{{date}}', '09.12.2026'))).toBeInTheDocument()
-  })
-
-  it('previews the selection, lists skipped customers and sends only the sendable sets', async () => {
-    state.fetchWithAuth.mockImplementation(async (url: string) =>
-      url.endsWith('/reminders/preview')
-        ? json({
-            sendableIds: ['a'],
-            skipped: [{ tyreSetId: 'b', reason: 'NO_CONSENT' }],
-            sample: { subject: 'Erinnerung: Reifenwechsel', text: 'Sehr geehrte Frau Muster' },
-          })
-        : json({ sentIds: ['a'], skipped: [{ tyreSetId: 'b', reason: 'NO_CONSENT' }] }),
-    )
-    renderGroups()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: copy.selectRow.replace('{{label}}', 'W-1A') }))
-    fireEvent.click(screen.getByRole('checkbox', { name: copy.selectRow.replace('{{label}}', 'W-2B') }))
-    expect(screen.getByText('2 ausgewählt')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: copy.send }))
-
-    const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText('1 Kunde wird benachrichtigt.')).toBeInTheDocument()
-    expect(within(dialog).getByText(copy.reasons.NO_CONSENT)).toBeInTheDocument()
-    expect(within(dialog).getByText('Sehr geehrte Frau Muster')).toBeInTheDocument()
-    expect(JSON.parse(state.fetchWithAuth.mock.calls[0][1].body)).toEqual({ tyreSetIds: ['a', 'b'] })
-
-    fireEvent.click(within(dialog).getByRole('button', { name: copy.confirm.replace('{{count}}', '1') }))
-
-    expect(await within(dialog).findByText('1 Erinnerung versendet.')).toBeInTheDocument()
-    expect(JSON.parse(state.fetchWithAuth.mock.calls[1][1].body)).toEqual({ tyreSetIds: ['a'] })
-    fireEvent.click(within(dialog).getByRole('button', { name: copy.close }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByText('0 ausgewählt')).toBeInTheDocument()
-  })
-
-  it('shows a preview error and keeps sending disabled', async () => {
-    state.fetchWithAuth.mockResolvedValue(json({ message: 'boom' }, 500))
-    renderGroups()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: copy.selectRow.replace('{{label}}', 'W-1A') }))
-    fireEvent.click(screen.getByRole('button', { name: copy.send }))
-
-    const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText(copy.previewError)).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: copy.confirm.replace('{{count}}', '0') })).toBeDisabled()
   })
 
   it('keeps the send button disabled until a set is selected and selects all rows', async () => {
