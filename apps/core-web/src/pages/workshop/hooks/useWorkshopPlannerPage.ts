@@ -1,16 +1,18 @@
 import * as React from 'react'
 import type { PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
+import { persistPlannerViewMode } from '@/features/workshop/planner/planner-view-mode'
 import { usePlannerViewMode } from './usePlannerViewMode'
 import { useWorkshopPlannerQuery } from './useWorkshopPlannerQuery'
 
 export function useWorkshopPlannerPage() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
+  const [, setSearchParams] = useSearchParams()
   const [viewMode, setViewMode] = usePlannerViewMode()
   const query = useWorkshopPlannerQuery(viewMode)
   const rescheduleContext = React.useMemo(
@@ -43,9 +45,18 @@ export function useWorkshopPlannerPage() {
     performReschedule,
   })
 
+  // One URL write: two separate updates would each start from the same old params and drop one.
   function showDay(date: string) {
-    query.setAnchorDate(date)
-    setViewMode('day')
+    persistPlannerViewMode('day')
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('date', date)
+        next.set('view', 'day')
+        return next
+      },
+      { replace: true },
+    )
   }
 
   return {
