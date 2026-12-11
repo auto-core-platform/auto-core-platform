@@ -926,6 +926,20 @@
     },
     "fee": {
       "option": "Einlagerungsgebühr {{amount}} auf Auftrag"
+    },
+    "swap": {
+      "title": "Räderwechsel",
+      "open": "Räderwechsel",
+      "outgoing": "Satz ausgeben",
+      "incoming": "Abmontierter Satz",
+      "newSet": "Neuer Satz",
+      "season": "Saison",
+      "label": "Bezeichnung",
+      "bin": "Fach",
+      "submit": "Räderwechsel buchen",
+      "success": "Räderwechsel gebucht",
+      "failed": "Räderwechsel fehlgeschlagen",
+      "partial": "Auslagerung gebucht. Einlagerung steht noch aus."
     }
   },
   "unit": {

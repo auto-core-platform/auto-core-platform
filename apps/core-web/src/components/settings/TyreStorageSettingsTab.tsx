@@ -158,7 +158,7 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
       <section className="space-y-3" data-testid="tyre-storage-fee-settings">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold">{t('settings:tyreStorage.fee.title')}</h3>
-          <InfoHint label={t('settings:tyreStorage.fee.hint')}>{t('settings:tyreStorage.fee.hint')}</InfoHint>
+          <InfoHint label={t('settings:tyreStorage.fee.info')}>{t('settings:tyreStorage.fee.info')}</InfoHint>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="min-w-0 space-y-1.5">

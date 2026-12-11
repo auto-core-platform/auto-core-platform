@@ -51,6 +51,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       sales: passthroughT,
       hr: passthroughT,
       vehicleStock: vehicleStockT,
+      inventory: passthroughT,
     }
     const runContexts = {
       workshop: {} as never,
@@ -128,7 +129,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       { vehicleStock: { id: 'veh-1', year: 2021, make: 'Audi', model: 'A4', stock_status: status } as never },
       {
         nav: passthroughT, workshop: passthroughT, customers: passthroughT, vehicles: passthroughT,
-        finance: passthroughT, sales: passthroughT, hr: passthroughT, vehicleStock: vehicleStockT,
+        finance: passthroughT, sales: passthroughT, hr: passthroughT, vehicleStock: vehicleStockT, inventory: passthroughT,
       },
       {
         workshop: {} as never, customer: {} as never, vehicle: {} as never, estimate: {} as never,

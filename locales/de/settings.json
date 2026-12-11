@@ -2214,7 +2214,7 @@
     "winterMonth": "Winter: Monat",
     "fee": {
       "title": "Einlagerungsgebühr",
-      "hint": "Netto je Saison. Leer = keine Gebühr. Mit dem Einlagern wird die Gebühr als Position auf den gewählten Auftrag gesetzt, abwählbar.",
+      "info": "Netto je Saison. Leer = keine Gebühr. Mit dem Einlagern wird die Gebühr als Position auf den gewählten Auftrag gesetzt, abwählbar.",
       "amount": "Betrag netto (€)",
       "text": "Text der Position"
     }
