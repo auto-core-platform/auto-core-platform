@@ -20,6 +20,15 @@ const ANY_BAY = 'ANY'
 const BAY_KINDS = ['LIFT', 'ALIGNMENT', 'WASH', 'OTHER'] as const
 type BayKindValue = (typeof BAY_KINDS)[number]
 
+function initialFormValues(editing: AppointmentType | null) {
+  return {
+    name: editing?.name ?? '',
+    duration: String(editing?.defaultDurationMinutes ?? 60),
+    bookable: editing?.isOnlineBookable ?? false,
+    bayKind: editing?.requiredBayKind ?? ANY_BAY,
+  }
+}
+
 type AppointmentTypeDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -38,10 +47,11 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing }: Appointme
 
   React.useEffect(() => {
     if (!open) return
-    setName(editing?.name ?? '')
-    setDuration(String(editing?.defaultDurationMinutes ?? 60))
-    setBookable(editing?.isOnlineBookable ?? false)
-    setBayKind(editing?.requiredBayKind ?? ANY_BAY)
+    const initial = initialFormValues(editing)
+    setName(initial.name)
+    setDuration(initial.duration)
+    setBookable(initial.bookable)
+    setBayKind(initial.bayKind)
     setErrorMessage(null)
   }, [open, editing])
 

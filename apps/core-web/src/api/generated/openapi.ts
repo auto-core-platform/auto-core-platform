@@ -18189,18 +18189,18 @@ export interface components {
             openOrders: number;
         };
         CreateBayDto: {
-            name: string;
             /** @enum {string} */
             kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
+            name: string;
         };
         UpdateBayDto: {
-            name?: string;
             /** @enum {string} */
             kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
+            name?: string;
         };
         BayDeleteResponseDto: {
             /** Format: uuid */

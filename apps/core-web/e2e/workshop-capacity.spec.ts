@@ -375,7 +375,7 @@ test.describe('Workshop capacity week board', () => {
         await page.getByRole('button', { name: /Do\.?,\s+15\./ }).click()
         await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Bay 1', 'Bay 2 · Achsmessstand', 'Bay 3'])
       } else {
-        await expect(page.getByRole('rowheader')).toHaveText([C.weekGrid.unassigned, 'Bay 1', 'Bay 2 · Achsmessstand', 'Bay 3', C.weekGrid.total])
+        await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2 · Achsmessstand', 'Bay 3', C.weekGrid.total])
       }
       await testInfo.attach(`capacity-bay-kind-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),

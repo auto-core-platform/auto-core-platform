@@ -29,13 +29,8 @@ function parseOptionalNumber(value: unknown): unknown {
   return Number(value);
 }
 
-export class CreateBayDto {
-  @ApiProperty()
-  @Transform(({ value }) => trimIfString(value as unknown))
-  @IsString()
-  @IsNotEmpty()
-  name!: string;
-
+/** Optional fields shared by create and update. */
+class BayOptionsDto {
   @ApiPropertyOptional({ enum: BayKind })
   @IsOptional()
   @IsEnum(BayKind)
@@ -53,29 +48,21 @@ export class CreateBayDto {
   sortOrder?: number;
 }
 
-export class UpdateBayDto {
+export class CreateBayDto extends BayOptionsDto {
+  @ApiProperty()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+}
+
+export class UpdateBayDto extends BayOptionsDto {
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
   @IsNotEmpty()
   name?: string;
-
-  @ApiPropertyOptional({ enum: BayKind })
-  @IsOptional()
-  @IsEnum(BayKind)
-  kind?: BayKind;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({ minimum: 0 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  sortOrder?: number;
 }
 
 export class ListBaysQueryDto {

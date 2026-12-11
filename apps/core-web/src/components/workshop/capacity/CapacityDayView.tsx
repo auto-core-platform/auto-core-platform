@@ -10,6 +10,8 @@ import { CapacityCell } from './CapacityCell'
 import { useCapacityCellActions } from './use-capacity-cell-actions'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
 
+type CapacityBay = WorkshopCapacityWeek['bays'][number]
+
 type CapacityDayViewProps = {
   week: WorkshopCapacityWeek
 }
@@ -17,7 +19,6 @@ type CapacityDayViewProps = {
 /** One day at a time for tablet and phone: day tabs, then bays stacked, chips in full width. */
 export function CapacityDayView({ week }: CapacityDayViewProps) {
   const { t } = useTranslation('workshop')
-  const bayKindLabels = useBayKindLabels()
   const cellActions = useCapacityCellActions(week)
   const [picked, setPicked] = React.useState<string | null>(null)
   const fallback = week.days.some((day) => day.date === week.today) ? week.today : week.days[0]?.date
@@ -82,26 +83,39 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
             <CapacityUnassignedCell cell={unassigned} timezone={week.timezone} />
           </li>
         ) : null}
-        {week.bays.map((bay) => {
-          const cell = bay.days[dayIndex]
-          if (!cell) return null
-          return (
-            <li key={bay.id}>
-              <h3 className="mb-1 text-sm font-medium text-foreground">
-                {plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'), bayKindLabel(bay, bayKindLabels))}
-              </h3>
-              <CapacityCell
-                cell={cell}
-                bayName={bay.name}
-                timezone={week.timezone}
-                inactive={bay.isActive === false}
-                isPast={cell.date < week.today}
-                {...cellActions(bay, cell)}
-              />
-            </li>
-          )
-        })}
+        {week.bays.map((bay) => (
+          <CapacityDayBay key={bay.id} bay={bay} week={week} dayIndex={dayIndex} cellActions={cellActions} />
+        ))}
       </ul>
     </div>
+  )
+}
+
+type CapacityDayBayProps = {
+  bay: CapacityBay
+  week: WorkshopCapacityWeek
+  dayIndex: number
+  cellActions: ReturnType<typeof useCapacityCellActions>
+}
+
+function CapacityDayBay({ bay, week, dayIndex, cellActions }: CapacityDayBayProps) {
+  const { t } = useTranslation('workshop')
+  const bayKindLabels = useBayKindLabels()
+  const cell = bay.days[dayIndex]
+  if (!cell) return null
+  return (
+    <li>
+      <h3 className="mb-1 text-sm font-medium text-foreground">
+        {plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'), bayKindLabel(bay, bayKindLabels))}
+      </h3>
+      <CapacityCell
+        cell={cell}
+        bayName={bay.name}
+        timezone={week.timezone}
+        inactive={bay.isActive === false}
+        isPast={cell.date < week.today}
+        {...cellActions(bay, cell)}
+      />
+    </li>
   )
 }

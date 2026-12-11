@@ -60430,9 +60430,6 @@
       "CreateBayDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
           "kind": {
             "type": "string",
             "enum": [
@@ -60448,6 +60445,9 @@
           "sortOrder": {
             "type": "number",
             "minimum": 0
+          },
+          "name": {
+            "type": "string"
           }
         },
         "required": [
@@ -60457,9 +60457,6 @@
       "UpdateBayDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
           "kind": {
             "type": "string",
             "enum": [
@@ -60475,6 +60472,9 @@
           "sortOrder": {
             "type": "number",
             "minimum": 0
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

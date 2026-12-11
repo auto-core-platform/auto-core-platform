@@ -8,6 +8,7 @@ import {
 import {
   Prisma,
   WorkshopBookingRequestStatus,
+  type BayKind,
   type WorkshopBookingRequest,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -503,10 +504,7 @@ export class OnlineBookingRequestService {
       Math.ceil(type.default_duration_minutes / settings.slot_minutes) *
       settings.slot_minutes;
     const end = new Date(start.getTime() + durationMinutes * 60_000);
-    if (
-      start.getTime() < now.getTime() + site.minLeadHours * HOUR_MS ||
-      start.getTime() > now.getTime() + site.maxDaysAhead * DAY_MS
-    ) {
+    if (!isInsideBookingWindow(start, now, site)) {
       throw slotTakenError();
     }
 
@@ -547,9 +545,7 @@ export class OnlineBookingRequestService {
       }),
     ]);
     // Only bays of the kind the appointment type requires take part (AUT-2153).
-    const bays = type.required_bay_kind
-      ? allBays.filter((bay) => bay.kind === type.required_bay_kind)
-      : allBays;
+    const bays = baysOfKind(allBays, type.required_bay_kind);
     const candidates = findWorkshopSlots({
       timeZone: settings.timezone,
       slotMinutes: settings.slot_minutes,
@@ -598,4 +594,23 @@ export class OnlineBookingRequestService {
     }
     throw slotTakenError();
   }
+}
+
+function isInsideBookingWindow(
+  start: Date,
+  now: Date,
+  site: PublicBookingSite,
+): boolean {
+  return (
+    start.getTime() >= now.getTime() + site.minLeadHours * HOUR_MS &&
+    start.getTime() <= now.getTime() + site.maxDaysAhead * DAY_MS
+  );
+}
+
+/** Bays of the required kind; no requirement keeps every bay (AUT-2153). */
+function baysOfKind<T extends { kind: BayKind }>(
+  bays: T[],
+  kind: BayKind | null,
+): T[] {
+  return kind ? bays.filter((bay) => bay.kind === kind) : bays;
 }
