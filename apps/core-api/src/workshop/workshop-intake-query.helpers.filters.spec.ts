@@ -125,7 +125,9 @@ describe('KVA state filter (AUT-1927)', () => {
 
 describe('workshop order search: plate and part lines (AUT-2050)', () => {
   const clauses = (search: string) =>
-    JSON.stringify(buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', search));
+    JSON.stringify(
+      buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', search),
+    );
 
   it('finds a plate typed without the hyphen via plate_normalized', () => {
     expect(clauses('w7741ua')).toContain(
@@ -137,7 +139,9 @@ describe('workshop order search: plate and part lines (AUT-2050)', () => {
     'matches the part number "%s" without separators',
     (search) => {
       expect(clauses(search)).toContain(
-        '"item_no_search":{"contains":"' + search.replace(/[^A-Za-z0-9]/g, '') + '"',
+        '"item_no_search":{"contains":"' +
+          search.replace(/[^A-Za-z0-9]/g, '') +
+          '"',
       );
     },
   );
@@ -151,9 +155,52 @@ describe('workshop order search: plate and part lines (AUT-2050)', () => {
   });
 
   it('keeps the tenant and site scope and adds no clause without a search', () => {
-    expect(
-      buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', '  '),
-    ).toEqual({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    expect(buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', '  ')).toEqual({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
     expect(clauses('Brake')).toContain('"tenant_id":"tenant-1"');
+  });
+});
+
+describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
+  const platePlate = (plate: string) =>
+    expect.arrayContaining([
+      expect.objectContaining({
+        vehicle: {
+          OR: expect.arrayContaining([
+            { plate_normalized: { contains: plate } },
+          ]),
+        },
+      }),
+    ]);
+
+  it.each(['W3301UA', 'w 3301 ua', 'W-3301-UA'])(
+    'keeps scope and finds the normalized plate for "%s" (offset, cursor and count share this where)',
+    (search) => {
+      const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+        search,
+      });
+      expect(where).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        OR: platePlate('W3301UA'),
+      });
+    },
+  );
+
+  it('keeps the plate condition next to the customer and status restriction', () => {
+    const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+      search: 'w 3301 ua',
+      customerId: 'c-1',
+      statuses: 'COMPLETED',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      customer_id: 'c-1',
+      status: { in: expect.any(Array) },
+      OR: platePlate('W3301UA'),
+    });
   });
 });
