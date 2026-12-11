@@ -45162,6 +45162,19 @@
             "type": "string",
             "nullable": true
           },
+          "mechanic_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Assigned mechanic name; only set on list rows (AUT-2049)."
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "nullable": true
+          },
           "callback_phone": {
             "type": "string",
             "nullable": true
