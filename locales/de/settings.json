@@ -376,13 +376,14 @@
       "allBrands": "Alle Marken",
       "revenueGroup": "Erlösgruppe (optional)",
       "allRevenueGroups": "Alle Erlösgruppen",
-      "costMin": "Min. Einkaufspreis (€)",
+      "costMin": "Von (€)",
       "costMax": "Bis unter (€)",
       "rounding": "Rundungsstrategie",
       "useSupplierRrp": "UVP des Lieferanten bevorzugen (falls vorhanden)",
       "active": "Margenregel aktiv",
       "saveChanges": "Änderungen speichern",
-      "create": "Regel erstellen"
+      "create": "Regel erstellen",
+      "priorityTaken": "Priorität {{priority}} ist schon vergeben. Bitte eine freie Priorität wählen."
     },
     "rounding": {
       "NONE": "Keine Rundung",
@@ -402,14 +403,13 @@
     },
     "toast": {
       "nameRequired": "Bitte geben Sie eine Bezeichnung ein",
-      "costRangeInvalid": "Mindest-Einkaufspreis darf nicht größer als Höchst-Einkaufspreis sein",
+      "costRangeInvalid": "Der Mindest-Einkaufspreis muss kleiner sein als „Bis unter“",
       "markupNegative": "Aufschlag darf nicht negativ sein",
       "updated": "Margenregel aktualisiert",
       "created": "Margenregel angelegt",
       "saveFailed": "Fehler beim Speichern der Margenregel",
       "deleted": "Margenregel gelöscht",
-      "deleteFailed": "Fehler beim Löschen der Margenregel",
-      "priorityTaken": "Priorität {{priority}} ist schon vergeben. Bitte eine freie Priorität wählen."
+      "deleteFailed": "Fehler beim Löschen der Margenregel"
     },
     "delete": {
       "title": "Margenregel wirklich löschen?",

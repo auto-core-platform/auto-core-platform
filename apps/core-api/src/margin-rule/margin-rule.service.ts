@@ -67,9 +67,9 @@ export class MarginRuleService {
     if (
       dto.cost_min != null &&
       dto.cost_max != null &&
-      dto.cost_min > dto.cost_max
+      dto.cost_min >= dto.cost_max
     ) {
-      throw new BadRequestException('cost_min cannot be greater than cost_max');
+      throw new BadRequestException('cost_min must be less than cost_max');
     }
 
     assertMarkupOrRrp(dto.markup_percent, dto.use_supplier_rrp ?? false);
@@ -182,9 +182,9 @@ export class MarginRuleService {
     if (
       finalCostMin != null &&
       finalCostMax != null &&
-      finalCostMin > finalCostMax
+      finalCostMin >= finalCostMax
     ) {
-      throw new BadRequestException('cost_min cannot be greater than cost_max');
+      throw new BadRequestException('cost_min must be less than cost_max');
     }
 
     assertMarkupOrRrpOnUpdate(dto, existing);

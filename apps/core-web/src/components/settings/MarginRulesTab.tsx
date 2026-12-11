@@ -137,6 +137,7 @@ export function MarginRulesTab() {
   const [formData, setFormData] = React.useState<RuleFormData>(DEFAULT_FORM_DATA)
   const [deleteCandidate, setDeleteCandidate] = React.useState<MarginRule | null>(null)
   const [markupError, setMarkupError] = React.useState(false)
+  const [priorityError, setPriorityError] = React.useState(false)
   const [zeroMarkupConfirmOpen, setZeroMarkupConfirmOpen] = React.useState(false)
 
   const sortedRules = React.useMemo(() => {
@@ -161,6 +162,7 @@ export function MarginRulesTab() {
     const nextFreePriority = rules.length > 0 ? Math.max(...rules.map((r) => r.priority)) + 10 : 0
     setFormData({ ...DEFAULT_FORM_DATA, priority: nextFreePriority })
     setMarkupError(false)
+    setPriorityError(false)
     setDialogOpen(true)
   }
 
@@ -179,6 +181,7 @@ export function MarginRulesTab() {
       is_active: rule.is_active,
     })
     setMarkupError(false)
+    setPriorityError(false)
     setDialogOpen(true)
   }
 
@@ -203,14 +206,15 @@ export function MarginRulesTab() {
     if (
       formData.cost_min != null &&
       formData.cost_max != null &&
-      formData.cost_min > formData.cost_max
+      formData.cost_min >= formData.cost_max
     ) {
       toast.error(t('marginRules.toast.costRangeInvalid'))
       return
     }
 
-    if (rules.some((r) => r.priority === formData.priority && r.id !== editingRule?.id)) {
-      toast.error(t('marginRules.toast.priorityTaken', { priority: formData.priority }))
+    const priorityChanged = !editingRule || formData.priority !== editingRule.priority
+    if (priorityChanged && rules.some((r) => r.priority === formData.priority && r.id !== editingRule?.id)) {
+      setPriorityError(true)
       return
     }
 
@@ -478,10 +482,18 @@ export function MarginRulesTab() {
                   id="rule-priority"
                   type="number"
                   value={formData.priority}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setPriorityError(false)
                     setFormData((prev) => ({ ...prev, priority: Number(e.target.value) || 0 }))
-                  }
+                  }}
+                  aria-invalid={priorityError}
+                  aria-describedby={priorityError ? 'rule-priority-error' : undefined}
                 />
+                {priorityError ? (
+                  <p id="rule-priority-error" role="alert" className="text-sm text-destructive">
+                    {t('marginRules.form.priorityTaken', { priority: formData.priority })}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-2">

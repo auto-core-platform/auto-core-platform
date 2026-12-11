@@ -66,11 +66,12 @@ for (const { width, height } of [
       await openRules(page, rules)
       await expect(page.getByText(copy.costRange.all).first()).toBeVisible()
       await expect(page.getByTestId('margin-rule-shadowed')).toHaveCount(3)
+      await page.getByTestId('margin-rule-shadowed').first().scrollIntoViewIfNeeded()
       await expect(page.getByTestId('margin-rule-shared-priority')).toHaveCount(2)
       await expect(page.getByText(/bis unter/).first()).toBeVisible()
       expect(problems).toEqual([])
       await testInfo.attach(`margin-rule-conflicts-list-de-${width}`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
     })
@@ -84,7 +85,7 @@ for (const { width, height } of [
       await page.getByLabel(/^Aufschlag/).fill('10')
       await page.getByRole('spinbutton', { name: /^Priorität/ }).fill('10')
       await page.getByRole('button', { name: copy.form.create }).click()
-      await expect(page.getByText('Priorität 10 ist schon vergeben', { exact: false })).toBeVisible()
+      await expect(page.getByRole('alert').filter({ hasText: 'Priorität 10 ist schon vergeben' })).toBeVisible()
       expect(posts).toHaveLength(0)
       expect(problems).toEqual([])
       await testInfo.attach(`margin-rule-priority-taken-de-${width}`, {

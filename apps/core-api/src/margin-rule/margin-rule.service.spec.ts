@@ -224,14 +224,14 @@ describe('MarginRuleService', () => {
       expect(mockPrisma.marginRule.create).not.toHaveBeenCalled();
     });
 
-    it('rejects creation if cost_min is greater than cost_max', async () => {
+    it.each([
+      [100, 50],
+      [10, 10],
+    ])('rejects creation with cost_min %p and cost_max %p (empty or inverted range)', async (cost_min, cost_max) => {
       await expect(
-        service.create({
-          name: 'Invalid Range Rule',
-          cost_min: 100,
-          cost_max: 50,
-        }),
+        service.create({ name: 'Invalid Range Rule', cost_min, cost_max }),
       ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.marginRule.create).not.toHaveBeenCalled();
     });
 
     it('rejects a second rule with an already used priority', async () => {
@@ -302,6 +302,25 @@ describe('MarginRuleService', () => {
   });
 
   describe('update', () => {
+    it.each([
+      [100, 50],
+      [10, 10],
+    ])('rejects update to cost_min %p and cost_max %p (empty or inverted range)', async (cost_min, cost_max) => {
+      mockPrisma.marginRule.findFirst.mockResolvedValueOnce({
+        id: 'rule-1',
+        tenant_id: 'tenant-1',
+        priority: 1,
+        cost_min: null,
+        cost_max: null,
+        markup_percent: new Prisma.Decimal('35.00'),
+        use_supplier_rrp: false,
+      });
+      await expect(
+        service.update('rule-1', { cost_min, cost_max }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.marginRule.update).not.toHaveBeenCalled();
+    });
+
     it('rejects moving a rule onto a priority another rule uses', async () => {
       mockPrisma.marginRule.findFirst
         .mockResolvedValueOnce({

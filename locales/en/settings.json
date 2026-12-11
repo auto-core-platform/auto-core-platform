@@ -376,13 +376,14 @@
       "allBrands": "All brands",
       "revenueGroup": "Revenue group (optional)",
       "allRevenueGroups": "All revenue groups",
-      "costMin": "Min. purchase price (€)",
-      "costMax": "Up to below (€)",
+      "costMin": "From (€)",
+      "costMax": "Below (€)",
       "rounding": "Rounding strategy",
       "useSupplierRrp": "Prefer supplier RRP when available",
       "active": "Margin rule active",
       "saveChanges": "Save changes",
-      "create": "Create rule"
+      "create": "Create rule",
+      "priorityTaken": "Priority {{priority}} is already taken. Choose a free priority."
     },
     "rounding": {
       "NONE": "No rounding",
@@ -402,14 +403,13 @@
     },
     "toast": {
       "nameRequired": "Please enter a name",
-      "costRangeInvalid": "Minimum purchase price cannot exceed maximum purchase price",
+      "costRangeInvalid": "Minimum purchase price must be below “Below”",
       "markupNegative": "Markup cannot be negative",
       "updated": "Margin rule updated",
       "created": "Margin rule created",
       "saveFailed": "Could not save margin rule",
       "deleted": "Margin rule deleted",
-      "deleteFailed": "Could not delete margin rule",
-      "priorityTaken": "Priority {{priority}} is already taken. Choose a free priority."
+      "deleteFailed": "Could not delete margin rule"
     },
     "delete": {
       "title": "Delete margin rule?",
