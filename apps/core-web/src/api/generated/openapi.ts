@@ -13303,11 +13303,20 @@ export interface components {
             unvalued_stock_item_count: number;
             slow_movers: components["schemas"]["WorkshopKpiSlowMoverDto"][];
         };
+        WorkshopKpiUnbilledWorkDto: {
+            order_count: number;
+            /** @description Labor hours on the orders, 2 decimals. */
+            labor_hours: string;
+            /** @description Estimated net value of all order lines. */
+            estimated_net: string;
+        };
         WorkshopKpiReportResponseDto: {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
             parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            /** @description Completed, not yet invoiced orders of the site up to the end of the range. */
+            unbilled_work: components["schemas"]["WorkshopKpiUnbilledWorkDto"];
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */

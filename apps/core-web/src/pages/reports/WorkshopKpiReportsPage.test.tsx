@@ -31,6 +31,7 @@ const reportData: WorkshopKpiReport = {
     unvalued_stock_item_count: 0,
     slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120 }],
   },
+  unbilled_work: { order_count: 1, labor_hours: '0.90', estimated_net: '115.00' },
 }
 
 describe('WorkshopKpiReportsPage', () => {
@@ -147,6 +148,33 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     const badges = screen.getAllByText(deReports.workshopKpi.inactive)
     expect(badges).toHaveLength(1)
     expect(badges[0].closest('td')).toHaveTextContent('Alfred Ausgeschieden')
+  })
+})
+
+describe('WorkshopKpiReportsPage unbilled work (AUT-1983)', () => {
+  function mockReport(data: WorkshopKpiReport | undefined) {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+  }
+
+  it('WHEN one completed order is not invoiced THEN count, hours and net estimate show with a link to the invoice backlog', () => {
+    mockReport(reportData)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-unbilled-work')
+    expect(within(card).getByText(deReports.workshopKpi.unbilledWork.title)).toBeInTheDocument()
+    expect(within(card).getByTestId('kpi-unbilled-work-summary').textContent).toMatch(/^1 Auftrag · 0,90 h · ca\. .*115,00 netto$/)
+    expect(within(card).getByRole('link', { name: deReports.workshopKpi.unbilledWork.link })).toHaveAttribute('href', '/sales/invoices')
+  })
+
+  it('WHEN nothing is waiting for an invoice THEN the empty text shows and there is no link', () => {
+    mockReport({ ...reportData, unbilled_work: { order_count: 0, labor_hours: '0.00', estimated_net: '0.00' } })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-unbilled-work')
+    expect(within(card).getByText(deReports.workshopKpi.unbilledWork.empty)).toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
   })
 })
 

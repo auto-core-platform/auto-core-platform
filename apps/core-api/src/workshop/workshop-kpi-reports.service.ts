@@ -27,6 +27,7 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import type {
   WorkshopKpiReportQueryDto,
   WorkshopKpiReportResponseDto,
@@ -908,6 +909,13 @@ export class WorkshopKpiReportsService {
       rangeEnd,
     );
 
+    const unbilledWork = await loadUnbilledWork(
+      this.prisma,
+      tenantId,
+      query.siteId,
+      rangeEnd,
+    );
+
     return {
       data: entries.map(rowFromAccumulator),
       meta: {
@@ -920,6 +928,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
+      unbilled_work: unbilledWork,
     };
   }
 

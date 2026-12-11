@@ -50,6 +50,7 @@ function serviceForEmployeeSchedules(
     creditNote: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const service = new WorkshopKpiReportsService(
     prisma as never,
@@ -185,6 +186,7 @@ describe('WorkshopKpiReportsService', () => {
         },
       ]) },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -398,6 +400,7 @@ type ReportFixture = {
   openEntries?: unknown[];
   invoices?: unknown[];
   creditNotes?: unknown[];
+  unbilledOrders?: unknown[];
 };
 
 function reportService(fixture: ReportFixture) {
@@ -436,6 +439,9 @@ function reportService(fixture: ReportFixture) {
     },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOrder: {
+      findMany: jest.fn().mockResolvedValue(fixture.unbilledOrders ?? []),
+    },
   };
   const service = new WorkshopKpiReportsService(
     prisma as never,
@@ -484,6 +490,12 @@ function invoiceItem(
   };
 }
 
+const emptyUnbilledWork = {
+  order_count: 0,
+  labor_hours: '0.00',
+  estimated_net: '0.00',
+};
+
 const emptyPartsTurnover = {
   issued_cost: '0.00',
   average_stock_value: '0.00',
@@ -499,6 +511,51 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     site_id: siteId,
     effective_from: new Date('2026-01-01T00:00:00.000Z'),
     days: fullWorkWeek,
+  });
+
+  it('reports completed, not yet invoiced orders with labor hours and net estimate (AUT-1983)', async () => {
+    const line = (type: string, quantity: string, unit_price: string) => ({
+      type,
+      quantity: new Prisma.Decimal(quantity),
+      unit_price: new Prisma.Decimal(unit_price),
+    });
+    const { prisma, service } = reportService({
+      unbilledOrders: [
+        {
+          tasks: [
+            { line_items: [line('LABOR', '0.70', '100.00'), line('PART', '2.000', '12.50')] },
+            { line_items: [line('LABOR', '0.20', '100.00')] },
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-01-01', to: '2026-01-31', groupBy: 'mechanic',
+    });
+
+    expect(report.unbilled_work).toEqual({ order_count: 1, labor_hours: '0.90', estimated_net: '115.00' });
+    expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          status: 'COMPLETED',
+          invoices: { none: { tenant_id: 'tenant-1' } },
+          updatedAt: { lt: new Date('2026-02-01T00:00:00.000Z') },
+        }),
+      }),
+    );
+  });
+
+  it('reports zero unbilled work when nothing is waiting for an invoice (AUT-1983)', async () => {
+    const { service } = reportService({});
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-01-01', to: '2026-01-31', groupBy: 'mechanic',
+    });
+
+    expect(report.unbilled_work).toEqual({ order_count: 0, labor_hours: '0.00', estimated_net: '0.00' });
   });
 
   it('forbids a request without an authenticated role', async () => {
@@ -657,6 +714,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         closed_orders: 1, average_net_revenue_per_order: '170.00', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      unbilled_work: emptyUnbilledWork,
     });
 
     const rangeStart = new Date('2026-01-28T23:00:00.000Z');
@@ -906,6 +964,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         closed_orders: 2, average_net_revenue_per_order: '172.50', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      unbilled_work: emptyUnbilledWork,
     });
   });
 

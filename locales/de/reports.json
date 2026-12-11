@@ -36,6 +36,14 @@
         "openTimes": "Offene Zeiten"
       }
     },
+    "unbilledWork": {
+      "title": "Fertig, nicht fakturiert",
+      "summary_other": "{{count}} Aufträge · {{hours}} h · ca. {{net}} netto",
+      "summary_one": "{{count}} Auftrag · {{hours}} h · ca. {{net}} netto",
+      "note": "Stand bis {{date}}. Wert geschätzt aus den Auftragspositionen.",
+      "empty": "Keine fertigen Aufträge ohne Rechnung.",
+      "link": "Zu den abzurechnenden Aufträgen"
+    },
     "partsTurnover": {
       "title": "Lagerumschlag",
       "summary": "Verbrauchskosten: {{issuedCost}} · Ø Lagerwert: {{averageStock}} · Umschlag: {{turnover}}",

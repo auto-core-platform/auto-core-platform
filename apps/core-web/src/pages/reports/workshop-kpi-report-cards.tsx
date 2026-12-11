@@ -8,7 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { formatNumber } from '@/lib/format'
+import { Link } from 'react-router-dom'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatDate, formatNumber } from '@/lib/format'
 import { formatKpiPeriod, money, number } from './workshop-kpi-format'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
@@ -243,6 +245,43 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
             </TableBody>
           </Table>
         </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function UnbilledWorkCard({ report, missing }: { report: WorkshopKpiReport | undefined; missing: string }) {
+  const { t } = useTranslation(['reports', 'common'])
+  const unbilled = report?.unbilled_work
+
+  return (
+    <Card data-testid="kpi-unbilled-work">
+      <CardHeader>
+        <CardTitle>{t('workshopKpi.unbilledWork.title')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {unbilled && unbilled.order_count > 0 ? (
+          <>
+            <p className="text-lg font-semibold" data-testid="kpi-unbilled-work-summary">
+              {t('workshopKpi.unbilledWork.summary', {
+                count: unbilled.order_count,
+                hours: number(unbilled.labor_hours, '', missing),
+                net: money(unbilled.estimated_net, missing),
+              })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t('workshopKpi.unbilledWork.note', { date: report ? formatDate(report.meta.to, { timeZone: 'UTC' }) : missing })}
+            </p>
+            <Link
+              to={APP_ROUTE_PATHS.salesInvoices}
+              className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+            >
+              {t('workshopKpi.unbilledWork.link')}
+            </Link>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('workshopKpi.unbilledWork.empty')}</p>
+        )}
       </CardContent>
     </Card>
   )

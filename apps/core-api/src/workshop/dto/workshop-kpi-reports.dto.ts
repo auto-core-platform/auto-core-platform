@@ -74,6 +74,14 @@ export class WorkshopKpiPartsTurnoverDto {
   slow_movers!: WorkshopKpiSlowMoverDto[];
 }
 
+export class WorkshopKpiUnbilledWorkDto {
+  @ApiProperty() order_count!: number;
+  @ApiProperty({ description: 'Labor hours on the orders, 2 decimals.' })
+  labor_hours!: string;
+  @ApiProperty({ description: 'Estimated net value of all order lines.' })
+  estimated_net!: string;
+}
+
 export class WorkshopKpiReportMetaDto {
   @ApiProperty({ format: 'date' }) from!: string;
   @ApiProperty({ format: 'date' }) to!: string;
@@ -97,4 +105,10 @@ export class WorkshopKpiReportResponseDto {
   totals!: WorkshopKpiReportRowDto;
   @ApiProperty({ type: WorkshopKpiPartsTurnoverDto })
   parts_turnover!: WorkshopKpiPartsTurnoverDto;
+  @ApiProperty({
+    type: WorkshopKpiUnbilledWorkDto,
+    description:
+      'Completed, not yet invoiced orders of the site up to the end of the range.',
+  })
+  unbilled_work!: WorkshopKpiUnbilledWorkDto;
 }
