@@ -57,6 +57,7 @@ import {
   loanerVehicleCustomerOwnedException,
   loanerVehicleOnLoanException,
   loanerVehicleOverdueException,
+  loanerPeriodEndInPastException,
 } from './loaner.errors.js';
 import {
   mapLoanerBooking,
@@ -397,6 +398,7 @@ export class LoanerVehiclesService {
     const plannedFrom = this.parseDate(dto.plannedFrom, 'plannedFrom');
     const plannedTo = this.parseDate(dto.plannedTo, 'plannedTo');
     this.assertPlannedRange(plannedFrom, plannedTo);
+    this.assertPlannedEndNotPast(plannedTo);
 
     const fleetVehicle = await this.findFleetVehicleOrThrow(
       tenantId,
@@ -470,6 +472,7 @@ export class LoanerVehiclesService {
     const plannedFrom = this.parseDate(input.plannedFrom, 'plannedFrom');
     const plannedTo = this.parseDate(input.plannedTo, 'plannedTo');
     this.assertPlannedRange(plannedFrom, plannedTo);
+    this.assertPlannedEndNotPast(plannedTo);
 
     const fleetVehicle = await tx.loanerVehicle.findFirst({
       where: {
@@ -1249,6 +1252,13 @@ export class LoanerVehiclesService {
   assertPlannedRange(from: Date, to: Date): void {
     if (from >= to) {
       throw new BadRequestException('plannedTo must be after plannedFrom.');
+    }
+  }
+
+  /** New bookings may not end in the past; `plannedFrom` in the past is allowed. */
+  assertPlannedEndNotPast(to: Date): void {
+    if (to.getTime() < getLoanerNow().getTime()) {
+      throw loanerPeriodEndInPastException();
     }
   }
 

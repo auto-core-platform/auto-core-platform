@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -22,6 +23,35 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { ReadyEmailConfirmDialog } from './ReadyEmailConfirmDialog'
 import { canRecordPhoneInformed, isReadyEmailProblem, readyEmailFix } from './ready-email-actions'
+
+function noticeText(t: TFunction<'workshop'>, code: WorkshopReadyEmailNotice['code']): string {
+  switch (code) {
+    case 'BLOCKED_NO_CUSTOMER':
+      return t('readyEmail.notice.BLOCKED_NO_CUSTOMER')
+    case 'BLOCKED_EMAIL_NOT_CONFIRMED':
+      return t('readyEmail.notice.BLOCKED_EMAIL_NOT_CONFIRMED')
+    case 'BLOCKED_EMAIL_MISSING':
+      return t('readyEmail.notice.BLOCKED_EMAIL_MISSING')
+    case 'BLOCKED_EMAIL_INVALID':
+      return t('readyEmail.notice.BLOCKED_EMAIL_INVALID')
+    case 'BLOCKED_VEHICLE_INCOMPLETE':
+      return t('readyEmail.notice.BLOCKED_VEHICLE_INCOMPLETE')
+    case 'BLOCKED_SELLER_INCOMPLETE':
+      return t('readyEmail.notice.BLOCKED_SELLER_INCOMPLETE')
+    case 'NOT_QUEUED':
+      return t('readyEmail.notice.NOT_QUEUED')
+    case 'QUEUED':
+      return t('readyEmail.notice.QUEUED')
+    case 'SENT':
+      return t('readyEmail.notice.SENT')
+    case 'FAILED':
+      return t('readyEmail.notice.FAILED')
+    case 'SUPPRESSED':
+      return t('readyEmail.notice.SUPPRESSED')
+    default:
+      return t('readyEmail.notice.unknown')
+  }
+}
 
 export interface ReadyEmailCustomer {
   id: string
@@ -157,7 +187,7 @@ export function WorkshopReadyEmailNotice({
       <Mail className="h-4 w-4" />
       <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
       <AlertDescription className="space-y-2">
-        <p>{t(`readyEmail.notice.${notice.code}`, { defaultValue: notice.message })}</p>
+        <p>{noticeText(t, notice.code)}</p>
         <div className="flex flex-wrap gap-2">
           <FixAction
             code={notice.code}

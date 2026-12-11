@@ -140,7 +140,7 @@ test.describe('Workshop order: ready notice actions', () => {
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
       await expect(
-        page.getByText('E-Mail für die Auftragskommunikation bestätigen, dann wird die Abholbenachrichtigung gesendet.'),
+        page.getByText('E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.'),
       ).toBeVisible()
       const confirm = page.getByRole('button', { name: 'E-Mail bestätigen' })
       await expect(confirm).toBeVisible()
@@ -162,7 +162,7 @@ test.describe('Workshop order: ready notice actions', () => {
 
       await expect(dialog).toHaveCount(0)
       await expect(page.getByText('Abholbenachrichtigung erneut in die Warteschlange gestellt.')).toBeVisible()
-      await expect(page.getByText('Die Abholbenachrichtigung wird versendet.')).toBeVisible()
+      await expect(page.getByText('Abholbenachrichtigung wartet auf Versand.')).toBeVisible()
       expect(calls.patch).toBe(1)
       expect(calls.resend).toBe(1)
       await testInfo.attach(`ready-email-confirmed-and-queued-de-${width}`, {
@@ -178,7 +178,7 @@ test.describe('Workshop order: ready notice actions', () => {
     await mockOrder(page, FAILED)
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-    await expect(page.getByText('Die Abholbenachrichtigung konnte nicht zugestellt werden.')).toBeVisible()
+    await expect(page.getByText('Abholbenachrichtigung konnte nicht zugestellt werden.')).toBeVisible()
     await page.getByRole('button', { name: 'Erneut senden' }).click()
 
     await expect(

@@ -938,7 +938,11 @@
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
       "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
-    }
+    },
+    "loanerBook": "Ersatzwagen buchen",
+    "loanerHandOver": "Übergeben",
+    "loanerExtend": "Verlängern",
+    "loanerReturn": "Rückgabe"
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
@@ -1118,18 +1122,18 @@
       "body": "Adresse für Auftragskommunikation bestätigen und Abholbenachrichtigung senden."
     },
     "notice": {
-      "NOT_APPLICABLE": "Abholbenachrichtigung gilt nicht für diesen Auftrag.",
-      "BLOCKED_NO_CUSTOMER": "Dem Auftrag fehlt ein Kunde für die Abholbenachrichtigung.",
-      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail für die Auftragskommunikation bestätigen, dann wird die Abholbenachrichtigung gesendet.",
-      "BLOCKED_EMAIL_MISSING": "Der Kunde hat keine E-Mail-Adresse für die Abholbenachrichtigung.",
-      "BLOCKED_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist nicht gültig.",
-      "BLOCKED_VEHICLE_INCOMPLETE": "Das Fahrzeug braucht Marke und Modell für die Abholbenachrichtigung.",
-      "BLOCKED_SELLER_INCOMPLETE": "Die Betriebsdaten sind unvollständig, die Abholbenachrichtigung kann nicht gesendet werden.",
-      "NOT_QUEUED": "Es wurde keine Abholbenachrichtigung eingeplant. Kontaktdaten prüfen und erneut senden.",
-      "QUEUED": "Die Abholbenachrichtigung wird versendet.",
-      "SENT": "Die Abholbenachrichtigung wurde gesendet.",
-      "FAILED": "Die Abholbenachrichtigung konnte nicht zugestellt werden.",
-      "SUPPRESSED": "Die Abholbenachrichtigung wurde nicht gesendet."
+      "BLOCKED_NO_CUSTOMER": "Kunde zuordnen, um die Benachrichtigung zu senden.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.",
+      "BLOCKED_EMAIL_MISSING": "Beim Kunden ist keine E-Mail-Adresse hinterlegt.",
+      "BLOCKED_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist ungültig.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "Am Fahrzeug fehlen Marke und Modell.",
+      "BLOCKED_SELLER_INCOMPLETE": "Die Verkäuferangaben sind unvollständig.",
+      "NOT_QUEUED": "Nicht eingereiht – Kontaktdaten korrigieren.",
+      "QUEUED": "Abholbenachrichtigung wartet auf Versand.",
+      "SENT": "Abholbenachrichtigung wurde gesendet.",
+      "FAILED": "Abholbenachrichtigung konnte nicht zugestellt werden.",
+      "SUPPRESSED": "Abholbenachrichtigung wurde nicht gesendet.",
+      "unknown": "Status der Abholbenachrichtigung unbekannt."
     }
   },
   "mechanicFinding": {
@@ -1607,6 +1611,16 @@
     "noOpenOrders": "Keine offenen Werkstattaufträge für diesen Kunden.",
     "plannedFrom": "Geplant von",
     "plannedTo": "Geplant bis",
+    "createBookingAnyway": "Trotzdem anlegen",
+    "period": {
+      "quick": "Schnellwahl",
+      "oneDay": "1 Tag",
+      "twoDays": "2 Tage",
+      "untilOrder": "Bis Fertigstellung",
+      "endInPast": "Das Ende liegt in der Vergangenheit.",
+      "startInPast": "Der Beginn liegt in der Vergangenheit.",
+      "tooLong": "Die Dauer beträgt über 14 Tage."
+    },
     "createBooking": "Buchung anlegen",
     "handOverTitle": "Übergabe protokollieren",
     "returnTitle": "Rückgabe protokollieren",
@@ -2398,7 +2412,8 @@
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
-    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
+    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
+    "orderLoanerBook": "Ersatzwagen buchen"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -2656,5 +2671,12 @@
     "created": "Kostenvoranschlag angelegt",
     "reused": "Offener Auftrag geöffnet",
     "failed": "Kostenvoranschlag konnte nicht angelegt werden."
+  },
+  "orderLoaner": {
+    "title": "Ersatzwagen buchen",
+    "summary": "{{customer}} · Auftrag {{order}}",
+    "freeVehicles": "Freie Wagen",
+    "noneFree": "Kein Wagen frei im Zeitraum.",
+    "book": "Buchen"
   }
 }
