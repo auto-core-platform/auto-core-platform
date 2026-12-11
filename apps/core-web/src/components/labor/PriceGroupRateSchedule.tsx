@@ -53,7 +53,7 @@ export function PriceGroupRateChange({
       <div className="space-y-1">
         <div className="flex items-center gap-1">
           <Label htmlFor="price-group-valid-from">{t('labor.priceGroups.rateChange.validFrom')}</Label>
-          <InfoHint label={t('labor.priceGroups.rateChange.hintLabel')}>{t('labor.priceGroups.rateChange.hint')}</InfoHint>
+          <InfoHint label={t('labor.priceGroups.rateChange.hintLabel')}>{t('labor.priceGroups.rateChange.startNote')}</InfoHint>
         </div>
         <DateField id="price-group-valid-from" value={form.validFrom} minDate={todayIso()} onChange={onValidFrom} />
       </div>

@@ -786,12 +786,17 @@ describe('Labor Module (e2e)', () => {
     });
 
     it('uses the price group rate valid on the service date (AUT-2144)', async () => {
+      const startMs = Date.now() + 400 * 86_400_000;
+      const startDay = new Date(startMs).toISOString().slice(0, 10);
+      const dayBefore = new Date(startMs - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
       await prisma.laborPriceGroupRate.create({
         data: {
           tenant_id: tenantId,
           labor_price_group_id: groupId,
           hourly_rate: 95,
-          valid_from: new Date('2999-01-01T00:00:00.000Z'),
+          valid_from: new Date(`${startDay}T00:00:00.000Z`),
         },
       });
       const rateOn = async (date: string) =>
@@ -804,10 +809,10 @@ describe('Labor Module (e2e)', () => {
           ).body as { hourlyRate: number }
         ).hourlyRate;
 
-      expect(await rateOn('2998-12-31')).toBe(80);
-      expect(await rateOn('2999-01-01')).toBe(95);
+      expect(await rateOn(dayBefore)).toBe(80);
+      expect(await rateOn(startDay)).toBe(95);
       await request(app.getHttpServer())
-        .get(resolvedUrl(`?customerId=${customerId}&date=01.01.2999`))
+        .get(resolvedUrl(`?customerId=${customerId}&date=not-a-date`))
         .set('Authorization', `Bearer ${authToken}`)
         .expect(400);
     });
