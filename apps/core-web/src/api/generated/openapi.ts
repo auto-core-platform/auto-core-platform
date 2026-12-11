@@ -3058,6 +3058,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/pick-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051) */
+        get: operations["WorkshopController_pickList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/last-odometer": {
         parameters: {
             query?: never;
@@ -12856,6 +12873,18 @@ export interface components {
             /** Format: date-time */
             end: string;
         };
+        PlannerUnassignedOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            mechanicId?: string | null;
+            mechanicName?: string | null;
+            scheduledStartAt?: string | null;
+            scheduledEndAt?: string | null;
+            customer?: components["schemas"]["PlannerCustomerDto"] | null;
+            vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
+        };
         PlannerGridResponseDto: {
             timezone: string;
             slotMinutes: number;
@@ -12866,6 +12895,10 @@ export interface components {
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
+            /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal. */
+            unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
+            /** @description Number of all matching unassigned orders (not limited). */
+            unassignedTotal: number;
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -13560,6 +13593,8 @@ export interface components {
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
+            /** @description Unit of the catalog item (order detail only); decides whether fractional quantities can be picked. */
+            unit?: string;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             laborOperationId?: string | null;
@@ -26876,6 +26911,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_pickList: {
+        parameters: {
+            query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Items per page (max 100) */
+                pageSize?: number;
+                /** @description Free-text search: order number, customer, plate or vehicle */
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description orderNo, customer, vehicle, status, partLines, requiredQty; default createdAt */
+                sortField?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                        data?: components["schemas"]["WorkshopOrderResponseDto"][];
+                    };
                 };
             };
         };

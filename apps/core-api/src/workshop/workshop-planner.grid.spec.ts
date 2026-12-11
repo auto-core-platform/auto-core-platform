@@ -137,6 +137,8 @@ describe('workshop-planner.grid', () => {
             end: '2026-08-25T08:00:00.000Z',
           },
         ],
+        unassignedOrders: [],
+        unassignedTotal: 0,
       });
       expect(grid.openings).toHaveLength(7);
       expect(grid.openings[5]).toEqual({

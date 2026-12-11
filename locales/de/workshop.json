@@ -601,6 +601,15 @@
       "show": "Anzeigen",
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
     },
+    "unassigned": {
+      "showAll": "Alle anzeigen",
+      "region": "Noch nicht eingeplant",
+      "title": "Ohne Bühne ({{count}})",
+      "schedule": "Einplanen",
+      "scheduleFor": "{{orderNumber}} einplanen",
+      "noMechanic": "Kein Mechaniker",
+      "noSlot": "Kein Termin"
+    },
     "onlineRequest": {
       "region": "Online-Anfragen",
       "label": "Online-Anfrage ({{name}})",
@@ -711,6 +720,13 @@
       "time": "Zeit",
       "mechanic": "Mechaniker",
       "open": "Auftrag öffnen"
+    },
+    "outsideHoursDialog": {
+      "title": "Außerhalb der Öffnungszeiten",
+      "message": "{{range}} Uhr liegt außerhalb der Öffnungszeiten ({{hours}}). Trotzdem planen?",
+      "closed": "geschlossen",
+      "cancel": "Abbrechen",
+      "confirm": "Trotzdem planen"
     }
   },
   "resumeWaitingTasks": {
@@ -782,6 +798,7 @@
       "noParts": "Keine kommissionierbaren Teile für diesen Auftrag.",
       "notEligible": "Dieser Auftrag ist nicht für Kommissionierung freigegeben.",
       "qtyInvalid": "Menge für {{itemNo}} muss eine ganze Zahl ≥ 0 sein.",
+      "qtyInvalidDecimal": "Menge für {{itemNo}}: Zahl ≥ 0, max. 3 Nachkommastellen.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
       "useAvailable": "Auf {{available}} setzen",
