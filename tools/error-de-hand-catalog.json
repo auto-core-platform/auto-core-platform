@@ -488,6 +488,8 @@
   "LOANER_FLEET_NOT_BOOKABLE": "Wagen ist inaktiv, in Wartung oder ausgemustert.",
   "LOANER_NOT_PERMITTED": "Ihre Rolle darf keinen Leihwagen reservieren.",
   "LOANER_VEHICLE_OVERDUE": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
+  "LOANER_ORDER_CUSTOMER_MISMATCH": "Dieser Werkstattauftrag gehört zu einem anderen Kunden.",
+  "LOANER_ORDER_NOT_OPEN": "Dieser Werkstattauftrag ist bereits abgeschlossen, abgerechnet oder storniert.",
   "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": "Ihr eigener Mandant kann nicht deaktiviert werden. Sie würden sich aussperren.",
   "PLATFORM_TENANT_SLUG_TAKEN": "Dieser Kurzname ist schon vergeben (Mandant „{{existingTenantName}}“).",
   "TENANT_INACTIVE": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",

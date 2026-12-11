@@ -364,6 +364,67 @@ describe('WorkshopKpiReportsService', () => {
     });
   });
 
+  it('WHEN groupBy=mechanic and period=week THEN rows are mechanic x week and their sums match the total', async () => {
+    const invoiceFor = (id: string, date: string, mechanicId: string | null) => {
+      const labor = line('LABOR', id, '2.00');
+      return {
+        id,
+        date: new Date(date),
+        total_net: new Prisma.Decimal('40.00'),
+        workshop_order: {
+          id: `order-${id}`,
+          order_number: `A-${id}`,
+          mechanic_id: mechanicId,
+          tasks: [{ mechanic_id: null, line_items: [labor] }],
+        },
+        items: [invoiceItem('2.00', '20.00', '40.00', labor.id)],
+      };
+    };
+    const { prisma, service } = reportService({
+      employees: [{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }],
+      schedules: [{
+        employee_id: 'employee-1',
+        site_id: 'site-1',
+        effective_from: new Date('2026-01-01T00:00:00.000Z'),
+        days: fullWorkWeek,
+      }],
+      closedEntries: [
+        { employee_id: 'employee-1', started_at: new Date('2026-01-03T08:00:00.000Z'), ended_at: new Date('2026-01-03T12:00:00.000Z') },
+        { employee_id: 'employee-1', started_at: new Date('2026-01-13T08:00:00.000Z'), ended_at: new Date('2026-01-13T10:00:00.000Z') },
+      ],
+      invoices: [
+        invoiceFor('1', '2026-01-03T10:00:00.000Z', 'employee-1'),
+        invoiceFor('2', '2026-01-13T10:00:00.000Z', 'employee-1'),
+        invoiceFor('3', '2026-01-13T11:00:00.000Z', null),
+      ],
+    });
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-01-01', to: '2026-01-14', groupBy: 'mechanic', period: 'week',
+    });
+    const mechanicRows = report.data.filter((row) => row.mechanic_id === 'employee-1');
+    const unassignedRows = report.data.filter((row) => row.mechanic_id === null);
+
+    expect(report.meta).toMatchObject({ groupBy: 'mechanic', period: 'week' });
+    expect(mechanicRows.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(mechanicRows.map((row) => row.period)).size).toBe(mechanicRows.length);
+    expect(mechanicRows.every((row) => row.key === `employee-1:${row.period}`)).toBe(true);
+    expect(mechanicRows.filter((row) => row.sold_hours === '2.00')).toHaveLength(2);
+    expect(mechanicRows.filter((row) => row.clocked_hours === '4.00')).toHaveLength(1);
+    expect(unassignedRows).toHaveLength(1);
+    expect(unassignedRows[0]).toMatchObject({ key: expect.stringMatching(/^unassigned:/), sold_hours: '2.00' });
+    const sum = (field: 'sold_hours' | 'clocked_hours' | 'available_hours') =>
+      report.data.reduce((total, row) => total + Number(row[field]), 0).toFixed(2);
+    expect(sum('sold_hours')).toBe(report.totals.sold_hours);
+    expect(sum('clocked_hours')).toBe(report.totals.clocked_hours);
+    expect(sum('available_hours')).toBe(report.totals.available_hours);
+    expect(prisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ workshop_order: { is: { tenant_id: 'tenant-1', site_id: 'site-1' } } }),
+      }),
+    );
+  });
+
   it('forbids TECH before reading the requested site', async () => {
     const prisma = { site: { findFirst: jest.fn() } };
     const service = new WorkshopKpiReportsService(
