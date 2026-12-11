@@ -2016,6 +2016,18 @@
         "minOdometer"
       ]
     },
+    "LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "lastOdometer"
+      ]
+    },
+    "LOANER_ODOMETER_OUT_BELOW_LAST": {
+      "public": true,
+      "params": [
+        "minOdometer"
+      ]
+    },
     "LOANER_RETURN_BEFORE_HANDOVER": {
       "public": true,
       "params": []

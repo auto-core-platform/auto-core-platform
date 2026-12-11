@@ -27,6 +27,7 @@ import {
   LoanerVehicleResponseDto,
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
+import { LoanerLastOdometerResponseDto } from './loaner-odometer.helpers.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
@@ -63,6 +64,13 @@ export class LoanerVehiclesController {
   @ApiOkResponse({ type: LoanerDamageListResponseDto })
   damages(@Param('id', ParseUUIDPipe) id: string) {
     return this.loanerService.listVehicleDamages(id);
+  }
+
+  @Get(':id/last-odometer')
+  @MechanicAccessible()
+  @ApiOkResponse({ type: LoanerLastOdometerResponseDto })
+  lastOdometer(@Param('id', ParseUUIDPipe) id: string) {
+    return this.loanerService.getLastOdometer(id);
   }
 
   @Get(':id')
