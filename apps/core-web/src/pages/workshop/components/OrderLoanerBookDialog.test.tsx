@@ -75,14 +75,15 @@ describe('OrderLoanerBookDialog', () => {
   ])('shows the %s state and cannot book', (_name, state, text) => {
     availability = state
     render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
-    expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.getByText(text).textContent).toBe(text)
     expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeDisabled()
   })
 
   it('asks for a valid period when the end is not after the start', () => {
     render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
     fireEvent.change(screen.getByLabelText('loaner.plannedTo'), { target: { value: '2099-01-01T08:00' } })
-    expect(screen.getByText('loaner.availability.invalidRange')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('loaner.availability.invalidRange')
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeDisabled()
   })
 
   it('renders nothing without a target', () => {
