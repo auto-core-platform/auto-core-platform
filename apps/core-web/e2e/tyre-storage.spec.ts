@@ -446,7 +446,7 @@ test.describe('Reifenlager', () => {
     await confirm.click()
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0]).toMatchObject({ odometer: 45300 })
-    expect(tyreApiFailures).toEqual([])
+    expect(consoleErrors).toEqual([])
     expect(pageErrors).toEqual([])
     expect(failedResponses).toEqual([])
   })
