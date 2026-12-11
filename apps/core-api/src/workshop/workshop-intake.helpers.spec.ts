@@ -111,6 +111,29 @@ describe('workshop-intake.helpers', () => {
     });
   });
 
+  describe('buildWorkshopOrderFindAllWhere plate normalization', () => {
+    it.each(['W3301UA', 'w 3301 ua', 'W-3301-UA'])(
+      'searches vehicle.plate_normalized for "%s", tenant-scoped',
+      (query) => {
+        const where = buildWorkshopOrderFindAllWhere(
+          'tenant-1',
+          'site-1',
+          query,
+        );
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.site_id).toBe('site-1');
+        expect(JSON.stringify(where.OR)).toContain(
+          '{"plate_normalized":{"contains":"W3301UA"}}',
+        );
+      },
+    );
+
+    it('skips the normalized plate condition for separator-only input', () => {
+      const where = buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', ' - ');
+      expect(JSON.stringify(where.OR)).not.toContain('plate_normalized');
+    });
+  });
+
   describe('buildWorkshopOrderOrderBy', () => {
     it('defaults to createdAt desc', () => {
       expect(buildWorkshopOrderOrderBy()).toEqual({ createdAt: 'desc' });
@@ -1028,7 +1051,9 @@ describe('workshop-intake.helpers', () => {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest
             .fn()
-            .mockResolvedValue([{ ...phoneOwner, phone: '+43 664 9991234567' }]),
+            .mockResolvedValue([
+              { ...phoneOwner, phone: '+43 664 9991234567' },
+            ]),
           create: jest.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
