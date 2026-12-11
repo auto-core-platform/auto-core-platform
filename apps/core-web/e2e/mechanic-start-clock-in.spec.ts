@@ -73,27 +73,6 @@ for (const viewport of [
   test.describe(`Start while clocked out (AUT-1492, ${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test('Starten while clocked out shows the Kommen-und-starten sheet', async ({ page }, testInfo) => {
-      const problems = collectProblems(page, true)
-      await mockApis(page, { started: false })
-      await page.route(AutoCorePage.apiRouteMatcher(startPath), (route) => route.fulfill(json(notClocked, 409)))
-      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
-
-      await startButton(page).click()
-
-      await expect(sheet(page).getByText(text.clockInStart.title)).toBeVisible()
-      const confirm = sheet(page).getByRole('button', { name: text.clockInStart.confirm })
-      await expect(confirm).toBeVisible()
-      expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-      // No error toast: the sheet replaces it.
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
-      expect(problems, 'only the intended 409 on start is allowed').toEqual([])
-      await testInfo.attach(`mechanic-start-clock-in-sheet-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    })
-
     test('one tap on Kommen und starten sends a single start request with clockIn and starts the task', async ({ page }, testInfo) => {
       const problems = collectProblems(page, true)
       const state = { started: false }
@@ -108,20 +87,37 @@ for (const viewport of [
       })
       await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
 
-      await startButton(page).click()
-      await sheet(page).getByRole('button', { name: text.clockInStart.confirm }).click()
+      await test.step('Starten while clocked out opens the Kommen-und-starten sheet', async () => {
+        await startButton(page).click()
 
-      await expect(sheet(page)).toHaveCount(0)
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: text.lifecycle.toast.taskStarted })
-      await expect(toast).toBeVisible()
-      await expect(toast).toHaveAttribute('data-mounted', 'true')
-      await expect(toast).toHaveCSS('opacity', '1')
-      await expect(page.getByRole('button', { name: text.header.pause })).toBeVisible()
-      expect(bodies).toEqual([{ clockIn: true }])
-      expect(problems, 'only the intended 409 on start is allowed').toEqual([])
-      await testInfo.attach(`mechanic-start-clock-in-started-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        await expect(sheet(page).getByText(text.clockInStart.title)).toBeVisible()
+        const confirm = sheet(page).getByRole('button', { name: text.clockInStart.confirm })
+        await expect(confirm).toBeVisible()
+        expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        // No error toast: the sheet replaces it.
+        await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+        expect(problems, 'only the intended 409 on start is allowed').toEqual([])
+        await testInfo.attach(`mechanic-start-clock-in-sheet-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+
+      await test.step('Kommen und starten starts the task with one request', async () => {
+        await sheet(page).getByRole('button', { name: text.clockInStart.confirm }).click()
+
+        await expect(sheet(page)).toHaveCount(0)
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: text.lifecycle.toast.taskStarted })
+        await expect(toast).toBeVisible()
+        await expect(toast).toHaveAttribute('data-mounted', 'true')
+        await expect(toast).toHaveCSS('opacity', '1')
+        await expect(page.getByRole('button', { name: text.header.pause })).toBeVisible()
+        expect(bodies).toEqual([{ clockIn: true }])
+        expect(problems, 'only the intended 409 on start is allowed').toEqual([])
+        await testInfo.attach(`mechanic-start-clock-in-started-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
     })
   })

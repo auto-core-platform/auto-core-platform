@@ -191,8 +191,6 @@ async function openSection(page: Page) {
 
 async function expectDialogControlsTouchSized(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
-  await mockSettings(page);
-  await mockOperations(page, seeded);
   await openSection(page);
   await page
     .getByTestId('labor-operations-section')
@@ -213,37 +211,6 @@ async function expectDialogControlsTouchSized(page: Page, width: number) {
 }
 
 test.describe('AUT-2143: labor operations settings', () => {
-  test('WHEN BRK-003 is set to 105 € THEN the list shows 105 €', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    const errors = trackErrors(page);
-    await mockSettings(page);
-    await mockOperations(page, seeded);
-    await openSection(page);
-    const section = page.getByTestId('labor-operations-section');
-    await expect(section.getByTestId('labor-operation-row')).toHaveCount(2);
-
-    await section
-      .getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-003') })
-      .click();
-    const dialog = page.getByRole('dialog', { name: t.editTitle });
-    await dialog.getByLabel(t.rate).fill('105');
-    await dialog.getByRole('button', { name: t.save }).click();
-    await expect(dialog).toBeHidden();
-    await expect(
-      section.getByTestId('labor-operation-row').filter({ hasText: 'BRK-003' }),
-    ).toContainText('105,00');
-    await expect(
-      section.getByTestId('labor-operation-row').filter({ hasText: 'BRK-003' }),
-    ).toContainText('1,5 AW');
-    expect(errors).toEqual([]);
-    await testInfo.attach('aut-2143-operation-rate-105-de-1280', {
-      body: await section.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
   test('WHEN an operation is created THEN it is listed; a duplicate code shows an error', async ({
     page,
   }, testInfo) => {
@@ -356,23 +323,28 @@ test.describe('AUT-2143: labor operations settings', () => {
   test.describe('coarse pointer on a tablet (AUT-1262)', () => {
     test.use({ hasTouch: true });
 
-    test('WHEN the bulk rate dialog opens at 768px with touch THEN its buttons and input are at least 44px', async ({
+    test('WHEN the bulk rate dialog opens at 768px and 1280px with touch THEN its buttons and input are at least 44px', async ({
       page,
     }, testInfo) => {
-      await expectDialogControlsTouchSized(page, 768);
-      await testInfo.attach('aut-1262-dialog-controls-touch-de-768', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
+      await mockSettings(page);
+      await mockOperations(page, seeded);
 
-    test('WHEN the bulk rate dialog opens at 1280px with touch THEN its buttons and input are at least 44px', async ({
-      page,
-    }, testInfo) => {
-      await expectDialogControlsTouchSized(page, 1280);
-      await testInfo.attach('aut-1262-dialog-controls-touch-de-1280', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+      await test.step('bulk dialog controls at 768px touch', async () => {
+        await expectDialogControlsTouchSized(page, 768);
+        await expect(page.getByRole('dialog', { name: t.bulk.title })).toBeVisible();
+        await testInfo.attach('aut-1262-dialog-controls-touch-de-768', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+
+      await test.step('bulk dialog controls at 1280px touch', async () => {
+        await expectDialogControlsTouchSized(page, 1280);
+        await expect(page.getByRole('dialog', { name: t.bulk.title })).toBeVisible();
+        await testInfo.attach('aut-1262-dialog-controls-touch-de-1280', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
     });
   });
@@ -381,41 +353,67 @@ test.describe('AUT-2143: labor operations settings', () => {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    const errors = trackErrors(page);
     await mockSettings(page);
     await mockOperations(page, seeded);
-    const errors = trackErrors(page);
     await openSection(page);
     const section = page.getByTestId('labor-operations-section');
-    const row = section
-      .getByTestId('labor-operation-row')
-      .filter({ hasText: 'BRK-004' });
 
-    await section
-      .getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-004') })
-      .click();
-    const dialog = page.getByRole('dialog', { name: t.editTitle });
-    await dialog.getByLabel(t.active).uncheck();
-    await dialog.getByRole('button', { name: t.save }).click();
-    await expect(dialog).toBeHidden();
-    await expect(row).toHaveCount(0);
+    await test.step('edit BRK-003 rate to 105 €', async () => {
+      await expect(section.getByTestId('labor-operation-row')).toHaveCount(2);
 
-    await section.getByLabel(t.showInactive).check();
-    await expect(row).toContainText(t.inactive);
-    await testInfo.attach('aut-2143-operation-inactive-de-1280', {
-      body: await section.screenshot(),
-      contentType: 'image/png',
+      await section
+        .getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-003') })
+        .click();
+      const dialog = page.getByRole('dialog', { name: t.editTitle });
+      await dialog.getByLabel(t.rate).fill('105');
+      await dialog.getByRole('button', { name: t.save }).click();
+      await expect(dialog).toBeHidden();
+      await expect(
+        section.getByTestId('labor-operation-row').filter({ hasText: 'BRK-003' }),
+      ).toContainText('105,00');
+      await expect(
+        section.getByTestId('labor-operation-row').filter({ hasText: 'BRK-003' }),
+      ).toContainText('1,5 AW');
+      expect(errors).toEqual([]);
+      await testInfo.attach('aut-2143-operation-rate-105-de-1280', {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      });
     });
 
-    await row.getByRole('button').click();
-    const again = page.getByRole('dialog', { name: t.editTitle });
-    await again.getByLabel(t.active).check();
-    await again.getByRole('button', { name: t.save }).click();
-    await expect(again).toBeHidden();
-    await expect(row).not.toContainText(t.inactive);
-    expect(errors).toEqual([]);
-    await testInfo.attach('aut-2143-operation-reactivated-de-1280', {
-      body: await section.screenshot(),
-      contentType: 'image/png',
+    await test.step('deactivate and reactivate BRK-004', async () => {
+      const row = section
+        .getByTestId('labor-operation-row')
+        .filter({ hasText: 'BRK-004' });
+
+      await section
+        .getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-004') })
+        .click();
+      const dialog = page.getByRole('dialog', { name: t.editTitle });
+      await dialog.getByLabel(t.active).uncheck();
+      await dialog.getByRole('button', { name: t.save }).click();
+      await expect(dialog).toBeHidden();
+      await expect(row).toHaveCount(0);
+
+      await section.getByLabel(t.showInactive).check();
+      await expect(row).toContainText(t.inactive);
+      await testInfo.attach('aut-2143-operation-inactive-de-1280', {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await row.getByRole('button').click();
+      const again = page.getByRole('dialog', { name: t.editTitle });
+      await again.getByLabel(t.active).check();
+      await again.getByRole('button', { name: t.save }).click();
+      await expect(again).toBeHidden();
+      await expect(row).not.toContainText(t.inactive);
+      expect(errors).toEqual([]);
+      await testInfo.attach('aut-2143-operation-reactivated-de-1280', {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 
