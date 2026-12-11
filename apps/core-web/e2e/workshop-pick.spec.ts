@@ -1055,7 +1055,7 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
     });
   });
 
-  test('shows the tote mismatch text instead of the generic conflict text', async ({ page }) => {
+  test('shows the tote mismatch text instead of the generic conflict text', async ({ page }, testInfo) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
     const unexpectedErrors = trackUnexpectedErrors(page);
     await page.route(
@@ -1086,5 +1086,9 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
     await expect(page.getByText(deErrorCode('WORKSHOP_PICK_TOTE_MISMATCH')).first()).toBeVisible();
     await expect(page.getByText(PICK.drawer.conflict)).toHaveCount(0);
     expect(unexpectedErrors).toEqual([]);
+    await testInfo.attach('pick-tote-mismatch-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });
