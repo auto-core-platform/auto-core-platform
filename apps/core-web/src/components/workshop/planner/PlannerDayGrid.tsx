@@ -216,7 +216,7 @@ export function PlannerDayGrid({
   }
 
   return (
-    <div className="isolate overflow-x-auto lg:max-h-[75vh] rounded-lg border border-border bg-card">
+    <div data-testid="planner-grid-scroll" className="isolate overflow-x-auto lg:max-h-[75vh] rounded-lg border border-border bg-card">
       <div
         className="grid"
         style={{

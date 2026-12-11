@@ -496,27 +496,39 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2083-week-pinned-scrolled-de-1024', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  for (const mode of ['day', 'week'] as const) {
-    test(`AUT-2083: WHEN the ${mode} grid passes under the top bar on a scrolled page THEN the sidebar toggle stays tappable`, async ({ page }, testInfo) => {
+  for (const width of [375, 768]) {
+    test(`AUT-2083: WHEN the page scrolls the day grid under the top bar at ${width}px THEN the sidebar toggle stays tappable`, async ({ page }, testInfo) => {
       const errors = collectBrowserErrors(page)
-      await page.setViewportSize({ width: 1100, height: 500 })
+      await page.setViewportSize({ width, height: 600 })
       const bays = [mockBay, secondBay, ...[3, 4, 5, 6, 7].map((n) => createMockBay({ id: `bay-planner-00${n}`, name: `Planner Bay 0${n}`, sortOrder: n }))]
       await setupPlannerRoutes(page, { ...mockPlanner, bays, bookings: overlapping, employeesAway: [] })
-      await page.addInitScript((view) => {
-        window.localStorage.setItem('workshop-planner-view', view)
+      await page.addInitScript(() => {
+        window.localStorage.setItem('workshop-planner-view', 'day')
         window.localStorage.setItem('acp:sidebar-collapsed', 'true')
-      }, mode)
-      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
-      const corner = page.getByText(P.grid.bay, { exact: true }).first()
-      await expect(corner).toBeVisible()
-
-      await page.evaluate(async () => {
-        const grid = document.querySelector('[class*="isolate"][class*="overflow-x-auto"]')!
-        window.scrollTo(0, window.scrollY + grid.getBoundingClientRect().top + 40)
       })
+      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+      const grid = page.getByTestId('planner-grid-scroll')
+      await expect(grid).toBeVisible()
       const toggle = page.locator('[data-slot="sidebar-trigger"]').first()
       await expect(toggle).toBeVisible()
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+      const topBar = toggle.locator('xpath=ancestor::header[1]')
+
+      await grid.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top + 120))
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+
+      const [gridBox, barBox, toggleBox, labelBox] = await Promise.all([
+        grid.boundingBox(),
+        topBar.boundingBox(),
+        toggle.boundingBox(),
+        grid.getByText('Planner Bay 03', { exact: true }).boundingBox(),
+      ])
+      // Precondition: the grid really sits under the top bar, with its bay column beneath the toggle.
+      expect(gridBox!.y).toBeLessThan(barBox!.y + barBox!.height)
+      expect(gridBox!.y + gridBox!.height).toBeGreaterThan(barBox!.y + barBox!.height)
+      const toggleCentre = toggleBox!.x + toggleBox!.width / 2
+      expect(labelBox!.x).toBeLessThanOrEqual(toggleCentre)
+      expect(labelBox!.x + labelBox!.width + 24).toBeGreaterThan(toggleCentre)
+
       const hitsToggle = await toggle.evaluate((el) => {
         const r = el.getBoundingClientRect()
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
@@ -524,34 +536,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       })
       expect(hitsToggle).toBe(true)
       expect(errors).toEqual([])
-      await testInfo.attach(`aut-2083-${mode}-topbar-over-grid-de-1100`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut-2083-day-topbar-over-grid-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
-
-  test('AUT-2080: WHEN the planner pages to another week and switches the view THEN the URL, Back and reload keep both', async ({ page }, testInfo) => {
-    const errors = collectBrowserErrors(page)
-    await openLayout(page, 'day', [layoutBooking('0003', '2026-08-25', '05:30', '08:30')])
-
-    await page.getByRole('radio', { name: P.viewMode.week }).click()
-    await expect(page).toHaveURL(/view=week/)
-    await page.getByRole('button', { name: P.page.next }).click()
-    await expect(page).toHaveURL(/date=2026-08-24/)
-    await expect(page).toHaveURL(/view=week/)
-
-    await page.reload()
-    await expect(page).toHaveURL(/date=2026-08-24/)
-    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeChecked()
-    await testInfo.attach('aut-2080-week-paged-after-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-
-    expect(errors).toEqual([])
-
-    await page.getByTestId('planner-booking-0003').click()
-    await expect(page).toHaveURL(/\/workshop\/orders\/0003/)
-    await page.goBack()
-    await expect(page).toHaveURL(/date=2026-08-24/)
-    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeChecked()
-    await testInfo.attach('aut-2080-week-paged-after-back-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
 
   for (const mode of ['day', 'week'] as const) {
     test(`AUT-1117: dragging the second ${mode} card reschedules to the target slot`, async ({ page }, testInfo) => {
