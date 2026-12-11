@@ -13532,6 +13532,11 @@ export interface components {
             approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
+            /**
+             * Format: uuid
+             * @description Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist).
+             */
+            appointmentTypeId?: string;
             reportedIssue?: string;
             notes?: string;
             overrideCustomerBlock?: boolean;
