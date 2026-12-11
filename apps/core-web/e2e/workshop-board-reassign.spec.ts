@@ -64,19 +64,6 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
   }
 
-  test('WHEN a mechanic is inactive THEN their orders show in the Neu zuweisen column and card count equals board/active', async ({ page }, testInfo) => {
-    const errors = trackErrors(page)
-    await setup(page)
-    const reassign = page.getByTestId('board-column-reassign')
-    await expect(reassign).toContainText(DE_WORKSHOP.board.reassign.title)
-    await expect(reassign).toContainText('WO-2')
-    await expect(reassign).toContainText('WO-3')
-    await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-4')
-    await expect(page.locator('[data-testid^="workshop-order-card-"]')).toHaveCount(orders.length)
-    expect(errors).toEqual([])
-    await testInfo.attach('aut-1852-reassign-mechanic-de', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('WHEN the bay view is open THEN orders on an unknown bay show in Neu zuweisen and all cards are visible', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await setup(page, { viewMode: 'bay' })
@@ -89,13 +76,27 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
   test('WHEN a card in Neu zuweisen is quick-assigned THEN it moves to the chosen mechanic', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await setup(page)
-    const card = page.getByTestId('workshop-order-card-o3')
-    await card.getByRole('button', { name: workshopOrderAssignAria('WO-3') }).click()
-    await page.getByTestId(`assign-mechanic-${ACTIVE_ID}`).click()
-    await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).toContainText('WO-3')
-    await expect(page.getByTestId('board-column-reassign')).not.toContainText('WO-3')
-    expect(errors).toEqual([])
-    await testInfo.attach('aut-1852-reassign-done-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await test.step("inactive mechanic's orders show in Neu zuweisen and the card count equals board/active", async () => {
+      const reassign = page.getByTestId('board-column-reassign')
+      await expect(reassign).toContainText(DE_WORKSHOP.board.reassign.title)
+      await expect(reassign).toContainText('WO-2')
+      await expect(reassign).toContainText('WO-3')
+      await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-4')
+      await expect(page.locator('[data-testid^="workshop-order-card-"]')).toHaveCount(orders.length)
+      expect(errors).toEqual([])
+      await testInfo.attach('aut-1852-reassign-mechanic-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    await test.step('quick assign moves the Neu zuweisen card to the chosen mechanic', async () => {
+      const card = page.getByTestId('workshop-order-card-o3')
+      await card.getByRole('button', { name: workshopOrderAssignAria('WO-3') }).click()
+      await page.getByTestId(`assign-mechanic-${ACTIVE_ID}`).click()
+      await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).toContainText('WO-3')
+      await expect(page.getByTestId('board-column-reassign')).not.toContainText('WO-3')
+      expect(errors).toEqual([])
+      await testInfo.attach('aut-1852-reassign-done-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 
   test('WHEN the resources request fails THEN the load error is shown instead of the Neu zuweisen column (AUT-1853)', async ({ page }, testInfo) => {

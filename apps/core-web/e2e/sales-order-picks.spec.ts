@@ -130,7 +130,7 @@ for (const { name, width, height } of SIZES) {
   }
 }
 
-test('WHEN one line is reset THEN only that line drops to 0 picked', async ({ page }, testInfo) => {
+test('WHEN one line is reset THEN only that line drops to 0 picked', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await setSession(page, 'de')
   const releases = await mockOrder(page, { brake: '2', wiper: '1' })
@@ -149,7 +149,7 @@ test('WHEN one line is reset THEN only that line drops to 0 picked', async ({ pa
   await testInfo.attach('sales-order-line-picking-reset-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurücksetzen" runs from the palette', async ({ page }, testInfo) => {
+test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurücksetzen" runs from the palette', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await setSession(page, 'de')
   const releases = await mockOrder(page, { brake: '2', wiper: '0' })
@@ -193,4 +193,38 @@ test('WHEN the member is in accounting THEN the loaded order offers no reset act
   await expect(page.getByRole('button', { name: deSales.orders.detail.releasePicks })).toHaveCount(0)
   await expect(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks })).toHaveCount(0)
   await testInfo.attach('sales-order-no-reset-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN the quantity of a picked line is reduced THEN the picked value follows the server', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  await mockOrder(page, { brake: '2', wiper: '0' })
+  const patches: Array<{ items: Array<Record<string, unknown>> }> = []
+  // The API gives picks back on a reduction: 3 ordered / 2 picked -> 1 ordered / 1 picked.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
+    if (route.request().method() === 'PATCH') {
+      patches.push(route.request().postDataJSON())
+      await route.fulfill({ json: { ...pickedOrder({ brake: '1', wiper: '0' }) } })
+      return
+    }
+    await route.fulfill({ json: pickedOrder(patches.length ? { brake: '1', wiper: '0' } : { brake: '2', wiper: '0' }) })
+  })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2')
+
+  const saved = page.waitForResponse((res) => res.request().method() === 'PATCH')
+  await page.locator('input[type="number"]').first().fill('1')
+  await saved
+
+  expect(patches[0].items[0]).toMatchObject({ id: 'line-brake', quantity: 1 })
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('1')
+  // Screenshot the card itself: the fixed bottom navigation would cover the row in a viewport shot.
+  const card = page.locator('div.rounded-xl').filter({ has: page.getByRole('table') })
+  await card.scrollIntoViewIfNeeded()
+  await expect(card.locator('input[type="number"]').first()).toHaveValue('1')
+  await testInfo.attach('sales-order-picked-after-quantity-reduced-de-375', {
+    body: await card.screenshot(),
+    contentType: 'image/png',
+  })
 })

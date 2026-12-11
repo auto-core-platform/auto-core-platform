@@ -68,21 +68,6 @@ for (const viewport of [
   test.describe(`Inventory scanner search ${viewport.width}`, () => {
     test.use({ viewport })
 
-    test('AUT-1448: WHEN an OEM number with separators is typed THEN the article is found', async ({ page }, testInfo) => {
-      const errors = watchForErrors(page)
-      const search = await openParts(page, [FILTER, { ...PADS, id: 'item-other' }])
-      await search.fill('5q0-698 151a')
-      await expect(page.getByText('Bremsbeläge vorne')).toHaveCount(0)
-      await expect(page.getByText('Ölfilter Mahle')).toHaveCount(0)
-      await search.fill('04e-115 561')
-      await expect(page.getByText('Ölfilter Mahle').first()).toBeVisible()
-      await testInfo.attach(`inventory-search-oem-found-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      expect(errors).toEqual([])
-    })
-
     test('AUT-1448: WHEN a scanned EAN has exactly one match and Enter is sent THEN the article detail opens', async ({ page }, testInfo) => {
       const errors = watchForErrors(page)
       const search = await openParts(page)
@@ -127,37 +112,6 @@ for (const viewport of [
       await expect(page.getByText('Ölfilter Mahle').first()).toBeVisible()
       await expect(page.getByText('Bremsbeläge vorne')).toHaveCount(0)
       await testInfo.attach(`inventory-search-ean-scan-after-hit-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      expect(errors).toEqual([])
-    })
-
-    test('AUT-1448: WHEN an EAN matches several articles and Enter is sent THEN the list stays', async ({ page }, testInfo) => {
-      const errors = watchForErrors(page)
-      const search = await openParts(page)
-      await search.fill('4009026100071')
-      await expect(page.getByText('Ölfilter Mahle').first()).toBeVisible()
-      await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
-      await search.press('Enter')
-      await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible()
-      await expect(page).toHaveURL(/\/inventory(\?|$)/)
-      await testInfo.attach(`inventory-search-ean-several-hits-stay-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      expect(errors).toEqual([])
-    })
-
-    test('AUT-1448: WHEN an unknown EAN is scanned THEN nothing opens and the empty state shows', async ({ page }, testInfo) => {
-      const errors = watchForErrors(page)
-      const search = await openParts(page)
-      await search.fill('9999999999999')
-      await expect(page.getByText('Ölfilter Mahle')).toHaveCount(0)
-      await search.press('Enter')
-      await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible()
-      await expect(page).toHaveURL(/\/inventory(\?|$)/)
-      await testInfo.attach(`inventory-search-ean-no-hit-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

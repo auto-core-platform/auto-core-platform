@@ -2,22 +2,20 @@ import { ImportRowAction } from '@prisma/client';
 import { isBackgroundApplyOutcomeComplete } from './import-background-apply.totals.js';
 
 describe('isBackgroundApplyOutcomeComplete', () => {
-  const db = (counts: {
-    rows: number;
-    creates: number;
-    updates: number;
-  }) =>
+  const db = (counts: { rows: number; creates: number; updates: number }) =>
     ({
       importJobRow: {
-        count: jest.fn(async (args: { where: { action?: ImportRowAction } }) => {
-          if (args.where.action === ImportRowAction.CREATE) {
-            return counts.creates;
-          }
-          if (args.where.action === ImportRowAction.UPDATE) {
-            return counts.updates;
-          }
-          return counts.rows;
-        }),
+        count: jest.fn(
+          async (args: { where: { action?: ImportRowAction } }) => {
+            if (args.where.action === ImportRowAction.CREATE) {
+              return counts.creates;
+            }
+            if (args.where.action === ImportRowAction.UPDATE) {
+              return counts.updates;
+            }
+            return counts.rows;
+          },
+        ),
       },
     }) as never;
 

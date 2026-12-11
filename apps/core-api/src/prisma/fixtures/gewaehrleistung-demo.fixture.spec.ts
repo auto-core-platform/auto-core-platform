@@ -119,6 +119,7 @@ describe('seedDemoGewaehrleistungSales', () => {
         cost_basis_snapshot: expect.anything(),
         margin_vat_snapshot: expect.anything(),
         days_to_sell_snapshot: expect.any(Number),
+        inventory_role_snapshot: 'USED',
       });
     }
     for (const [{ data }] of prisma.vehicle.create.mock.calls) {

@@ -171,6 +171,7 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
       isLocked={isLocked}
       orderRevision={orderRevision}
       customer={orderCustomer}
+      vehicleId='veh-1'
     />
   )
 }
@@ -818,4 +819,51 @@ it('leaves the resume-waiting-tasks link for the panel to handle', () => {
   render(withClient(<>{card()}<CurrentSearch /></>))
 
   expect(screen.getByRole('status')).toHaveTextContent('?action=workOrder.resumeWaitingTasks')
+})
+
+function CurrentUrl() {
+  const location = useLocation()
+  return <output data-testid='current-url'>{location.pathname + location.search}</output>
+}
+
+describe('next steps after the customer decided (AUT-1926)', () => {
+  it('"Termin planen" opens the planner for this order and its vehicle once the estimate is approved', () => {
+    store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
+    syncStore()
+    render(withClient(<>{card('INTAKE')}<CurrentUrl /></>))
+
+    fireEvent.click(within(screen.getByTestId('estimate-next-steps')).getByRole('button', { name: 'Termin planen' }))
+
+    expect(screen.getByTestId('current-url')).toHaveTextContent(
+      `/workshop/planner?action=create&vehicleId=veh-1&orderId=${ORDER_ID}`,
+    )
+  })
+
+  it('offers "Zur Abrechnung" instead after a decline and moves focus to the checkout bar', () => {
+    store.versions = [{ ...sentVersion('v1', 1), status: 'DECLINED' }]
+    renderCard()
+    const footer = document.createElement('section')
+    footer.id = 'order-checkout'
+    footer.scrollIntoView = vi.fn()
+    const billing = document.createElement('button')
+    footer.appendChild(billing)
+    document.body.appendChild(footer)
+
+    const next = screen.getByTestId('estimate-next-steps')
+    expect(within(next).queryByRole('button', { name: 'Termin planen' })).toBeNull()
+    fireEvent.click(within(next).getByRole('button', { name: 'Zur Abrechnung' }))
+
+    expect(billing).toHaveFocus()
+    footer.remove()
+  })
+
+  it.each([
+    ['not yet decided', 'INTAKE', false, 'SENT'],
+    ['order already running', 'IN_PROGRESS', false, 'APPROVED'],
+    ['locked order', 'INVOICED', true, 'APPROVED'],
+  ] as const)('shows no next step: %s', (_name, orderStatus, isLocked, status) => {
+    store.versions = [{ ...sentVersion('v1', 1), status }]
+    renderCard(orderStatus, isLocked)
+    expect(screen.queryByTestId('estimate-next-steps')).toBeNull()
+  })
 })

@@ -31,7 +31,7 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
     const dialog = page.getByRole('dialog', { name: DE_FULLSTACK_FINANCE.vendorDialogTitle })
     await dialog.getByLabel('Name', { exact: true }).fill(name)
     await dialog.getByLabel('E-Mail', { exact: true }).fill('ohne-marke@example.com')
-    await dialog.getByLabel('Kontonummer', { exact: true }).fill(accountNumber)
+    await dialog.getByLabel('Kreditorennummer (Buchhaltung)', { exact: true }).fill(accountNumber)
 
     const created = page.waitForResponse(
       (res) =>

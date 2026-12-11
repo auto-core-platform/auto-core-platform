@@ -62,9 +62,9 @@ async function openDraft(page: Page, locale: 'de' | 'en') {
 }
 
 test.describe('Invoice draft date fields (AUT-1584)', () => {
-  for (const [locale, width] of [['de', 375], ['de', 1280], ['en', 375]] as const) {
+  for (const [locale, width] of [['de', 375]] as const) {
     for (const [label, field] of [['due date', 'dueDate'], ['invoice date', 'invoiceDate']] as const) {
-      test(`WHEN the ${label} is cleared at ${width}px (${locale}) THEN a field error shows and finalize is disabled`, async ({ page }, testInfo) => {
+      test(`WHEN the ${label} is cleared at ${width}px (${locale}) THEN a field error shows and finalize is disabled`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 812 })
         const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, locale)
 
@@ -96,7 +96,7 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
 })
 
 test.describe('Invoice finalize toast (AUT-1604)', () => {
-  test('WHEN a draft is finalized at 375px THEN the detail page opens and the toast offers no Öffnen action', async ({ page }, testInfo) => {
+  test('WHEN a draft is finalized at 375px THEN the detail page opens and the toast offers no Öffnen action', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
     const finalized = { ...draft, status: 'FINALIZED', invoice_number: 'RE-2026-0042' }

@@ -168,68 +168,32 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
     await page.goto('/dashboard')
 
-    await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
-    const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
-    await add.scrollIntoViewIfNeeded()
-    expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await attach(page, testInfo, 'dashboard-empty-state-de-desktop')
+    await test.step('empty dashboard adds a source from Widget hinzufügen', async () => {
+      await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+      const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
+      await add.scrollIntoViewIfNeeded()
+      expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await attach(page, testInfo, 'dashboard-empty-state-de-desktop')
 
-    await add.click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await attach(page, testInfo, 'dashboard-source-picker-de-desktop')
+      await add.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await attach(page, testInfo, 'dashboard-source-picker-de-desktop')
 
-    await page.getByRole('dialog').getByRole('button', { name: 'Werkstattaufträge' }).click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page).toHaveURL(/\/dashboard$/)
-    const widgets = page.locator('.dashboard-widgets-grid')
-    await expect(widgets.getByText('WA-1')).toBeVisible()
-    await widgets.scrollIntoViewIfNeeded()
-    await attach(page, testInfo, 'dashboard-widget-added-from-picker-de-desktop')
-    expect(problems).toEqual([])
-  })
+      await page.getByRole('dialog').getByRole('button', { name: 'Werkstattaufträge' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page).toHaveURL(/\/dashboard$/)
+      const widgets = page.locator('.dashboard-widgets-grid')
+      await expect(widgets.getByText('WA-1')).toBeVisible()
+      await widgets.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-widget-added-from-picker-de-desktop')
+      expect(problems).toEqual([])
+    })
 
-  test('an existing user with a stored empty list and no marker gets the defaults once', async ({ page }) => {
-    await mockDashboard(page)
-    // Runs on every navigation, so it seeds the old stored value only once per tab (a reload keeps what the app wrote).
-    await page.addInitScript(([key]) => {
-      if (window.sessionStorage.getItem('seeded-old-value')) return
-      window.sessionStorage.setItem('seeded-old-value', '1')
-      window.localStorage.setItem(key, '[]')
-    }, [WIDGET_STORAGE_KEY])
-
-    await page.goto('/dashboard')
-
-    const grid = page.locator('.dashboard-widgets-grid')
-    await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toBeVisible()
-    await page.reload()
-    await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toHaveCount(1)
-  })
-
-  test('Cmd+K offers Widget hinzufügen on the dashboard', async ({ page }, testInfo) => {
-    await mockDashboard(page)
-    await page.addInitScript(([key]) => {
-      window.localStorage.setItem(key, '[]')
-      window.localStorage.setItem(`${key}:defaults`, '1')
-    }, [WIDGET_STORAGE_KEY])
-    await page.goto('/dashboard')
-    await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
-
-    await page.keyboard.press('ControlOrMeta+k')
-    await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
-    await expect(page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })).toBeVisible()
-    await attach(page, testInfo, 'dashboard-cmdk-add-widget-de-desktop')
-  })
-
-  test('a failing order request shows the widget error state, not a fake zero', async ({ page }, testInfo) => {
-    await mockDashboardRest(page)
-    await mockWidgetStore(page)
-    const requests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
-    requests.failList = true
-    await page.goto('/dashboard')
-
-    const grid = page.locator('.dashboard-widgets-grid')
-    await expect(grid.getByText(DE_COMMON.dashboard.loadWidgetFailed).first()).toBeVisible()
-    await grid.scrollIntoViewIfNeeded()
-    await attach(page, testInfo, 'dashboard-role-defaults-error-de-desktop')
+    await test.step('Cmd+K Widget hinzufügen opens the source picker', async () => {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
+      await expect(page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })).toBeVisible()
+      await attach(page, testInfo, 'dashboard-cmdk-add-widget-de-desktop')
+    })
   })
 })

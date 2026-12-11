@@ -266,6 +266,19 @@ describe('Workshop Intake Module (e2e)', () => {
     return vehicle.id;
   }
 
+  it('/api/workshop/orders/:id (PATCH) - a role without workshop.order.update cannot set the pickup promise', async () => {
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${fixtureOrderId}`)
+      .set('Authorization', `Bearer ${techAuthToken}`)
+      .send({ pickupPromisedAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })
+      .expect(403);
+
+    const order = await prisma.workshopOrder.findFirst({
+      where: { id: fixtureOrderId, tenant_id: tenantId },
+    });
+    expect(order?.pickup_promised_at).toBeNull();
+  });
+
   it('/api/workshop/search (GET) - should find vehicle by VIN', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/workshop/search?q=TESTVIN')
@@ -447,6 +460,9 @@ describe('Workshop Intake Module (e2e)', () => {
         open_pickerl_order: {
           id: firstOrder.body.id,
           order_number: firstOrder.body.order_number,
+          site_id: expect.any(String),
+          site_name: expect.any(String),
+          is_active_site: true,
         },
       }),
     );
@@ -531,6 +547,36 @@ describe('Workshop Intake Module (e2e)', () => {
       .expect(201);
 
     expect(res.body.vin).toBe('NEWVIN123');
+  });
+
+  it('/api/workshop/register (POST) - AUT-1946 rejects whitespace-only required fields and creates nothing', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/workshop/register')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vin: '   ',
+        plate: ' ',
+        make: ' ',
+        model: ' ',
+        year: 2026,
+        firstName: ' ',
+        lastName: ' ',
+        email: 'blank-aut1946@test.com',
+      })
+      .expect(400);
+
+    expect(res.body.code).toBe('WORKSHOP_REGISTER_VALIDATION_FAILED');
+    const issues = res.body.field_issues as { field: string; code: string }[];
+    expect(issues.map((i) => i.field).sort()).toEqual(
+      ['firstName', 'lastName', 'make', 'model', 'plate', 'vin'].sort(),
+    );
+    expect(issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK')).toBe(
+      true,
+    );
+    const created = await prisma.customer.count({
+      where: { email: 'blank-aut1946@test.com' },
+    });
+    expect(created).toBe(0);
   });
 
   it('/api/workshop/register (POST) - AUT-1947: refuses build year 2099 with 400 and error code', async () => {

@@ -106,7 +106,11 @@ describe('isStaleApplyingImportJob', () => {
     ).toBe(false);
     expect(
       isStaleApplyingImportJob(
-        { status: ImportJobStatus.DRY_RUN_DONE, options_json: {}, updatedAt: new Date(0) },
+        {
+          status: ImportJobStatus.DRY_RUN_DONE,
+          options_json: {},
+          updatedAt: new Date(0),
+        },
         now,
       ),
     ).toBe(false);
@@ -134,15 +138,24 @@ describe('claimWorkerLease takeover', () => {
       },
     };
     const readers: Array<() => void> = [];
-    const updateMany = jest.fn(async (args: { where: { options_json: { equals: string } }; data: { options_json: { worker: { lease_token: string; last_committed_apply_seq: number } } } }) => {
-      const expected = args.where.options_json.equals;
-      const worker = job.options_json.worker;
-      if (worker.lease_token !== expected) {
-        return { count: 0 };
-      }
-      job.options_json = args.data.options_json as typeof job.options_json;
-      return { count: 1 };
-    });
+    const updateMany = jest.fn(
+      async (args: {
+        where: { options_json: { equals: string } };
+        data: {
+          options_json: {
+            worker: { lease_token: string; last_committed_apply_seq: number };
+          };
+        };
+      }) => {
+        const expected = args.where.options_json.equals;
+        const worker = job.options_json.worker;
+        if (worker.lease_token !== expected) {
+          return { count: 0 };
+        }
+        job.options_json = args.data.options_json as typeof job.options_json;
+        return { count: 1 };
+      },
+    );
     const prisma = {
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
@@ -202,7 +215,9 @@ describe('claimWorkerLease takeover', () => {
 
 describe('requeueImportWorkerAfterLeaseSkip log', () => {
   it('logs lease_lost with jobId, phase, attempt, holder and expiry', async () => {
-    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
     const leaseUntil = new Date(Date.now() + 60_000).toISOString();
     await requeueImportWorkerAfterLeaseSkip(
       {
@@ -226,7 +241,10 @@ describe('requeueImportWorkerAfterLeaseSkip log', () => {
           }),
           touchWorkerHandoff: async () => ({ count: 1 }),
         },
-        cloudTasks: { isEnabled: () => false, enqueueImportWorker: async () => undefined },
+        cloudTasks: {
+          isEnabled: () => false,
+          enqueueImportWorker: async () => undefined,
+        },
         targetBaseUrl: 'http://127.0.0.1:3000/api/',
         runInline: async () => undefined,
       } as never,

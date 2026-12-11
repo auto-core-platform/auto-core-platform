@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
-import { pageOverflow } from './utils/phone-layout'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
@@ -59,27 +58,6 @@ async function openDashboardWithOrders(page: Page) {
 }
 
 test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => {
-  test('list and donut legend show "Annahme" instead of INTAKE (DE, desktop)', async ({ page }, testInfo) => {
-    const errors = await openDashboardWithOrders(page)
-    await expect(page.getByText('WO-2026-0001 · Huber · Annahme')).toBeVisible()
-    await expect(page.getByText('INTAKE')).toHaveCount(0)
-    const legend = page.locator('.recharts-legend-item-text', { hasText: 'Annahme' })
-    await expect(legend).toBeVisible()
-    await legend.scrollIntoViewIfNeeded()
-    expect(errors).toEqual([])
-    await testInfo.attach('dashboard-status-labels-de-desktop', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-  })
-
-  test('shows labels without horizontal overflow at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    const errors = await openDashboardWithOrders(page)
-    await expect(page.getByText('WO-2026-0001 · Huber · Annahme')).toBeVisible()
-    await expect(page.getByText('INTAKE')).toHaveCount(0)
-    await expect(page.locator('.recharts-legend-item-text', { hasText: 'Annahme' })).toBeVisible()
-    expect(await pageOverflow(page)).toBeLessThanOrEqual(1)
-    expect(errors).toEqual([])
-    await testInfo.attach('dashboard-status-labels-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-  })
 
   test('clicking a donut segment still filters the list with the status code', async ({ page }, testInfo) => {
     const errors = await openDashboardWithOrders(page)

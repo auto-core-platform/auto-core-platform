@@ -7,7 +7,10 @@ import {
   ImportRowAction,
   Prisma,
 } from '@prisma/client';
-import { IMPORT_ERROR_CODES, IMPORT_MAX_FILE_BYTES } from './import.constants.js';
+import {
+  IMPORT_ERROR_CODES,
+  IMPORT_MAX_FILE_BYTES,
+} from './import.constants.js';
 import {
   ACTOR_AUTH_UID,
   ACTOR_DB_ID,
@@ -62,7 +65,10 @@ function customerRow(
   });
 }
 
-function wireReset(h: ReturnType<typeof setupImportHarness>, rows: Array<Record<string, unknown>>) {
+function wireReset(
+  h: ReturnType<typeof setupImportHarness>,
+  rows: Array<Record<string, unknown>>,
+) {
   h.prisma.importJobRow.updateMany = jest.fn();
   h.prisma.importJobRow.updateMany.mockImplementation(
     async (args: {
@@ -255,23 +261,19 @@ describe('ImportService job lifecycle — applyJob request guards and state mach
         .fn()
         .mockResolvedValueOnce(1)
         .mockResolvedValueOnce(1);
-      arrangeApply(
-        h,
-        importJobRecord({ status: ImportJobStatus.FAILED }),
-        [
-          jobRowRecord({
-            row_no: 1,
-            action: ImportRowAction.CREATE,
+      arrangeApply(h, importJobRecord({ status: ImportJobStatus.FAILED }), [
+        jobRowRecord({
+          row_no: 1,
+          action: ImportRowAction.CREATE,
+          external_id: 'K-1',
+          normalized_json: {
             external_id: 'K-1',
-            normalized_json: {
-              external_id: 'K-1',
-              type: 'PRIVATE',
-              first_name: 'Anna',
-              last_name: 'Berger',
-            },
-          }),
-        ],
-      );
+            type: 'PRIVATE',
+            first_name: 'Anna',
+            last_name: 'Berger',
+          },
+        }),
+      ]);
 
       await expect(h.service.applyJob(JOB_ID)).resolves.toMatchObject({
         status: ImportJobStatus.APPLIED,
@@ -552,22 +554,39 @@ describe('ImportService re-apply of technical error rows', () => {
   it('retries technical rows and leaves business errors', async () => {
     const rows = [
       customerRow(1, ImportRowAction.CREATE, 'K-done'),
-      customerRow(2, ImportRowAction.ERROR, 'K-tech', IMPORT_ERROR_CODES.APPLY_FAILED),
+      customerRow(
+        2,
+        ImportRowAction.ERROR,
+        'K-tech',
+        IMPORT_ERROR_CODES.APPLY_FAILED,
+      ),
       customerRow(3, ImportRowAction.ERROR, 'K-timeout', 'P2028'),
-      customerRow(4, ImportRowAction.ERROR, 'K-overlap', 'VEHICLE_PARTY_OVERLAP'),
+      customerRow(
+        4,
+        ImportRowAction.ERROR,
+        'K-overlap',
+        'VEHICLE_PARTY_OVERLAP',
+      ),
       customerRow(
         5,
         ImportRowAction.ERROR,
         'K-dup',
         IMPORT_ERROR_CODES.DUPLICATE_EXTERNAL_ID_IN_FILE,
       ),
-      customerRow(6, ImportRowAction.ERROR, 'K-bad', IMPORT_ERROR_CODES.ROW_STALE),
+      customerRow(
+        6,
+        ImportRowAction.ERROR,
+        'K-bad',
+        IMPORT_ERROR_CODES.ROW_STALE,
+      ),
     ];
     arrange(ImportJobStatus.FAILED, rows);
 
     const result = await h.service.applyJob(JOB_ID);
 
-    expect(h.prisma.customer.create.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(h.prisma.customer.create.mock.calls.length).toBeGreaterThanOrEqual(
+      2,
+    );
     expect(rows[3].action).toBe(ImportRowAction.ERROR);
     expect(rows[4].action).toBe(ImportRowAction.ERROR);
     expect(rows[5].action).toBe(ImportRowAction.ERROR);
@@ -622,7 +641,12 @@ describe('ImportService re-apply of technical error rows', () => {
     const rows = [
       customerRow(2, ImportRowAction.CREATE, 'K-reset'),
       customerRow(4, ImportRowAction.CREATE, 'K-reset-2'),
-      customerRow(8, ImportRowAction.ERROR, 'K-tech', IMPORT_ERROR_CODES.APPLY_FAILED),
+      customerRow(
+        8,
+        ImportRowAction.ERROR,
+        'K-tech',
+        IMPORT_ERROR_CODES.APPLY_FAILED,
+      ),
     ];
     arrange(ImportJobStatus.FAILED, rows);
     h.prisma.importJob.findFirst.mockResolvedValue(
@@ -659,7 +683,9 @@ describe('ImportService re-apply of technical error rows', () => {
         ]
       >
     ).find((call) =>
-      Array.isArray(call[0]?.data?.options_json?.worker?.technical_retry_row_nos),
+      Array.isArray(
+        call[0]?.data?.options_json?.worker?.technical_retry_row_nos,
+      ),
     );
     expect(
       locked?.[0]?.data?.options_json?.worker?.technical_retry_row_nos,
@@ -672,7 +698,12 @@ describe('ImportService re-apply of technical error rows', () => {
     );
     h.prisma.importJobRow.updateMany = jest.fn();
     h.prisma.importJobRow.findMany.mockResolvedValue([
-      customerRow(1, ImportRowAction.ERROR, 'K-overlap', 'VEHICLE_PARTY_OVERLAP'),
+      customerRow(
+        1,
+        ImportRowAction.ERROR,
+        'K-overlap',
+        'VEHICLE_PARTY_OVERLAP',
+      ),
     ]);
 
     await expect(h.service.applyJobHttp(JOB_ID)).resolves.toMatchObject({
@@ -684,7 +715,12 @@ describe('ImportService re-apply of technical error rows', () => {
 
   it('re-applies an APPLIED job that still has technical errors', async () => {
     const rows = [
-      customerRow(1, ImportRowAction.ERROR, 'K-tech', IMPORT_ERROR_CODES.APPLY_FAILED),
+      customerRow(
+        1,
+        ImportRowAction.ERROR,
+        'K-tech',
+        IMPORT_ERROR_CODES.APPLY_FAILED,
+      ),
     ];
     arrange(ImportJobStatus.APPLIED, rows);
 
@@ -705,11 +741,19 @@ describe('ImportService re-apply of technical error rows', () => {
 
   it('keeps IMPORT_APPLY_FAILED when the retried row fails again', async () => {
     const rows = [
-      customerRow(1, ImportRowAction.ERROR, 'K-tech', IMPORT_ERROR_CODES.APPLY_FAILED),
+      customerRow(
+        1,
+        ImportRowAction.ERROR,
+        'K-tech',
+        IMPORT_ERROR_CODES.APPLY_FAILED,
+      ),
     ];
     arrange(ImportJobStatus.FAILED, rows);
     h.prisma.customer.create.mockRejectedValue(
-      new ImportRowDomainError(IMPORT_ERROR_CODES.APPLY_FAILED, 'Row failed during apply'),
+      new ImportRowDomainError(
+        IMPORT_ERROR_CODES.APPLY_FAILED,
+        'Row failed during apply',
+      ),
     );
 
     const result = await h.service.applyJob(JOB_ID);

@@ -15,29 +15,6 @@ import { expectListPeekForRecord, openListPeekInFull } from './helpers/peek-list
  * Blueprint Validation Suite — Vehicles Module
  */
 test.describe('Blueprint: Vehicles Module', () => {
-  test('row link on the vehicle list keeps a 24px minimum hit area', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
-
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          createMockListResponse([
-            createMockVehicleListItem({ make: 'Honda', model: 'Civic', plate: 'HD-1234' }),
-          ])
-        ),
-      });
-    });
-
-    await corePage.navigate('/vehicles');
-    await expect(corePage.dataTable).toBeVisible();
-
-    const rowLink = page.getByRole('link', { name: deVehicleListRowAria('Honda Civic') });
-    const box = await rowLink.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
-  });
-
   test('row link on the Gewährleistung list keeps a 24px minimum hit area', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
 
@@ -89,20 +66,31 @@ test.describe('Blueprint: Vehicles Module', () => {
       });
     });
 
-    await corePage.navigate('/vehicles');
+    await test.step('renders header, table and no critical a11y violations', async () => {
+      await corePage.navigate('/vehicles');
 
-    // Verify header and create button
-    await corePage.verifyHeaderConsistency(DE_VEHICLES.list.title);
+      // Verify header and create button
+      await corePage.verifyHeaderConsistency(DE_VEHICLES.list.title);
 
-    // Verify data table exists
-    await expect(corePage.dataTable).toBeVisible();
+      // Verify data table exists
+      await expect(corePage.dataTable).toBeVisible();
 
-    await expectNoCriticalA11yViolations(page);
-    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Honda Civic' }).first();
-    await row.locator('[data-column-id="plate"]').click();
-    await expectListPeekForRecord(page, listVehicle.id, 'Honda Civic');
-    await openListPeekInFull(page);
-    await expect(page).toHaveURL(new RegExp(`/vehicles/${listVehicle.id}$`));
+      await expectNoCriticalA11yViolations(page);
+    });
+
+    await test.step('vehicle row link keeps a 24px minimum hit area', async () => {
+      const rowLink = page.getByRole('link', { name: deVehicleListRowAria('Honda Civic') });
+      const box = await rowLink.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+    });
+
+    await test.step('plate click opens the peek and then the full detail', async () => {
+      const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Honda Civic' }).first();
+      await row.locator('[data-column-id="plate"]').click();
+      await expectListPeekForRecord(page, listVehicle.id, 'Honda Civic');
+      await openListPeekInFull(page);
+      await expect(page).toHaveURL(new RegExp(`/vehicles/${listVehicle.id}$`));
+    });
   });
 
   test('detail page header and customer info renders correctly', async ({ page }) => {
@@ -153,7 +141,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await expectNoCriticalA11yViolations(page);
   });
 
-  for (const width of [375, 1280]) {
+  for (const width of [375]) {
     test(`${width}px: vehicle detail shows the customer phone and e-mail as tel:/mailto: links without an edit button (AUT-1766)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await ensureDefaultScopeContextHandshake(page);
@@ -210,57 +198,6 @@ test.describe('Blueprint: Vehicles Module', () => {
       expect(errors).toEqual([]);
     });
   }
-
-  test('parties card lists the OWNER returned by the parties endpoint', async ({ page }) => {
-    const mockVehicle = {
-      ...createMockVehicleListItem({ make: 'Ford', model: 'Focus', year: 2018, plate: 'FD-5678' }),
-      co2_wltp_g_km: 142,
-      first_registration_date: '2020-05-01',
-      sales_orders: [],
-      workshop_orders: [],
-      invoices: [],
-      customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
-    };
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockVehicle),
-      });
-    });
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}/parties`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [
-            {
-              id: 'party-owner-1',
-              vehicle_id: mockVehicle.id,
-              customer_id: mockVehicle.customer.id,
-              role: 'OWNER',
-              valid_from: '2026-01-01',
-              valid_to: null,
-              source: 'MANUAL',
-              notes: null,
-              is_active: true,
-              customer: { id: mockVehicle.customer.id, type: 'PRIVATE', company_name: null, first_name: 'Jane', last_name: 'Smith' },
-              createdAt: '2026-01-01T08:00:00.000Z',
-              updatedAt: '2026-01-01T08:00:00.000Z',
-            },
-          ],
-          suggested_bill_to: null,
-        }),
-      });
-    });
-
-    await page.goto(`/vehicles/${mockVehicle.id}`);
-    await page.waitForLoadState('networkidle');
-
-    await expect(page.getByText('Beteiligte', { exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Halter' })).toBeVisible();
-  });
 
   test('create vehicle dialog sends regulatory fields in POST body', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);

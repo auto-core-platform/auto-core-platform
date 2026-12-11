@@ -4,7 +4,8 @@ import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import { resolveListSearch } from './data-table-query'
 import type { Vendor } from './types'
-import { vendorKeys, useVendors } from './vendors'
+import { useVendors } from './vendors'
+import { vendorKeys } from './vendor-keys'
 
 /** Cursor sort of the supplier list (ADR-0035 §3): the name column. Email and account number stay offset. */
 const CURSOR_SORT_FIELDS = new Set(['name'])

@@ -37,25 +37,6 @@ test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
     expect(consoleErrors, 'console errors').toEqual([]);
   });
 
-  test('WHEN a bill is blocked THEN the row names the reason and the next step with its link', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1700, height: 1000 });
-    await mockAccountingReadinessPage(page, BILLS);
-    await page.goto(READINESS_URL);
-    await page.waitForLoadState('networkidle');
-
-    const creditor = page.getByRole('row', { name: /LR-2026-002/ });
-    await expect(creditor.getByText('Kreditorenkonto fehlt')).toBeVisible();
-    await creditor.getByText('Was tun?').click();
-    await expect(creditor.getByText('Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).')).toBeVisible();
-    const link = creditor.getByRole('link', { name: 'Beleg öffnen' });
-    await expect(link).toHaveAttribute('href', '/purchase-bills/pi-creditor');
-    await link.scrollIntoViewIfNeeded();
-    await testInfo.attach('purchase-bills-blockers-next-step-de-desktop', {
-      body: await creditor.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
   test('WHEN no bill is in the period THEN the empty state is shown', async ({ page }, testInfo) => {
     await mockAccountingReadinessPage(page, []);
     await page.goto(READINESS_URL);

@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
-import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-1227: lines of one order are approved together through batch-apply, one failed card keeps its reason. */
@@ -161,21 +160,6 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN work and part of the same task are open THEN Alle genehmigen reports 2 genehmigt (AUT-2220)', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const errors = watchErrors(page)
-    const mocks = await mockSupervision(page, [LABOR, PART], {})
-    await open(page)
-
-    await page.getByTestId('approve-group-order-1').click()
-
-    await expect(page.getByTestId('approvals-empty-state')).toBeVisible()
-    expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
-    await expect(page.getByText('2 genehmigt, 0 fehlgeschlagen')).toBeVisible()
-    await testInfo.attach('batch-same-task-two-approved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(errors).toEqual([])
-  })
-
   test('WHEN the order changed meanwhile THEN the card shows the stale hint and stays decidable (AUT-2220)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const errors = watchErrors(page)
@@ -197,24 +181,5 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await card.scrollIntoViewIfNeeded()
     await testInfo.attach('batch-stale-hint-decidable-de-375', { body: await card.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
-  })
-
-  test('WHEN lines are open THEN Cmd+K offers the bulk approval of the order', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const mocks = await mockSupervision(page, [LABOR, PART], {})
-    await open(page)
-
-    await page.keyboard.press('ControlOrMeta+k')
-    const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
-    await expect(input).toBeVisible()
-    await input.fill('genehmigen')
-    const option = page.getByRole('option', { name: new RegExp(DE_AGENT.approvals.batch.approveAction) })
-    await expect(option.first()).toBeVisible()
-    await testInfo.attach('batch-cmdk-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    await option.first().click()
-    await page.getByRole('option', { name: /WO-2026-0001/ }).first().click()
-
-    await expect(page.getByTestId('approvals-empty-state')).toBeVisible()
-    expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
   })
 })

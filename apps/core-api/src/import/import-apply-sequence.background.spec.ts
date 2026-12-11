@@ -9,7 +9,10 @@ import type { ImportJobWorkerState } from './import-job.worker-state.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import { withApplyPersistedTotalsTransactionClient } from './import-apply-persisted-totals.test-util.js';
 import { RowByRowApplyRunner } from './import-row-apply.runner.js';
-import type { ImportApplyInput, ImportApplyRow } from './import-type-handler.js';
+import type {
+  ImportApplyInput,
+  ImportApplyRow,
+} from './import-type-handler.js';
 import {
   assignVehiclePartyApplySeqs,
   maxApplySeq,
@@ -276,7 +279,11 @@ describe('import apply_seq background apply', () => {
       syncPrisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const syncHandlerWithPlan = new TrackingVehiclePartyImportHandler(
       syncPrisma as never,
@@ -315,7 +322,11 @@ describe('import apply_seq background apply', () => {
       bgPrisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const bgTracking = new TrackingVehiclePartyImportHandler(
       bgPrisma as never,
@@ -375,7 +386,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const handler = new TrackingVehiclePartyImportHandler(
       prisma as never,
@@ -428,11 +443,13 @@ describe('import apply_seq background apply', () => {
     const expectedWriteOrder = orderVehiclePartyApplyRows(allRows)
       .filter((row) => row.action !== ImportRowAction.SKIP)
       .map((row) => row.row_no);
-    expect(handler.applied.map((row) => row.row_no)).toEqual(expectedWriteOrder);
+    expect(handler.applied.map((row) => row.row_no)).toEqual(
+      expectedWriteOrder,
+    );
     expect(handler.applied.map((row) => row.row_no)).toContain(4);
-    expect(
-      handler.applied.findIndex((row) => row.row_no === 5),
-    ).toBeLessThan(handler.applied.findIndex((row) => row.row_no === 3));
+    expect(handler.applied.findIndex((row) => row.row_no === 5)).toBeLessThan(
+      handler.applied.findIndex((row) => row.row_no === 3),
+    );
   });
 
   it('does not advance the cursor when writeRow loses the lease', async () => {
@@ -449,7 +466,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const rows = assignVehiclePartyApplySeqs([
       plannedRow(1, ImportRowAction.UPDATE),
@@ -499,7 +520,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const rows = assignVehiclePartyApplySeqs([
       plannedRow(1, ImportRowAction.UPDATE),
@@ -557,7 +582,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const rows = assignVehiclePartyApplySeqs([
       plannedRow(1, ImportRowAction.UPDATE, { adopts_existing: true }),
@@ -614,7 +643,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const rows = assignVehiclePartyApplySeqs([
       plannedRow(1, ImportRowAction.CREATE),
@@ -679,7 +712,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const rows = assignVehiclePartyApplySeqs([
       plannedRow(1, ImportRowAction.CREATE),
@@ -748,7 +785,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const applyBatch = async () => {
       const resumeAfter = worker.last_committed_apply_seq ?? 0;
@@ -783,7 +824,9 @@ describe('import apply_seq background apply', () => {
         },
       );
     };
-    await expect(applyBatch()).rejects.toBeInstanceOf(ImportWorkerLeaseLostError);
+    await expect(applyBatch()).rejects.toBeInstanceOf(
+      ImportWorkerLeaseLostError,
+    );
     expect(worker.last_committed_apply_seq).toBe(1);
     expect(applied).toEqual([1]);
     await applyBatch();
@@ -805,7 +848,11 @@ describe('import apply_seq background apply', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     await runner.run(
       {

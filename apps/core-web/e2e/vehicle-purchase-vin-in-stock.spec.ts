@@ -28,7 +28,7 @@ async function fillPurchase(page: Page, vin: string) {
 }
 
 test.describe('Vehicle purchase VIN already in stock (AUT-1691)', () => {
-  test('WHEN a lower-case VIN of a stock vehicle is left THEN the hint links to the vehicle and no draft is created', async ({
+  test('WHEN a lower-case VIN of a stock vehicle is left THEN the hint links to the vehicle and no draft is created', { tag: ['@golden-vehicle'] }, async ({
     page,
   }, testInfo) => {
     await mockPurchaseBase(page, STOCK_VEHICLE_ID);

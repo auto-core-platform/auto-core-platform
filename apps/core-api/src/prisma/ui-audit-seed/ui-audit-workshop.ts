@@ -17,7 +17,7 @@ import {
   service,
   type UiAuditSeedContext,
 } from './ui-audit-context.js';
-import { viennaDateTime } from './ui-audit-dates.js';
+import { upcomingSlotDay, viennaDateTime } from './ui-audit-dates.js';
 import type {
   UiAuditMasterData,
   UiAuditVehicleKey,
@@ -50,8 +50,11 @@ type OrderSpec = {
   site: 'main' | 'graz';
   vehicle: UiAuditVehicleKey;
   status: 'SCHEDULED' | 'INTAKE';
-  /** Day offset from today and start hour (Vienna time); the order is planned for 2 hours. */
-  slot: { day: number; hour: number };
+  /**
+   * Day offset from today and start hour (Vienna time); the order is planned for 2 hours.
+   * `'upcoming'`: today at `hour` while that is still ahead, else the next weekday (AUT-2274).
+   */
+  slot: { day: number | 'upcoming'; hour: number };
   /** Exact planned window; overrides `slot`. */
   scheduledAt?: { start: Date; end: Date };
   bay?: number;
@@ -62,6 +65,14 @@ type OrderSpec = {
   reportedIssue: string;
   tasks: TaskSpec[];
   estimate?: EstimateOutcome;
+  /** Advisor reason to finish the work without an approved estimate (AUT-2023 gate, AUT-2273). */
+  estimateOverrideReason?: string;
+  /**
+   * Intake for a vehicle that also has a scheduled seed order: create a separate order and leave the
+   * appointment untouched. Without it the intake takes the appointment over, or answers 409
+   * SCHEDULED_ORDER_DECISION_REQUIRED when it is on another day (AUT-1955).
+   */
+  createSeparate?: true;
   /** Issue the workshop invoice; `PAID` orders are paid by the bank statement step. */
   invoice?: 'ISSUED' | 'PAID';
 };
@@ -116,7 +127,7 @@ const ORDERS: OrderSpec[] = [
     site: 'main',
     vehicle: 'octavia',
     status: 'SCHEDULED',
-    slot: { day: 0, hour: 14 },
+    slot: { day: 'upcoming', hour: 14 },
     bay: 1,
     odometer: 112400,
     reportedIssue: 'Klappern an der Vorderachse beim Überfahren von Kanten.',
@@ -210,6 +221,8 @@ const ORDERS: OrderSpec[] = [
       },
     ],
     estimate: 'DECLINED',
+    estimateOverrideReason:
+      'KVA abgelehnt; Räderwechsel und Wischer hat der Kunde bei der Abholung mündlich beauftragt.',
   },
   {
     key: 'UIA-WO-06',
@@ -299,6 +312,7 @@ const ORDERS: OrderSpec[] = [
     site: 'main',
     vehicle: 'golf',
     status: 'INTAKE',
+    createSeparate: true,
     slot: { day: 0, hour: 15 },
     bay: 1,
     odometer: 48300,
@@ -316,6 +330,7 @@ const ORDERS: OrderSpec[] = [
     site: 'main',
     vehicle: 'octavia',
     status: 'INTAKE',
+    createSeparate: true,
     slot: { day: 0, hour: 16 },
     bay: 2,
     odometer: 112500,
@@ -387,21 +402,25 @@ export async function createOrder(
 ): Promise<{ orderId: string; taskIds: string[]; invoiceId?: string }> {
   const vehicle = master.vehicles[spec.vehicle];
   const bays = master.bays[spec.site];
+  const day =
+    spec.slot.day === 'upcoming'
+      ? upcomingSlotDay(spec.slot.hour)
+      : spec.slot.day;
   const order = await retry(() =>
     service(ctx, WorkshopIntakeService).create({
       vehicleId: vehicle.id,
       customerId: vehicle.customerId,
       status: WorkshopOrderStatus[spec.status],
+      createSeparate: spec.createSeparate,
       bayId: spec.bay === undefined ? undefined : bays[spec.bay],
       mechanicId:
         spec.mechanicId ??
         (spec.assignMechanic ? master.mechanicEmployeeId : undefined),
       scheduledStartAt: (
-        spec.scheduledAt?.start ?? viennaDateTime(spec.slot.day, spec.slot.hour)
+        spec.scheduledAt?.start ?? viennaDateTime(day, spec.slot.hour)
       ).toISOString(),
       scheduledEndAt: (
-        spec.scheduledAt?.end ??
-        viennaDateTime(spec.slot.day, spec.slot.hour + 2)
+        spec.scheduledAt?.end ?? viennaDateTime(day, spec.slot.hour + 2)
       ).toISOString(),
       odometer: spec.odometer,
       fuelLevel: 50,
@@ -433,7 +452,10 @@ export async function createOrder(
   for (const [index, taskSpec] of spec.tasks.entries()) {
     if (taskSpec.status) {
       await retry(() =>
-        tasks.updateTask(order.id, taskIds[index], { status: taskSpec.status }),
+        tasks.updateTask(order.id, taskIds[index], {
+          status: taskSpec.status,
+          estimateOverrideReason: spec.estimateOverrideReason,
+        }),
       );
     }
   }

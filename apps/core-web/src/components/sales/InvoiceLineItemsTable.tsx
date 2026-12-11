@@ -2,7 +2,7 @@ import type * as React from "react"
 import { Plus, Search, Trash2 } from "lucide-react"
 import { useTranslation } from 'react-i18next'
 
-import type { InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
+import { invoiceEditorLineDiscount, type InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
 import {
   invoiceLineErrors,
   invoiceTaxRateInvalid,
@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { mobileNativeSelectClass } from "@/lib/mobile-field-text"
-import { cn } from "@/lib/utils"
+import { cn, formatCurrency } from "@/lib/utils"
 
 /** Three columns on a narrow container (card per line), one row of seven at 42rem and up. */
 const ROW_GRID =
@@ -154,7 +154,17 @@ export function InvoiceLineItemsTable({
                 <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">
                   {t('invoiceEditor.lineItemsTable.total')}
                 </span>
-                €{((item.quantity * item.unit_price) * (1 + item.tax_rate / 100)).toFixed(2)}
+                €{((item.quantity * item.unit_price - invoiceEditorLineDiscount(item)) * (1 + item.tax_rate / 100)).toFixed(2)}
+                {invoiceEditorLineDiscount(item) > 0 && (
+                  <div className="text-xs font-normal text-muted-foreground" data-testid={`invoice-line-discount-${index}`}>
+                    {t('invoiceEditor.lineItemsTable.discountLine', {
+                      value:
+                        item.line_discount_type === 'PERCENTAGE'
+                          ? `${Number(item.line_discount_value)} %`
+                          : formatCurrency(Number(item.line_discount_value)),
+                    })}
+                  </div>
+                )}
               </div>
               <div role="cell" className="col-start-3 row-start-1 justify-self-end @2xl:col-start-auto @2xl:row-start-auto">
                 <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t('invoiceEditor.lineItemsTable.removeLineAria', { index: index + 1 })} onClick={() => onRemoveItem(index)}>

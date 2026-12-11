@@ -73,9 +73,7 @@ export function serializeArticleWithStock(view: ScannerArticleView): string {
     ),
     // The default bin arrives with AS-1e; until then no target is suggested.
     serializeGroup('TargetStorageCodes', []),
-    serializeGroup('LotTracking', [
-      serializeField('ExpirationDateMode', 'None'),
-    ]),
+    // No LotTracking element: autoscan treats any LotTracking (even ExpirationDateMode None) as a lot-tracked article.
     serializeGroup('Images', []),
     serializeField('AvailableQuantity', quantity(available)),
     serializeGroup(

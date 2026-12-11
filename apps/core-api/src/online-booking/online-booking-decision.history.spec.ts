@@ -31,6 +31,7 @@ function setup(rows: unknown[], expired = 0) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   return { service, findMany, count };
 }

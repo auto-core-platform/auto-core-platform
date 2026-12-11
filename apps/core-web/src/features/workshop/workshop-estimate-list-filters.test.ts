@@ -25,6 +25,14 @@ describe('estimate list filters', () => {
     expect(toEstimateApiFilters({ ...emptyView, status: 'APPROVED', showOlder: true })).toEqual({ status: 'SUPERSEDED' })
   })
 
+  it('asks for the deviating estimates without a status and keeps it in the URL', () => {
+    const view = parseEstimateListView(new URLSearchParams('deviating=1&status=APPROVED'))
+    expect(view.deviating).toBe(true)
+    expect(toEstimateApiFilters(view)).toEqual({ deviating: 'true' })
+    expect(writeEstimateListView(new URLSearchParams(), view).get('deviating')).toBe('1')
+    expect(parseEstimateListView(new URLSearchParams('deviating=yes')).deviating).toBe(false)
+  })
+
   it('round-trips the view through the URL and keeps other params', () => {
     const view: EstimateListView = {
       status: 'DECLINED',
@@ -33,6 +41,7 @@ describe('estimate list filters', () => {
       customerName: 'Muster GmbH',
       sentFrom: '2026-10-01',
       sentTo: '2026-10-31',
+      deviating: false,
     }
     const written = writeEstimateListView(new URLSearchParams('search=abc'), view)
     expect(written.get('search')).toBe('abc')

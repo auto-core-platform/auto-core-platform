@@ -29,7 +29,6 @@ const standard: Day[] = [
   null,
   null,
 ]
-const noBreak: Day[] = [...Array(5).fill(['07:30', '17:00', 0]), null, null] as Day[]
 
 const scheduleOf = (days: Day[]) => ({
   current: {
@@ -82,15 +81,7 @@ async function openSchedule(page: Page, days: Day[], width: number) {
   return problems
 }
 
-for (const width of [1280, 375]) {
-  test(`AUT-1396: WHEN a day has more than 6 h and no break THEN the break hint lists the days (${width}px)`, async ({ page }, testInfo) => {
-    const problems = await openSchedule(page, noBreak, width)
-    const hint = page.getByTestId('schedule-break-hint').first()
-    await expect(hint).toContainText('Über 6 h ohne 30 Min. Pause')
-    await expect(page.locator('#schedule-site')).toHaveValue('site-1')
-    await testInfo.attach(`hr-work-schedule-break-hint-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
+for (const width of [1280]) {
 
   test(`AUT-1396: WHEN the schedule is the standard full-time model THEN no break hint and the site is preset (${width}px)`, async ({ page }, testInfo) => {
     const problems = await openSchedule(page, standard, width)

@@ -189,7 +189,7 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
       expect(errors).toEqual([]);
     });
 
-    test('calls finalize only after confirming', async ({ page }) => {
+    test('calls finalize only after confirming', { tag: ['@golden-vehicle'] }, async ({ page }) => {
       const errors = trackErrors(page);
       const finalizeRequests: string[] = [];
       await openSale(page, finalizeRequests);

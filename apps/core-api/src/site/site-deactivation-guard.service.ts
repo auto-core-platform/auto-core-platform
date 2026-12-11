@@ -92,7 +92,7 @@ export class SiteDeactivationGuardService {
   ) {
     const counts = await Promise.all([
       client.workshopOrder.count({
-        where: { ...where, status: { not: 'INVOICED' } },
+        where: { ...where, status: { notIn: ['INVOICED', 'CANCELLED'] } },
       }),
       client.salesOrder.count({
         where: { ...where, status: { not: 'INVOICED' } },

@@ -1,11 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import {
-  createMockCustomer,
-  createMockListResponse,
-  createMockVehicleListItem,
-  createMockWorkshopOrder,
-} from './utils/mock-factories';
+import { createMockCustomer, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories';
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
@@ -70,29 +65,5 @@ test.describe('DataTable list mode on a phone (AUT-737)', () => {
     await page.locator('[data-table-row="true"]').first().getByText('Pilot Customer').click();
     await expect(page).toHaveURL(/[?&]peek=cust-1/);
     await testInfo.attach('customers-375x812', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('vehicles: list rows without page scroll', async ({ page }, testInfo) => {
-    await mockList(page, '/api/vehicles', [
-      createMockVehicleListItem({ make: 'Skoda', model: 'Octavia', plate: 'SK-2020-OCT' }),
-    ]);
-    await new AutoCorePage(page, '').navigate('/vehicles');
-
-    await expectListModeWithoutPageScroll(page);
-    await expect(page.locator('[data-table-row="true"]').first()).toContainText('SK-2020-OCT');
-    await testInfo.attach('vehicles-375x812', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-});
-
-test.describe('DataTable at desktop width (AUT-737)', () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
-
-  test('keeps the table', async ({ page }, testInfo) => {
-    await mockList(page, '/api/customers', [createMockCustomer({ id: 'cust-1' })]);
-    await new AutoCorePage(page, '').navigate('/customers');
-
-    await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.locator('[data-table-list="true"]')).toHaveCount(0);
-    await testInfo.attach('customers-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

@@ -79,8 +79,14 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await corePage.navigate('/customers');
     await corePage.createButton.click();
 
-    await expectFullScreenForm(page, DE_CUSTOMERS.dialog.createCustomer);
-    await testInfo.attach('customer-dialog-375x812', { body: await page.screenshot(), contentType: 'image/png' });
+    await test.step('customer dialog is a full-screen form', async () => {
+      await expectFullScreenForm(page, DE_CUSTOMERS.dialog.createCustomer);
+      await testInfo.attach('customer-dialog-375x812', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+    await test.step('customer dialog: close button clear of the title', async () => {
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectCloseClearOfTitle(page);
+    });
   });
 
   test('vehicle dialog', async ({ page }, testInfo) => {
@@ -102,11 +108,11 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await testInfo.attach('vehicle-dialog-375x812', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('quick register dialog', async ({ page }, testInfo) => {
+  test('intake page dialog (Schnellanlage)', async ({ page }, testInfo) => {
     await new AutoCorePage(page, '').navigate('/workshop/intake');
     await page.getByRole('button', { name: deWorkshop.intakeDashboard.quickRegister }).click();
 
-    await expectFullScreenForm(page, deWorkshop.quickRegister.register);
+    await expectFullScreenForm(page, deWorkshop.orderIntake.createOrder);
     await testInfo.attach('quick-register-375x812', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
@@ -144,15 +150,6 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await expectFullScreenForm(page, DE_INVENTORY.actions.submitRequest);
     await expectCloseClearOfTitle(page);
     await testInfo.attach('stock-transfer-dialog-375x812', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('customer dialog: close button clear of the title', async ({ page }) => {
-    await mockList(page, '/api/customers');
-    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-    await corePage.navigate('/customers');
-    await corePage.createButton.click();
-
-    await expectCloseClearOfTitle(page);
   });
 
   test('planner create sheet', async ({ page }, testInfo) => {

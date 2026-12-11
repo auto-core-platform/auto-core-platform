@@ -1,0 +1,168 @@
+name: Playwright UI Full Regression
+
+# The full Playwright UI suite (every spec, 6 shards) outside the PR Build Check:
+# - nightly on main, which also publishes fresh shard weights (artifact e2e-shard-weights),
+# - on demand (workflow_dispatch, any branch),
+# - on a pull request that carries the `run-full-e2e` label (on labeling and on every later push).
+# Pull requests otherwise run only the golden-path tests plus their changed specs (build.yaml, frontend-e2e);
+# the merge queue runs the full suite as the required gate before main.
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+      - 'feat/*'
+      - 'feature/*'
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+
+concurrency:
+  group: ui-e2e-full-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  # PR runs download main's published startup-baseline artifact from another run.
+  actions: read
+
+jobs:
+  ui-full:
+    name: UI Full Regression (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    # On pull requests only with the label; a labeled event for another label does not start a run.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'run-full-e2e') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-full-e2e'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Same image as the PR Build Check UI smoke job (tag pinned to the playwright version in package-lock.json).
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
+
+      - name: Install workspace dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Resolve main startup baseline (pwa)
+        id: resolve-pwa-baseline
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/resolve-main-startup-baseline.mjs --artifact main-startup-baseline-pwa
+
+      - name: Download main startup baseline (pwa)
+        if: github.event_name == 'pull_request' && steps.resolve-pwa-baseline.outputs.found == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: main-startup-baseline-pwa
+          run-id: ${{ steps.resolve-pwa-baseline.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .startup-baseline/pwa
+
+      - name: Run the full Playwright UI suite
+        env:
+          # On main the bundle is the baseline; a labeled PR checks for growth against main's artifact.
+          STARTUP_BASELINE_MODE: ${{ github.ref == 'refs/heads/main' && 'publish' || 'check' }}
+          STARTUP_BASELINE_FILE: ${{ github.workspace }}/.startup-baseline/pwa/startup-metrics.json
+          UI_SMOKE_MODE: full
+          # Per-attempt JSON timings for the shard weights (see playwright.config.ts).
+          PLAYWRIGHT_TIMINGS_DIR: ${{ github.workspace }}/apps/core-web/playwright-timings
+        run: bash .github/scripts/run-ui-smoke.sh "${{ matrix.shard }}" "${{ strategy.job-total }}"
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-full-report-shard-${{ matrix.shard }}
+          path: |
+            apps/core-web/playwright-report
+            apps/core-web/test-results
+            apps/core-web/first-attempt
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload test timings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-full-timings-shard-${{ matrix.shard }}
+          path: apps/core-web/playwright-timings
+          retention-days: 14
+          if-no-files-found: warn
+
+  shard-weights:
+    name: Shard weights from measured durations
+    needs: [ui-full]
+    # Also after a failed shard: the timings of the tests that ran are still valid.
+    if: always() && needs.ui-full.result != 'skipped' && needs.ui-full.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download test timings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: playwright-full-timings-shard-*
+          path: ${{ runner.temp }}/timings
+
+      - name: Build shard weights
+        run: |
+          out="$RUNNER_TEMP/e2e-shard-weights.json"
+          node apps/core-web/scripts/update-e2e-shard-weights.mjs --out "$out" "$RUNNER_TEMP/timings"
+          {
+            echo "### Playwright shard weights"
+            echo "Fresh weights from this run are in the e2e-shard-weights artifact."
+            echo "To use them, replace apps/core-web/scripts/e2e-shard-weights.json in a PR."
+            echo
+            echo '```'
+            git diff --no-index --stat apps/core-web/scripts/e2e-shard-weights.json "$out" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload shard weights
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-shard-weights
+          path: ${{ runner.temp }}/e2e-shard-weights.json
+          retention-days: 30
+          if-no-files-found: error

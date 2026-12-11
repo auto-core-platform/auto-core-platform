@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
+import { warmUpPrisma } from './prisma-warmup.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import {
@@ -185,6 +186,7 @@ export class PrismaService
     }
 
     await this.connectWithRetry();
+    await warmUpPrisma(this.client, this.logger);
   }
 
   async onModuleDestroy() {

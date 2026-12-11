@@ -11,8 +11,15 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ] as const
 
+// Read-only lines (the order already has an invoice); the editable detail lines are covered in sales-order-detail-edit.spec.ts.
 const order = {
-  ...createMockSalesOrder({ id: 'so-lines-1', order_number: 'SO-2026-0900', status: 'DRAFT', total_amount: '134.00' }),
+  ...createMockSalesOrder({
+    id: 'so-lines-1',
+    order_number: 'SO-2026-0900',
+    status: 'CONFIRMED',
+    total_amount: '134.00',
+    invoice: { id: 'inv-lines-1', invoice_number: null },
+  }),
   items: [
     { id: 'l1', description: 'OF-1007-MAH - Ölfilter Mahle Modell 7', quantity: '2', picked_quantity: '1', unit_price: '67', total: '134', catalog_item: { sku: 'OF-1007-MAH' } },
   ],

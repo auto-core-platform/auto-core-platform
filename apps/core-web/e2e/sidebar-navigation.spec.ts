@@ -25,7 +25,7 @@ function iconModeSidebar(page: Page) {
   return page.locator('[data-collapsible="icon"]');
 }
 
-test.describe('AUT-656: grouped sidebar', () => {
+test.describe('AUT-656: grouped sidebar', { tag: ['@smoke'] }, () => {
   test('every entry is reachable in the scroll area at 1366x768', async ({ page }) => {
     await page.setViewportSize(LAPTOP);
     await page.goto('/dashboard');
@@ -104,29 +104,26 @@ test.describe('AUT-656: grouped sidebar', () => {
     await expect(iconModeSidebar(page)).toHaveCount(1);
   });
 
-  test('on a 390px phone the sheet closes from its header close button', async ({ page }) => {
-    await page.setViewportSize(MOBILE);
-    await page.goto('/dashboard');
-
-    await sidebarTrigger(page).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
-
-    await expect(page.getByRole('dialog')).toBeHidden();
-  });
-
   test('on a 390px phone the sidebar opens as a sheet and closes after a navigation', async ({ page }) => {
     await page.setViewportSize(MOBILE);
     await page.goto('/dashboard');
 
-    await expect(mainNavigation(page)).toBeHidden();
-    await sidebarTrigger(page).click();
+    await test.step('the sheet closes from its header close button', async () => {
+      await expect(mainNavigation(page)).toBeHidden();
+      await sidebarTrigger(page).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+    });
 
-    const sheet = page.getByRole('dialog');
-    await expect(sheet).toBeVisible();
-    await sheet.getByRole('link', { name: DE_SHELL.modules.customers, exact: true }).click();
+    await test.step('the sheet opens again and closes after a navigation', async () => {
+      await sidebarTrigger(page).click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole('link', { name: DE_SHELL.modules.customers, exact: true }).click();
 
-    await expect(page).toHaveURL(/\/customers$/);
-    await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(page).toHaveURL(/\/customers$/);
+      await expect(page.getByRole('dialog')).toBeHidden();
+    });
   });
 });

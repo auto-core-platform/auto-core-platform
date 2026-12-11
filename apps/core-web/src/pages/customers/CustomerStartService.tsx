@@ -4,14 +4,13 @@ import { createCustomerPageActions, customerServiceVehicleActionId } from '@/fea
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useAccess } from '@/access/use-access'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
+import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { VehicleDialog } from '@/components/vehicles/VehicleDialog'
 import { customerKeys } from '@/api/customers'
 import type { Customer, Vehicle } from '@/api/types'
@@ -21,11 +20,6 @@ type CustomerStartServiceProps = {
   vehicles: Vehicle[]
 }
 
-const getVehicleDescription = (vehicle: Vehicle) => {
-  const base = formatVehicleLabel(vehicle)
-  return vehicle.plate ? `${base} (${vehicle.plate})` : base
-}
-
 /** "Start service" button plus the vehicle picker and the service dialog it opens. */
 export function CustomerStartService({ customer, vehicles }: CustomerStartServiceProps) {
   const customerId = customer.id
@@ -33,7 +27,6 @@ export function CustomerStartService({ customer, vehicles }: CustomerStartServic
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const actionNavigation = useRecordActionNavigation()
-  const navigate = useNavigate()
   const [vehiclePickerOpen, setVehiclePickerOpen] = useState(false)
   const [vehicleDialogOpen, setVehicleDialogOpen] = useState(false)
   const startServiceAfterCreate = useRef(false)
@@ -131,16 +124,14 @@ export function CustomerStartService({ customer, vehicles }: CustomerStartServic
       </Dialog>
 
       {selectedWorkshopVehicle && (
-        <StartServiceDialog
+        <WorkshopOrderIntakeDialog
+          open
           onOpenChange={(open) => {
             if (!open) {
               setSelectedWorkshopVehicle(null)
             }
           }}
-          customerId={customerId}
-          vehicleId={selectedWorkshopVehicle.id}
-          vehicleDescription={getVehicleDescription(selectedWorkshopVehicle)}
-          onCreated={(order) => navigate(`/workshop/orders/${order.id}`)}
+          initialVehicleId={selectedWorkshopVehicle.id}
         />
       )}
     </>

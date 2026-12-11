@@ -99,45 +99,66 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
   }, testInfo) => {
     const problems = watchBankErrors(page);
     await mockApis(page);
-    await page.goto("/finance/bank-reconciliation");
+    await test.step("searching 'huber' and '250' finds Johanna Huber, the search survives a reload", async () => {
+      await page.goto("/finance/bank-reconciliation");
 
-    await expect(page.getByText("Noch kein Auszug hochgeladen.")).toHaveCount(
-      0,
-    );
-    await expect(page.getByTestId("bank-open-summary")).toContainText(
-      /Offen: 3 Umsätze/,
-    );
-    await expect(page.getByTestId("bank-open-summary")).toContainText(
-      /2\.326,80/,
-    );
-    await expect(page.getByRole("tab", { name: /Offen\s*3/ })).toBeVisible();
-    await expect(
-      page.getByRole("tab", { name: /Zugeordnet\s*4/ }),
-    ).toBeVisible();
+      await expect(page.getByText("Noch kein Auszug hochgeladen.")).toHaveCount(
+        0,
+      );
+      await expect(page.getByTestId("bank-open-summary")).toContainText(
+        /Offen: 3 Umsätze/,
+      );
+      await expect(page.getByTestId("bank-open-summary")).toContainText(
+        /2\.326,80/,
+      );
+      await expect(page.getByRole("tab", { name: /Offen\s*3/ })).toBeVisible();
+      await expect(
+        page.getByRole("tab", { name: /Zugeordnet\s*4/ }),
+      ).toBeVisible();
 
-    await search(page).fill("huber");
-    await expect(page).toHaveURL(/q=huber/);
-    await expect(row(page, "Johanna Huber")).toBeVisible();
-    await expect(row(page, "Muster GmbH")).toHaveCount(0);
-    await expect(page.getByTestId("bank-open-summary")).toContainText(
-      /Offen: 2 Umsätze/,
-    );
+      await search(page).fill("huber");
+      await expect(page).toHaveURL(/q=huber/);
+      await expect(row(page, "Johanna Huber")).toBeVisible();
+      await expect(row(page, "Muster GmbH")).toHaveCount(0);
+      await expect(page.getByTestId("bank-open-summary")).toContainText(
+        /Offen: 2 Umsätze/,
+      );
 
-    await search(page).fill("250");
-    await expect(page).toHaveURL(/q=250/);
-    await expect(row(page, "Johanna Huber")).toBeVisible();
-    await expect(row(page, "Huber Bau KG")).toHaveCount(0);
-    await expect(page.getByTestId("bank-open-summary")).toHaveText(
-      /Offen: 1 Umsatz ·\s*\D*250,00/,
-    );
-    await attach(page, testInfo, "bank-search-amount-250-de");
+      await search(page).fill("250");
+      await expect(page).toHaveURL(/q=250/);
+      await expect(row(page, "Johanna Huber")).toBeVisible();
+      await expect(row(page, "Huber Bau KG")).toHaveCount(0);
+      await expect(page.getByTestId("bank-open-summary")).toHaveText(
+        /Offen: 1 Umsatz ·\s*\D*250,00/,
+      );
+      await attach(page, testInfo, "bank-search-amount-250-de");
 
-    await page.reload();
-    await expect(search(page)).toHaveValue("250");
-    await expect(row(page, "Johanna Huber")).toBeVisible();
-    await expect(row(page, "Muster GmbH")).toHaveCount(0);
-    await attach(page, testInfo, "bank-search-reload-keeps-search-de");
-    expect(problems).toEqual([]);
+      await page.reload();
+      await expect(search(page)).toHaveValue("250");
+      await expect(row(page, "Johanna Huber")).toBeVisible();
+      await expect(row(page, "Muster GmbH")).toHaveCount(0);
+      await attach(page, testInfo, "bank-search-reload-keeps-search-de");
+      expect(problems).toEqual([]);
+    });
+
+    await test.step("filters and summary fit a 375px viewport with 44px targets", async () => {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.goto("/finance/bank-reconciliation?q=huber");
+      await expect(row(page, "Johanna Huber")).toBeVisible();
+      for (const target of [
+        search(page),
+        page.getByRole("button", { name: "Vormonat" }),
+        page.getByRole("button", { name: "Filter zurücksetzen" }),
+      ]) {
+        const box = await target.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await attach(page, testInfo, "bank-search-filters-de-375");
+    });
   });
 
   test("quick period sets from/to in the URL and clearing resets everything", async ({
@@ -192,27 +213,5 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
     await expect(page.getByTestId("bank-open-summary")).toHaveCount(0);
     await attach(page, testInfo, "bank-summary-error-list-usable-de");
     expect(problems).toEqual([]);
-  });
-
-  test("filters and summary fit a 375px viewport with 44px targets", async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await mockApis(page);
-    await page.goto("/finance/bank-reconciliation?q=huber");
-    await expect(row(page, "Johanna Huber")).toBeVisible();
-    for (const target of [
-      search(page),
-      page.getByRole("button", { name: "Vormonat" }),
-      page.getByRole("button", { name: "Filter zurücksetzen" }),
-    ]) {
-      const box = await target.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    }
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-    await attach(page, testInfo, "bank-search-filters-de-375");
   });
 });

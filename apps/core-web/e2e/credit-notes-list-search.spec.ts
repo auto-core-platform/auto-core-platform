@@ -70,7 +70,7 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
 }
 
 test.describe('Credit note list search (AUT-1341)', () => {
-  test('WHEN the list opens THEN customer and a link to the original invoice show', async ({ page }, testInfo) => {
+  test('WHEN the list opens THEN customer and a link to the original invoice show', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await mockShell(page)
     await mockCursorList(page, {
@@ -88,28 +88,7 @@ test.describe('Credit note list search (AUT-1341)', () => {
     await attach(testInfo, 'credit-notes-customer-invoice-de-1280', page)
   })
 
-  for (const term of ['RE-2026-0009', 'Gruber']) {
-    test(`WHEN searching "${term}" THEN only CN-2026-0001 is found`, async ({ page }, testInfo) => {
-      const errors = collectFlowErrors(page)
-      await mockShell(page)
-      await mockCursorList(page, {
-        path: '/api/credit-notes',
-        rows: ROWS,
-        filterRows,
-      })
-      await page.setViewportSize({ width: 375, height: 812 })
-      await new AutoCorePage(page, 'Gutschriften').navigate(`/finance/credit-notes?search=${term}`)
-
-      await expect(page.getByText('CN-2026-0001').first()).toBeVisible()
-      await expect(page.getByText('CN-2026-0002')).toHaveCount(0)
-      await expect(page.getByText('Markus Gruber').first()).toBeVisible()
-      await expect(page.getByText('RE-2026-0009').first()).toBeVisible()
-      expect(errors, 'console and network errors').toEqual([])
-      await attach(testInfo, `credit-notes-search-${term.toLowerCase()}-de-375`, page)
-    })
-  }
-
-  test('WHEN nothing matches THEN the empty state shows', async ({ page }, testInfo) => {
+  test('WHEN searching "RE-2026-0009" or "Gruber" THEN only CN-2026-0001 is found, and a search without match shows the empty state', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await mockShell(page)
     await mockCursorList(page, {
@@ -117,12 +96,29 @@ test.describe('Credit note list search (AUT-1341)', () => {
       rows: ROWS,
       filterRows,
     })
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await new AutoCorePage(page, 'Gutschriften').navigate('/finance/credit-notes?search=zzz-none')
 
-    await expect(page.getByText('CN-2026-0001')).toHaveCount(0)
-    await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer')
-    expect(errors, 'console and network errors').toEqual([])
-    await attach(testInfo, 'credit-notes-search-empty-de-1280', page)
+    for (const term of ['RE-2026-0009', 'Gruber']) {
+      await test.step(`AUT-1341 search "${term}" from the URL finds only CN-2026-0001 (375px)`, async () => {
+        await page.setViewportSize({ width: 375, height: 812 })
+        await new AutoCorePage(page, 'Gutschriften').navigate(`/finance/credit-notes?search=${term}`)
+
+        await expect(page.getByText('CN-2026-0001').first()).toBeVisible()
+        await expect(page.getByText('CN-2026-0002')).toHaveCount(0)
+        await expect(page.getByText('Markus Gruber').first()).toBeVisible()
+        await expect(page.getByText('RE-2026-0009').first()).toBeVisible()
+        expect(errors, 'console and network errors').toEqual([])
+        await attach(testInfo, `credit-notes-search-${term.toLowerCase()}-de-375`, page)
+      })
+    }
+
+    await test.step('AUT-1341 a search without match shows the empty state (1280px)', async () => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await new AutoCorePage(page, 'Gutschriften').navigate('/finance/credit-notes?search=zzz-none')
+
+      await expect(page.getByText('CN-2026-0001')).toHaveCount(0)
+      await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer')
+      expect(errors, 'console and network errors').toEqual([])
+      await attach(testInfo, 'credit-notes-search-empty-de-1280', page)
+    })
   })
 })

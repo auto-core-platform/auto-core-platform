@@ -1,6 +1,5 @@
 import {
   IsString,
-  IsNotEmpty,
   IsInt,
   IsOptional,
   ValidateIf,
@@ -9,30 +8,51 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+
+export const REGISTER_INTAKE_ERROR_CODES = {
+  summary: 'WORKSHOP_REGISTER_VALIDATION_FAILED',
+  blank: 'WORKSHOP_REGISTER_FIELD_BLANK',
+  tooLong: 'WORKSHOP_REGISTER_FIELD_TOO_LONG',
+};
+
+const TEXT_MAX_LENGTH = 200;
 
 type RegisterIntakeContext = {
   customerId?: string;
+  vin?: unknown;
+  plate?: unknown;
 };
 
+const isBlank = (value: unknown): boolean =>
+  typeof value !== 'string' || value.trim() === '';
+
+// A walk-in without registration papers gives the plate only: plate OR VIN is enough (AUT-1948).
+// A present non-string (e.g. a number) must still reach @IsString.
+const isPresent = (value: unknown): boolean =>
+  value !== undefined && value !== null && value !== '';
+const vinNeedsCheck = (o: RegisterIntakeContext) =>
+  isPresent(o.vin) || isBlank(o.plate);
+const plateNeedsCheck = (o: RegisterIntakeContext) =>
+  isPresent(o.plate) || isBlank(o.vin);
+
 export class RegisterIntakeDto {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  vin!: string;
+  @ApiPropertyOptional({ description: 'Required when plate is missing' })
+  @ValidateIf(vinNeedsCheck)
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
+  vin?: string;
+
+  @ApiPropertyOptional({ description: 'Required when vin is missing' })
+  @ValidateIf(plateNeedsCheck)
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
+  plate?: string;
 
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  plate!: string;
-
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   make!: string;
 
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   model!: string;
 
   @ApiProperty()
@@ -52,14 +72,12 @@ export class RegisterIntakeDto {
 
   @ApiPropertyOptional()
   @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   firstName?: string;
 
   @ApiPropertyOptional()
   @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   lastName?: string;
 
   // A form sends an empty field as ""; blank text means "not provided".

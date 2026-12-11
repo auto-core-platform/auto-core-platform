@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { bookingRequestKeys } from "@/api/online-booking";
 import { customerKeys } from "@/api/customers";
 import { hrKeys } from "@/api/hr";
 import { inventoryKeys } from "@/api/inventory";
@@ -10,7 +11,7 @@ import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
 import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
-import { vendorKeys } from "@/api/vendors";
+import { vendorKeys } from "@/api/vendor-keys";
 import { workshopKeys } from "@/api/workshop";
 import {
   getDashboardSourceKeysForEntityType,
@@ -95,6 +96,10 @@ describe("dashboard realtime entity mapping", () => {
       customerKeys.all,
     ]);
     expect(getDomainQueryKeysForEntityType("VENDOR")).toEqual([vendorKeys.all]);
+    expect(getDomainQueryKeysForEntityType("WORKSHOP_BOOKING_REQUEST")).toEqual([
+      bookingRequestKeys.all,
+      workshopKeys.all,
+    ]);
   });
 
   it("maps stock transfer events to transfer and inventory query keys", () => {

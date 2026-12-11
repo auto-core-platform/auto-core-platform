@@ -304,6 +304,7 @@ export async function seedDemoGewaehrleistungSales(
           data: {
             status: VehicleSaleStatus.INVOICED,
             cost_basis_snapshot: basis,
+            inventory_role_snapshot: VehicleInventoryRole.USED,
             margin_vat_snapshot: marginVat,
             days_to_sell_snapshot: daysInStock(purchaseDate, invoiceDate),
           },

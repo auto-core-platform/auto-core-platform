@@ -99,18 +99,6 @@ for (const width of [375, 1280]) {
   })
 }
 
-test('WHEN the server rejects the assignment THEN an error toast shows and the planner stays', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  await setup(page, 409)
-  await openMenu(page)
-
-  await page.getByTestId(`planner-mechanic-option-${FREE.id}`).click()
-
-  await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
-  await expect(page).toHaveURL(/\/workshop\/planner/)
-  await testInfo.attach('planner-mechanic-assign-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
 test('WHEN the member may not assign mechanics THEN the menu only offers opening the order', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await setup(page)

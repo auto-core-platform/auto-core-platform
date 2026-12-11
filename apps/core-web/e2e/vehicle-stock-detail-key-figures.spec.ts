@@ -56,7 +56,7 @@ for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 
   test.describe(`Stock detail key figures (AUT-1697) ${viewport.width}`, () => {
     test.use({ viewport })
 
-    test('WHEN the vehicle has a listing price THEN price, days, margin, location, plate and origin links show at the top', async ({ page }, testInfo) => {
+    test('WHEN the vehicle has a listing price THEN price, days, margin, location, plate and origin links show at the top', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await mockApi(page, { listing: 'price' })
       await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
