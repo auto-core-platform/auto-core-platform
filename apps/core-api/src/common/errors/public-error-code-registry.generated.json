@@ -2138,6 +2138,20 @@
       "public": true,
       "params": []
     },
+    "LOCATION_HAS_CHILDREN": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_HAS_STOCK": {
+      "public": true,
+      "params": [
+        "stockCount"
+      ]
+    },
+    "LOCATION_PARENT_TYPE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "MANUAL_EXPIRY_AMBIGUITY": {
       "public": false,
       "params": []

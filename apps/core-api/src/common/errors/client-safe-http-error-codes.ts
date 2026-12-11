@@ -326,6 +326,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SALES_PICK_INSUFFICIENT_AVAILABLE',
   'SALES_PICK_ORDER_CLOSED',
   'DEFAULT_LOCATION_HOLDS_STOCK',
+  // Storage-location rejections: the locations settings tab shows the reason and the way out.
+  'LOCATION_PARENT_TYPE_INVALID',
+  'LOCATION_HAS_STOCK',
+  'LOCATION_HAS_CHILDREN',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
@@ -1014,6 +1018,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the number of stock lines so the copy can say what blocks the action.
+  LOCATION_HAS_STOCK: ['stockCount'],
   // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
   BANK_STATEMENT_INVALID_ENTRY: ['entry'],
   // Names the 1-based package position and the code/SKU that matched nothing.

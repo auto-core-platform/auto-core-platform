@@ -554,6 +554,12 @@ export const CANONICAL_EN_MESSAGES = {
     'Use the current or previous due month of this vehicle.',
   PICK_STOCK_SHORTAGE:
     '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
+  LOCATION_PARENT_TYPE_INVALID:
+    'This type is not allowed under the chosen location.',
+  LOCATION_HAS_STOCK:
+    'Location still holds stock ({{stockCount}} lines). Move it first.',
+  LOCATION_HAS_CHILDREN:
+    'Location still has sub-locations. Delete or move them first.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:
