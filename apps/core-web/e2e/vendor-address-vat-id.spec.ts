@@ -79,45 +79,42 @@ for (const width of [375, 1280]) {
   test.describe(`Vendor address and VAT ID at ${width}px (AUT-1829)`, () => {
     test.use({ viewport: { width, height: 900 } })
 
-    test('WHEN a vendor has no address yet THEN the fields are empty', async ({ page }, testInfo) => {
-      const errors = trackFlowErrors(page)
-      const apiFailures = trackApiFailures(page)
-      await mockVendor(page)
-      await open(page)
-
-      for (const label of [L.street, L.zip, L.city, L.country, L.vatId]) {
-        await expect(field(page, label)).toHaveValue('')
-      }
-      await expectTouchTargets(page, width)
-      await shot(page, testInfo, `vendor-address-empty-de-${width}`)
-      expect(errors.consoleErrors).toEqual([])
-      expect(apiFailures).toEqual([])
-    })
-
     test('WHEN address, country and a spaced UID are saved THEN the UID is sent without spaces and survives a reload', async ({ page }, testInfo) => {
       const errors = trackFlowErrors(page)
       const apiFailures = trackApiFailures(page)
       const puts = await mockVendor(page)
       await open(page)
 
-      await field(page, L.street).fill('Ring 1')
-      await field(page, L.zip).fill('1010')
-      await field(page, L.city).fill('Wien')
-      await field(page, L.country).fill('at')
-      await field(page, L.vatId).fill('atu 1234 5678')
-      const saved = page.waitForResponse((res) => res.request().method() === 'PUT' && res.url().includes(VENDOR_ID))
-      await saveButton(page).click()
-      await saved
+      await test.step('WHEN the vendor has no address yet THEN all address fields are empty and touch-sized', async () => {
+        for (const label of [L.street, L.zip, L.city, L.country, L.vatId]) {
+          await expect(field(page, label)).toHaveValue('')
+        }
+        await expectTouchTargets(page, width)
+        await shot(page, testInfo, `vendor-address-empty-de-${width}`)
+        expect(errors.consoleErrors).toEqual([])
+        expect(apiFailures).toEqual([])
+      })
 
-      expect(puts[0]).toMatchObject({ addressCountry: 'AT', vatId: 'ATU12345678', addressStreet: 'Ring 1' })
-      await expect(page.getByText(L.saved)).toBeVisible()
-      await shot(page, testInfo, `vendor-address-saved-de-${width}`)
+      await test.step('WHEN address, country and a spaced UID are saved THEN the UID is sent without spaces and survives the reload', async () => {
+        await field(page, L.street).fill('Ring 1')
+        await field(page, L.zip).fill('1010')
+        await field(page, L.city).fill('Wien')
+        await field(page, L.country).fill('at')
+        await field(page, L.vatId).fill('atu 1234 5678')
+        const saved = page.waitForResponse((res) => res.request().method() === 'PUT' && res.url().includes(VENDOR_ID))
+        await saveButton(page).click()
+        await saved
 
-      await page.reload()
-      await expect(field(page, L.vatId)).toHaveValue('ATU12345678')
-      await expect(field(page, L.city)).toHaveValue('Wien')
-      await expect(field(page, L.country)).toHaveValue('AT')
-      await shot(page, testInfo, `vendor-address-reloaded-de-${width}`)
+        expect(puts[0]).toMatchObject({ addressCountry: 'AT', vatId: 'ATU12345678', addressStreet: 'Ring 1' })
+        await expect(page.getByText(L.saved)).toBeVisible()
+        await shot(page, testInfo, `vendor-address-saved-de-${width}`)
+
+        await page.reload()
+        await expect(field(page, L.vatId)).toHaveValue('ATU12345678')
+        await expect(field(page, L.city)).toHaveValue('Wien')
+        await expect(field(page, L.country)).toHaveValue('AT')
+        await shot(page, testInfo, `vendor-address-reloaded-de-${width}`)
+      })
       expect(errors.consoleErrors).toEqual([])
       expect(apiFailures).toEqual([])
     })
