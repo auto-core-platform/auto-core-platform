@@ -146,7 +146,6 @@
   "e2e/vehicle-blank-text.spec.ts": 5,
   "e2e/data-table-list-mode.spec.ts": 5,
   "e2e/sales-order-scanner-barcode.spec.ts": 5,
-  "e2e/agent-supervision-record-links.spec.ts": 5,
   "e2e/vehicles-create-pending.spec.ts": 5,
   "e2e/workshop-estimate-approval.spec.ts": 5,
   "e2e/a11y-accessible-names.spec.ts": 5,
