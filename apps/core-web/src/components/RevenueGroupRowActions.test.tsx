@@ -36,8 +36,8 @@ describe('RevenueGroupRowActions (AUT-2169)', () => {
     access.role = 'ADMIN'
   })
 
-  it('renders no actions without the update right (role matrix: ACCOUNTING)', () => {
-    access.role = 'ACCOUNTING'
+  it('renders no actions without the update right (role matrix: TECH)', () => {
+    access.role = 'TECH'
     render(<RevenueGroupRowActions group={group()} />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
