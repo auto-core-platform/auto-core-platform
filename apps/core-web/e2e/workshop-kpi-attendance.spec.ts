@@ -50,7 +50,7 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await openMockedKpiReport(page, reportOf([mechanic], kpiRow('total', null, attendance)))
 
-    await expect(page.getByRole('columnheader', { name: new RegExp(columns.attended) })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: new RegExp(`^${columns.attended}\\b`) })).toBeVisible()
     await page.getByTestId('kpi-hint-missingDays').click()
     await expect(page.getByText(info)).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -101,7 +101,7 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     await openMockedKpiReport(page, reportOf([kpiRow('m1', 'Mechaniker Eins', hidden)], kpiRow('total', null, hidden)))
 
     await expect(page.getByRole('columnheader', { name: new RegExp(columns.clocked.replace(/[()]/g, '.')) })).toBeVisible()
-    await expect(page.getByRole('columnheader', { name: new RegExp(columns.attended) })).toHaveCount(0)
+    await expect(page.getByRole('columnheader', { name: new RegExp(`^${columns.attended}\\b`) })).toHaveCount(0)
     await expect(page.getByRole('columnheader', { name: columns.missingDays })).toHaveCount(0)
     await expect(page.getByTestId('kpi-missing-attendance')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
