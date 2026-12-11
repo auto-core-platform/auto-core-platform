@@ -2234,7 +2234,7 @@
     },
     "rules": {
       "title": "Regeln",
-      "info": "Gelten sofort für Terminliste und Buchung. Bei Limit zeigt die Seite „Bitte Werkstatt kontaktieren“.",
+      "info": "Gelten sofort für Terminliste und Buchung. Bei Limit bitten wir Kunden, die Werkstatt anzurufen.",
       "minLeadHours": "Vorlauf (Std.)",
       "maxDaysAhead": "Horizont (Tage)",
       "dailyOnlineCap": "Max. Online-Termine/Tag",

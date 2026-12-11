@@ -216,10 +216,13 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(page.getByText('Regeln gespeichert')).toBeVisible()
     expect(state.patches).toEqual([{ minLeadHours: 48 }])
     await expectNoOverflow(page)
+    await lead.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'online-booking-rules-saved-de-375')
 
     await page.reload()
     await expect(page.getByLabel('Vorlauf (Std.)')).toHaveValue('48')
+    await page.getByLabel('Vorlauf (Std.)').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-rules-after-reload-de-375')
     expect(errors).toEqual([])
   })
 
@@ -230,9 +233,13 @@ test.describe('Online booking settings (AUT-1147)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/settings/online-booking')
-    await page.getByLabel('Reservierung (Std.)').fill('100')
-    await expect(page.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
+    const hold = page.getByLabel('Reservierung (Std.)')
+    await hold.fill('100')
+    await expect(hold).toHaveAttribute('aria-invalid', 'true')
+    const save = page.getByRole('button', { name: 'Regeln speichern' })
+    await expect(save).toBeDisabled()
     expect(state.patches).toEqual([])
+    await save.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'online-booking-rules-invalid-de-375')
   })
 

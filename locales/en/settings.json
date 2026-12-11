@@ -2234,7 +2234,7 @@
     },
     "rules": {
       "title": "Rules",
-      "info": "Apply at once to the slot list and booking. At a limit the page shows “Please contact the workshop”.",
+      "info": "Apply at once to the slot list and booking. At a limit customers are asked to call the workshop.",
       "minLeadHours": "Lead time (h)",
       "maxDaysAhead": "Horizon (days)",
       "dailyOnlineCap": "Max online bookings/day",

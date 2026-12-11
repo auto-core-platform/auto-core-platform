@@ -384,6 +384,39 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     expect(staff.body.message).toMatch(/online booking request/);
   });
 
+  it('AUT-2181: WHEN staff change the rules THEN the public profile and the booking check use them at once', async () => {
+    const patchRules = (data: Record<string, number>) =>
+      request(app.getHttpServer())
+        .patch('/api/online-booking/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(data)
+        .expect(200);
+    const slot = slotAt(15, 10);
+    const before = await holdCount();
+
+    await patchRules({ minLeadHours: 720, holdTtlHours: 12 });
+    try {
+      const profile = await request(app.getHttpServer())
+        .get(api(''))
+        .expect(200);
+      expect(profile.body).toMatchObject({
+        minLeadHours: 720,
+        holdTtlHours: 12,
+      });
+      const tooSoon = await pendingRequest('lead1@example.com', 'W 701 AA');
+      const rejected = await verify(tooSoon, slot).expect(409);
+      expect(rejected.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+      expect(await holdCount()).toBe(before);
+    } finally {
+      await patchRules({ minLeadHours: 24, holdTtlHours: 24 });
+    }
+
+    const profile = await request(app.getHttpServer()).get(api('')).expect(200);
+    expect(profile.body).toMatchObject({ minLeadHours: 24, holdTtlHours: 24 });
+    const allowed = await pendingRequest('lead2@example.com', 'W 702 AA');
+    await verify(allowed, slot).expect(200);
+  });
+
   it('Scenario 6 / anti-criterion: WHEN ALTCHA or the code is missing or wrong THEN no hold is written and the slot stays free', async () => {
     const slot = slotAt(10, 10);
     const before = await holdCount();

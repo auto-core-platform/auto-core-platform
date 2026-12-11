@@ -190,6 +190,11 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .set(asAdmin())
       .send({ holdTtlHours: 1 })
       .expect(400);
+    await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asSales())
+      .send({ minLeadHours: 48 })
+      .expect(403);
 
     const types = await request(app.getHttpServer())
       .get('/api/online-booking/appointment-types')
