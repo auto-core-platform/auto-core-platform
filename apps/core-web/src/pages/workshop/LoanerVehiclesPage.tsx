@@ -14,7 +14,8 @@ import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-p
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
-import { toLocalDateTimeInput } from './loaner-datetime'
+import { LoanerBookingPeriodFields } from './LoanerBookingPeriodFields'
+import { useLoanerBookingPeriod } from './use-loaner-booking-period'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { LoanerOverdueCard } from './components/LoanerOverdueCard'
 import { toast } from 'sonner'
@@ -49,7 +50,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -111,12 +111,6 @@ export default function LoanerVehiclesPage() {
 
   const [bookingCustomer, setBookingCustomer] = useState<Customer | null>(null)
   const [bookingWorkshopOrderId, setBookingWorkshopOrderId] = useState('')
-  const [bookingPlannedFrom, setBookingPlannedFrom] = useState(() => toLocalDateTimeInput())
-  const [bookingPlannedTo, setBookingPlannedTo] = useState(() => {
-    const end = new Date()
-    end.setDate(end.getDate() + 1)
-    return toLocalDateTimeInput(end.toISOString())
-  })
 
   const handOverOdometer = useLoanerHandOverOdometer(handOverBooking)
   const [handOverFuel, setHandOverFuel] = useState('')
@@ -142,6 +136,18 @@ export default function LoanerVehiclesPage() {
     )
 
   const customerWorkshopOrders = workshopOrdersData?.data ?? []
+  const bookingPeriodState = useLoanerBookingPeriod(customerWorkshopOrders, bookingWorkshopOrderId)
+  const { period: bookingPeriod, issue: periodIssue, setPeriod: setBookingPeriod } = bookingPeriodState
+
+  function selectBookingOrder(orderId: string) {
+    setBookingWorkshopOrderId(orderId)
+    bookingPeriodState.prefillFromOrder(orderId)
+  }
+
+  function openBookingDialog() {
+    bookingPeriodState.resetToDefault()
+    setBookingDialogOpen(true)
+  }
 
   useEffect(() => {
     const vehicleFromQuery = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
@@ -259,8 +265,8 @@ export default function LoanerVehiclesPage() {
         loanerVehicleId: selectedVehicleId,
         customerId: bookingCustomer.id,
         workshopOrderId: bookingWorkshopOrderId || undefined,
-        plannedFrom: new Date(bookingPlannedFrom).toISOString(),
-        plannedTo: new Date(bookingPlannedTo).toISOString(),
+        plannedFrom: new Date(bookingPeriod.from).toISOString(),
+        plannedTo: new Date(bookingPeriod.to).toISOString(),
       })
       toast.success(t('loaner.toast.bookingCreated'))
       setBookingDialogOpen(false)
@@ -317,8 +323,7 @@ export default function LoanerVehiclesPage() {
 
   function bookFromAvailability(vehicleId: string, range: { from: string; to: string }) {
     setSelectedVehicleId(vehicleId)
-    setBookingPlannedFrom(range.from)
-    setBookingPlannedTo(range.to)
+    setBookingPeriod(range)
     setBookingDialogOpen(true)
   }
 
@@ -336,7 +341,7 @@ export default function LoanerVehiclesPage() {
     updateVehicle: fleetManagement.updateVehicle,
     openVehicleDialog: fleetManagement.openVehicleDialog,
     openAddVehicle: () => setAddVehicleOpen(true),
-    openBooking: () => setBookingDialogOpen(true),
+    openBooking: openBookingDialog,
     openHandOver: openHandOverDialog,
     openReturn: openReturnDialog,
     openExtend: setExtendBooking,
@@ -463,9 +468,7 @@ export default function LoanerVehiclesPage() {
               <Label htmlFor='booking-order-id'>{t('loaner.workshopOrderOptional')}</Label>
               <Select
                 value={bookingWorkshopOrderId || 'none'}
-                onValueChange={(value) =>
-                  setBookingWorkshopOrderId(value === 'none' ? '' : value)
-                }
+                onValueChange={(value) => selectBookingOrder(value === 'none' ? '' : value)}
                 disabled={!bookingCustomer}
               >
                 <SelectTrigger id='booking-order-id'>
@@ -486,33 +489,25 @@ export default function LoanerVehiclesPage() {
                 </p>
               ) : null}
             </div>
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <div className='space-y-2'>
-                <Label htmlFor='booking-from'>{t('loaner.plannedFrom')}</Label>
-                <Input
-                  id='booking-from'
-                  type='datetime-local'
-                  value={bookingPlannedFrom}
-                  onChange={(event) => setBookingPlannedFrom(event.target.value)}
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='booking-to'>{t('loaner.plannedTo')}</Label>
-                <Input
-                  id='booking-to'
-                  type='datetime-local'
-                  value={bookingPlannedTo}
-                  onChange={(event) => setBookingPlannedTo(event.target.value)}
-                />
-              </div>
-            </div>
+            <LoanerBookingPeriodFields
+              from={bookingPeriod.from}
+              to={bookingPeriod.to}
+              issue={periodIssue}
+              canUseOrderEnd={bookingPeriodState.canUseOrderEnd}
+              onFromChange={(from) => setBookingPeriod({ from, to: bookingPeriod.to })}
+              onToChange={(to) => setBookingPeriod({ from: bookingPeriod.from, to })}
+              onQuickRange={bookingPeriodState.applyQuickRange}
+            />
           </div>
           <DialogFooter>
             <Button variant='outline' onClick={() => setBookingDialogOpen(false)}>
               {t('actions.cancel')}
             </Button>
-            <Button onClick={handleCreateBooking} disabled={createBooking.isPending}>
-              {t('loaner.createBooking')}
+            <Button
+              onClick={handleCreateBooking}
+              disabled={createBooking.isPending || periodIssue === 'endInPast'}
+            >
+              {periodIssue ? t('loaner.createBookingAnyway') : t('loaner.createBooking')}
             </Button>
           </DialogFooter>
         </DialogContent>

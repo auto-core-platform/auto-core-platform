@@ -1577,6 +1577,16 @@
     "noOpenOrders": "Keine offenen Werkstattaufträge für diesen Kunden.",
     "plannedFrom": "Geplant von",
     "plannedTo": "Geplant bis",
+    "createBookingAnyway": "Trotzdem anlegen",
+    "period": {
+      "quick": "Schnellwahl",
+      "oneDay": "1 Tag",
+      "twoDays": "2 Tage",
+      "untilOrder": "Bis Fertigstellung",
+      "endInPast": "Das Ende liegt in der Vergangenheit.",
+      "startInPast": "Der Beginn liegt in der Vergangenheit.",
+      "tooLong": "Die Dauer beträgt über 14 Tage."
+    },
     "createBooking": "Buchung anlegen",
     "handOverTitle": "Übergabe protokollieren",
     "returnTitle": "Rückgabe protokollieren",

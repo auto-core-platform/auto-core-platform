@@ -4,6 +4,15 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
 
+/** `datetime-local` value `days` from now at the given hour (never in the past, never fixed to a calendar date). */
+function futureLocalInput(days: number, hour: number, minute = 0) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  date.setHours(hour, minute, 0, 0)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   const mockFleet = [
     {
@@ -722,8 +731,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByRole('button', { name: 'Buchung', exact: true }).click()
       await page.getByRole('combobox').first().click()
       await page.getByRole('option', { name: /Max Mustermann/ }).click()
-      await page.getByRole('dialog').getByLabel('Geplant von').fill('2026-12-07T08:00')
-      await page.getByRole('dialog').getByLabel('Geplant bis').fill('2026-12-07T17:00')
+      await page.getByRole('dialog').getByLabel('Geplant von').fill(futureLocalInput(1, 8))
+      await page.getByRole('dialog').getByLabel('Geplant bis').fill(futureLocalInput(1, 17))
       await page.getByRole('button', { name: 'Buchung anlegen' }).click()
 
       await expect.poll(() => postBody?.loanerVehicleId).toBe('loaner-1')
@@ -1052,6 +1061,178 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     const toast = await expectMountedToast(page, 'Der Wagen ist von 07.12.2026 08:30 bis 07.12.2026 19:00 bereits gebucht.')
     await attachToastShots(page, testInfo, toast, 'loaner-booking-overlap-period-de')
+    expect(problems).toEqual([])
+  })
+
+  async function openBookingDialogWithCustomer(page: Page) {
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ id: 'cust-pilot', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+        }),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Buchung', exact: true }).click()
+    return page.getByRole('dialog')
+  }
+
+  for (const viewport of [
+    { name: 'de-1280', width: 1280, height: 800 },
+    { name: 'de-375', width: 375, height: 812 },
+  ]) {
+    test(`booking dialog is prefilled on 15 minutes and offers quick ranges (AUT-2006, ${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const dialog = await openBookingDialogWithCustomer(page)
+      const from = await dialog.getByLabel('Geplant von').inputValue()
+      const to = await dialog.getByLabel('Geplant bis').inputValue()
+      expect(Number(from.slice(-2)) % 15).toBe(0)
+      expect(to.endsWith('T18:00')).toBe(true)
+      await expect(dialog.getByTestId('booking-period-issue')).toHaveCount(0)
+      await expect(dialog.getByRole('radio', { name: 'Bis Fertigstellung' })).toHaveCount(0)
+
+      await dialog.getByRole('radio', { name: '2 Tage' }).click()
+      const expectedTo = await page.evaluate((value) => {
+        const date = new Date(value)
+        date.setDate(date.getDate() + 2)
+        const pad = (n: number) => String(n).padStart(2, '0')
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+      }, from)
+      await expect(dialog.getByLabel('Geplant bis')).toHaveValue(expectedTo)
+      await testInfo.attach(`loaner-booking-period-prefilled-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('selecting an order prefills the period from its appointment (AUT-2006, de-375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const start = futureLocalInput(2, 7, 52)
+    const end = futureLocalInput(3, 15, 1)
+    const toIso = (value: string) => new Date(value).toISOString()
+    const dialog = await openBookingDialogWithCustomer(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([
+            {
+              id: 'order-1',
+              order_number: 'WO-1001',
+              scheduled_start_at: toIso(start),
+              scheduled_end_at: toIso(end),
+              tasks: [],
+            },
+          ]),
+        ),
+      })
+    })
+    await page.getByText('Kunde wählen').click()
+    await page.getByRole('option', { name: /Pilot Customer/ }).click()
+    await dialog.getByRole('combobox').nth(1).click()
+    await page.getByRole('option', { name: 'WO-1001' }).click()
+
+    await expect(dialog.getByLabel('Geplant von')).toHaveValue(futureLocalInput(2, 7, 45))
+    await expect(dialog.getByLabel('Geplant bis')).toHaveValue(futureLocalInput(3, 15, 15))
+    await expect(dialog.getByRole('radio', { name: 'Bis Fertigstellung' })).toBeVisible()
+    await testInfo.attach('loaner-booking-period-from-order-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('booking with a start in the past asks before creating (AUT-2006, de-375)', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openBookingDialogWithCustomer(page)
+    await dialog.getByLabel('Geplant von').fill(futureLocalInput(-1, 8))
+    await dialog.getByLabel('Geplant bis').fill(futureLocalInput(2, 17))
+    await expect(dialog.getByTestId('booking-period-issue')).toHaveText('Der Beginn liegt in der Vergangenheit.')
+    await expect(dialog.getByRole('button', { name: 'Trotzdem anlegen' })).toBeEnabled()
+    await testInfo.attach('loaner-booking-period-start-past-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    let postBody: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      postBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], id: 'booking-new' }) })
+    })
+    await page.getByText('Kunde wählen').click()
+    await page.getByRole('option', { name: /Pilot Customer/ }).click()
+    await dialog.getByRole('button', { name: 'Trotzdem anlegen' }).click()
+    await expect.poll(() => postBody?.plannedFrom).toBe(new Date(futureLocalInput(-1, 8)).toISOString())
+    expect(problems).toEqual([])
+  })
+
+  test('booking over 14 days asks before creating (AUT-2006, de-375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openBookingDialogWithCustomer(page)
+    await dialog.getByLabel('Geplant von').fill(futureLocalInput(1, 8))
+    await dialog.getByLabel('Geplant bis').fill(futureLocalInput(40, 8))
+    await expect(dialog.getByTestId('booking-period-issue')).toHaveText('Die Dauer beträgt über 14 Tage.')
+    await expect(dialog.getByRole('button', { name: 'Trotzdem anlegen' })).toBeEnabled()
+    await testInfo.attach('loaner-booking-period-too-long-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('booking with an end in the past is blocked (AUT-2006, de-375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openBookingDialogWithCustomer(page)
+    await dialog.getByLabel('Geplant von').fill(futureLocalInput(-3, 8))
+    await dialog.getByLabel('Geplant bis').fill(futureLocalInput(-2, 8))
+    await expect(dialog.getByTestId('booking-period-issue')).toHaveText('Das Ende liegt in der Vergangenheit.')
+    await expect(dialog.getByRole('button', { name: 'Trotzdem anlegen' })).toBeDisabled()
+    await testInfo.attach('loaner-booking-period-end-past-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('server rejecting a past end shows the coded message (AUT-2006, de)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 400)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const dialog = await openBookingDialogWithCustomer(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 400,
+          code: 'LOANER_PERIOD_END_IN_PAST',
+          message: 'The planned end of a new loaner booking must not be in the past.',
+        }),
+      })
+    })
+    await page.getByText('Kunde wählen').click()
+    await page.getByRole('option', { name: /Pilot Customer/ }).click()
+    await dialog.getByRole('button', { name: 'Buchung anlegen' }).click()
+
+    const toast = await expectMountedToast(page, 'Das Ende der Buchung liegt in der Vergangenheit.')
+    // Close the dialog so the settled toast is not hidden behind the overlay, then show it fully in view.
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.waitForTimeout(600)
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    await attachToastShots(page, testInfo, toast, 'loaner-booking-end-past-server-de')
     expect(problems).toEqual([])
   })
 

@@ -1577,6 +1577,16 @@
     "noOpenOrders": "No open workshop orders for this customer.",
     "plannedFrom": "Planned from",
     "plannedTo": "Planned to",
+    "createBookingAnyway": "Create anyway",
+    "period": {
+      "quick": "Quick select",
+      "oneDay": "1 day",
+      "twoDays": "2 days",
+      "untilOrder": "Until completion",
+      "endInPast": "The end is in the past.",
+      "startInPast": "The start is in the past.",
+      "tooLong": "The duration is over 14 days."
+    },
     "createBooking": "Create booking",
     "handOverTitle": "Log handover",
     "returnTitle": "Log return",

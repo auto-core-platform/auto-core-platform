@@ -494,6 +494,7 @@
     "LOANER_ODOMETER_OUT_BELOW_LAST": "Odometer must be at least {{minOdometer}} (last known reading).",
     "LOANER_ORDER_CUSTOMER_MISMATCH": "This workshop order belongs to a different customer.",
     "LOANER_ORDER_NOT_OPEN": "This workshop order is already completed, invoiced or cancelled.",
+    "LOANER_PERIOD_END_IN_PAST": "The booking ends in the past. Please check the period.",
     "LOANER_RETURN_BEFORE_HANDOVER": "Hand the vehicle over before returning it.",
     "LOANER_VEHICLE_CUSTOMER_OWNED": "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
     "LOANER_VEHICLE_ON_LOAN": "The vehicle is still on loan on another booking.",
