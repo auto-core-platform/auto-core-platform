@@ -716,7 +716,16 @@
         "partLines": "Part Lines",
         "totalQty": "Total Qty",
         "opened": "Opened",
-        "status": "Status"
+        "progress": "Picking"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} staged",
+        "shortage": "Shortage",
+        "tote": "Tote {{code}}",
+        "state": {
+          "open": "Open",
+          "partial": "Partial"
+        }
       }
     },
     "drawer": {

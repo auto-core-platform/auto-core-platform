@@ -76,6 +76,9 @@ async function mockPickList(page: Page, requests: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: open }) })
   })
+  await page.route(/\/api\/workshop\/orders\/[^/]+\/pick-availability/, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lines: [] }) })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(orders)) })
   })

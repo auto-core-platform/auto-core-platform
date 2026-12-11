@@ -8,9 +8,7 @@ import { ArrowRight, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { useWorkshopPickList } from '@/api/workshop'
-import type { WorkshopOrder } from '@/api/types'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { WorkshopOrderPickDrawer } from '@/features/workshop/components/WorkshopOrderPickDrawer'
 import {
@@ -18,6 +16,8 @@ import {
   getOpenPickPartLines,
   getTotalRequiredQuantity,
 } from '@/features/workshop/pick-utils'
+import { PickQueueProgressCell } from '@/features/workshop/components/PickQueueProgressCell'
+import { getPickProgress, PICK_PROGRESS_FILTER_FIELD, type PickProgress } from '@/features/workshop/pick-progress'
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -27,7 +27,8 @@ interface WorkshopPickQueueRow {
   customer: string
   vehicle: string
   openedAt: string
-  status: WorkshopOrder['status']
+  progress: PickProgress
+  stagingLocationId: string | null
   partLines: number
   requiredQty: number
 }
@@ -58,7 +59,8 @@ export default function WorkshopPickList() {
         customer: getWorkshopCustomerDisplayName(order),
         vehicle: `${formatVehicleLabel(order.vehicle)}`,
         openedAt: formatDate(order.createdAt),
-        status: order.status,
+        progress: getPickProgress(order),
+        stagingLocationId: order.stagingLocationId ?? null,
         partLines: requiredPartLines.length,
         requiredQty: getTotalRequiredQuantity(requiredPartLines),
       }
@@ -110,12 +112,30 @@ export default function WorkshopPickList() {
       cell: ({ row }) => <span className='text-muted-foreground'>{row.original.openedAt}</span>,
     },
     {
-      accessorKey: 'status',
-      meta: { mobile: 'status' },
+      id: PICK_PROGRESS_FILTER_FIELD,
+      accessorFn: (row) => row.progress.state,
+      meta: {
+        mobile: 'status',
+        label: t('pick.queue.columns.progress'),
+        filter: {
+          type: 'faceted',
+          title: t('pick.queue.columns.progress'),
+          options: [
+            { value: 'open', label: t('pick.queue.progress.state.open') },
+            { value: 'partial', label: t('pick.queue.progress.state.partial') },
+          ],
+        },
+      },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.status')} />
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
       ),
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      cell: ({ row }) => (
+        <PickQueueProgressCell
+          orderId={row.original.id}
+          progress={row.original.progress}
+          stagingLocationId={row.original.stagingLocationId}
+        />
+      ),
     },
   ]
 

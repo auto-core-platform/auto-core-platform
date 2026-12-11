@@ -716,7 +716,16 @@
         "partLines": "Teilepositionen",
         "totalQty": "Gesamtmenge",
         "opened": "Eröffnet",
-        "status": "Status"
+        "progress": "Kommissionierung"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} bereitgelegt",
+        "shortage": "Fehlmenge",
+        "tote": "Behälter {{code}}",
+        "state": {
+          "open": "Offen",
+          "partial": "Teilweise"
+        }
       }
     },
     "drawer": {

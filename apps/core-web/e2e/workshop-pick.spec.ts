@@ -274,7 +274,7 @@ test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => 
 });
 
 test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
-  test('renders pick queue rows as cards at 375px', async ({ page }) => {
+  test('renders pick queue rows as cards at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockPickQueueBaseRoutes(page)
     await page.goto('/workshop/pick-list')
@@ -285,8 +285,13 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const row = page.locator('[data-table-row="true"]').first()
     await expect(row.getByText('John Doe', { exact: true })).toBeVisible()
     await expect(row.getByText('2020 Skoda Octavia', { exact: true })).toBeVisible()
-    await expect(row.getByText('Annahme', { exact: true })).toBeVisible()
+    await expect(row.getByText('0/1 bereitgelegt', { exact: true })).toBeVisible()
+    await expect(row.getByText('Annahme', { exact: true })).toHaveCount(0)
     await expect(row.getByText('WO-2026-0099', { exact: true })).toBeVisible()
+    await testInfo.attach('pick-queue-cards-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('hides fully picked orders from the queue at 375px', async ({ page }, testInfo) => {
@@ -320,6 +325,103 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(cells.nth(3)).toHaveText('1');
     await expect(cells.nth(4)).toHaveText('2');
     await testInfo.attach('pick-queue-open-line-counts-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-2043: queue shows the pick progress, Fehlmenge and tote instead of the order status.
+  async function mockProgressQueue(page: Page, availabilityStatus = 200) {
+    await mockQueueOrders(page, [
+      createMockWorkshopOrder({
+        id: 'ws-open',
+        order_number: 'WO-2026-0004',
+        status: 'IN_PROGRESS',
+        staging_location_id: 'loc-tote-007',
+        tasks: pickTask([
+          pickPart('l-staged', 'STAGED-1', 'STAGED'),
+          pickPart('l-open', 'OPEN-1', 'PENDING_PICK'),
+        ]),
+      }),
+      createMockWorkshopOrder({
+        id: 'ws-fresh',
+        order_number: 'WO-2026-0005',
+        status: 'INTAKE',
+        tasks: pickTask([pickPart('l-fresh', 'FRESH-1', 'PENDING_PICK')]),
+      }),
+    ]);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        json: [createMockStorageLocation({ id: 'loc-tote-007', code: 'TOTE-007', name: 'Behälter 7', type: 'staging_tote' })],
+      }),
+    );
+    await page.route(/.*\/api\/workshop\/orders\/ws-open\/pick-availability(\?.*)?$/, (route) =>
+      availabilityStatus === 200
+        ? route.fulfill({ json: { lines: [{ workshopTaskLineItemId: 'l-open', remaining: '0', shortage: '2' }] } })
+        : route.fulfill({ status: availabilityStatus, json: { message: 'boom' } }),
+    );
+    await page.route(/.*\/api\/workshop\/orders\/ws-fresh\/pick-availability(\?.*)?$/, (route) =>
+      route.fulfill({ json: { lines: [{ workshopTaskLineItemId: 'l-fresh', remaining: '2', shortage: '0' }] } }),
+    );
+  }
+
+  test('shows pick progress, Fehlmenge and tote per order at desktop width', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockProgressQueue(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    const partial = page.getByRole('row').filter({ hasText: 'WO-2026-0004' });
+    await expect(partial.getByText('1/2 bereitgelegt', { exact: true })).toBeVisible();
+    await expect(partial.getByTestId('pick-queue-shortage')).toHaveText(PICK.queue.progress.shortage);
+    await expect(partial.getByText('Behälter TOTE-007', { exact: true })).toBeVisible();
+    const fresh = page.getByRole('row').filter({ hasText: 'WO-2026-0005' });
+    await expect(fresh.getByText('0/1 bereitgelegt', { exact: true })).toBeVisible();
+    await expect(fresh.getByTestId('pick-queue-shortage')).toHaveCount(0);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+    await testInfo.attach('pick-queue-progress-shortage-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('shows pick progress on the phone cards at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockProgressQueue(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    const card = page.locator('[data-table-row="true"]').filter({ hasText: 'WO-2026-0004' });
+    await expect(card.getByText('1/2 bereitgelegt', { exact: true })).toBeVisible();
+    await expect(card.getByTestId('pick-queue-shortage')).toBeVisible();
+    await testInfo.attach('pick-queue-progress-cards-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('filters the queue by pick progress and keeps the list without Fehlmenge data', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockProgressQueue(page, 500);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(2);
+    // Error state: no availability means no Fehlmenge badge, the progress stays.
+    await expect(page.getByTestId('pick-queue-shortage')).toHaveCount(0);
+
+    await page.getByRole('button', { name: PICK.queue.columns.progress }).first().click();
+    await page.getByRole('option', { name: PICK.queue.progress.state.partial }).click();
+    await page.keyboard.press('Escape');
+
+    const rows = page.locator('[data-table-row="true"]');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().getByText('WO-2026-0004', { exact: true })).toBeVisible();
+    await testInfo.attach('pick-queue-filter-partial-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

@@ -31,11 +31,11 @@ import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interac
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
+import { getPickProgress, PICK_PROGRESS_FILTER_FIELD, selectPickQueueOrders, withoutPickProgressFilter } from '@/features/workshop/pick-progress'
 import {
   getOpenPickPartLines,
   getTotalRequiredQuantity,
   getWorkshopCustomerDisplayName,
-  hasOpenPickQuantity,
 } from '@/features/workshop/pick-utils'
 
 const WORKSHOP_API = '/api/workshop'
@@ -407,6 +407,11 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
   }
 }
 
+function pickProgressRatio(order: WorkshopOrder) {
+  const { done, total } = getPickProgress(order)
+  return total === 0 ? 0 : done / total
+}
+
 function countPickablePartLines(order: WorkshopOrder) {
   return getOpenPickPartLines(order).length
 }
@@ -437,8 +442,8 @@ function comparePickListOrders(
     return direction * leftVehicle.localeCompare(rightVehicle)
   }
 
-  if (sortField === 'status') {
-    return direction * left.status.localeCompare(right.status)
+  if (sortField === PICK_PROGRESS_FILTER_FIELD) {
+    return direction * (pickProgressRatio(left) - pickProgressRatio(right))
   }
 
   if (sortField === 'partLines') {
@@ -514,9 +519,9 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
         search: queryParams?.search,
         sortField: queryParams?.sortField,
         sortDirection: queryParams?.sortDirection,
-        filters: queryParams?.filters ?? [],
+        filters: withoutPickProgressFilter(queryParams?.filters),
       }
-      const firstPage = await fetchWorkshopOrdersPage(sourceQueryParams)
+            const firstPage = await fetchWorkshopOrdersPage(sourceQueryParams)
       const sourcePageCount = Math.max(1, firstPage.meta.pageCount)
       const additionalPages = sourcePageCount > 1
         ? await Promise.all(
@@ -528,7 +533,7 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
         : []
 
       const normalizedOrders = [firstPage, ...additionalPages].flatMap((page) => page.data)
-      const filteredOrders = normalizedOrders.filter(hasOpenPickQuantity)
+      const filteredOrders = selectPickQueueOrders(normalizedOrders, queryParams?.filters)
       const sortedOrders = [...filteredOrders].sort((left, right) =>
         comparePickListOrders(left, right, queryParams?.sortField, queryParams?.sortDirection),
       )
