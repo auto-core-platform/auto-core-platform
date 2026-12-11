@@ -80,6 +80,21 @@ export async function assertNoLiveOrderForVehicle(
   }
 }
 
+/** AUT-1962: pickup promise, callback number and approval limit given at intake; only sent values are written. */
+export function intakeCommitmentData(dto: CreateWorkshopOrderDto) {
+  return {
+    ...(dto.pickupPromisedAt
+      ? { pickup_promised_at: new Date(dto.pickupPromisedAt) }
+      : {}),
+    ...(dto.callbackPhone?.trim()
+      ? { callback_phone: dto.callbackPhone.trim() }
+      : {}),
+    ...(dto.approvalLimitCents !== undefined
+      ? { approval_limit_cents: dto.approvalLimitCents }
+      : {}),
+  };
+}
+
 export async function tryPromoteScheduledOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -104,6 +119,7 @@ export async function tryPromoteScheduledOrder(
       fuel_level: dto.fuelLevel ?? null,
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
+      ...intakeCommitmentData(dto),
     },
   });
 
@@ -242,6 +258,7 @@ export async function insertWorkshopOrder(
       fuel_level: dto.fuelLevel ?? null,
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
+      ...intakeCommitmentData(dto),
       ...resolveOrderScheduleFields(booked, dto),
     },
     include: ORDER_WITH_RELATIONS,

@@ -1,6 +1,6 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsISO8601, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class UpdateWorkshopOrderDto {
   @ApiPropertyOptional()
@@ -12,6 +12,16 @@ export class UpdateWorkshopOrderDto {
   @IsString()
   @IsOptional()
   notes?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      'Pickup time promised to the customer (ISO 8601); null clears it.',
+  })
+  @IsISO8601()
+  @IsOptional()
+  pickupPromisedAt?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

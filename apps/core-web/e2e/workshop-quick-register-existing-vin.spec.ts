@@ -27,6 +27,7 @@ test.describe('AUT-1942/AUT-1961: Annahme mit vorhandener FIN', () => {
     await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
     await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
     await mockJson(page, '/api/vehicles/veh-golf/notices', { data: [], open_count: 0 })
+    await mockJson(page, '/api/customers/cust-max', { id: 'cust-max', phone: null })
     await mockJson(page, '/api/vehicles/veh-golf', {
       id: 'veh-golf',
       make: 'VW',

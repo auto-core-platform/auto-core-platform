@@ -42,6 +42,7 @@ async function mockJson(page: Page, path: string, body: unknown) {
 
 async function openStartService(page: Page, createStatus: number, createBody: unknown) {
   await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+  await mockJson(page, `/api/customers/${vehicle.customer.id}`, vehicle.customer)
   await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
   await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
   await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)

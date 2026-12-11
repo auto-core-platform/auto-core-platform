@@ -924,6 +924,16 @@
     "plate": "Plate",
     "mileage": "Mileage",
     "fuel": "Fuel",
+    "pickup": {
+      "label": "Pickup promised",
+      "meta": "Pickup promised: {{when}}",
+      "edit": "Change",
+      "save": "Save",
+      "clear": "Remove",
+      "saveFailed": "Could not save pickup time"
+    },
+    "callbackPhone": "Call back at",
+    "approvalLimit": "Approve without call up to",
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
@@ -1029,6 +1039,17 @@
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
     }
+  },
+  "startService": {
+    "pickup": {
+      "label": "Pickup promised",
+      "today": "Today 17:00",
+      "tomorrow": "Tomorrow 17:00",
+      "past": "Time is in the past"
+    },
+    "callbackPhone": "Call back at",
+    "approvalLimit": "Approve without call up to (€)",
+    "limitInvalid": "Invalid amount"
   },
   "inspection": {
     "catalogueRef": {

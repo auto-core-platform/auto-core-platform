@@ -30,6 +30,7 @@ async function openIntake(page: Page, search: unknown) {
   await mockJson(page, '/api/workshop/orders', createMockListResponse([]))
   await mockJson(page, '/api/workshop/search', search)
   await mockJson(page, '/api/vehicles/veh-1', { ...SEARCH_RESULT.data.vehicles[0] })
+  await mockJson(page, '/api/customers/cus-1', { id: 'cus-1', phone: null })
   await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })
   await mockEmptyLastOdometer(page)
   await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })

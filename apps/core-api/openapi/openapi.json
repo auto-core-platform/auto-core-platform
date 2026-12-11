@@ -44354,6 +44354,18 @@
           "scheduledEndAt": {
             "type": "string"
           },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer (ISO 8601)."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "description": "Extra work up to this amount (cents) needs no callback."
+          },
           "odometer": {
             "type": "number"
           },
@@ -45005,6 +45017,18 @@
             "type": "string",
             "nullable": true
           },
+          "pickup_promised_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "callback_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval_limit_cents": {
+            "type": "number",
+            "nullable": true
+          },
           "staging_location_id": {
             "type": "string",
             "nullable": true
@@ -45168,6 +45192,11 @@
           },
           "notes": {
             "type": "string"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (ISO 8601); null clears it."
           },
           "bayId": {
             "type": "string",

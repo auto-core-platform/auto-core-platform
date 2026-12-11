@@ -924,6 +924,16 @@
     "plate": "Kennzeichen",
     "mileage": "Kilometerstand",
     "fuel": "Tankfüllung",
+    "pickup": {
+      "label": "Abholung zugesagt",
+      "meta": "Abholung zugesagt: {{when}}",
+      "edit": "Ändern",
+      "save": "Speichern",
+      "clear": "Entfernen",
+      "saveFailed": "Abholzeit konnte nicht gespeichert werden"
+    },
+    "callbackPhone": "Rückruf unter",
+    "approvalLimit": "Freigabe ohne Rückruf bis",
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
@@ -1029,6 +1039,17 @@
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
+  },
+  "startService": {
+    "pickup": {
+      "label": "Abholung zugesagt",
+      "today": "Heute 17:00",
+      "tomorrow": "Morgen 17:00",
+      "past": "Zeitpunkt liegt in der Vergangenheit"
+    },
+    "callbackPhone": "Rückruf unter",
+    "approvalLimit": "Freigabe ohne Rückruf bis (€)",
+    "limitInvalid": "Betrag ungültig"
   },
   "inspection": {
     "catalogueRef": {

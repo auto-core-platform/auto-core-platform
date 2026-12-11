@@ -46,6 +46,7 @@ import {
   type CustomerMatchChoice,
 } from './QuickRegisterCustomerMatch'
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitmentFields'
 import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
 import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
@@ -130,6 +131,11 @@ export function WorkshopOrderIntakeDialog({
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const loaner = useIntakeLoaner()
+  // The callback number is prefilled from the customer the order will belong to (AUT-1962).
+  const commitmentCustomerId = pickerlMode
+    ? ''
+    : ((activeTab === 'existing' ? selectedVehicle?.customer?.id : customerMode === 'existing' ? selectedCustomer?.id : undefined) ?? '')
+  const commitments = useIntakeCommitments(commitmentCustomerId)
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId)
@@ -203,6 +209,7 @@ export function WorkshopOrderIntakeDialog({
     blockOverride.reset()
     noticeTasks.reset()
     loaner.setRequested(false)
+    commitments.reset()
     setExistingOrderConflict(null)
   }
 
@@ -268,6 +275,8 @@ export function WorkshopOrderIntakeDialog({
     setCustomerMatch(null)
     const scheduledDecision = decision.resolve()
     if (!scheduledDecision) return
+    const commitment = pickerlMode ? {} : commitments.build()
+    if (!commitment) return
     if (odometerConfirm.confirmIfNeeded()) return
     attemptRef.current += 1
     const attempt = attemptRef.current
@@ -278,7 +287,7 @@ export function WorkshopOrderIntakeDialog({
       customerMode,
       newVehicle,
       newCustomer,
-      orderPayload: { ...orderPayload, ...scheduledDecision },
+      orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment },
       acceptedOrderMessage: (orderNumber) =>
         decision.choice === 'take' && decision.order ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
       pickerlMode,
@@ -434,6 +443,7 @@ export function WorkshopOrderIntakeDialog({
             onNotesChange={setNotes}
             showIntakeValues={!pickerlMode}
           />
+          {pickerlMode ? null : <IntakeCommitmentFields commitments={commitments} />}
 
           {blockOverride.blockedForOrders && blockOverride.activeCustomer ? (
             <CustomerBlockOverrideControl

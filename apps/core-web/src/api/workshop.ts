@@ -691,10 +691,13 @@ export const useUpdateWorkshopOrder = () => {
       scheduledStartAt,
       scheduledEndAt,
       billToCustomerId,
+      pickupPromisedAt,
     }: {
       id: string
       notes?: string
       reportedIssue?: string
+      /** Pickup promised to the customer (ISO); null clears it. */
+      pickupPromisedAt?: string | null
       bayId?: string
       mechanicId?: string | null
       scheduledStartAt?: string
@@ -713,6 +716,7 @@ export const useUpdateWorkshopOrder = () => {
           scheduledStartAt,
           scheduledEndAt,
           billToCustomerId,
+          pickupPromisedAt,
         }),
       })
       if (!response.ok) {

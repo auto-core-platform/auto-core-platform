@@ -49,6 +49,10 @@ export type CreateOrderPayload = {
   /** The advisor's decision on the vehicle's appointment (AUT-1955). */
   scheduledOrderId?: string
   createSeparate?: boolean
+  /** Structured intake commitments (AUT-1962). */
+  pickupPromisedAt?: string
+  callbackPhone?: string
+  approvalLimitCents?: number
 }
 
 type CreateOrderFn = (payload: CreateOrderPayload) => Promise<{ id: string; order_number?: string }>
