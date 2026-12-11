@@ -20175,12 +20175,22 @@ export interface components {
             metricCalculation?: "count" | "sum";
             metricField?: string;
         };
+        OnlineBookingSiteStatusDto: {
+            siteId: string;
+            name: string;
+            publicSlug: string | null;
+            /** @description True for the site the user is working in */
+            isActive: boolean;
+        };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
             /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
             openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
+            siteName: string | null;
+            /** @description Booking link state of every site of the tenant; empty while online booking is off */
+            sites: components["schemas"]["OnlineBookingSiteStatusDto"][];
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
             emailDeliveryAvailable: boolean;
         };
@@ -20188,6 +20198,8 @@ export interface components {
             enabled?: boolean;
             /** @example werkstatt-wien */
             publicSlug?: string;
+            /** @description Creates the booking link of the active site if it has none */
+            createLink?: boolean;
         };
         WorkshopAppointmentTypeResponseDto: {
             id: string;

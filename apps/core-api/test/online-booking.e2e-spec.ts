@@ -111,7 +111,9 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       enabled: false,
       openRequestCount: 0,
       siteId: null,
+      siteName: null,
       publicSlug: null,
+      sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
     });
 
@@ -369,14 +371,45 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .get('/api/online-booking/settings')
       .set(asSite2)
       .expect(200);
-    expect(before.body).toMatchObject({ enabled: true, publicSlug: null });
+    expect(before.body).toMatchObject({
+      enabled: true,
+      publicSlug: null,
+      siteName: 'Zweitstandort',
+    });
+    // AUT-2182: the overview names every site; only the one enabled from has a link.
+    expect(before.body.sites).toEqual(
+      expect.arrayContaining([
+        {
+          siteId: site2.id,
+          name: 'Zweitstandort',
+          publicSlug: null,
+          isActive: true,
+        },
+        expect.objectContaining({
+          siteId: siteAId,
+          publicSlug: expect.any(String),
+          isActive: false,
+        }),
+      ]),
+    );
 
     const created = await request(app.getHttpServer())
       .patch('/api/online-booking/settings')
       .set(asSite2)
+      .send({ createLink: true })
+      .expect(200);
+    expect(created.body.publicSlug).toMatch(/^zweitstandort-/);
+    expect(
+      created.body.sites.find((s: { siteId: string }) => s.siteId === site2.id)
+        .publicSlug,
+    ).toBe(created.body.publicSlug);
+
+    const renamed = await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asSite2)
       .send({ publicSlug: `zweit-${Date.now().toString(36)}` })
       .expect(200);
-    expect(created.body.publicSlug).toMatch(/^zweit-/);
+    expect(renamed.body.publicSlug).toMatch(/^zweit-/);
   });
 
   it('Anti-criterion: WHEN tenant B lists or edits types THEN tenant A types are invisible', async () => {

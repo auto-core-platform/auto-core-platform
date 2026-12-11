@@ -28,12 +28,28 @@ const type57a = {
 }
 
 function serve(
-  settings: { enabled: boolean; publicSlug: string | null; emailDeliveryAvailable?: boolean; openRequestCount?: number },
+  settings: {
+    enabled: boolean
+    publicSlug: string | null
+    emailDeliveryAvailable?: boolean
+    openRequestCount?: number
+    sites?: { siteId: string; name: string; publicSlug: string | null; isActive: boolean }[]
+  },
   types = [type57a],
 ) {
   mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
     if (url === '/api/online-booking/settings') {
-      return { emailDeliveryAvailable: true, openRequestCount: 0, ...settings, siteId: settings.enabled ? 'site-1' : null }
+      const sites = settings.enabled
+        ? (settings.sites ?? [{ siteId: 'site-1', name: 'Wien', publicSlug: settings.publicSlug, isActive: true }])
+        : []
+      return {
+        emailDeliveryAvailable: true,
+        openRequestCount: 0,
+        ...settings,
+        sites,
+        siteId: settings.enabled ? 'site-1' : null,
+        siteName: sites.find((site) => site.isActive)?.name ?? null,
+      }
     }
     if (url === '/api/online-booking/appointment-types' && init?.method === 'POST') {
       return { ...type57a, id: 'type-2' }
@@ -184,6 +200,43 @@ describe('OnlineBookingSettingsTab', () => {
       expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ publicSlug: 'zweitstandort' })
     })
     expect(screen.queryByTestId('online-booking-link-value')).not.toBeInTheDocument()
+  })
+
+  const twoSites = [
+    { siteId: 'site-1', name: 'Graz', publicSlug: null, isActive: true },
+    { siteId: 'site-2', name: 'Wien', publicSlug: 'wien-ab12cd', isActive: false },
+  ]
+
+  it('names the site and every site state, and creates the missing link', async () => {
+    serve({ enabled: true, publicSlug: null, sites: twoSites })
+    renderTab()
+
+    const graz = await screen.findByTestId('online-booking-site-site-1')
+    expect(graz).toHaveTextContent('Graz')
+    expect(graz).toHaveTextContent('Nicht eingerichtet')
+    expect(screen.getByTestId('online-booking-site-site-2')).toHaveTextContent('/book/wien-ab12cd')
+    expect(screen.getByText('Buchungslink: Graz')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Link anlegen' }))
+    await waitFor(() => expect(JSON.parse((patchCalls()[0][2] as { body: string }).body)).toEqual({ createLink: true }))
+  })
+
+  it('names the affected sites before switching off, even without open requests', async () => {
+    serve({ enabled: true, publicSlug: null, sites: twoSites })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' }))
+    expect(await screen.findByTestId('online-booking-disable-dialog')).toHaveTextContent('Graz, Wien')
+    expect(patchCalls()).toHaveLength(0)
+  })
+
+  it('offers no link creation to advisors', async () => {
+    mockSession.role = 'SALES'
+    serve({ enabled: true, publicSlug: null, sites: twoSites })
+    renderTab()
+
+    await screen.findByTestId('online-booking-site-site-1')
+    expect(screen.queryByRole('button', { name: 'Link anlegen' })).not.toBeInTheDocument()
   })
 
   it('keeps the switch and slug editor read-only for advisors', async () => {

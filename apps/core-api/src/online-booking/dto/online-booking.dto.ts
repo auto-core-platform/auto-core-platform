@@ -22,6 +22,20 @@ function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
 }
 
+export class OnlineBookingSiteStatusDto {
+  @ApiProperty()
+  siteId!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  publicSlug!: string | null;
+
+  @ApiProperty({ description: 'True for the site the user is working in' })
+  isActive!: boolean;
+}
+
 export class OnlineBookingSettingsResponseDto {
   @ApiProperty()
   enabled!: boolean;
@@ -37,6 +51,16 @@ export class OnlineBookingSettingsResponseDto {
 
   @ApiProperty({ nullable: true, type: String })
   siteId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  siteName!: string | null;
+
+  @ApiProperty({
+    type: [OnlineBookingSiteStatusDto],
+    description:
+      'Booking link state of every site of the tenant; empty while online booking is off',
+  })
+  sites!: OnlineBookingSiteStatusDto[];
 
   @ApiProperty({
     description:
@@ -57,6 +81,13 @@ export class UpdateOnlineBookingSettingsDto {
   @IsString()
   @Matches(PUBLIC_SLUG_PATTERN)
   publicSlug?: string;
+
+  @ApiPropertyOptional({
+    description: 'Creates the booking link of the active site if it has none',
+  })
+  @IsOptional()
+  @IsBoolean()
+  createLink?: boolean;
 }
 
 export class WorkshopAppointmentTypeResponseDto {

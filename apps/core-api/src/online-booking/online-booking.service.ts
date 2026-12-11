@@ -110,20 +110,42 @@ export class OnlineBookingService {
           where: { tenant_id: tenantId, status: { in: OPEN_STATUSES } },
         })
       : 0;
-    const settings =
-      enabled && siteId
-        ? await this.prisma.workshopOnlineBookingSettings.findFirst({
-            where: { tenant_id: tenantId, site_id: siteId },
-            select: { public_slug: true },
-          })
-        : null;
+    const sites = enabled ? await this.listSiteStatuses(tenantId, siteId) : [];
+    const active = sites.find((site) => site.isActive);
     return {
       enabled,
       openRequestCount,
       siteId: enabled ? siteId : null,
-      publicSlug: settings?.public_slug ?? null,
+      siteName: active?.name ?? null,
+      publicSlug: active?.publicSlug ?? null,
+      sites,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
     };
+  }
+
+  /** Booking link state per site: the switch is tenant-wide, the link belongs to one site. */
+  private async listSiteStatuses(
+    tenantId: string,
+    activeSiteId: string | null,
+  ) {
+    const [sites, links] = await Promise.all([
+      this.prisma.site.findMany({
+        where: { tenant_id: tenantId, is_active: true },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      }),
+      this.prisma.workshopOnlineBookingSettings.findMany({
+        where: { tenant_id: tenantId },
+        select: { site_id: true, public_slug: true },
+      }),
+    ]);
+    const slugBySite = new Map(links.map((l) => [l.site_id, l.public_slug]));
+    return sites.map((site) => ({
+      siteId: site.id,
+      name: site.name,
+      publicSlug: slugBySite.get(site.id) ?? null,
+      isActive: site.id === activeSiteId,
+    }));
   }
 
   async updateSettings(dto: UpdateOnlineBookingSettingsDto) {
@@ -134,6 +156,9 @@ export class OnlineBookingService {
     }
     if (dto.publicSlug !== undefined) {
       await this.setPublicSlug(tenantId, dto.publicSlug);
+    } else if (dto.createLink === true) {
+      await this.assertEnabled(tenantId);
+      await this.ensureSiteSlug(tenantId);
     }
     return this.getSettings();
   }

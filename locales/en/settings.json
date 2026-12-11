@@ -2201,12 +2201,25 @@
   "onlineBooking": {
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
+    "allSites": "For all sites",
+    "disableSites": "Applies to all sites: {{sites}}.",
+    "sites": {
+      "title": "Sites",
+      "info": "The switch applies to all sites. Each site needs its own booking link.",
+      "current": "Current",
+      "linkActive": "Link active",
+      "notSetUp": "Not set up",
+      "createLink": "Create link",
+      "created": "Link created",
+      "switchToSetUp": "Switch site to set up"
+    },
     "emailOff": "Email sending off – customers get no code",
     "emailOffHint": "Without email sending, customers get no confirmation code. Online booking cannot work then.",
     "loadFailed": "Could not load online booking.",
     "saveFailed": "Saving failed.",
     "link": {
       "title": "Booking link",
+      "titleSite": "Booking link: {{site}}",
       "info": "Share this link with customers.",
       "copy": "Copy link",
       "copied": "Link copied",
@@ -2218,6 +2231,7 @@
     "types": {
       "title": "Appointment types",
       "add": "Type",
+      "info": "Appointment types apply to all sites.",
       "empty": "No appointment types",
       "name": "Name",
       "duration": "Duration (min)",
