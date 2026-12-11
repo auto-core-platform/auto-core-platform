@@ -86,6 +86,14 @@ export class HandOverLoanerBookingDto {
   @Min(0)
   odometerOut!: number;
 
+  @ApiPropertyOptional({
+    description:
+      'Confirms a reading far above the last known odometer of the vehicle.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOdometerJump?: boolean;
+
   @ApiProperty({ minimum: 0, maximum: 100 })
   @IsInt()
   @Min(0)

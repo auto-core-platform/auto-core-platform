@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { useMySites } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
-import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv } from './WorkshopKpiReportsPage'
+import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
@@ -446,5 +446,43 @@ describe('ThroughputCard (AUT-1982)', () => {
     const card = screen.getByTestId('kpi-throughput-card')
     expect(card.querySelector('.animate-pulse')).toBeNull()
     expect(within(card).getAllByText(deReports.workshopKpi.throughput.empty)).toHaveLength(2)
+  })
+})
+
+describe('KPI mechanic x period matrix (AUT-1981)', () => {
+  const cell = (id: string | null, name: string | null, period: string, available: string, clocked: string, sold: string): WorkshopKpiReportRow => ({
+    ...row, key: `${id ?? 'unassigned'}:${period}`, period, mechanic_id: id, mechanic_name: name,
+    available_hours: available, clocked_hours: clocked, sold_hours: sold,
+    utilisation_percent: (Number(clocked) / Number(available) * 100).toFixed(2), productivity_percent: '80.00',
+  })
+  const matrixData: WorkshopKpiReport = {
+    ...reportData,
+    meta: { ...reportData.meta, period: 'week' },
+    data: [
+      cell('m1', 'Müller', '2026-W01', '40.00', '30.00', '24.00'),
+      cell('m1', 'Müller', '2026-W02', '40.00', '20.00', '16.00'),
+      cell('m2', 'Weber', '2026-W01', '40.00', '40.00', '40.00'),
+    ],
+    totals: { ...reportData.totals, available_hours: '120.00', clocked_hours: '90.00', sold_hours: '80.00' },
+  }
+
+  it('WHEN rows are split per week THEN the matrix shows one metric with row, column and grand sums', () => {
+    mockReport({ isLoading: false, isError: false, data: matrixData })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    // The mock returns the matrix report; the page switches on the chosen period.
+    fireEvent.click(screen.getByRole('combobox', { name: deReports.workshopKpi.matrix.period }))
+    fireEvent.click(screen.getByRole('option', { name: deReports.workshopKpi.matrix.periodOptions.week }))
+    expect(screen.getByTestId('kpi-matrix')).toBeInTheDocument()
+    expect(screen.getAllByTestId('kpi-matrix-row-sum').map((node) => node.textContent)).toEqual(['62,50 %', '100,00 %'])
+    expect(screen.getAllByTestId('kpi-matrix-column-sum').map((node) => node.textContent)).toEqual(['87,50 %', '50,00 %'])
+    expect(screen.getByTestId('kpi-matrix-grand-sum')).toHaveTextContent('75,00 %')
+  })
+
+  it('WHEN the matrix is exported THEN the CSV has a column per period and the sums for the metric', () => {
+    const csv = serializeWorkshopKpiMatrixCsv(matrixData, 'sold', reportsT).split('\r\n')
+    expect(csv[0]).toBe('Mechaniker;2026-W01;2026-W02;Summe')
+    expect(csv[1]).toBe('Müller;24.00;16.00;40.00')
+    expect(csv[2]).toBe('Weber;40.00;;40.00')
+    expect(csv[3]).toBe('Summe;64.00;16.00;80.00')
   })
 })

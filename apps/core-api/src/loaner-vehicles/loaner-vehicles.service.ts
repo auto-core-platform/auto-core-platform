@@ -34,6 +34,11 @@ import type {
 import { getLoanerNow } from './loaner-clock.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import {
+  assertHandOverOdometerPlausible,
+  findLoanerLastOdometer,
+} from './loaner-odometer.helpers.js';
+import { advanceVehicleMileage } from '../workshop/workshop-odometer.helpers.js';
+import {
   computeLoanerReturnCost,
   resolveLoanerFeeLineAmount,
 } from './loaner-return-cost.helpers.js';
@@ -81,7 +86,7 @@ const LOANER_BOOKING_INCLUDE = {
     },
   },
   loaner_vehicle: {
-    select: { id: true, display_name: true, site_id: true },
+    select: { id: true, display_name: true, site_id: true, vehicle_id: true },
   },
   // Relation is keyed on (tenant_id, workshop_order_id), so it stays tenant-scoped.
   workshop_order: {
@@ -746,6 +751,25 @@ export class LoanerVehiclesService {
     return mapLoanerBooking(updated);
   }
 
+  async getLastOdometer(id: string) {
+    this.authorization.assertReadAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const fleetVehicle = await this.findFleetVehicleOrThrow(
+      tenantId,
+      siteId,
+      id,
+    );
+    return findLoanerLastOdometer(
+      this.prisma,
+      tenantId,
+      fleetVehicle.id,
+      fleetVehicle.vehicle_id,
+    );
+  }
+
   async handOverBooking(id: string, dto: HandOverLoanerBookingDto) {
     this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
@@ -770,6 +794,17 @@ export class LoanerVehiclesService {
       existing.loaner_vehicle_id,
     );
     this.assertFleetBookable(fleetVehicle);
+    const last = await findLoanerLastOdometer(
+      this.prisma,
+      tenantId,
+      fleetVehicle.id,
+      fleetVehicle.vehicle_id,
+    );
+    assertHandOverOdometerPlausible(
+      dto.odometerOut,
+      last.odometer,
+      dto.confirmOdometerJump,
+    );
 
     const now = getLoanerNow();
     try {
@@ -884,6 +919,12 @@ export class LoanerVehiclesService {
         tenantId,
         siteId,
         booking.loaner_vehicle_id,
+      );
+      await advanceVehicleMileage(
+        tx,
+        tenantId,
+        booking.loaner_vehicle.vehicle_id,
+        dto.odometerIn,
       );
       const feeOutcome = await this.attachReturnFeeLine(tx, {
         tenantId,
