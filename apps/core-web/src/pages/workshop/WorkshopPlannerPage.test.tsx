@@ -419,8 +419,8 @@ describe('WorkshopPlannerPage', () => {
         })
       const busy = (orderId: string) => screen.getByTestId(`planner-booking-${orderId}`).getAttribute('aria-busy')
 
-      drop('order-scheduled', '2026-08-21T14:00:00.000Z')
-      drop('order-second', '2026-08-21T15:00:00.000Z')
+      drop('order-scheduled', '2026-08-21T09:00:00.000Z')
+      drop('order-second', '2026-08-21T11:00:00.000Z')
       expect(busy('order-scheduled')).toBe('true')
       expect(busy('order-second')).toBe('true')
       await waitFor(() => expect(answers.size).toBe(2))

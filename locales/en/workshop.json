@@ -713,6 +713,13 @@
         "PHONE": "Phone call to the customer noted",
         "NOT_NEEDED": "No notice needed, noted"
       }
+    },
+    "outsideHoursDialog": {
+      "title": "Outside workshop hours",
+      "message": "{{range}} is outside opening hours ({{hours}}). Schedule anyway?",
+      "closed": "closed",
+      "cancel": "Cancel",
+      "confirm": "Schedule anyway"
     }
   },
   "resumeWaitingTasks": {

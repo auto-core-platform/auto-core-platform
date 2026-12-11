@@ -713,6 +713,13 @@
         "PHONE": "Anruf beim Kunden vermerkt",
         "NOT_NEEDED": "Keine Benachrichtigung nötig vermerkt"
       }
+    },
+    "outsideHoursDialog": {
+      "title": "Außerhalb der Öffnungszeiten",
+      "message": "{{range}} Uhr liegt außerhalb der Öffnungszeiten ({{hours}}). Trotzdem planen?",
+      "closed": "geschlossen",
+      "cancel": "Abbrechen",
+      "confirm": "Trotzdem planen"
     }
   },
   "resumeWaitingTasks": {
