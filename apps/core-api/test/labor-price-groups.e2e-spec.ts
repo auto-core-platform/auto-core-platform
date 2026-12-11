@@ -178,6 +178,45 @@ describe('Labor price groups (e2e)', () => {
       .expect(403);
   });
 
+  it('plans a rate for a later date, keeps history and previews affected lines (AUT-2144)', async () => {
+    const planned = await api()
+      .patch(`/api/labor/price-groups/${groupId}`)
+      .set('Authorization', ownerBearer)
+      .send({ hourly_rate: 120, valid_from: '2999-01-01' })
+      .expect(200);
+    const body = planned.body as GroupBody & {
+      rates: Array<{ hourly_rate: number; valid_from: string }>;
+    };
+    expect(body.hourly_rate).toBe(95.5);
+    expect(
+      body.rates.map((rate) => [rate.valid_from, rate.hourly_rate]),
+    ).toEqual([
+      ['2999-01-01', 120],
+      [expect.any(String), 95.5],
+    ]);
+
+    const impact = await api()
+      .get(
+        `/api/labor/price-groups/${groupId}/rate-impact?hourly_rate=120&valid_from=2999-01-01`,
+      )
+      .set('Authorization', adminBearer)
+      .expect(200);
+    expect(impact.body).toEqual({ open_positions: 0 });
+
+    await api()
+      .patch(`/api/labor/price-groups/${groupId}`)
+      .set('Authorization', ownerBearer)
+      .send({ hourly_rate: 130, valid_from: '2000-01-01' })
+      .expect(400);
+  });
+
+  it('answers 403 and 404 for the rate preview of other roles and tenants', async () => {
+    const url = `/api/labor/price-groups/${groupId}/rate-impact?hourly_rate=1&valid_from=2999-01-01`;
+    await api().get(url).set('Authorization', salesBearer).expect(403);
+    await api().get(url).set('Authorization', techBearer).expect(403);
+    await api().get(url).set('Authorization', otherBearer).expect(404);
+  });
+
   it('has no delete endpoint', async () => {
     await api()
       .delete(`/api/labor/price-groups/${groupId}`)

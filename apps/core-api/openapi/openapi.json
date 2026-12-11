@@ -17833,6 +17833,15 @@
             }
           },
           {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Service date (YYYY-MM-DD) that selects the price-group rate; default today",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -18049,6 +18058,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/price-groups/{id}/rate-impact": {
+      "get": {
+        "operationId": "LaborController_priceGroupRateImpact",
+        "parameters": [
+          {
+            "name": "hourly_rate",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "valid_from",
+            "required": true,
+            "in": "query",
+            "description": "First day the new rate applies (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupRateImpactResponseDto"
                 }
               }
             }
@@ -54629,6 +54686,28 @@
           }
         }
       },
+      "LaborPriceGroupRateResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "description": "Hourly rate with two decimals"
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "First day the rate applies (YYYY-MM-DD)"
+          }
+        },
+        "required": [
+          "id",
+          "hourly_rate",
+          "valid_from"
+        ]
+      },
       "LaborPriceGroupResponseDto": {
         "type": "object",
         "properties": {
@@ -54644,7 +54723,14 @@
           },
           "hourly_rate": {
             "type": "number",
-            "description": "Hourly rate with two decimals"
+            "description": "Hourly rate valid today, two decimals"
+          },
+          "rates": {
+            "description": "Rate history and planned changes, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPriceGroupRateResponseDto"
+            }
           },
           "is_active": {
             "type": "boolean"
@@ -54663,6 +54749,7 @@
           "code",
           "name",
           "hourly_rate",
+          "rates",
           "is_active",
           "created_at",
           "updated_at"
@@ -54706,6 +54793,18 @@
           "hourly_rate"
         ]
       },
+      "LaborPriceGroupRateImpactResponseDto": {
+        "type": "object",
+        "properties": {
+          "open_positions": {
+            "type": "number",
+            "description": "Open labor lines of the group customers whose stored rate differs from the new rate"
+          }
+        },
+        "required": [
+          "open_positions"
+        ]
+      },
       "UpdateLaborPriceGroupDto": {
         "type": "object",
         "properties": {
@@ -54718,6 +54817,10 @@
           "hourly_rate": {
             "type": "number",
             "minimum": 0
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "First day the new hourly rate applies (YYYY-MM-DD); default today"
           },
           "is_active": {
             "type": "boolean"

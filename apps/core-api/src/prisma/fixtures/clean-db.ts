@@ -685,6 +685,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'bays', clean: (p) => p.bay.deleteMany() },
   { table: 'employees', clean: (p) => p.employee.deleteMany() },
   {
+    table: 'labor_price_group_rates',
+    clean: (p) => p.laborPriceGroupRate.deleteMany(),
+  },
+  {
     table: 'labor_price_groups',
     clean: (p) => p.laborPriceGroup.deleteMany(),
   },
