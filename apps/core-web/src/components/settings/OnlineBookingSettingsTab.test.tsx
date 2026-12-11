@@ -186,6 +186,65 @@ describe('OnlineBookingSettingsTab', () => {
     expect(screen.queryByTestId('online-booking-link-value')).not.toBeInTheDocument()
   })
 
+  it('converts the input live and previews the future link', async () => {
+    serve({ enabled: true, publicSlug: null })
+    renderTab()
+
+    const input = await screen.findByLabelText('Kennung')
+    fireEvent.change(input, { target: { value: 'Autohaus Müller' } })
+
+    expect(input).toHaveValue('autohaus-mueller')
+    expect(screen.getByTestId('online-booking-link-preview')).toHaveTextContent('/book/autohaus-mueller')
+    expect(screen.getByText('Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).')).toBeInTheDocument()
+  })
+
+  it('asks before an existing slug is changed and keeps it when cancelled', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    fireEvent.change(await screen.findByLabelText('Kennung'), { target: { value: 'Autohaus Müller' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    const dialog = await screen.findByTestId('online-booking-slug-dialog')
+    expect(dialog).toHaveTextContent('Der bisherige Link funktioniert dann nicht mehr.')
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(
+      mockFetchJsonWithAuth.mock.calls.some((call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH'),
+    ).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Kennung ändern' }))
+    await waitFor(() => {
+      const patch = mockFetchJsonWithAuth.mock.calls.find(
+        (call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH',
+      )
+      expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ publicSlug: 'autohaus-mueller' })
+    })
+  })
+
+  it('shows a field error with the specific message when the slug is taken', async () => {
+    mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
+      if (url === '/api/online-booking/settings' && init?.method === 'PATCH') {
+        throw Object.assign(new Error('conflict'), {
+          status: 409,
+          data: { code: 'ONLINE_BOOKING_SLUG_TAKEN', message: 'This booking link is already in use.' },
+        })
+      }
+      if (url === '/api/online-booking/settings') {
+        return { enabled: true, publicSlug: null, siteId: 'site-1', emailDeliveryAvailable: true, openRequestCount: 0 }
+      }
+      return [type57a]
+    })
+    renderTab()
+
+    fireEvent.change(await screen.findByLabelText('Kennung'), { target: { value: 'vergeben' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(await screen.findByTestId('online-booking-slug-error')).toHaveTextContent(
+      'Dieser Buchungslink ist bereits vergeben.',
+    )
+  })
+
   it('keeps the switch and slug editor read-only for advisors', async () => {
     mockSession.role = 'SALES'
     serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })

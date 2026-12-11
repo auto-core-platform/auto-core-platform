@@ -2227,7 +2227,12 @@
       "copyFailed": "Copy failed",
       "slug": "Slug",
       "save": "Save",
-      "saved": "Link saved"
+      "saved": "Link saved",
+      "slugHelp": "Allowed: a–z, 0–9, hyphen (3–48 characters).",
+      "preview": "New link:",
+      "changeTitle": "Change slug?",
+      "changeBody": "The current link will stop working. Links already sent or published must be replaced.",
+      "changeConfirm": "Change slug"
     },
     "types": {
       "title": "Appointment types",

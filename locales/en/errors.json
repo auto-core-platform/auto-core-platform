@@ -569,6 +569,7 @@
     "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Online booking request not found.",
     "ONLINE_BOOKING_REQUEST_NOT_HELD": "Online booking request not held.",
     "ONLINE_BOOKING_SLOT_TAKEN": "This time is no longer free. Please choose another.",
+    "ONLINE_BOOKING_SLUG_INVALID": "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
     "ONLINE_BOOKING_SLUG_TAKEN": "This booking link is already in use.",
     "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "This plate belongs to another customer. Check the holder in the vehicle record.",
     "OPERATION_FENCED": "Operation fenced.",

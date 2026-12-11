@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -29,7 +30,9 @@ import {
   ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN_CODE,
   ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND_CODE,
   ONLINE_BOOKING_DISABLED_CODE,
+  ONLINE_BOOKING_SLUG_INVALID_CODE,
   ONLINE_BOOKING_SLUG_TAKEN_CODE,
+  PUBLIC_SLUG_PATTERN,
 } from './online-booking.constants.js';
 
 type AppointmentTypeRow = {
@@ -264,6 +267,12 @@ export class OnlineBookingService {
   }
 
   private async setPublicSlug(tenantId: string, publicSlug: string) {
+    if (!PUBLIC_SLUG_PATTERN.test(publicSlug)) {
+      throw new BadRequestException({
+        code: ONLINE_BOOKING_SLUG_INVALID_CODE,
+        message: 'The booking link must be 3-48 characters: a-z, 0-9, hyphen.',
+      });
+    }
     await this.assertEnabled(tenantId);
     const siteId = await this.siteContext.getSiteId();
     try {

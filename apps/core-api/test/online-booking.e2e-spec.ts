@@ -298,11 +298,12 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .expect(200);
     expect(res.body.publicSlug).toBe(slug);
 
-    await request(app.getHttpServer())
+    const invalid = await request(app.getHttpServer())
       .patch('/api/online-booking/settings')
       .set(asAdmin())
       .send({ publicSlug: 'Not Valid!' })
       .expect(400);
+    expect(invalid.body.code).toBe('ONLINE_BOOKING_SLUG_INVALID');
 
     const bAuth = auth(adminBToken, tenantBId, siteBId);
     await request(app.getHttpServer())

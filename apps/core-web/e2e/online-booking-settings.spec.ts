@@ -28,9 +28,16 @@ async function mockSettingsBootstrap(page: Page) {
 
 async function mockOnlineBooking(
   page: Page,
-  options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean; openRequestCount?: number },
+  options: {
+    enabled: boolean
+    types?: MockType[]
+    emailDeliveryAvailable?: boolean
+    openRequestCount?: number
+    slugTaken?: boolean
+    patches?: Array<{ publicSlug?: string }>
+  },
 ) {
-  const state = { enabled: options.enabled, types: [...(options.types ?? [])], openRequestCount: options.openRequestCount ?? 0 }
+  const state = { slug: SLUG, enabled: options.enabled, types: [...(options.types ?? [])], openRequestCount: options.openRequestCount ?? 0 }
   // The menu counter (AUT-1885) asks for the open-request summary on every page.
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/summary'), async (route) => {
     await route.fulfill({
@@ -41,7 +48,19 @@ async function mockOnlineBooking(
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
-      const body = route.request().postDataJSON() as { enabled?: boolean }
+      const body = route.request().postDataJSON() as { enabled?: boolean; publicSlug?: string }
+      if (body.publicSlug !== undefined) {
+        options.patches?.push(body)
+        if (options.slugTaken) {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({ code: 'ONLINE_BOOKING_SLUG_TAKEN', message: 'This booking link is already in use.' }),
+          })
+          return
+        }
+        state.slug = body.publicSlug
+      }
       if (body.enabled !== undefined) state.enabled = body.enabled
       if (body.enabled === false) state.openRequestCount = 0
     }
@@ -52,7 +71,7 @@ async function mockOnlineBooking(
         enabled: state.enabled,
         openRequestCount: state.enabled ? state.openRequestCount : 0,
         siteId: state.enabled ? 'e2e-site-id' : null,
-        publicSlug: state.enabled ? SLUG : null,
+        publicSlug: state.enabled ? state.slug : null,
         emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
       }),
     })
@@ -186,6 +205,56 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await attach(page, testInfo, `online-booking-disabled-after-confirm-${lang}-${width}`)
     })
   }
+
+  test('AUT-2183: WHEN "Autohaus Müller" is typed THEN it becomes a slug with preview, and changing it asks first', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    const patches: Array<{ publicSlug?: string }> = []
+    await mockOnlineBooking(page, { enabled: true, types: [type57a], patches })
+    const errors = watchBrowserErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const input = page.getByLabel('Kennung')
+    await input.fill('Autohaus Müller')
+    await expect(input).toHaveValue('autohaus-mueller')
+    await expect(page.getByTestId('online-booking-link-preview')).toContainText('/book/autohaus-mueller')
+    await expect(page.getByText('Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).')).toBeVisible()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-slug-preview-de-375')
+
+    const save = page.getByRole('button', { name: 'Speichern', exact: true })
+    await expectTapTarget(save)
+    await save.click()
+    const dialog = page.getByTestId('online-booking-slug-dialog')
+    await expect(dialog).toContainText('Der bisherige Link funktioniert dann nicht mehr.')
+    await expectTapTarget(dialog.getByRole('button', { name: 'Kennung ändern' }))
+    await attach(page, testInfo, 'online-booking-slug-change-confirm-de-375')
+
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+    expect(patches).toEqual([])
+    await save.click()
+    await dialog.getByRole('button', { name: 'Kennung ändern' }).click()
+    await expect(page.getByTestId('online-booking-link-value')).toContainText('/book/autohaus-mueller')
+    expect(patches).toEqual([{ publicSlug: 'autohaus-mueller' }])
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'online-booking-slug-changed-de-375')
+  })
+
+  test('AUT-2183: WHEN the slug is already taken THEN a field error shows the specific text', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true, types: [type57a], slugTaken: true })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await page.getByLabel('Kennung').fill('vergeben')
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+    await page.getByTestId('online-booking-slug-dialog').getByRole('button', { name: 'Kennung ändern' }).click()
+    await expect(page.getByTestId('online-booking-slug-error')).toHaveText('Dieser Buchungslink ist bereits vergeben.')
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-slug-taken-error-de-375')
+  })
 
   test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })

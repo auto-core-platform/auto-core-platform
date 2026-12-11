@@ -11,6 +11,7 @@ import {
   useUpdateOnlineBookingSettings,
   type AppointmentType,
 } from '@/api/online-booking'
+import { finalizeBookingSlug, slugifyBookingSlug } from '@/lib/booking-slug'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
@@ -34,9 +35,11 @@ import { AppointmentTypeDialog } from './AppointmentTypeDialog'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
 
 function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: boolean }) {
-  const { t } = useTranslation(['settings'])
+  const { t } = useTranslation(['settings', 'common'])
   const updateMutation = useUpdateOnlineBookingSettings()
   const [draft, setDraft] = React.useState(slug ?? '')
+  const [fieldError, setFieldError] = React.useState<string | null>(null)
+  const [confirmOpen, setConfirmOpen] = React.useState(false)
   React.useEffect(() => setDraft(slug ?? ''), [slug])
   const link = slug ? `${window.location.origin}/book/${slug}` : null
 
@@ -50,13 +53,27 @@ function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: 
     }
   }
 
-  const handleSaveSlug = async () => {
+  const finalSlug = finalizeBookingSlug(draft)
+  const previewLink = finalSlug.length >= 3 ? `${window.location.origin}/book/${finalSlug}` : null
+  const isChange = finalSlug !== (slug ?? '')
+
+  const saveSlug = async () => {
+    setConfirmOpen(false)
+    setFieldError(null)
     try {
-      await updateMutation.mutateAsync({ publicSlug: draft.trim() })
+      await updateMutation.mutateAsync({ publicSlug: finalSlug })
       toast.success(t('settings:onlineBooking.link.saved'))
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
+      setFieldError(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
     }
+  }
+
+  const handleSaveSlug = () => {
+    if (slug) {
+      setConfirmOpen(true)
+      return
+    }
+    void saveSlug()
   }
 
   return (
@@ -88,19 +105,51 @@ function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: 
               value={draft}
               maxLength={48}
               className="max-sm:min-h-11"
-              onChange={(e) => setDraft(e.target.value.toLowerCase())}
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby="online-booking-slug-help"
+              onChange={(e) => {
+                setFieldError(null)
+                setDraft(slugifyBookingSlug(e.target.value))
+              }}
             />
+            <p id="online-booking-slug-help" className="text-xs text-muted-foreground">
+              {t('settings:onlineBooking.link.slugHelp')}
+            </p>
+            {isChange && previewLink && (
+              <p className="break-all text-xs" data-testid="online-booking-link-preview">
+                {t('settings:onlineBooking.link.preview')} <code>{previewLink}</code>
+              </p>
+            )}
+            {fieldError && (
+              <p role="alert" className="text-sm text-destructive" data-testid="online-booking-slug-error">
+                {fieldError}
+              </p>
+            )}
           </div>
           <Button
             type="button"
             className="max-sm:min-h-11"
-            disabled={updateMutation.isPending || draft.trim() === (slug ?? '') || draft.trim().length < 3}
+            disabled={updateMutation.isPending || !isChange || finalSlug.length < 3}
             onClick={handleSaveSlug}
           >
             {t('settings:onlineBooking.link.save')}
           </Button>
         </div>
       )}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent data-testid="online-booking-slug-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('settings:onlineBooking.link.changeTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('settings:onlineBooking.link.changeBody')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction className="max-sm:min-h-11" onClick={() => void saveSlug()}>
+              {t('settings:onlineBooking.link.changeConfirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

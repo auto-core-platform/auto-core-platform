@@ -6,7 +6,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   MaxLength,
   Min,
@@ -15,7 +14,6 @@ import {
   MAX_APPOINTMENT_TYPE_DURATION_MINUTES,
   MAX_APPOINTMENT_TYPE_NAME_LENGTH,
   MIN_APPOINTMENT_TYPE_DURATION_MINUTES,
-  PUBLIC_SLUG_PATTERN,
 } from '../online-booking.constants.js';
 
 function trimString(value: unknown): unknown {
@@ -55,7 +53,6 @@ export class UpdateOnlineBookingSettingsDto {
   @IsOptional()
   @Transform(({ value }) => trimString(value))
   @IsString()
-  @Matches(PUBLIC_SLUG_PATTERN)
   publicSlug?: string;
 }
 
