@@ -14,6 +14,7 @@ import {
   executeCreateDraftInvoice,
   executeIssueInvoiceWithDiscounts,
   saveDiscountsBeforeIssueDialog,
+  type DraftBlockReason,
 } from './useWorkshopCheckout.logic'
 
 export function createWorkshopCheckoutEventHandlers(params: {
@@ -209,6 +210,7 @@ export function buildWorkshopCheckoutChrome(params: {
   isInvoiceLoading: boolean
   isLocked: boolean
   canCreateDraftInCheckout: boolean
+  draftBlockReason: DraftBlockReason | null
   canIssueInvoiceInCheckout: boolean
   createDraftPending: boolean
   issuePending: boolean
@@ -245,6 +247,7 @@ export function buildWorkshopCheckoutChrome(params: {
     isInvoiceLoading: params.isInvoiceLoading,
     isLocked: params.isLocked,
     canCreateDraftInCheckout: params.canCreateDraftInCheckout,
+    draftBlockReason: params.draftBlockReason,
     canIssueInvoiceInCheckout: params.canIssueInvoiceInCheckout,
     createDraftPending: params.createDraftPending,
     issuePending: params.issuePending,

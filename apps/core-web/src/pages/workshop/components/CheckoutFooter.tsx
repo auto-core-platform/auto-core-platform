@@ -10,6 +10,8 @@ import {
   type CheckoutActionBindingProps,
   type CheckoutSummaryProps,
 } from "./CheckoutSummary";
+import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
+import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
@@ -26,6 +28,7 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void;
   issueBlocked?: boolean;
   overrideKey?: string;
+  draftBlockReason?: DraftBlockReason | null;
 }
 
 export function CheckoutFooter({
@@ -39,6 +42,7 @@ export function CheckoutFooter({
   customerBlockReason,
   onIssueOverrideChange,
   overrideKey,
+  draftBlockReason,
   ...summaryProps
 }: CheckoutFooterProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
@@ -119,6 +123,10 @@ export function CheckoutFooter({
               onChange={onIssueOverrideChange}
             />
           ) : null}
+          <CheckoutDraftBlockReason
+            reason={draftBlockReason}
+            onOpenTask={summaryProps.onReopenTask}
+          />
           <CheckoutSummary {...summaryProps} />
         </div>
       )}

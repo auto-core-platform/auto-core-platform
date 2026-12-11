@@ -51,6 +51,29 @@ export function buildCheckoutFooterProps(
   return props
 }
 
+export interface OpenCheckoutTask {
+  id: string
+  title: string
+}
+
+/** Why "Rechnungsentwurf anlegen" is disabled; null when it is not blocked by the order state. */
+export type DraftBlockReason =
+  | { kind: 'openTasks'; tasks: OpenCheckoutTask[] }
+  | { kind: 'notCompleted' }
+
+export function getDraftBlockReason(params: {
+  orderStatus?: string
+  activeInvoiceId: string | null
+  tasks: Array<{ id: string; title: string; status: string }>
+}): DraftBlockReason | null {
+  if (params.activeInvoiceId || !params.orderStatus || params.orderStatus === 'COMPLETED') return null
+  if (params.orderStatus === 'INVOICED') return null
+  const tasks = params.tasks
+    .filter((task) => task.status !== 'DONE')
+    .map(({ id, title }) => ({ id, title }))
+  return tasks.length > 0 ? { kind: 'openTasks', tasks } : { kind: 'notCompleted' }
+}
+
 export function getCheckoutCapabilities(params: {
   orderStatus?: string
   activeInvoiceId: string | null
