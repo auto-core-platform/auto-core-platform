@@ -927,6 +927,100 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByText('Bay is already occupied by WO-2026-0099')).not.toBeVisible()
   })
 
+  const CONFIRM = P.createSheet.confirmation
+
+  async function setupConfirmationFlow(
+    page: Page,
+    customer: Record<string, unknown>,
+    confirmation: { status: 'QUEUED' | 'SKIPPED'; skip_reason: string | null },
+  ) {
+    await setupPlannerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            vehicles: [
+              { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345', customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', ...customer } },
+            ],
+            customers: [],
+          },
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' }) })
+        : route.continue(),
+    )
+    const confirmationRequests: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/order-new/appointment-confirmation'), (route) => {
+      confirmationRequests.push(route.request().url())
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(confirmation) })
+    })
+    return confirmationRequests
+  }
+
+  async function pickVehicleInSlotSheet(page: Page) {
+    await page.goto('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+    await page.getByText('2020 VW Golf').click()
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2079: WHEN the customer has a confirmed email THEN the confirmation is preselected with a preview and sent after creating at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const requests = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, { status: 'QUEUED', skip_reason: null })
+      await pickVehicleInSlotSheet(page)
+
+      const option = page.getByTestId('planner-confirmation')
+      await expect(option.getByRole('checkbox')).toBeChecked()
+      await expect(page.getByTestId('planner-confirmation-preview')).toContainText('kunde@example.com')
+      const box = await option.locator('label').boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`aut-2079-confirmation-preselected-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: P.page.createOrder }).first().click()
+      await expect(page.getByText(CONFIRM.toastQueued)).toBeVisible()
+      expect(requests).toHaveLength(1)
+      await testInfo.attach(`aut-2079-confirmation-queued-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2079: WHEN the advisor unticks the confirmation THEN no confirmation request is sent', async ({ page }, testInfo) => {
+    const requests = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, { status: 'QUEUED', skip_reason: null })
+    await pickVehicleInSlotSheet(page)
+    await page.getByTestId('planner-confirmation').getByRole('checkbox').click()
+    await expect(page.getByTestId('planner-confirmation').getByRole('checkbox')).not.toBeChecked()
+    await testInfo.attach('aut-2079-confirmation-unticked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    await expect(page.getByText(P.createSheet.toastScheduled)).toBeVisible()
+    expect(requests).toHaveLength(0)
+  })
+
+  test('AUT-2079: WHEN the customer has no email THEN the option is disabled with the reason and nothing is sent', async ({ page }, testInfo) => {
+    const requests = await setupConfirmationFlow(page, { email: null, contact_email_ok: false }, { status: 'QUEUED', skip_reason: null })
+    await pickVehicleInSlotSheet(page)
+    await expect(page.getByTestId('planner-confirmation').getByRole('checkbox')).toBeDisabled()
+    await expect(page.getByTestId('planner-confirmation-preview')).toHaveText(CONFIRM.unavailable.noEmail)
+    await testInfo.attach('aut-2079-confirmation-no-email-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    await expect(page.getByText(P.createSheet.toastScheduled)).toBeVisible()
+    expect(requests).toHaveLength(0)
+  })
+
+  test('AUT-2079: WHEN the server refuses for missing consent THEN the order stays planned and a warning shows', async ({ page }, testInfo) => {
+    const requests = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, { status: 'SKIPPED', skip_reason: 'CONSENT_BLOCKED' })
+    await pickVehicleInSlotSheet(page)
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    await expect(page.getByText(CONFIRM.toast.consentBlocked)).toBeVisible()
+    expect(requests).toHaveLength(1)
+    await testInfo.attach('aut-2079-confirmation-consent-blocked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   const onlineRequest = {
     requestId: 'req-online-1',
     bayId: BAY_ID,

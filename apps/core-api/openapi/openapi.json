@@ -12172,6 +12172,36 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/appointment-confirmation": {
+      "post": {
+        "operationId": "WorkshopAppointmentConfirmationController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentConfirmationDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in": {
       "post": {
         "operationId": "WorkshopCheckInController_create",
@@ -47081,6 +47111,7 @@
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "READY_PHONE",
+              "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
@@ -47954,6 +47985,36 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopAppointmentConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "SKIPPED"
+            ]
+          },
+          "skip_reason": {
+            "type": "string",
+            "enum": [
+              "NO_CUSTOMER",
+              "EMAIL_MISSING",
+              "EMAIL_INVALID",
+              "EMAIL_NOT_CONFIRMED",
+              "NOT_BUILDABLE",
+              "SELLER_INCOMPLETE",
+              "CONSENT_BLOCKED"
+            ],
+            "nullable": true,
+            "description": "Why no mail was queued. Null when it was queued."
+          }
+        },
+        "required": [
+          "status",
+          "skip_reason"
         ]
       },
       "CreateWorkshopCheckInDto": {

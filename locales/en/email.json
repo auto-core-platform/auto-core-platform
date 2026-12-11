@@ -20,6 +20,11 @@
       "subject": "{{orderNumber}}",
       "body": "the work on your vehicle {{vehicleLabel}} is complete. You may pick up your vehicle from us.",
       "footer": "This email relates to your order no. {{orderNumber}}."
+    },
+    "appointmentConfirmation": {
+      "subject": "Appointment confirmation {{orderNumber}}",
+      "body": "we confirm your workshop appointment for your vehicle {{vehicleLabel}} on {{appointment}}.",
+      "footer": "This email relates to your order no. {{orderNumber}}."
     }
   },
   "landingDemo": {

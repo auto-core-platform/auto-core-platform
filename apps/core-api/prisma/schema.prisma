@@ -5351,6 +5351,8 @@ enum NotificationEventType {
   STOCK_TRANSFER_REJECTED
   /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
   STOCK_TRANSFER_SHIPPED
+  /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
+  WORKSHOP_APPOINTMENT_CONFIRMATION
 }
 
 enum NotificationChannel {

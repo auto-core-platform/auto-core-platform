@@ -7,9 +7,9 @@ import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBa
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
 import {
   type PlannerBooking,
-  useCreateWorkshopOrder,
   useWorkshopResources,
 } from '@/api/workshop'
+import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
@@ -86,7 +86,6 @@ export function PlannerCreateSheet({
 }: PlannerCreateSheetProps) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
-  const createOrder = useCreateWorkshopOrder()
   const { data: resources } = useWorkshopResources()
   const scheduledOrderId = open ? prefill?.orderId : undefined
 
@@ -99,6 +98,7 @@ export function PlannerCreateSheet({
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
+  const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 250)
@@ -187,6 +187,7 @@ export function PlannerCreateSheet({
         reportedIssue: reportedIssue || undefined,
       })
       toast.success(t('planner.createSheet.toastScheduled'))
+      await confirmation.notifyAfterCreate(order.id)
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
@@ -223,6 +224,7 @@ export function PlannerCreateSheet({
               placeholder={t('planner.createSheet.searchPlaceholder')}
             />
             {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
+            {confirmation.option}
             {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
             {showResults && (
               <PlannerSearchResultList
