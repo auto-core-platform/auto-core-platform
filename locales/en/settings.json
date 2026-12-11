@@ -652,11 +652,12 @@
       "clearRange": "Clear period"
     },
     "searchPlaceholder": "Entity, ID, actor, request ID",
+    "entityDeleted": "deleted",
     "columns": {
       "timestamp": "Timestamp",
       "action": "Action",
       "entityType": "Entity Type",
-      "entityId": "Entity ID",
+      "entityId": "Record",
       "actor": "Actor",
       "changedFields": "Changed Fields"
     },

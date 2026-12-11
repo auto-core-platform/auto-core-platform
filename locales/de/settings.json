@@ -652,11 +652,12 @@
       "clearRange": "Zeitraum löschen"
     },
     "searchPlaceholder": "Objekt, ID, Akteur, Request-ID",
+    "entityDeleted": "gelöscht",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",
       "entityType": "Objekttyp",
-      "entityId": "Objekt-ID",
+      "entityId": "Objekt",
       "actor": "Akteur",
       "changedFields": "Geänderte Felder"
     },
