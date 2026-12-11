@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
@@ -28,6 +29,7 @@ export function LoanerReturnDialog({ booking, onClose }: Props) {
 function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { t } = useTranslation('workshop')
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
+  const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
@@ -36,31 +38,35 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
     values: form,
     validate: form.validate,
     onClose,
+    onDamageRecorded: offer,
   })
 
   return (
-    <Dialog open={Boolean(booking)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-w-lg'>
-        <DialogHeader>
-          <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
-        </DialogHeader>
-        <form className='space-y-4' noValidate onSubmit={handleSubmit}>
-          {booking?.odometerOut !== undefined ? (
-            <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
-          ) : null}
-          <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
-          <DialogFooter className='gap-2 sm:gap-0'>
-            <DialogClose asChild>
-              <Button type='button' variant='outline'>
-                {t('actions.cancel')}
+    <>
+      <LoanerDamageFollowUpDialog followUp={followUp} onClose={onClose} />
+      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className='max-w-lg'>
+          <DialogHeader>
+            <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
+          </DialogHeader>
+          <form className='space-y-4' noValidate onSubmit={handleSubmit}>
+            {booking?.odometerOut !== undefined ? (
+              <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
+            ) : null}
+            <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
+            <DialogFooter className='gap-2 sm:gap-0'>
+              <DialogClose asChild>
+                <Button type='button' variant='outline'>
+                  {t('actions.cancel')}
+                </Button>
+              </DialogClose>
+              <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
+                {t('loaner.saveReturn')}
               </Button>
-            </DialogClose>
-            <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
-              {t('loaner.saveReturn')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

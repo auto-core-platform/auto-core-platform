@@ -12962,6 +12962,74 @@
         ]
       }
     },
+    "/api/workshop/loaner-vehicles/{id}/damages/{damageId}/photo": {
+      "get": {
+        "operationId": "LoanerVehiclesController_damagePhoto",
+        "parameters": [
+          {
+            "name": "damageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamagePhotoResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damages": {
+      "get": {
+        "operationId": "LoanerVehiclesController_damages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-vehicles/{id}/last-odometer": {
       "get": {
         "operationId": "LoanerVehiclesController_lastOdometer",
@@ -48931,6 +48999,90 @@
           "to"
         ]
       },
+      "LoanerDamagePhotoResponseDto": {
+        "type": "object",
+        "properties": {
+          "photoDataUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "photoDataUrl"
+        ]
+      },
+      "LoanerDamageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "loanerVehicleId": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "HANDOVER",
+              "RETURN"
+            ]
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "FRONT_LEFT",
+              "FRONT_RIGHT",
+              "LEFT",
+              "RIGHT",
+              "REAR",
+              "REAR_LEFT",
+              "REAR_RIGHT",
+              "ROOF",
+              "GLASS",
+              "WHEELS",
+              "INTERIOR"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "The photo is served by the photo endpoint."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "loanerVehicleId",
+          "bookingId",
+          "phase",
+          "zone",
+          "note",
+          "hasPhoto",
+          "createdAt"
+        ]
+      },
+      "LoanerDamageListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "LoanerLastOdometerResponseDto": {
         "type": "object",
         "properties": {
@@ -49300,6 +49452,10 @@
             ],
             "description": "Set on return: what happened with the loaner cost."
           },
+          "newDamageCount": {
+            "type": "number",
+            "description": "Set on return: number of new damages recorded."
+          },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
           },
@@ -49401,9 +49557,50 @@
           }
         }
       },
+      "LoanerDamageInputDto": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "FRONT_LEFT",
+              "FRONT_RIGHT",
+              "LEFT",
+              "RIGHT",
+              "REAR",
+              "REAR_LEFT",
+              "REAR_RIGHT",
+              "ROOF",
+              "GLASS",
+              "WHEELS",
+              "INTERIOR"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "photoDataUrl": {
+            "type": "string",
+            "description": "Downscaled camera photo as image data URL (jpeg, png or webp).",
+            "maxLength": 400000
+          }
+        },
+        "required": [
+          "zone",
+          "note"
+        ]
+      },
       "HandOverLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "newDamages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageInputDto"
+            }
+          },
           "odometerOut": {
             "type": "number"
           },
@@ -49482,6 +49679,12 @@
       "ReturnLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "newDamages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageInputDto"
+            }
+          },
           "odometerIn": {
             "type": "number"
           },

@@ -1742,6 +1742,48 @@
         "WARRANTY": "Hersteller"
       },
       "previewFailed": "Kosten konnten nicht berechnet werden."
+    },
+    "damage": {
+      "knownTitle": "Bekannte Schäden",
+      "loading": "Lädt…",
+      "loadFailed": "Schäden konnten nicht geladen werden",
+      "none": "Keine bekannten Schäden",
+      "confirm": "Bekannte Schäden geprüft",
+      "confirmRequired": "Bekannte Schäden bestätigen",
+      "newAtHandover": "Zusätzlicher Schaden bei Ausgabe",
+      "newAtReturn": "Neuer Schaden bei Rückgabe",
+      "sketchLabel": "Position am Fahrzeug",
+      "noteLabel": "Beschreibung",
+      "zoneRequired": "Position wählen",
+      "noteRequired": "Beschreibung eingeben",
+      "photoAdd": "Foto aufnehmen",
+      "photoReplace": "Foto ersetzen",
+      "photoInput": "Foto",
+      "photoAlt": "Schadensfoto",
+      "photoFailed": "Foto konnte nicht verarbeitet werden",
+      "add": "Schaden hinzufügen",
+      "remove": "Schaden entfernen",
+      "followUpTitle": "Neue Schäden erfasst: {{count}}",
+      "followUpWorkshop": "Wagen in Werkstatt",
+      "followUpOrder": "Schadensauftrag anlegen",
+      "followUpLater": "Später",
+      "zone": {
+        "FRONT": "Front",
+        "FRONT_LEFT": "Vorne links",
+        "FRONT_RIGHT": "Vorne rechts",
+        "LEFT": "Links",
+        "RIGHT": "Rechts",
+        "REAR": "Heck",
+        "REAR_LEFT": "Hinten links",
+        "REAR_RIGHT": "Hinten rechts",
+        "ROOF": "Dach",
+        "GLASS": "Scheiben",
+        "WHEELS": "Räder",
+        "INTERIOR": "Innenraum"
+      },
+      "photoShow": "Foto anzeigen",
+      "photoLoadFailed": "Foto nicht ladbar",
+      "orderFailed": "Auftrag konnte nicht angelegt werden"
     }
   },
   "taskList": {
