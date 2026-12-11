@@ -6,8 +6,8 @@ import { workshopKeys, type WorkshopSettingsResponse } from './workshop'
 export type CopyHolidaysFromSiteResponse = components['schemas']['CopyHolidaysFromSiteResponseDto']
 export type CopySiteSetupKind = 'hours' | 'holidays'
 
-function postCopy<T>(path: string, sourceSiteId: string) {
-  return fetchJsonWithAuth<T>(`/api/workshop/${path}/copy-from-site`, 'Failed to copy from site', {
+function postCopy<T>(url: string, sourceSiteId: string) {
+  return fetchJsonWithAuth<T>(url, 'Failed to copy from site', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sourceSiteId }),
@@ -19,7 +19,7 @@ export function useCopyOpeningHoursFromSite() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['workshop-site-copy', 'opening-hours'],
-    mutationFn: (sourceSiteId: string) => postCopy<WorkshopSettingsResponse>('settings', sourceSiteId),
+    mutationFn: (sourceSiteId: string) => postCopy<WorkshopSettingsResponse>('/api/workshop/settings/copy-from-site', sourceSiteId),
     onSuccess: (settings) => {
       queryClient.setQueryData(workshopKeys.settings(), settings)
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
@@ -32,7 +32,7 @@ export function useCopyHolidaysFromSite() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['workshop-site-copy', 'holidays'],
-    mutationFn: (sourceSiteId: string) => postCopy<CopyHolidaysFromSiteResponse>('holidays', sourceSiteId),
+    mutationFn: (sourceSiteId: string) => postCopy<CopyHolidaysFromSiteResponse>('/api/workshop/holidays/copy-from-site', sourceSiteId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
