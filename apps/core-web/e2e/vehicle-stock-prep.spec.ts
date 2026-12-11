@@ -104,7 +104,7 @@ for (const width of [1280, 375]) {
       await testInfo.attach(`stock-prep-cancelled-no-order-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
-    test('WHEN scopes and a due date are confirmed THEN the order has tasks, a promised end and no fuel level', async ({ page }, testInfo) => {
+    test('WHEN scopes and a due date are confirmed THEN the order has tasks, a promised end and no fuel level', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
       await mockVehicle(page);
       const { orderPosts, taskTitles } = await mockWorkshop(page);
       const dialog = await openDialog(page);

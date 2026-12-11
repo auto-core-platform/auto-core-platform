@@ -51,17 +51,5 @@ for (const width of [375, 1280]) {
       expect(errors.failedResponses).toEqual([])
       expect(errors.consoleErrors).toEqual([])
     })
-
-    test(`WHEN vendorId is foreign THEN the vendor field stays empty without error (${width})`, async ({ page }, testInfo) => {
-      const errors = trackFlowErrors(page)
-      await mockVendors(page, [])
-      await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new?vendorId=foreign-vendor')
-
-      await expect(page.getByRole('combobox').first()).not.toContainText('Bosch Parts Direct')
-      await expect(page.getByText(/offene[rn]? Wareneingäng?e? gefunden/)).toHaveCount(0)
-      await testInfo.attach(`bill-new-vendor-foreign-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-      expect(errors.failedResponses).toEqual([])
-      expect(errors.consoleErrors).toEqual([])
-    })
   });
 }

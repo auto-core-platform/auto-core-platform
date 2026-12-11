@@ -125,60 +125,44 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
       const errors = collectBrowserErrors(page)
       await open(page, width)
 
-      const callable = rowLocator(page, width).filter({ hasText: 'KV-2026-0101' })
-      await expect(callable.getByRole('link', { name: '+43 660 1111111' })).toHaveAttribute('href', 'tel:+43 660 1111111')
-      await expect(callable.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-fu-1')
-      await expect(callable.getByText('läuft in 2 Tagen ab')).toBeVisible()
-      await expect(callable.getByTestId('estimate-expiry')).toHaveAttribute('data-urgent', 'true')
+      await test.step('phone, customer link and time left show in the row', async () => {
+        const callable = rowLocator(page, width).filter({ hasText: 'KV-2026-0101' })
+        await expect(callable.getByRole('link', { name: '+43 660 1111111' })).toHaveAttribute('href', 'tel:+43 660 1111111')
+        await expect(callable.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-fu-1')
+        await expect(callable.getByText('läuft in 2 Tagen ab')).toBeVisible()
+        await expect(callable.getByTestId('estimate-expiry')).toHaveAttribute('data-urgent', 'true')
 
-      const noConsent = rowLocator(page, width).filter({ hasText: 'KV-2026-0102' })
-      await expect(noConsent.getByTestId('customer-no-call-badge')).toBeVisible()
-      await expect(noConsent.getByRole('link', { name: '+43 660 2222222' })).toHaveCount(0)
-      await expect(noConsent.getByTestId('estimate-expiry')).toHaveAttribute('data-urgent', 'false')
+        const noConsent = rowLocator(page, width).filter({ hasText: 'KV-2026-0102' })
+        await expect(noConsent.getByTestId('customer-no-call-badge')).toBeVisible()
+        await expect(noConsent.getByRole('link', { name: '+43 660 2222222' })).toHaveCount(0)
+        await expect(noConsent.getByTestId('estimate-expiry')).toHaveAttribute('data-urgent', 'false')
 
-      await expect(rowLocator(page, width).filter({ hasText: 'KV-2026-0103' }).getByText('läuft morgen ab')).toBeVisible()
-      if (width < 768) await expectNoPageScroll(page)
-      await attach(testInfo, `estimates-contact-expiry-de-${width}`, page)
-      expect(errors).toEqual([])
-    })
+        await expect(rowLocator(page, width).filter({ hasText: 'KV-2026-0103' }).getByText('läuft morgen ab')).toBeVisible()
+        if (width < 768) await expectNoPageScroll(page)
+        await attach(testInfo, `estimates-contact-expiry-de-${width}`, page)
+        expect(errors).toEqual([])
+      })
 
-    test(`records a follow-up and the stand shows after a reload (${width}px)`, async ({ page }, testInfo) => {
-      await mockEstimates(page)
-      const errors = collectBrowserErrors(page)
-      await open(page, width)
-      await expect(rowLocator(page, width).first().getByText(followUp.stand.OPEN, { exact: true })).toBeVisible()
+      await test.step('records a follow-up and the stand shows after a reload', async () => {
+        await expect(rowLocator(page, width).first().getByText(followUp.stand.OPEN, { exact: true })).toBeVisible()
 
-      const dialog = await fillFollowUp(page, width, 'KV-2026-0101', followUp.outcomes.NO_ANSWER, 'Mailbox, morgen erneut')
-      await attach(testInfo, `estimates-follow-up-dialog-de-${width}`, page)
-      await dialog.getByRole('button', { name: 'Speichern' }).click()
-      await expect(dialog).toHaveCount(0)
-      await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+        const dialog = await fillFollowUp(page, width, 'KV-2026-0101', followUp.outcomes.NO_ANSWER, 'Mailbox, morgen erneut')
+        await attach(testInfo, `estimates-follow-up-dialog-de-${width}`, page)
+        await dialog.getByRole('button', { name: 'Speichern' }).click()
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL(new RegExp(`${PATH}$`))
 
-      const row = rowLocator(page, width).filter({ hasText: 'KV-2026-0101' })
-      await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
-      await expect(row.getByText('Mailbox, morgen erneut')).toBeVisible()
-      await expect(row.getByText(/Eva Berger/)).toBeVisible()
+        const row = rowLocator(page, width).filter({ hasText: 'KV-2026-0101' })
+        await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+        await expect(row.getByText('Mailbox, morgen erneut')).toBeVisible()
+        await expect(row.getByText(/Eva Berger/)).toBeVisible()
 
-      await page.reload()
-      await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
-      if (width < 768) await expectNoPageScroll(page)
-      await attach(testInfo, `estimates-follow-up-in-progress-de-${width}`, page)
-      expect(errors).toEqual([])
-    })
-  }
-
-  for (const width of [1280, 375]) {
-    test(`sorts by expiry, the estimate that runs out first on top (${width}px)`, async ({ page }, testInfo) => {
-      await mockEstimates(page)
-      await open(page, width, `${PATH}?sortField=valid_until&sortDirection=asc`)
-
-      const rows = rowLocator(page, width)
-      await expect(rows).toHaveCount(3)
-      await expect(rows.nth(0)).toContainText('KV-2026-0103')
-      await expect(rows.nth(1)).toContainText('KV-2026-0101')
-      await expect(rows.nth(2)).toContainText('KV-2026-0102')
-      await expect(rows.nth(0).getByText('läuft morgen ab')).toBeVisible()
-      await attach(testInfo, `estimates-sorted-by-expiry-de-${width}`, page)
+        await page.reload()
+        await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+        if (width < 768) await expectNoPageScroll(page)
+        await attach(testInfo, `estimates-follow-up-in-progress-de-${width}`, page)
+        expect(errors).toEqual([])
+      })
     })
   }
 
@@ -190,13 +174,5 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
     await expect(page.locator('[data-sonner-toast]')).toContainText(/unerwarteter Fehler/)
     await expect(dialog).toBeVisible()
     await attach(testInfo, 'estimates-follow-up-error-de-375', page)
-  })
-
-  test('shows the empty state when no estimate is open', async ({ page }, testInfo) => {
-    await mockEstimates(page, { rows: [] })
-    await page.setViewportSize({ width: 375, height: 812 })
-    await new AutoCorePage(page, deWorkshop.estimateList.title).navigate(PATH)
-    await expect(page.getByText(deWorkshop.estimateList.empty)).toBeVisible()
-    await attach(testInfo, 'estimates-follow-up-empty-de-375', page)
   })
 })

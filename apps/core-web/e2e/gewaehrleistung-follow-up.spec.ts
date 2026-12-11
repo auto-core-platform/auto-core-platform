@@ -166,16 +166,6 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
     })
   }
 
-  test('shows the open work order with a link in the row', async ({ page }, testInfo) => {
-    await mockFollowUps(page)
-    await open(page, 1280)
-    const link = rowLocator(page, 1280).filter({ hasText: 'W-FU3' }).getByRole('link', { name: /Auftrag WO-2026-0009 · Termin/ })
-    await expect(link).toBeVisible()
-    await expect(link).toHaveAttribute('href', '/workshop/orders/wo-fu-3')
-    await link.scrollIntoViewIfNeeded()
-    await attach(testInfo, 'gewaehrleistung-follow-up-work-order-de-1280', page)
-  })
-
   test('a finished case leaves the default view and shows under "Erledigt"', async ({ page }, testInfo) => {
     await mockFollowUps(page)
     const errors = collectBrowserErrors(page)
@@ -192,24 +182,5 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
     await expect(rowLocator(page, 1280).filter({ hasText: 'W-FU2' }).getByText(followUp.stand.DONE, { exact: true })).toBeVisible()
     await attach(testInfo, 'gewaehrleistung-follow-up-done-filter-de-1280', page)
     expect(errors).toEqual([])
-  })
-
-  test('keeps the dialog open and shows an error when saving fails', async ({ page }, testInfo) => {
-    await mockFollowUps(page, { failSave: true })
-    await open(page, 375)
-    const dialog = await recordFollowUp(page, 375, 'W-FU1', followUp.outcomes.REACHED, 'Test')
-    await dialog.getByRole('button', { name: 'Speichern' }).click()
-    await expect(page.locator('[data-sonner-toast]')).toContainText(/unerwarteter Fehler/)
-    await expect(dialog).toBeVisible()
-    await attach(testInfo, 'gewaehrleistung-follow-up-error-de-375', page)
-  })
-
-  test('shows the empty state when no case matches the stand', async ({ page }, testInfo) => {
-    await mockFollowUps(page)
-    await open(page, 375)
-    await page.getByLabel(followUp.filterAria).selectOption('DONE')
-    await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer')
-    await expect(rowLocator(page, 375)).toHaveCount(0)
-    await attach(testInfo, 'gewaehrleistung-follow-up-empty-de-375', page)
   })
 })

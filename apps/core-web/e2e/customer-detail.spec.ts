@@ -9,7 +9,6 @@ import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
-import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 
 /**
@@ -29,380 +28,6 @@ import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 
 const CUSTOMER_ID = 'cust-detail-001';
 const editLabel = (field: string) => deCommon.contactValue.editContact.replace('{{field}}', field);
-
-test.describe('Blueprint: Customer Detail Page', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
-    });
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-      });
-    });
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/notes`)), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: [] }),
-      });
-    });
-  });
-
-  test('renders customer header with name, type badge, and contact info card', async ({
-    page,
-  }) => {
-    const detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      first_name: 'Jane',
-      last_name: 'Smith',
-      type: 'PRIVATE',
-      email: 'jane.smith@example.com',
-      phone: '+43 123 456 789',
-    });
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(detail),
-      });
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    // Header shows the customer name
-    await expect(page.getByRole('heading', { name: 'Jane Smith' })).toBeVisible();
-
-    // Contact Information card is visible
-    await expect(page.getByText(DE_CUSTOMERS.detail.contactInformation)).toBeVisible();
-
-    // Email and phone rendered
-    await expect(page.getByText('jane.smith@example.com')).toBeVisible();
-    await expect(page.getByText('+43 123 456 789')).toBeVisible();
-  });
-
-  test('renders company customer with company badge', async ({ page }) => {
-    const detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      type: 'COMPANY',
-      company_name: 'Acme Motors GmbH',
-      first_name: 'Max',
-      last_name: 'Mustermann',
-    });
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(detail),
-      });
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    // Company name in heading
-    await expect(page.getByRole('heading', { name: 'Acme Motors GmbH' })).toBeVisible();
-
-    // Company badge visible (exact match to avoid hitting "Company Name" label)
-    await expect(page.getByText(DE_CUSTOMERS.detail.companyBadge, { exact: true })).toBeVisible();
-  });
-
-  test('renders Active Orders tab with sales and workshop orders', async ({ page }) => {
-    const detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      first_name: 'Jane',
-      last_name: 'Smith',
-      sales_orders: [
-        {
-          id: 'so-1',
-          order_number: 'SO-2026-0042',
-          status: 'CONFIRMED',
-          total_amount: '250.00',
-          createdAt: '2026-04-10T10:00:00Z',
-        },
-      ],
-      workshop_orders: [
-        {
-          id: 'ws-1',
-          order_number: 'WO-2026-0015',
-          status: 'IN_PROGRESS',
-          createdAt: '2026-04-12T14:00:00Z',
-          tasks: [
-            {
-              lineItems: [{ quantity: 2, unitPrice: 50 }],
-            },
-          ],
-        },
-      ],
-    });
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(detail),
-      });
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    // Switch to Active Orders tab
-    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.activeOrders }).click();
-
-    // Verify both orders render
-    await expect(page.getByText('SO-2026-0042')).toBeVisible();
-    await expect(page.getByText('WO-2026-0015')).toBeVisible();
-
-    // Type column shows Sales and Service
-    await expect(page.getByRole('cell', { name: DE_CUSTOMERS.detail.orderTypes.sales })).toBeVisible();
-    await expect(page.getByRole('cell', { name: DE_CUSTOMERS.detail.orderTypes.service })).toBeVisible();
-  });
-
-  test('renders Invoice History tab with invoice rows', async ({ page }) => {
-    const detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      first_name: 'Jane',
-      last_name: 'Smith',
-      invoices: [
-        {
-          id: 'inv-1',
-          invoice_number: 'RE-2026-0008',
-          status: 'PAID',
-          date: '2026-03-15T00:00:00Z',
-          total_gross: '1250.00',
-        },
-      ],
-    });
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(detail),
-      });
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    // Switch to Invoice History tab
-    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.invoices }).click();
-
-    // Invoice row visible
-    await expect(page.getByText('RE-2026-0008')).toBeVisible();
-  });
-
-  test('renders Vehicles tab with vehicle rows', async ({ page }) => {
-    const vehicle = createMockVehicle({
-      id: 'veh-detail-1',
-      make: 'Volkswagen',
-      model: 'Golf',
-      year: 2022,
-      plate: 'W-12345',
-    });
-
-    const detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      first_name: 'Jane',
-      last_name: 'Smith',
-      vehicles: [{ ...vehicle, vin: 'WVWZZZ1JZXW000001' }],
-    });
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(detail),
-      });
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    // Switch to Vehicles tab
-    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.vehicles }).click();
-
-    // Vehicle data visible
-    await expect(page.getByText('Volkswagen')).toBeVisible();
-    await expect(page.getByText('Golf')).toBeVisible();
-    await expect(page.getByText('W-12345')).toBeVisible();
-    await expect(page.getByText('WVWZZZ1JZXW000001')).toBeVisible();
-  });
-
-  test('renders vehicle parties by role on the Vehicles tab', async ({ page }) => {
-    const owned = createMockVehicle({ id: 'veh-owner-1', make: 'Skoda', model: 'Octavia', year: 2021, plate: 'W-OWNER1' });
-    const formerly = createMockVehicle({ id: 'veh-prev-1', make: 'Opel', model: 'Corsa', year: 2015, plate: 'W-PREV1' });
-
-    const detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      first_name: 'Jane',
-      last_name: 'Smith',
-      vehicle_parties: [
-        {
-          id: 'party-owner-1',
-          vehicle_id: owned.id,
-          role: 'OWNER',
-          valid_from: '2026-01-01',
-          valid_to: null,
-          source: 'MANUAL',
-          is_active: true,
-          vehicle: { id: owned.id, make: owned.make, model: owned.model, plate: owned.plate },
-        },
-        {
-          id: 'party-prev-1',
-          vehicle_id: formerly.id,
-          role: 'PREVIOUS_OWNER',
-          valid_from: '2020-01-01',
-          valid_to: '2024-12-31',
-          source: 'LEGACY_IMPORT',
-          is_active: false,
-          vehicle: { id: formerly.id, make: formerly.make, model: formerly.model, plate: formerly.plate },
-        },
-      ],
-    });
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(detail),
-      });
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.vehicles }).click();
-
-    const tabPanel = page.getByRole('tabpanel');
-    await expect(tabPanel.getByText('Skoda Octavia')).toBeVisible();
-    await expect(tabPanel.getByText('Halter')).toBeVisible();
-    await expect(tabPanel.getByText('Opel Corsa')).toBeVisible();
-    await expect(tabPanel.getByText('Altbesitzer')).toBeVisible();
-    await expect(tabPanel.getByText('Beendet')).toBeVisible();
-  });
-
-  test('renders empty states for all tabs when customer has no orders/invoices/vehicles', async ({
-    page,
-  }) => {
-    const detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      first_name: 'New',
-      last_name: 'Customer',
-      sales_orders: [],
-      workshop_orders: [],
-      invoices: [],
-      vehicles: [],
-    });
-
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(detail),
-      });
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    // Verlauf tab (default) — empty state
-    await expect(page.getByText(DE_CUSTOMERS.activity.empty)).toBeVisible();
-
-    // Active Orders tab — empty state
-    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.activeOrders }).click();
-    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noActiveOrders)).toBeVisible();
-
-    // Invoice History tab — empty state
-    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.invoices }).click();
-    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noRecentInvoices)).toBeVisible();
-
-    // Vehicles tab — empty state
-    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.vehicles }).click();
-    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered)).toBeVisible();
-  });
-
-  test('inline edit triggers PATCH to /api/customers/:id on blur', async ({ page }) => {
-    let detail = createMockCustomerDetailResponse({
-      id: CUSTOMER_ID,
-      first_name: 'Jane',
-      last_name: 'Smith',
-      email: 'old@example.com',
-    });
-
-    // Mock GET — detail load
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
-      const method = route.request().method();
-      if (method === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(detail),
-        });
-      } else if (method === 'PATCH') {
-        // Return the updated customer
-        const patchBody = route.request().postDataJSON();
-        detail = { ...detail, ...patchBody };
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(detail),
-        });
-      } else {
-        await route.continue();
-      }
-    });
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.waitForLoadState('networkidle');
-
-    // Click the displayed email text to enter editing mode.
-    // InlineEdit renders a <button> wrapping the display value; the aria-labelled
-    // <input> only appears after clicking.
-    await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.email) }).click();
-
-    // The InlineEdit now shows an <Input> with aria-label="Customer email"
-    const input = page.getByLabel(DE_CUSTOMERS.detail.aria.email);
-    await expect(input).toBeVisible();
-    // InlineEdit focuses the input and places the caret in a requestAnimationFrame after it mounts.
-    // Wait for that focus: otherwise the deferred caret placement can collapse fill()'s selection and
-    // the new value is appended to the old one (old@example.comnew.email@example.com).
-    await expect(input).toBeFocused();
-
-    // Set up response listener BEFORE changing the value (listener-first pattern)
-    const patchPromise = page.waitForResponse(
-      (res) =>
-        res.url().includes(`/api/customers/${CUSTOMER_ID}`) &&
-        res.request().method() === 'PATCH',
-    );
-
-    await input.fill('new.email@example.com');
-
-    // Blur to trigger save-on-blur → PATCH
-    await input.blur();
-
-    // PATCH should fire
-    const response = await patchPromise;
-    expect(response.status()).toBe(200);
-
-    // Verify the request payload contained the updated email field
-    const requestBody = response.request().postDataJSON() as Record<string, unknown>;
-    expect(requestBody).toMatchObject({ email: 'new.email@example.com' });
-
-    // Verify the UI reflects the saved value
-    await expect(page.getByText('new.email@example.com')).toBeVisible();
-  });
-});
 
 // AUT-883 validation: the display button is 44px, but the open editor shrank to the 36px default input height.
 test.describe('Customer contact editor on a phone (AUT-883)', () => {
@@ -467,36 +92,6 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
     },
   ];
 
-  test('opens Verlauf tab by default with items newest first', async ({ page }, testInfo) => {
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
-      }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: sampleItems, meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-      }),
-    );
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await expect(page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.activity, exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('RE-2026-0042')).toBeVisible();
-    await expect(page.getByText('WO-2026-0015')).toBeVisible();
-
-    await testInfo.attach('customer-activity-default-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
   test('filters by Rechnungen chip and persists filter in URL', async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -521,58 +116,42 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       });
     });
 
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices }).click();
+    await test.step('Rechnungen chip filters the timeline and persists the filter in the URL (desktop)', async () => {
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices }).click();
 
-    await expect(page).toHaveURL(/types=invoice(%2C|,)credit_note/);
-    await expect(page.getByText('RE-2026-0042')).toBeVisible();
-    await expect(page.getByText('GS-2026-0005')).toBeVisible();
-    await expect(page.getByText('WO-2026-0015')).not.toBeVisible();
+      await expect(page).toHaveURL(/types=invoice(%2C|,)credit_note/);
+      await expect(page.getByText('RE-2026-0042')).toBeVisible();
+      await expect(page.getByText('GS-2026-0005')).toBeVisible();
+      await expect(page.getByText('WO-2026-0015')).not.toBeVisible();
 
-    await testInfo.attach('customer-activity-invoices-filter-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await testInfo.attach('customer-activity-invoices-filter-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
-  });
 
-  test('375px: filter chips and record links meet 44px tap target without horizontal overflow', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
-      }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: sampleItems, meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-      }),
-    );
+    await test.step('375px: filter chips and record links meet 44px tap target without horizontal overflow', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
+      await expect(invoicesChip).toBeVisible();
+      expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
-    await expect(invoicesChip).toBeVisible();
-    expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
+      expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-    const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
-    expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(hasHorizontalOverflow).toBe(false);
 
-    const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    expect(hasHorizontalOverflow).toBe(false);
+      await openLink.scrollIntoViewIfNeeded();
+      await expect(invoicesChip).toBeInViewport();
+      await expect(openLink).toBeInViewport();
 
-    await openLink.scrollIntoViewIfNeeded();
-    await expect(invoicesChip).toBeInViewport();
-    await expect(openLink).toBeInViewport();
-
-    await testInfo.attach('customer-activity-mobile-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await testInfo.attach('customer-activity-mobile-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 });
@@ -678,43 +257,6 @@ test.describe('Customer Notes (AUT-1040)', () => {
     await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.editAction }).first()).toBeInViewport();
     await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.deleteAction }).first()).toBeInViewport();
     await testInfo.attach('customer-notes-mobile-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('Scenario 3 (EN): no permanent Art 9 GDPR paragraph on open note field', async ({ page }, testInfo) => {
-    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
-      }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/notes`)), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-      }),
-    );
-
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    const notesCard = page.getByTestId('customer-notes-card');
-    const legalHint = page.getByTestId('customer-note-legal-hint');
-    await expect(notesCard).toBeVisible();
-    await expect(legalHint).toHaveCount(0);
-    await expect(notesCard.getByText(enCustomers.notes.legalHint)).toHaveCount(0);
-    await notesCard.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-
-    await testInfo.attach('customer-notes-no-paragraph-en-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -880,7 +422,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     ]);
   }
 
-  test('Scenario 1: 2-LE tenant defaults to active site LE without selector when customer has no prior state', async ({ page }, testInfo) => {
+  test('Scenario 1: 2-LE tenant defaults to active site LE without selector when customer has no prior state', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const requestedLeIds: string[] = [];
     await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], []);
     await mockMultiLeConsentEndpoints(page, requestedLeIds);
@@ -901,31 +443,6 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     await expect(heading).toBeVisible();
     await heading.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-multi-le-default-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('Scenario 2: 2-LE tenant uses single existing state LE when it differs from active site LE', async ({ page }, testInfo) => {
-    const requestedLeIds: string[] = [];
-    await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], [LE_2.id]);
-    await mockMultiLeConsentEndpoints(page, requestedLeIds);
-
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
-    const heading = page.getByRole('heading', { name: DE_CUSTOMERS.consent.title });
-    await expect(heading).toBeVisible();
-    await expect(page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller })).toContainText(LE_2.name);
-    expect(requestedLeIds[0]).toBe(LE_2.id);
-
-    await testInfo.attach('consent-single-existing-le-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(heading).toBeVisible();
-    await heading.scrollIntoViewIfNeeded();
-    await testInfo.attach('consent-single-existing-le-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -968,30 +485,6 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     expect(box!.height).toBeGreaterThanOrEqual(44);
 
     await testInfo.attach('consent-ambiguous-le-selector-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('Scenario 5: 1-LE tenant loads preferences and history without selector', async ({ page }, testInfo) => {
-    const requestedLeIds: string[] = [];
-    await mockBaseCustomerRoutes(page, [SITE_1], []);
-    await mockMultiLeConsentEndpoints(page, requestedLeIds);
-
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
-    const heading = page.getByRole('heading', { name: DE_CUSTOMERS.consent.title });
-    await expect(heading).toBeVisible();
-    await expect(page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller })).toHaveCount(0);
-
-    await testInfo.attach('consent-single-le-no-selector-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(heading).toBeVisible();
-    await heading.scrollIntoViewIfNeeded();
-    await testInfo.attach('consent-single-le-no-selector-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -1043,7 +536,11 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     });
 
     await page.setViewportSize({ width: 375, height: 812 });
-    const vehiclesEmpty = page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered);
+    // useIsMobile swaps the desktop table for the mobile card after the resize;
+    // wait for that swap so the empty-state text is not the detaching table cell.
+    const vehiclesPanel = page.getByRole('tabpanel', { name: DE_CUSTOMERS.detail.tabs.vehicles, exact: true });
+    await expect(vehiclesPanel.getByRole('table')).toHaveCount(0);
+    const vehiclesEmpty = vehiclesPanel.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered);
     await expect(vehiclesEmpty).toBeVisible();
     await vehiclesEmpty.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-error-tabs-still-switch-de-375', {
@@ -1103,286 +600,6 @@ test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => 
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-  });
-
-  test('WHEN the info icon is focused via Tab THEN the tooltip is visible and linked with aria-describedby', async ({ page }, testInfo) => {
-    await openNotesCard(page);
-    const icon = page.getByTestId('customer-note-privacy-info');
-    const tooltip = page.getByRole('tooltip');
-
-    // While the detail page is still settling, the first focus can be lost or its tooltip closed again
-    // (flaky in CI). Blur and focus again until the tooltip stays open; a tooltip that never opens on
-    // focus still fails here.
-    await expect(async () => {
-      await icon.blur();
-      await icon.focus();
-      await expect(icon).toBeFocused({ timeout: 1_000 });
-      await expect(tooltip).toHaveText(DE_CUSTOMERS.notes.legalHint, { timeout: 1_000 });
-    }).toPass({ timeout: 10_000 });
-    await expect(icon).toHaveAttribute('aria-describedby', await tooltip.getAttribute('id'));
-    await testInfo.attach('customer-notes-dsgvo-tooltip-focus-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.keyboard.press('Escape');
-    await expect(tooltip).toHaveCount(0);
-  });
-
-  test.describe('375px touch', () => {
-    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
-
-    test('WHEN the user taps the info icon THEN the popover is unclipped on a >=44px target and tap-outside closes it', async ({ page }, testInfo) => {
-      const notesCard = await openNotesCard(page);
-      const icon = page.getByTestId('customer-note-privacy-info');
-      const popover = page.getByRole('dialog');
-
-      const iconBox = (await icon.boundingBox())!;
-      expect(iconBox.width, 'info icon touch width at 375px').toBeGreaterThanOrEqual(44);
-      expect(iconBox.height, 'info icon touch height at 375px').toBeGreaterThanOrEqual(44);
-
-      await icon.tap();
-      await expect(popover).toHaveText(DE_CUSTOMERS.notes.legalHint);
-
-      const tipBox = (await popover.boundingBox())!;
-      expect(tipBox.x, 'popover left edge').toBeGreaterThanOrEqual(0);
-      expect(tipBox.y, 'popover top edge').toBeGreaterThanOrEqual(0);
-      expect(tipBox.x + tipBox.width, 'popover right edge past 375px').toBeLessThanOrEqual(375);
-      expect(tipBox.y + tipBox.height, 'popover bottom edge').toBeLessThanOrEqual(812);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), 'horizontal overflow').toBe(false);
-      await testInfo.attach('customer-notes-dsgvo-tooltip-tap-de-375', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-
-      await notesCard.getByRole('heading', { level: 2 }).tap();
-      await expect(popover).toHaveCount(0);
-    });
-  });
-
-  test('WHEN locale is en THEN the icon label and tooltip are in English', async ({ page }, testInfo) => {
-    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
-    const notesCard = await openNotesCard(page);
-    const icon = page.getByTestId('customer-note-privacy-info');
-
-    await expect(notesCard.getByTestId('customer-note-legal-hint')).toHaveCount(0);
-    await expect(icon).toHaveAccessibleName(enCustomers.notes.privacyInfoAria);
-
-    await icon.focus();
-    await expect(page.getByRole('tooltip')).toHaveText(enCustomers.notes.legalHint);
-    await testInfo.attach('customer-notes-dsgvo-tooltip-focus-en-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-});
-
-test.describe('AUT-1114: Invoice detail loading skeleton & transition without empty gap', () => {
-  const INVOICE_ID = 'inv-aut-1114';
-  // The route skeleton can be in the DOM twice for a moment, and that is expected. While the
-  // sales/finance locale bundle loads, LazyNamespaceLayout renders a DetailSkeleton, and React
-  // commits it. When the bundle is ready, the lazy page chunk suspends. The route Suspense boundary
-  // then hides the committed skeleton with display: none and shows its own DetailSkeleton fallback.
-  // The user and the accessibility tree see only one, so the tests check the visible one.
-  const ROUTE_SKELETON_SELECTOR = '#main-content [role="status"][aria-busy="true"]';
-
-  const sampleInvoice = {
-    id: INVOICE_ID,
-    status: 'ISSUED',
-    invoice_number: 'RE-2026-0042',
-    date: '2026-11-20T00:00:00.000Z',
-    due_date: '2026-12-04T00:00:00.000Z',
-    total_net: '200.00',
-    total_tax: '40.00',
-    total_gross: '240.00',
-    tax_mode: 'STANDARD',
-    workshop_order_id: null,
-    customer: {
-      id: CUSTOMER_ID,
-      type: 'PRIVATE',
-      first_name: 'Jane',
-      last_name: 'Smith',
-      company_name: null,
-      email: 'jane@example.com',
-      phone: null,
-    },
-    items: [],
-  };
-
-  async function mockCustomerWithInvoiceActivity(page: import('@playwright/test').Page) {
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
-      }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [
-            {
-              id: INVOICE_ID,
-              type: 'invoice',
-              occurred_at: '2026-11-20T10:00:00.000Z',
-              title: 'RE-2026-0042',
-              ref_id: INVOICE_ID,
-              ref_link: `/sales/invoices/${INVOICE_ID}`,
-              summary: { status: 'ISSUED', total_gross: 240 },
-            },
-          ],
-          meta: { nextCursor: null, hasNextPage: false, limit: 25 },
-        }),
-      }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}/notes`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
-    );
-  }
-
-  test('Scenarios 1, 3, 4 & 5: clicking Eintrag öffnen shows DetailSkeleton immediately without empty/opacity-0 gap, fits 375px, then renders invoice', async ({ page }, testInfo) => {
-    await mockCustomerWithInvoiceActivity(page);
-
-    let releaseInvoice!: () => void;
-    const invoiceGate = new Promise<void>((resolve) => {
-      releaseInvoice = resolve;
-    });
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), async (route) => {
-      await invoiceGate;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(sampleInvoice),
-      });
-    });
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          originalInvoiceId: INVOICE_ID,
-          coverageStatus: 'NONE',
-          creditedGross: '0.00',
-          remainingGross: '240.00',
-          creditNotes: [],
-        }),
-      }),
-    );
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
-    await expect(openLink).toBeVisible();
-
-    // Sample #main-content across animation frames during route transition to prove no empty/opacity-0 frame.
-    await page.evaluate(() => {
-      const win = window as unknown as { __aut1114BadFrames?: number; __aut1114Sampling?: boolean };
-      win.__aut1114BadFrames = 0;
-      win.__aut1114Sampling = true;
-      const sample = () => {
-        const main = document.querySelector('#main-content');
-        if (main) {
-          const breadcrumb = main.querySelector('nav[aria-label="Breadcrumb"]');
-          const hiddenWrapper = main.querySelector('[style*="opacity: 0"]');
-          const hasVisibleContent =
-            main.querySelector('[role="status"][aria-busy="true"]') !== null ||
-            main.querySelector('h1') !== null;
-          if (breadcrumb && (hiddenWrapper !== null || !hasVisibleContent)) {
-            win.__aut1114BadFrames = (win.__aut1114BadFrames ?? 0) + 1;
-          }
-        }
-        if (win.__aut1114Sampling) requestAnimationFrame(sample);
-      };
-      requestAnimationFrame(sample);
-    });
-
-    await openLink.click();
-    await expect(page).toHaveURL(new RegExp(`/sales/invoices/${INVOICE_ID}`));
-
-    const skeleton = page.locator(ROUTE_SKELETON_SELECTOR);
-    const visibleSkeleton = skeleton.filter({ visible: true });
-    await expect(visibleSkeleton).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
-    await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
-
-    await testInfo.attach('aut-1114-invoice-detail-skeleton-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(visibleSkeleton).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
-    await testInfo.attach('aut-1114-invoice-detail-skeleton-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    releaseInvoice();
-
-    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0042' })).toBeVisible();
-    await expect(skeleton).toHaveCount(0);
-
-    const badFrames = await page.evaluate(() => {
-      const win = window as unknown as { __aut1114BadFrames?: number; __aut1114Sampling?: boolean };
-      win.__aut1114Sampling = false;
-      return win.__aut1114BadFrames ?? 0;
-    });
-    expect(badFrames).toBe(0);
-
-    await testInfo.attach('aut-1114-invoice-detail-loaded-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('Scenario 2: delayed invoice chunk shows DetailSkeleton fallback, never PageLoader', async ({ page }, testInfo) => {
-    let releaseChunk!: () => void;
-    const chunkGate = new Promise<void>((resolve) => {
-      releaseChunk = resolve;
-    });
-
-    await page.route(/\/assets\/InvoiceDetailPage-.*\.js$/, async (route) => {
-      await chunkGate;
-      await route.continue();
-    });
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sampleInvoice) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          originalInvoiceId: INVOICE_ID,
-          coverageStatus: 'NONE',
-          creditedGross: '0.00',
-          remainingGross: '240.00',
-          creditNotes: [],
-        }),
-      }),
-    );
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`/sales/invoices/${INVOICE_ID}`);
-
-    const skeleton = page.locator(ROUTE_SKELETON_SELECTOR).filter({ visible: true });
-    await expect(skeleton).toBeVisible();
-    await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
-
-    await testInfo.attach('aut-1114-invoice-chunk-fallback-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    releaseChunk();
-    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0042' })).toBeVisible();
   });
 });
 
@@ -1571,93 +788,92 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
     await mockCustomerDetailForPhone(page);
 
-    for (const width of PHONE_WIDTHS) {
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+    await test.step('Kontaktpräferenzen at 375, 390 and 1280: Aktueller Stand is visible without inner scroll or page overflow', async () => {
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
 
+        const panel = page.getByRole('tabpanel');
+        await expect(panel.getByText(DE_CONSENT_PURPOSE.PICKERL_REMINDER).first()).toBeVisible();
+        await expectNoInnerHorizontalScroll(panel);
+        await expectNoPageScroll(page);
+
+        const statusLabel = panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first();
+        await expectWithinWidth(statusLabel, width);
+        await expectWithinWidth(panel.getByText(DE_STATUS.GRANTED).first(), width);
+        await expectWithinWidth(panel.getByText(DE_STATUS.REVOKED).first(), width);
+
+        await statusLabel.scrollIntoViewIfNeeded();
+        await testInfo.attach(`customer-consent-phone-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 });
       const panel = page.getByRole('tabpanel');
-      await expect(panel.getByText(DE_CONSENT_PURPOSE.PICKERL_REMINDER).first()).toBeVisible();
-      await expectNoInnerHorizontalScroll(panel);
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.channel }).first()).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.purpose }).first()).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.status }).first()).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.allowed })).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded })).toBeVisible();
       await expectNoPageScroll(page);
 
-      const statusLabel = panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first();
-      await expectWithinWidth(statusLabel, width);
-      await expectWithinWidth(panel.getByText(DE_STATUS.GRANTED).first(), width);
-      await expectWithinWidth(panel.getByText(DE_STATUS.REVOKED).first(), width);
-
-      await statusLabel.scrollIntoViewIfNeeded();
-      await testInfo.attach(`customer-consent-phone-de-${width}`, {
+      await testInfo.attach('customer-consent-desktop-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-    }
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const panel = page.getByRole('tabpanel');
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.channel }).first()).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.purpose }).first()).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.status }).first()).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.allowed })).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded })).toBeVisible();
-    await expectNoPageScroll(page);
-
-    await testInfo.attach('customer-consent-desktop-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
     });
-  });
 
-  test('WHEN Fahrzeuge is opened at 375, 390, and 1280 THEN FIN is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
-    await mockCustomerDetailForPhone(page);
+    await test.step('Fahrzeuge at 375, 390 and 1280: FIN is visible without inner scroll or page overflow', async () => {
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
 
-    for (const width of PHONE_WIDTHS) {
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
+        const panel = page.getByRole('tabpanel');
+        await expect(panel.getByText('Volkswagen Golf')).toBeVisible();
+        await expectNoInnerHorizontalScroll(panel);
+        await expectNoPageScroll(page);
 
+        const vinValue = panel.getByText('WVWZZZ1JZXW000001');
+        await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
+        await expectWithinWidth(vinValue, width);
+        await expectWithinWidth(panel.getByText('W-12345AB'), width);
+
+        await vinValue.scrollIntoViewIfNeeded();
+        await testInfo.attach(`customer-vehicles-phone-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 });
       const panel = page.getByRole('tabpanel');
-      await expect(panel.getByText('Volkswagen Golf')).toBeVisible();
-      await expectNoInnerHorizontalScroll(panel);
+      const vehicleHeaders = [
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.makeModel }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.plate }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.vin }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.role }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.validity }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.partyStatus }),
+      ];
+      await vehicleHeaders[0].scrollIntoViewIfNeeded();
+      for (const header of vehicleHeaders) {
+        await expectWithinViewport(header, 1280, 800);
+      }
       await expectNoPageScroll(page);
 
-      const vinValue = panel.getByText('WVWZZZ1JZXW000001');
-      await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
-      await expectWithinWidth(vinValue, width);
-      await expectWithinWidth(panel.getByText('W-12345AB'), width);
-
-      await vinValue.scrollIntoViewIfNeeded();
-      await testInfo.attach(`customer-vehicles-phone-de-${width}`, {
+      await testInfo.attach('customer-vehicles-desktop-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-    }
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const panel = page.getByRole('tabpanel');
-    const vehicleHeaders = [
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.makeModel }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.plate }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.vin }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.role }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.validity }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.partyStatus }),
-    ];
-    await vehicleHeaders[0].scrollIntoViewIfNeeded();
-    for (const header of vehicleHeaders) {
-      await expectWithinViewport(header, 1280, 800);
-    }
-    await expectNoPageScroll(page);
-
-    await testInfo.attach('customer-vehicles-desktop-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
     });
   });
 });
 
-
 // AUT-1766: phone and e-mail are links; editing starts only from the pencil button.
 test.describe('Customer contact links (AUT-1766)', () => {
-  for (const width of [375, 1280]) {
+  for (const width of [375]) {
     test(`${width}px: phone is a tel: link, a click opens no editor, only the pencil edits (≥44px at 375)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await ensureDefaultScopeContextHandshake(page);

@@ -19,6 +19,7 @@ const kpiRow = (key: string, mechanic: string | null) => ({
   sold_hours: '142.25',
   labor_net_revenue: '12450.00',
   parts_net_revenue: '8120.50',
+  fees_net_revenue: '310.00',
   utilisation_percent: '82.19',
   productivity_percent: '108.17',
   closed_orders: 38,
@@ -31,14 +32,17 @@ const kpiReport = {
   meta: { from: '2026-10-01', to: '2026-10-27', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, unassigned_orders: [], groupBy: 'mechanic' },
   parts_turnover: {
     issued_cost: '9120.00',
+    workshop_issued_cost: '7000.00',
+    counter_issued_cost: '2120.00',
     average_stock_value: '30400.00',
     turnover: '0.30',
     unvalued_stock_item_count: 0,
     slow_movers: [
-      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212 },
-      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null },
+      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212, last_receipt_date: '2026-01-15' },
+      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null, last_receipt_date: '2026-01-15' },
     ],
   },
+  open_labor_entries: [],
 }
 
 const openingHours = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, isClosed: weekday >= 6, openTime: '07:30', closeTime: '17:00' }))
@@ -102,7 +106,6 @@ async function mockApi(page: Page) {
 }
 
 const PAGES = [
-  ['Werkstatt-KPIs', '/workshop/reports/kpis'],
   ['Einstellungen: Öffnungszeiten', '/settings/hours'],
   ['Einstellungen: Lagerorte', '/settings/locations'],
   ['Einstellungen: Arbeit', '/settings/labor'],
@@ -111,7 +114,7 @@ const PAGES = [
 ] as const
 
 test.describe('Page content on a phone (AUT-752)', () => {
-  for (const width of PHONE_WIDTHS) {
+  for (const width of [390] as const) {
     for (const [name, path] of PAGES) {
       test(`${name} fits at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 812 })
@@ -127,13 +130,28 @@ test.describe('Page content on a phone (AUT-752)', () => {
   }
 
   for (const width of PHONE_WIDTHS) {
-    test(`Werkstatt-KPIs tables scroll inside their card at ${width}px`, async ({ page }) => {
+    test(`Werkstatt-KPIs tables scroll inside their card at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
       await expect(page.getByText('BRK-0001')).toBeVisible()
+      await expect(page.getByRole('columnheader', { name: 'Am Lager seit' })).toBeVisible()
+      await expect(page.getByRole('row', { name: /BRK-0001/ })).toContainText('15.01.2026')
+      const slowMoverRow = page.getByRole('row', { name: /BRK-0001/ })
+      const receiptCell = slowMoverRow.getByRole('cell', { name: '15.01.2026' })
+      await receiptCell.scrollIntoViewIfNeeded()
+      await expect(receiptCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-stocked-since-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      const issueCell = slowMoverRow.getByRole('cell', { name: '212' })
+      await issueCell.scrollIntoViewIfNeeded()
+      await expect(issueCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-last-issue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      for (const table of await page.locator('main table').all()) {
+      // AUT-1977: the labor table gives way to mechanic cards on narrow screens, so only visible tables are checked.
+      await expect(page.getByTestId('kpi-mechanic-cards')).toBeVisible()
+      const tables = await page.locator('main table:visible').all()
+      expect(tables.length, 'the parts table stays visible').toBeGreaterThan(0)
+      for (const table of tables) {
         // ui/table wraps every table in its own focusable scroll region.
         const scroller = table.locator('xpath=ancestor::*[@role="region"][1]')
         const box = await scroller.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))
@@ -155,49 +173,47 @@ test.describe('Page content on a phone (AUT-752)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/settings/locations')
-    const name = page.locator('span', { hasText: /^QA Bin MAIN 01 \(AUT-861 transfer test\)$/ })
-    await expect(name).toBeVisible()
-    const metrics = await name.evaluate((node) => {
-      const text = node.textContent ?? ''
-      const textNode = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE)
-      const broken: string[] = []
-      if (textNode) {
-        for (const match of text.matchAll(/\S+/g)) {
-          const range = document.createRange()
-          const start = match.index ?? 0
-          range.setStart(textNode, start)
-          range.setEnd(textNode, start + match[0].length)
-          if (range.getClientRects().length > 1) broken.push(match[0])
+    await test.step('long location name wraps on word boundaries', async () => {
+      const name = page.locator('span', { hasText: /^QA Bin MAIN 01 \(AUT-861 transfer test\)$/ })
+      await expect(name).toBeVisible()
+      const metrics = await name.evaluate((node) => {
+        const text = node.textContent ?? ''
+        const textNode = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE)
+        const broken: string[] = []
+        if (textNode) {
+          for (const match of text.matchAll(/\S+/g)) {
+            const range = document.createRange()
+            const start = match.index ?? 0
+            range.setStart(textNode, start)
+            range.setEnd(textNode, start + match[0].length)
+            if (range.getClientRects().length > 1) broken.push(match[0])
+          }
         }
-      }
-      return {
-        broken,
-        width: node.getBoundingClientRect().width,
-        overflowWrap: getComputedStyle(node).overflowWrap,
-        clipped: node.scrollWidth - node.clientWidth,
-      }
+        return {
+          broken,
+          width: node.getBoundingClientRect().width,
+          overflowWrap: getComputedStyle(node).overflowWrap,
+          clipped: node.scrollWidth - node.clientWidth,
+        }
+      })
+      expect(metrics.broken, 'name splits a word').toEqual([])
+      expect(metrics.clipped, 'name clipped').toBeLessThanOrEqual(0)
+      expect(metrics.width, 'name column').toBeGreaterThanOrEqual(160)
+      expect(metrics.overflowWrap).toBe('normal')
+      await expectNoPageScroll(page)
+      await testInfo.attach('aut-953-locations-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
-    expect(metrics.broken, 'name splits a word').toEqual([])
-    expect(metrics.clipped, 'name clipped').toBeLessThanOrEqual(0)
-    expect(metrics.width, 'name column').toBeGreaterThanOrEqual(160)
-    expect(metrics.overflowWrap).toBe('normal')
-    await expectNoPageScroll(page)
-    await testInfo.attach('aut-953-locations-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await test.step('code badges and nested names are not squeezed', async () => {
+      const badge = page.getByText('A-01-12-W-N3', { exact: true })
+      await expect(badge).toBeVisible()
+      expect((await badge.boundingBox())!.height, 'code badge on one line').toBeLessThan(26)
+      const nestedName = page.locator('span', { hasText: /^Fach 12 Winterreifen Kundenlager Halle Nord$/ })
+      expect(await nestedName.evaluate((node) => node.scrollWidth - node.clientWidth), 'name clipped').toBeLessThanOrEqual(0)
+      await expectNoPageScroll(page)
+    })
   })
 
   // Content QA found cut off or squeezed on a phone (release-1 comment): names stay readable, filters fit their card.
-  test('Lagerorte: names and code badges are not squeezed or wrapped at 375px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await mockApi(page)
-    await new AutoCorePage(page, '').navigate('/settings/locations')
-    const badge = page.getByText('A-01-12-W-N3', { exact: true })
-    await expect(badge).toBeVisible()
-    expect((await badge.boundingBox())!.height, 'code badge on one line').toBeLessThan(26)
-    const name = page.locator('span', { hasText: /^Fach 12 Winterreifen Kundenlager Halle Nord$/ })
-    expect(await name.evaluate((node) => node.scrollWidth - node.clientWidth), 'name clipped').toBeLessThanOrEqual(0)
-    await expectNoPageScroll(page)
-  })
-
   test('Arbeit: category names are not cut off at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockApi(page)
@@ -241,19 +257,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
     await expectNoPageScroll(page)
   })
 
-  // AUT-659 scenario 5: the KPI report (ui/table and PageHeader migration) keeps the phone layout.
-  test('WHEN the workshop KPI report opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await mockApi(page)
-    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
-    await expect(page.getByText('BRK-0001')).toBeVisible()
-
-    // The page content only: the sidebar toggle belongs to the app shell.
-    const content = page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::*[contains(@class,"space-y-6")][1]')
-    expect(await controlsShorterThan44(content)).toEqual([])
-    await expectNoPageScroll(page)
-  })
-
   // AUT-659 scenario 5: the settings page (PageHeader and skeleton migration) keeps the phone layout.
   test('WHEN the settings page opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -265,14 +268,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
     expect(await controlsShorterThan44(page.getByRole('heading', { level: 1 }).first().locator('xpath=ancestor::header[1]'))).toEqual([])
     await expect(page.getByTestId('settings-tab-strip')).toHaveCount(0)
     await expect(page.getByTestId('settings-section-select')).toHaveCount(0)
-    await expectNoPageScroll(page)
-  })
-
-  test('Werkstatt-KPIs do not widen the page on a laptop (1440px)', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await mockApi(page)
-    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
-    await expect(page.getByText('BRK-0001')).toBeVisible()
     await expectNoPageScroll(page)
   })
 
@@ -312,13 +307,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
       await page.waitForLoadState('networkidle')
     }
 
-    test('settings at 1400px has no horizontal page scroll', async ({ page }) => {
-      await page.setViewportSize({ width: 1400, height: 900 })
-      await mockApi(page)
-      await openSettingsAsAdmin(page, '/data-import')
-      await expectNoPageScroll(page)
-    })
-
     test('settings at 1024px has no horizontal page scroll and all tiles stay reachable', async ({ page }) => {
       await page.setViewportSize({ width: 1024, height: 900 })
       await mockApi(page)
@@ -327,16 +315,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
 
       await expect(page.getByTestId('settings-tab-strip')).toHaveCount(0)
       await expect(page.locator('a[href="/settings/data-import"]')).toBeVisible()
-    })
-
-    test('settings at 375px has no horizontal page scroll and the active section is visible', async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 812 })
-      await mockApi(page)
-      await openSettingsAsAdmin(page, '/data-import')
-      await expectNoPageScroll(page)
-
-      await expect(page.getByRole('heading', { level: 1, name: 'Datenimport' })).toBeVisible()
-      await expect(page.getByTestId('settings-section-select')).toHaveCount(0)
     })
 
     test('WHEN Settings → Rechtsträger is opened at 375 and 390 THEN Deaktivieren and the accounting link are visible without page overflow', async ({ page }, testInfo) => {

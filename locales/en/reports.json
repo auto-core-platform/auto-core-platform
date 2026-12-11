@@ -1,5 +1,12 @@
 {
   "workshopKpi": {
+    "openEntries": {
+      "title": "Open time entries",
+      "trigger_one": "Show {{count}} open time entry",
+      "trigger_other": "Show {{count}} open time entries",
+      "since": "running since {{when}}",
+      "stale": "over 24 h"
+    },
     "untilToday": "KPIs up to today ({{date}})",
     "pageTitle": "Workshop KPIs",
     "pageDescription": "Utilisation, productivity, and parts turnover.",
@@ -23,6 +30,8 @@
     },
     "never": "Never",
     "laborPerformance": {
+      "rateHintLabel": "Hourly rate explanation",
+      "rateHint": "Avg. hourly rate = net labor ÷ invoiced hrs. Revenue/clocked hr = net labor ÷ clocked hrs. — at 0 hrs.",
       "title": "Labor performance",
       "empty": "No data for the selected period.",
       "metaFooter": "Time zone: {{- timezone}} · {{count}} unassigned",
@@ -34,22 +43,27 @@
         "sold": "Sold",
         "laborNet": "Labor net",
         "partsNet": "Parts net",
+        "feesNet": "Fees net",
         "utilisation": "Utilisation",
         "productivity": "Productivity",
         "orders": "Orders",
         "avgNetPerOrder": "Avg. net/order",
+        "effectiveHourlyRate": "Avg. hourly rate",
+        "revenuePerClockedHour": "Revenue/clocked hr",
         "openTimes": "Open time entries"
       }
     },
     "partsTurnover": {
       "title": "Parts turnover",
-      "summary": "Issued cost: {{issuedCost}} · Avg. stock value: {{averageStock}} · Turnover: {{turnover}}",
+      "summary": "Issue cost: {{issuedCost}} · Avg. stock value: {{averageStock}} · Turnover: {{turnover}}",
+      "issueSplit": "of which workshop: {{workshop}} · counter: {{counter}}",
       "unvaluedStock": "Unvalued stock items: {{count}}",
-      "slowMoversTitle": "Parts with no workshop consumption in the last 90 days",
+      "slowMoversTitle": "Parts in stock over 90 days without issue",
       "columns": {
         "article": "Article",
         "quantity": "Quantity",
         "stockValue": "Stock value",
+        "stockedSince": "In stock since",
         "daysSinceIssue": "Days since issue"
       },
       "slowMoversEmpty": "No matching parts in stock."
@@ -64,12 +78,15 @@
         "soldHours": "Sold hours",
         "laborNetRevenueEur": "Labor net revenue (EUR)",
         "partsNetRevenueEur": "Parts net revenue (EUR)",
+        "feesNetRevenueEur": "Fees net revenue (EUR)",
         "utilisationPercent": "Utilisation (%)",
         "productivityPercent": "Productivity (%)",
         "closedOrders": "Closed orders",
         "avgNetRevenuePerOrderEur": "Net revenue per order (EUR)",
+        "effectiveHourlyRateEur": "Avg. hourly rate invoiced (EUR)",
+        "revenuePerClockedHourEur": "Revenue per clocked hour (EUR)",
         "openLaborEntries": "Open labor entries",
-        "issuedCostEur": "Issued cost (EUR)",
+        "issuedCostEur": "Issue cost (EUR)",
         "averageStockValueEur": "Average stock value (EUR)",
         "turnover": "Parts turnover",
         "unvaluedStockItems": "Unvalued stock items",
@@ -88,6 +105,25 @@
         "slowMover": "Slow mover",
         "reportInfo": "Report info"
       }
+    },
+    "compare": {
+      "label": "Comparison",
+      "previous": "Previous period",
+      "year": "Previous year",
+      "off": "Off",
+      "ppUnit": "pp",
+      "hoursUnit": "h",
+      "range": "Compared with {{range}}",
+      "failed": "Comparison could not be loaded"
+    },
+    "tiles": {
+      "title": "Totals",
+      "utilisation": "Utilisation",
+      "productivity": "Productivity",
+      "sold": "Invoiced hours",
+      "laborNet": "Labor net",
+      "orders": "Orders",
+      "error": "Not loaded"
     }
   }
 }

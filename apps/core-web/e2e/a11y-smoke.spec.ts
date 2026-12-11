@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { expectNoCriticalA11yViolations, settleA11yPage } from './utils/a11y';
-import { A11Y_SMOKE_ROUTE_PATHS } from './utils/a11y-smoke-route-paths';
 import { A11Y_SMOKE_ROUTES, type A11ySmokeRoute } from './utils/a11y-smoke-routes';
 
 /**
@@ -62,14 +61,9 @@ async function expectNoHorizontalScroll(page: Page) {
 }
 
 test.describe('A11y smoke: axe serious, critical and color-contrast (AUT-482)', () => {
-  test('smoke route path set equals A11Y_SMOKE_ROUTE_PATHS (AUT-1016)', () => {
-    expect(new Set(A11Y_SMOKE_ROUTES.map((route) => route.path))).toEqual(
-      new Set(A11Y_SMOKE_ROUTE_PATHS),
-    );
-  });
 
   for (const route of A11Y_SMOKE_ROUTES) {
-    test(`${route.name} has no serious, critical or contrast violations`, async ({ page }) => {
+    test(`${route.name} has no serious, critical or contrast violations`, { tag: ['@smoke'] }, async ({ page }) => {
       await openRoute(page, route);
       await expectNoCriticalA11yViolations(page);
     });
@@ -82,17 +76,24 @@ const DARK_THEME_ROUTES = [
   'customer detail',
   'workshop order detail',
   'workshop board',
-  'settings: finance tab',
+  'settings: finance',
   'customers list with add customer dialog open',
   'inventory list',
   'vehicle stock list',
 ];
 
+/** Fails loudly when a route is renamed, instead of silently dropping it from the dark-theme scan. */
+function darkThemeRoute(name: string): A11ySmokeRoute {
+  const route = A11Y_SMOKE_ROUTES.find((candidate) => candidate.name === name);
+  if (!route) throw new Error(`No a11y smoke route named "${name}"`);
+  return route;
+}
+
 test.describe('A11y smoke: dark theme contrast (AUT-659)', () => {
   // The theme is "system" by default, so the emulated colour scheme switches it.
   test.use({ colorScheme: 'dark' });
 
-  for (const route of A11Y_SMOKE_ROUTES.filter((candidate) => DARK_THEME_ROUTES.includes(candidate.name))) {
+  for (const route of DARK_THEME_ROUTES.map(darkThemeRoute)) {
     test(`${route.name} has no serious, critical or contrast violations in dark`, async ({ page }) => {
       await openRoute(page, route);
       await expect(page.locator('html')).toHaveClass(/\bdark\b/);

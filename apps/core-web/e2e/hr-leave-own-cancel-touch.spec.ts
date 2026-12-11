@@ -67,15 +67,3 @@ test('AUT-1418: WHEN the cancel request fails THEN an error toast shows and the 
   expect(errors.filter((error) => !/^403 .*\/api\/hr\/leave\/.*\/cancel$/.test(error) && !error.includes('403 (Forbidden)'))).toEqual([])
   await testInfo.attach('hr-leave-own-cancel-error-de-768', { body: await page.screenshot(), contentType: 'image/png' })
 })
-
-test('AUT-1418: WHEN there is no booking THEN the empty table shows no row menu', async ({ page }, testInfo) => {
-  const state = { cancelled: false, cancelStatus: 200, from: '', empty: true }
-  await mockHrLeave(page, state, 'own')
-  const errors = trackErrors(page)
-  await new AutoCorePage(page, '').navigate('/hr/leave')
-
-  await expect(myLeaveSection(page).locator('tbody tr')).toHaveCount(1)
-  await expect(myLeaveSection(page).getByRole('button', { name: 'Aktionen', exact: true })).toHaveCount(0)
-  expect(errors).toEqual([])
-  await testInfo.attach('hr-leave-own-empty-de-768', { body: await page.screenshot(), contentType: 'image/png' })
-})

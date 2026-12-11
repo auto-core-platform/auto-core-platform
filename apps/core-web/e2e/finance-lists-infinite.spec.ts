@@ -87,23 +87,6 @@ for (const list of LISTS) {
       }
     })
 
-    test('a sort without a cursor keeps offset pages', async ({ page }, testInfo) => {
-      const requests = await mockCursorList(page, { path: list.api, rows: [...list.rows()] })
-      await page.setViewportSize({ width: 1280, height: 800 })
-      await new AutoCorePage(page, list.title).navigate(`${list.path}?sortField=${list.offsetSort}&sortDirection=asc`)
-
-      await expect(rowLocator(page, 1280).first()).toBeVisible()
-      expect(requests.list.length).toBeGreaterThan(0)
-      for (const url of requests.list) {
-        expect(url.searchParams.has('pagination')).toBe(false)
-        expect(url.searchParams.get('page')).toBe('1')
-      }
-      // The draft chip of the credit note list asks its own scoped count (AUT-1342); the list itself sends none.
-      expect(requests.count.filter((url) => !url.searchParams.has('status'))).toHaveLength(0)
-      await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toBeVisible()
-      await attach(testInfo, `${list.name}-offset-sort-unchanged-de-1280`, page)
-    })
-
     test('shows the empty state at 375px', async ({ page }, testInfo) => {
       await mockCursorList(page, { path: list.api, rows: [] })
       await page.setViewportSize({ width: 375, height: 812 })

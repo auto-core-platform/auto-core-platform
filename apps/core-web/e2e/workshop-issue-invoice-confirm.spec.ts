@@ -78,7 +78,7 @@ async function openIssueDialog(page: Page, language: 'de' | 'en') {
 }
 
 test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
-  test('DE 375px: the dialog shows recipient and sends issue only after confirm', async ({ page }, testInfo) => {
+  test('DE 375px: the dialog shows recipient and sends issue only after confirm', { tag: ['@golden-invoice', '@golden-workshop'] }, async ({ page }, testInfo) => {
     const issueRequests: string[] = []
     const errors = flowErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
@@ -101,7 +101,7 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     expect(errors()).toEqual([])
   })
 
-  test('EN 375px: cancel closes the dialog and issues nothing', async ({ page }, testInfo) => {
+  test('EN 375px: cancel closes the dialog and issues nothing', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const issueRequests: string[] = []
     const errors = flowErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })

@@ -252,7 +252,7 @@ test.describe('Sites settings (AUT-1641)', () => {
     await shot(page, testInfo, 'site-create-dialog-de-375')
   })
 
-  test('WHEN a non-admin opens the sites page THEN no write action is offered', async ({ page }, testInfo) => {
+  test('WHEN a non-admin opens the sites page THEN no write action is offered', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await openSites(page, { role: 'ACCOUNTING' })
     await expect(page.getByRole('button', { name: deSettings.sites.createButton })).toHaveCount(0)
     await expect(page.getByRole('button', { name: deSettings.sites.edit })).toHaveCount(0)

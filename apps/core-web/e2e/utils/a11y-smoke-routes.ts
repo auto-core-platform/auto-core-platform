@@ -367,6 +367,16 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: titleReady(),
   },
   {
+    name: 'parts shortage queue',
+    path: A11Y_SMOKE_PATHS_BY_NAME['parts shortage queue'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/parts-requisitions/shortages', { data: [], meta: { total: 0, page: 1, pageSize: 1, pageCount: 1 } });
+      await mockApi(page, '/api/vendors', createMockListResponse([]));
+    },
+    ready: titleReady(),
+  },
+  {
     name: 'inventory list',
     path: A11Y_SMOKE_PATHS_BY_NAME['inventory list'],
     mock: async (page) => {
@@ -428,6 +438,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     name: 'open campaigns list',
     path: A11Y_SMOKE_PATHS_BY_NAME['open campaigns list'],
     mock: async (page) => {
+      await mockApi(page, '/api/vehicle-notices/open/makes', { data: [] });
       await mockApi(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 });
     },
     ready: titleReady(),

@@ -582,8 +582,8 @@ describe('MCP server (e2e)', () => {
       siteId,
       vendorId: vendor.id,
       vendorName: vendor.name,
-      vendorEmail: vendor.email,
-      vendorAccountNumber: vendor.account_number,
+      vendorEmail: vendor.email ?? '',
+      vendorAccountNumber: vendor.account_number ?? '',
       purchaseOrderId: purchaseOrder.id,
       purchaseOrderNumber: purchaseOrder.order_number,
     };

@@ -21,11 +21,11 @@ import {
   VendorArticlesTab,
   VendorBrandsTab,
   VendorContactCard,
-  VendorInvoicesTab,
-  VendorOrdersTab,
   type VendorDetailResponse,
 } from './vendor-detail-tabs'
+import { VendorOpenOrdersTab } from './vendor-open-orders-tab'
 import { useVendorDetailActions } from './useVendorDetailActions'
+import { VendorInvoicesTab, VendorPayablesSummary } from './vendor-invoices-tab'
 
 function VendorMessage({ children, backLabel }: { children: string; backLabel?: string }) {
   return (
@@ -51,7 +51,7 @@ export default function VendorDetail() {
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
   const canEdit = canUpdateVendor(access)
-  const { setActive, brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
+  const { setActive, brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
@@ -68,9 +68,6 @@ export default function VendorDetail() {
   }
 
   const isInactive = vendor.is_active === false
-  const activeOrders = (vendor.purchase_orders ?? [])
-    .filter((order) => order.status !== 'COMPLETED')
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   return (
     <div className='space-y-6'>
@@ -100,11 +97,13 @@ export default function VendorDetail() {
       />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
-        <div className='space-y-6 lg:col-span-1'>
+        <div className='min-w-0 space-y-6 lg:col-span-1'>
+          <VendorPayablesSummary vendorId={vendor.id} />
           <VendorContactCard
             vendor={vendor}
             canEdit={canEdit}
             onSaveField={saveField}
+            onSaveContacts={saveContacts}
             failures={failures}
             onRetryField={retryField}
             onDismissField={dismissField}
@@ -124,7 +123,7 @@ export default function VendorDetail() {
 
         <div className='min-w-0 lg:col-span-2'>
           <Tabs defaultValue='orders'>
-            <TabsList>
+            <TabsList className='max-w-full justify-start overflow-x-auto'>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='invoices'>{t('vendors.detail.tabs.invoiceHistory', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='brands'>{t('vendors.detail.tabs.supportedBrands', { ns: 'finance' })}</TabsTrigger>
@@ -132,10 +131,10 @@ export default function VendorDetail() {
             </TabsList>
 
             <TabsContent value='orders' className='mt-4'>
-              <VendorOrdersTab orders={activeOrders} />
+              <VendorOpenOrdersTab vendorId={vendor.id} />
             </TabsContent>
             <TabsContent value='invoices' className='mt-4'>
-              <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />
+              <VendorInvoicesTab vendorId={vendor.id} />
             </TabsContent>
             <TabsContent value='brands' className='mt-4'>
               <VendorBrandsTab vendor={vendor} canEdit={canEdit} brandIds={brandIds} isUpdating={isUpdating} onChange={changeBrands} />

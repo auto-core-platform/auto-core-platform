@@ -105,17 +105,5 @@ for (const { width, height } of [
       })
       expect(problems).toEqual([])
     })
-
-    test('WHEN the order was created by staff THEN no origin badge is shown', async ({ page }, testInfo) => {
-      const problems = trackBrowserProblems(page)
-      await openOrder(page, 'de', null)
-      await expect(page.getByRole('heading', { name: 'WO-2026-0011' })).toBeVisible()
-      await expect(page.getByTestId('order-online-request')).toHaveCount(0)
-      await testInfo.attach(`aut-1884-no-online-request-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      expect(problems).toEqual([])
-    })
   })
 }

@@ -20,16 +20,32 @@ const TEXT_MAX_LENGTH = 200;
 
 type RegisterIntakeContext = {
   customerId?: string;
+  vin?: unknown;
+  plate?: unknown;
 };
 
-export class RegisterIntakeDto {
-  @ApiProperty()
-  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
-  vin!: string;
+const isBlank = (value: unknown): boolean =>
+  typeof value !== 'string' || value.trim() === '';
 
-  @ApiProperty()
+// A walk-in without registration papers gives the plate only: plate OR VIN is enough (AUT-1948).
+// A present non-string (e.g. a number) must still reach @IsString.
+const isPresent = (value: unknown): boolean =>
+  value !== undefined && value !== null && value !== '';
+const vinNeedsCheck = (o: RegisterIntakeContext) =>
+  isPresent(o.vin) || isBlank(o.plate);
+const plateNeedsCheck = (o: RegisterIntakeContext) =>
+  isPresent(o.plate) || isBlank(o.vin);
+
+export class RegisterIntakeDto {
+  @ApiPropertyOptional({ description: 'Required when plate is missing' })
+  @ValidateIf(vinNeedsCheck)
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
-  plate!: string;
+  vin?: string;
+
+  @ApiPropertyOptional({ description: 'Required when vin is missing' })
+  @ValidateIf(plateNeedsCheck)
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
+  plate?: string;
 
   @ApiProperty()
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)

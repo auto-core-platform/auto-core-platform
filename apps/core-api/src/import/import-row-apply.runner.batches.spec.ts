@@ -252,7 +252,10 @@ describe('RowByRowApplyRunner batches and job state', () => {
     let lastResult: SerializedImportJob | undefined;
 
     while (resumeAfter < totalRows) {
-      const pageLen = Math.min(IMPORT_APPLY_BATCH_SIZE, totalRows - resumeAfter);
+      const pageLen = Math.min(
+        IMPORT_APPLY_BATCH_SIZE,
+        totalRows - resumeAfter,
+      );
       lastResult = await runner.run(
         applyInput(makeSkipRows(pageLen, resumeAfter + 1), { totalsJson }),
         CUSTOMER,
@@ -303,9 +306,7 @@ describe('RowByRowApplyRunner batches and job state', () => {
 
     expect(lastResult?.status).toBe(ImportJobStatus.APPLIED);
     expect(lastResult?.totals.skip).toBe(IMPORT_APPLY_BATCH_SIZE);
-    expect(lastResult?.totals.error).toBe(
-      totalRows - IMPORT_APPLY_BATCH_SIZE,
-    );
+    expect(lastResult?.totals.error).toBe(totalRows - IMPORT_APPLY_BATCH_SIZE);
     expect(worker.last_committed_apply_seq).toBe(totalRows);
     expect(appliedUpdates).toHaveLength(1);
   });

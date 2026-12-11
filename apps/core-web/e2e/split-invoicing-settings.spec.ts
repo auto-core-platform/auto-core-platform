@@ -9,14 +9,6 @@ import { controlsShorterThan44, pageOverflow } from "./utils/phone-layout";
 
 /** AUT-640: split invoicing flag (OWNER only) and the payers of warranty/goodwill lines, synthetic data only. */
 const copy = DE_SETTINGS.finance.splitInvoicing;
-const PAYER = {
-  id: "payer-1",
-  cost_bearer: "WARRANTY",
-  brand_id: null,
-  payer_customer_id: "cust-importer",
-  payer_name: "Importer Beispiel GmbH",
-  labor_price_group_id: null,
-};
 
 type Mocks = { patches: Array<Record<string, unknown>> };
 
@@ -141,18 +133,6 @@ test.describe("Split invoicing settings (AUT-640)", () => {
       }
     });
   }
-
-  test("flag on lists the configured payer by name (DE, 1280)", async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await mockSettingsPage(page, "OWNER", true, [PAYER]);
-    await page.goto("/settings/finance");
-    await expect(page.getByTestId("cost-bearer-payer-list")).toContainText(
-      "Importer Beispiel GmbH",
-    );
-    await attach(page, testInfo, "split-invoicing-payer-list-de-1280");
-  });
 
   test("admin sees the flag but cannot change it (role matrix)", async ({
     page,

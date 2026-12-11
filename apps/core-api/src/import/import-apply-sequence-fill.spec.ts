@@ -34,7 +34,9 @@ describe('fillImportJobApplySequences SQL order', () => {
             : ImportRowAction.CREATE;
       return plannedRow(rowNo, action);
     });
-    const memoryOrder = orderVehiclePartyApplyRows(fileRows).map((r) => r.row_no);
+    const memoryOrder = orderVehiclePartyApplyRows(fileRows).map(
+      (r) => r.row_no,
+    );
     const updatesFirst = fileRows
       .slice()
       .sort((a, b) => {

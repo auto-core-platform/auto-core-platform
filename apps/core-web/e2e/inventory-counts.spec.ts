@@ -142,7 +142,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
 }
 
 test.describe('Inventory counts (AUT-1197): create, open, count, review, complete, post, cancel', () => {
-  test('Scenario 1: an admin creates and opens a count for one warehouse and lines appear with expected quantities', async ({ page }, testInfo) => {
+  test('Scenario 1: an admin creates and opens a count for one warehouse and lines appear with expected quantities', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const mock = await mockCounts(page, null)
     await page.goto('/inventory-counts')
@@ -183,7 +183,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-entry-trail-de-1280')
   })
 
-  test('web entry: a counted quantity is written as an entry and shown on the line', async ({ page }, testInfo) => {
+  test('web entry: a counted quantity is written as an entry and shown on the line', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const mock = await mockCounts(page, countIn('COUNTING'))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
@@ -214,7 +214,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
   })
 
-  test('Scenario 3: a posting blocked by reserved stock names the lines and nothing posts', async ({ page }, testInfo) => {
+  test('Scenario 3: a posting blocked by reserved stock names the lines and nothing posts', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const mock = await mockCounts(page, countIn('COMPLETED'), { blockPost: true })
     await page.goto(`/inventory-counts/${COUNT_ID}`)
@@ -386,7 +386,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-complete-as-zero-trail-de-1280')
   })
 
-  test('AUT-2114 scenario 4: a fully counted count completes at once without a prompt', async ({ page }, testInfo) => {
+  test('AUT-2114 scenario 4: a fully counted count completes at once without a prompt', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const lines = countIn('COUNTING').lines.map((l) => ({ ...l, countedQty: '10' }))
     const mock = await mockCounts(page, countIn('COUNTING', { lines, countedLineCount: 2 }))

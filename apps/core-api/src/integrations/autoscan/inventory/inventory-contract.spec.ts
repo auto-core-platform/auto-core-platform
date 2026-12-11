@@ -59,6 +59,8 @@ describe('inventory acquisition responses conform to the WSDL types (AUT-1198)',
       expect(xml).toContain('<IsAcquired>true</IsAcquired>');
       expect(xml).toContain('<IsAcquired>false</IsAcquired>');
       expect(xml).toContain('Oil filter &amp; &lt;seal&gt;');
+      // autoscan treats any LotTracking as a lot-tracked article and asks for a batch on count (AUT-2433).
+      expect(xml).not.toContain('<LotTracking>');
     },
   );
 
@@ -108,6 +110,8 @@ describe('inventory acquisition responses conform to the WSDL types (AUT-1198)',
       'UpdateInventoryAcquisitionLineItemResponse',
     );
     expect(updated).toContain('<ActualQuantity>8.000</ActualQuantity>');
+    expect(added).not.toContain('<LotTracking>');
+    expect(updated).not.toContain('<LotTracking>');
   });
 
   it('FinishInventoryAcquisition answers the base fields only', () => {

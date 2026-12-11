@@ -1,4 +1,8 @@
-import { AuditLogAction, ImportEntityType, ImportRowAction } from '@prisma/client';
+import {
+  AuditLogAction,
+  ImportEntityType,
+  ImportRowAction,
+} from '@prisma/client';
 import {
   ACTOR_DB_ID,
   ACTOR_EMAIL,

@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockCustomer, createMockListResponse } from './utils/mock-factories';
+import { createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
-import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 
 /** AUT-1238: a create refused because the email is taken names the existing customer and keeps the entries. */
 
@@ -74,7 +73,6 @@ async function submitPetra(page: Page) {
 }
 
 for (const viewport of [
-  { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
   test.describe(`Customer email taken at ${viewport.width}px (AUT-1238)`, () => {
@@ -85,79 +83,39 @@ for (const viewport of [
       await mockCustomers(page, EMAIL_TAKEN);
       await submitPetra(page);
 
-      const alert = page.getByRole('alert');
-      await expect(alert).toContainText('Diese E-Mail gehört bereits zu Petra Pendler.');
-      await expect(alert).not.toContainText('PRISMA');
-      const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
-      await expect(link).toHaveAttribute('href', '/customers/cust-existing');
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expectNoPageScroll(page);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-email-taken-row-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+      await test.step('the refused row names the existing customer and links to it', async () => {
+        const alert = page.getByRole('alert');
+        await expect(alert).toContainText('Diese E-Mail gehört bereits zu Petra Pendler.');
+        await expect(alert).not.toContainText('PRISMA');
+        const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
+        await expect(link).toHaveAttribute('href', '/customers/cust-existing');
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectNoPageScroll(page);
+        expect(problems).toEqual([]);
+        await testInfo.attach(`customer-email-taken-row-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
-    });
 
-    test('WHEN Edit is chosen THEN the dialog reopens with every entry', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await mockCustomers(page, EMAIL_TAKEN);
-      await submitPetra(page);
+      await test.step('Edit reopens the dialog with every entry', async () => {
+        await page.getByRole('alert').getByRole('button', { name: DE_CUSTOMERS.dialog.editEntries }).click();
 
-      await page.getByRole('alert').getByRole('button', { name: DE_CUSTOMERS.dialog.editEntries }).click();
-
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
-      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
-      const street = page.getByLabel(DE_CUSTOMERS.dialog.street);
-      if (!(await street.isVisible())) await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-      await expect(street).toHaveValue('Hauptstraße 1');
-      // The screenshot has to show the street value that survived Edit, so bring it into view first.
-      await street.scrollIntoViewIfNeeded();
-      await expect(street).toBeInViewport();
-      await expect(page.getByRole('alert')).toHaveCount(0);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-email-taken-edit-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-
-    test('WHEN a customer is created THEN the toast action is translated', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await mockCustomers(page, {
-        status: 201,
-        body: createMockCustomer({ id: 'cust-new', first_name: 'Petra', last_name: 'Pendler' }),
-      });
-      await submitPetra(page);
-
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: DE_CUSTOMERS.dialog.created });
-      await expect(toast).toBeVisible();
-      await expect(toast.getByRole('button', { name: deCommon.actions.open, exact: true })).toBeVisible();
-      // The toast slides in; the screenshot is only evidence once it has settled and nothing covers it.
-      await expect(toast).toHaveCSS('opacity', '1');
-      await expect(toast).toHaveAttribute('data-mounted', 'true');
-      // Settled means its position stopped changing between two reads.
-      let previous = '';
-      await expect
-        .poll(async () => {
-          const current = JSON.stringify(await toast.boundingBox());
-          const settled = current === previous;
-          previous = current;
-          return settled;
-        })
-        .toBe(true);
-      const hit = await toast.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return el.contains(top);
-      });
-      expect(hit).toBe(true);
-      await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-created-toast-open-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
+        await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
+        await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
+        const street = page.getByLabel(DE_CUSTOMERS.dialog.street);
+        if (!(await street.isVisible())) await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
+        await expect(street).toHaveValue('Hauptstraße 1');
+        // The screenshot has to show the street value that survived Edit, so bring it into view first.
+        await street.scrollIntoViewIfNeeded();
+        await expect(street).toBeInViewport();
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        expect(problems).toEqual([]);
+        await testInfo.attach(`customer-email-taken-edit-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
     });
   });

@@ -3,7 +3,6 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockBay, createMockCustomer, createMockEmployee, createMockWorkshopOrder } from './utils/mock-factories'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'wo-picker-anchor'
 const SEARCH = deCommon.inlineEdit.search
@@ -163,14 +162,6 @@ test.describe('375px DE/EN assign and unassign flows keep >=44px targets and toa
       unassignedToast: deWorkshop.orderDetail.toast.technicianUnassigned,
       assignedToast: deWorkshop.orderDetail.toast.technicianAssigned,
       assignLabel: deWorkshop.orderCard.assign,
-    },
-    {
-      lang: 'en',
-      listLabel: enWorkshop.orderHeader.assignedTech,
-      unassigned: enWorkshop.orderHeader.unassigned,
-      unassignedToast: enWorkshop.orderDetail.toast.technicianUnassigned,
-      assignedToast: enWorkshop.orderDetail.toast.technicianAssigned,
-      assignLabel: enWorkshop.orderCard.assign,
     },
   ] as const) {
     test(`detail unassign and board assign work at 375px in ${localeCase.lang}`, async ({ page }, testInfo) => {

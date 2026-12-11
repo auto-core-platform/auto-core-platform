@@ -18,7 +18,9 @@ describe('technical import row retry', () => {
     expect(isTechnicalImportRowErrorCode('lease_lost')).toBe(true);
     expect(isTechnicalImportRowErrorCode('VEHICLE_PARTY_OVERLAP')).toBe(false);
     expect(
-      isTechnicalImportRowErrorCode(IMPORT_ERROR_CODES.DUPLICATE_EXTERNAL_ID_IN_FILE),
+      isTechnicalImportRowErrorCode(
+        IMPORT_ERROR_CODES.DUPLICATE_EXTERNAL_ID_IN_FILE,
+      ),
     ).toBe(false);
   });
 
@@ -54,9 +56,9 @@ describe('technical import row retry', () => {
       { row_no: 2, action: ImportRowAction.CREATE },
       { row_no: 8, action: ImportRowAction.CREATE },
     ] as never;
-    expect(mergeTechnicalRetryBatch(retry, after, 10).rows.map((row) => row.row_no)).toEqual([
-      2, 8,
-    ]);
+    expect(
+      mergeTechnicalRetryBatch(retry, after, 10).rows.map((row) => row.row_no),
+    ).toEqual([2, 8]);
   });
 
   it('drops a committed retry row and keeps the cursor fields', () => {

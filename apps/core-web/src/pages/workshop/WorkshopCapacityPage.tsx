@@ -1,13 +1,15 @@
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { CapacityWeekContent } from '@/components/workshop/capacity/CapacityWeekContent'
 import { CapacitySiteNote, CapacitySiteSelect } from '@/components/workshop/capacity/CapacitySiteSelect'
 import { useCapacitySiteView } from '@/features/workshop/capacity/use-capacity-site-view'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
+import { CapacityWeekContent, type CapacityView } from '@/components/workshop/capacity/CapacityWeekContent'
 import { CapacityWeekToolbar } from '@/components/workshop/capacity/CapacityWeekToolbar'
 import { useCapacityWeekParam } from '@/features/workshop/capacity-week-param'
 import { addLocalDays } from '@/features/workshop/planner/planner-time'
@@ -21,6 +23,25 @@ function CapacityOverbookedInfoPopover() {
   )
 }
 
+const CAPACITY_VIEWS = ['bay', 'mechanic'] as const
+
+/** `?view=mechanic` selects the mechanic grid; the bay grid is the default and keeps the URL clean. */
+function useCapacityView(): [CapacityView, (view: CapacityView) => void] {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view: CapacityView = searchParams.get('view') === 'mechanic' ? 'mechanic' : 'bay'
+  const setView = (next: CapacityView) =>
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous)
+        if (next === 'mechanic') params.set('view', 'mechanic')
+        else params.delete('view')
+        return params
+      },
+      { replace: true },
+    )
+  return [view, setView]
+}
+
 function CapacityHolidaysHint({ weekStart }: { weekStart: string | undefined }) {
   if (!weekStart) return null
   return <MissingHolidaysHint variant="openDays" startOn={weekStart} endOn={addLocalDays(weekStart, 6)} />
@@ -28,6 +49,7 @@ function CapacityHolidaysHint({ weekStart }: { weekStart: string | undefined }) 
 
 export default function WorkshopCapacityPage() {
   const { t } = useTranslation('workshop')
+  const [view, setView] = useCapacityView()
   const [anchorWeek, setAnchorWeek] = useCapacityWeekParam()
   const siteView = useCapacitySiteView()
   const capacity = useWorkshopCapacityWeek(anchorWeek, siteView.viewSite?.id)
@@ -46,7 +68,10 @@ export default function WorkshopCapacityPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CapacityWeekToolbar shownWeekStart={shownWeekStart} week={week} onWeekChange={setAnchorWeek} />
-        <CapacityOverbookedInfoPopover />
+        <div className="flex flex-wrap items-center gap-2">
+          <BoardViewToggle value={view} onChange={(mode) => setView(mode === 'mechanic' ? 'mechanic' : 'bay')} modes={CAPACITY_VIEWS} />
+          <CapacityOverbookedInfoPopover />
+        </div>
       </div>
 
       {/* Holidays are checked for the active site only: no hint while another site is viewed. */}
@@ -64,6 +89,7 @@ export default function WorkshopCapacityPage() {
       ) : (
         <CapacityWeekContent
           week={week}
+          view={view}
           readOnly={Boolean(siteView.viewSite)}
           isPlaceholderData={capacity.isPlaceholderData}
         />

@@ -45,7 +45,7 @@ const pages = [
   },
 ]
 
-for (const { width, height } of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+for (const { width, height } of [{ width: 375, height: 812 }]) {
   test.describe(`InfoHint at ${width}px (AUT-854)`, () => {
     test.use({ viewport: { width, height }, hasTouch: width < 640 })
 

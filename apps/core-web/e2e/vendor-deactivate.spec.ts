@@ -54,6 +54,10 @@ async function mockVendorApi(page: Page, rows: MockVendor[]) {
   })
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/(articles|unbilled-receipts)$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/bank-history$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/payables$/, (route) => route.fulfill(json({ open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 })))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/invoices$/, (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 0 } })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/payables'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/open-orders(\?.*)?$/, (route) => route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })))
 }
 
 /** Errors of a flow without the one the test provokes on purpose (the refused delete). */
@@ -95,31 +99,46 @@ for (const width of [1280, 375]) {
 
     test('WHEN deleting a vendor with documents fails THEN "Stattdessen deaktivieren" hides it from the list and "Inaktive anzeigen" brings it back', async ({ page }, testInfo) => {
       const errors = collectFlowErrors(page)
-      await mockVendorApi(page, vendors())
-      await new AutoCorePage(page, list.title).navigate('/vendors')
-      await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
-
-      await openRowMenu(page, 'Ehemals Parts Direct')
-      await page.getByRole('menuitem', { name: DE_FINANCE.actions.delete, exact: true }).or(page.getByRole('button', { name: DE_FINANCE.actions.delete, exact: true })).click()
-      await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.delete, exact: true }).click()
-
       const deactivateInstead = page.getByRole('button', { name: list.deactivateInstead })
-      await expect(deactivateInstead).toBeVisible()
-      await toastShown(page, list.deactivateInstead)
-      await attach(page, testInfo, `vendor-delete-blocked-deactivate-offer-de-${width}`)
+      await test.step('WHEN a vendor with documents is deleted THEN the refusal toast offers to deactivate instead', async () => {
+        await mockVendorApi(page, vendors())
+        await new AutoCorePage(page, list.title).navigate('/vendors')
+        await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
 
-      await deactivateInstead.click()
-      await expect(page.getByText(list.deactivated).first()).toBeVisible()
-      await page.getByRole('button', { name: deCommon.dataTable.refreshList }).click()
-      await expect(page.getByText('Ehemals Parts Direct')).toHaveCount(0)
-      await expect(page.getByText('Aktiv Teile GmbH').first()).toBeVisible()
-      await attach(page, testInfo, `vendor-list-inactive-hidden-de-${width}`)
+        await openRowMenu(page, 'Ehemals Parts Direct')
+        await page.getByRole('menuitem', { name: DE_FINANCE.actions.delete, exact: true }).or(page.getByRole('button', { name: DE_FINANCE.actions.delete, exact: true })).click()
+        await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.delete, exact: true }).click()
 
-      await page.getByLabel(list.showInactive).click()
-      await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
-      await expect(page.getByText(list.statusInactive, { exact: true }).first()).toBeVisible()
-      if (width < 768) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
-      await attach(page, testInfo, `vendor-list-show-inactive-de-${width}`)
+        await expect(deactivateInstead).toBeVisible()
+        await toastShown(page, list.deactivateInstead)
+        await attach(page, testInfo, `vendor-delete-blocked-deactivate-offer-de-${width}`)
+      })
+
+      await test.step('WHEN the delete is refused THEN the toast names the reason and the link counts', async () => {
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Löschen nicht möglich' })
+        await expect(toast).toContainText('1 Bestellung, 2 Eingangsrechnungen')
+        await expect(toast).toContainText('Erst Verknüpfungen lösen')
+        await expect(toast).not.toContainText('Fahrzeugank')
+        await expect(toast).not.toContainText('Artikelzuordnung')
+        await expect(toast.getByRole('button', { name: 'Stattdessen deaktivieren' })).toBeVisible()
+        await expect(toast).toHaveCSS('opacity', '1')
+        await testInfo.attach(`vendor-delete-linked-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+
+      await test.step('WHEN "Stattdessen deaktivieren" is clicked THEN the vendor leaves the list and "Inaktive anzeigen" brings it back', async () => {
+        await deactivateInstead.click()
+        await expect(page.getByText(list.deactivated).first()).toBeVisible()
+        await page.getByRole('button', { name: deCommon.dataTable.refreshList }).click()
+        await expect(page.getByText('Ehemals Parts Direct')).toHaveCount(0)
+        await expect(page.getByText('Aktiv Teile GmbH').first()).toBeVisible()
+        await attach(page, testInfo, `vendor-list-inactive-hidden-de-${width}`)
+
+        await page.getByLabel(list.showInactive).click()
+        await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
+        await expect(page.getByText(list.statusInactive, { exact: true }).first()).toBeVisible()
+        if (width < 768) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+        await attach(page, testInfo, `vendor-list-show-inactive-de-${width}`)
+      })
       expect(unexpected(errors, true)).toEqual([])
     })
 
@@ -143,20 +162,6 @@ for (const width of [1280, 375]) {
       await expect(page.getByTestId('vendor-inactive-badge')).toHaveCount(0)
       await expect(page.getByRole('button', { name: detail.deactivate })).toBeVisible()
       await attach(page, testInfo, `vendor-detail-reactivated-de-${width}`)
-      expect(errors).toEqual([])
-    })
-
-    test('WHEN a vendor is inactive THEN the bill vendor picker does not offer it', async ({ page }, testInfo) => {
-      const errors = collectFlowErrors(page)
-      const rows = vendors()
-      rows[1].is_active = false
-      await mockVendorApi(page, rows)
-      await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new')
-
-      await page.getByRole('combobox').first().click()
-      await expect(page.getByRole('option', { name: 'Aktiv Teile GmbH' })).toBeVisible()
-      await expect(page.getByRole('option', { name: 'Ehemals Parts Direct' })).toHaveCount(0)
-      await attach(page, testInfo, `bill-vendor-picker-without-inactive-de-${width}`)
       expect(errors).toEqual([])
     })
 

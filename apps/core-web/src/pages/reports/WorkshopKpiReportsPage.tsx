@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils'
 import { KPI_UNASSIGNED_ROW_KEY, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard } from './workshop-kpi-report-cards'
+import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
+import { KpiTiles } from './workshop-kpi-summary'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 type ReportsTranslate = TFunction<'reports'>
@@ -43,10 +45,13 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     t('workshopKpi.csv.headers.soldHours'),
     t('workshopKpi.csv.headers.laborNetRevenueEur'),
     t('workshopKpi.csv.headers.partsNetRevenueEur'),
+    t('workshopKpi.csv.headers.feesNetRevenueEur'),
     t('workshopKpi.csv.headers.utilisationPercent'),
     t('workshopKpi.csv.headers.productivityPercent'),
     t('workshopKpi.csv.headers.closedOrders'),
     t('workshopKpi.csv.headers.avgNetRevenuePerOrderEur'),
+    t('workshopKpi.csv.headers.effectiveHourlyRateEur'),
+    t('workshopKpi.csv.headers.revenuePerClockedHourEur'),
     t('workshopKpi.csv.headers.openLaborEntries'),
     t('workshopKpi.csv.headers.issuedCostEur'),
     t('workshopKpi.csv.headers.averageStockValueEur'),
@@ -61,7 +66,7 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     t('workshopKpi.csv.headers.grouping'),
     t('workshopKpi.csv.headers.unassignedMechanics'),
   ]
-  const emptyWorkMetrics = ['', '', '', '', '', '', '', '', '', '']
+  const emptyWorkMetrics = ['', '', '', '', '', '', '', '', '', '', '', '', '']
   const emptyTurnoverMetrics = ['', '', '', '']
   const emptySlowMoverDetails = ['', '', '', '', '']
   const dateRange = `${report.meta.from}–${report.meta.to}`
@@ -79,10 +84,13 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     row.sold_hours,
     row.labor_net_revenue,
     row.parts_net_revenue,
+    row.fees_net_revenue,
     row.utilisation_percent ?? '',
     row.productivity_percent ?? '',
     String(row.closed_orders),
     row.average_net_revenue_per_order ?? '',
+    row.effective_hourly_rate ?? '',
+    row.revenue_per_clocked_hour ?? '',
     String(row.open_labor_entry_count),
     ...emptyTurnoverMetrics,
     ...emptySlowMoverDetails,
@@ -145,6 +153,7 @@ export default function WorkshopKpiReportsPage() {
   const { siteId, from, to, groupBy, update } = useWorkshopKpiUrlState()
   const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
   const report = useWorkshopKpiReport({ siteId: selectedSiteId, from, to, groupBy })
+  const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
   const missingValue = t('common:placeholders.missing')
 
   const exportCsv = useCallback(() => {
@@ -170,18 +179,22 @@ export default function WorkshopKpiReportsPage() {
         from={from}
         to={to}
         groupBy={groupBy}
+        compare={compare}
         onSiteChange={(value) => update('siteId', value)}
         onFromChange={(value) => update('from', value)}
         onToChange={(value) => update('to', value)}
         onGroupByChange={(value) => update('groupBy', value)}
+        onCompareChange={setCompare}
       />
       {report.isError && (
         <p role="alert" className="text-sm text-destructive">
           {getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
         </p>
       )}
+      <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />
-      <LaborPerformanceCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
+      <KpiTiles totals={report.data?.totals} previousTotals={previousReport?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
+      <LaborPerformanceCard report={report.data} previousReport={previousReport} isLoading={report.isLoading} missing={missingValue} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
   )

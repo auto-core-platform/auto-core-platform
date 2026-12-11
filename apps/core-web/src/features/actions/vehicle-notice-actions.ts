@@ -11,9 +11,12 @@ export type VehicleNoticeActionContext = {
   onResolve: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED') => void
 }
 
+export type OpenCampaignsBulkContext = { onBulkDone: (count: number) => void }
+
 export type OpenCampaignsPagerContext = { onPage: (delta: -1 | 1) => void }
 
 type NoticeAction = EntityActionDefinition<VehicleNotice, VehicleNoticeActionContext>
+type BulkAction = EntityActionDefinition<number, OpenCampaignsBulkContext>
 type PagerAction = EntityActionDefinition<null, OpenCampaignsPagerContext>
 
 export type OpenCampaignsPlanningContext = {
@@ -72,6 +75,19 @@ export function createOpenCampaignsPagerActions(t: TFunction<'vehicles'>) {
     run: (_record, { onPage }) => onPage(1),
   } satisfies PagerAction
   return { previous, next }
+}
+
+/** Bulk "Erledigt" on the selected rows of the "Offene Aktionen" list. */
+export function createOpenCampaignsBulkActions(t: TFunction<'vehicles'>) {
+  const markDone = {
+    id: ids.vehicleOpenCampaignsBulkDone,
+    kind: 'run',
+    label: t('openCampaigns.bulk.markDone'),
+    isAllowed: canManageVehicleParties,
+    isEnabled: (count) => count > 0,
+    run: (count, { onBulkDone }) => onBulkDone(count),
+  } satisfies BulkAction
+  return { markDone }
 }
 
 /** Quick actions of the "Offene Aktionen" rows that have an open order: add one, select all, add the selection. */

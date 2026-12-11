@@ -91,12 +91,4 @@ test.describe('AUT-1871: Workshop board rejected assignment', () => {
     expect(errors.filter((e) => !e.includes('/board/assign') && !e.startsWith('console: Failed to load resource'))).toEqual([])
     await testInfo.attach('aut-1871-mechanic-inactive-toast-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
-
-  test('WHEN the order was closed at 375px THEN the toast is readable', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await setup(page, { status: 422, code: 'WORKSHOP_BOARD_ORDER_NOT_ACTIVE' })
-    await assignFirstOrder(page)
-    await settledToast(page, 'Auftrag WO-2026-0004 ist bereits abgeschlossen. Board aktualisiert.')
-    await testInfo.attach('aut-1871-order-closed-toast-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
 })

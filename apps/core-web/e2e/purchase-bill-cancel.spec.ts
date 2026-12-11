@@ -168,19 +168,21 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await testInfo.attach('purchase-bill-paid-no-cancel-hint-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  for (const width of PHONE_WIDTHS) {
-    test(`WHEN Storno-Dialog auf ${width}px THEN kein Seiten-Scroll und Eingaben mindestens 44px`, async ({ page }, testInfo) => {
-      await mockBill(page)
-      await page.setViewportSize({ width, height: 812 })
-      await openBill(page)
+  test('WHEN Storno-Dialog auf 375px und 390px THEN kein Seiten-Scroll und Eingaben mindestens 44px', async ({ page }, testInfo) => {
+    await mockBill(page)
+    for (const width of PHONE_WIDTHS) {
+      await test.step(`Storno-Dialog auf ${width}px`, async () => {
+        await page.setViewportSize({ width, height: 812 })
+        await openBill(page)
 
-      expect(await pageOverflow(page), 'bill page before the dialog').toBeLessThanOrEqual(0)
-      await page.getByRole('button', { name: CANCEL.action }).click()
-      const dialog = page.getByRole('dialog', { name: CANCEL.title })
-      expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
-      expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
-      expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
-      await testInfo.attach(`purchase-bill-cancel-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-  }
+        expect(await pageOverflow(page), 'bill page before the dialog').toBeLessThanOrEqual(0)
+        await page.getByRole('button', { name: CANCEL.action }).click()
+        const dialog = page.getByRole('dialog', { name: CANCEL.title })
+        expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
+        expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
+        expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+        await testInfo.attach(`purchase-bill-cancel-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+  })
 })
