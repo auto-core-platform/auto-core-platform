@@ -1,40 +1,101 @@
 import * as React from 'react'
 import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
-import { useUpdateWorkshopOrder } from '@/api/workshop'
+import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { formatDateLabel, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
-export function usePlannerPendingReschedule(t: TFunction<'workshop'>) {
+type RescheduleContext = {
+  bookings: PlannerBooking[]
+  bays?: Array<{ id: string; name: string }>
+  plannerTimezone: string
+}
+
+type Slot = { bayId: string; startIso: string; endIso: string }
+
+function slotLabel(slot: Slot, context: RescheduleContext): string {
+  const start = new Date(slot.startIso)
+  const date = formatDateLabel(formatLocalDateInZone(start, context.plannerTimezone), context.plannerTimezone)
+  const range = `${formatTimeInZone(slot.startIso, context.plannerTimezone)}–${formatTimeInZone(slot.endIso, context.plannerTimezone)}`
+  const bay = context.bays?.find((row) => row.id === slot.bayId)?.name
+  return bay ? `${bay}, ${date} ${range}` : `${date} ${range}`
+}
+
+export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: RescheduleContext) {
   const updateOrder = useUpdateWorkshopOrder()
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
+
+  const patchSlot = React.useCallback(
+    (orderId: string, slot: Slot) =>
+      // mutateAsync, not mutate's callbacks: those only fire for the latest call of a hook instance.
+      updateOrder.mutateAsync({
+        id: orderId,
+        bayId: slot.bayId,
+        scheduledStartAt: slot.startIso,
+        scheduledEndAt: slot.endIso,
+      }),
+    [updateOrder],
+  )
+
+  const undoReschedule = React.useCallback(
+    (orderId: string, previous: Slot) => {
+      setPendingMoves((current) => new Set(current).add(orderId))
+      patchSlot(orderId, previous)
+        .then(() => toast.success(t('planner.page.rescheduleUndone')))
+        .catch((error: unknown) => {
+          toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+        })
+        .finally(() => {
+          setPendingMoves((current) => {
+            const remaining = new Set(current)
+            remaining.delete(orderId)
+            return remaining
+          })
+        })
+    },
+    [patchSlot, t],
+  )
 
   const performReschedule = React.useCallback(
     (orderId: string, bayId: string, startIso: string, durationMs: number) => {
       if (pendingMoves.has(orderId)) return
       const start = new Date(startIso)
-      const end = new Date(start.getTime() + durationMs)
-      setPendingMoves((previous) => new Set(previous).add(orderId))
+      const next: Slot = {
+        bayId,
+        startIso: start.toISOString(),
+        endIso: new Date(start.getTime() + durationMs).toISOString(),
+      }
+      const before = context.bookings.find((row) => row.orderId === orderId)
+      const previous: Slot | null = before
+        ? { bayId: before.bayId, startIso: before.scheduledStartAt, endIso: before.scheduledEndAt }
+        : null
+      const orderNumber = before?.orderNumber
+      setPendingMoves((current) => new Set(current).add(orderId))
 
-      // mutateAsync, not mutate's callbacks: those only fire for the latest call of a hook instance.
-      updateOrder
-        .mutateAsync({
-          id: orderId,
-          bayId,
-          scheduledStartAt: start.toISOString(),
-          scheduledEndAt: end.toISOString(),
+      patchSlot(orderId, next)
+        .then(() => {
+          const target = slotLabel(next, context)
+          toast.success(
+            orderNumber
+              ? t('planner.page.rescheduled', { orderNumber, target })
+              : t('planner.page.rescheduledNoNumber', { target }),
+            previous
+              ? { action: { label: t('planner.page.undo'), onClick: () => undoReschedule(orderId, previous) } }
+              : undefined,
+          )
         })
         .catch((error: unknown) => {
           toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
         })
         .finally(() => {
-          setPendingMoves((previous) => {
-            const next = new Set(previous)
-            next.delete(orderId)
-            return next
+          setPendingMoves((current) => {
+            const remaining = new Set(current)
+            remaining.delete(orderId)
+            return remaining
           })
         })
     },
-    [pendingMoves, t, updateOrder],
+    [pendingMoves, t, context, patchSlot, undoReschedule],
   )
 
   return { pendingMoves, performReschedule }
