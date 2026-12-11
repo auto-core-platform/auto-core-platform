@@ -31,6 +31,7 @@ const reportData: WorkshopKpiReport = {
     unvalued_stock_item_count: 0,
     slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_receipt_date: '2026-01-15' }],
   },
+  open_labor_entries: [],
 }
 
 describe('WorkshopKpiReportsPage', () => {

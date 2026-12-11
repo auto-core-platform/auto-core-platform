@@ -13938,11 +13938,24 @@ export interface components {
             unvalued_stock_item_count: number;
             slow_movers: components["schemas"]["WorkshopKpiSlowMoverDto"][];
         };
+        WorkshopKpiOpenLaborEntryDto: {
+            id: string;
+            period: string;
+            mechanic_id: string;
+            mechanic_name: string | null;
+            /** Format: date-time */
+            started_at: string;
+            task_title: string;
+            workshop_order_id: string;
+            order_number: string;
+        };
         WorkshopKpiReportResponseDto: {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
             parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            /** @description Labor entries without end that started before the range end, including entries started before `from`. */
+            open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */

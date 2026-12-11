@@ -27,6 +27,10 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import {
+  collectOpenEntries,
+  openEntriesQuery,
+} from './workshop-kpi-open-entries.js';
 import type {
   WorkshopKpiReportQueryDto,
   WorkshopKpiReportResponseDto,
@@ -593,22 +597,6 @@ function addClockedHours(
   }
 }
 
-function addOpenEntries(
-  buckets: ReportBuckets,
-  entries: ReportData['openEntries'],
-): void {
-  for (const entry of entries) {
-    if (!buckets.mechanics.has(entry.employee_id)) continue;
-    buckets.reportMechanicIds.add(entry.employee_id);
-    const accumulator = bucketFor(
-      buckets,
-      entry.employee_id,
-      periodForInstant(buckets, entry.started_at),
-    );
-    if (accumulator) accumulator.openEntries += 1;
-  }
-}
-
 function indexLineTypes(tasks: ReportOrder['tasks']): LineTypeIndex {
   const index: LineTypeIndex = new Map();
   for (const task of tasks) {
@@ -1090,7 +1078,24 @@ export class WorkshopKpiReportsService {
       rangeStart,
       rangeEnd,
     );
-    addOpenEntries(buckets, data.openEntries);
+    const openLaborEntries = collectOpenEntries(
+      data.openEntries,
+      rangeStart,
+      (entry, counted) => {
+        const mechanic = buckets.mechanics.get(entry.employee_id);
+        if (!mechanic) return undefined;
+        buckets.reportMechanicIds.add(entry.employee_id);
+        const period = periodForInstant(buckets, counted);
+        const accumulator = bucketFor(buckets, entry.employee_id, period);
+        return (
+          accumulator && {
+            mechanicName: mechanic.mechanicName,
+            period,
+            accumulator,
+          }
+        );
+      },
+    );
     const invoiceTotals = addInvoices(buckets, data.invoices, data.creditNotes);
     addCreditNotes(buckets, data.creditNotes, invoiceTotals);
     const entries = reportEntries(buckets);
@@ -1119,6 +1124,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
+      open_labor_entries: openLaborEntries,
     };
   }
 
@@ -1215,18 +1221,9 @@ export class WorkshopKpiReportsService {
         },
         select: { employee_id: true, started_at: true, ended_at: true },
       }),
-      this.prisma.laborEntry.findMany({
-        where: {
-          tenant_id: tenantId,
-          ended_at: null,
-          started_at: { gte: rangeStart, lt: rangeEnd },
-          workshop_task: {
-            tenant_id: tenantId,
-            workshop_order: { tenant_id: tenantId, site_id: query.siteId },
-          },
-        },
-        select: { employee_id: true, started_at: true },
-      }),
+      this.prisma.laborEntry.findMany(
+        openEntriesQuery(tenantId, query.siteId, rangeEnd),
+      ),
       this.prisma.invoice.findMany({
         where: {
           tenant_id: tenantId,

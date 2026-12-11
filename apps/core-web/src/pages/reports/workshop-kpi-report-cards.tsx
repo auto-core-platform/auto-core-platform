@@ -11,7 +11,8 @@ import { Table, TableBody, TableFooter, TableCell, TableHead, TableHeader, Table
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
-import { LaborCards, UnassignedRowName, type UnassignedOrders } from './workshop-kpi-summary'
+import { OpenEntriesCell } from './workshop-kpi-open-entries'
+import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
 import { KpiDelta, deltaValue, previousRowFor, type KpiCompareMode, type KpiDeltaMetric } from './workshop-kpi-compare'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
@@ -112,7 +113,7 @@ type LaborRow = WorkshopKpiReport['data'][number]
 
 type PreviousRow = LaborRow | undefined
 
-function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, unassignedOrders }: { row: LaborRow; previous: PreviousRow; missing: string; periodGrouped: boolean; isTotal?: boolean; unassignedOrders: UnassignedOrders }) {
+function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report }: { row: LaborRow; previous: PreviousRow; missing: string; periodGrouped: boolean; isTotal?: boolean; report: WorkshopKpiReport }) {
   const { t } = useTranslation(['reports', 'common'])
   const delta = (metric: KpiDeltaMetric) => <KpiDelta metric={metric} diff={deltaValue(metric, row, previous)} />
   const period = formatKpiPeriod(row.period)
@@ -125,7 +126,7 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, unassig
     <>
       <FirstCell {...(isTotal ? { scope: 'row' as const, className: 'h-auto whitespace-nowrap text-foreground' } : { className: 'whitespace-nowrap' })}>
         {unassigned ? (
-          <UnassignedRowName orders={unassignedOrders} />
+          <UnassignedRowName orders={report.meta.unassigned_orders} />
         ) : (
           <>
             {first}
@@ -148,7 +149,9 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, unassig
       <TableCell>{money(row.revenue_per_clocked_hour, missing)}</TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
       <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
-      <TableCell>{row.open_labor_entry_count}</TableCell>
+      <TableCell>
+        <OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />
+      </TableCell>
     </>
   )
 }
@@ -174,7 +177,7 @@ function LaborBody({
 
   return rows.map((row) => (
     <TableRow key={row.key}>
-      <LaborRowCells row={row} previous={previousRowFor(row, previousReport, report.meta.groupBy)} missing={missing} periodGrouped={periodGrouped} unassignedOrders={report.meta.unassigned_orders} />
+      <LaborRowCells row={row} previous={previousRowFor(row, previousReport, report.meta.groupBy)} missing={missing} periodGrouped={periodGrouped} report={report} />
     </TableRow>
   ))
 }
@@ -239,10 +242,10 @@ export function LaborPerformanceCard({
           <TableBody>
             <LaborBody report={report} previousReport={previousReport} isLoading={isLoading} missing={missing} cols={headings.length} />
           </TableBody>
-          {!isLoading && totals && (
+          {!isLoading && totals && report && (
             <TableFooter className="border-t-2 border-border font-semibold">
               <TableRow>
-                <LaborRowCells row={totals} previous={previousRowFor(totals, previousReport, report?.meta.groupBy ?? 'mechanic')} missing={missing} periodGrouped={periodGrouped} isTotal unassignedOrders={report?.meta.unassigned_orders ?? []} />
+                <LaborRowCells row={totals} previous={previousRowFor(totals, previousReport, report.meta.groupBy)} missing={missing} periodGrouped={periodGrouped} isTotal report={report} />
               </TableRow>
             </TableFooter>
           )}

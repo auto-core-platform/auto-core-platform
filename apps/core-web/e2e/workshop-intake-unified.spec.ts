@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, watchForErrors } from './helpers/quick-register'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
@@ -26,6 +26,8 @@ async function openIntake(page: Page, search: unknown) {
   await mockJson(page, '/api/workshop/settings', { timezone: 'Europe/Vienna' })
   await mockJson(page, '/api/workshop/planner', { timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings: [], onlineRequests: [] })
   await mockJson(page, '/api/saved-views', [])
+  // AUT-1955: the dialog asks for the vehicle's other scheduled orders; none here.
+  await mockJson(page, '/api/workshop/orders', createMockListResponse([]))
   await mockJson(page, '/api/workshop/search', search)
   await mockJson(page, '/api/vehicles/veh-1', { ...SEARCH_RESULT.data.vehicles[0] })
   await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })

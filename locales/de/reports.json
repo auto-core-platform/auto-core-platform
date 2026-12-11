@@ -1,5 +1,12 @@
 {
   "workshopKpi": {
+    "openEntries": {
+      "title": "Offene Zeiten",
+      "trigger_one": "{{count}} offene Zeit anzeigen",
+      "trigger_other": "{{count}} offene Zeiten anzeigen",
+      "since": "läuft seit {{when}}",
+      "stale": "über 24 h"
+    },
     "untilToday": "Kennzahlen bis heute ({{date}})",
     "pageTitle": "Werkstatt-KPIs",
     "pageDescription": "Auslastung, Leistungsgrad und Lagerumschlag.",
