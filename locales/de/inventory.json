@@ -733,6 +733,7 @@
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf",
+      "openOrder": "Auftrag öffnen",
       "recorded": {
         "title": "Erfasste Satzdaten",
         "source": "Aus Einlagerung/Import, nicht gemessen",
