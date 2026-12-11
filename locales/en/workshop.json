@@ -690,6 +690,14 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "quickRegister": {
+      "open": "New customer / vehicle",
+      "title": "New customer with vehicle",
+      "save": "Create and select",
+      "cancel": "Cancel",
+      "created": "Customer and vehicle created.",
+      "duplicateTitle": "Already exists?"
     }
   },
   "resumeWaitingTasks": {

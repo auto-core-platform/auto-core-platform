@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { useRegisterIntake } from '@/api/workshop'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
+import { parseExistingVehicle } from '@/components/workshop/parse-existing-vehicle'
+import { buildRegisterPayload, type NewCustomerForm, type NewVehicleForm } from '@/features/workshop/intake-form'
+import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import {
+  canSubmitQuickRegister,
+  quickRegisterDuplicateQueries,
+  quickRegisterPrefill,
+} from '@/features/workshop/planner/planner-quick-register'
+import { usePlannerQuickRegisterDuplicates } from '@/features/workshop/planner/usePlannerQuickRegisterDuplicates'
+import { getErrorMessage } from '@/lib/error-utils'
+
+type PlannerQuickRegisterProps = {
+  /** The searched term that found nothing; spread over name, plate or VIN. */
+  searchTerm: string
+  /** The created vehicle with its customer: the sheet selects it and keeps the chosen slot. */
+  onCreated: (vehicle: PlannerSearchVehicle) => void
+  /** A vehicle with this VIN/plate exists: the sheet searches for it. */
+  onExisting: (term: string) => void
+}
+
+/** "Neuer Kunde / neues Fahrzeug" inside the planner sheet, for 0 search hits (AUT-2076). */
+export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: PlannerQuickRegisterProps) {
+  const { t } = useTranslation('workshop')
+  const register = useRegisterIntake()
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(() => quickRegisterPrefill(searchTerm))
+  const duplicates = usePlannerQuickRegisterDuplicates(
+    open ? quickRegisterDuplicateQueries(form, searchTerm) : [],
+  )
+  const { customer, vehicle } = form
+  const setCustomer = (patch: Partial<NewCustomerForm>) => setForm((f) => ({ ...f, customer: { ...f.customer, ...patch } }))
+  const setVehicle = (patch: Partial<NewVehicleForm>) => setForm((f) => ({ ...f, vehicle: { ...f.vehicle, ...patch } }))
+  const yearInvalid = vehicleYearProblem(vehicle.year) === 'range'
+
+  if (!open) {
+    return (
+      <Button type="button" variant="outline" className="min-h-11 w-full" data-testid="planner-quick-register-open" onClick={() => setOpen(true)}>
+        {t('planner.quickRegister.open')}
+      </Button>
+    )
+  }
+
+  async function submit() {
+    try {
+      const created = await register.mutateAsync(buildRegisterPayload(vehicle, customer, 'new'))
+      if (!created.customer?.id) {
+        toast.error(t('planner.createSheet.toastSelectVehicle'))
+        return
+      }
+      toast.success(t('planner.quickRegister.created'))
+      onCreated(created as PlannerSearchVehicle)
+    } catch (error) {
+      const existing = parseExistingVehicle(error)
+      if (existing) onExisting(existing.plate || vehicle.vin || vehicle.plate)
+      toast.error(getErrorMessage(error, t('quickRegister.error')))
+    }
+  }
+
+  return (
+    <div className="space-y-3 rounded-md border p-3" data-testid="planner-quick-register">
+      <p className="text-sm font-medium">{t('planner.quickRegister.title')}</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Input aria-label={t('orderIntake.firstName')} placeholder={t('orderIntake.firstName')} value={customer.firstName} onChange={(e) => setCustomer({ firstName: e.target.value })} />
+        <Input aria-label={t('orderIntake.lastName')} placeholder={t('orderIntake.lastName')} value={customer.lastName} onChange={(e) => setCustomer({ lastName: e.target.value })} />
+        <Input aria-label={t('orderIntake.phone')} placeholder={t('orderIntake.phone')} type="tel" autoComplete="tel" value={customer.phone} onChange={(e) => setCustomer({ phone: e.target.value })} />
+        <Input aria-label={t('orderIntake.platePlaceholder')} placeholder={t('orderIntake.platePlaceholder')} value={vehicle.plate} onChange={(e) => setVehicle({ plate: e.target.value })} />
+        <Input aria-label={t('orderIntake.vinPlaceholder')} placeholder={t('orderIntake.vinPlaceholder')} value={vehicle.vin} onChange={(e) => setVehicle({ vin: e.target.value })} />
+        <Input aria-label={t('orderIntake.makePlaceholder')} placeholder={t('orderIntake.makePlaceholder')} value={vehicle.make} onChange={(e) => setVehicle({ make: e.target.value })} />
+        <Input aria-label={t('orderIntake.modelPlaceholder')} placeholder={t('orderIntake.modelPlaceholder')} value={vehicle.model} onChange={(e) => setVehicle({ model: e.target.value })} />
+        <div>
+          <Input aria-label={t('orderIntake.yearPlaceholder')} placeholder={t('orderIntake.yearPlaceholder')} type="number" inputMode="numeric" aria-invalid={yearInvalid} value={vehicle.year} onChange={(e) => setVehicle({ year: e.target.value })} />
+          {yearInvalid && (
+            <span className="text-xs text-destructive">{t('orderIntake.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() })}</span>
+          )}
+        </div>
+      </div>
+      {duplicates.length > 0 && (
+        <Alert className="border-warning/30 bg-warning/10 text-warning" data-testid="planner-quick-register-duplicate">
+          <AlertTitle>{t('planner.quickRegister.duplicateTitle')}</AlertTitle>
+          <AlertDescription>{duplicates.join(', ')}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex gap-2">
+        <Button type="button" className="min-h-11" disabled={!canSubmitQuickRegister(form) || register.isPending} onClick={submit}>
+          {t('planner.quickRegister.save')}
+        </Button>
+        <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOpen(false)}>
+          {t('planner.quickRegister.cancel')}
+        </Button>
+      </div>
+    </div>
+  )
+}

@@ -12,6 +12,7 @@ import {
 } from '@/api/workshop'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
+import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
 import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { canSubmitPlannerSheet, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
@@ -231,6 +232,14 @@ export function PlannerCreateSheet({
                 onSelect={setSelectedVehicle}
               />
             )}
+            <PlannerQuickRegisterSlot
+              showResults={showResults}
+              results={searchResults}
+              selectedVehicle={selectedVehicle}
+              searchTerm={debouncedSearch}
+              onSelect={setSelectedVehicle}
+              onSearch={setSearch}
+            />
           </div>
           )}
 
