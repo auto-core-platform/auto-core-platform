@@ -6,6 +6,7 @@ import type { InventoryItemDetail } from '@/api/inventory'
 import { useUpdateInventoryItem } from '@/api/inventory'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
+import { RevenueGroupSelect, useRevenueGroupChoice } from '@/components/inventory/RevenueGroupSelect'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -37,14 +38,18 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
   const [unit, setUnit] = React.useState<string>(item.unit)
+  const storedGroupId = item.revenue_group_id ?? null
+  const revenueGroup = useRevenueGroupChoice(storedGroupId)
+  const { reset: resetRevenueGroup } = revenueGroup
 
   React.useEffect(() => {
     if (open) {
       setBrandId(item.brand_id ?? undefined)
       setUnit(item.unit)
+      resetRevenueGroup(storedGroupId)
       setErrors({})
     }
-  }, [item.brand_id, item.unit, open])
+  }, [item.brand_id, item.unit, storedGroupId, open, resetRevenueGroup])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -65,6 +70,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
         brandId,
         // Only a changed unit is sent: a stored unit outside the list must not be rewritten by an unrelated edit.
         ...(unit === item.unit ? {} : { unit }),
+        ...(revenueGroup.value === storedGroupId ? {} : { revenue_group_id: revenueGroup.value }),
       })
       toast.success(t('dialogs.editItem.success'))
       onOpenChange(false)
@@ -120,6 +126,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
               )}
             </div>
             <InventoryUnitSelect id="edit-unit" value={unit} onChange={setUnit} />
+            <RevenueGroupSelect id="edit-revenue-group" value={revenueGroup.value} onChange={revenueGroup.setChosen} groups={revenueGroup.groups} />
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="edit-cost">{t('dialogs.editItem.costPrice')}</Label>

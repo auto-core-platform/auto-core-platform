@@ -1012,5 +1012,11 @@
       "kg": "Kilograms (kg)",
       "set": "Set"
     }
+  },
+  "revenueGroup": {
+    "label": "Revenue group",
+    "none": "No revenue group",
+    "option": "{{name}} ({{rate}} %)",
+    "loadFailed": "Could not load revenue groups."
   }
 }

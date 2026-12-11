@@ -30761,6 +30761,11 @@
           },
           "brandId": {
             "type": "integer"
+          },
+          "revenue_group_id": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Revenue group of the tenant; omitted keeps the current group, null clears it."
           }
         },
         "required": [
@@ -31276,6 +31281,10 @@
             "type": "number",
             "nullable": true
           },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
@@ -31618,6 +31627,10 @@
             "type": "string"
           },
           "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "revenue_group_id": {
             "type": "number",
             "nullable": true
           },

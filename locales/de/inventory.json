@@ -1012,5 +1012,11 @@
       "kg": "Kilogramm (kg)",
       "set": "Satz"
     }
+  },
+  "revenueGroup": {
+    "label": "Erlösgruppe",
+    "none": "Keine Erlösgruppe",
+    "option": "{{name}} ({{rate}} %)",
+    "loadFailed": "Erlösgruppen konnten nicht geladen werden."
   }
 }

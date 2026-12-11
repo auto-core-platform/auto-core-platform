@@ -61,6 +61,7 @@ describe('InventoryItemMutationsService', () => {
       update: jest.fn(),
     },
     brand: { findFirst: jest.fn() },
+    revenueGroup: { findFirst: jest.fn() },
     user: { findFirst: jest.fn() },
   };
 
@@ -720,6 +721,69 @@ describe('InventoryItemMutationsService', () => {
     ).rejects.toMatchObject({
       response: { code: 'INVENTORY_UNIT_INVALID' },
     });
+    expect(tx.catalogItem.update).not.toHaveBeenCalled();
+  });
+  it('assigns a revenue group of the tenant on update (AUT-2170)', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+      revenue_group_id: null,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([]);
+    prisma.revenueGroup.findFirst.mockResolvedValueOnce({ id: 7 });
+    tx.catalogItem.update.mockResolvedValue({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+      revenue_group_id: 7,
+    });
+
+    await service.updateItem('item-1', {
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      revenue_group_id: 7,
+    });
+
+    expect(prisma.revenueGroup.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 7, tenant_id: 'tenant-1' } }),
+    );
+    expect(tx.catalogItem.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ revenue_group_id: 7 }),
+      }),
+    );
+  });
+
+  it('rejects a revenue group of another tenant on update (AUT-2170)', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+      revenue_group_id: null,
+    });
+    prisma.revenueGroup.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      service.updateItem('item-1', {
+        sku: 'OLD',
+        name: 'n',
+        cost_price: 1,
+        retail_price: 2,
+        revenue_group_id: 99,
+      }),
+    ).rejects.toThrow(/Revenue group with ID 99/);
     expect(tx.catalogItem.update).not.toHaveBeenCalled();
   });
 });

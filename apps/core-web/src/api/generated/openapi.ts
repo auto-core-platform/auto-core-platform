@@ -9444,6 +9444,8 @@ export interface components {
              */
             unit?: "pcs" | "l" | "m" | "kg" | "set";
             brandId?: number;
+            /** @description Revenue group of the tenant; omitted keeps the current group, null clears it. */
+            revenue_group_id?: number | null;
         };
         AvailabilityCheckResultDto: {
             sku: string;
@@ -9576,6 +9578,7 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            revenue_group_id?: number | null;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
@@ -9667,6 +9670,7 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            revenue_group_id?: number | null;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;

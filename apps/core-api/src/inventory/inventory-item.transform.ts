@@ -122,6 +122,7 @@ export function transformInventoryListItem(
     name: item.name,
     brand: item.brand?.name || '',
     brand_id: item.brand_id,
+    revenue_group_id: item.revenue_group_id,
     ...(brandVendors ? { brand_vendors: brandVendors } : {}),
     price: Number(item.retail_price),
     cost_price: item.cost_price == null ? null : Number(item.cost_price),
