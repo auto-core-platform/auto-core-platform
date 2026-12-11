@@ -13954,8 +13954,8 @@ export interface components {
             completed_orders: number;
             /** @description Average hours from completed check-in to last labor entry. */
             avg_lead_time_hours: string | null;
-            /** @description Average hours from last labor entry to first final invoice. */
-            avg_ready_to_invoice_hours: string | null;
+            /** @description Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded. */
+            avg_ready_to_invoice_days: string | null;
         };
         WorkshopKpiLongestOrderDto: {
             workshop_order_id: string;

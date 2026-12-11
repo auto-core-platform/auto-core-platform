@@ -46170,17 +46170,17 @@
             "nullable": true,
             "description": "Average hours from completed check-in to last labor entry."
           },
-          "avg_ready_to_invoice_hours": {
+          "avg_ready_to_invoice_days": {
             "type": "string",
             "nullable": true,
-            "description": "Average hours from last labor entry to first final invoice."
+            "description": "Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded."
           }
         },
         "required": [
           "period",
           "completed_orders",
           "avg_lead_time_hours",
-          "avg_ready_to_invoice_hours"
+          "avg_ready_to_invoice_days"
         ]
       },
       "WorkshopKpiLongestOrderDto": {

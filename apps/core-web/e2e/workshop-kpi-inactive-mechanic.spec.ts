@@ -21,7 +21,7 @@ const report = {
   ],
   totals: kpiRow('total', null, { available_hours: '170.00', clocked_hours: '122.00', utilisation_percent: '71.76' }),
   meta: { from: '2026-11-07', to: '2026-12-06', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, unassigned_orders: [], groupBy: 'mechanic' },
-  throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_hours: null }, longest_orders: [] },
+  throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: kpiEmptyTurnover,
 }
 

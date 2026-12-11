@@ -70,7 +70,7 @@
     },
     "throughput": {
       "title": "Lead time",
-      "info": "Ready = last finished time entry of the order. Intake = completed check-in, otherwise order creation. Invoice = first finalised invoice.",
+      "info": "Ready = last finished time entry of the order. Intake = completed check-in, otherwise order creation. Invoice = date of the first finalised invoice; ready → invoice in calendar days.",
       "columns": {
         "period": "Period",
         "completed": "Completed",
@@ -83,7 +83,8 @@
         "duration": "Lead time"
       },
       "longestTitle": "Longest lead times",
-      "empty": "No completed orders in this period."
+      "empty": "No completed orders in this period.",
+      "daysSuffix": " days"
     },
     "csv": {
       "headers": {

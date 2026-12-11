@@ -89,9 +89,9 @@
     },
     "throughput": {
       "periods": [
-        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" }
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" }
       ],
-      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" },
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" },
       "longest_orders": []
     },
     "parts_turnover": {
@@ -193,9 +193,9 @@
     },
     "throughput": {
       "periods": [
-        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" }
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" }
       ],
-      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" },
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" },
       "longest_orders": []
     },
     "parts_turnover": {
@@ -297,9 +297,9 @@
     },
     "throughput": {
       "periods": [
-        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" }
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" }
       ],
-      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" },
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" },
       "longest_orders": []
     },
     "parts_turnover": {

@@ -70,7 +70,7 @@
     },
     "throughput": {
       "title": "Durchlaufzeit",
-      "info": "Fertig = letzte beendete Zeitbuchung des Auftrags. Annahme = abgeschlossene Annahme, sonst Anlage des Auftrags. Rechnung = erste finalisierte Rechnung.",
+      "info": "Fertig = letzte beendete Zeitbuchung des Auftrags. Annahme = abgeschlossene Annahme, sonst Anlage des Auftrags. Rechnung = Datum der ersten finalisierten Rechnung; Fertig → Rechnung in Kalendertagen.",
       "columns": {
         "period": "Zeitraum",
         "completed": "Fertig gemeldet",
@@ -83,7 +83,8 @@
         "duration": "Durchlauf"
       },
       "longestTitle": "Längste Durchläufe",
-      "empty": "Keine fertiggemeldeten Aufträge im Zeitraum."
+      "empty": "Keine fertiggemeldeten Aufträge im Zeitraum.",
+      "daysSuffix": " Tage"
     },
     "csv": {
       "headers": {

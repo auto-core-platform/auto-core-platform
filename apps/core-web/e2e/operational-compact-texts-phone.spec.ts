@@ -468,7 +468,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             unassigned_mechanic_count: 0,
             unassigned_orders: [],
           },
-          throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_hours: null }, longest_orders: [] },
+          throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
           parts_turnover: {
             issued_cost: '40.00',
             workshop_issued_cost: '25.00',

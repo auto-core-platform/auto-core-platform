@@ -84,7 +84,8 @@ type Measured = {
   order: ThroughputOrder;
   intakeAt: Date;
   completedAt: Date;
-  invoicedAt: Date | null;
+  /** Calendar days (site time zone) from ready to invoice date; null when not invoiced or invoiced before the last labor entry. */
+  invoiceDays: number | null;
   leadHours: number;
 };
 
@@ -104,10 +105,33 @@ function lastLaborEnd(order: ThroughputOrder): Date | null {
   return last;
 }
 
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * Invoice.date is the business date stored at 12:00 UTC, not the moment of
+ * invoicing, so only whole calendar days are comparable.
+ */
+function invoiceDaysAfter(
+  completedAt: Date,
+  invoiceDate: Date | undefined,
+  timezone: string,
+): number | null {
+  if (!invoiceDate) return null;
+  const readyDay = Date.parse(
+    `${localDateForInstant(completedAt, timezone)}T00:00:00.000Z`,
+  );
+  const invoiceDay = Date.parse(
+    `${invoiceDate.toISOString().slice(0, 10)}T00:00:00.000Z`,
+  );
+  const days = (invoiceDay - readyDay) / MS_PER_DAY;
+  return days < 0 ? null : days;
+}
+
 function measure(
   order: ThroughputOrder,
   rangeStart: Date,
   rangeEnd: Date,
+  timezone: string,
 ): Measured | null {
   const completedAt = lastLaborEnd(order);
   if (!completedAt || completedAt < rangeStart || completedAt >= rangeEnd) {
@@ -118,7 +142,11 @@ function measure(
     order,
     intakeAt,
     completedAt,
-    invoicedAt: order.invoices[0]?.date ?? null,
+    invoiceDays: invoiceDaysAfter(
+      completedAt,
+      order.invoices[0]?.date,
+      timezone,
+    ),
     leadHours: hoursBetween(intakeAt, completedAt),
   };
 }
@@ -137,11 +165,9 @@ function periodRow(
     period,
     completed_orders: items.length,
     avg_lead_time_hours: averageHours(items.map((item) => item.leadHours)),
-    avg_ready_to_invoice_hours: averageHours(
+    avg_ready_to_invoice_days: averageHours(
       items.flatMap((item) =>
-        item.invoicedAt
-          ? [hoursBetween(item.completedAt, item.invoicedAt)]
-          : [],
+        item.invoiceDays === null ? [] : [item.invoiceDays],
       ),
     ),
   };
@@ -174,7 +200,12 @@ export function buildThroughput(
   },
 ): WorkshopKpiThroughputDto {
   const measured = orders.flatMap((order) => {
-    const item = measure(order, options.rangeStart, options.rangeEnd);
+    const item = measure(
+      order,
+      options.rangeStart,
+      options.rangeEnd,
+      options.timezone,
+    );
     return item ? [item] : [];
   });
   const groups = new Map<string, Measured[]>();
