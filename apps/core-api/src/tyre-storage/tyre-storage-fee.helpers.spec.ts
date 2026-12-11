@@ -9,15 +9,19 @@ const swap = {
   summer_swap_day: 15,
   winter_swap_month: 10,
   winter_swap_day: 15,
+  due_for_swap_days: 14,
 };
 const fee = { storage_fee_cents: 4500, storage_fee_description: null };
 
 describe('storageFeePeriod', () => {
   it.each([
-    ['2026-04-14T12:00:00Z', '2025-W'],
-    ['2026-04-15T00:00:00Z', '2026-S'],
-    ['2026-10-14T23:59:00Z', '2026-S'],
-    ['2026-10-15T00:00:00Z', '2026-W'],
+    ['2026-03-31T12:00:00Z', '2025-W'],
+    ['2026-04-01T00:00:00Z', '2026-S'],
+    ['2026-04-14T12:00:00Z', '2026-S'],
+    ['2026-04-16T00:00:00Z', '2026-S'],
+    ['2026-09-30T23:59:00Z', '2026-S'],
+    ['2026-10-01T00:00:00Z', '2026-W'],
+    ['2026-10-16T00:00:00Z', '2026-W'],
     ['2026-12-31T23:00:00Z', '2026-W'],
     ['2027-01-02T08:00:00Z', '2026-W'],
   ])('maps %s to %s', (iso, expected) => {
@@ -30,6 +34,7 @@ describe('storageFeePeriod', () => {
       summer_swap_day: 1,
       winter_swap_month: 3,
       winter_swap_day: 1,
+      due_for_swap_days: 0,
     };
     expect(storageFeePeriod(inverted, new Date('2026-02-01T00:00:00Z'))).toBe(
       '2025-S',

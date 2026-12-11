@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { DE_INVENTORY } from './helpers/de-inventory'
-import { trackFlowErrors } from './helpers/flow-errors'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
@@ -111,7 +111,7 @@ async function startReEinlagern(page: Page): Promise<Locator> {
 test.describe('AUT-2099: Einlagerungsgebühr', () => {
   for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
     test(`WHEN a set is checked in with an order and the fee is ticked THEN the check-in asks the API to bill it (${viewport.width})`, async ({ page }, testInfo) => {
-      const flowErrors = trackFlowErrors(page)
+      const flowErrors = collectFlowErrors(page)
       await page.setViewportSize(viewport)
       await mockCommon(page, settingsWithFee)
       const checkIns = await mockReturnedSetWithOrder(page)
@@ -127,11 +127,12 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
       await expect(dialog).toBeHidden()
       expect(checkIns).toHaveLength(1)
       expect(checkIns[0]).toMatchObject({ workshopOrderId: 'wo-2099', billStorageFee: true })
-      expect(flowErrors.consoleErrors).toEqual([])
+      expect(flowErrors).toEqual([])
     })
   }
 
   test('WHEN the fee is unticked THEN the check-in is sent without a fee', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockCommon(page, settingsWithFee)
     const checkIns = await mockReturnedSetWithOrder(page)
@@ -145,9 +146,11 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
     await expect(dialog).toBeHidden()
     expect(checkIns).toHaveLength(1)
     expect(checkIns[0].billStorageFee).toBeUndefined()
+    expect(flowErrors).toEqual([])
   })
 
   test('WHEN no fee is configured THEN the check-in offers no fee option (empty state)', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await mockCommon(page, { ...settingsWithFee, storageFeeCents: null, storageFeeDescription: null, storageFeeCurrentPeriod: null })
     await mockReturnedSetWithOrder(page)
@@ -155,11 +158,12 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
 
     await expect(page.getByRole('combobox', { name: EINLAGERN.order })).toContainText('WO-2026-0099')
     await expect(dialog.getByTestId('storage-fee-option')).toHaveCount(0)
+    expect(flowErrors).toEqual([])
     await testInfo.attach('aut-2099-no-fee-configured-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the filter Gebühr offen is chosen THEN only sets without a fee for this season are requested and listed', async ({ page }, testInfo) => {
-    const flowErrors = trackFlowErrors(page)
+    const flowErrors = collectFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockCommon(page, settingsWithFee)
     const requests = await mockCursorList(page, {
@@ -179,10 +183,11 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
     await expect(page.getByText('Winter offen').first()).toBeVisible()
     expect(requests.list.some((url) => url.searchParams.get('feeOpen') === 'true')).toBe(true)
     await testInfo.attach('aut-2099-fee-open-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors).toEqual([])
   })
 
   test('WHEN every stored set is billed THEN the filter shows an empty list', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await mockCommon(page, settingsWithFee)
     await mockCursorList(page, {
@@ -195,5 +200,6 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
     await expect(page.getByText('Winter berechnet')).toHaveCount(0)
     await expect(page.getByTestId('tyre-filters-toggle')).toContainText('1')
     await testInfo.attach('aut-2099-fee-open-filter-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors).toEqual([])
   })
 })

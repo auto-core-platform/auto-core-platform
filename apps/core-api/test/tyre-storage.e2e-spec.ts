@@ -2338,4 +2338,140 @@ describe('Tyre storage (e2e)', () => {
       expect(JSON.stringify(res.body)).toContain('sortField');
     });
   });
+
+  describe('storage fee on the order (AUT-2099)', () => {
+    const bearer = () => `Bearer ${authToken}`;
+
+    async function putFee(fee: Record<string, unknown>) {
+      const current = await request(app.getHttpServer())
+        .get('/api/tyre-sets/settings')
+        .set('Authorization', bearer())
+        .expect(200);
+      const {
+        summerSwapMonth,
+        summerSwapDay,
+        winterSwapMonth,
+        winterSwapDay,
+        dueForSwapDays,
+      } = current.body;
+      return request(app.getHttpServer())
+        .put('/api/tyre-sets/settings')
+        .set('Authorization', bearer())
+        .send({
+          summerSwapMonth,
+          summerSwapDay,
+          winterSwapMonth,
+          winterSwapDay,
+          dueForSwapDays,
+          ...fee,
+        });
+    }
+
+    afterEach(async () => {
+      app.get(TyreStorageClock).setOverride(null);
+      await putFee({ storageFeeCents: null, storageFeeDescription: null });
+    });
+
+    it('puts one EINL fee line on the open order, stores the season and keeps the set out of "Gebühr offen"', async () => {
+      const saved = await putFee({
+        storageFeeCents: 4500,
+        storageFeeDescription: 'Einlagerung Winterräder',
+      });
+      expect(saved.status).toBe(200);
+      app
+        .get(TyreStorageClock)
+        .setOverride(new Date('2026-11-01T12:00:00.000Z'));
+      const order = await tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: vehicleId,
+          order_number: `WO-FEE-${randomUUID().slice(0, 8)}`,
+          odometer: 100,
+          fuel_level: 50,
+        },
+      });
+      const created = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', bearer())
+        .send({
+          customerId,
+          vehicleId,
+          label: 'Fee winter set',
+          season: 'WINTER',
+        })
+        .expect(201);
+      const setId: string = created.body.id;
+      const feeOpenIds = async () =>
+        (
+          await request(app.getHttpServer())
+            .get('/api/tyre-sets')
+            .query({ feeOpen: 'true', pageSize: 100 })
+            .set('Authorization', bearer())
+            .expect(200)
+        ).body.data.map((row: { id: string }) => row.id);
+
+      const checkIn = (billStorageFee: boolean) =>
+        request(app.getHttpServer())
+          .post(`/api/tyre-sets/${setId}/check-in`)
+          .set('Authorization', bearer())
+          .send({
+            locationId: storageLocationId,
+            workshopOrderId: order.id,
+            billStorageFee,
+          });
+      const feeLines = () =>
+        tenantPrisma.workshopTaskLineItem.findMany({
+          where: {
+            tenant_id: tenantId,
+            item_no: 'EINL',
+            workshopTask: { workshop_order_id: order.id },
+          },
+        });
+
+      const res = await checkIn(true).expect(200);
+      expect(res.body.storageFeePeriod).toBe('2026-W');
+      const lines = await feeLines();
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({
+        type: 'FEE',
+        description: 'Einlagerung Winterräder',
+      });
+      expect(Number(lines[0].unit_price)).toBe(45);
+      expect(Number(lines[0].quantity)).toBe(1);
+      expect(await feeOpenIds()).not.toContain(setId);
+
+      await request(app.getHttpServer())
+        .post(`/api/tyre-sets/${setId}/check-out`)
+        .set('Authorization', bearer())
+        .send({})
+        .expect(200);
+      await checkIn(true).expect(409);
+      expect(await feeLines()).toHaveLength(1);
+      expect(await feeOpenIds()).not.toContain(setId);
+
+      app
+        .get(TyreStorageClock)
+        .setOverride(new Date('2027-04-20T12:00:00.000Z'));
+      expect(await feeOpenIds()).toContain(setId);
+    });
+
+    it('refuses to bill without a fee setting or an order (422) and writes nothing', async () => {
+      const created = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', bearer())
+        .send({ customerId, vehicleId, label: 'No fee set', season: 'WINTER' })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/tyre-sets/${created.body.id}/check-in`)
+        .set('Authorization', bearer())
+        .send({ locationId: storageLocationId, billStorageFee: true })
+        .expect(422);
+      const stored = await tenantPrisma.tyreSet.findFirstOrThrow({
+        where: { id: created.body.id },
+        select: { status: true, storage_fee_period: true },
+      });
+      expect(stored).toEqual({ status: 'NEW', storage_fee_period: null });
+    });
+  });
 });

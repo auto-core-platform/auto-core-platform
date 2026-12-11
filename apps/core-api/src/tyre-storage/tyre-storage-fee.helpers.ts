@@ -11,6 +11,9 @@ import {
 import { OPEN_WORKSHOP_ORDER_STATUSES } from '../parts-requisition/parts-requisition-lifecycle.types.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 
+type FeePeriodSettings = TyreSwapSettingsSlice &
+  Pick<TyreStorageSettings, 'due_for_swap_days'>;
+
 export const STORAGE_FEE_ITEM_NO = 'EINL';
 export const STORAGE_FEE_DEFAULT_DESCRIPTION = 'Reifeneinlagerung';
 
@@ -29,11 +32,15 @@ type FeeSettingsSlice = Pick<
 /**
  * Storage season of `asOf`: "YYYY-S" from the summer swap day, "YYYY-W" from the winter swap day,
  * so a fee is billed once per swap period whatever the tyre season of the set is.
+ * A period starts `due_for_swap_days` before its swap day, when sets become due, so a check-in in the
+ * run-up to the swap already belongs to the season it is going into.
  */
 export function storageFeePeriod(
-  settings: TyreSwapSettingsSlice,
-  asOf: Date,
+  settings: FeePeriodSettings,
+  now: Date,
 ): string {
+  const asOf = new Date(now);
+  asOf.setUTCDate(asOf.getUTCDate() + settings.due_for_swap_days);
   const year = asOf.getUTCFullYear();
   const today = (asOf.getUTCMonth() + 1) * 100 + asOf.getUTCDate();
   const starts = [
@@ -55,7 +62,7 @@ export function storageFeePeriod(
 
 /** Period used by the "fee open" filter; null while no fee is configured. */
 export function feeOpenPeriod(
-  settings: TyreSwapSettingsSlice & FeeSettingsSlice,
+  settings: FeePeriodSettings & FeeSettingsSlice,
   asOf: Date,
 ): string | null {
   return settings.storage_fee_cents === null
@@ -65,7 +72,7 @@ export function feeOpenPeriod(
 
 /** Validates a "bill the fee" request against the settings and the set; throws before anything is written. */
 export function planStorageFee(params: {
-  settings: TyreSwapSettingsSlice & FeeSettingsSlice;
+  settings: FeePeriodSettings & FeeSettingsSlice;
   orderId: string | undefined;
   billedPeriod: string | null;
   asOf: Date;
