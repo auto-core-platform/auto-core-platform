@@ -12,8 +12,14 @@ type LoanerVehicleWithVehicle = LoanerVehicle & {
 };
 
 type LoanerBookingWithRelations = LoanerBooking & {
-  customer?: Pick<Customer, 'id' | 'first_name' | 'last_name' | 'company_name'>;
-  loaner_vehicle?: Pick<LoanerVehicle, 'id' | 'display_name' | 'site_id'>;
+  customer?: Pick<
+    Customer,
+    'id' | 'first_name' | 'last_name' | 'company_name'
+  > &
+    Partial<Pick<Customer, 'phone'>>;
+  loaner_vehicle?: Pick<LoanerVehicle, 'id' | 'display_name' | 'site_id'> & {
+    vehicle?: Pick<Vehicle, 'make' | 'model' | 'plate'>;
+  };
 };
 
 export type LoanerVehicleResponse = {
@@ -64,11 +70,15 @@ export type LoanerBookingResponse = {
     firstName: string;
     lastName: string;
     companyName: string | null;
+    phone?: string | null;
   };
   loanerVehicle?: {
     id: string;
     displayName: string;
     siteId: string;
+    make?: string | null;
+    model?: string | null;
+    plate?: string | null;
   };
 };
 
@@ -132,6 +142,7 @@ export function mapLoanerBooking(
             firstName: row.customer.first_name,
             lastName: row.customer.last_name,
             companyName: row.customer.company_name,
+            phone: row.customer.phone ?? null,
           },
         }
       : {}),
@@ -141,6 +152,9 @@ export function mapLoanerBooking(
             id: row.loaner_vehicle.id,
             displayName: row.loaner_vehicle.display_name,
             siteId: row.loaner_vehicle.site_id,
+            make: row.loaner_vehicle.vehicle?.make ?? null,
+            model: row.loaner_vehicle.vehicle?.model ?? null,
+            plate: row.loaner_vehicle.vehicle?.plate ?? null,
           },
         }
       : {}),

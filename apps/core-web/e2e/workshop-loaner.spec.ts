@@ -1145,6 +1145,35 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
 
+    test('overdue card names vehicle, customer link, tel link, duration and note (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      const overdueBooking = {
+        ...handedOver,
+        plannedTo: new Date(Date.now() - 3 * 24 * 3_600_000 - 60_000).toISOString(),
+        notes: 'Kunde telefonisch nicht erreichbar',
+        customer: { id: 'cust-1', firstName: 'Gerhard', lastName: 'Moser', companyName: null, phone: '+43 664 1234567' },
+        customerId: 'cust-1',
+        loanerVehicle: { id: 'loaner-1', displayName: 'Polo Ersatz', siteId: 'site-1', make: 'VW', model: 'Polo', plate: 'W-ERS1UA' },
+      }
+      await setupHandedOver(page, () => true)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdueBooking] }) })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      const row = page.getByTestId('loaner-overdue-row')
+      await expect(row).toContainText('W-ERS1UA · VW Polo')
+      await expect(row).toContainText('überfällig seit 3 Tagen')
+      await expect(row).toContainText('Kunde telefonisch nicht erreichbar')
+      await expect(row.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-1')
+      const tel = row.getByRole('link', { name: /Anrufen/ })
+      await expect(tel).toHaveAttribute('href', 'tel:+43 664 1234567')
+      expect((await tel.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await testInfo.attach('overdue-card-contact-details-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
     test('names the conflicting follow-up booking at 375px', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 375, height: 812 })
       const errors = watchErrors(page, 409)

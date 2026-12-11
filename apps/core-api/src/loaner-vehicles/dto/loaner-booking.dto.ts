@@ -207,6 +207,9 @@ export class LoanerBookingCustomerSummaryDto {
 
   @ApiProperty({ type: String, nullable: true })
   companyName!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  phone?: string | null;
 }
 
 export class LoanerBookingVehicleSummaryDto {
@@ -218,6 +221,15 @@ export class LoanerBookingVehicleSummaryDto {
 
   @ApiProperty()
   siteId!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  make?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  model?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  plate?: string | null;
 }
 
 export class LoanerBookingResponseDto {

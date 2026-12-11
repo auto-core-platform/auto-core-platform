@@ -28,11 +28,15 @@ export type LoanerBooking = components['schemas']['LoanerBookingResponseDto'] & 
     firstName: string
     lastName: string
     companyName: string | null
+    phone?: string | null
   }
   loanerVehicle?: {
     id: string
     displayName: string
     siteId: string
+    make?: string | null
+    model?: string | null
+    plate?: string | null
   }
 }
 

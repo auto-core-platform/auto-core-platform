@@ -14114,11 +14114,15 @@ export interface components {
             firstName: string;
             lastName: string;
             companyName: string | null;
+            phone?: string | null;
         };
         LoanerBookingVehicleSummaryDto: {
             id: string;
             displayName: string;
             siteId: string;
+            make?: string | null;
+            model?: string | null;
+            plate?: string | null;
         };
         LoanerBookingResponseDto: {
             id: string;

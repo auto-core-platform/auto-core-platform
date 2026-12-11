@@ -77,10 +77,16 @@ const LOANER_BOOKING_INCLUDE = {
       first_name: true,
       last_name: true,
       company_name: true,
+      phone: true,
     },
   },
   loaner_vehicle: {
-    select: { id: true, display_name: true, site_id: true },
+    select: {
+      id: true,
+      display_name: true,
+      site_id: true,
+      vehicle: { select: { make: true, model: true, plate: true } },
+    },
   },
 } as const;
 
