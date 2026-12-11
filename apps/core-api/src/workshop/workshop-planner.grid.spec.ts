@@ -149,6 +149,31 @@ describe('workshop-planner.grid', () => {
       });
     });
 
+    it('passes the weekday break through to the openings', () => {
+      const withBreak = openings.map((row) =>
+        row.weekday === 1
+          ? { ...row, break_start: '12:00', break_end: '12:30' }
+          : row,
+      );
+      const grid = buildPlannerGrid({
+        settings: { ...settings, openingHours: withBreak },
+        range: {
+          from: new Date('2026-10-25T00:00:00.000Z'),
+          to: new Date('2026-10-27T00:00:00.000Z'),
+        },
+        bays,
+        holidays: [],
+        orders: [],
+        leaveRequests: [],
+        holds: [],
+        todayWindow,
+      } as never);
+      expect(grid.openings[0]).toEqual(
+        expect.objectContaining({ breakStart: '12:00', breakEnd: '12:30' }),
+      );
+      expect(grid.openings[1].breakStart).toBeFalsy();
+    });
+
     it('overlays holidays for the local dates inside the range', () => {
       const grid = buildPlannerGrid({
         settings,
