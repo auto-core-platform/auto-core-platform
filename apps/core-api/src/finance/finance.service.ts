@@ -335,12 +335,20 @@ export class FinanceService {
 
   async createRevenueGroup(data: CreateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    return this.prisma.revenueGroup.create({
-      data: {
-        tenant_id: tenantId,
-        ...data,
-        tax_rate: new Prisma.Decimal(data.tax_rate),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      if (data.is_default) {
+        await tx.revenueGroup.updateMany({
+          where: { tenant_id: tenantId, is_default: true },
+          data: { is_default: false },
+        });
+      }
+      return tx.revenueGroup.create({
+        data: {
+          tenant_id: tenantId,
+          ...data,
+          tax_rate: new Prisma.Decimal(data.tax_rate),
+        },
+      });
     });
   }
 

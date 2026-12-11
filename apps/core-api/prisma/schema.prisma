@@ -1204,6 +1204,7 @@ model SiteMembership {
 // Finance Settings & Revenue Groups
 // ============================================================================
 
+/// At most one `is_default` row per tenant: partial unique index `revenue_groups_one_default_per_tenant` in migration SQL.
 model RevenueGroup {
   id             Int     @id @default(autoincrement())
   tenant_id      String

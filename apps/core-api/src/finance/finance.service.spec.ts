@@ -90,7 +90,8 @@ describe('FinanceService.getRevenueReport', () => {
     expect(invoiceCall.where.date.gte).toBeInstanceOf(Date);
     expect(invoiceCall.where.date.lt).toBeInstanceOf(Date);
     expect(
-      invoiceCall.where.date.lt.getTime() - invoiceCall.where.date.gte.getTime(),
+      invoiceCall.where.date.lt.getTime() -
+        invoiceCall.where.date.gte.getTime(),
     ).toBeGreaterThan(0);
   });
 
@@ -400,7 +401,9 @@ describe('FinanceService.updateSettings', () => {
   it('allows OWNER to update bank_reconciliation_enabled', async () => {
     const prisma = {
       financeSettings: {
-        update: jest.fn().mockResolvedValue({ bank_reconciliation_enabled: true }),
+        update: jest
+          .fn()
+          .mockResolvedValue({ bank_reconciliation_enabled: true }),
       },
     } as unknown as PrismaService;
     const tenantContext = {
@@ -438,7 +441,9 @@ describe('FinanceService.updateSettings', () => {
     const siteContext = {} as unknown as SiteContextService;
 
     const service = new FinanceService(prisma, tenantContext, siteContext);
-    await expect(service.updateSettings({ lock_date: null })).rejects.toMatchObject({
+    await expect(
+      service.updateSettings({ lock_date: null }),
+    ).rejects.toMatchObject({
       status: 422,
       response: expect.objectContaining({
         code: 'FISCAL_LOCK_DATE_CANNOT_REWIND',
@@ -501,7 +506,10 @@ describe('FinanceService.updateSettings', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
       } as unknown as TenantContextService;
       const siteContext = {} as unknown as SiteContextService;
-      return { tx, service: new FinanceService(prisma, tenantContext, siteContext) };
+      return {
+        tx,
+        service: new FinanceService(prisma, tenantContext, siteContext),
+      };
     }
 
     beforeEach(() => {
@@ -514,17 +522,25 @@ describe('FinanceService.updateSettings', () => {
     it.each([
       { label: 'a future date', next: '2026-12-31' },
       { label: 'today in the site time zone', next: '2026-12-07' },
-      { label: 'today as an offset timestamp', next: '2026-12-07T00:30:00+01:00' },
-    ])('rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST', async ({ next }) => {
-      const { tx, service } = buildService();
-      await expect(service.updateSettings({ lock_date: next })).rejects.toMatchObject({
-        status: 422,
-        response: expect.objectContaining({
-          code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
-        }),
-      });
-      expect(tx.financeSettings.update).not.toHaveBeenCalled();
-    });
+      {
+        label: 'today as an offset timestamp',
+        next: '2026-12-07T00:30:00+01:00',
+      },
+    ])(
+      'rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST',
+      async ({ next }) => {
+        const { tx, service } = buildService();
+        await expect(
+          service.updateSettings({ lock_date: next }),
+        ).rejects.toMatchObject({
+          status: 422,
+          response: expect.objectContaining({
+            code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
+          }),
+        });
+        expect(tx.financeSettings.update).not.toHaveBeenCalled();
+      },
+    );
 
     it('accepts a stored future lock_date sent back unchanged', async () => {
       const { tx, service } = buildService();
@@ -560,29 +576,56 @@ describe('FinanceService.updateSettings', () => {
       const tenantContext = {
         getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
       } as unknown as TenantContextService;
-      return new FinanceService(prisma, tenantContext, {} as SiteContextService);
+      return new FinanceService(
+        prisma,
+        tenantContext,
+        {} as SiteContextService,
+      );
     }
 
     it.each([
-      { label: 'a transaction dated today', date: new Date('2026-12-06T23:30:00.000Z') },
-      { label: 'the day after the lock date', date: new Date('2026-12-01T00:00:00.000Z') },
-      { label: 'noon the day after the lock date', date: new Date('2026-12-01T12:00:00.000Z') },
-      { label: 'the lock day evening (already 1 December in Vienna)', date: new Date('2026-11-30T23:30:00.000Z') },
+      {
+        label: 'a transaction dated today',
+        date: new Date('2026-12-06T23:30:00.000Z'),
+      },
+      {
+        label: 'the day after the lock date',
+        date: new Date('2026-12-01T00:00:00.000Z'),
+      },
+      {
+        label: 'noon the day after the lock date',
+        date: new Date('2026-12-01T12:00:00.000Z'),
+      },
+      {
+        label: 'the lock day evening (already 1 December in Vienna)',
+        date: new Date('2026-11-30T23:30:00.000Z'),
+      },
     ])('keeps $label postable with lock_date 2026-11-30', async ({ date }) => {
-      const service = buildValidateService(new Date('2026-11-30T00:00:00.000Z'));
-      await expect(service.validateTransactionDate(date)).resolves.toBeUndefined();
+      const service = buildValidateService(
+        new Date('2026-11-30T00:00:00.000Z'),
+      );
+      await expect(
+        service.validateTransactionDate(date),
+      ).resolves.toBeUndefined();
     });
 
     it.each([
       '2026-11-30T00:00:00.000Z',
       '2026-11-30T10:00:00.000Z',
       '2026-11-30T12:00:00.000Z',
-    ])('blocks %s on the lock day with FISCAL_PERIOD_LOCKED (AUT-2225)', async (iso) => {
-      const service = buildValidateService(new Date('2026-11-30T00:00:00.000Z'));
-      await expect(service.validateTransactionDate(new Date(iso))).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
-      });
-    });
+    ])(
+      'blocks %s on the lock day with FISCAL_PERIOD_LOCKED (AUT-2225)',
+      async (iso) => {
+        const service = buildValidateService(
+          new Date('2026-11-30T00:00:00.000Z'),
+        );
+        await expect(
+          service.validateTransactionDate(new Date(iso)),
+        ).rejects.toMatchObject({
+          response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
+        });
+      },
+    );
 
     it('stores a timestamp lock_date as start of day UTC of that calendar day', async () => {
       const { tx, service } = buildService();
@@ -605,8 +648,16 @@ describe('FinanceService.updateSettings', () => {
 
   it.each([
     { label: 'first set', current: null, next: '2026-10-31' },
-    { label: 'forward move', current: new Date('2026-10-31T00:00:00.000Z'), next: '2026-11-30' },
-    { label: 'same day', current: new Date('2026-10-31T00:00:00.000Z'), next: '2026-10-31' },
+    {
+      label: 'forward move',
+      current: new Date('2026-10-31T00:00:00.000Z'),
+      next: '2026-11-30',
+    },
+    {
+      label: 'same day',
+      current: new Date('2026-10-31T00:00:00.000Z'),
+      next: '2026-10-31',
+    },
   ])('allows $label for lock_date', async ({ current, next }) => {
     const updatedRow = { id: 'fs-1', lock_date: new Date(next) };
     const tx = {
@@ -639,10 +690,7 @@ describe('FinanceService.updateSettings', () => {
   it('has no migration file touching lock_date outside initial finance module creation', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const migrationsDir = path.resolve(
-      process.cwd(),
-      'prisma/migrations',
-    );
+    const migrationsDir = path.resolve(process.cwd(), 'prisma/migrations');
     const entries = fs.readdirSync(migrationsDir, { withFileTypes: true });
     const touchingLockDate = entries
       .filter((entry) => entry.isDirectory())
@@ -660,3 +708,35 @@ describe('FinanceService.updateSettings', () => {
   });
 });
 
+describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
+  function setup() {
+    const tx = {
+      revenueGroup: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: jest.fn().mockResolvedValue({ id: 6 }),
+      },
+    };
+    const { service, prisma } = createService();
+    (prisma as unknown as Record<string, unknown>).$transaction = jest.fn(
+      async (fn: (c: typeof tx) => Promise<unknown>) => fn(tx),
+    );
+    return { service, tx };
+  }
+  const dto = { name: 'Teile 20', tax_rate: 20, account_number: '4010' };
+
+  it('clears the previous default in the same transaction when setting a new one', async () => {
+    const { service, tx } = setup();
+    await service.createRevenueGroup({ ...dto, is_default: true });
+    expect(tx.revenueGroup.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT_ID, is_default: true },
+      data: { is_default: false },
+    });
+    expect(tx.revenueGroup.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves existing defaults untouched for a non-default group', async () => {
+    const { service, tx } = setup();
+    await service.createRevenueGroup(dto);
+    expect(tx.revenueGroup.updateMany).not.toHaveBeenCalled();
+  });
+});
