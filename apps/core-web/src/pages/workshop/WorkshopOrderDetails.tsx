@@ -125,17 +125,11 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 
         <OrderOpenLoanerNotice order={order} />
 
-        <VehicleIdentityBanner vehicleId={order.vehicle.id} />
         <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
-        <WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />
-        <TyreMeasurementSection parent={{ kind: 'order', id: order.id }} orderId={order.id} />
-        <div className="min-w-0">
-          <WorkshopOrderMeasurementsSection orderId={order.id} />
-        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           <motion.div
-            className="space-y-6 lg:col-span-1"
+            className="order-2 space-y-6 lg:order-none lg:col-span-1"
             initial={{ opacity: 0, x: -8 }}
             animate={{
               opacity: 1,
@@ -158,7 +152,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           </motion.div>
 
           <motion.div
-            className="space-y-6 lg:col-span-2"
+            className="order-1 space-y-6 lg:order-none lg:col-span-2"
             initial={{ opacity: 0, x: 8 }}
             animate={{
               opacity: 1,
@@ -210,6 +204,13 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               newTaskInputRef={newTaskInputRef}
             />
           </motion.div>
+        </div>
+
+        <VehicleIdentityBanner vehicleId={order.vehicle.id} />
+        <WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />
+        <TyreMeasurementSection parent={{ kind: 'order', id: order.id }} orderId={order.id} />
+        <div className="min-w-0">
+          <WorkshopOrderMeasurementsSection orderId={order.id} />
         </div>
 
         <CheckoutFooter
