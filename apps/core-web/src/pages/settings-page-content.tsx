@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { can } from "@/access/access"
@@ -14,6 +14,16 @@ import { LocationEditDialog } from "./location-edit-dialog"
 import { LocationTreeItem } from "./location-tree-item"
 import { useLocationTree, useDeleteLocation, type StorageLocation } from "@/api/locations"
 import { Button } from "@/components/ui/button"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Card, CardContent } from "@/components/ui/card"
 import { RevenueGroupTable } from "@/components/RevenueGroupTable"
 import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
@@ -62,6 +72,52 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 
+// Editing and deleting need stock.location.manage; readers get no buttons.
+function LocationRowActions({ location, onDelete, onEdit }: { location: StorageLocation; onDelete: (id: string) => void; onEdit: (location: StorageLocation) => void }) {
+    const { t } = useTranslation(['settings'])
+    const [confirmOpen, setConfirmOpen] = React.useState(false)
+    return (
+        <div className="ml-auto flex shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100 focus-within:opacity-100">
+            <Button
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11"
+                aria-label={t('storageLocations.editAria', { name: location.name, code: location.code })}
+                onClick={(e) => {
+                    e.stopPropagation()
+                    onEdit(location)
+                }}
+            >
+                <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11 text-destructive hover:text-destructive/80"
+                aria-label={t('storageLocations.deleteAria', { name: location.name, code: location.code })}
+                onClick={(e) => {
+                    e.stopPropagation()
+                    setConfirmOpen(true)
+                }}
+            >
+                <Trash2 className="h-4 w-4" />
+            </Button>
+            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{t('storageLocations.deleteTitle')}</AlertDialogTitle>
+                        <AlertDialogDescription>{t('storageLocations.deleteConfirm', { name: location.name })}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t('storageLocations.cancel')}</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => onDelete(location.id)}>{t('storageLocations.deleteAction')}</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    )
+}
+
 // ─── Storage Locations Tab Content ─────────────────────────────────────────
 function StorageLocationsTab() {
     const { t } = useTranslation(['settings', 'common'])
@@ -95,7 +151,11 @@ function StorageLocationsTab() {
                         ) : (
                             <div className="space-y-1">
                                 {tree?.map(loc => (
-                                    <LocationTreeItem key={loc.id} location={loc} onDelete={handleDelete} onEdit={setEditing} canManage={canManage} />
+                                    <LocationTreeItem
+                                        key={loc.id}
+                                        location={loc}
+                                        renderActions={canManage ? row => <LocationRowActions location={row} onDelete={handleDelete} onEdit={setEditing} /> : undefined}
+                                    />
                                 ))}
                             </div>
                         )}

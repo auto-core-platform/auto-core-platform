@@ -74,6 +74,7 @@ export function useCreateLocation() {
 export function useUpdateLocation() {
     const queryClient = useQueryClient()
     return useMutation({
+        mutationKey: ['location', 'update'],
         mutationFn: async ({ id, ...data }: { id: string; name?: string; code?: string; parentId?: string; isActive?: boolean }) => {
             const response = await fetchWithAuth(`/api/inventory/locations/${id}`, {
                 method: 'PATCH',

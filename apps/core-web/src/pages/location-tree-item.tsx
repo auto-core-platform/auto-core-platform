@@ -1,76 +1,18 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Box, ChevronDown, ChevronRight, Folder, Pencil, Trash2 } from 'lucide-react'
+import { Box, ChevronDown, ChevronRight, Folder } from 'lucide-react'
 import type { StorageLocation } from '@/api/locations'
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-
-// Editing and deleting need stock.location.manage; readers get no buttons.
-function LocationRowActions({ location, onDelete, onEdit }: { location: StorageLocation; onDelete: (id: string) => void; onEdit: (location: StorageLocation) => void }) {
-    const { t } = useTranslation(['settings'])
-    const [confirmOpen, setConfirmOpen] = React.useState(false)
-    return (
-        <div className="ml-auto flex shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100 focus-within:opacity-100">
-            <Button
-                variant="ghost"
-                size="icon"
-                className="min-h-11 min-w-11"
-                aria-label={t('storageLocations.editAria', { name: location.name, code: location.code })}
-                onClick={(e) => {
-                    e.stopPropagation()
-                    onEdit(location)
-                }}
-            >
-                <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-                variant="ghost"
-                size="icon"
-                className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 hover:bg-destructive/10"
-                aria-label={t('storageLocations.deleteAria', { name: location.name, code: location.code })}
-                onClick={(e) => {
-                    e.stopPropagation()
-                    setConfirmOpen(true)
-                }}
-            >
-                <Trash2 className="h-4 w-4" />
-            </Button>
-            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('storageLocations.deleteTitle')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('storageLocations.deleteConfirm', { name: location.name })}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('storageLocations.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => onDelete(location.id)}>{t('storageLocations.deleteAction')}</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </div>
-    )
-}
 
 interface LocationTreeItemProps {
     location: StorageLocation
     level?: number
-    onDelete: (id: string) => void
-    onEdit: (location: StorageLocation) => void
-    canManage: boolean
+    /** Row actions (edit/delete); omitted for members without stock.location.manage. */
+    renderActions?: (location: StorageLocation) => React.ReactNode
 }
 
-export function LocationTreeItem({ location, level = 0, onDelete, onEdit, canManage }: LocationTreeItemProps) {
+export function LocationTreeItem({ location, level = 0, renderActions }: LocationTreeItemProps) {
     const { t } = useTranslation(['settings'])
     const [expanded, setExpanded] = React.useState(true)
     const hasChildren = location.children && location.children.length > 0
@@ -112,13 +54,13 @@ export function LocationTreeItem({ location, level = 0, onDelete, onEdit, canMan
                     </span>
                 </button>
 
-                {canManage && <LocationRowActions location={location} onDelete={onDelete} onEdit={onEdit} />}
+                {renderActions?.(location)}
             </div>
 
             {expanded && hasChildren && (
                 <div className="ml-2">
                     {location.children!.map(child => (
-                        <LocationTreeItem key={child.id} location={child} level={level + 1} onDelete={onDelete} onEdit={onEdit} canManage={canManage} />
+                        <LocationTreeItem key={child.id} location={child} level={level + 1} renderActions={renderActions} />
                     ))}
                 </div>
             )}
