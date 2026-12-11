@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockCursorList } from "./utils/cursor-list-mock";
 import { inventoryHistoryPage } from "./helpers/inventory-history-page";
 import {
   createMockInventoryItem,
@@ -52,6 +53,7 @@ async function setup(
     AutoCorePage.apiRouteMatcher("/api/finance/revenue-groups"),
     (route) => route.fulfill(json(groups)),
   );
+  await mockCursorList(page, { path: "/api/inventory", rows: [item] });
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`),
     (route) =>
@@ -118,9 +120,11 @@ for (const width of [375, 1280] as const) {
       );
       await new AutoCorePage(page, "").navigate("/settings/revenue-groups");
       await expect(
-        page.getByText(deSettings.revenueGroups.table.defaultBadge, {
-          exact: true,
-        }),
+        page
+          .locator("li, td")
+          .getByText(deSettings.revenueGroups.table.defaultBadge, {
+            exact: true,
+          }),
       ).toHaveCount(1);
 
       await page
@@ -133,9 +137,11 @@ for (const width of [375, 1280] as const) {
 
       await expect(page.getByText("Teile 20 %")).toBeVisible();
       await expect(
-        page.getByText(deSettings.revenueGroups.table.defaultBadge, {
-          exact: true,
-        }),
+        page
+          .locator("li, td")
+          .getByText(deSettings.revenueGroups.table.defaultBadge, {
+            exact: true,
+          }),
       ).toHaveCount(1);
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`revenue-group-single-default-badge-de-${width}`, {
