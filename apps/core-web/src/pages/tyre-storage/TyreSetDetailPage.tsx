@@ -70,7 +70,7 @@ function TyreSetInspectionAction({
   )
 }
 
-const RECORD_LINK_CLASS = 'inline-flex min-h-11 items-center underline-offset-2 hover:underline'
+const RECORD_LINK_CLASS = 'inline-flex min-h-11 items-center text-primary underline underline-offset-2'
 
 function TyreSetLinkedRecords({ tyreSet }: { tyreSet: TyreSet }) {
   const { t } = useTranslation('inventory')
