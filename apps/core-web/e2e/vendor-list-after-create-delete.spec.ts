@@ -20,6 +20,7 @@ async function mockVendors(page: Page, rows: Vendor[]) {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
   await mockJson(page, '/api/brands', createMockListResponse([BOSCH]))
+  await mockJson(page, '/api/vendors/payables', [])
   await mockCursorList(page, { path: '/api/vendors', rows })
   // Registered after the list mock, so it answers first for POST/DELETE and hands everything else on.
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), async (route) => {

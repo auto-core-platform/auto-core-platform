@@ -123,10 +123,20 @@ export function buildSiteEstimateVersionsPageWhere(
   } else if (request.excludeSuperseded) {
     andParts.push({ status: { not: WorkshopEstimateStatus.SUPERSEDED } });
   }
+  if (request.deviatingVersionIds) {
+    andParts.push(deviatingWhere(request.deviatingVersionIds));
+  }
   if (decodedCursor) {
     andParts.push(keysetAfterCursor(decodedCursor));
   }
   return andParts.length === 1 ? andParts[0] : { AND: andParts };
+}
+
+/** The approved versions of the deviation filter (AUT-1928); the ids come from `findDeviatingVersionIds`. */
+export function deviatingWhere(
+  versionIds: string[],
+): Prisma.WorkshopEstimateVersionWhereInput {
+  return { status: WorkshopEstimateStatus.APPROVED, id: { in: versionIds } };
 }
 
 export function keysetAfterCursor(

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DateField } from '@/components/ui/date-field'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -144,6 +145,8 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
       <TableCell>{money(row.fees_net_revenue, missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
+      <TableCell>{money(row.effective_hourly_rate, missing)}</TableCell>
+      <TableCell>{money(row.revenue_per_clocked_hour, missing)}</TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
       <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
       <TableCell>
@@ -205,6 +208,8 @@ export function LaborPerformanceCard({
       t('workshopKpi.laborPerformance.columns.feesNet'),
       t('workshopKpi.laborPerformance.columns.orders'),
       t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
+      t('workshopKpi.laborPerformance.columns.effectiveHourlyRate'),
+      t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
       t('workshopKpi.laborPerformance.columns.available'),
       t('workshopKpi.laborPerformance.columns.clocked'),
       t('workshopKpi.laborPerformance.columns.openTimes'),
@@ -216,7 +221,12 @@ export function LaborPerformanceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
+        <div className="flex items-center gap-1">
+          <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
+          <InfoHint label={t('workshopKpi.laborPerformance.rateHintLabel')} data-testid="kpi-rate-hint">
+            {t('workshopKpi.laborPerformance.rateHint')}
+          </InfoHint>
+        </div>
       </CardHeader>
       <CardContent className="[contain:inline-size]">
         <LaborCards report={report} previousReport={previousReport} isLoading={isLoading} missing={missing} />

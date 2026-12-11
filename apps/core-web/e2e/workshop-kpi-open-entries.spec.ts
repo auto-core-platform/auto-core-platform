@@ -6,7 +6,7 @@ const SITE = { id: 'site-main', code: 'MAIN', name: 'Wien', legalEntityId: 'enti
 const PERIOD = '2026-11-07 – 2026-12-06'
 const row = (key: string, name: string | null, count: number) => ({
   key, period: PERIOD, mechanic_id: name ? key : null, mechanic_name: name, mechanic_inactive: false,
-  available_hours: '160.00', clocked_hours: '12.00', sold_hours: '10.00', labor_net_revenue: '500.00', parts_net_revenue: '50.00', fees_net_revenue: '0.00',
+  available_hours: '160.00', clocked_hours: '12.00', sold_hours: '10.00', labor_net_revenue: '500.00', parts_net_revenue: '50.00', fees_net_revenue: '0.00', effective_hourly_rate: null, revenue_per_clocked_hour: null,
   utilisation_percent: '7.50', productivity_percent: '83.33', closed_orders: 1, average_net_revenue_per_order: '550.00',
   open_labor_entry_count: count,
 })

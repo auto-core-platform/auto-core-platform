@@ -6,7 +6,10 @@ const VENDOR_ID = 'vendor-links-1'
 
 // Real pointer click at the cell's position (the stretched link overlays the row, so a locator click would wait on it).
 async function clickCell(page: Page, row: RegExp, text: string) {
-  const box = await page.getByRole('row', { name: row }).getByText(text).boundingBox()
+  const cell = page.getByRole('row', { name: row }).getByText(text)
+  // Narrow screens scroll the wider table sideways and carry a fixed bottom nav: centre the cell in the viewport.
+  await cell.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
+  const box = await cell.boundingBox()
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
 }
 
@@ -40,6 +43,20 @@ test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill({ json: [] }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/payables`), (route) => route.fulfill({ json: { open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 } }))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/invoices`), (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED', invoice_date: '2026-01-03',
+                due_date: '2026-01-17', total_amount: '120.00', open_amount: '120.00', is_overdue: false,
+              },
+            ],
+            meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+          },
+        }),
+      )
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
         route.fulfill({
           json: {

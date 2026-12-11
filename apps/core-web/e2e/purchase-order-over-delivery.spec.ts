@@ -134,7 +134,7 @@ for (const viewport of [
       await expect(confirm).toBeEnabled();
       await confirm.click();
 
-      await expect(page.getByText(detail.toast.received)).toBeVisible();
+      await expect(page.getByText(detail.toast.received, { exact: true })).toBeVisible();
       expect(sent).toMatchObject({ items: [{ itemId: "item-1", quantity: 12, overDelivery: "ACCEPT" }] });
       await expect(page.getByTestId("over-delivery-note-item-1")).toContainText("2 Stück Mehrlieferung angenommen");
       await page.getByTestId("over-delivery-note-item-1").scrollIntoViewIfNeeded();
@@ -165,7 +165,7 @@ for (const viewport of [
       await ctx.dialog.getByRole("radio", { name: overDelivery.reject }).click();
       await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
-      await expect(page.getByText(detail.toast.received)).toBeVisible();
+      await expect(page.getByText(detail.toast.received, { exact: true })).toBeVisible();
       expect(sent).toMatchObject({ items: [{ itemId: "item-1", quantity: 12, overDelivery: "REJECT" }] });
       await expect(page.getByTestId("over-delivery-note-item-1")).toContainText("2 Stück an Lieferant zurückgesendet");
       await page.getByTestId("over-delivery-note-item-1").scrollIntoViewIfNeeded();
@@ -219,6 +219,6 @@ test("WHEN the quantity fits the open rest THEN no over-delivery choice is shown
     contentType: "image/png",
   });
   await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
-  await expect(page.getByText(detail.toast.received)).toBeVisible();
+  await expect(page.getByText(detail.toast.received, { exact: true })).toBeVisible();
   expect(sent?.items[0]).not.toHaveProperty("overDelivery");
 });

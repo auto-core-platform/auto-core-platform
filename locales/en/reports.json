@@ -30,6 +30,8 @@
     },
     "never": "Never",
     "laborPerformance": {
+      "rateHintLabel": "Hourly rate explanation",
+      "rateHint": "Avg. hourly rate = net labor ÷ invoiced hrs. Revenue/clocked hr = net labor ÷ clocked hrs. — at 0 hrs.",
       "title": "Labor performance",
       "empty": "No data for the selected period.",
       "metaFooter": "Time zone: {{- timezone}} · {{count}} unassigned",
@@ -46,6 +48,8 @@
         "productivity": "Productivity",
         "orders": "Orders",
         "avgNetPerOrder": "Avg. net/order",
+        "effectiveHourlyRate": "Avg. hourly rate",
+        "revenuePerClockedHour": "Revenue/clocked hr",
         "openTimes": "Open time entries"
       }
     },
@@ -79,6 +83,8 @@
         "productivityPercent": "Productivity (%)",
         "closedOrders": "Closed orders",
         "avgNetRevenuePerOrderEur": "Net revenue per order (EUR)",
+        "effectiveHourlyRateEur": "Avg. hourly rate invoiced (EUR)",
+        "revenuePerClockedHourEur": "Revenue per clocked hour (EUR)",
         "openLaborEntries": "Open labor entries",
         "issuedCostEur": "Issue cost (EUR)",
         "averageStockValueEur": "Average stock value (EUR)",

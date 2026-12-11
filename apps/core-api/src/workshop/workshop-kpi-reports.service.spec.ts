@@ -325,6 +325,8 @@ describe('WorkshopKpiReportsService', () => {
       productivity_percent: '50.00',
       closed_orders: 1,
       average_net_revenue_per_order: '110.00',
+      effective_hourly_rate: '20.00',
+      revenue_per_clocked_hour: '10.00',
       open_labor_entry_count: 1,
     });
     expect(report.parts_turnover).toMatchObject({
@@ -769,14 +771,14 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           available_hours: '12.00', clocked_hours: '3.50', sold_hours: '2.00',
           labor_net_revenue: '100.00', parts_net_revenue: '30.00', fees_net_revenue: '0.00',
           utilisation_percent: '29.17', productivity_percent: '57.14',
-          closed_orders: 1, average_net_revenue_per_order: '130.00', open_labor_entry_count: 0,
+          closed_orders: 1, average_net_revenue_per_order: '130.00', effective_hourly_rate: '50.00', revenue_per_clocked_hour: '28.57', open_labor_entry_count: 0,
         },
         {
           key: '2026-W06', period: '2026-W06', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
           available_hours: '8.00', clocked_hours: '2.00', sold_hours: '0.50',
           labor_net_revenue: '40.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
           utilisation_percent: '25.00', productivity_percent: '25.00',
-          closed_orders: 1, average_net_revenue_per_order: '40.00', open_labor_entry_count: 1,
+          closed_orders: 1, average_net_revenue_per_order: '40.00', effective_hourly_rate: '80.00', revenue_per_clocked_hour: '20.00', open_labor_entry_count: 1,
         },
       ],
       meta: {
@@ -789,7 +791,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         available_hours: '20.00', clocked_hours: '5.50', sold_hours: '2.50',
         labor_net_revenue: '140.00', parts_net_revenue: '30.00', fees_net_revenue: '0.00',
         utilisation_percent: '27.50', productivity_percent: '45.45',
-        closed_orders: 1, average_net_revenue_per_order: '170.00', open_labor_entry_count: 1,
+        closed_orders: 1, average_net_revenue_per_order: '170.00', effective_hourly_rate: '56.00', revenue_per_clocked_hour: '25.45', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
       open_labor_entries: [
@@ -1094,28 +1096,28 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           available_hours: '8.00', clocked_hours: '4.00', sold_hours: '2.25',
           labor_net_revenue: '72.50', parts_net_revenue: '17.50', fees_net_revenue: '0.00',
           utilisation_percent: '50.00', productivity_percent: '56.25',
-          closed_orders: 2, average_net_revenue_per_order: '45.00', open_labor_entry_count: 0,
+          closed_orders: 2, average_net_revenue_per_order: '45.00', effective_hourly_rate: '32.22', revenue_per_clocked_hour: '18.13', open_labor_entry_count: 0,
         },
         {
           key: 'm2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two', mechanic_inactive: false,
           available_hours: '8.00', clocked_hours: '0.00', sold_hours: '6.75',
           labor_net_revenue: '197.50', parts_net_revenue: '52.50', fees_net_revenue: '0.00',
           utilisation_percent: '0.00', productivity_percent: null,
-          closed_orders: 2, average_net_revenue_per_order: '125.00', open_labor_entry_count: 1,
+          closed_orders: 2, average_net_revenue_per_order: '125.00', effective_hourly_rate: '29.26', revenue_per_clocked_hour: null, open_labor_entry_count: 1,
         },
         {
           key: 'm3', period: '2026-03-02–2026-03-02', mechanic_id: 'm3', mechanic_name: 'Other site', mechanic_inactive: false,
           available_hours: '0.00', clocked_hours: '1.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: '0.00',
-          closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
+          closed_orders: 0, average_net_revenue_per_order: null, effective_hourly_rate: null, revenue_per_clocked_hour: '0.00', open_labor_entry_count: 0,
         },
         {
           key: 'm4', period: '2026-03-02–2026-03-02', mechanic_id: 'm4', mechanic_name: 'Clock only', mechanic_inactive: false,
           available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: null,
-          closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
+          closed_orders: 0, average_net_revenue_per_order: null, effective_hourly_rate: null, revenue_per_clocked_hour: null, open_labor_entry_count: 0,
         },
       ],
       meta: {
@@ -1128,7 +1130,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         available_hours: '16.00', clocked_hours: '5.00', sold_hours: '10.00',
         labor_net_revenue: '270.00', parts_net_revenue: '70.00', fees_net_revenue: '0.00',
         utilisation_percent: '31.25', productivity_percent: '200.00',
-        closed_orders: 2, average_net_revenue_per_order: '172.50', open_labor_entry_count: 1,
+        closed_orders: 2, average_net_revenue_per_order: '172.50', effective_hourly_rate: '27.00', revenue_per_clocked_hour: '54.00', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
       open_labor_entries: [
@@ -1177,21 +1179,21 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         available_hours: '8.00', clocked_hours: '0.00', sold_hours: '2.00',
         labor_net_revenue: '40.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
         utilisation_percent: '0.00', productivity_percent: null,
-        closed_orders: 1, average_net_revenue_per_order: '40.00', open_labor_entry_count: 0,
+        closed_orders: 1, average_net_revenue_per_order: '40.00', effective_hourly_rate: '20.00', revenue_per_clocked_hour: null, open_labor_entry_count: 0,
       },
       {
         key: 't1', period: '2026-03-02–2026-03-02', mechanic_id: 't1', mechanic_name: 'Task only', mechanic_inactive: false,
         available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
-        closed_orders: 1, average_net_revenue_per_order: '0.00', open_labor_entry_count: 0,
+        closed_orders: 1, average_net_revenue_per_order: '0.00', effective_hourly_rate: null, revenue_per_clocked_hour: null, open_labor_entry_count: 0,
       },
       {
         key: 'o1', period: '2026-03-02–2026-03-02', mechanic_id: 'o1', mechanic_name: 'Open only', mechanic_inactive: false,
         available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
-        closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 1,
+        closed_orders: 0, average_net_revenue_per_order: null, effective_hourly_rate: null, revenue_per_clocked_hour: null, open_labor_entry_count: 1,
       },
     ]);
     expect(report.meta.unassigned_mechanic_count).toBe(2);
@@ -1413,6 +1415,8 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       sold_hours: '0.00',
       closed_orders: 0,
       average_net_revenue_per_order: null,
+      effective_hourly_rate: null,
+      revenue_per_clocked_hour: null,
     });
     expect(report.data[0]).toMatchObject({
       labor_net_revenue: '0.00',

@@ -19,7 +19,7 @@ const row: WorkshopKpiReportRow = {
   key: 'm1', period: '2026-01', mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
   available_hours: '10.00', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
   utilisation_percent: '75.00', productivity_percent: '80.00', closed_orders: 2,
-  average_net_revenue_per_order: '125.50', open_labor_entry_count: 0,
+  average_net_revenue_per_order: '125.50', effective_hourly_rate: '16.67', revenue_per_clocked_hour: '13.33', open_labor_entry_count: 0,
 }
 
 const reportData: WorkshopKpiReport = {
@@ -101,6 +101,38 @@ describe('WorkshopKpiReportsPage', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
     expect(screen.getByText(/davon Werkstatt:\s€\s25,00\s·\sTheke:\s€\s15,00/)).toBeInTheDocument()
+  })
+
+  it('WHEN rows have hours THEN screen and CSV show the effective hourly rate and revenue per clocked hour', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByRole('columnheader', { name: deReports.workshopKpi.laborPerformance.columns.effectiveHourlyRate })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: deReports.workshopKpi.laborPerformance.columns.revenuePerClockedHour })).toBeInTheDocument()
+    expect(screen.getAllByRole('row').flatMap((r) => within(r).queryAllByText(/^€\s16,67$/))).toHaveLength(2)
+    expect(screen.getAllByRole('row').flatMap((r) => within(r).queryAllByText(/^€\s13,33$/))).toHaveLength(2)
+    expect(screen.getByTestId('kpi-rate-hint')).toBeInTheDocument()
+    const csv = serializeWorkshopKpiCsv(reportData, reportsT)
+    expect(csv).toContain(deReports.workshopKpi.csv.headers.effectiveHourlyRateEur)
+    expect(csv).toContain('125.50;16.67;13.33;0')
+  })
+
+  it('WHEN a row has 0 hours THEN the rates show the placeholder and the CSV cell is empty', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    const noHours = { ...row, sold_hours: '0.00', clocked_hours: '0.00', effective_hourly_rate: null, revenue_per_clocked_hour: null }
+    const data = { ...reportData, data: [noHours], totals: { ...noHours, key: 'total' } }
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.queryByText(/NaN|Infinity/)).not.toBeInTheDocument()
+    const placeholder = i18n.getFixedT('de', 'common')('placeholders.missing')
+    for (const r of screen.getAllByRole('row').filter((x) => /Müller|Gesamt/.test(x.textContent ?? ''))) {
+      expect(within(r).getAllByText(placeholder).length).toBeGreaterThanOrEqual(2)
+    }
+    expect(serializeWorkshopKpiCsv(data, reportsT)).toContain('125.50;;;0')
   })
 
   describe('row without mechanic', () => {

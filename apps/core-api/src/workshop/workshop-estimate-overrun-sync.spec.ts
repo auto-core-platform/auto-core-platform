@@ -60,8 +60,8 @@ function prismaStub() {
     workshopEstimateVersion: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
-      callback(tx),
+    $transaction: jest.fn(
+      async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
     ),
   };
   return { prisma: client as unknown as PrismaService, client, tx };
@@ -75,7 +75,12 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
   it('writes nothing for an order that has no approved estimate yet', async () => {
     const { prisma, client } = prismaStub();
 
-    await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
 
     expect(client.workshopEstimateVersion.findFirst).toHaveBeenCalledTimes(1);
     expect(client.$transaction).not.toHaveBeenCalled();
@@ -83,10 +88,20 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
 
   it('reads the order in the active site, the scope the write ran in', async () => {
     const { prisma, client } = prismaStub();
-    client.workshopEstimateVersion.findFirst.mockResolvedValue(APPROVED_BASELINE);
-    client.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1', tasks: [] });
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
+    client.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      tasks: [],
+    });
 
-    await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite('site-7'), 'tenant-1', 'order-1');
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite('site-7'),
+      'tenant-1',
+      'order-1',
+    );
 
     expect(client.workshopOrder.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -97,23 +112,40 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
 
   it('writes nothing while the order still matches the approved estimate', async () => {
     const { prisma, client } = prismaStub();
-    client.workshopEstimateVersion.findFirst.mockResolvedValue(APPROVED_BASELINE);
-    client.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1', tasks: [] });
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
+    client.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      tasks: [],
+    });
 
-    await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
 
     expect(client.$transaction).not.toHaveBeenCalled();
   });
 
   it('records the overrun with its system audit row when a write adds a line the approved estimate does not have', async () => {
     const { prisma, client, tx } = prismaStub();
-    client.workshopEstimateVersion.findFirst.mockResolvedValue(APPROVED_BASELINE);
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
     client.workshopOrder.findFirst.mockResolvedValue({
       id: 'order-1',
       tasks: [{ id: 'task-1', line_items: [LABOR_LINE] }],
     });
 
-    await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
 
     expect(tx.workshopEstimateOverrun.createMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -137,18 +169,133 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
     });
   });
 
+  describe('stored overrun state', () => {
+    const stored = (over: boolean, lines: boolean, gross: string) => ({
+      id: 'overrun-1',
+      total_over_threshold: over,
+      new_work_lines: lines,
+      detected_total_gross: new Prisma.Decimal(gross),
+      notified_at: null,
+      notified_amount_gross: null,
+      customer_reaction: null,
+      is_open: true,
+    });
+    const withLine = (quantity = '1') => ({
+      id: 'order-1',
+      tasks: [
+        {
+          id: 't1',
+          line_items: [
+            { ...LABOR_LINE, quantity: new Prisma.Decimal(quantity) },
+          ],
+        },
+      ],
+    });
+
+    it('moves a record that was first written under the threshold to over once the total goes over', async () => {
+      const { prisma, client } = prismaStub();
+      client.workshopEstimateVersion.findFirst.mockResolvedValue(
+        APPROVED_BASELINE,
+      );
+      client.workshopOrder.findFirst.mockResolvedValue(withLine('3'));
+      client.workshopEstimateOverrun.findFirst.mockResolvedValue(
+        stored(false, true, '120.00'),
+      );
+
+      await syncWorkshopEstimateOverrunAfterWrite(
+        prisma,
+        activeSite(),
+        'tenant-1',
+        'order-1',
+      );
+
+      expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
+        where: { id: 'overrun-1', tenant_id: 'tenant-1' },
+        data: expect.objectContaining({
+          total_over_threshold: true,
+          new_work_lines: true,
+        }),
+      });
+    });
+
+    it('clears the flags when the lines are gone and the total is back to the approved one', async () => {
+      const { prisma, client } = prismaStub();
+      client.workshopEstimateVersion.findFirst.mockResolvedValue({
+        ...APPROVED_BASELINE,
+        snapshot: { totals: { total_gross: '0.00' }, lines: [] },
+      });
+      client.workshopOrder.findFirst.mockResolvedValue({
+        id: 'order-1',
+        tasks: [],
+      });
+      client.workshopEstimateOverrun.findFirst.mockResolvedValue(
+        stored(true, true, '120.00'),
+      );
+
+      await syncWorkshopEstimateOverrunAfterWrite(
+        prisma,
+        activeSite(),
+        'tenant-1',
+        'order-1',
+      );
+
+      expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
+        where: { id: 'overrun-1', tenant_id: 'tenant-1' },
+        data: {
+          total_over_threshold: false,
+          new_work_lines: false,
+          detected_total_gross: new Prisma.Decimal(0),
+        },
+      });
+    });
+
+    it('writes nothing when the stored state already matches the order', async () => {
+      const { prisma, client } = prismaStub();
+      client.workshopEstimateVersion.findFirst.mockResolvedValue(
+        APPROVED_BASELINE,
+      );
+      client.workshopOrder.findFirst.mockResolvedValue(withLine());
+      client.workshopEstimateOverrun.findFirst.mockResolvedValue(
+        stored(false, true, '120.00'),
+      );
+
+      await syncWorkshopEstimateOverrunAfterWrite(
+        prisma,
+        activeSite(),
+        'tenant-1',
+        'order-1',
+      );
+
+      expect(client.workshopEstimateOverrun.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('closes the open marker when the total is back in range (overrun resolved)', async () => {
     const { prisma, client } = prismaStub();
-    client.workshopEstimateVersion.findFirst.mockResolvedValue(APPROVED_BASELINE);
-    client.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1', tasks: [] });
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
+    client.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      tasks: [],
+    });
     client.workshopEstimateOverrun.findFirst.mockResolvedValue({
+      id: 'overrun-1',
+      total_over_threshold: false,
+      new_work_lines: false,
+      detected_total_gross: new Prisma.Decimal('0'),
       notified_at: null,
       notified_amount_gross: null,
       customer_reaction: null,
       is_open: true,
     });
 
-    await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
 
     expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
       where: {
@@ -163,19 +310,30 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
 
   it('re-opens the marker when the total moved after the customer agreed', async () => {
     const { prisma, client } = prismaStub();
-    client.workshopEstimateVersion.findFirst.mockResolvedValue(APPROVED_BASELINE);
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
     client.workshopOrder.findFirst.mockResolvedValue({
       id: 'order-1',
       tasks: [{ id: 'task-1', line_items: [LABOR_LINE] }],
     });
     client.workshopEstimateOverrun.findFirst.mockResolvedValue({
+      id: 'overrun-1',
+      total_over_threshold: false,
+      new_work_lines: true,
+      detected_total_gross: new Prisma.Decimal('120.00'),
       notified_at: new Date('2026-06-01T08:00:00.000Z'),
       notified_amount_gross: new Prisma.Decimal('200.00'),
       customer_reaction: 'AGREED',
       is_open: false,
     });
 
-    await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
 
     expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
       where: {
@@ -190,19 +348,30 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
 
   it('keeps the marker closed while the agreed total is still the current total', async () => {
     const { prisma, client } = prismaStub();
-    client.workshopEstimateVersion.findFirst.mockResolvedValue(APPROVED_BASELINE);
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
     client.workshopOrder.findFirst.mockResolvedValue({
       id: 'order-1',
       tasks: [{ id: 'task-1', line_items: [LABOR_LINE] }],
     });
     client.workshopEstimateOverrun.findFirst.mockResolvedValue({
+      id: 'overrun-1',
+      total_over_threshold: false,
+      new_work_lines: true,
+      detected_total_gross: new Prisma.Decimal('120.00'),
       notified_at: new Date('2026-06-01T08:00:00.000Z'),
       notified_amount_gross: new Prisma.Decimal('120.00'),
       customer_reaction: 'AGREED',
       is_open: false,
     });
 
-    await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
 
     expect(client.workshopEstimateOverrun.updateMany).not.toHaveBeenCalled();
   });
@@ -212,16 +381,25 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const { prisma, client } = prismaStub();
-    client.workshopEstimateVersion.findFirst.mockResolvedValue(APPROVED_BASELINE);
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
     const noActiveSite = {
       getSiteId: jest.fn().mockRejectedValue(new Error('no active site')),
     };
 
     await expect(
-      syncWorkshopEstimateOverrunAfterWrite(prisma, noActiveSite, 'tenant-1', 'order-1'),
+      syncWorkshopEstimateOverrunAfterWrite(
+        prisma,
+        noActiveSite,
+        'tenant-1',
+        'order-1',
+      ),
     ).resolves.toBeUndefined();
     expect(client.$transaction).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no active site'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('no active site'),
+    );
   });
 
   it('logs a failed check and does not fail the write that caused it', async () => {
@@ -234,7 +412,12 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
     );
 
     await expect(
-      syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1'),
+      syncWorkshopEstimateOverrunAfterWrite(
+        prisma,
+        activeSite(),
+        'tenant-1',
+        'order-1',
+      ),
     ).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('connection reset'),

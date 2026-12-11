@@ -11,6 +11,11 @@ import VendorDetail from './VendorDetail'
 
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
+const invoicesMock = vi.hoisted(() => ({ data: undefined as unknown }))
+vi.mock('@/api/vendor-payables', () => ({
+  useVendorPayables: () => ({ data: undefined, error: null }),
+  useVendorInvoices: () => ({ data: invoicesMock.data, error: null }),
+}))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
@@ -188,6 +193,7 @@ describe('VendorDetail Price List & Articles integration', () => {
 
   afterEach(() => {
     cleanup()
+    invoicesMock.data = undefined
     roleMock.role = 'ADMIN'
   })
 
@@ -362,12 +368,18 @@ describe('VendorDetail Price List & Articles integration', () => {
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
         ...mockVendor,
-        purchase_invoices: [
-          { id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED', invoice_date: '2026-01-03', total_amount: '10' },
-        ],
       },
       isLoading: false,
     })
+    invoicesMock.data = {
+      data: [
+        {
+          id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED',
+          invoice_date: '2026-01-03', due_date: '2026-01-17', total_amount: '10', open_amount: '10', is_overdue: false,
+        },
+      ],
+      meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+    }
     renderComponent()
     expect(screen.getByRole('link', { name: 'Bestellung PO-po-1 öffnen' })).toHaveAttribute('href', '/purchase-orders/po-1')
     const tabs = screen.getAllByRole('tab')
