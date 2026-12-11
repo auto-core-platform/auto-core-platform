@@ -37,7 +37,7 @@ export function usePlannerDragAndDrop(params: {
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
   const [pendingOutsideHours, setPendingOutsideHours] = React.useState<PendingOutsideHoursDrop | null>(null)
-  const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
+  const { targetLabel, blockedLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
   const sensors = useDndSensors({ keyboardStartCodes: ['Space'], keyboardCoordinateGetter: plannerKeyboardCoordinates })
 
   const activeBooking = activeBookingId
@@ -124,5 +124,5 @@ export function usePlannerDragAndDrop(params: {
 
   const cancelOutsideHours = React.useCallback(() => setPendingOutsideHours(null), [])
 
-  return { pendingOutsideHours, confirmOutsideHours, cancelOutsideHours, sensors, announcements, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
+  return { pendingOutsideHours, confirmOutsideHours, cancelOutsideHours, sensors, announcements, activeBooking, targetLabel, blockedLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
 }

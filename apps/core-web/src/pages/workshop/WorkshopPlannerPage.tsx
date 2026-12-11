@@ -286,6 +286,7 @@ function PlannerBookingDragOverlay({
           booking={drag.activeBooking}
           isDragging
           targetLabel={drag.targetLabel}
+          blockedLabel={drag.blockedLabel}
           week={overlayWeek}
         />
       )}

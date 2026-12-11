@@ -154,7 +154,7 @@ describe('WorkshopOrderList list-create lifecycle', () => {
   // during the POST dropped the pending row before the new order existed in the list.
   it('keeps the pending row through an unrelated refetch and one create refetch, then swaps in the server row', async () => {
     renderList()
-    await screen.findByText(deWorkshop.orders.list.empty)
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
     expect(server.orderListGets).toBe(1)
 
     server.postGate = deferred<Response>()
@@ -212,7 +212,7 @@ describe('WorkshopOrderList list-create lifecycle', () => {
       httpResponse(201, serverOrder('order-new', 'WO-2026-0100')),
     ]
     renderList()
-    await screen.findByText(deWorkshop.orders.list.empty)
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
 
     await submitIntake()
     const alert = await screen.findByRole('alert')
@@ -234,7 +234,7 @@ describe('WorkshopOrderList list-create lifecycle', () => {
   it('shows a single pending row while the retry is in flight', async () => {
     server.postResults = [httpResponse(500, {})]
     renderList()
-    await screen.findByText(deWorkshop.orders.list.empty)
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
     await submitIntake()
     const alert = await screen.findByRole('alert')
 
@@ -250,7 +250,7 @@ describe('WorkshopOrderList list-create lifecycle', () => {
   it('keeps the error marker and re-offers Retry when the retry fails again', async () => {
     server.postResults = [httpResponse(500, {}), httpResponse(503, {})]
     renderList()
-    await screen.findByText(deWorkshop.orders.list.empty)
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
     await submitIntake()
     fireEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: loading.retry }))
 
@@ -273,7 +273,7 @@ describe('WorkshopOrderList list-create lifecycle', () => {
       }),
     ]
     renderList()
-    await screen.findByText(deWorkshop.orders.list.empty)
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
     await submitIntake()
 
     const alert = await screen.findByRole('alert')
@@ -305,7 +305,7 @@ describe('WorkshopOrderList pending row shortcuts', () => {
   ])('does not run the open-order shortcut from the controls of %s', async (_label, failure, buttonName) => {
     server.postResults = [failure]
     renderList()
-    await screen.findByText(deWorkshop.orders.list.empty)
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
     await submitIntake()
     const control = within(await screen.findByRole('alert')).getByRole('button', { name: buttonName })
 
@@ -333,7 +333,7 @@ describe('WorkshopOrderList pending row pointer and keyboard paths', () => {
   ])('treats the pending row as inert while %s', async (_state, arrange) => {
     arrange()
     renderList()
-    await screen.findByText(deWorkshop.orders.list.empty)
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
     await submitIntake()
     const cell = screen.getByText('2018 Volkswagen Golf VII').closest('td') as HTMLElement
     const row = cell.closest('tr') as HTMLElement

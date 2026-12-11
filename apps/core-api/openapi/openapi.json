@@ -10268,6 +10268,18 @@
             }
           },
           {
+            "name": "waitingTasks",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -10381,6 +10393,18 @@
             "description": "Same vehicle restriction as the list (open workshop statuses only).",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "waitingTasks",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -44666,6 +44690,11 @@
           },
           "fuelLevel": {
             "type": "number"
+          },
+          "appointmentTypeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist)."
           },
           "reportedIssue": {
             "type": "string"
