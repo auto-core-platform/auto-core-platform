@@ -102,6 +102,7 @@ for (const viewport of [
 
       await expect.poll(() => copies.hours).toEqual([{ sourceSiteId: 'site-wien' }])
       await expect(page.getByText('Öffnungszeiten von Wien Werkstatt übernommen')).toBeVisible()
+      await expect(page.locator('#workshop-slot-minutes')).toContainText(deSettings.workshopHours.slotMinutesOption.replace('{{minutes}}', '30'))
       await testInfo.attach(`copy-hours-done-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

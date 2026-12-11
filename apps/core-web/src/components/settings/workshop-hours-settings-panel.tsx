@@ -283,7 +283,10 @@ export function WorkshopHoursSettingsPanel() {
       <form onSubmit={handleSaveSettings} className='space-y-6'>
         <SettingsTabPanel
           title={t('workshopHours.title')}
-          headerActions={canManage ? <WorkshopCopyFromSite kind='hours' /> : null}
+          headerActions={canManage ? <WorkshopCopyFromSite
+              kind='hours'
+              onHoursCopied={(copied) => setFormState(settingsToFormState(copied))}
+            /> : null}
         >
           <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-4'>
             <div className='space-y-2'>

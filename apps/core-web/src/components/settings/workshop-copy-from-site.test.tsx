@@ -70,6 +70,19 @@ describe('WorkshopCopyFromSite (AUT-2155)', () => {
     expect(toast.success).toHaveBeenCalledWith('Öffnungszeiten von Wien Werkstatt übernommen')
   })
 
+  it('hands the copied settings to the caller so its form can reset', async () => {
+    const copied = { slotMinutes: 30 }
+    state.hours.mockResolvedValue(copied)
+    const onHoursCopied = vi.fn()
+    render(<WorkshopCopyFromSite kind='hours' onHoursCopied={onHoursCopied} />)
+    openDialog()
+
+    fireEvent.change(screen.getByLabelText(deSettings.copyFromSite.sourceLabel), { target: { value: 'site-wien' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.copyFromSite.confirm }))
+
+    await waitFor(() => expect(onHoursCopied).toHaveBeenCalledWith(copied))
+  })
+
   it('copies holidays and reports copied and skipped days', async () => {
     state.holidays.mockResolvedValue({ copied: 7, skipped: 2 })
     render(<WorkshopCopyFromSite kind='holidays' />)

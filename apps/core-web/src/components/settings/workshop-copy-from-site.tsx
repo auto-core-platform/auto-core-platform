@@ -9,6 +9,7 @@ import {
   useCopyHolidaysFromSite,
   useCopyOpeningHoursFromSite,
 } from '@/api/workshop-site-copy'
+import type { WorkshopSettingsResponse } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -30,7 +31,7 @@ function useCopySourceSites() {
   return (sites.data ?? []).filter((site) => site.id !== activeSiteId)
 }
 
-function useCopyAction(kind: CopySiteSetupKind) {
+function useCopyAction(kind: CopySiteSetupKind, onHoursCopied?: (settings: WorkshopSettingsResponse) => void) {
   const { t } = useTranslation('settings')
   const hours = useCopyOpeningHoursFromSite()
   const holidays = useCopyHolidaysFromSite()
@@ -39,7 +40,8 @@ function useCopyAction(kind: CopySiteSetupKind) {
   const run = async (sourceSiteId: string, siteName: string): Promise<boolean> => {
     try {
       if (kind === 'hours') {
-        await hours.mutateAsync(sourceSiteId)
+        const copied = await hours.mutateAsync(sourceSiteId)
+        onHoursCopied?.(copied)
         toast.success(t('copyFromSite.toast.hoursCopied', { site: siteName }))
       } else {
         const result = await holidays.mutateAsync(sourceSiteId)
@@ -58,10 +60,17 @@ function useCopyAction(kind: CopySiteSetupKind) {
 }
 
 /** "Von Standort übernehmen" (AUT-2155): copies hours (incl. slot size) or holidays of another site into the active site. */
-export function WorkshopCopyFromSite({ kind }: { kind: CopySiteSetupKind }) {
+export function WorkshopCopyFromSite({
+  kind,
+  onHoursCopied,
+}: {
+  kind: CopySiteSetupKind
+  /** Receives the copied settings so a form that shows them can reset. */
+  onHoursCopied?: (settings: WorkshopSettingsResponse) => void
+}) {
   const { t } = useTranslation('settings')
   const sources = useCopySourceSites()
-  const { pending, run } = useCopyAction(kind)
+  const { pending, run } = useCopyAction(kind, onHoursCopied)
   const [open, setOpen] = React.useState(false)
   const [sourceId, setSourceId] = React.useState('')
 
