@@ -1081,7 +1081,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       const tel = row.getByRole('link', { name: /Anrufen/ })
       await expect(tel).toHaveAttribute('href', 'tel:+43 664 1234567')
       expect((await tel.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-      await testInfo.attach('overdue-card-contact-details-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await row.scrollIntoViewIfNeeded()
+      await testInfo.attach('overdue-card-contact-details-de-375', { body: await row.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 

@@ -10,7 +10,7 @@ export function getOverdueDuration(plannedTo: string | Date, now: Date): { unit:
   return { unit: 'hours', count: Math.max(1, Math.floor(elapsed / HOUR_MS)) }
 }
 
-/** "W-ERS1UA · Polo" style label; falls back to the loaner display name. */
+/** "W-ERS1UA · VW Polo" style label; falls back to the loaner display name. */
 export function getLoanerVehicleLabel(booking: LoanerBooking): string {
   const loaner = booking.loanerVehicle
   if (!loaner) return ''
