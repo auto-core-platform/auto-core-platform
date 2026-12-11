@@ -115,7 +115,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
     <div className="space-y-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
         <Heading className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</Heading>
-        <TyreSwapAction order={swapOrder} sets={sets} allowed={canCreate} />
+        <TyreSwapAction order={swapOrder} sets={sets} />
         {resolvedCustomerId && !readOnly && canCreate ? (
           <Button
             type="button"

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Ruler, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Ruler, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 
 import type { TyreSet } from '@/api/tyre-storage'
@@ -175,4 +175,24 @@ export function createTyreStorageListActions(
       },
     },
   ]
+}
+
+export type TyreSwapActionRecord = { hasStoredSet: boolean }
+export type TyreSwapActionContext = { openSwap: () => void }
+
+/** Räderwechsel on an open work order: hand out the stored set and store the removed one. */
+export function createTyreSwapAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreSwapActionRecord, TyreSwapActionContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetSwap,
+    kind: 'dialog',
+    label: t('tyreStorage.swap.open'),
+    icon: ArrowLeftRight,
+    isAllowed: canCreateTyreSet,
+    isEnabled: (record) => record.hasStoredSet,
+    run: (_record, context) => {
+      context.openSwap()
+    },
+  }
 }
