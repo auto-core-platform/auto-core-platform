@@ -9,7 +9,6 @@ import {
   EmployeeRole,
   InvoiceStatus,
   Prisma,
-  TransactionType,
   WorkshopLineItemType,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -28,6 +27,11 @@ import {
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
 import {
+  collectInternalTransferKeys,
+  isRealReceipt,
+  summarizeIssues,
+} from './workshop-kpi-parts-turnover.helpers.js';
+import {
   collectOpenEntries,
   openEntriesQuery,
 } from './workshop-kpi-open-entries.js';
@@ -45,57 +49,6 @@ const FINAL_INVOICE_STATUSES = [
   InvoiceStatus.ISSUED,
   InvoiceStatus.PAID,
 ];
-type LedgerTransactionForReceipts = {
-  item_id: string;
-  quantity: Prisma.Decimal;
-  type: TransactionType;
-  reference_id: string | null;
-  movement_group_id: string | null;
-  reversal_of_transaction_id: string | null;
-};
-
-function transferKeys(transaction: LedgerTransactionForReceipts): string[] {
-  return [transaction.reference_id, transaction.movement_group_id]
-    .filter((id): id is string => typeof id === 'string')
-    .map((id) => `${transaction.item_id}:${id}`);
-}
-
-/** TRANSFER_OUT bookings of this site: their TRANSFER_IN twin is an internal move. */
-function collectInternalTransferKeys(
-  transactions: LedgerTransactionForReceipts[],
-): Set<string> {
-  const keys = new Set<string>();
-  for (const transaction of transactions) {
-    if (transaction.type === TransactionType.TRANSFER_OUT) {
-      for (const key of transferKeys(transaction)) keys.add(key);
-    }
-  }
-  return keys;
-}
-
-/**
- * Real stock receipts only: purchase receipts, opening balances and transfers
- * from another site. Bin moves, picks/releases, adjustments and reversals do
- * not make stock "new".
- */
-function isRealReceipt(
-  transaction: LedgerTransactionForReceipts,
-  internalTransferKeys: Set<string>,
-): boolean {
-  if (!transaction.quantity.gt(0) || transaction.reversal_of_transaction_id) {
-    return false;
-  }
-  if (
-    transaction.type === TransactionType.PURCHASE_RECEIPT ||
-    transaction.type === TransactionType.INITIAL_BALANCE
-  ) {
-    return true;
-  }
-  return (
-    transaction.type === TransactionType.TRANSFER_IN &&
-    !transferKeys(transaction).some((key) => internalTransferKeys.has(key))
-  );
-}
 
 type MetricAccumulator = {
   key: string;
@@ -1064,46 +1017,6 @@ function totalRow(
       ? totalInvoiceRevenue.dividedBy(orderCount).toFixed(2)
       : null,
   };
-}
-
-type IssueTransaction = {
-  item_id: string;
-  quantity: Prisma.Decimal;
-  type: TransactionType;
-  cost_basis: Prisma.Decimal | null;
-  createdAt: Date;
-};
-
-/**
- * Issues are workshop consumption and counter sales; transfers and
- * adjustments are no issue.
- */
-function summarizeIssues(
-  transactions: IssueTransaction[],
-  rangeStart: Date,
-  rangeEnd: Date,
-) {
-  let workshopIssuedCost = new Prisma.Decimal(0);
-  let counterIssuedCost = new Prisma.Decimal(0);
-  const issuesByItem = new Map<string, Date>();
-  for (const transaction of transactions) {
-    const isWorkshop =
-      transaction.type === TransactionType.WORKSHOP_CONSUMPTION;
-    const isCounter = transaction.type === TransactionType.SALE_ISSUE;
-    if (!(isWorkshop || isCounter) || !transaction.quantity.lt(0)) continue;
-    const inRange =
-      transaction.createdAt >= rangeStart && transaction.createdAt < rangeEnd;
-    if (inRange && transaction.cost_basis) {
-      const cost = transaction.quantity.abs().mul(transaction.cost_basis);
-      if (isWorkshop) workshopIssuedCost = workshopIssuedCost.plus(cost);
-      else counterIssuedCost = counterIssuedCost.plus(cost);
-    }
-    const latestIssue = issuesByItem.get(transaction.item_id);
-    if (!latestIssue || transaction.createdAt > latestIssue) {
-      issuesByItem.set(transaction.item_id, transaction.createdAt);
-    }
-  }
-  return { workshopIssuedCost, counterIssuedCost, issuesByItem };
 }
 
 @Injectable()
