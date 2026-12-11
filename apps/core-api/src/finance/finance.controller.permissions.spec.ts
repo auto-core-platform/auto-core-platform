@@ -64,7 +64,7 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it.each(['TECH'])('%s is denied creating revenue groups', async (role) => {
+  it.each(['TECH', 'DEMO'])('%s is denied creating revenue groups', async (role) => {
     const { guard, context } = guardFor(role, proto.createRevenueGroup);
     await expect(guard.canActivate(context)).rejects.toThrow(
       ForbiddenException,
