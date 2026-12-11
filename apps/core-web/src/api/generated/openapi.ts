@@ -3593,6 +3593,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/ready-email/phone-informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopOrderReadyEmailController_recordPhoneInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/check-in": {
         parameters: {
             query?: never;
@@ -14189,7 +14205,7 @@ export interface components {
             /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -14209,7 +14225,7 @@ export interface components {
              * @enum {string|null}
              */
             decision: "APPROVED" | "DECLINED" | null;
-            /** @description Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown. */
+            /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
@@ -27854,6 +27870,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkshopReadyEmailNoticeDto"];
                 };
+            };
+        };
+    };
+    WorkshopOrderReadyEmailController_recordPhoneInformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phone notification recorded in the timeline. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

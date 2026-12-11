@@ -54,6 +54,7 @@ import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
 import { createWorkOrderDetailActions, type WorkOrderNoticeTarget } from '@/features/actions/work-order-detail-actions'
 import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
+import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
@@ -217,6 +218,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const readyEmailItems = mapRegistryActionsToPalette(
+    createWorkOrderReadyEmailActions(workshop),
+    input.access,
+    { orderId: order.id, noticeCode: order.ready_email_notice?.code ?? null },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const warrantyItems = mapRegistryActionsToPalette(
     createWarrantyClaimActions(workshop),
     input.access,
@@ -258,6 +266,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...detailItems,
     ...measurementItems,
     ...estimateItemsForOrder,
+    ...readyEmailItems,
     ...warrantyItems,
     ...bookLoanerItems,
     ...loanerItems,

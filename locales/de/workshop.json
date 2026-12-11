@@ -1132,6 +1132,18 @@
     "resend": "Erneut senden",
     "queued": "Versand läuft …",
     "sent": "Zugestellt oder in der Warteschlange beim Provider.",
+    "phoneSuccess": "Telefonische Info im Verlauf vermerkt.",
+    "phoneError": "Telefonische Info konnte nicht vermerkt werden.",
+    "confirmEmail": "E-Mail bestätigen",
+    "addEmail": "E-Mail ergänzen",
+    "sellerSettings": "Betriebsdaten ergänzen",
+    "phoneInformed": "Telefonisch informiert",
+    "confirmDialog": {
+      "title": "E-Mail bestätigen",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen und senden",
+      "body": "Adresse für Auftragskommunikation bestätigen und Abholbenachrichtigung senden."
+    },
     "notice": {
       "BLOCKED_NO_CUSTOMER": "Kunde zuordnen, um die Benachrichtigung zu senden.",
       "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.",
@@ -1534,6 +1546,10 @@
       "PHONE": "Telefon",
       "IN_PERSON": "persönlich",
       "EMAIL": "E-Mail"
+    },
+    "readyPhone": {
+      "by": "Kunde telefonisch informiert, dass das Auto fertig ist (von {{actor}})",
+      "plain": "Kunde telefonisch informiert, dass das Auto fertig ist"
     }
   },
   "loaner": {

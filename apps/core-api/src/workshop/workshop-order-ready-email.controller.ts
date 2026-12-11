@@ -6,7 +6,7 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { WorkshopReadyEmailNoticeDto } from './dto/workshop-ready-email-notice.dto.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 
@@ -21,5 +21,17 @@ export class WorkshopOrderReadyEmailController {
   @ApiOkResponse({ type: WorkshopReadyEmailNoticeDto })
   resend(@Param('id', ParseUUIDPipe) id: string) {
     return this.readyEmail.resend(id);
+  }
+
+  /** The advisor told the customer by phone that the car is ready (AUT-2028). Shows in the communication timeline. */
+  @Post('orders/:id/ready-email/phone-informed')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description: 'Phone notification recorded in the timeline.',
+  })
+  async recordPhoneInformed(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.readyEmail.recordPhoneInformed(id);
   }
 }

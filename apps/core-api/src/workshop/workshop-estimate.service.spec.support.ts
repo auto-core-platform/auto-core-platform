@@ -123,6 +123,7 @@ export type HarnessTx = {
   documentBrandProfile: { findFirst: jest.Mock };
   financeSettings: { findFirst: jest.Mock };
   notificationOutbox: { findMany: jest.Mock };
+  auditLog: { findMany: jest.Mock };
   workshopEstimateApproval: { findMany: jest.Mock };
   workshopEstimateOverrun: { findMany: jest.Mock };
   $queryRaw: jest.Mock;
@@ -153,6 +154,7 @@ export function createHarnessTx(): HarnessTx {
     documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     workshopEstimateApproval: { findMany: jest.fn().mockResolvedValue([]) },
     workshopEstimateOverrun: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
@@ -172,6 +174,7 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     workshopEstimateSequence: tx.workshopEstimateSequence,
     financeSettings: tx.financeSettings,
     notificationOutbox: tx.notificationOutbox,
+    auditLog: tx.auditLog,
     workshopEstimateApproval: tx.workshopEstimateApproval,
     workshopEstimateOverrun: tx.workshopEstimateOverrun,
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
