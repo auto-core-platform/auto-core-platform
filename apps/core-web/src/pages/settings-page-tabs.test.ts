@@ -1,7 +1,7 @@
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import { describe, expect, it } from 'vitest'
-import { canSeeOnlineBookingTab, canSeeTyreSettingsTab, getVisibleTabs } from './settings-page-tabs'
+import { canReadTab, canSeeOnlineBookingTab, canSeeTyreSettingsTab, getVisibleTabs, getVisibleTabsForSession, isTabReadOnly } from './settings-page-tabs'
 
 describe('online booking settings tab visibility', () => {
   it.each<[FixtureRole | null, boolean, boolean]>([
@@ -38,5 +38,36 @@ describe('tyre storage settings tab visibility', () => {
   it('lists the tab by the role flag, not by canManage', () => {
     expect(getVisibleTabs(false, false, false, true)).toContain('tyre-storage')
     expect(getVisibleTabs(true, false, false, false)).not.toContain('tyre-storage')
+  })
+})
+
+describe('read and write permission of workshop settings tabs (AUT-2142)', () => {
+  const GATED = ['brands', 'bays', 'hours', 'labor', 'locations'] as const
+
+  it('ACCOUNTING sees none of the gated tabs', () => {
+    const visible = getVisibleTabsForSession({}, accessForRole('ACCOUNTING'), false)
+    for (const tab of GATED) expect(visible).not.toContain(tab)
+  })
+
+  it('SALES sees all gated tabs; ADMIN too', () => {
+    for (const role of ['SALES', 'ADMIN'] as const) {
+      const visible = getVisibleTabsForSession({}, accessForRole(role), role === 'ADMIN')
+      for (const tab of GATED) expect(visible).toContain(tab)
+    }
+  })
+
+  it('TECH has no read permission for the gated tabs', () => {
+    for (const tab of GATED) expect(canReadTab(accessForRole('TECH'), tab)).toBe(false)
+  })
+
+  it('SALES holds no write permission for opening hours, ADMIN does', () => {
+    expect(isTabReadOnly(accessForRole('SALES'), 'hours')).toBe(true)
+    expect(isTabReadOnly(accessForRole('ADMIN'), 'hours')).toBe(false)
+    expect(isTabReadOnly(accessForRole('SALES'), 'brands')).toBe(false)
+  })
+
+  it('tabs without a permission mapping stay readable and writable', () => {
+    expect(canReadTab(accessForRole('ACCOUNTING'), 'finance')).toBe(true)
+    expect(isTabReadOnly(accessForRole('ACCOUNTING'), 'finance')).toBe(false)
   })
 })

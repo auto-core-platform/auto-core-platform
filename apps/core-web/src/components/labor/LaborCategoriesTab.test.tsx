@@ -47,4 +47,16 @@ describe("LaborCategoriesTab", () => {
       screen.getByText(deSettings.labor.categories.deleteDialog.title),
     ).toBeInTheDocument();
   });
+
+  it("uses a realistic placeholder and explains the default hourly rate", () => {
+    render(<LaborCategoriesTab />);
+
+    expect(screen.getByLabelText(deSettings.labor.categories.addDialog.defaultRate)).toHaveAttribute(
+      "placeholder",
+      "z. B. 115,00",
+    );
+    expect(
+      screen.getByRole("button", { name: deSettings.labor.categories.addDialog.defaultRateInfoAria }),
+    ).toBeInTheDocument();
+  });
 });
