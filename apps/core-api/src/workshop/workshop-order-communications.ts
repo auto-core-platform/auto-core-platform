@@ -38,6 +38,13 @@ export interface ReadyEmailRecord {
   createdAt: Date;
 }
 
+/** A phone call that told the customer the car is ready (AUT-2028). */
+export interface ReadyPhoneRecord {
+  id: string;
+  occurred_at: Date;
+  actor_name: string | null;
+}
+
 export interface EstimateApprovalRecord {
   id: string;
   workshop_estimate_version_id: string;
@@ -73,6 +80,8 @@ export interface WorkshopCommunicationsInput {
   sentVersions?: SentVersionRecord[];
   emails: EstimateEmailRecord[];
   readyEmails: ReadyEmailRecord[];
+  /** Phone ready notifications of this order. Empty when none was recorded. */
+  readyPhones?: ReadyPhoneRecord[];
   approvals: EstimateApprovalRecord[];
   /** Overrun records of this order. Empty when the order has none. */
   overrunRecords?: OverrunRecord[];
@@ -137,6 +146,7 @@ export function buildWorkshopOrderCommunications({
   sentVersions = [],
   emails,
   readyEmails,
+  readyPhones = [],
   approvals,
   overrunRecords = [],
   versionNumbers,
@@ -163,6 +173,20 @@ export function buildWorkshopOrderCommunications({
           actor_name: row.actor_name,
         },
       })),
+    ...readyPhones.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.occurred_at,
+      dto: {
+        id: row.id,
+        kind: 'READY_PHONE',
+        channel: 'PHONE',
+        version: null,
+        occurred_at: row.occurred_at.toISOString(),
+        status: null,
+        decision: null,
+        actor_name: row.actor_name,
+      },
+    })),
     ...readyEmails.map((row): TimedEntry => ({
       id: row.id,
       at: row.createdAt,

@@ -844,6 +844,8 @@ type UpdateWorkshopTaskVariables = {
   costBearer?: CostBearer
   /** AUT-2023: reason to complete the order although its estimate was not approved. */
   estimateOverrideReason?: string
+  /** AUT-2026: false skips the ready email when this update completes the order. */
+  notifyCustomer?: boolean
 }
 
 function patchWorkshopOrderTask(
@@ -993,10 +995,23 @@ export const useReplaceWorkshopTaskLineItems = () => {
   })
 }
 
+export interface WorkshopPickAvailabilityLocation {
+  id: string
+  code: string
+  name: string
+  parentName: string | null
+}
+
 export interface WorkshopPickAvailabilityLine {
   workshopTaskLineItemId: string
   remaining: string
   shortage: string
+  /** Quantity an open reservation already holds for the line. */
+  reserved: string
+  /** Free stock of the article at the active site. */
+  available: string
+  /** Source bin (reservation bin, else bin with most free stock); null without stock. */
+  location: WorkshopPickAvailabilityLocation | null
 }
 
 /** Fehlmenge per pickable line (stock at the active site that no reservation covers). */

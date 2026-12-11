@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
+import { LoanerDamageSection } from './LoanerDamageSection'
+import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
 import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
 import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
@@ -31,6 +33,7 @@ function LoanerHandOverDialogContent({
   const [licenceChecked, setLicenceChecked] = useState(false)
   const [damageNotes, setDamageNotes] = useState('')
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
+  const damage = useLoanerHandoverDamage(booking.loanerVehicleId)
 
   async function save() {
     const next = validateLoanerProtocol({
@@ -41,7 +44,8 @@ function LoanerHandOverDialogContent({
       licenceChecked,
     })
     setErrors(next)
-    if (hasLoanerProtocolErrors(next)) return
+    const damageOk = damage.validate()
+    if (hasLoanerProtocolErrors(next) || !damageOk) return
     try {
       await handOver.mutateAsync({
         id: booking.id,
@@ -51,6 +55,7 @@ function LoanerHandOverDialogContent({
           fuelOut: Number(fuel),
           driverLicenceChecked: licenceChecked,
           damageNotesOut: damageNotes.trim() || undefined,
+          newDamages: damage.payload(),
         },
       })
       toast.success(t('loaner.toast.handOverSuccess'))
@@ -74,6 +79,13 @@ function LoanerHandOverDialogContent({
             label={t('loaner.licenceChecked')}
             error={errors.licence}
             onChange={setLicenceChecked}
+          />
+          <LoanerDamageSection
+            vehicleId={booking.loanerVehicleId}
+            drafts={damage.drafts}
+            onDraftsChange={damage.setDrafts}
+            confirm={damage.confirm}
+            newTitleKey='loaner.damage.newAtHandover'
           />
           <div className='space-y-2'>
             <Label htmlFor='handover-damage'>{t('loaner.damageOut')}</Label>

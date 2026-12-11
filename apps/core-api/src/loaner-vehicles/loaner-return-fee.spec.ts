@@ -71,6 +71,11 @@ function setup(options: {
       create: jest.fn(),
     },
     workshopTaskLineItem: { create: lineCreate },
+    loanerVehicleDamage: {
+      createMany: jest.fn().mockImplementation(({ data }: { data: unknown[] }) =>
+        Promise.resolve({ count: data.length }),
+      ),
+    },
   };
   const prisma = {
     loanerBooking: { findFirst: jest.fn().mockResolvedValue(bookingRow(options.orderId)) },
@@ -87,7 +92,7 @@ function setup(options: {
     { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
     { assertWriteAccess: options.assertWriteAccess ?? jest.fn() } as never,
   );
-  return { service, lineCreate, updateMany, vehicleUpdateMany, prisma };
+  return { service, lineCreate, updateMany, vehicleUpdateMany, prisma, tx };
 }
 
 describe('LoanerVehiclesService.returnBooking fee', () => {
@@ -110,6 +115,31 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     });
     expect(Number(data.quantity)).toBe(3);
     expect(Number(data.unit_price)).toBe(39);
+  });
+
+  it('records new damages of the return tenant-scoped and reports the count', async () => {
+    const { service, tx } = setup({ orderId: null });
+    const result = await service.returnBooking('b-1', {
+      ...dto,
+      newDamages: [{ zone: 'REAR_RIGHT', note: 'Kratzer Stoßstange' }],
+    });
+    expect(result.newDamageCount).toBe(1);
+    expect(tx.loanerVehicleDamage.createMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({
+        tenant_id: 't-1',
+        loaner_vehicle_id: 'lv-1',
+        booking_id: 'b-1',
+        phase: 'RETURN',
+        zone: 'REAR_RIGHT',
+      }),
+    ]);
+  });
+
+  it('reports zero new damages without a damage list', async () => {
+    const { service, tx } = setup({ orderId: null });
+    const result = await service.returnBooking('b-1', dto);
+    expect(result.newDamageCount).toBe(0);
+    expect(tx.loanerVehicleDamage.createMany).not.toHaveBeenCalled();
   });
 
   it('advances the vehicle mileage to the return reading in the same transaction', async () => {

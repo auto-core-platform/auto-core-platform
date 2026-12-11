@@ -709,19 +709,10 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     for (const suffix of ['estimates', 'communications', 'mechanic-findings', 'measurements', 'line-items', 'tasks', 'documents', 'time-entries']) {
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/w-detail/${suffix}`), (route) => route.fulfill(json({ data: [] })))
     }
-    // The task list comes from the order, so the patch has to land in the mocked order for the box to stay checked.
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/w-detail/tasks/*'), (route) => {
-      const request = route.request()
-      if (request.method() === 'GET') return route.fulfill(json({ data: [] }))
-      const body = JSON.parse(request.postData() ?? '{}') as { status?: string; done?: boolean }
-      const tasks = ((order as unknown as { tasks?: { id: string; done: boolean }[] }).tasks ?? [])
-      const task = tasks.find((entry) => request.url().endsWith(entry.id))
-      if (task) {
-        Object.assign(task, body)
-        if (body.done === undefined && body.status) task.done = body.status === 'DONE'
-      }
-      return route.fulfill(json(task ?? {}))
-    })
+    // Answers the status update with the order, so the confirmed tap ends without an error toast.
+    await page.route(/\/api\/workshop\/orders\/w-detail\/tasks\/[^/?]+(\?.*)?$/, (route) =>
+      route.fulfill(json(route.request().method() === 'GET' ? { data: [] } : order)),
+    )
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 })
@@ -738,6 +729,8 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
         (request) => request.method() === 'PATCH' && request.url().includes('/api/workshop/orders/w-detail/tasks/'),
       )
       await wrapper.click({ position: { x: 3, y: 3 } })
+      // The mocked order has a single task, so the tap completes the order and asks first (AUT-2026).
+      await page.getByRole('alertdialog').getByRole('button', { name: deWorkshop.orderDetail.finishOrder.confirm }).click()
       await expect(toggled).resolves.toBeTruthy()
       await shot(page, testInfo, `wo-task-checkbox-de-${width}`)
     }

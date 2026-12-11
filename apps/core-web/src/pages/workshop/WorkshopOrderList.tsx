@@ -14,6 +14,7 @@ import { DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS } from '@/features/dashboard-wi
 import { WorkshopOrderPeekSheet } from '@/features/peek/WorkshopOrderPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { useWorkshopOrderListRowBehaviour } from './useWorkshopOrderListRowBehaviour'
+import { useWorkshopMechanicNames } from './useWorkshopMechanicNames'
 import { useWorkshopOrderListColumns } from './useWorkshopOrderListColumns'
 import { useWorkshopOrderListRows } from './useWorkshopOrderListPendingRows'
 
@@ -28,7 +29,8 @@ export default function WorkshopOrderList() {
   const list = useWorkshopOrderListState(queryParams)
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError, list.dataUpdatedAt, list.infinite)
-  const columns = useWorkshopOrderListColumns(t, tCommon, rows.pendingActions)
+  const mechanicNameById = useWorkshopMechanicNames()
+  const columns = useWorkshopOrderListColumns(t, tCommon, rows.pendingActions, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
     navigate,

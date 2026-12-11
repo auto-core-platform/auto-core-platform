@@ -357,6 +357,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderReadyEmailController.recordPhoneInformed': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopCheckInController.create': op(
     'workshop.check_in.create',
     BACK_OFFICE,
@@ -471,6 +477,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'LoanerVehiclesController.getOne': op(
+    'loaner.vehicle.read',
+    EVERY_ROLE,
+    'site',
+  ),
+  'LoanerVehiclesController.damagePhoto': op(
+    'loaner.vehicle.read',
+    EVERY_ROLE,
+    'site',
+  ),
+  'LoanerVehiclesController.damages': op(
     'loaner.vehicle.read',
     EVERY_ROLE,
     'site',

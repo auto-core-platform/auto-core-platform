@@ -42,6 +42,24 @@ export class PickWorkshopPartsResponseDto {
   movedLines!: PickWorkshopPartMovedLineResponseDto[];
 }
 
+export class WorkshopPickAvailabilityLocationDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'A-01' })
+  code!: string;
+
+  @ApiProperty({ example: 'Regal A, Fach 01' })
+  name!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Name of the parent location (warehouse or shelf).',
+  })
+  parentName!: string | null;
+}
+
 export class WorkshopPickAvailabilityLineDto {
   @ApiProperty({ format: 'uuid' })
   workshopTaskLineItemId!: string;
@@ -55,6 +73,26 @@ export class WorkshopPickAvailabilityLineDto {
       'Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered.',
   })
   shortage!: string;
+
+  @ApiProperty({
+    example: '2',
+    description: 'Quantity an open reservation already holds for the line.',
+  })
+  reserved!: string;
+
+  @ApiProperty({
+    example: '5',
+    description: 'Free stock of the article at the active site.',
+  })
+  available!: string;
+
+  @ApiProperty({
+    type: () => WorkshopPickAvailabilityLocationDto,
+    nullable: true,
+    description:
+      'Source bin: the reservation bin, else the bin with the most free stock. Null without stock.',
+  })
+  location!: WorkshopPickAvailabilityLocationDto | null;
 }
 
 export class WorkshopPickAvailabilityResponseDto {

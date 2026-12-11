@@ -14,6 +14,7 @@ const MECHANICS = [
 ]
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
+vi.mock('@/features/workshop/finish-order-gate', () => ({ confirmFinishForTaskStatus: vi.fn().mockResolvedValue({}) }))
 vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock('@/api/workshop', () => ({
   useAssignBoard: () => ({ mutateAsync: assignMutateAsync }),

@@ -32,6 +32,11 @@ import type {
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
 import { getLoanerNow } from './loaner-clock.js';
+import {
+  findLoanerDamagePhoto,
+  listLoanerVehicleDamages,
+  recordLoanerDamages,
+} from './loaner-damage.helpers.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import {
   assertHandOverOdometerPlausible,
@@ -865,6 +870,13 @@ export class LoanerVehiclesService {
           where: { tenant_id: tenantId, id },
           include: LOANER_BOOKING_INCLUDE,
         });
+        await recordLoanerDamages(tx, {
+          tenantId,
+          loanerVehicleId: booking.loaner_vehicle_id,
+          bookingId: id,
+          phase: 'HANDOVER',
+          damages: dto.newDamages,
+        });
         await this.syncLoanerVehicleStatus(
           tx,
           tenantId,
@@ -879,6 +891,39 @@ export class LoanerVehiclesService {
       this.rethrowLoanerConstraintIfNeeded(error);
       throw error;
     }
+  }
+
+  async listVehicleDamages(loanerVehicleId: string) {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    await this.findFleetVehicleOrThrow(tenantId, siteId, loanerVehicleId);
+    return {
+      data: await listLoanerVehicleDamages(
+        this.prisma,
+        tenantId,
+        loanerVehicleId,
+      ),
+    };
+  }
+
+  async getVehicleDamagePhoto(loanerVehicleId: string, damageId: string) {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    await this.findFleetVehicleOrThrow(tenantId, siteId, loanerVehicleId);
+    const photoDataUrl = await findLoanerDamagePhoto(
+      this.prisma,
+      tenantId,
+      loanerVehicleId,
+      damageId,
+    );
+    if (!photoDataUrl) {
+      throw new NotFoundException(`Loaner damage photo ${damageId} not found`);
+    }
+    return { photoDataUrl };
   }
 
   async returnBooking(id: string, dto: ReturnLoanerBookingDto) {
@@ -937,6 +982,13 @@ export class LoanerVehiclesService {
         siteId,
         booking.loaner_vehicle_id,
       );
+      const newDamageCount = await recordLoanerDamages(tx, {
+        tenantId,
+        loanerVehicleId: booking.loaner_vehicle_id,
+        bookingId: id,
+        phase: 'RETURN',
+        damages: dto.newDamages,
+      });
       await advanceVehicleMileage(
         tx,
         tenantId,
@@ -949,12 +1001,13 @@ export class LoanerVehiclesService {
         orderId: booking.workshop_order_id,
         ...fee,
       });
-      return { booking, feeOutcome };
+      return { booking, feeOutcome, newDamageCount };
     });
 
     return {
       ...mapLoanerBooking(updated.booking),
       feeOutcome: updated.feeOutcome,
+      newDamageCount: updated.newDamageCount,
     };
   }
 
