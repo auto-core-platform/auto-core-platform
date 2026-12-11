@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { attachEstimateListContact } from './workshop-estimate-list-contact.js';
+import { NO_ESTIMATE_DEVIATION } from './workshop-estimate-list-deviation.js';
 import type { WorkshopEstimateListBaseRow } from './dto/workshop-estimate-list-page.dto.js';
 
 const baseRow = (
@@ -19,6 +20,7 @@ const baseRow = (
   valid_until: null,
   decided_at: null,
   total_gross: null,
+  ...NO_ESTIMATE_DEVIATION,
 });
 
 function setup(options: { consent: boolean }) {

@@ -41,7 +41,7 @@ export default function WorkshopEstimateList() {
   const list = useWorkshopEstimateListState(view, queryParams)
   const { canFollowUp, openFollowUp, dialog: followUpDialog } = useEstimateFollowUp()
   const rowBehaviour = useEstimateListRowBehaviour(list.rows, openFollowUp)
-  const hideStatusColumn = view.showOlder || view.status !== 'ALL'
+  const hideStatusColumn = view.showOlder || view.deviating || view.status !== 'ALL'
   const access = useAccess()
   const newEstimate = useNewEstimateDialog()
   const columns = useMemo(

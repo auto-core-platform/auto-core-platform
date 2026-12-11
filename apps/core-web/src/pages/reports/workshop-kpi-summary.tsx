@@ -144,6 +144,8 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     partsNet: t('workshopKpi.laborPerformance.columns.partsNet'),
     feesNet: t('workshopKpi.laborPerformance.columns.feesNet'),
     orders: t('workshopKpi.laborPerformance.columns.orders'),
+    effectiveHourlyRate: t('workshopKpi.laborPerformance.columns.effectiveHourlyRate'),
+    revenuePerClockedHour: t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
   }
   return (
     <ul className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards">
@@ -168,6 +170,8 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />
               <CardValue label={label.orders} value={String(row.closed_orders)} />
+              <CardValue label={label.effectiveHourlyRate} value={money(row.effective_hourly_rate, missing)} />
+              <CardValue label={label.revenuePerClockedHour} value={money(row.revenue_per_clocked_hour, missing)} />
             </dl>
           </li>
         )

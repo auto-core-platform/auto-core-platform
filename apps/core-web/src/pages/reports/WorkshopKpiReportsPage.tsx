@@ -49,6 +49,8 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     t('workshopKpi.csv.headers.productivityPercent'),
     t('workshopKpi.csv.headers.closedOrders'),
     t('workshopKpi.csv.headers.avgNetRevenuePerOrderEur'),
+    t('workshopKpi.csv.headers.effectiveHourlyRateEur'),
+    t('workshopKpi.csv.headers.revenuePerClockedHourEur'),
     t('workshopKpi.csv.headers.openLaborEntries'),
     t('workshopKpi.csv.headers.issuedCostEur'),
     t('workshopKpi.csv.headers.averageStockValueEur'),
@@ -63,7 +65,7 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     t('workshopKpi.csv.headers.grouping'),
     t('workshopKpi.csv.headers.unassignedMechanics'),
   ]
-  const emptyWorkMetrics = ['', '', '', '', '', '', '', '', '', '', '']
+  const emptyWorkMetrics = ['', '', '', '', '', '', '', '', '', '', '', '', '']
   const emptyTurnoverMetrics = ['', '', '', '']
   const emptySlowMoverDetails = ['', '', '', '', '']
   const dateRange = `${report.meta.from}–${report.meta.to}`
@@ -86,6 +88,8 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     row.productivity_percent ?? '',
     String(row.closed_orders),
     row.average_net_revenue_per_order ?? '',
+    row.effective_hourly_rate ?? '',
+    row.revenue_per_clocked_hour ?? '',
     String(row.open_labor_entry_count),
     ...emptyTurnoverMetrics,
     ...emptySlowMoverDetails,

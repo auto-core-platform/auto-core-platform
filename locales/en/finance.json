@@ -93,7 +93,9 @@
     "lastRrp": "Last RRP",
     "creditQty": "Credit qty",
     "taxCode": "Tax code",
-    "deliveryDate": "Delivery date"
+    "deliveryDate": "Delivery date",
+    "openAmount": "Open",
+    "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
@@ -767,6 +769,20 @@
           "skontoPair": "Skonto days and % go together",
           "skontoWindow": "Skonto days must be below net days"
         }
+      },
+      "payables": {
+        "title": "Payables",
+        "openCount_one": "{{count}} open bill",
+        "openCount_other": "{{count}} open bills",
+        "overdueOf": ", of which overdue {{amount}} ({{count}})",
+        "none": "No open payables"
+      },
+      "invoices": {
+        "openOnly": "Open only",
+        "prev": "Back",
+        "next": "Next",
+        "page": "Page {{page}} of {{pages}}",
+        "noOpen": "No open bills"
       },
       "contacts": {
         "email": "Email",

@@ -11,7 +11,7 @@ import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
 import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
-import { vendorKeys } from "@/api/vendors";
+import { vendorKeys } from "@/api/vendor-keys";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
 import { authSessionKeys } from "@/api/auth-session";

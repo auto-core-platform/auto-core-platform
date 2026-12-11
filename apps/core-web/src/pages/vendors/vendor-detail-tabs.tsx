@@ -4,29 +4,17 @@ import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { VendorContactDetails, type VendorContactsSave } from './vendor-contact-details'
-import { StatusBadge } from '@/components/status/StatusBadge'
-import { DataTableRowDetailLink } from '@/components/data-table/data-table-row-link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
-import type { PurchaseInvoiceStatus, Vendor } from '@/api/types'
+import type { Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
 
-export type VendorPurchaseInvoiceSummary = {
-  id: string
-  invoice_number?: string | null
-  vendor_invoice_number: string
-  status: PurchaseInvoiceStatus
-  invoice_date: string
-  total_amount: string | number
-}
-
-export type VendorDetailResponse = Vendor & {
-  purchase_invoices?: VendorPurchaseInvoiceSummary[]
-}
+/** Bills are no longer embedded: the Rechnungen tab pages them from /vendors/:id/invoices (AUT-1841). */
+export type VendorDetailResponse = Vendor
 
 type VendorArticle = NonNullable<ReturnType<typeof useVendorArticles>['data']>[number]
 
@@ -141,50 +129,6 @@ export function VendorContactCard({
 
 // Stretched link: the ::after layer covers the whole (relative) row, so the full row is clickable.
 export const LINK_CLASS = 'min-h-11 min-w-11 after:absolute after:inset-0 after:content-[""]'
-
-export function VendorInvoicesTab({ invoices }: { invoices: VendorPurchaseInvoiceSummary[] }) {
-  const { t } = useTranslation(['finance', 'common'])
-  const dateLabel = useDateLabel()
-
-  return (
-    <Card>
-      <CardContent className='p-0'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.invoiceNumber', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.date', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.status', { ns: 'finance' })}</TableHead>
-              <TableHead className='text-right'>{t('columns.total', { ns: 'finance' })}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invoices.map((invoice) => {
-              const number = invoice.invoice_number || invoice.vendor_invoice_number || t('vendors.detail.draftShort', { ns: 'finance' })
-              return (
-                <TableRow key={invoice.id} className='relative hover:bg-accent/50'>
-                  <TableCell className='font-medium'>
-                    <DataTableRowDetailLink
-                      href={`/purchase-bills/${invoice.id}`}
-                      accessibleName={t('vendors.detail.openInvoiceAria', { ns: 'finance', number })}
-                      className={LINK_CLASS}
-                    >
-                      {number}
-                    </DataTableRowDetailLink>
-                  </TableCell>
-                  <TableCell>{dateLabel(invoice.invoice_date)}</TableCell>
-                  <TableCell><StatusBadge status={invoice.status} /></TableCell>
-                  <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_amount))}</TableCell>
-                </TableRow>
-              )
-            })}
-            {invoices.length === 0 && <EmptyRow colSpan={4}>{t('vendors.detail.noPurchaseInvoices', { ns: 'finance' })}</EmptyRow>}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  )
-}
 
 export function VendorBrandsTab({
   vendor,
