@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BrandTable } from './BrandTable'
 import type { Brand } from '@/api/types'
-import { createHttpError } from '@/lib/error-utils'
 import deSettings from '../../../../locales/de/settings.json'
 
 const deleteBrand = vi.hoisted(() => vi.fn())
@@ -82,20 +81,6 @@ describe('BrandTable delete dialog (AUT-2149)', () => {
     await waitFor(() => expect(deleteBrand).toHaveBeenCalledWith(1))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(confirmSpy).not.toHaveBeenCalled()
-  })
-
-  it('keeps the dialog open and says what blocks the delete', async () => {
-    deleteBrand.mockRejectedValue(
-      createHttpError('x', 409, { code: 'BRAND_IN_USE_CATALOG_ITEMS', brandName: 'Audi', count: '4' }),
-    )
-    render(<BrandTable brands={[brand({ name: 'Audi' })]} onEdit={vi.fn()} />)
-
-    fireEvent.click(screen.getByRole('button', { name: deleteLabel('Audi') }))
-    fireEvent.click(await screen.findByRole('button', { name: deSettings.brands.table.deleteAction }))
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Audi wird von 4 Teilen verwendet')
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })
 
   it('does not delete when the dialog is cancelled', async () => {

@@ -54,7 +54,7 @@ function BrandRowActions({
     )
 }
 
-function BrandDeleteDialog({ brand, onClose }: { brand: Brand | null; onClose: () => void }) {
+function BrandDeleteDialog({ brand, open, onClose }: { brand: Brand | null; open: boolean; onClose: () => void }) {
     const { t } = useTranslation('settings')
     const deleteMutation = useDeleteBrand()
     const [error, setError] = React.useState<string | null>(null)
@@ -76,7 +76,7 @@ function BrandDeleteDialog({ brand, onClose }: { brand: Brand | null; onClose: (
     }
 
     return (
-        <AlertDialog open={brand !== null} onOpenChange={(open) => { if (!open) close() }}>
+        <AlertDialog open={open} onOpenChange={(open) => { if (!open) close() }}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('brands.table.deleteTitle', { name: brand?.name ?? '' })}</AlertDialogTitle>
@@ -104,9 +104,14 @@ export function BrandTable({ brands, onEdit }: BrandTableProps) {
     const { t } = useTranslation('settings')
     const isMobile = useIsMobile()
     const [pendingDelete, setPendingDelete] = React.useState<Brand | null>(null)
-    const handleDelete = setPendingDelete
+    // The brand stays set while the dialog closes, so its title does not go blank mid-animation.
+    const [deleteOpen, setDeleteOpen] = React.useState(false)
+    const requestDelete = (brand: Brand) => {
+        setPendingDelete(brand)
+        setDeleteOpen(true)
+    }
 
-    const dialog = <BrandDeleteDialog brand={pendingDelete} onClose={() => setPendingDelete(null)} />
+    const dialog = <BrandDeleteDialog brand={pendingDelete} open={deleteOpen} onClose={() => setDeleteOpen(false)} />
 
     if (isMobile) {
         return (
@@ -135,7 +140,7 @@ export function BrandTable({ brands, onEdit }: BrandTableProps) {
                             </div>
                         </div>
                         <div className="flex shrink-0 gap-1">
-                            <BrandRowActions brand={brand} onEdit={onEdit} onDelete={handleDelete} />
+                            <BrandRowActions brand={brand} onEdit={onEdit} onDelete={requestDelete} />
                         </div>
                     </li>
                 ))}
@@ -182,7 +187,7 @@ export function BrandTable({ brands, onEdit }: BrandTableProps) {
                             </TableCell>
                             <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
-                                    <BrandRowActions brand={brand} onEdit={onEdit} onDelete={handleDelete} />
+                                    <BrandRowActions brand={brand} onEdit={onEdit} onDelete={requestDelete} />
                                 </div>
                             </TableCell>
                         </TableRow>

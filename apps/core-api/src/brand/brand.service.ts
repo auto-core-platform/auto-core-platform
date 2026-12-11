@@ -157,6 +157,8 @@ export class BrandService {
       });
     } catch (error) {
       if (error instanceof ConflictError) {
+        // A parallel save won the race: name the brand that now holds the name.
+        await this.assertNameFree(tenantId, normalizedName);
         throw brandNameExists(createBrandDto.name);
       }
       throw error;
@@ -190,6 +192,13 @@ export class BrandService {
         throw new NotFoundException(`Brand with ID ${brandId} not found`);
       }
       if (error instanceof ConflictError) {
+        if (updateBrandDto.name !== undefined) {
+          await this.assertNameFree(
+            tenantId,
+            this.normalizeBrandName(updateBrandDto.name),
+            brandId,
+          );
+        }
         throw brandNameExists(updateBrandDto.name ?? '');
       }
       throw error;
