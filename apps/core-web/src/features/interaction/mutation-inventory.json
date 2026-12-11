@@ -752,6 +752,13 @@
       "serverConfirmedReason": "Extending a handed-over booking is checked on the server against follow-up reservations of the same vehicle; the conflicting booking is reported back."
     },
     {
+      "operationId": "loaner.update-booking",
+      "owningHook": "useUpdateLoanerBooking",
+      "sourceFile": "api/loaner-booking-update.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Changing a reserved booking is checked on the server against overlapping reservations of the same vehicle; the conflicting booking is reported back."
+    },
+    {
       "operationId": "custom-field.update",
       "owningHook": "useUpdateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",
