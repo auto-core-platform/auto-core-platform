@@ -186,6 +186,73 @@ describe('TyreSetEinlagernFlow', () => {
     expect(screen.queryByTestId('axle-detail-summary')).not.toBeInTheDocument()
   })
 
+  it('offers to store the on-vehicle set of the same season again and checks it in without creating', async () => {
+    mocks.vehicleSets = { data: [storedSet] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    const hint = await screen.findByTestId('same-season-sets')
+    expect(hint).toHaveTextContent('TS-000042')
+    expect(hint).toHaveTextContent(e.sameSeason.onVehicle)
+    fireEvent.click(within(hint).getByRole('button', { name: e.sameSeason.reuse }))
+
+    expect(await screen.findByRole('button', { name: e.steps.measurement })).toHaveAttribute('aria-current', 'step')
+    expect(screen.queryByLabelText(e.customer)).not.toBeInTheDocument()
+    fillTreads('5')
+    await chooseRack(/R2/)
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+    expect(mocks.action.mock.calls[0][0]).toMatchObject({ id: 'set-1', action: 'check-in' })
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('starts at step 1 again when reopened after a reused set was saved', async () => {
+    mocks.vehicleSets = { data: [storedSet] }
+    const queryClient = new QueryClient()
+    const tree = (open: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter><TyreSetEinlagernFlow open={open} onOpenChange={vi.fn()} customerId="cust-1" /></MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tree(true))
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fireEvent.click(await screen.findByRole('button', { name: e.sameSeason.reuse }))
+    await screen.findByRole('button', { name: e.steps.measurement })
+    expect(screen.queryByLabelText(e.vehicle)).not.toBeInTheDocument()
+
+    rerender(tree(false))
+    rerender(tree(true))
+    expect(await screen.findByLabelText(e.vehicle)).toBeInTheDocument()
+  })
+
+  it('warns about a stored set of the same season with its place and creates a second one only after confirmation', async () => {
+    mocks.vehicleSets = { data: [{ ...storedSet, status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: 'R-01' }] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    const hint = await screen.findByTestId('same-season-sets')
+    expect(hint).toHaveTextContent('Bereits eingelagert in RL-A · R-01')
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    expect(await screen.findByText(e.required)).toBeVisible()
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByLabelText(e.sameSeason.confirmDuplicate))
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows no hint for a set of another season', async () => {
+    mocks.vehicleSets = { data: [{ ...storedSet, season: 'SUMMER', status: 'IN_STORAGE' }] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    expect(screen.queryByTestId('same-season-sets')).not.toBeInTheDocument()
+  })
+
   it('uses the order picker and no free text field for the workshop order', async () => {
     renderFlow({ existing: storedSet })
     expect(await screen.findByRole('combobox', { name: e.order })).toBeVisible()
