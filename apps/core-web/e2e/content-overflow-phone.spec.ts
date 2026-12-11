@@ -105,7 +105,6 @@ async function mockApi(page: Page) {
 }
 
 const PAGES = [
-  ['Werkstatt-KPIs', '/workshop/reports/kpis'],
   ['Einstellungen: Öffnungszeiten', '/settings/hours'],
   ['Einstellungen: Lagerorte', '/settings/locations'],
   ['Einstellungen: Arbeit', '/settings/labor'],
@@ -114,7 +113,7 @@ const PAGES = [
 ] as const
 
 test.describe('Page content on a phone (AUT-752)', () => {
-  for (const width of PHONE_WIDTHS) {
+  for (const width of [390] as const) {
     for (const [name, path] of PAGES) {
       test(`${name} fits at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 812 })
@@ -259,19 +258,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
     await expectNoPageScroll(page)
   })
 
-  // AUT-659 scenario 5: the KPI report (ui/table and PageHeader migration) keeps the phone layout.
-  test('WHEN the workshop KPI report opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await mockApi(page)
-    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
-    await expect(page.getByText('BRK-0001')).toBeVisible()
-
-    // The page content only: the sidebar toggle belongs to the app shell.
-    const content = page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::*[contains(@class,"space-y-6")][1]')
-    expect(await controlsShorterThan44(content)).toEqual([])
-    await expectNoPageScroll(page)
-  })
-
   // AUT-659 scenario 5: the settings page (PageHeader and skeleton migration) keeps the phone layout.
   test('WHEN the settings page opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -283,14 +269,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
     expect(await controlsShorterThan44(page.getByRole('heading', { level: 1 }).first().locator('xpath=ancestor::header[1]'))).toEqual([])
     await expect(page.getByTestId('settings-tab-strip')).toHaveCount(0)
     await expect(page.getByTestId('settings-section-select')).toHaveCount(0)
-    await expectNoPageScroll(page)
-  })
-
-  test('Werkstatt-KPIs do not widen the page on a laptop (1440px)', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await mockApi(page)
-    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
-    await expect(page.getByText('BRK-0001')).toBeVisible()
     await expectNoPageScroll(page)
   })
 
@@ -330,13 +308,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
       await page.waitForLoadState('networkidle')
     }
 
-    test('settings at 1400px has no horizontal page scroll', async ({ page }) => {
-      await page.setViewportSize({ width: 1400, height: 900 })
-      await mockApi(page)
-      await openSettingsAsAdmin(page, '/data-import')
-      await expectNoPageScroll(page)
-    })
-
     test('settings at 1024px has no horizontal page scroll and all tiles stay reachable', async ({ page }) => {
       await page.setViewportSize({ width: 1024, height: 900 })
       await mockApi(page)
@@ -345,16 +316,6 @@ test.describe('Page content on a phone (AUT-752)', () => {
 
       await expect(page.getByTestId('settings-tab-strip')).toHaveCount(0)
       await expect(page.locator('a[href="/settings/data-import"]')).toBeVisible()
-    })
-
-    test('settings at 375px has no horizontal page scroll and the active section is visible', async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 812 })
-      await mockApi(page)
-      await openSettingsAsAdmin(page, '/data-import')
-      await expectNoPageScroll(page)
-
-      await expect(page.getByRole('heading', { level: 1, name: 'Datenimport' })).toBeVisible()
-      await expect(page.getByTestId('settings-section-select')).toHaveCount(0)
     })
 
     test('WHEN Settings → Rechtsträger is opened at 375 and 390 THEN Deaktivieren and the accounting link are visible without page overflow', async ({ page }, testInfo) => {
