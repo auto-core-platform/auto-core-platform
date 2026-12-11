@@ -87,7 +87,6 @@
   "e2e/sidebar-navigation.spec.ts": 11,
   "e2e/hr-employee-account.spec.ts": 11,
   "e2e/purchase-bill-payments.spec.ts": 11,
-  "e2e/list-search-width-phone.spec.ts": 11,
   "e2e/platform-tenant-onboarding.spec.ts": 11,
   "e2e/purchase-bill-free-line.spec.ts": 11,
   "e2e/phone-bottom-nav.spec.ts": 11,
