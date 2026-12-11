@@ -18308,6 +18308,7 @@ export interface components {
              */
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
+            addedOnWeb: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
             /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
@@ -18365,6 +18366,11 @@ export interface components {
             locationId: string;
             /** @default false */
             addedOnScanner: boolean;
+            /**
+             * @description Line was added in the web app (marked as a later addition).
+             * @default false
+             */
+            addedOnWeb: boolean;
         };
         AddInventoryCountLinesDto: {
             lines: components["schemas"]["AddInventoryCountLineDto"][];

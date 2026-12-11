@@ -93,6 +93,13 @@
       "serverConfirmedReason": "A count entry is append-only and records the ledger position at count time. The line shows the entry only after the server has written it."
     },
     {
+      "operationId": "inventory-count.add-line",
+      "owningHook": "useAddInventoryCountLine",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Adding a line checks the item and the stock bin on this site, then the first count entry is written. The line shows only after the server has accepted both."
+    },
+    {
       "operationId": "stock-transfer.create",
       "owningHook": "useCreateStockTransfer",
       "sourceFile": "api/stock-transfers.ts",

@@ -97,6 +97,7 @@ function serializeLine(
     unitCost: cost?.unitCost ?? null,
     unitCostSource: cost?.valueSource ?? null,
     addedOnScanner: line.added_on_scanner,
+    addedOnWeb: line.added_on_web,
     recountRequested: line.recount_requested,
     implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,

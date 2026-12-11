@@ -103,6 +103,25 @@ export function createInventoryCountDetailActions(
   ]
 }
 
+export type InventoryCountAddLineContext = {
+  openAddLine: () => void
+}
+
+/** Adds an item the system has no stock for in a bin to a running count (header button and Cmd+K). */
+export function createInventoryCountAddLineAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<Pick<InventoryCount, 'id' | 'status'>, InventoryCountAddLineContext> {
+  return {
+    id: ENTITY_ACTION_IDS.inventoryCountAddLine,
+    kind: 'dialog',
+    label: t('inventoryCounts.actions.addLine'),
+    icon: Plus,
+    isAllowed: (access) => can(access, 'stock.count'),
+    isEnabled: (count) => count.status === 'OPEN' || count.status === 'COUNTING',
+    run: (_count, context) => context.openAddLine(),
+  }
+}
+
 export type InventoryCountLineContext = {
   requestRecount: (lineId: string) => void
 }

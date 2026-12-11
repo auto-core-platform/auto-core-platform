@@ -285,6 +285,7 @@ export class InventoryCountService {
             onHand.get(`${line.catalogItemId}|${line.locationId}`) ??
             new Decimal(0),
           added_on_scanner: line.addedOnScanner ?? false,
+          added_on_web: line.addedOnWeb ?? false,
         })),
       });
     });

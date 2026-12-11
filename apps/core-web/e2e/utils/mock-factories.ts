@@ -1128,6 +1128,7 @@ export const createMockInventoryCountLine = (
   unitCost: '5.00',
   unitCostSource: 'AVG',
   addedOnScanner: false,
+  addedOnWeb: false,
   recountRequested: false,
   implausible: false,
   countedQty: null,

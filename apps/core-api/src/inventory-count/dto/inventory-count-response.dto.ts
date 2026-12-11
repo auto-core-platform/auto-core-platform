@@ -45,6 +45,7 @@ export class InventoryCountLineResponseDto {
   })
   unitCostSource!: StockAdjustmentValueSource | null;
   @ApiProperty() addedOnScanner!: boolean;
+  @ApiProperty() addedOnWeb!: boolean;
   @ApiProperty({
     description: 'A reviewer asked for this line to be counted again.',
   })

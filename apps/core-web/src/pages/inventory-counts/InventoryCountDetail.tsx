@@ -25,7 +25,8 @@ import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
-import { canEnterCounts, defaultLineFilter, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountCancelDialog } from './InventoryCountCancelDialog'
 import { InventoryCountLines } from './InventoryCountLines'
@@ -78,6 +79,21 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
   )
 }
 
+/** Above the lines: the item-list items still needing a bin, or, with no lines at all, why the list is empty. */
+function LinesNotice({ count, canEnter }: { count: InventoryCount; canEnter: boolean }) {
+  const { t } = useTranslation('inventory')
+  const withoutStock = canEnter ? itemListItemsWithoutLines(count) : []
+  if (withoutStock.length > 0) return <InventoryCountItemsWithoutStock itemIds={withoutStock} />
+  if (count.lines.length > 0) return null
+  const key = emptyLinesKey(count.status, canEnter)
+  const text = key === 'draft' ? t('inventoryCounts.detail.emptyDraft') : key === 'open' ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="inventory-count-empty">
+      {text}
+    </p>
+  )
+}
+
 function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; filter: LineFilter; onFilterChange: (filter: LineFilter) => void }) {
   const { t } = useTranslation('inventory')
   const access = useAccess()
@@ -91,17 +107,20 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
     [count.id, count.status, count.countNumber],
   )
   return (
+    <InventoryCountAddLineProvider count={count}>
     <Card>
-      <CardHeader className="flex-row items-center gap-2 space-y-0">
+      <CardHeader className="flex-row flex-wrap items-center gap-2 space-y-0">
         <CardTitle className="text-base font-semibold">{t('inventoryCounts.detail.lines')}</CardTitle>
         <InfoHint label={t('inventoryCounts.detail.linesHintLabel')}>{t('inventoryCounts.detail.linesHint')}</InfoHint>
+        {canEnter ? (
+          <div className="ml-auto max-sm:w-full">
+            <InventoryCountAddLineButton count={count} />
+          </div>
+        ) : null}
       </CardHeader>
-      <CardContent>
-        {count.lines.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {count.status === 'DRAFT' ? t('inventoryCounts.detail.emptyDraft') : t('inventoryCounts.detail.emptyLines')}
-          </p>
-        ) : (
+      <CardContent className="space-y-3">
+        <LinesNotice count={count} canEnter={canEnter} />
+        {count.lines.length > 0 ? (
           <InventoryCountLines
             lines={count.lines}
             status={count.status}
@@ -116,9 +135,10 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
               onEnter: (lineId, quantity) => write.mutateAsync({ lineId, quantity }),
             }}
           />
-        )}
+        ) : null}
       </CardContent>
     </Card>
+    </InventoryCountAddLineProvider>
   )
 }
 
