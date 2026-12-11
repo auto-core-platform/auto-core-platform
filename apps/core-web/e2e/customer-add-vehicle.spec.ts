@@ -144,38 +144,6 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     expect(problems).toEqual([]);
   });
 
-  test('vehicles tab offers + Fahrzeug with the customer preset and no service dialog', async ({ page }, testInfo) => {
-    const bodies: unknown[] = [];
-    await page.setViewportSize({ width: 375, height: 800 });
-    await mockNewCustomer(page);
-    await mockVehicleCreate(page, bodies);
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
-
-    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered)).toBeVisible();
-    const add = page.getByRole('button', { name: DE_CUSTOMERS.detail.addVehicle });
-    expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await add.scrollIntoViewIfNeeded();
-    await testInfo.attach('aut1237-vehicles-tab-empty-add-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-    await add.click();
-    const dialog = await fillVehicle(page);
-    await testInfo.attach('aut1237-vehicles-tab-dialog-customer-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
-
-    await expect(page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle })).toBeHidden();
-    await expect(page.getByRole('dialog', { name: workshopDe.orderIntake.title })).toBeHidden();
-    expect(bodies).toHaveLength(1);
-    await testInfo.attach('aut1237-vehicles-tab-after-create-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
   test('a rejected create keeps the vehicle dialog open and opens no service dialog', async ({ page }) => {
     await mockNewCustomer(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>

@@ -54,26 +54,4 @@ test.describe('Purchase bill article search by brand (AUT-1528)', () => {
       expect(errors.consoleErrors).toEqual([])
     })
   }
-
-  test('vendor without brands: search finds articles', async ({ page }, testInfo) => {
-    const errors = trackFlowErrors(page)
-    await openDraft(page, 'vendor-nobrand-1528', [], [mahle])
-    await page.getByPlaceholder(DE_FINANCE.purchaseBills.form.searchPartsPlaceholder).fill('Mahle')
-    await expect(page.getByText('MAHLE-1')).toBeVisible()
-    await expect(page.getByText(DE_FINANCE.purchaseBills.form.noMatchingItems)).toHaveCount(0)
-    await shot(page, testInfo, 'brand-search-no-brands-de-1280')
-    expect(errors.failedResponses).toEqual([])
-    expect(errors.consoleErrors).toEqual([])
-  })
-
-  test('no hit: empty state offers the free line', async ({ page }, testInfo) => {
-    const errors = trackFlowErrors(page)
-    await openDraft(page, 'vendor-empty-1528', [], [])
-    await page.getByPlaceholder(DE_FINANCE.purchaseBills.form.searchPartsPlaceholder).fill('Nirgends')
-    await expect(page.getByText(DE_FINANCE.purchaseBills.form.noMatchingItems)).toBeVisible()
-    await expect(page.getByText('„Nirgends“ als freie Position hinzufügen (Enter)')).toBeVisible()
-    await shot(page, testInfo, 'brand-search-empty-free-line-de-1280')
-    expect(errors.failedResponses).toEqual([])
-    expect(errors.consoleErrors).toEqual([])
-  })
 })

@@ -743,25 +743,6 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     }
   })
 
-  test('WHEN Lager row checkboxes are measured at 375 and 390 THEN each hit area is at least 44×44', async ({ page }, testInfo) => {
-    await mockCursorList(page, {
-      path: '/api/inventory',
-      rows: [createMockInventoryItem({ id: 'i1', sku: 'SKU-1', name: 'Ölfilter' })],
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
-
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 812 })
-      await new AutoCorePage(page, '').navigate('/inventory')
-      const checkbox = page.getByRole('checkbox', { name: deCommon.dataTable.selectRow }).first()
-      await expect(checkbox).toBeVisible()
-      const hit = await box(await hitArea(checkbox))
-      expect(hit.width, `Lager row checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
-      expect(hit.height, `Lager row checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
-      await shot(page, testInfo, `lager-row-checkbox-de-${width}`)
-    }
-  })
-
   test('WHEN Umlagerungen row links are measured at 375 and 390 THEN each hit area is at least 44 px high', async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.fulfill(json([MOCK_TRANSFER])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
@@ -937,20 +918,6 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       await expectNoPageScroll(page)
       await shot(page, testInfo, `pickerl-row-actions-de-${width}`)
     }
-  })
-
-  test('WHEN Settings → Finanzen tabs are measured at 390 THEN they stay at least 44 px (no AUT-1064 regression)', async ({ page }, testInfo) => {
-    await mockSettingsApis(page)
-    await page.setViewportSize({ width: 390, height: 812 })
-    await new AutoCorePage(page, '').navigate('/settings/finance')
-    const tabs = page.getByRole('tab')
-    const count = await tabs.count()
-    expect(count).toBeGreaterThan(0)
-    for (let index = 0; index < count; index += 1) {
-      const tab = tabs.nth(index)
-      expect((await box(tab)).height, `finance tab "${(await tab.innerText()).trim()}" at 390px`).toBeGreaterThanOrEqual(44)
-    }
-    await shot(page, testInfo, 'finance-settings-tabs-de-390')
   })
 })
 

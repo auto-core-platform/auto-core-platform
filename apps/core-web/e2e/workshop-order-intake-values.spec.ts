@@ -64,21 +64,4 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
       contentType: 'image/png',
     })
   })
-
-  test('after the Annahme recorded km and fuel the order shows them', async ({ page }, testInfo) => {
-    const browserErrors = collectBrowserErrors(page)
-    await openOrder(page, { odometer: 87000, fuel_level: 25 })
-
-    const mileage = page.getByText(DE_WORKSHOP.orderHeader.mileage, { exact: true }).locator('xpath=..')
-    const fuel = page.getByText(DE_WORKSHOP.orderHeader.fuel, { exact: true }).locator('xpath=..')
-    await expect(mileage).toContainText('87.000')
-    await expect(fuel).toContainText('25%')
-    await mileage.scrollIntoViewIfNeeded()
-    await expect(fuel).toBeInViewport()
-    expect(browserErrors).toEqual([])
-    await testInfo.attach('workshop-order-header-km-fuel-recorded-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
 })

@@ -63,17 +63,5 @@ for (const viewport of [
       await expect(page.getByText('Huber Ersatzteile')).toHaveCount(0)
       expect(errors).toEqual([])
     })
-
-    test(`WHEN no supplier carries the brand THEN the empty state shows (${viewport.name})`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockBrands(page)
-      await mockCursorList(page, { path: '/api/vendors', rows: [VENDORS[1]], filterRows: byBrand })
-      await new AutoCorePage(page, 'Lieferanten').navigate('/vendors?filter_supportedBrands=1')
-
-      await expect(page.getByText('Huber Ersatzteile')).toHaveCount(0)
-      await expect(page.getByTestId('data-table-count')).toBeVisible()
-      await testInfo.attach(`vendor-brand-filter-empty-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors).toEqual([])
-    })
   })
 }

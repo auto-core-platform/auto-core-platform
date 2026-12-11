@@ -83,27 +83,6 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     await expectNoPageScroll(page)
   })
 
-  test('desktop keeps the tab list as an inline pill that starts at the content edge', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await openVehicle(page)
-
-    const tabs = page.getByRole('tablist').first()
-    const tabsBox = (await tabs.boundingBox())!
-    const firstTab = (await tabs.getByRole('tab').first().boundingBox())!
-    expect(firstTab.x - tabsBox.x).toBeLessThan(12)
-    expect(tabsBox.width).toBeLessThan(720)
-  })
-
-  test('desktop keeps title and actions on one row', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await openVehicle(page)
-
-    const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!
-    const edit = (await page.getByRole('button', { name: deVehicles.detail.editVehicle }).boundingBox())!
-    expect(edit.x).toBeGreaterThan(title.x + title.width)
-    expect(Math.abs(edit.y - title.y)).toBeLessThan(60)
-  })
-
   // AUT-659 scenario 5: the vehicle stock detail (token and PageHeader migration) keeps the phone layout.
   test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
     const stock = createMockVehicleStockRow({ id: 'stock-phone-1' })

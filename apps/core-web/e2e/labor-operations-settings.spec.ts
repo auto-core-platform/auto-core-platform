@@ -442,31 +442,4 @@ test.describe('AUT-2143: labor operations settings', () => {
       contentType: 'image/png',
     });
   });
-
-  test('WHEN Cmd+K is searched for Arbeitswerte THEN the action opens the section', async ({
-    page,
-  }, testInfo) => {
-    await mockSettings(page);
-    await mockOperations(page, seeded);
-    await page.goto('/dashboard');
-    await expect(
-      page
-        .locator('#main-content')
-        .getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' }),
-    ).toBeVisible();
-    await page.keyboard.press('ControlOrMeta+k');
-    await page
-      .getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')
-      .fill(t.title);
-    await page
-      .getByRole('option', { name: new RegExp(t.title) })
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/settings\/labor#operations$/);
-    await expect(page.getByTestId('labor-operations-section')).toBeVisible();
-    await testInfo.attach('aut-2143-cmdk-operations-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
 });

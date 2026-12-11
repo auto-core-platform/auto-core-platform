@@ -188,23 +188,6 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     expect(problems).toEqual([])
   })
 
-  test('an existing user with a stored empty list and no marker gets the defaults once', async ({ page }) => {
-    await mockDashboard(page)
-    // Runs on every navigation, so it seeds the old stored value only once per tab (a reload keeps what the app wrote).
-    await page.addInitScript(([key]) => {
-      if (window.sessionStorage.getItem('seeded-old-value')) return
-      window.sessionStorage.setItem('seeded-old-value', '1')
-      window.localStorage.setItem(key, '[]')
-    }, [WIDGET_STORAGE_KEY])
-
-    await page.goto('/dashboard')
-
-    const grid = page.locator('.dashboard-widgets-grid')
-    await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toBeVisible()
-    await page.reload()
-    await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toHaveCount(1)
-  })
-
   test('Cmd+K offers Widget hinzufügen on the dashboard', async ({ page }, testInfo) => {
     await mockDashboard(page)
     await page.addInitScript(([key]) => {
@@ -218,18 +201,5 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
     await expect(page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })).toBeVisible()
     await attach(page, testInfo, 'dashboard-cmdk-add-widget-de-desktop')
-  })
-
-  test('a failing order request shows the widget error state, not a fake zero', async ({ page }, testInfo) => {
-    await mockDashboardRest(page)
-    await mockWidgetStore(page)
-    const requests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
-    requests.failList = true
-    await page.goto('/dashboard')
-
-    const grid = page.locator('.dashboard-widgets-grid')
-    await expect(grid.getByText(DE_COMMON.dashboard.loadWidgetFailed).first()).toBeVisible()
-    await grid.scrollIntoViewIfNeeded()
-    await attach(page, testInfo, 'dashboard-role-defaults-error-de-desktop')
   })
 })

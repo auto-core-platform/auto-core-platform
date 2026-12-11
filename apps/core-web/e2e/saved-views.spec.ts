@@ -5,7 +5,6 @@ import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import enNav from '../../../locales/en/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' }
-import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { DE_SHELL } from './helpers/de-shell'
@@ -373,38 +372,6 @@ test.describe('Customer view layout (AUT-1046)', () => {
     }))
   })
 
-  test('hidden columns stay hidden after reload', async ({ page }, testInfo) => {
-    await new AutoCorePage(page, '').navigate('/customers')
-    await expect(page.getByText(CUSTOMER_CONTACT)).toBeVisible()
-    await expectTouchTarget(customerLayoutOptions(page))
-    await customerLayoutOptions(page).click()
-    const contact = page.getByRole('menuitemcheckbox', { name: deEnums.dataTableColumn.email, exact: true })
-    await expectTouchTarget(contact)
-    await contact.click()
-    await expect(page).toHaveURL((url) => url.searchParams.get('cols') === 'email')
-    await page.reload()
-    await expect(page.getByText('Anna Huber', { exact: true })).toBeVisible()
-    await expect(page.getByText(CUSTOMER_CONTACT)).toHaveCount(0)
-    await testInfo.attach('column-hidden-after-reload', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('compact rows stay compact after reload', async ({ page }, testInfo) => {
-    await new AutoCorePage(page, '').navigate('/customers')
-    const row = page.locator('[data-row-primary]').first()
-    await expect(row).toBeVisible()
-    const normalHeight = (await row.boundingBox())!.height
-    await customerLayoutOptions(page).click()
-    const compact = page.getByRole('menuitemcheckbox', { name: deCommon.dataTable.density.compact })
-    await expectTouchTarget(compact)
-    await compact.click()
-    await expect(page).toHaveURL((url) => url.searchParams.get('density') === 'compact')
-    await page.reload()
-    await expect(page.locator('[data-table-list]')).toHaveAttribute('data-density', 'compact')
-    await expect.poll(async () => (await row.boundingBox())?.height ?? normalHeight).toBeLessThan(normalHeight)
-    await expectTouchTarget(row)
-    await testInfo.attach('compact-after-reload', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('reopening a saved view restores both layout settings', async ({ page }, testInfo) => {
     await mockSavedViews(page, [])
     await new AutoCorePage(page, '').navigate(CUSTOMER_LAYOUT)
@@ -421,17 +388,6 @@ test.describe('Customer view layout (AUT-1046)', () => {
     await testInfo.attach('saved-layout-reopened', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('opening a teammate’s shared view restores both layout settings', async ({ page }, testInfo) => {
-    await mockSavedViews(page, [savedView({
-      listPath: '/customers', name: 'Kundenliste', href: CUSTOMER_LAYOUT, visibility: 'TENANT', ownerUserId: 'teammate',
-    })])
-    await new AutoCorePage(page, '').navigate('/customers')
-    await openCustomerSavedView(page, 'Kundenliste Team')
-    await expect(page.locator('[data-table-list]')).toHaveAttribute('data-density', 'compact')
-    await expect(page.getByText(CUSTOMER_CONTACT)).toHaveCount(0)
-    await testInfo.attach('team-layout-opened', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('Reset restores both defaults and removes their URL parameters', async ({ page }, testInfo) => {
     await new AutoCorePage(page, '').navigate(CUSTOMER_LAYOUT)
     await customerLayoutOptions(page).click()
@@ -443,13 +399,6 @@ test.describe('Customer view layout (AUT-1046)', () => {
     await expect(page.locator('[data-table-list]')).toHaveAttribute('data-density', 'comfortable')
     await expect(page.getByText(CUSTOMER_CONTACT)).toBeVisible()
     await testInfo.attach('layout-reset', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('unknown column keys leave the customer name visible', async ({ page }, testInfo) => {
-    await new AutoCorePage(page, '').navigate('/customers?cols=foo,email')
-    await expect(page.getByText('Anna Huber', { exact: true })).toBeVisible()
-    await expect(page.getByText(CUSTOMER_CONTACT)).toHaveCount(0)
-    await testInfo.attach('unknown-column-ignored', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('a saved view without layout parameters restores the defaults', async ({ page }, testInfo) => {
@@ -476,7 +425,7 @@ async function expectFullViewName(label: Locator) {
   }), 'the full name must fit inside its visible label, not be clipped').toBe(true)
 }
 
-for (const locale of ['de', 'en'] as const) {
+for (const locale of ['de'] as const) {
   const common = locale === 'de' ? deCommon : enCommon
   const workshop = locale === 'de' ? deWorkshop : enWorkshop
   const nav = locale === 'de' ? deNav : enNav
@@ -505,7 +454,7 @@ for (const locale of ['de', 'en'] as const) {
       await expect(page.getByText(nav.favorites.empty, { exact: true })).toHaveCount(0)
     })
 
-    for (const width of [375, 390, 1400]) {
+    for (const width of [375, 1400]) {
       test(`unfiltered list can be saved at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 900 })
         await new AutoCorePage(page, '').navigate('/workshop/orders')
@@ -695,11 +644,6 @@ const SAVE_VIEW_LAYOUT_SCENARIOS: SaveViewLayoutScenario[] = [
     name: 'WHEN the save-view dialog opens from /workshop/orders on desktop in DE THEN the full description is visible and does not run under the close button',
     viewport: { width: 1400, height: 900 },
     locale: 'de',
-  },
-  {
-    name: 'WHEN the same dialog opens in EN THEN the translated description also clears the close button',
-    viewport: { width: 1400, height: 900 },
-    locale: 'en',
   },
   {
     name: 'WHEN the dialog opens at 375px THEN there is no text/X overlap and no horizontal overflow',

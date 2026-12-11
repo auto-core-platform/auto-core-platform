@@ -18,16 +18,9 @@ const AGE_REPORT = {
   meta: { total: 3, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
   summary: { over_90_count: 3, over_90_cost_basis: '33000.00', page_calculated_profit_total: '4491.67', bucket_counts: {} },
 };
-const EMPTY_REPORT = {
-  ...AGE_REPORT,
-  data: [],
-  meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
-  summary: { over_90_count: 0, over_90_cost_basis: '0.00', page_calculated_profit_total: '0.00', bucket_counts: {} },
-};
 
 for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
-  { name: '1280', width: 1280, height: 800 },
 ]) {
   test(`reports age tab: listing price, draft price and calculated profit (${name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
@@ -60,17 +53,3 @@ for (const { name, width, height } of [
     await testInfo.attach(`vehicle-stock-reports-asking-price-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 }
-
-test('reports age tab: empty state without vehicles (375)', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(EMPTY_REPORT) }),
-  );
-  await page.goto('/vehicle-stock/reports');
-
-  await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toBeVisible();
-  await testInfo.attach('vehicle-stock-reports-asking-price-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-});

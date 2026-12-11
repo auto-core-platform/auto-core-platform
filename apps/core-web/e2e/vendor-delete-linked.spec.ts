@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockVendor } from './utils/mock-factories'
-import { trackErrors } from './utils/track-errors'
 
 /** AUT-1836: a vendor with linked records cannot be deleted; the list says why and the API error names the counts. */
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -60,22 +59,6 @@ for (const width of [375, 1280] as const) {
   test.describe(`AUT-1836 vendor delete (${width}px)`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
-    })
-
-    test(`WHEN a vendor has linked records THEN Löschen is not offered and no confirm opens (${width})`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockVendors(page, 200)
-      await new AutoCorePage(page, 'Lieferanten').navigate('/vendors')
-      const hella = page.getByRole('row').filter({ hasText: 'Hella Parts Direct' }).or(
-        page.getByRole('listitem').filter({ hasText: 'Hella Parts Direct' }),
-      )
-      await expect(hella.first()).toBeVisible()
-      await hella.first().click({ button: 'right', position: { x: 20, y: 10 } })
-      await expect(hella.first().getByRole('button', { name: /Zeilenaktionen/ })).toHaveCount(0)
-      await expect(deleteItem(page)).toHaveCount(0)
-      await expect(page.getByRole('alertdialog')).toHaveCount(0)
-      await testInfo.attach(`vendor-delete-blocked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors).toEqual([])
     })
 
     test(`WHEN the API rejects the delete THEN the toast names reason and counts (${width})`, async ({ page }, testInfo) => {

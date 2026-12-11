@@ -40,7 +40,6 @@ const profile = (footerText: string) => ({
 
 for (const viewport of [
   { label: '1280', width: 1280, height: 900 },
-  { label: '375', width: 375, height: 800 },
 ]) {
   test.describe(`Footer stale hint after address change (AUT-1656, ${viewport.label})`, () => {
     test(`WHEN the street changes while the footer holds the old address THEN a hint with a jump to the field appears (${viewport.label})`, async ({

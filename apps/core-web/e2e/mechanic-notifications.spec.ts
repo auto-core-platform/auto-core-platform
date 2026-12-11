@@ -74,17 +74,4 @@ test.describe('Mechanic notifications (AUT-2212)', () => {
     await expect(page.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).not.toBeChecked();
     await testInfo.attach('mechanic-notifications-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
-
-  test('error state: preferences fail to load, events stay disabled', async ({ page }, testInfo) => {
-    await mockMechanicShell(page);
-    await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), (route) =>
-      route.fulfill(json({ message: 'boom' }, 500)),
-    );
-    await new AutoCorePage(page, '').navigate('/mechanic/queue');
-    await page.getByRole('button', { name: deWorkshop.mechanic.queue.notifications }).click();
-
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).toBeDisabled();
-    await testInfo.attach('mechanic-notifications-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
 });

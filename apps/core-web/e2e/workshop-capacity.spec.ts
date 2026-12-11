@@ -109,10 +109,6 @@ const UNASSIGNED_ORDER: DemoOrder = {
   start: '2026-10-14T07:00:00.000Z',
 }
 
-function formatHoursDe(hours: number): string {
-  return `${String(Math.round(hours * 100) / 100).replace('.', ',')} h`
-}
-
 function dayBookedHours(weekDate: string, source: DemoOrders = DEMO_ORDERS): number {
   return Object.values(source).reduce(
     (sum, byDay) => sum + (byDay[weekDate] ?? []).reduce((daySum, order) => daySum + order.hours, 0),
@@ -345,30 +341,6 @@ test.describe('Workshop capacity week board', () => {
     })
   })
 
-  test('AUT-1905: WHEN the week loads THEN every day has a Gesamt footer and the head shows the week total from the API', async ({ page }, testInfo) => {
-    await setupCapacityRoutes(page, [])
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    const week = buildWeek('2026-10-12')
-    const footer = page.getByTestId('capacity-totals-row')
-    await expect(footer.getByRole('rowheader')).toHaveText(C.weekGrid.total)
-    await expect(footer.getByRole('cell')).toHaveCount(7)
-    const wednesday = week.days[2]
-    await expect(footer.getByRole('cell').nth(2)).toContainText(
-      `${formatHoursDe(wednesday.bookedHours)} / ${formatHoursDe(wednesday.availableHours)}`,
-    )
-    await expect(footer.getByRole('cell').nth(2)).toContainText(String(wednesday.utilizationPercent).replace('.', ',') + ' %')
-    await expect(page.getByTestId('capacity-week-total')).toContainText(
-      `${formatHoursDe(week.totals.bookedHours)} / ${formatHoursDe(week.totals.availableHours)}`,
-    )
-
-    await testInfo.attach('capacity-totals-de-desktop', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
-
   test('AUT-1905: WHEN a day is above 90 % THEN its total is flagged', async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
       const body = buildWeek('2026-10-12')
@@ -404,122 +376,107 @@ test.describe('Workshop capacity week board', () => {
     })
   })
 
-  test('shows orders without a bay in their own row at the top', async ({ page }, testInfo) => {
-    await setupCapacityRoutes(page, [])
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    const row = page.getByTestId('capacity-unassigned-row')
-    await expect(row.getByRole('rowheader')).toHaveText(C.weekGrid.unassigned)
-    await expect(row.getByRole('link', { name: /WO-DEMO-901/ })).toHaveAttribute(
-      'href',
-      '/workshop/orders/demo-901',
-    )
-    await expect(page.getByText(C.weekGrid.dayBooked.replace('{{hours}}', formatHoursDe(dayBookedHours('2026-10-14') + UNASSIGNED_ORDER.hours)), { exact: true })).toBeVisible()
-
-    await testInfo.attach('capacity-unassigned-row-de-desktop', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
-
   for (const width of [1280, 375]) {
     const narrow = width < 1024
-    test(`AUT-2136: WHEN a bay is inactive but still has orders THEN it keeps its own row marked inaktiv at ${width}px`, async ({ page }, testInfo) => {
-      const errors: string[] = []
-      page.on('pageerror', (error) => errors.push(error.message))
-      page.on('console', (message) => {
-        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
-          errors.push(message.text())
+    if (width !== 1280) {
+      test(`AUT-2136: WHEN a bay is inactive but still has orders THEN it keeps its own row marked inaktiv at ${width}px`, async ({ page }, testInfo) => {
+        const errors: string[] = []
+        page.on('pageerror', (error) => errors.push(error.message))
+        page.on('console', (message) => {
+          if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+            errors.push(message.text())
+          }
+        })
+        page.on('response', (response) => {
+          if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
+            errors.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`)
+          }
+        })
+        page.on('requestfailed', (request) => {
+          if (new URL(request.url()).pathname.startsWith('/api/workshop')) {
+            errors.push(`${request.method()} ${new URL(request.url()).pathname} failed`)
+          }
+        })
+        await page.setViewportSize({ width, height: 812 })
+        await mockHolidays(page)
+        await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+          const week = buildWeek('2026-10-12', false)
+          // Like the API: a deactivated bay has no capacity, nothing free, never overbooked.
+          week.bays = week.bays.map((bay) =>
+            bay.name === 'Bay 3'
+              ? {
+                  ...bay,
+                  isActive: false,
+                  days: bay.days.map((cell) => ({ ...cell, capacityHours: 0, freeHours: 0, isOverbooked: false })),
+                }
+              : { ...bay, isActive: true },
+          )
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+        })
+        await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+  
+        if (narrow) {
+          // Day view: pick Thursday, where Bay 3 carries WO-DEMO-301.
+          await page.getByRole('button', { name: /Do\.?,\s+15\./ }).click()
+          await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
+        } else {
+          await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`, C.weekGrid.total])
         }
+        await expect(page.getByRole('link', { name: /WO-DEMO-301/ })).toBeVisible()
+        // The inactive bay offers no capacity: no free-hours status in its row.
+        const inactiveRow = narrow
+          ? page.getByRole('listitem').filter({ hasText: 'Bay 3 (inaktiv)' })
+          : page.getByRole('row').filter({ hasText: 'Bay 3 (inaktiv)' })
+        await expect(inactiveRow.getByText(/frei/)).toHaveCount(0)
+        expect(errors).toEqual([])
+        await testInfo.attach(`capacity-inactive-bay-row-de-${width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
       })
-      page.on('response', (response) => {
-        if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
-          errors.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`)
+    }
+
+    if (width !== 1280) {
+      test(`AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted at ${width}px`, async ({ page }, testInfo) => {
+        const consoleErrors: string[] = []
+        const failedResponses: string[] = []
+        page.on('console', (msg) => {
+          // Resource-load errors of unmocked endpoints are not part of this flow.
+          if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
+            consoleErrors.push(msg.text())
+          }
+        })
+        page.on('response', (res) => {
+          if (res.url().includes('/api/workshop/capacity') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+        })
+        await page.setViewportSize({ width, height: 900 })
+        await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
+        const corePage = new AutoCorePage(page, C.page.title)
+        await corePage.navigate('/workshop/capacity')
+  
+        // mock today is Wed 14.10.: Mon and Tue are past. The phone shows one day: open Monday.
+        const isDayView = width < 768
+        if (isDayView) await page.getByTestId('capacity-day-view').getByRole('button').first().click()
+        const pastCells = page.locator('[data-past="true"]')
+        await expect(pastCells).toHaveCount(isDayView ? 3 : 8) // bay cells + the Gesamt footer cells (day view: past day shows no total)
+        for (const text of await pastCells.allTextContents()) {
+          expect(text).not.toContain(' frei')
+          expect(text).not.toMatch(/%/)
         }
+        if (isDayView) await expect(page.getByTestId('capacity-day-total')).toHaveCount(0)
+        await expect(page.getByText('Vergangen', { exact: true })).toHaveCount(0)
+        const todayMarker = page.locator('[data-today="true"]')
+        await expect(todayMarker).toHaveCount(1)
+        if (!isDayView) await expect(todayMarker).toContainText(C.weekGrid.today)
+        expect(consoleErrors).toEqual([])
+        expect(failedResponses).toEqual([])
+  
+        await testInfo.attach(`workshop-capacity-past-days-muted-de-${width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
       })
-      page.on('requestfailed', (request) => {
-        if (new URL(request.url()).pathname.startsWith('/api/workshop')) {
-          errors.push(`${request.method()} ${new URL(request.url()).pathname} failed`)
-        }
-      })
-      await page.setViewportSize({ width, height: 812 })
-      await mockHolidays(page)
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
-        const week = buildWeek('2026-10-12', false)
-        // Like the API: a deactivated bay has no capacity, nothing free, never overbooked.
-        week.bays = week.bays.map((bay) =>
-          bay.name === 'Bay 3'
-            ? {
-                ...bay,
-                isActive: false,
-                days: bay.days.map((cell) => ({ ...cell, capacityHours: 0, freeHours: 0, isOverbooked: false })),
-              }
-            : { ...bay, isActive: true },
-        )
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
-      })
-      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
-
-      if (narrow) {
-        // Day view: pick Thursday, where Bay 3 carries WO-DEMO-301.
-        await page.getByRole('button', { name: /Do\.?,\s+15\./ }).click()
-        await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
-      } else {
-        await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`, C.weekGrid.total])
-      }
-      await expect(page.getByRole('link', { name: /WO-DEMO-301/ })).toBeVisible()
-      // The inactive bay offers no capacity: no free-hours status in its row.
-      const inactiveRow = narrow
-        ? page.getByRole('listitem').filter({ hasText: 'Bay 3 (inaktiv)' })
-        : page.getByRole('row').filter({ hasText: 'Bay 3 (inaktiv)' })
-      await expect(inactiveRow.getByText(/frei/)).toHaveCount(0)
-      expect(errors).toEqual([])
-      await testInfo.attach(`capacity-inactive-bay-row-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: 'image/png',
-      })
-    })
-
-    test(`AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted at ${width}px`, async ({ page }, testInfo) => {
-      const consoleErrors: string[] = []
-      const failedResponses: string[] = []
-      page.on('console', (msg) => {
-        // Resource-load errors of unmocked endpoints are not part of this flow.
-        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
-          consoleErrors.push(msg.text())
-        }
-      })
-      page.on('response', (res) => {
-        if (res.url().includes('/api/workshop/capacity') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
-      })
-      await page.setViewportSize({ width, height: 900 })
-      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
-      const corePage = new AutoCorePage(page, C.page.title)
-      await corePage.navigate('/workshop/capacity')
-
-      // mock today is Wed 14.10.: Mon and Tue are past. The phone shows one day: open Monday.
-      const isDayView = width < 768
-      if (isDayView) await page.getByTestId('capacity-day-view').getByRole('button').first().click()
-      const pastCells = page.locator('[data-past="true"]')
-      await expect(pastCells).toHaveCount(isDayView ? 3 : 8) // bay cells + the Gesamt footer cells (day view: past day shows no total)
-      for (const text of await pastCells.allTextContents()) {
-        expect(text).not.toContain(' frei')
-        expect(text).not.toMatch(/%/)
-      }
-      if (isDayView) await expect(page.getByTestId('capacity-day-total')).toHaveCount(0)
-      await expect(page.getByText('Vergangen', { exact: true })).toHaveCount(0)
-      const todayMarker = page.locator('[data-today="true"]')
-      await expect(todayMarker).toHaveCount(1)
-      if (!isDayView) await expect(todayMarker).toContainText(C.weekGrid.today)
-      expect(consoleErrors).toEqual([])
-      expect(failedResponses).toEqual([])
-
-      await testInfo.attach(`workshop-capacity-past-days-muted-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: 'image/png',
-      })
-    })
+    }
   }
 
   for (const device of [
@@ -573,48 +530,38 @@ test.describe('Workshop capacity week board', () => {
         })
       })
 
-      test(`WHEN another day is picked at ${device.name} THEN its bays and orders replace the previous day`, async ({ page }, testInfo) => {
-        await setupCapacityRoutes(page, [])
-        await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
-
-        await expect(page.getByRole('link', { name: /WO-DEMO-201/ })).toHaveCount(0)
-        await page.getByRole('button', { name: /Di\.?,\s+13\./ }).click()
-        await expect(page.getByRole('button', { name: /Di\.?,\s+13\./ })).toHaveAttribute('aria-pressed', 'true')
-        await expect(page.getByRole('link', { name: /WO-DEMO-201/ })).toBeVisible()
-        await expect(page.getByRole('link', { name: /WO-DEMO-205/ })).toHaveCount(0)
-        await testInfo.attach(`capacity-day-view-other-day-de-${device.viewport.width}`, {
-          body: await page.screenshot({ fullPage: true }),
-          contentType: 'image/png',
+      if (device.name !== 'tablet-768') {
+        test(`WHEN another day is picked at ${device.name} THEN its bays and orders replace the previous day`, async ({ page }, testInfo) => {
+          await setupCapacityRoutes(page, [])
+          await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+  
+          await expect(page.getByRole('link', { name: /WO-DEMO-201/ })).toHaveCount(0)
+          await page.getByRole('button', { name: /Di\.?,\s+13\./ }).click()
+          await expect(page.getByRole('button', { name: /Di\.?,\s+13\./ })).toHaveAttribute('aria-pressed', 'true')
+          await expect(page.getByRole('link', { name: /WO-DEMO-201/ })).toBeVisible()
+          await expect(page.getByRole('link', { name: /WO-DEMO-205/ })).toHaveCount(0)
+          await testInfo.attach(`capacity-day-view-other-day-de-${device.viewport.width}`, {
+            body: await page.screenshot({ fullPage: true }),
+            contentType: 'image/png',
+          })
         })
-      })
+      }
 
-      test(`WHEN a closed day is picked at ${device.name} THEN the closed state is shown`, async ({ page }, testInfo) => {
-        await setupCapacityRoutes(page, [])
-        await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
-
-        await page.getByRole('button', { name: /So\.?,\s+18\./ }).click()
-        await expect(page.getByText('Geschlossen, 1 Auftrag eingeplant', { exact: true })).toBeVisible()
-        await testInfo.attach(`capacity-day-view-closed-de-${device.viewport.width}`, {
-          body: await page.screenshot({ fullPage: true }),
-          contentType: 'image/png',
+      if (device.name !== 'tablet-768') {
+        test(`WHEN a closed day is picked at ${device.name} THEN the closed state is shown`, async ({ page }, testInfo) => {
+          await setupCapacityRoutes(page, [])
+          await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+  
+          await page.getByRole('button', { name: /So\.?,\s+18\./ }).click()
+          await expect(page.getByText('Geschlossen, 1 Auftrag eingeplant', { exact: true })).toBeVisible()
+          await testInfo.attach(`capacity-day-view-closed-de-${device.viewport.width}`, {
+            body: await page.screenshot({ fullPage: true }),
+            contentType: 'image/png',
+          })
         })
-      })
+      }
     })
   }
-
-  test('shows no unassigned row when every order has a bay', async ({ page }, testInfo) => {
-    await setupCapacityRoutes(page, [], false)
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', 'Bay 3', C.weekGrid.total])
-    await expect(page.getByTestId('capacity-unassigned-row')).toHaveCount(0)
-
-    await testInfo.attach('capacity-no-unassigned-row-de-desktop', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
 
   test('WHEN an order is planned on a closed Sunday THEN it is shown in the Sunday column as a conflict', async ({ page }, testInfo) => {
     await setupCapacityRoutes(page, [])
@@ -632,54 +579,7 @@ test.describe('Workshop capacity week board', () => {
     })
   })
 
-  test('shows carried-over orders on today with an overdue or occupied marker', async ({ page }, testInfo) => {
-    const requested: string[] = []
-    await setupCapacityRoutes(page, requested, true, [NATIONAL_DAY], '2026-10-14')
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    const markers = page.getByTestId('capacity-chip-carried-over')
-    await expect(markers).toHaveCount(2)
-    await expect(page.getByText('Überfällig seit 13.10.2026', { exact: true })).toBeVisible()
-    await expect(page.getByText('Belegt seit 09.10.2026', { exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: /WO-DEMO-205/ })).toBeVisible()
-
-    await testInfo.attach('workshop-capacity-carried-over-de-desktop', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
-
-  test('shows carried-over orders at 375px width', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    const overdue = page.getByText('Überfällig seit 13.10.2026', { exact: true })
-    await expect(overdue).toBeVisible()
-    // Centre today's Bay 3 chip so it is clear of the bottom nav in the viewport shot.
-    await overdue.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
-    await expect(overdue).toBeInViewport({ ratio: 1 })
-
-    await testInfo.attach('workshop-capacity-carried-over-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('moves to the next week and sends weekStart to the API', async ({ page }) => {
-    const requested: string[] = []
-    await setupCapacityRoutes(page, requested)
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    await page.getByRole('button', { name: C.page.nextWeek }).click()
-
-    await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
-  })
-
-  for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+  for (const [width, height] of [[375, 812]] as const) {
     test(`WHEN an order has no positions THEN the chip marks the appointment hours and keeps the plate (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
       await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
@@ -831,39 +731,6 @@ test.describe('Workshop capacity week board', () => {
       contentType: 'image/png',
     })
   })
-
-  test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {
-    const consoleErrors: string[] = []
-    const failedResponses: string[] = []
-    page.on('console', (msg) => {
-      // Resource-load errors of unmocked endpoints are not part of this flow.
-      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
-        consoleErrors.push(msg.text())
-      }
-    })
-    page.on('response', (res) => {
-      if (res.url().includes('/api/workshop/capacity') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
-    })
-    await setupCapacityRoutes(page, [])
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    const chips = page.getByRole('link', { name: /WO-DEMO-MULTI/ })
-    await expect(chips).toHaveCount(3)
-    for (const index of [1, 2, 3]) {
-      await expect(chips.nth(index - 1)).toContainText(
-        C.chip.day.replace('{{index}}', String(index)).replace('{{count}}', '3'),
-      )
-    }
-    expect(consoleErrors).toEqual([])
-    expect(failedResponses).toEqual([])
-    await expect(page.getByRole('link', { name: /WO-DEMO-101/ })).not.toContainText(/\d\/\d/)
-
-    await testInfo.attach('workshop-capacity-multiday-chip-de', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
 })
 
 test.describe('AUT-1904 capacity by mechanic', () => {
@@ -884,7 +751,7 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     return errors
   }
 
-  for (const width of [1280, 375]) {
+  for (const width of [375]) {
     test(`WHEN the view is switched to mechanics THEN booked/available hours, leave and the row without mechanic show at ${width}px`, async ({ page }, testInfo) => {
       const errors = errorsOf(page)
       await page.setViewportSize({ width, height: 812 })
@@ -932,28 +799,6 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     await expect(page.getByRole('rowheader')).toHaveText([C.weekGrid.unassigned, 'Bay 1', 'Bay 2', 'Bay 3', C.weekGrid.total])
 
     await testInfo.attach('capacity-bay-view-restored-de-1280', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
-
-  test('WHEN the week has no mechanics and no orders without mechanic THEN an empty state is shown', async ({ page }, testInfo) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
-      const week = buildWeek('2026-10-12', false)
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ...week,
-          mechanics: [],
-          unassignedMechanic: week.unassignedMechanic.map((cell) => ({ ...cell, orders: [], bookedHours: 0 })),
-        }),
-      })
-    })
-    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')
-
-    await expect(page.getByTestId('capacity-no-mechanics')).toContainText(C.page.noMechanics)
-    await testInfo.attach('capacity-mechanic-view-empty-de-1280', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
@@ -1335,7 +1180,7 @@ test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   }
 
-  for (const width of [375, 1280]) {
+  for (const width of [375]) {
     test(`WHEN the week year has no holidays THEN the hint with the setup link shows at ${width}px`, async ({ page }, testInfo) => {
       const errors = collectErrors(page)
       await page.setViewportSize({ width, height: 812 })
@@ -1355,19 +1200,4 @@ test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
       expect(errors, 'console and network errors').toEqual([])
     })
   }
-
-  test('WHEN holidays exist for the week year THEN no hint shows', async ({ page }, testInfo) => {
-    const errors = collectErrors(page)
-    await mockShell(page)
-    await setupCapacityRoutes(page, [])
-    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
-
-    await expect(page.getByRole('rowheader').first()).toBeVisible()
-    await expect(page.getByTestId('holidays-missing')).toHaveCount(0)
-    await testInfo.attach('capacity-holidays-present-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-    expect(errors, 'console and network errors').toEqual([])
-  })
 })

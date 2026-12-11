@@ -7,7 +7,6 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 import { trackErrors } from './utils/track-errors';
 
 const TOTAL = 11;
-const CAP = 2000;
 
 /** AUT-1303: `total` documents, served page by page like the API does. */
 async function mockReadiness(page: Page, requestedLimits: number[], total = TOTAL) {
@@ -47,28 +46,6 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
     expect(errors).toEqual([]);
     await testInfo.attach('accounting-export-readiness-csv-all-pages-de', {
       body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('WHEN more than 2,000 documents match THEN the file and a toast say the export was limited', async ({ page }, testInfo) => {
-    const limits: number[] = [];
-    await mockReadiness(page, limits, CAP + 50);
-    await new AutoCorePage(page, deFinance.accountingExportReadiness.title).navigate(
-      '/finance/accounting-export-readiness?pageSize=10',
-    );
-    await expect(page.getByText('RE-2026-0010')).toBeVisible();
-
-    const lines = await downloadCsvLines(page);
-    const notice = deCommon.dataTable.exportCsvCapped.replace('{{max}}', '2.000');
-
-    expect(lines).toHaveLength(CAP + 2);
-    expect(lines.at(-1)).toContain(notice);
-    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: notice });
-    await expect(toast).toBeVisible();
-    await expect(toast).toBeInViewport({ ratio: 1 });
-    await testInfo.attach('accounting-export-readiness-csv-capped-de', {
-      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     });
   });

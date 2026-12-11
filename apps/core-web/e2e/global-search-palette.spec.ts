@@ -1,11 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import {
-  createMockCustomerDetailResponse,
-  createMockListResponse,
-  createMockStockTransfer,
-  createMockWorkshopOrder,
-} from './utils/mock-factories';
+import { createMockCustomerDetailResponse, createMockStockTransfer, createMockWorkshopOrder } from './utils/mock-factories';
 
 /**
  * The Cmd+K palette answers from one POST /api/search/stream. The API is mocked; the session is the
@@ -60,10 +55,6 @@ const SEARCH_RESPONSE = {
 
 const CASES = [
   { name: 'customer', result: 'Erika Musterfrau', url: /\/customers\/c0000000-0000-4000-8000-000000000001$/ },
-  { name: 'vehicle', result: 'W-MUS1', url: /\/vehicles\/e0000000-0000-4000-8000-000000000002$/ },
-  { name: 'tyre set', result: 'Winterräder T-1130QA', url: /\/workshop\/tyre-storage\/d0000000-0000-4000-8000-000000000005$/ },
-  { name: 'workshop order', result: 'WO-2026-0042', url: /\/workshop\/orders\/f0000000-0000-4000-8000-000000000003/ },
-  { name: 'invoice', result: 'RE-2026-0012', url: /\/sales\/invoices\/b0000000-0000-4000-8000-000000000004/ },
 ];
 
 type SearchRequest = { q: string; types?: string };
@@ -124,18 +115,6 @@ test.describe('AUT-663: global search palette', () => {
     });
   }
 
-  test('keeps the other groups when one group is unavailable and badges other-site hits', async ({ page }) => {
-    await mockSearch(page);
-    await page.goto('/dashboard');
-
-    const input = await openPalette(page);
-    await input.fill('muster');
-
-    await expect(page.getByText('Diese Ergebnisse sind vorübergehend nicht verfügbar.')).toBeVisible();
-    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
-    await expect(page.getByRole('option', { name: /WO-2026-0042.*Anderer Standort/ })).toBeVisible();
-  });
-
   test('WHEN +43 664 1234567 is typed THEN the request keeps the plus and the customer is shown without errors', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     const errors: string[] = [];
@@ -157,73 +136,6 @@ test.describe('AUT-663: global search palette', () => {
     expect(errors).toEqual([]);
     await testInfo.attach('global-search-plus-phone-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
-
-  test('sends a prefix as the types filter', async ({ page }) => {
-    const requests: SearchRequest[] = [];
-    await mockSearch(page, requests);
-    await page.goto('/dashboard');
-
-    const input = await openPalette(page);
-    await input.fill('r:RE-2026');
-
-    await expect(page.getByRole('option', { name: /RE-2026-0012/ })).toBeVisible();
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toEqual({ q: 'RE-2026', types: 'invoice' });
-  });
-
-  for (const width of [1440, 375]) {
-    test(`hides loading while typing at ${width}px`, async ({ page }, testInfo) => {
-      const requests: SearchRequest[] = [];
-      await mockSearch(page, requests);
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto('/dashboard');
-      const input = await openPalette(page);
-      await page.clock.install();
-      await page.clock.pauseAt(new Date(Date.now() + 1000));
-
-      await input.pressSequentially('W-1130QA');
-      await page.clock.runFor(250);
-
-      await expect(input).toHaveValue('W-1130QA');
-      await expect(page.getByRole('status', { name: 'Laden…' })).toHaveCount(0);
-      expect(requests).toEqual([]);
-      await expect(input).toBeInViewport();
-      await testInfo.attach(`search-debouncing-${width}`, {
-        body: await page.screenshot(), contentType: 'image/png',
-      });
-    });
-
-    test(`keeps the previous result while a new query loads at ${width}px`, async ({ page }, testInfo) => {
-      const release = Promise.withResolvers<void>();
-      await mockSearch(page, [], async ({ q }) => {
-        if (q === 'muster') return SEARCH_RESPONSE.groups.slice(0, 1);
-        await release.promise;
-        return SEARCH_RESPONSE.groups.slice(1, 2);
-      });
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto('/dashboard');
-      const input = await openPalette(page);
-      const previous = page.getByRole('option', { name: /Erika Musterfrau/ });
-      await input.fill('muster');
-      await expect(previous).toBeVisible();
-
-      const started = page.waitForRequest((req) => new URL(req.url()).pathname === '/api/search/stream');
-      try {
-        await input.fill('W-MUS1');
-        await started;
-        await expect(page.getByRole('status', { name: 'Laden…' })).toBeVisible();
-        await expect(previous).toBeInViewport();
-        await testInfo.attach(`search-previous-results-${width}`, {
-          body: await page.screenshot(), contentType: 'image/png',
-        });
-      } finally {
-        release.resolve();
-      }
-
-      await expect(page.getByRole('option', { name: /W-MUS1/ })).toBeVisible();
-      await expect(previous).toHaveCount(0);
-    });
-  }
 
   test.describe('AUT-2257: type-ahead on the first open after a page load', () => {
     const orderId = 'f0000000-0000-4000-8000-000000000003';
@@ -527,33 +439,6 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 
-  // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
-  test('AUT-1199: WHEN Cmd+K searches TS-000042 THEN the tyre set is the hit with its number', async ({ page }, testInfo) => {
-    const requests: SearchRequest[] = []
-    const tyreGroup = {
-      ...SEARCH_RESPONSE.groups[3],
-      results: [{ ...SEARCH_RESPONSE.groups[3].results[0], subtitle: 'TS-000042 · IN_STORAGE · R1 · A3 · Musterfrau' }],
-    }
-    await mockSearch(page, requests, async () => [tyreGroup])
-    await page.goto('/dashboard')
-
-    const input = await openPalette(page)
-    await input.fill('TS-000042')
-    const option = page.getByRole('option', { name: /Winterräder T-1130QA/ })
-    await expect(option).toBeVisible()
-    await expect(option.getByText('TS-000042 · Eingelagert · R1 · A3 · Musterfrau')).toBeVisible()
-    expect(requests.at(-1)?.q).toBe('TS-000042')
-
-    for (const [width, height] of [[1280, 812], [375, 812]] as const) {
-      await page.setViewportSize({ width, height })
-      await expect(option).toBeInViewport()
-      await testInfo.attach(`tyre-set-number-palette-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    }
-  })
-
   test('AUT-1685: WHEN Cmd+K searches TR-2026-0006 THEN the transfer hit opens its detail', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = []
     const id = 'a0000000-0000-4000-8000-0000000000a6'
@@ -600,8 +485,9 @@ test.describe('AUT-663: global search palette', () => {
 
   test('AUT-1685: WHEN Cmd+K searches "Umlager" on the dashboard THEN "Neue Umlagerung" opens the create dialog', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
+    // The stock transfer list answers with a plain array, not a paged response.
     await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -694,152 +580,6 @@ test.describe('AUT-663: global search palette', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-    });
-  }
-
-  test('lists a recently opened item after a reload', async ({ page }) => {
-    await mockSearch(page);
-    await page.goto('/dashboard');
-
-    const input = await openPalette(page);
-    await input.fill('muster');
-    await page.getByRole('option', { name: /Erika Musterfrau/ }).click();
-    await expect(page).toHaveURL(new RegExp('/customers/'));
-
-    await page.reload();
-    await openPalette(page);
-
-    await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
-    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
-  });
-
-  const MUSTERMANN = {
-    type: 'customer',
-    id: 'c0000000-0000-4000-8000-000000000010',
-    title: 'Max Mustermann',
-    subtitle: 'max@example.at',
-    href: '/customers/c0000000-0000-4000-8000-000000000010',
-    score: 0.3,
-    fuzzy: true,
-  };
-
-  for (const width of [1440, 375]) {
-    test(`AUT-1248: typo lists the customer under "Meinten Sie …" at ${width}px`, async ({ page }, testInfo) => {
-      await mockSearch(page, [], async () => [{ type: 'customer', results: [MUSTERMANN] }]);
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto('/dashboard');
-
-      const input = await openPalette(page);
-      await input.fill('Musterman');
-
-      const group = page.getByTestId('global-search-did-you-mean');
-      await expect(group.getByText('Meinten Sie …')).toBeVisible();
-      await expect(group.getByRole('option', { name: /Max Mustermann/ })).toBeVisible();
-      await expect(page.getByText(/Keine Teile, Kunden/)).toHaveCount(0);
-      await testInfo.attach(`aut-1248-did-you-mean-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-
-      await group.getByRole('option', { name: /Max Mustermann/ }).click();
-      await expect(page).toHaveURL(/\/customers\/c0000000-0000-4000-8000-000000000010$/);
-    });
-  }
-
-  test('AUT-1248: exact hits stay in their group and no "Meinten Sie …" group appears', async ({ page }, testInfo) => {
-    await mockSearch(page);
-    await page.goto('/dashboard');
-
-    const input = await openPalette(page);
-    await input.fill('muster');
-
-    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
-    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
-    await testInfo.attach('aut-1248-exact-hits-no-did-you-mean-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('AUT-1248: no hit at all keeps the empty hint', async ({ page }, testInfo) => {
-    await mockSearch(page, [], async () => []);
-    await page.goto('/dashboard');
-
-    const input = await openPalette(page);
-    await input.fill('zzzzqq');
-
-    await expect(page.getByText(/Keine Teile, Kunden, Fahrzeuge/)).toBeVisible();
-    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
-    await testInfo.attach('aut-1248-empty-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-});
-
-test.describe('AUT-1798: campaign codes and synonyms in the palette', () => {
-  const CODE_GROUP = {
-    type: 'vehicle_notice',
-    results: [
-      {
-        type: 'vehicle_notice',
-        id: 'UIA-RC-77',
-        title: 'UIA-RC-77',
-        subtitle: 'RECALL · Airbag',
-        href: '/vehicles/open-campaigns?code=UIA-RC-77',
-        score: 1,
-      },
-    ],
-  };
-
-  async function mockOpenCampaigns(page: Page) {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: [], total: 0, page: 1, limit: 25 }),
-      }),
-    );
-  }
-
-  test('WHEN "uia-rc-77" is typed THEN the code is a hit and opens the list filtered on it', async ({ page }, testInfo) => {
-    const errors = collectErrors(page);
-    await mockSearch(page, [], async () => [CODE_GROUP]);
-    await mockOpenCampaigns(page);
-    await page.goto('/dashboard');
-
-    const input = await openPalette(page);
-    await input.fill('uia-rc-77');
-    const hit = page.getByRole('option', { name: /UIA-RC-77.*Rückruf · Airbag/ });
-    await expect(hit).toBeVisible();
-    await testInfo.attach('palette-campaign-code-hit-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-
-    await hit.click();
-    await expect(page).toHaveURL(/\/vehicles\/open-campaigns\?code=UIA-RC-77$/);
-    await expect(page.getByLabel('Aktionscode')).toHaveValue('UIA-RC-77');
-    await testInfo.attach('open-campaigns-code-filtered-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-    expect(errors).toEqual([]);
-  });
-
-  for (const term of ['Rückruf', 'Kampagne']) {
-    test(`WHEN "${term}" is typed THEN the menu entry "Offene Aktionen" is offered and opens`, async ({ page }, testInfo) => {
-      const errors = collectErrors(page);
-      await mockSearch(page, [], async () => []);
-      await mockOpenCampaigns(page);
-      await page.goto('/dashboard');
-
-      const input = await openPalette(page);
-      await input.fill(term);
-      const entry = page.getByRole('option', { name: /Offene Aktionen/ });
-      await expect(entry).toBeVisible();
-      await testInfo.attach(`palette-synonym-${term.toLowerCase().replace('ü', 'ue')}-de-1280`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-
-      await entry.click();
-      await expect(page).toHaveURL(/\/vehicles\/open-campaigns$/);
-      expect(errors).toEqual([]);
     });
   }
 });

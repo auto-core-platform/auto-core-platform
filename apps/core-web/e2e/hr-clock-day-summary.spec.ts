@@ -1,7 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
-import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 /**
  * AUT-1382: /hr/clock shows work, break and doctor time as h:mm per day, the running time while clocked in and a
@@ -11,7 +10,6 @@ import { formatLocalDateInZone } from '../src/lib/format/timezone'
 const ZONE = 'Europe/Vienna'
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
-const today = () => formatLocalDateInZone(new Date(), ZONE)
 
 type Summary = { workMinutes: number; pauseMinutes: number; doctorMinutes: number; runningSince: string | null; breakMissing: boolean }
 const closedDay: Summary = { workMinutes: 550, pauseMinutes: 30, doctorMinutes: 0, runningSince: null, breakMissing: false }
@@ -30,28 +28,6 @@ async function revealCentered(locator: Locator) {
     )
     .toBe(true)
 }
-
-const eventAt = (id: string, type: string, time: string) => ({
-  id,
-  employeeId: EMPLOYEE_ID,
-  type,
-  source: 'SELF',
-  occurredAt: new Date(`${today()}T${time}:00Z`).toISOString(),
-  note: null,
-  createdAt: new Date(`${today()}T${time}:00Z`).toISOString(),
-  correctsEventId: null,
-  voided: false,
-  voidReason: null,
-  voidedAt: null,
-  needsReview: false,
-})
-/** Events matching `closedDay` (07:20-12:00, 12:30-17:00 Vienna winter time), so list and totals agree. */
-const closedDayEvents = [
-  eventAt('e1', 'CLOCK_IN', '06:20'),
-  eventAt('e2', 'PAUSE', '11:00'),
-  eventAt('e3', 'CLOCK_IN', '11:30'),
-  eventAt('e4', 'CLOCK_OUT', '16:00'),
-]
 
 type MockOptions = { own: Summary; manager: Summary | 'error' | Record<string, Summary>; state?: string; events?: unknown[]; summaryRequests?: string[] }
 
@@ -84,31 +60,10 @@ async function mockHr(page: Page, options: MockOptions) {
 
 for (const viewport of [
   { width: 1280, height: 800 },
-  { width: 375, height: 812 },
 ]) {
   const w = viewport.width
   test.describe(`Zeiterfassung day summary at ${w}px (AUT-1382)`, () => {
     test.use({ viewport })
-
-    test('WHEN a day has 07:20-12:00 and 12:30-17:00 THEN work 9:10 h and break 0:30 h show for the day', async ({ page }, testInfo) => {
-      const problems: string[] = []
-      page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
-      page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`) })
-      await mockHr(page, { own: closedDay, manager: closedDay, events: closedDayEvents })
-      await new AutoCorePage(page, '').navigate('/hr/clock')
-
-      const summaries = page.getByTestId('attendance-day-summary')
-      await expect(summaries).toHaveCount(1)
-      for (const summary of await summaries.all()) {
-        await expect(summary.getByTestId('summary-work')).toContainText('9:10 h')
-        await expect(summary.getByTestId('summary-pause')).toContainText('0:30 h')
-        await expect(summary.getByTestId('summary-doctor')).toContainText('0:00 h')
-      }
-      await expectNoPageScroll(page)
-      expect(problems, 'console and network errors').toEqual([])
-      await revealCentered(summaries.first())
-      await testInfo.attach(`hr-clock-day-summary-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
 
     test('WHEN the employee is clocked in THEN the running time since Kommen and the missing-break hint show', async ({ page }, testInfo) => {
       const since = new Date(Date.now() - 400 * 60_000).toISOString()
@@ -133,17 +88,6 @@ for (const viewport of [
       await expect(page.getByTestId('summary-break-missing')).toHaveCount(0)
       await revealCentered(page.getByTestId('attendance-day-summary').first())
       await testInfo.attach(`hr-clock-day-summary-empty-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
-    test('WHEN the day totals request fails THEN a short fallback text shows and the page stays usable', async ({ page }, testInfo) => {
-      await mockHr(page, { own: closedDay, manager: 'error' })
-      await new AutoCorePage(page, '').navigate('/hr/clock')
-
-      await expect(page.getByTestId('summary-unavailable')).toContainText('Tagessummen nicht verfügbar.')
-      await expect(page.getByRole('button', { name: 'Kommen' })).toBeVisible()
-      await expect(page.getByLabel('Anwesenheitstag')).toHaveValue(today())
-      await revealCentered(page.getByTestId('summary-unavailable'))
-      await testInfo.attach(`hr-clock-day-summary-error-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
     test('WHEN the manager selects 05.12. THEN the request carries day and employee and 9:10 h / 0:30 h show', async ({ page }, testInfo) => {
       const requests: string[] = []

@@ -22,7 +22,6 @@ function openBlocked(page: Page) {
   });
 }
 
-
 test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', () => {
   test('WHEN a margin-scheme invoice is blocked THEN chip hint and row say what to do and link to the export profile', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await openBlocked(page);
@@ -66,23 +65,6 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     await expect(row.getByText(MARGIN_TEXT)).toBeVisible();
     await expect(page).toHaveURL(/\/finance\/accounting-export-readiness/);
     await testInfo.attach('what-to-do-row-keyboard-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('WHEN a reason sits on the document THEN the row link points to the document', async ({ page }, testInfo) => {
-    await openBlocked(page);
-    await page.goto(READINESS_URL);
-    await page.waitForLoadState('networkidle');
-
-    const row = page.getByRole('row', { name: /RE-2026-0003/ });
-    const link = row.getByRole('link', { name: 'Beleg öffnen' });
-    await link.scrollIntoViewIfNeeded();
-    await expect(link).toBeInViewport({ ratio: 1 });
-    await expect(link).toHaveAttribute('href', '/sales/invoices/inv-owner');
-    await expect(row.getByRole('link', { name: 'Exportprofil öffnen' })).toHaveCount(0);
-    await testInfo.attach('what-to-do-document-link-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

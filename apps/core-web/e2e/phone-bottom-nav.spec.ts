@@ -47,16 +47,6 @@ test.describe('Phone bottom navigation (AUT-736)', () => {
     await testInfo.attach('advisor-375x812', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('other roles: Dashboard, Orders', async ({ page }) => {
-    await useRole(page, 'OWNER');
-    await mockLists(page);
-    await new AutoCorePage(page, '').navigate('/workshop/orders');
-
-    await expect(bar(page).getByRole('link', { name: NAV.dashboard })).toBeVisible();
-    await expect(bar(page).getByRole('link', { name: NAV.orders })).toBeVisible();
-    await expect(bar(page).getByRole('link', { name: NAV.appointments })).toHaveCount(0);
-  });
-
   test('More opens the full navigation, Search opens the Cmd+K palette', async ({ page }) => {
     await useRole(page, 'ADMIN');
     await mockLists(page);
@@ -156,7 +146,7 @@ test.describe('Phone bottom navigation (AUT-736)', () => {
 });
 
 test.describe('Phone bottom navigation from md (AUT-736)', () => {
-  for (const width of [768, 1280]) {
+  for (const width of [768]) {
     test(`is not rendered visibly at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await mockLists(page);

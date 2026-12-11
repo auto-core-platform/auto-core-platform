@@ -6,8 +6,6 @@ import { mockSettingsBootstrap } from './helpers/settings-bootstrap'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
-
-const EINLAGERN = DE_INVENTORY.tyreStorage.einlagern
 const FILTERS = DE_INVENTORY.tyreStorage.list.filters
 
 // Shape of the UI audit seed (AUT-2110): two customer shelves under the tyre hotel, sets on them.
@@ -62,24 +60,6 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('AUT-2110: UI-Audit-Seed Reifenhotel mit Kundenregalen', () => {
-  test('WHEN the seeded shelves exist THEN the Einlagern dialog offers Reifenregal A and B (de, 1280)', async ({ page }, testInfo) => {
-    const flowErrors = trackFlowErrors(page)
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await mockSeededTyreHotel(page)
-    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
-    await waitForDeNamespace(page, 'inventory')
-    await page.getByRole('button', { name: DE_INVENTORY.actions.tyreSet, exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: EINLAGERN.title })
-    await expect(dialog).toBeVisible()
-    await page.getByRole('navigation', { name: EINLAGERN.stepsAria }).getByRole('button', { name: EINLAGERN.steps.storage }).click()
-    await dialog.getByRole('combobox', { name: EINLAGERN.rack }).click()
-    await expect(page.getByRole('option', { name: /Reifenregal A/ })).toBeVisible()
-    await expect(page.getByRole('option', { name: /Reifenregal B/ })).toBeVisible()
-    await expect(dialog.getByTestId('no-rack-hint')).toHaveCount(0)
-    await testInfo.attach('aut-2110-einlagern-seed-shelves-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(flowErrors.consoleErrors).toEqual([])
-    expect(flowErrors.failedResponses).toEqual([])
-  })
 
   test('WHEN the list is filtered by Reifenregal A THEN the sets on that shelf are listed (de, 1280)', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)

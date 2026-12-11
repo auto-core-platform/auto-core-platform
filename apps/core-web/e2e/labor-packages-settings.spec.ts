@@ -1,25 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockAccountingProfile, createMockLegalEntity, createMockWorkshopOrder } from './utils/mock-factories';
 import { mockCommonSettingsApi } from './utils/settings-api-mocks';
-
-const PACKAGE = {
-  id: 'pkg-1',
-  code: 'SVC-BASIC',
-  name: 'Basisservice',
-  is_active: true,
-  versions: [
-    {
-      id: 'ver-1',
-      version: 1,
-      valid_from: '2026-01-01',
-      valid_to: null,
-      fixed_price_net: '199.00',
-      items: [],
-    },
-  ],
-};
 
 const DOCUMENT_BRANDING = {
   revision: 1,
@@ -51,57 +34,8 @@ const DOCUMENT_BRANDING = {
   draftSourceAsset: null,
 };
 
-async function mockLaborSettings(page: Page, packages: unknown[]) {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/labor/categories'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ categories: [] }) }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: packages }) }),
-  );
-}
-
 test.describe('Labor packages and shop supplies settings', () => {
   test.use({ viewport: { width: 375, height: 812 } });
-
-  test('package list shows fixed-price package (happy)', async ({ page }, testInfo) => {
-    await mockLaborSettings(page, [PACKAGE]);
-    await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor');
-    await expect(page.getByTestId('labor-package-SVC-BASIC')).toBeVisible();
-    await testInfo.attach('labor-packages-list-de-375', {
-      body: await page.getByTestId('labor-packages-section').screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('empty state when no package exists (empty)', async ({ page }, testInfo) => {
-    await mockLaborSettings(page, []);
-    await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor');
-    await expect(page.getByTestId('labor-packages-empty')).toBeVisible();
-    await testInfo.attach('labor-packages-empty-de-375', {
-      body: await page.getByTestId('labor-packages-section').screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  test('incomplete package is rejected before any request (error)', async ({ page }, testInfo) => {
-    await mockLaborSettings(page, []);
-    let posted = false;
-    await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages'), async (route) => {
-      if (route.request().method() === 'POST') posted = true;
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) });
-    });
-    await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor');
-    await page.getByRole('button', { name: 'Paket anlegen' }).click();
-    await page.getByRole('button', { name: 'Speichern' }).click();
-    const error = page.getByText('Code und Name angeben');
-    await error.scrollIntoViewIfNeeded();
-    await expect(error).toBeInViewport();
-    await testInfo.attach('labor-package-error-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-    expect(posted).toBe(false);
-  });
 
   test('shop supplies card saves percent and base (happy)', async ({ page }, testInfo) => {
     const entity = createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });

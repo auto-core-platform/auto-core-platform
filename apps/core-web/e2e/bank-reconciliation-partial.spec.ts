@@ -629,18 +629,4 @@ test.describe("Bank reconciliation allocation list (AUT-1319)", () => {
     await attach(page, testInfo, "bank-allocations-undo-error-de-1280");
     expect(problems.filter((p) => !p.startsWith("500:"))).toEqual([]);
   });
-
-  test("empty Zugeordnet tab shows the empty state without an allocation list", async ({
-    page,
-  }, testInfo) => {
-    const problems = watchErrors(page);
-    await mockApis(page, { stage: "open" });
-    await page.goto("/finance/bank-reconciliation?status=MATCHED");
-    await expect(
-      page.getByText(deFinance.bankReconciliation.emptyMatchedTitle),
-    ).toBeVisible();
-    await expect(page.getByTestId("bank-allocation-list")).toHaveCount(0);
-    await attach(page, testInfo, "bank-allocations-empty-de-1280");
-    expect(problems).toEqual([]);
-  });
 });

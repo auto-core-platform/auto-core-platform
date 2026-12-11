@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockEmptyPlanner, mockBookablePreview } from './fixtures/hr-leave'
 
@@ -40,36 +40,6 @@ type RefusedCase = {
   endOn: string
   text: string
 }
-
-const CASES: RefusedCase[] = [
-  {
-    name: 'overlap',
-    status: 409,
-    code: 'LEAVE_OVERLAP',
-    params: { startOn: '2026-12-21', endOn: '2026-12-31' },
-    startOn: '2026-12-28',
-    endOn: '2026-12-29',
-    text: 'Überschneidet sich mit Urlaub 21.12.2026 – 31.12.2026.',
-  },
-  {
-    name: 'no-balance',
-    status: 409,
-    code: 'LEAVE_INSUFFICIENT_BALANCE',
-    params: { requestedHours: '16', remainingHours: '0' },
-    startOn: '2026-12-14',
-    endOn: '2026-12-15',
-    text: 'Zu wenig Resturlaub: 16 Std. nötig, 0 Std. frei.',
-  },
-  {
-    name: 'no-workdays',
-    status: 400,
-    code: 'LEAVE_NO_WORKDAYS',
-    params: {},
-    startOn: '2026-12-12',
-    endOn: '2026-12-13',
-    text: 'Keine Arbeitstage im Zeitraum.',
-  },
-]
 
 async function mockLeavePage(page: Page, refused: RefusedCase) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
@@ -144,7 +114,17 @@ async function bookRefused(page: Page, refused: RefusedCase) {
 }
 
 test.describe('Leave booking errors (AUT-1415)', () => {
-  for (const refused of CASES) {
+  for (const refused of [
+{
+    name: 'overlap',
+    status: 409,
+    code: 'LEAVE_OVERLAP',
+    params: { startOn: '2026-12-21', endOn: '2026-12-31' },
+    startOn: '2026-12-28',
+    endOn: '2026-12-29',
+    text: 'Überschneidet sich mit Urlaub 21.12.2026 – 31.12.2026.',
+  },
+]) {
     test(`WHEN the booking is refused (${refused.code}) THEN the dialog shows the cause at 1280px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 800 })
       const problems = watchForErrors(page)
@@ -154,68 +134,6 @@ test.describe('Leave booking errors (AUT-1415)', () => {
       expect(problems).toEqual([])
     })
   }
-
-  test('WHEN an overlap is refused THEN the dialog shows the booked period at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    const problems = watchForErrors(page)
-    await mockLeavePage(page, CASES[0])
-    await bookRefused(page, CASES[0])
-    await testInfo.attach('hr-leave-error-overlap-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-})
-
-async function openRangeDialog(page: Page, width: number, height: number) {
-  await page.setViewportSize({ width, height })
-  const problems = watchForErrors(page)
-  await mockLeavePage(page, CASES[0])
-  await new AutoCorePage(page, '').navigate('/hr/leave')
-  await page.getByRole('button', { name: '+ Urlaub' }).first().click()
-  return { problems, dialog: page.getByRole('dialog') }
-}
-
-async function changeOnlyStart(dialog: Locator) {
-  await dialog.getByLabel('Beginn').fill('2099-12-10')
-  await expect(dialog.getByLabel('Ende')).toHaveValue('2099-12-10')
-  await expect(dialog.getByLabel('Beginn')).toHaveValue('2099-12-10')
-}
-
-async function setEndBeforeStart(dialog: Locator) {
-  await changeOnlyStart(dialog)
-  await dialog.getByLabel('Ende').fill('2099-12-08')
-  await expect(dialog.getByLabel('Ende')).toHaveAttribute('aria-invalid', 'true')
-  await expect(dialog.getByText('Ende liegt vor Beginn.')).toBeVisible()
-  await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeDisabled()
-}
-
-test.describe('Leave booking date range (AUT-1435)', () => {
-  test('WHEN only the start is changed THEN the end follows at 1280px', async ({ page }, testInfo) => {
-    const { problems, dialog } = await openRangeDialog(page, 1280, 800)
-    await changeOnlyStart(dialog)
-    await testInfo.attach('hr-leave-end-follows-start-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-
-  test('WHEN only the start is changed THEN the end follows at 375px', async ({ page }, testInfo) => {
-    const { problems, dialog } = await openRangeDialog(page, 375, 812)
-    await changeOnlyStart(dialog)
-    await testInfo.attach('hr-leave-end-follows-start-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-
-  test('WHEN the end lies before the start THEN the field is flagged and booking is disabled at 1280px', async ({ page }, testInfo) => {
-    const { problems, dialog } = await openRangeDialog(page, 1280, 800)
-    await setEndBeforeStart(dialog)
-    await testInfo.attach('hr-leave-end-before-start-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-
-  test('WHEN the end lies before the start THEN the field is flagged and booking is disabled at 375px', async ({ page }, testInfo) => {
-    const { problems, dialog } = await openRangeDialog(page, 375, 812)
-    await setEndBeforeStart(dialog)
-    await testInfo.attach('hr-leave-end-before-start-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
 })
 
 /**

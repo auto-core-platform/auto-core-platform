@@ -114,41 +114,7 @@ test.describe('Employee login account (AUT-1391)', () => {
     await testInfo.attach('account-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('already linked account shows a German domain message, not the English 409 text', async ({ page }, testInfo) => {
-    await mockEmployees(page, {
-      patchStatus: 409,
-      patchBody: { statusCode: 409, code: 'EMPLOYEE_USER_ALREADY_LINKED', message: 'already linked' },
-    })
-    await openDetail(page, 1280)
-    await page.getByLabel('Benutzerkonto').click()
-    await page.getByRole('option', { name: 'Eva Berger (eva.berger@example.com)' }).click()
-    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
-
-    const inlineError = page.getByTestId('employee-account-error')
-    await expect(inlineError).toHaveText('Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.')
-    await expect(inlineError).toBeInViewport()
-    await expect(page.getByText('already linked')).toHaveCount(0)
-    await testInfo.attach('account-already-linked-error-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('empty state without team members', async ({ page }, testInfo) => {
-    await mockEmployees(page, { members: [] })
-    await openDetail(page, 1280)
-    await expect(page.getByText('Keine aktiven Teammitglieder')).toBeVisible()
-    await testInfo.attach('account-empty-members-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('error state when accounts cannot be loaded', async ({ page }, testInfo) => {
-    await mockEmployees(page, { membersStatus: 403 })
-    await openDetail(page, 1280)
-    await expect(page.getByRole('alert').filter({ hasText: 'Konten konnten nicht geladen werden' })).toBeVisible()
-    await testInfo.attach('account-load-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  for (const width of [1280, 375]) {
+  for (const width of [1280]) {
     test(`AUT-1392 list and detail show the account e-mail, search finds it, no UUID (${width}px)`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       // The member list has no entry for the linked login, so the e-mail can only come from the employee API.

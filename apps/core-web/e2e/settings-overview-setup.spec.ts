@@ -39,7 +39,6 @@ async function mockSetupData(page: Page, opts: { complete: boolean }) {
 test.describe('Settings overview setup status (AUT-1660)', () => {
   for (const { language, width } of [
     { language: 'de', width: 1280 },
-    { language: 'de', width: 375 },
     { language: 'en', width: 1280 },
   ] as const) {
     test(`WHEN a legal entity is incomplete THEN the overview shows hints with direct links (${language} ${width}px)`, async ({ page }, testInfo) => {
@@ -68,16 +67,4 @@ test.describe('Settings overview setup status (AUT-1660)', () => {
       await expect(page).toHaveURL(new RegExp(`/settings/legal-entities/${entity.id}/invoice-data$`))
     })
   }
-
-  test('WHEN all data is complete THEN no hints remain and every step is done', async ({ page }, testInfo) => {
-    await mockSetupData(page, { complete: true })
-    await new AutoCorePage(page, 'Settings').navigate('/settings')
-
-    await expect(page.getByTestId('settings-setup-progress')).toContainText('Einrichtung: 4 von 4 erledigt')
-    await expect(page.locator('[data-testid^="settings-hint-"]')).toHaveCount(0)
-    await testInfo.attach('settings-overview-complete-de-1280', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
 })

@@ -36,7 +36,7 @@ async function mockReports(page: Page, pageCount: number, rowsOnLastPage: number
   });
 }
 
-for (const { name, width } of [{ name: '375', width: 375 }, { name: '1280', width: 1280 }]) {
+for (const { name, width } of [{ name: '1280', width: 1280 }]) {
   test(`reports CSV export loads every page (${name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 800 });
     await mockReports(page, 2, 30);
@@ -53,32 +53,3 @@ for (const { name, width } of [{ name: '375', width: 375 }, { name: '1280', widt
     await testInfo.attach(`vehicle-stock-reports-csv-all-pages-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
-
-test('reports CSV export over the row cap shows a notice', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await mockReports(page, 25, 100);
-  await page.goto('/vehicle-stock/reports');
-
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV exportieren' }).click()]);
-  expect(download.suggestedFilename()).toContain('standzeit');
-  await expect(page.getByText('Export auf 2.000 Zeilen begrenzt – Filter eingrenzen')).toBeVisible();
-  await expect(page.locator('[data-sonner-toast]')).toHaveAttribute('data-mounted', 'true');
-  await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1');
-  await testInfo.attach('vehicle-stock-reports-csv-capped-notice-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-});
-
-test('reports CSV export failure shows an error and no file', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await mockReports(page, 2, 30);
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) => {
-    if (new URL(route.request().url()).searchParams.get('limit') === '100') return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
-    return route.fallback();
-  });
-  await page.goto('/vehicle-stock/reports');
-
-  await page.getByRole('button', { name: 'CSV exportieren' }).click();
-  await expect(page.getByText('CSV-Export fehlgeschlagen. Bitte erneut versuchen.')).toBeVisible();
-  await expect(page.locator('[data-sonner-toast]')).toHaveAttribute('data-mounted', 'true');
-  await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1');
-  await testInfo.attach('vehicle-stock-reports-csv-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-});

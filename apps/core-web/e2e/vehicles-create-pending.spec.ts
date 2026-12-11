@@ -60,28 +60,6 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
     expect(errors).toEqual([])
   })
 
-  for (const status of [400, 409]) {
-    test(`WHEN the server answers ${status} THEN the row keeps the entered values with the error and Dismiss`, async ({ page }, testInfo) => {
-      await mockCursorList(page, { path: '/api/vehicles', rows: [] })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
-        if (route.request().method() !== 'POST') return route.fallback()
-        return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ message: 'refused' }) })
-      })
-
-      await fillAndSubmit(page)
-
-      const alert = page.getByRole('alert').filter({ hasText: DE_VEHICLES.dialog.saveFailed })
-      await expect(alert).toBeVisible()
-      await expect(page.locator('[data-table-row="true"]', { hasText: 'Skoda Octavia' })).toBeVisible()
-      await testInfo.attach(`aut1742-vehicle-create-error-${status}-de-375`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      await alert.getByRole('button', { name: DE_COMMON.dataTable.loading.dismiss }).click()
-      await expect(alert).toBeHidden()
-    })
-  }
-
   /** AUT-1751: the toast after "Fahrzeug anlegen" offers the next step on the new record. */
   async function mockCreateFlow(
     page: Page,

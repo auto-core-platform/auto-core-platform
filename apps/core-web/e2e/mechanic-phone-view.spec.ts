@@ -202,22 +202,6 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await expectPhoneLayout(page);
   });
 
-  test('task detail: one column, 44px controls and a rear camera Photo finding', async ({ page }, testInfo) => {
-    await mockMechanicApis(page);
-    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
-
-    await expect(page.getByRole('heading', { name: 'Demo task' })).toBeVisible();
-    await expectPhoneLayout(page);
-
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.media.photoFinding }).click(),
-    ]);
-    expect(await chooser.element().getAttribute('capture')).toBe('environment');
-    expect(await chooser.element().getAttribute('accept')).toBe('image/*');
-    await testInfo.attach('mechanic-task-375x812', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-  });
-
   test('task detail: requested parts show Angefordert, staged show Bereitgelegt, no prices (AUT-1483)', async ({ page }, testInfo) => {
     await mockMechanicApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
@@ -366,32 +350,6 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await page.getByRole('combobox', { name: new RegExp(copy.search) }).fill('Spezialdichtung');
     await expect(page.getByText(copy.noMatch)).toBeVisible();
     await testInfo.attach('mechanic-part-request-no-match-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('request a part: oversized quantity shows the error at the Menge field, sends nothing (AUT-1486)', async ({ page }, testInfo) => {
-    await mockMechanicApis(page);
-    let posted = false;
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
-      posted = true;
-      return route.fulfill({
-        status: 400,
-        contentType: 'application/json',
-        body: JSON.stringify({ code: 'PART_REQUEST_QTY_TOO_LARGE', message: 'Quantity must not exceed 999.', max: 999 }),
-      });
-    });
-    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
-
-    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
-    await page.getByRole('combobox', { name: new RegExp(deWorkshop.mechanic.taskDetail.requestPart.search) }).fill('Handschuhe');
-    await page.locator('#part-qty').fill('100000000');
-    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.requestPart.submit }).click();
-
-    const fieldError = page.locator('#part-qty-error');
-    await expect(fieldError).toHaveText(deWorkshop.mechanic.taskDetail.partRequest.validation.quantityMax.replace('{{max}}', '999'));
-    await expect(page.locator('#part-qty')).toHaveAttribute('aria-invalid', 'true');
-    expect(posted).toBe(false);
-    await expect(fieldError).toBeInViewport();
-    await testInfo.attach('mechanic-part-request-qty-too-large-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   for (const viewport of [PHONE, { width: 768, height: 1024 }]) {

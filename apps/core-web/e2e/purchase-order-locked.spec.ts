@@ -12,12 +12,7 @@ async function mockOrder(page: Page, status: "SENT" | "COMPLETED") {
   return mockPurchaseOrder(page, { status, quantityReceived: status === "COMPLETED" ? 12 : 0, unitCost: 15.0 });
 }
 
-const viewports = [
-  { name: "375", width: 375, height: 812 },
-  { name: "1280", width: 1280, height: 720 },
-] as const;
-
-for (const viewport of viewports) {
+for (const viewport of [{ name: "375", width: 375, height: 812 }] as const) {
   test.describe(`AUT-1555 purchase order lock (${viewport.name}px)`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });

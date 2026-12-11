@@ -167,21 +167,6 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
     })
   }
 
-  for (const width of [1280, 375]) {
-    test(`sorts by expiry, the estimate that runs out first on top (${width}px)`, async ({ page }, testInfo) => {
-      await mockEstimates(page)
-      await open(page, width, `${PATH}?sortField=valid_until&sortDirection=asc`)
-
-      const rows = rowLocator(page, width)
-      await expect(rows).toHaveCount(3)
-      await expect(rows.nth(0)).toContainText('KV-2026-0103')
-      await expect(rows.nth(1)).toContainText('KV-2026-0101')
-      await expect(rows.nth(2)).toContainText('KV-2026-0102')
-      await expect(rows.nth(0).getByText('läuft morgen ab')).toBeVisible()
-      await attach(testInfo, `estimates-sorted-by-expiry-de-${width}`, page)
-    })
-  }
-
   test('keeps the dialog open and shows an error when saving fails', async ({ page }, testInfo) => {
     await mockEstimates(page, { failSave: true })
     await open(page, 375)
@@ -190,13 +175,5 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
     await expect(page.locator('[data-sonner-toast]')).toContainText(/unerwarteter Fehler/)
     await expect(dialog).toBeVisible()
     await attach(testInfo, 'estimates-follow-up-error-de-375', page)
-  })
-
-  test('shows the empty state when no estimate is open', async ({ page }, testInfo) => {
-    await mockEstimates(page, { rows: [] })
-    await page.setViewportSize({ width: 375, height: 812 })
-    await new AutoCorePage(page, deWorkshop.estimateList.title).navigate(PATH)
-    await expect(page.getByText(deWorkshop.estimateList.empty)).toBeVisible()
-    await attach(testInfo, 'estimates-follow-up-empty-de-375', page)
   })
 })

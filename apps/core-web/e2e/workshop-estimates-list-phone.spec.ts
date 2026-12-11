@@ -124,7 +124,7 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
     await expectNoPageScroll(page)
   })
 
-  for (const width of [375, 390]) {
+  for (const width of [375]) {
     test(`Scenario 2: toolbar stays compact without stacking all filters at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>

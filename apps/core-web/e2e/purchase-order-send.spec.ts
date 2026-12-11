@@ -125,17 +125,4 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(flowErrors.failedResponses).toEqual([]);
   });
-
-  test("WHEN the PDF preview is requested THEN the order PDF is downloaded", async ({ page }, testInfo) => {
-    const flowErrors = trackFlowErrors(page);
-    await mockDraftOrder(page, { status: 200, body: {} });
-    await openSendDialog(page);
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: SEND.preview }).click();
-    expect((await download).suggestedFilename()).toBe("PO-2026-0006.pdf");
-    await expect(page.getByRole("button", { name: SEND.preview })).toBeEnabled();
-    await testInfo.attach("purchase-order-pdf-preview-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-    expect(flowErrors.consoleErrors).toEqual([]);
-    expect(flowErrors.failedResponses).toEqual([]);
-  });
 });

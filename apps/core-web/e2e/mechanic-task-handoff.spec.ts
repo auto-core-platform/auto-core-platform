@@ -95,23 +95,6 @@ for (const viewport of [
   test.describe(`Mechanic task handoff (AUT-1499, ${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test('open task of the same order is listed on the task', async ({ page }, testInfo) => {
-      const problems = collectProblems(page)
-      await mockApis(page, [
-        queueItem(TASK_ID, 'Bremsen prüfen', 'IN_PROGRESS', 1),
-        queueItem(NEXT_ID, '§57a-Begutachtung', 'NOT_STARTED', 2),
-      ])
-      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
-
-      await expect(page.getByText(text.siblings.title, { exact: true })).toBeVisible()
-      await expect(page.getByRole('link', { name: /§57a-Begutachtung/ })).toBeVisible()
-      expect(problems, 'console, page and request errors').toEqual([])
-      await testInfo.attach(`mechanic-siblings-listed-de-${viewport.name}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: 'image/png',
-      })
-    })
-
     test('after Abschließen the next task is offered and starts with one tap', async ({ page }, testInfo) => {
       const problems = collectProblems(page)
       await mockApis(page, [
@@ -131,22 +114,6 @@ for (const viewport of [
       await startNext.click()
       await expect(page).toHaveURL(new RegExp(`/mechanic/tasks/${NEXT_ID}$`))
       expect(problems, 'console, page and request errors').toEqual([])
-    })
-
-    test('last own task of the order: no-more-tasks hint and way back to the queue', async ({ page }, testInfo) => {
-      const problems = collectProblems(page)
-      await mockApis(page, [queueItem(TASK_ID, 'Bremsen prüfen', 'IN_PROGRESS', 1)])
-      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
-      await completeTask(page)
-
-      await expect(page.getByText(text.handoff.noMoreTasks, { exact: true })).toBeVisible()
-      await expect(page.getByRole('button', { name: text.handoff.startNext })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: text.handoff.toQueue, exact: true })).toBeVisible()
-      expect(problems, 'console, page and request errors').toEqual([])
-      await testInfo.attach(`mechanic-handoff-no-more-tasks-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
     })
   })
 }

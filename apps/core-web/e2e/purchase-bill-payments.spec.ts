@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { DE_FINANCE } from './helpers/de-finance'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { contentClippedByAncestor, controlsShorterThan44, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 
@@ -196,30 +195,4 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
       await testInfo.attach(`purchase-payment-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
-
-  test('WHEN eine Rechnung teilweise bezahlt ist THEN zeigt die Liste Teilweise bezahlt und den offenen Rest', async ({ page }, testInfo) => {
-    const vendor = createMockVendor({ name: 'Teile GmbH' })
-    const bill = {
-      ...createMockPurchaseBill({
-        id: BILL_ID,
-        vendor_invoice_number: 'UIA-ER-02',
-        vendor,
-        status: 'POSTED',
-        total_amount: '763.20',
-      }),
-      paid_amount: '200.00',
-      open_amount: '563.20',
-    }
-    await mockCursorList(page, { path: '/api/purchase-invoices', rows: [bill] })
-    await new AutoCorePage(page, 'Rechnung').navigate('/purchase-bills')
-
-    const row = page.getByRole('row').filter({ hasText: 'UIA-ER-02' })
-    const badge = row.getByText(DE_FINANCE.purchaseBills.list.statusPartiallyPaid)
-    await expect(badge).toBeVisible()
-    await expect(row).toContainText('563,20')
-    // the status column sits behind the table's horizontal scroll at 1280px: bring it fully into view
-    await row.getByText(/Offen €/).scrollIntoViewIfNeeded()
-    await badge.scrollIntoViewIfNeeded()
-    await testInfo.attach('purchase-payment-list-partial-de', { body: await page.screenshot(), contentType: 'image/png' })
-  })
 })

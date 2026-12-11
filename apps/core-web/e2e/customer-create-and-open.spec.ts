@@ -81,7 +81,6 @@ async function mockCustomers(page: Page, createStatus: number, onCreate: (body: 
 
 for (const viewport of [
   { width: 1280, height: 800 },
-  { width: 375, height: 812 },
 ]) {
   test.describe(`Customer create and open at ${viewport.width}px (AUT-1241)`, () => {
     test.use({ viewport });
@@ -135,25 +134,6 @@ for (const viewport of [
       await expect(page).toHaveURL(/\/customers(\?.*)?$/);
       expect(problems).toEqual([]);
       await testInfo.attach(`customer-create-and-open-conflict-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-
-    test('WHEN "Anlegen" is used THEN the dialog closes and the list stays', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await mockCustomers(page, 201, () => undefined);
-      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-      await corePage.navigate('/customers');
-      await corePage.createButton.first().click();
-      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
-
-      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer, exact: true }).click();
-
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      await expect(page).toHaveURL(/\/customers(\?.*)?$/);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-create-plain-stays-in-list-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });

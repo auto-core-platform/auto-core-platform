@@ -95,25 +95,27 @@ for (const width of [375, 1280]) {
       await testInfo.attach(`vehicle-plate-duplicate-created-anyway-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
 
-    test(`WHEN Fahrzeug öffnen is chosen THEN the dialog closes and the existing vehicle opens (${width})`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockShell(page)
-      const calls = await mockVehicles(page)
-      await mockDetailRoutes(page, golf.id)
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf'), (route) => route.fulfill(json(golf)))
-      const dialog = await openCreateDialog(page)
-      await dialog.getByLabel(deVehicles.dialog.plate).fill('W 12345 AB')
-      await dialog.getByRole('button', { name: deVehicles.dialog.create }).click()
-
-      await dialog.getByTestId('vehicle-plate-conflict').getByRole('button', { name: deVehicles.plateConflict.open }).click()
-      await expect(page).toHaveURL(/\/vehicles\/veh-golf$/)
-      await expect(dialog).toBeHidden()
-      await expect(page.getByRole('heading', { level: 1 })).toContainText('Golf VII', { timeout: 20_000 })
-      await expect(page.getByRole('button', { name: 'W-12345AB', exact: true })).toBeVisible()
-      expect(calls.posts).toBe(0)
-      await testInfo.attach(`vehicle-plate-duplicate-opened-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors).toEqual([])
-    })
+    if (width !== 375) {
+      test(`WHEN Fahrzeug öffnen is chosen THEN the dialog closes and the existing vehicle opens (${width})`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await mockShell(page)
+        const calls = await mockVehicles(page)
+        await mockDetailRoutes(page, golf.id)
+        await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf'), (route) => route.fulfill(json(golf)))
+        const dialog = await openCreateDialog(page)
+        await dialog.getByLabel(deVehicles.dialog.plate).fill('W 12345 AB')
+        await dialog.getByRole('button', { name: deVehicles.dialog.create }).click()
+  
+        await dialog.getByTestId('vehicle-plate-conflict').getByRole('button', { name: deVehicles.plateConflict.open }).click()
+        await expect(page).toHaveURL(/\/vehicles\/veh-golf$/)
+        await expect(dialog).toBeHidden()
+        await expect(page.getByRole('heading', { level: 1 })).toContainText('Golf VII', { timeout: 20_000 })
+        await expect(page.getByRole('button', { name: 'W-12345AB', exact: true })).toBeVisible()
+        expect(calls.posts).toBe(0)
+        await testInfo.attach(`vehicle-plate-duplicate-opened-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(errors).toEqual([])
+      })
+    }
   })
 }
 

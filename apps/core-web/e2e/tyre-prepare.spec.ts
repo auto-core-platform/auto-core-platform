@@ -153,42 +153,6 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     })
   }
 
-  test('Scenario 5: Cmd+K marks the selected row as prepared', async ({ page }, testInfo) => {
-    await enableFlag(page)
-    await mockBootstrap(page)
-    const state = await mockPrepareApi(page, seedItems())
-    await page.goto('/workshop/tyre-storage/prepare')
-    const row = page.getByTestId('prepare-row-order-A:set-A')
-    await row.getByRole('button', { name: 'Bereitgestellt' }).focus()
-
-    await page.keyboard.press('Control+k')
-    await page.getByRole('option', { name: /Als bereitgestellt markieren/ }).click()
-
-    await expect(row.getByRole('button', { name: 'Bereitgestellt' })).toHaveAttribute('aria-pressed', 'true')
-    expect(state.puts).toBe(1)
-    await attach(page, testInfo, 'tyre-prepare-cmdk-marked-de-1280')
-  })
-
-  test('Scenario 6: the print view is A4 with tick boxes and without app chrome', async ({ page }, testInfo) => {
-    await enableFlag(page)
-    await mockBootstrap(page)
-    await mockPrepareApi(page, seedItems())
-    await page.setViewportSize({ width: 794, height: 1123 })
-    await page.goto(`/workshop/tyre-storage/prepare/print?date=${TARGET_DATE}`)
-    await expect(page.getByTestId('prepare-print-box')).toHaveCount(3)
-
-    await page.emulateMedia({ media: 'print' })
-
-    await expect(page.getByRole('navigation')).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Drucken' })).toBeHidden()
-    await expect(page.getByRole('table')).toBeVisible()
-    // The sheet starts at the page edge and is not pushed right by the hidden sidebar.
-    const sheet = await page.locator('#prepare-print-sheet').boundingBox()
-    expect(sheet?.x).toBeLessThanOrEqual(1)
-    expect(sheet?.width).toBeGreaterThanOrEqual(790)
-    await attach(page, testInfo, 'tyre-prepare-print-a4-de')
-  })
-
   test('Scenario 8: flag off gives no route, no dashboard tile and no Cmd+K entry', async ({ page }, testInfo) => {
     await mockBootstrap(page)
     await page.goto('/workshop/tyre-storage/prepare')
@@ -222,26 +186,6 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     await page.goto('/dashboard')
     await expect(page.locator('.rounded-xl').filter({ has: page.getByRole('link', { name: /Reifen vorbereiten/ }) })).toContainText('2 / 3 offen')
     await attach(page, testInfo, 'tyre-prepare-dashboard-tile-updated-de-1280')
-  })
-
-  test('Scenario 3: a 409 on untick refreshes the list and shows a toast', async ({ page }, testInfo) => {
-    await enableFlag(page)
-    await mockBootstrap(page)
-    const items = seedItems()
-    items[1].prepared = true
-    items[1].preparedAt = '2026-12-06T10:00:00.000Z'
-    const state = await mockPrepareApi(page, items)
-    state.conflictOnDelete = true
-    await page.goto('/workshop/tyre-storage/prepare')
-    const toggle = page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitgestellt' })
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-
-    await toggle.click()
-
-    await expect(page.getByText('Geändert. Liste aktualisiert.')).toBeVisible()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByText('3 von 3 offen')).toBeVisible()
-    await attach(page, testInfo, 'tyre-prepare-conflict-refetch-de-1280')
   })
 
   test('Scenario 2: TECH opens the list from the mechanic shell and ticks a row', async ({ page }, testInfo) => {

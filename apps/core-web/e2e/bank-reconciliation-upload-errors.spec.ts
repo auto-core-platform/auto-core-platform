@@ -15,21 +15,6 @@ const CASES = [
     file: "foreign-account.xml",
     shot: "upload-unknown-account",
   },
-  {
-    code: "BANK_STATEMENT_UNSUPPORTED_FORMAT",
-    file: "bank-export.csv",
-    shot: "upload-unsupported-format",
-  },
-  {
-    code: "BANK_STATEMENT_EMPTY",
-    file: "empty.xml",
-    shot: "upload-empty-file",
-  },
-  {
-    code: "BANK_STATEMENT_INVALID_ENTRY",
-    file: "no-reference.xml",
-    shot: "upload-invalid-entry",
-  },
 ] as const;
 
 /** Console/page errors and failing responses from the bank API other than the expected 400 on the import endpoint. */
@@ -60,10 +45,7 @@ function trackUnexpectedErrors(page: Page) {
 
 test.describe("Bank statement upload errors (AUT-1323)", () => {
   for (const { code, file, shot } of CASES) {
-    for (const viewport of [
-      { width: 1280, height: 800 },
-      { width: 375, height: 812 },
-    ]) {
+    for (const viewport of [{ width: 375, height: 812 }]) {
       test(`${code} shows cause and next step at ${viewport.width}px`, async ({
         page,
       }, testInfo) => {

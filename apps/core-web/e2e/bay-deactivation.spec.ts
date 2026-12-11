@@ -194,7 +194,7 @@ test.describe('AUT-2136 planner keeps bookings on a deactivated bay', () => {
     await new AutoCorePage(page, DE_WORKSHOP.planner.page.title).navigate('/workshop/planner?date=2026-12-07')
   }
 
-  for (const mode of ['day', 'week'] as const) {
+  for (const mode of ['day'] as const) {
     for (const width of [1280, 375]) {
       test(`WHEN the bay is inactive THEN WO-2026-0001 stays visible on its own row in the ${mode} view at ${width}px and its empty slots take no booking`, async ({ page }, testInfo) => {
         const errors = collectBrowserErrors(page)

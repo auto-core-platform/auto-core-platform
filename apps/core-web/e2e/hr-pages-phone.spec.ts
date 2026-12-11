@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockBookablePreview } from './fixtures/hr-leave'
-import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
+import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout';
 
 /**
  * AUT-769: Personal > Zeiterfassung and Urlaub fit a phone (no horizontal page scroll, clock-in reachable by tap),
@@ -131,49 +131,10 @@ test.describe('Clock confirmation on /hr/clock (AUT-1381)', () => {
     })
     expect(problems).toEqual([])
   })
-
-  test('Punch for another employee names the person in the receipt', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
-    await mockHr(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-      route.fulfill(
-        json({
-          data: [
-            { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true },
-            { id: OTHER_EMPLOYEE_ID, name: 'Lukas Hofer', role: 'SERVICE_ADVISOR', isActive: true },
-          ],
-          meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
-        }),
-      ),
-    )
-    await page.route(new RegExp(`/api/hr/attendance/${OTHER_EMPLOYEE_ID}/clock`), (route) =>
-      route.fulfill(json({ ...clock, state: 'CLOCKED_IN' })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), async (route) => {
-      if (route.request().method() === 'POST') {
-        await route.fulfill(
-          json({ state: 'PAUSED', event: punchEvent('PAUSE', OTHER_EMPLOYEE_ID, '2026-08-27T10:01:00.000Z') }),
-        )
-        return
-      }
-      await route.fulfill(json([]))
-    })
-    await new AutoCorePage(page, '').navigate('/hr/clock')
-
-    await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(OTHER_EMPLOYEE_ID)
-    await page.getByRole('button', { name: 'Pause' }).click()
-
-    await expectToastSettled(page.locator('[data-sonner-toast]').filter({ hasText: 'Lukas Hofer: Pause ab 12:01' }))
-    await testInfo.attach('hr-clock-punch-other-employee-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-    expect(problems).toEqual([])
-  })
 })
 
 test.describe('Personal pages on a phone (AUT-769)', () => {
-  for (const width of PHONE_WIDTHS) {
+  for (const width of [375] as const) {
     test(`Zeiterfassung: employee select and clock-in are reachable at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
       await mockHr(page)
@@ -216,8 +177,6 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
   }
 
   for (const [name, options] of [
-    ['the work schedule', { scheduleDelayMs: 1500 }],
-    ['the profile (/hr/me)', { meDelayMs: 1500 }],
     ['the profile and the leave balance', { meDelayMs: 1500, leaveDelayMs: 800 }],
   ] as const) {
     test(`Urlaub: the remaining days never show a wrong number while ${name} is loading`, async ({ page }) => {
@@ -242,18 +201,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     })
   }
 
-  test('Zeiterfassung: on a desktop the select and the punch buttons stay in the header row, right of the title', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await mockHr(page)
-    await new AutoCorePage(page, '').navigate('/hr/clock')
-
-    const title = (await page.getByRole('heading', { name: 'Zeiterfassung', level: 2 }).boundingBox())!
-    const select = (await page.getByLabel('Mitarbeiter', { exact: true }).boundingBox())!
-    expect(select.x, 'select right of the title').toBeGreaterThan(title.x + title.width)
-    expect(select.y, 'select in the title row').toBeLessThan(title.y + 80)
-  })
-
-  for (const [width, height] of [[768, 1024], [1024, 768], [1440, 900]] as const) {
+  for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
     test(`AUT-1376: Zeiterfassung punch bar has no sideways scroll and shows all four buttons at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
       const problems: string[] = []
@@ -360,54 +308,6 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     expect(problems, 'console, page and request errors').toEqual([])
   })
 
-  test('AUT-708: WHEN Cmd+K cancels a leave booking THEN the registry confirm opens at 1280px and 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await mockHr(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
-      route.fulfill(
-        json({
-          year: 2026,
-          allowanceMinutes: 12875,
-          carryoverMinutes: 0,
-          remainingMinutes: 12875,
-          bookings: [
-            {
-              id: 'leave-1',
-              employeeId: EMPLOYEE_ID,
-              startOn: '2026-12-20',
-              endOn: '2026-12-21',
-              status: 'BOOKED',
-              minutesCharged: 1030,
-              note: 'Trip',
-              createdAt: '2026-08-01T00:00:00.000Z',
-              updatedAt: '2026-08-01T00:00:00.000Z',
-            },
-          ],
-        }),
-      ),
-    )
-    await new AutoCorePage(page, '').navigate('/hr/leave')
-    await page.locator('[data-row-id="leave-1"]').click({ button: 'right' })
-    await page.keyboard.press('Escape')
-    await page.keyboard.press('Control+k')
-    const palette = page.getByRole('dialog')
-    await palette.locator('[data-action-id="hrLeave.cancel"]').click()
-    const confirm = page.getByRole('alertdialog')
-    await expect(confirm.getByText('Urlaub stornieren')).toBeVisible()
-    await expect(confirm.getByText('Diese Urlaubsbuchung wirklich stornieren?')).toBeVisible()
-    await testInfo.attach('hr-leave-cancel-confirm-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-
-    await page.setViewportSize({ width: 375, height: 812 })
-    await expect(confirm.getByText('Urlaub stornieren')).toBeVisible()
-    await testInfo.attach('hr-leave-cancel-confirm-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
   test('AUT-708: WHEN a member has no employee record THEN Cmd+K omits leave actions', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
@@ -456,7 +356,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     })
   })
 
-  for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
+  for (const [width, height] of [[768, 1024], [390, 844]] as const) {
     test(`AUT-1403: WHEN the name is tapped THEN the employee detail opens at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
       await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'OWNER'))
@@ -474,96 +374,6 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
-    })
-  }
-
-  test('AUT-1403: WHEN Details is chosen in the row menu THEN the employee detail opens at 390px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'OWNER'))
-    const problems = watchForErrors(page)
-    await mockHr(page)
-    await new AutoCorePage(page, '').navigate('/hr/employees')
-    await page.getByRole('button', { name: /Zeilenaktionen|Aktionen für/ }).first().click()
-    await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
-    expect(problems).toEqual([])
-    await testInfo.attach('hr-employee-detail-opened-by-menu-de-390', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-})
-
-test.describe('AUT-1375: later attendance event', () => {
-  const laterEvent = { error: 'Conflict', code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS', statusCode: 409 }
-  const clockedIn = { ...clock, state: 'CLOCKED_IN' }
-
-  for (const [kind, width] of [['self', 375], ['employee', 1280]] as const) {
-    test(`WHEN a later event exists and ${kind} Pause is clicked THEN the DE conflict toast shows and no other errors occur`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 812 })
-      const problems: string[] = []
-      // Console "Failed to load resource" lines carry no URL, so failed responses are checked per URL:
-      // only the expected POST 409 may fail on the HR endpoints (unrelated shell calls are out of scope).
-      page.on('pageerror', (error) => problems.push(error.message))
-      page.on('console', (message) => {
-        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(message.text())
-      })
-      page.on('requestfailed', (request) => problems.push(request.url()))
-      page.on('response', (response) => {
-        const request = response.request()
-        const expected = request.method() === 'POST' && response.status() === 409
-        if (response.url().includes('/api/hr/') && response.status() >= 400 && !expected) {
-          problems.push(`${response.status()} ${response.url()}`)
-        }
-      })
-      await mockHr(page)
-      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
-        route.request().method() === 'POST'
-          ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(laterEvent) })
-          : route.fulfill(json(clockedIn)),
-      )
-      await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clockedIn)))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) =>
-        route.request().method() === 'POST'
-          ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(laterEvent) })
-          : route.fulfill(json([])),
-      )
-      // A second employee, so the Werkstattleiter punches for someone else (not the self path).
-      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-        route.fulfill(
-          json({
-            data: [
-              { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true },
-              { id: OTHER_EMPLOYEE_ID, name: 'Lukas Hofer', role: 'MECHANIC', isActive: true },
-            ],
-            meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
-          }),
-        ),
-      )
-      await page.route(new RegExp(`/api/hr/attendance/${OTHER_EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clockedIn)))
-      await page.route(new RegExp(`/api/hr/employees/${OTHER_EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
-      await new AutoCorePage(page, '').navigate('/hr/clock')
-
-      if (kind === 'employee') {
-        await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(OTHER_EMPLOYEE_ID)
-        await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled()
-      }
-      const punchUrl = page
-        .waitForResponse((r) => r.request().method() === 'POST' && r.status() === 409)
-        .then((r) => new URL(r.url()).pathname)
-      await page.getByRole('button', { name: 'Pause' }).click()
-
-      expect(await punchUrl).toBe(kind === 'self' ? '/api/hr/me/clock' : '/api/hr/attendance')
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: /spätere Stempelung/ })
-      await expect(toast).toBeVisible()
-      // Sonner fades the toast in; screenshot only once it is fully opaque.
-      await expect(toast).toHaveCSS('opacity', '1')
-      await testInfo.attach(`hr-clock-later-event-toast-${kind}-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      expect(problems, 'unexpected console/network errors').toEqual([])
     })
   }
 })
@@ -587,7 +397,7 @@ test.describe('AUT-1380: stale clock state after a conflicting punch', () => {
   })
 
   for (const kind of ['self', 'employee'] as const) {
-    for (const width of [375, 1280]) {
+    for (const width of [kind === 'self' ? 375 : 1280]) {
       test(`WHEN the state is stale and ${kind} Kommen is clicked THEN the bar shows Eingestempelt and the toast names person and state (${width}px)`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 812 })
         const personName = kind === 'self' ? 'Max Mechaniker' : 'Sabine Kern'

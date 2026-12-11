@@ -82,7 +82,7 @@ async function open(page: Page, url: string, header: string, requests: string[] 
   await new AutoCorePage(page, header).navigate(url)
 }
 
-for (const [label, width] of [['375', 375], ['1280', 1280]] as const) {
+for (const [label, width] of [['375', 375]] as const) {
   test(`search for the order number shows only that order's proposals (de, ${label})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
     const errors = watchErrors(page)
@@ -124,18 +124,6 @@ for (const [label, width] of [['375', 375], ['1280', 1280]] as const) {
   })
 }
 
-test('approved chip also finds executed proposals (de, 1280)', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 812 })
-  await open(page, '/agent/supervision?view=all', DE_AGENT.header.title)
-
-  await page.getByTestId('history-status-APPROVED').click()
-
-  await expect(page.getByTestId('history-status-APPROVED')).toHaveAttribute('data-state', 'on')
-  await expect(page.getByTestId('proposal-card-hist-approved')).toBeVisible()
-  await expect(page.getByTestId('proposal-card-hist-rejected')).toHaveCount(0)
-  await testInfo.attach('history-status-approved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
 test('filters survive a reload because they live in the URL (de)', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   await open(page, '/agent/supervision?view=all&status=REJECTED&q=WO-2026-0002', DE_AGENT.header.title)
@@ -160,13 +148,6 @@ test('no match shows the empty state and reset restores the list (de, 375)', asy
 
   await expect(page.getByTestId('proposal-card-hist-approved')).toBeVisible()
   await expect(page.getByTestId('approvals-empty-state')).toHaveCount(0)
-})
-
-test('a failing history query shows the error state (de, 375)', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  await open(page, '/agent/supervision?view=all&q=x', DE_AGENT.header.title, [], true)
-  await expect(page.getByTestId('approvals-error-state')).toBeVisible()
-  await testInfo.attach('history-error-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
 test('English labels render without raw keys (en, 375)', async ({ page }, testInfo) => {

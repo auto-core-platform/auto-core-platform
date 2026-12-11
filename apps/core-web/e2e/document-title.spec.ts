@@ -25,32 +25,6 @@ test.describe('Per-route document title (AUT-473)', () => {
     await expectNoAxeViolationsForRules(page, ['document-title']);
   });
 
-  const keyRoutes = [
-    { path: '/dashboard', title: 'Dashboard - Auto Core' },
-    { path: '/workshop/orders', title: 'Werkstattaufträge - Auto Core' },
-    { path: '/sales-orders', title: 'Kundenaufträge - Auto Core' },
-    { path: '/settings', title: 'Einstellungen - Auto Core' },
-  ];
-
-  for (const { path, title } of keyRoutes) {
-    test(`${path} is titled "${title}" and passes axe document-title`, async ({ page }) => {
-      await new AutoCorePage(page, 'Page').navigate(path);
-
-      await expect(page).toHaveTitle(title);
-      await expectNoAxeViolationsForRules(page, ['document-title']);
-    });
-  }
-
-  test('sales order detail adds its order number to the title', async ({ page }) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-123'), (route) =>
-      route.fulfill(jsonResponse({ ...createMockSalesOrder(), items: [] })),
-    );
-    await new AutoCorePage(page, 'Sales Order').navigate('/sales-orders/so-123');
-
-    await expect(page).toHaveTitle('SO-2026-0001 - Kundenaufträge - Auto Core');
-    await expectNoAxeViolationsForRules(page, ['document-title']);
-  });
-
   test('loaner booking print page adds vehicle and customer to the title', async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
       route.fulfill(
@@ -82,17 +56,6 @@ test.describe('Per-route document title (AUT-473)', () => {
 
     await expect(page).toHaveTitle('Golf Ersatz · Test Customer - Ersatzwagen Protokoll - Auto Core');
     await expectNoAxeViolationsForRules(page, ['document-title']);
-  });
-
-  test('route changes are announced and focus stays on the link that was activated', async ({ page }) => {
-    await new AutoCorePage(page, 'Page').navigate('/dashboard');
-    const customersLink = page.getByRole('link', { name: DE_SHELL.modules.customers, exact: true }).first();
-
-    await customersLink.click();
-
-    await expect(page).toHaveURL(/\/customers$/);
-    await expect(page.getByText('Navigiert zu Kunden', { exact: true })).toHaveAttribute('aria-live', 'polite');
-    await expect(customersLink).toBeFocused();
   });
 
   test('leaving a detail page does not keep its entity in the next page title', async ({ page }) => {

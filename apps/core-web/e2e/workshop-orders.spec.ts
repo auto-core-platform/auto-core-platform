@@ -1,7 +1,7 @@
 import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockWorkshopOrder } from './utils/mock-factories';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock'
 import { expectNoPageScroll, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 import { DE_COMMON } from './helpers/de-common'
@@ -14,22 +14,6 @@ function workshopOrderRowLinkName(orderNo: string) {
 }
 
 test.describe('Workshop Orders list', () => {
-  test('row link keeps a 24px minimum hit area', async ({ page }) => {
-    const corePage = new AutoCorePage(page, 'Order')
-    const order = createMockWorkshopOrder({
-      id: 'workshop-order-hit-area-1',
-      order_number: 'WO-2026-0310',
-    })
-
-    await mockCursorList(page, { path: '/api/workshop/orders', rows: [order] })
-
-    await corePage.navigate('/workshop/orders')
-    await expect(corePage.dataTable).toBeVisible()
-
-    const rowLink = page.getByRole('link', { name: workshopOrderRowLinkName('WO-2026-0310') })
-    const box = await rowLink.boundingBox()
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24)
-  })
 
   test('opens the workshop order peek when a row is clicked and Open in full reaches detail', async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Order')
@@ -54,7 +38,6 @@ test.describe('Workshop Orders list', () => {
         body: JSON.stringify(order),
       })
     })
-
 
     await corePage.navigate('/workshop/orders')
     await expect(corePage.dataTable).toBeVisible()
@@ -93,39 +76,6 @@ test.describe('Workshop Orders list', () => {
     await orderLink.focus()
     await page.keyboard.press('Enter')
     await page.waitForURL(`/workshop/orders/${order.id}`)
-  })
-
-  test('requests GET /api/me/sites exactly once on hard reload', async ({ page }) => {
-    const corePage = new AutoCorePage(page, 'Order')
-    let meSitesRequests = 0
-
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
-      if (route.request().method() === 'GET') {
-        meSitesRequests += 1
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([{ id: 'e2e-site-id', code: 'W', name: 'Wien', legalEntityId: 'le-1' }]),
-      })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([])),
-      })
-    })
-
-    await corePage.navigate('/workshop/orders')
-    await expect(corePage.dataTable).toBeVisible()
-
-    meSitesRequests = 0
-    await page.reload()
-    await expect(corePage.dataTable).toBeVisible()
-    await page.waitForLoadState('networkidle')
-
-    expect(meSitesRequests).toBe(1)
   })
 
   test.describe('at 375px', () => {

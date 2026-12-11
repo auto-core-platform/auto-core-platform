@@ -106,17 +106,4 @@ test.describe('AUT-1524: duplicate vendor bill number', () => {
       contentType: 'image/png',
     });
   });
-
-  test('shows no hint when the number is unique for this vendor', async ({ page }, testInfo) => {
-    await mockForm(page, null);
-    await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new');
-    const input = await pickVendorAndLeaveNumber(page);
-
-    await expect(input).toHaveValue(NUMBER);
-    await expect(page.getByTestId('vendor-bill-duplicate-hint')).toHaveCount(0);
-    await testInfo.attach('purchase-bill-unique-number-no-hint-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
 });

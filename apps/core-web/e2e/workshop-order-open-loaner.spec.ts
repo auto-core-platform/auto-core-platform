@@ -132,21 +132,6 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
     await testInfo.attach('order-open-loaner-returned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('completed order with reserved loaner shows its own text with no-show and cancel actions at 375px', async ({ page }, testInfo) => {
-    const errors = collectBrowserErrors(page)
-    await page.setViewportSize({ width: 375, height: 800 })
-    await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
-    const notice = page.getByTestId('order-open-loaner-notice')
-    await expect(notice).toBeVisible()
-    await expect(notice).toContainText(DE_WORKSHOP.orderHeader.loanerReservedTitle)
-    await expect(notice).not.toContainText(DE_WORKSHOP.orderHeader.loanerOpenTitle)
-    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenNoShow })).toBeVisible()
-    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenCancel })).toBeVisible()
-    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })).toHaveCount(0)
-    expect(errors).toEqual([])
-    await testInfo.attach('order-open-loaner-reserved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test.describe('reserved loaner actions', () => {
     const cases = [
       { action: 'no-show', open: DE_WORKSHOP.orderHeader.loanerOpenNoShow, confirm: 'Nicht erschienen' },

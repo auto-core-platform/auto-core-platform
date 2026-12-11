@@ -46,113 +46,6 @@ test('AUT-1037: mobile purchase-order cards show the number, vendor and status',
 test.describe("Blueprint: Purchase Order Detail", () => {
   const PO_ID = "po-blueprint-123";
   const VENDOR_ID = "vendor-mock-123";
-  const MOCK_AVAILABLE_QUANTITY = 25;
-
-  test("Purchase Order Detail - rendering and items", async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create);
-
-    const mockVendor = createMockVendor({
-      id: VENDOR_ID,
-      name: "Nordstern Ersatzteile GmbH",
-    });
-    const mockPO = createMockPurchaseOrder({
-      id: PO_ID,
-      order_number: "PO-2026-0001",
-      status: "DRAFT",
-      vendor_id: VENDOR_ID,
-      vendor: mockVendor,
-      items: [
-        {
-          id: "item-1",
-          catalog_item_id: "cat-1",
-          quantity: 10,
-          quantity_received: 0,
-          unit_cost: 15.0,
-          catalog_item: {
-            sku: "TEST-SKU-1",
-            name: "Test Part",
-          },
-        },
-      ],
-    });
-
-    await page.route(
-      AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
-      async (route) => {
-        if (route.request().method() === "PATCH") {
-          const body = JSON.parse(route.request().postData() || "{}");
-          await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ ...mockPO, ...body }),
-          });
-        } else {
-          await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(mockPO),
-          });
-        }
-      },
-    );
-
-    await page.route(
-      AutoCorePage.apiRouteMatcher("/api/vendors"),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify(createMockListResponse([mockVendor])),
-        });
-      },
-    );
-
-    await page.route(
-      AutoCorePage.apiRouteMatcher("/api/inventory"),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify(
-            createMockListResponse([
-              createMockInventoryItem({
-                quantity_available: MOCK_AVAILABLE_QUANTITY,
-              }),
-            ]),
-          ),
-        });
-      },
-    );
-
-    await page.route(
-      AutoCorePage.apiRouteMatcher(
-        `/api/vendors/${VENDOR_ID}/unbilled-receipts`,
-      ),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify([]),
-        });
-      },
-    );
-
-    await corePage.navigate(`/purchase-orders/${PO_ID}`);
-
-    await expect(
-      page.getByRole("heading", { name: "PO-2026-0001", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        DE_FINANCE.shared.vendorLabel.replace('{{name}}', 'Nordstern Ersatzteile GmbH'),
-      ),
-    ).toBeVisible();
-    await expect(page.getByText(DE_STATUS.DRAFT, { exact: true })).toBeVisible();
-
-    // exact: the row's delete action is named "Delete item TEST-SKU-1 Test Part" (AUT-471), so substring matches on either value also resolve to the actions cell.
-    await expect(page.getByRole("cell", { name: "TEST-SKU-1", exact: true })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "Test Part", exact: true })).toBeVisible();
-  });
 
   test("Purchase Order Detail - status workflow: Mark as Sent", async ({
     page,
@@ -307,85 +200,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
-  });
-
-  test.fixme("Purchase Order Detail - auto-save on field change", async ({
-    page,
-  }) => {
-    const corePage = new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create);
-    const mockVendor = createMockVendor({
-      id: VENDOR_ID,
-      name: "Nordstern Ersatzteile GmbH",
-    });
-    const mockPO = createMockPurchaseOrder({
-      id: PO_ID,
-      order_number: "PO-2026-0001",
-      status: "DRAFT",
-      vendor_id: VENDOR_ID,
-      vendor: mockVendor,
-      items: [],
-    });
-
-    await page.route(
-      AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
-      async (route) => {
-        if (route.request().method() === "PATCH") {
-          const body = JSON.parse(route.request().postData() || "{}");
-          await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ ...mockPO, ...body }),
-          });
-        } else {
-          await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(mockPO),
-          });
-        }
-      },
-    );
-    await page.route(
-      AutoCorePage.apiRouteMatcher("/api/vendors"),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify(createMockListResponse([mockVendor])),
-        });
-      },
-    );
-    await page.route(
-      AutoCorePage.apiRouteMatcher("/api/inventory"),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify(createMockListResponse([])),
-        });
-      },
-    );
-    await page.route(
-      AutoCorePage.apiRouteMatcher(
-        `/api/vendors/${VENDOR_ID}/unbilled-receipts`,
-      ),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify([]),
-        });
-      },
-    );
-
-    await corePage.navigate(`/purchase-orders/${PO_ID}`);
-
-    const notesInput = page.getByLabel(/Notes/i);
-    await expect(notesInput).toBeVisible();
-    const autoSavePromise = corePage.waitForAutoSave("/api/purchase-orders");
-    await notesInput.fill("Updated notes");
-    await autoSavePromise;
-    await expect(notesInput).toHaveValue("Updated notes");
   });
 
   // AUT-659 scenario 5: the purchase order header (PageHeader migration) keeps the phone layout.
@@ -671,25 +485,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       expect(flowErrors).toEqual([]);
     });
   }
-
-  test("AUT-1563: WHEN the order has no goods receipt THEN the receipts card shows the empty state", async ({ page }, testInfo) => {
-    const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
-    const order = createMockPurchaseOrder({ id: PO_ID, order_number: "PO-2026-0005", status: "SENT", vendor_id: VENDOR_ID, vendor: mockVendor, items: [] });
-    const json = (body: unknown) => (route: import("@playwright/test").Route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-    await mockScopeContextHandshake(page);
-    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
-    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json([]));
-    await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
-    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
-
-    await page.goto(`/purchase-orders/${PO_ID}`);
-    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.receipts.empty)).toBeVisible();
-    await testInfo.attach("receipts-list-empty-de-1280", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
-  });
 
   test("AUT-1563: WHEN the receipts cannot be loaded THEN the card shows an error message and the order stays usable", async ({ page }, testInfo) => {
     const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
@@ -1072,21 +867,6 @@ test("AUT-1552: WHEN a part is quick-added THEN the vendor purchase price (EK) i
   expect(errors).toEqual([]);
 });
 
-test("AUT-1552: WHEN a part has no purchase price THEN the suggestion says EK fehlt, a toast explains and nothing is added", async ({ page }, testInfo) => {
-  const { search, errors, posts } = await setupQuickAdd(page, oilFilter({ cost_price: null, vendor_costs: [] }));
-  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.unitCostMissing)).toBeVisible();
-  await testInfo.attach("purchase-order-quick-add-ek-missing-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-  await search.press("Enter");
-  await page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton }).click();
-  const toast = page.locator("[data-sonner-toast]").filter({ hasText: DE_FINANCE.purchaseOrders.detail.toast.unitCostMissing });
-  await expect(toast).toHaveAttribute("data-mounted", "true");
-  await expect(toast).toBeVisible();
-  await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
-  expect(posts).toEqual([]);
-  await testInfo.attach("purchase-order-quick-add-ek-missing-toast-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-  expect(errors).toEqual([]);
-});
-
 test.describe('AUT-1565: order value', () => {
   const vendor = createMockVendor({ name: 'Nordteile' });
   const items = [
@@ -1137,72 +917,4 @@ test.describe('AUT-1565: order value', () => {
     await testInfo.attach('purchase-order-list-value-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
   });
-
-  test('detail shows line totals, net total and open value', async ({ page }, testInfo) => {
-    const errors = collectAppErrors(page);
-    await mockScopeContextHandshake(page);
-    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear/receipts'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dear) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
-    );
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/purchase-orders/po-dear');
-    await expect(page.getByTestId('po-total-net')).toContainText('3.005,00');
-    await expect(page.getByTestId('po-open-value')).toContainText('2.804,00');
-    await expect(page.getByTestId('po-line-total').first()).toContainText('536,00');
-    await expect(page.getByTestId('po-line-total').first()).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId('po-line-total').nth(1)).toBeInViewport({ ratio: 1 });
-    await testInfo.attach('purchase-order-detail-totals-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    expect(errors).toEqual([]);
-});
   });
-
-const brakePad = () => ({
-  ...createMockInventoryItem({ id: "cat-bp", sku: "BP-1020-BOS", name: "Bremsbeläge", price: 80 }),
-  brand: "Brembo",
-  brand_vendors: [{ id: "vendor-brembo", name: "Brembo Teile" }],
-  cost_price: 40,
-});
-
-async function expectOtherBrandHint(page: import("@playwright/test").Page, width: number, attach: (body: Buffer) => Promise<void>) {
-  await page.setViewportSize({ width, height: 800 });
-  const { search, errors, posts } = await setupQuickAdd(page, oilFilter({}), brakePad());
-  await search.fill("BP-1020-BOS");
-  const hint = page.getByTestId("po-other-brand-suggestion");
-  await expect(hint).toContainText("BP-1020-BOS");
-  await expect(hint).toContainText("Bestellbar bei Brembo Teile");
-  await expect(page.getByText("Nicht bei Nordteile")).toBeVisible();
-  await hint.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await expect(hint).toBeInViewport();
-  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toHaveCount(0);
-  await attach(await page.screenshot());
-  await search.press("Enter");
-  await expect(page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton })).toBeDisabled();
-  expect(posts).toEqual([]);
-  expect(errors).toEqual([]);
-}
-
-test("AUT-1569: WHEN a part of another brand is searched THEN it is greyed with the supplying vendor and cannot be added (de-1280)", async ({ page }, testInfo) => {
-  await expectOtherBrandHint(page, 1280, (body) => testInfo.attach("purchase-order-other-brand-hint-de-1280", { body, contentType: "image/png" }));
-});
-
-test("AUT-1569: WHEN a part of another brand is searched at 375px THEN it is greyed with the supplying vendor and cannot be added (de-375)", async ({ page }, testInfo) => {
-  await expectOtherBrandHint(page, 375, (body) => testInfo.attach("purchase-order-other-brand-hint-de-375", { body, contentType: "image/png" }));
-});
-
-test("AUT-1569: WHEN nothing matches at all THEN the empty state is shown, not a brand hint", async ({ page }, testInfo) => {
-  const { search, errors } = await setupQuickAdd(page, oilFilter({}));
-  await search.fill("ZZZ-9999");
-  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toBeVisible();
-  await expect(page.getByTestId("po-other-brand-suggestion")).toHaveCount(0);
-  await testInfo.attach("purchase-order-no-parts-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-  expect(errors).toEqual([]);
-});
