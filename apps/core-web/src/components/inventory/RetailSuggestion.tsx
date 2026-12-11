@@ -23,16 +23,18 @@ type RetailSuggestionProps = {
   brandId?: number | null
   /** Existing item: the server takes its revenue group, like the price list import. */
   itemId?: string
+  /** Revenue group chosen in the form; wins over the item's stored one. */
+  revenueGroupId?: number | null
   /** Retail price currently entered; the hint hides when it already equals the suggestion. */
   currentRetail: number | null
   onApply: (price: number) => void
 }
 
 /** Retail price from the first matching margin rule for the entered cost, applied with one click. */
-export function RetailSuggestion({ costText, brandId, itemId, currentRetail, onApply }: RetailSuggestionProps) {
+export function RetailSuggestion({ costText, brandId, itemId, revenueGroupId, currentRetail, onApply }: RetailSuggestionProps) {
   const { t } = useTranslation('inventory')
   const cost = useDebouncedCost(costText)
-  const { data } = useRetailSuggestion({ cost, brandId, itemId })
+  const { data } = useRetailSuggestion({ cost, brandId, itemId, revenueGroupId })
   const price = data?.retail_price
   if (cost === null || price == null || price === currentRetail) return null
   return (

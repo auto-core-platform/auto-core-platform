@@ -227,3 +227,37 @@ export function createTyreSwapAction(
     },
   }
 }
+
+export type TyreOutboundActionRecord = { orderId: string; bookable: boolean }
+export type TyreOutboundActionContext = {
+  navigate: NavigateFunction
+  /** The open order page runs the handler; without it (palette) the action opens the order with `?action=<id>`. */
+  page?: { run?: () => void }
+}
+
+function createTyreOutboundAction(
+  id: typeof ENTITY_ACTION_IDS.tyreSetOutboundAssign | typeof ENTITY_ACTION_IDS.tyreSetOutboundRemove,
+  label: string,
+): EntityActionDefinition<TyreOutboundActionRecord, TyreOutboundActionContext> {
+  return {
+    id,
+    kind: 'run',
+    label,
+    isAllowed: (access) => can(access, 'tyre.set.check_out'),
+    isEnabled: (record) => record.bookable,
+    run: (record, context) => {
+      if (context.page?.run) context.page.run()
+      else context.navigate(buildActionDialogHref(workOrderDetailPath(record.orderId), id))
+    },
+  }
+}
+
+/** Choose the outgoing set of a booked order (AUT-2440); same gate as the check-out itself. */
+export function createTyreOutboundAssignAction(label: string) {
+  return createTyreOutboundAction(ENTITY_ACTION_IDS.tyreSetOutboundAssign, label)
+}
+
+/** Removes the outgoing set assignment of a booked order (AUT-2440). */
+export function createTyreOutboundRemoveAction(label: string) {
+  return createTyreOutboundAction(ENTITY_ACTION_IDS.tyreSetOutboundRemove, label)
+}

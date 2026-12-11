@@ -20,6 +20,7 @@ import { RetailSuggestion } from "@/components/inventory/RetailSuggestion"
 import { parseDecimalInput } from "@/lib/decimal-input"
 import { BrandCombobox } from "@/components/BrandCombobox"
 import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
+import { RevenueGroupSelect, useRevenueGroupChoice } from "@/components/inventory/RevenueGroupSelect"
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
 import { lookupInventorySku, type CreateInventoryItemInput } from "@/api/inventory"
 import { canReceiveInventoryStock } from "@/features/actions/action-role-predicates"
@@ -72,6 +73,8 @@ export function AddItemDialog({
     useActionParamOpen(INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
     const [unit, setUnit] = React.useState<InventoryUnit>(DEFAULT_INVENTORY_UNIT)
+    const revenueGroup = useRevenueGroupChoice(open)
+    const { reset: resetRevenueGroup } = revenueGroup
     const [initialStock, setInitialStock] = React.useState(EMPTY_INITIAL_STOCK)
     const canReceive = canReceiveInventoryStock(useActionAccess())
     const [values, setValues] = React.useState<Values>(EMPTY)
@@ -89,6 +92,7 @@ export function AddItemDialog({
             retail_price: String(payload.retail_price),
         })
         setSelectedBrandId(payload.brandId)
+        resetRevenueGroup(payload.revenue_group_id ?? null)
         setUnit(INVENTORY_UNITS.find((candidate) => candidate === payload.unit) ?? DEFAULT_INVENTORY_UNIT)
         setInitialStock(
             payload.initial_stock
@@ -98,7 +102,7 @@ export function AddItemDialog({
         setErrors(draft.errors)
         setOpen(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed])
+    }, [draft, onDraftConsumed, resetRevenueGroup])
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next)
@@ -108,6 +112,7 @@ export function AddItemDialog({
             setErrors({})
             setSelectedBrandId(undefined)
             setUnit(DEFAULT_INVENTORY_UNIT)
+            resetRevenueGroup(undefined)
             setInitialStock(EMPTY_INITIAL_STOCK)
             setStockErrors({})
         }
@@ -131,7 +136,7 @@ export function AddItemDialog({
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
+        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
         handleOpenChange(false)
     }
 
@@ -202,6 +207,7 @@ export function AddItemDialog({
                             {renderError("name")}
                         </div>
                         <InventoryUnitSelect id="unit" value={unit} onChange={(next) => setUnit(INVENTORY_UNITS.find((candidate) => candidate === next) ?? DEFAULT_INVENTORY_UNIT)} />
+                        <RevenueGroupSelect id="revenue_group" value={revenueGroup.value} onChange={revenueGroup.setChosen} groups={revenueGroup.groups} />
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>
@@ -217,6 +223,7 @@ export function AddItemDialog({
                         <RetailSuggestion
                             costText={values.cost_price}
                             brandId={selectedBrandId}
+                            revenueGroupId={revenueGroup.value}
                             currentRetail={parseDecimalInput(values.retail_price)}
                             onApply={(price) => setValues((prev) => ({ ...prev, retail_price: String(price) }))}
                         />

@@ -490,6 +490,18 @@ export class InventoryItemMutationsService {
       }
     }
 
+    if (dto.revenue_group_id) {
+      const group = await this.prisma.revenueGroup.findFirst({
+        where: { id: dto.revenue_group_id, tenant_id: tenantId },
+        select: { id: true },
+      });
+      if (!group) {
+        throw new BadRequestException(
+          `Revenue group with ID ${dto.revenue_group_id} not found or belongs to another tenant`,
+        );
+      }
+    }
+
     const sku = dto.sku.trim();
     if (await findSkuConflict(this.prisma, tenantId, sku, itemId)) {
       throw skuTakenError(sku);
@@ -501,6 +513,7 @@ export class InventoryItemMutationsService {
       cost_price: existing.cost_price,
       retail_price: existing.retail_price,
       brand_id: existing.brand_id,
+      revenue_group_id: existing.revenue_group_id,
     };
 
     return await this.prisma
@@ -513,6 +526,9 @@ export class InventoryItemMutationsService {
             cost_price: dto.cost_price,
             retail_price: dto.retail_price,
             brand_id: dto.brandId ?? null,
+            ...(dto.revenue_group_id === undefined
+              ? {}
+              : { revenue_group_id: dto.revenue_group_id }),
             ...(unit === undefined ? {} : { unit }),
           },
         });
@@ -530,6 +546,7 @@ export class InventoryItemMutationsService {
               cost_price: updated.cost_price,
               retail_price: updated.retail_price,
               brand_id: updated.brand_id,
+              revenue_group_id: updated.revenue_group_id,
             },
           },
           tx,

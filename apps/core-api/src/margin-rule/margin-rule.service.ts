@@ -21,6 +21,7 @@ import type { UpdateMarginRuleDto } from './dto/update-margin-rule.dto.js';
 import {
   assertMarkupOrRrp,
   assertMarkupOrRrpOnUpdate,
+  assertPriorityFree,
 } from './margin-rule.validation.js';
 import {
   type MarginRuleResponseDto,
@@ -58,7 +59,7 @@ export class MarginRuleService {
     const tenantId = await this.tenantContext.getTenantId();
     const rules = await this.prisma.marginRule.findMany({
       where: { tenant_id: tenantId },
-      orderBy: { priority: 'asc' },
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       include: {
         brand: { select: { id: true, name: true } },
         revenue_group: { select: { id: true, name: true } },
@@ -113,12 +114,13 @@ export class MarginRuleService {
     if (
       dto.cost_min != null &&
       dto.cost_max != null &&
-      dto.cost_min > dto.cost_max
+      dto.cost_min >= dto.cost_max
     ) {
-      throw new BadRequestException('cost_min cannot be greater than cost_max');
+      throw new BadRequestException('cost_min must be less than cost_max');
     }
 
     assertMarkupOrRrp(dto.markup_percent, dto.use_supplier_rrp ?? false);
+    await this.assertPriorityUnique(tenantId, dto.priority ?? 0);
 
     if (dto.brand_id != null) {
       const brand = await this.prisma.brand.findFirst({
@@ -227,12 +229,15 @@ export class MarginRuleService {
     if (
       finalCostMin != null &&
       finalCostMax != null &&
-      finalCostMin > finalCostMax
+      finalCostMin >= finalCostMax
     ) {
-      throw new BadRequestException('cost_min cannot be greater than cost_max');
+      throw new BadRequestException('cost_min must be less than cost_max');
     }
 
     assertMarkupOrRrpOnUpdate(dto, existing);
+    if (dto.priority !== undefined && dto.priority !== existing.priority) {
+      await this.assertPriorityUnique(tenantId, dto.priority, id);
+    }
 
     const updated = await this.prisma.marginRule.update({
       where: { id },
@@ -359,6 +364,22 @@ export class MarginRuleService {
       price_jump_threshold_percent: val,
       threshold_percent: val,
     };
+  }
+
+  private async assertPriorityUnique(
+    tenantId: string,
+    priority: number,
+    excludeId?: string,
+  ): Promise<void> {
+    const clash = await this.prisma.marginRule.findFirst({
+      where: {
+        tenant_id: tenantId,
+        priority,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    });
+    assertPriorityFree(clash != null);
   }
 
   private toResponseDto(rule: MarginRuleWithRelations): MarginRuleResponseDto {
