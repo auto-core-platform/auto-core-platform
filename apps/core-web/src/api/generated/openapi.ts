@@ -12828,6 +12828,10 @@ export interface components {
             openTime: string;
             /** @example 17:00 */
             closeTime: string;
+            /** @example 12:00 */
+            breakStart?: string | null;
+            /** @example 12:30 */
+            breakEnd?: string | null;
         };
         CalendarImpactRequestDto: {
             holiday?: components["schemas"]["CalendarImpactHolidayDto"];

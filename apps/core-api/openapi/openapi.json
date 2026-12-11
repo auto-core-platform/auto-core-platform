@@ -42292,6 +42292,16 @@
           "closeTime": {
             "type": "string",
             "example": "17:00"
+          },
+          "breakStart": {
+            "type": "string",
+            "example": "12:00",
+            "nullable": true
+          },
+          "breakEnd": {
+            "type": "string",
+            "example": "12:30",
+            "nullable": true
           }
         },
         "required": [

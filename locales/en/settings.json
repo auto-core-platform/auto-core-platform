@@ -736,7 +736,8 @@
       "importSuccess": "Imported {{imported}} public holidays ({{skipped}} skipped)",
       "importFailed": "Failed to import public holidays",
       "holidayDeleted": "Holiday deleted",
-      "holidayDeleteFailed": "Failed to delete holiday"
+      "holidayDeleteFailed": "Failed to delete holiday",
+      "breakInvalid": "{{day}} break must be within opening hours"
     },
     "holidayDialog": {
       "editTitle": "Edit Holiday",
@@ -775,7 +776,15 @@
       "openPlanner": "Reschedule in planner",
       "saveAnyway": "Save anyway",
       "checkFailed": "Could not check the impact on appointments"
-    }
+    },
+    "breakLabel": "Break",
+    "breakAdd": "+ Break",
+    "breakAddAria": "Add break {{day}}",
+    "breakRemove": "Remove",
+    "breakRemoveAria": "Remove break {{day}}",
+    "breakStartAria": "Break start {{day}}",
+    "breakEndAria": "Break end {{day}}",
+    "copyToWeekdays": "Apply Mon to Mon–Fri"
   },
   "labor": {
     "categories": {

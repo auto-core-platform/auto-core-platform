@@ -624,6 +624,7 @@
       "bookSlot": "Book {{label}}",
       "past": "Past",
       "pastSlot": "{{label}} passed",
+      "breakSlot": "{{label}} break",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
