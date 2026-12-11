@@ -3058,6 +3058,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/last-odometer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last known odometer of a vehicle (order history, else vehicle record) */
+        get: operations["WorkshopController_lastOdometer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}": {
         parameters: {
             query?: never;
@@ -13611,6 +13628,14 @@ export interface components {
         WorkshopOrderCursorPageResponseDto: {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        LastOdometerResponseDto: {
+            odometer: number | null;
+            /** @description When the reading was recorded (last write of the order, i.e. intake for a taken-over appointment); null for a vehicle-record value. */
+            recordedAt: string | null;
+            orderNumber: string | null;
+            /** @enum {string|null} */
+            source?: "ORDER" | "VEHICLE" | null;
         };
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
@@ -26661,6 +26686,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_lastOdometer: {
+        parameters: {
+            query: {
+                /** @description Vehicle whose last known odometer is wanted. */
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastOdometerResponseDto"];
                 };
             };
         };

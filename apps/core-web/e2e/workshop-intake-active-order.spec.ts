@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-1954: intake hits show the live order or appointment and offer the matching main action. */
@@ -57,6 +58,7 @@ async function open(page: Page, body: unknown, viewport: { width: number; height
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/vehicles\/[^/]+\/notices/), (route) =>
     route.fulfill({ json: { data: [], open_count: 0 } }),
   )
+  await mockEmptyLastOdometer(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })

@@ -10410,6 +10410,38 @@
         ]
       }
     },
+    "/api/workshop/orders/last-odometer": {
+      "get": {
+        "operationId": "WorkshopController_lastOdometer",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "description": "Vehicle whose last known odometer is wanted.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastOdometerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Last known odometer of a vehicle (order history, else vehicle record)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}": {
       "get": {
         "operationId": "WorkshopController_findOne",
@@ -45095,6 +45127,37 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "LastOdometerResponseDto": {
+        "type": "object",
+        "properties": {
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "recordedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the reading was recorded (last write of the order, i.e. intake for a taken-over appointment); null for a vehicle-record value."
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ORDER",
+              "VEHICLE"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "odometer",
+          "recordedAt",
+          "orderNumber"
         ]
       },
       "UpdateWorkshopOrderDto": {

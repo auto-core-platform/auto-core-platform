@@ -24,6 +24,8 @@ test.describe('AUT-1942/AUT-1961: Annahme mit vorhandener FIN', () => {
   test('continues with the existing vehicle and its owner instead of creating a duplicate', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
     const problems = watchForErrors(page, EXPECTED_409)
+    await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
+    await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
     await mockJson(page, '/api/vehicles/veh-golf/notices', { data: [], open_count: 0 })
     await mockJson(page, '/api/vehicles/veh-golf', {
       id: 'veh-golf',

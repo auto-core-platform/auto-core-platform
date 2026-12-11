@@ -2,6 +2,7 @@ import { vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import type { RegisterIntakePayload } from '@/api/types'
 import { i18n } from '@/lib/i18n'
 import { getErrorBody, getErrorCode, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
+import { parseOdometer } from '@/features/tyre-storage/odometer-input'
 
 const PICKERL_ORDER_AT_OTHER_SITE_CODE = 'PICKERL_ORDER_AT_OTHER_SITE'
 
@@ -77,8 +78,9 @@ export function buildIntakeValuesPayload(
   pickerlMode: boolean,
 ): { odometer?: number; fuelLevel?: number } {
   if (pickerlMode) return {}
+  const parsedOdometer = parseOdometer(odometer).value
   return {
-    ...(odometer.trim() !== '' ? { odometer: Number(odometer) } : {}),
+    ...(parsedOdometer !== undefined ? { odometer: parsedOdometer } : {}),
     ...(fuelLevel.trim() !== '' ? { fuelLevel: Number(fuelLevel) } : {}),
   }
 }
@@ -95,7 +97,7 @@ export function canSubmitOrder(input: {
   /** §57a from the list: km and fuel are not known on the phone, the real intake records them. */
   pickerlMode?: boolean
 }): boolean {
-  const intakeValid = input.pickerlMode || (isCapturedNumber(input.odometer) && isCapturedNumber(input.fuelLevel))
+  const intakeValid = input.pickerlMode || (parseOdometer(input.odometer).value !== undefined && isCapturedNumber(input.fuelLevel))
   if (input.tab === 'existing') {
     return Boolean(input.selectedVehicleCustomerId) && intakeValid
   }
