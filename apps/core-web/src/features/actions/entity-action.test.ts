@@ -109,6 +109,7 @@ import {
   createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
+import { createPlannerNavActions } from './planner-nav-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
@@ -225,6 +226,7 @@ describe('entity action registry helpers', () => {
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
+      ...createPlannerNavActions(passthroughT as TFunction<'workshop'>),
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),

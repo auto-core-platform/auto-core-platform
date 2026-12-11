@@ -276,3 +276,34 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     }
   })
 })
+
+describe('palette entries of the planner header (AUT-2081)', () => {
+  it('WHEN the user types "Planer" THEN Heute, Zurück and Weiter open the planner with their action id', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:').flatMap((section) => hrefs(section))
+    expect(found).toEqual(
+      expect.arrayContaining([
+        '/workshop/planner?action=planner.today',
+        '/workshop/planner?action=planner.previous',
+        '/workshop/planner?action=planner.next',
+      ]),
+    )
+  })
+})
+
+describe('palette planner entries keep the shown date (AUT-2081)', () => {
+  it('WHEN the palette opens on the planner THEN the links keep date and view', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+      pathname: '/workshop/planner',
+      search: '?date=2026-09-15&view=week',
+    }).flatMap((section) => hrefs(section))
+    expect(found).toContain('/workshop/planner?date=2026-09-15&view=week&action=planner.next')
+  })
+
+  it('WHEN the palette opens on another page THEN the links carry no date', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+      pathname: '/customers',
+      search: '?date=2026-09-15',
+    }).flatMap((section) => hrefs(section))
+    expect(found).toContain('/workshop/planner?action=planner.next')
+  })
+})
