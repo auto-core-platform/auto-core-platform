@@ -16,6 +16,8 @@ import { LaborCategoryService } from './labor-category.service.js';
 import { LaborPriceGroupService } from './labor-price-group.service.js';
 import {
   CreateLaborPriceGroupDto,
+  LaborPriceGroupRateImpactQueryDto,
+  LaborPriceGroupRateImpactResponseDto,
   LaborPriceGroupResponseDto,
   LaborPriceGroupsResponseDto,
   UpdateLaborPriceGroupDto,
@@ -84,7 +86,12 @@ export class LaborController {
     @Param('id') id: string,
     @Query() query: ResolveLaborOperationQueryDto,
   ) {
-    return this.laborService.resolve(id, query.vehicleId, query.customerId);
+    return this.laborService.resolve(
+      id,
+      query.vehicleId,
+      query.customerId,
+      query.date,
+    );
   }
 
   @Post('operations')
@@ -155,6 +162,19 @@ export class LaborController {
   @ApiCreatedResponse({ type: LaborPriceGroupResponseDto })
   createPriceGroup(@Body() dto: CreateLaborPriceGroupDto) {
     return this.laborPriceGroupService.create(dto);
+  }
+
+  @Get('price-groups/:id/rate-impact')
+  @ApiOkResponse({ type: LaborPriceGroupRateImpactResponseDto })
+  priceGroupRateImpact(
+    @Param('id') id: string,
+    @Query() query: LaborPriceGroupRateImpactQueryDto,
+  ) {
+    return this.laborPriceGroupService.rateImpact(
+      id,
+      query.hourly_rate,
+      query.valid_from,
+    );
   }
 
   @Patch('price-groups/:id')

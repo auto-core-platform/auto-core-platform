@@ -986,6 +986,18 @@
         "rate": "Enter a rate of 0 or more",
         "duplicate": "Code already in use"
       },
+      "rateChange": {
+        "validFrom": "Valid from",
+        "history": "History",
+        "from": "From {{date}}",
+        "planned": "planned",
+        "current": "current",
+        "hintLabel": "Note on start date",
+        "startNote": "The new rate applies to services from this date. Lines already saved keep their rate.",
+        "impact_one": "{{count}} open line with another rate",
+        "impact_other": "{{count}} open lines with another rate",
+        "impactFailed": "Preview not loaded"
+      },
       "toast": {
         "saved": "Price group saved",
         "saveFailed": "Price group not saved",

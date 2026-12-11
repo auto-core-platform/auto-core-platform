@@ -4,6 +4,17 @@ import type { ResolvedLaborOperation } from '@/api/labor'
 export interface LaborResolveContext {
   vehicleId?: string | null
   customerId?: string | null
+  /** Service date (ISO `yyyy-MM-dd`) that selects the price-group rate; empty = today. */
+  date?: string | null
+}
+
+/** Local calendar day (`yyyy-MM-dd`) of the order's scheduled start, or undefined when not scheduled. */
+export function serviceDateOf(scheduledStartAt: string | null | undefined): string | undefined {
+  if (!scheduledStartAt) return undefined
+  const start = new Date(scheduledStartAt)
+  if (Number.isNaN(start.getTime())) return undefined
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`
 }
 
 export type LaborResolvedHint = 'fitment' | 'priceGroup' | 'both'

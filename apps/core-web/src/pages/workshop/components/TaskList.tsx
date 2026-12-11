@@ -16,7 +16,7 @@ import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
-import type { LaborResolveContext } from '@/components/workshop/labor-resolution'
+import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
@@ -181,7 +181,11 @@ function RepairTasksCard({
   newTaskInputRef,
 }: RepairTasksCardProps) {
   const { t } = useTranslation('workshop')
-  const laborContext = { vehicleId: order.vehicle_id, customerId: order.customer_id }
+  const laborContext = {
+    vehicleId: order.vehicle_id,
+    customerId: order.customer_id,
+    date: serviceDateOf(order.scheduled_start_at ?? order.scheduledStartAt),
+  }
 
   return (
     <Card>

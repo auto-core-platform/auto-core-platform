@@ -272,7 +272,12 @@ export class LaborService {
    * active price-group rate, else the operation's. Read-only; stored lines
    * are never repriced.
    */
-  async resolve(id: string, vehicleId?: string, customerId?: string) {
+  async resolve(
+    id: string,
+    vehicleId?: string,
+    customerId?: string,
+    date?: string,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const operation = await this.prisma.laborOperation.findFirst({
       where: { id, tenant_id: tenantId },
@@ -284,6 +289,7 @@ export class LaborService {
     const context = await loadLaborResolveContext(this.prisma, tenantId, {
       vehicleId,
       customerId,
+      date,
     });
     const fitments = context.vehicle
       ? ((await loadFitmentsByOperation(this.prisma, tenantId, [id])).get(id) ??
