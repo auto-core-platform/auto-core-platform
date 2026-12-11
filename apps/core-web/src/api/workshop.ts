@@ -392,6 +392,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
+    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,

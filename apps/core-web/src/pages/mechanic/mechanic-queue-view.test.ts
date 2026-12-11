@@ -143,7 +143,23 @@ describe('getMechanicQueuePartsReadiness', () => {
   })
 
   it('is ready when all lines are staged or consumed', () => {
-    expect(getMechanicQueuePartsReadiness(withLines([line('STAGED'), line('CONSUMED')]))).toEqual({ kind: 'ready' })
+    expect(getMechanicQueuePartsReadiness(withLines([line('STAGED'), line('CONSUMED')]))).toEqual({ kind: 'ready', toteCode: null })
+  })
+
+  it('names the tote while a staged line lies in it, not after everything was handed over', () => {
+    const tote = { stagingToteCode: 'ZZ-TOTE-W1' }
+    expect(getMechanicQueuePartsReadiness({ ...withLines([line('STAGED'), line('CONSUMED')]), ...tote })).toEqual({
+      kind: 'ready',
+      toteCode: 'ZZ-TOTE-W1',
+    })
+    expect(getMechanicQueuePartsReadiness({ ...withLines([line('CONSUMED')]), ...tote })).toEqual({
+      kind: 'ready',
+      toteCode: null,
+    })
+    expect(getMechanicQueuePartsReadiness({ ...withLines([line('PENDING_PICK'), line('STAGED')]), ...tote })).toEqual({
+      kind: 'open',
+      count: 1,
+    })
   })
 
   it('counts pending and status-less lines as open', () => {

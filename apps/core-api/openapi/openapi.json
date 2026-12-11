@@ -34701,7 +34701,8 @@
           "CUSTOMER_ESTIMATE_DECIDED",
           "WORKSHOP_TASK_WAITING_CUSTOMER",
           "WORKSHOP_ORDER_READY",
-          "WORKSHOP_PART_REQUESTED"
+          "WORKSHOP_PART_REQUESTED",
+          "WORKSHOP_PARTS_READY"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -44774,6 +44775,11 @@
             "type": "number",
             "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
           },
+          "ean": {
+            "type": "string",
+            "nullable": true,
+            "description": "EAN of the linked catalog item (order detail only); used to match scanner input."
+          },
           "unitPrice": {
             "type": "number"
           },
@@ -45241,6 +45247,19 @@
             "nullable": true
           },
           "pickup_promised_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanic_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Assigned mechanic name; only set on list rows (AUT-2049)."
+          },
+          "scheduled_start_at": {
             "type": "string",
             "nullable": true
           },
@@ -51777,6 +51796,11 @@
               }
             ]
           },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the staging tote that holds the order parts (Teileausgabe), when picked."
+          },
           "sequence": {
             "type": "number"
           },
@@ -52069,6 +52093,11 @@
                 "$ref": "#/components/schemas/MechanicTaskBayDto"
               }
             ]
+          },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the staging tote that holds the order parts (Teileausgabe), when picked."
           },
           "sequence": {
             "type": "number"

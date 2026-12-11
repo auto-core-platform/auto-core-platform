@@ -1,7 +1,7 @@
 import { WorkshopOrderStatus } from '@prisma/client';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { buildPickListWhere, executePickList } from './workshop-pick-list.helpers.js';
+import { buildPickListOrderBy, buildPickListWhere, executePickList } from './workshop-pick-list.helpers.js';
 
 function makePrisma(rows: unknown[] = [], count = rows.length) {
   const findMany = jest.fn().mockResolvedValue(rows);
@@ -53,11 +53,11 @@ describe('workshop pick list (AUT-2051)', () => {
     expect(result.meta.total).toBe(0);
   });
 
-  it('ranks by open quantity before paging when sorting by requiredQty', async () => {
+  it('ranks by open line count before paging when sorting by pickProgress', async () => {
     const created = new Date('2026-01-01T00:00:00Z');
     const ranking = [
-      { id: 'small', createdAt: created, tasks: [{ line_items: [{ quantity: 1 }] }] },
-      { id: 'big', createdAt: created, tasks: [{ line_items: [{ quantity: 3 }, { quantity: 4 }] }] },
+      { id: 'small', createdAt: created, tasks: [{ line_items: [{ id: 'a' }] }] },
+      { id: 'big', createdAt: created, tasks: [{ line_items: [{ id: 'b' }, { id: 'c' }] }] },
     ];
     const findMany = jest
       .fn()
@@ -68,7 +68,7 @@ describe('workshop pick list (AUT-2051)', () => {
       ]);
     const prisma = asFake<PrismaService>({ workshopOrder: asFake<PrismaService["workshopOrder"]>({ findMany, count: jest.fn() }) });
     const result = await executePickList(prisma, 'tenant-1', 'site-1', {
-      sortField: 'requiredQty',
+      sortField: 'pickProgress',
       sortDirection: 'desc',
       pageSize: 1,
     });
@@ -79,5 +79,32 @@ describe('workshop pick list (AUT-2051)', () => {
       site_id: 'site-1',
       id: { in: ['big'] },
     });
+  });
+
+  it('defaults to urgency: running first, earliest start, no start last (AUT-2049)', () => {
+    expect(buildPickListOrderBy(undefined)).toEqual([
+      { status: 'desc' },
+      { scheduled_start_at: { sort: 'asc', nulls: 'last' } },
+      { createdAt: 'asc' },
+      { id: 'asc' },
+    ]);
+    expect(buildPickListOrderBy('unknown')).toEqual(buildPickListOrderBy(undefined));
+  });
+
+  it.each([
+    ['mechanic', { mechanic: { name: 'desc' } }],
+    ['plate', { vehicle: { plate: 'desc' } }],
+    ['openedAt', { createdAt: 'desc' }],
+  ])('sorts by %s in the database', (field, expected) => {
+    expect(buildPickListOrderBy(field, 'desc')[0]).toEqual(expected);
+  });
+
+  it('returns the mechanic name instead of the relation', async () => {
+    const { prisma } = makePrisma([
+      { id: 'o-1', tasks: [], customer: null, vehicle: null, mechanic: { name: 'Lukas Hofer' } },
+    ]);
+    const result = await executePickList(prisma, 'tenant-1', 'site-1', {});
+    expect(result.data[0]).toMatchObject({ id: 'o-1', mechanic_name: 'Lukas Hofer' });
+    expect(result.data[0]).not.toHaveProperty('mechanic');
   });
 });

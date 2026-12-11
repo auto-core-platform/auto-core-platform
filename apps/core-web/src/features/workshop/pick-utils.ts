@@ -23,6 +23,8 @@ export interface WorkshopRequiredPartLine {
   taskId: string
   taskTitle: string
   itemNo: string
+  /** EAN of the catalog item (order detail only), used to match scans. */
+  ean?: string | null
   description: string
   requiredQuantity: number
 }
@@ -44,6 +46,7 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         taskId: task.id,
         taskTitle: task.title,
         itemNo: lineItem.itemNo,
+        ean: lineItem.ean ?? null,
         description: lineItem.description,
         requiredQuantity,
       })
@@ -78,6 +81,12 @@ export function getOpenPickPartLines(order: WorkshopOrder | null | undefined): W
   return getRequiredPartLines(order).filter((line) => !closedLineIds.has(line.workshopTaskLineItemId))
 }
 
-export function getTotalRequiredQuantity(lines: WorkshopRequiredPartLine[]): number {
-  return lines.reduce((sum, line) => sum + line.requiredQuantity, 0)
+/** Start of the job (appointment or work start); the pick queue sorts and shows by it (AUT-2049). */
+export function getPickNeededFrom(order: WorkshopOrder): string | null {
+  return order.scheduled_start_at ?? order.scheduledStartAt ?? null
+}
+
+/** Pick progress of one order: open pick lines out of all pickable lines (never a sum over different parts). */
+export function getPickProgress(order: WorkshopOrder): { open: number; total: number } {
+  return { open: getOpenPickPartLines(order).length, total: getRequiredPartLines(order).length }
 }

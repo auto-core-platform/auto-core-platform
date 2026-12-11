@@ -50,17 +50,20 @@ export const ORDER_WITH_RELATIONS = {
 /** List rows also carry the KVA-Stand of the newest estimate version (AUT-1927). */
 export const ORDER_LIST_INCLUDE = {
   ...ORDER_WITH_RELATIONS,
+  mechanic: { select: { name: true } },
   ...ORDER_ESTIMATE_STATE_INCLUDE,
 } as const;
 
 export function mapWorkshopOrderListRow(
   order: WorkshopOrderWithRelations & {
     estimates?: Parameters<typeof orderEstimateState>[0]['estimates'];
+    mechanic?: { name: string } | null;
   },
 ) {
-  const { estimates, ...rest } = order;
+  const { estimates, mechanic, ...rest } = order;
   return {
     ...normalizeWorkshopOrder(rest),
+    mechanic_name: mechanic?.name ?? null,
     estimateState: orderEstimateState({ estimates }),
   };
 }
@@ -123,6 +126,7 @@ export function buildOrderDetailInclude(tenantId: string) {
       include: {
         line_items: {
           include: {
+            catalog_item: { select: { ean: true } },
             parts_reservations: {
               where: {
                 tenant_id: tenantId,

@@ -312,6 +312,7 @@
       "parts": {
         "none": "No parts",
         "ready": "Parts ready",
+        "readyIn": "Ready in {{code}}",
         "open_one": "{{count}} part open",
         "open_other": "{{count}} parts open"
       }
@@ -385,6 +386,7 @@
         "blockedHintLabel": "Note on open parts",
         "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
         "stagedHint": "Confirm staged parts with “Parts received”, then completing is possible.",
+        "tote": "Tote {{code}}",
         "receive": "Parts received",
         "receiveAria": "Parts received: {{description}}",
         "receiveToast": {
@@ -703,6 +705,7 @@
   "pick": {
     "dealerStock": "Dealer stock",
     "queue": {
+      "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
       "description": "Select an order row to open the pick drawer and stage required parts.",
       "workshopOrders": "Workshop Orders",
@@ -713,9 +716,10 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
-        "partLines": "Part Lines",
-        "totalQty": "Total Qty",
-        "opened": "Opened",
+        "plate": "Plate",
+        "neededFrom": "Needed from",
+        "mechanic": "Mechanic",
+        "progress": "Open / lines",
         "status": "Status"
       }
     },
@@ -742,6 +746,11 @@
       "requiredParts": "Required Parts",
       "totalQty": "Total Qty {{qty}}",
       "shortage": "Shortage {{qty}}",
+      "scanLabel": "Scan",
+      "scanPlaceholder": "Scan part number",
+      "scanCounted": "{{itemNo}}: {{count}} of {{open}}",
+      "scanComplete": "{{itemNo}}: already complete",
+      "scanUnknown": "{{code}}: not needed, nothing booked",
       "pickAll": "Pick All",
       "colPart": "Part",
       "colTask": "Task",
@@ -1614,7 +1623,6 @@
     "overdueCall": "Call: {{phone}}",
     "overdueDue": "Was due: {{date}}",
     "overdueNoPhone": "No phone number",
-    "overdueNote": "Note: {{note}}",
     "overdueOrderLink": "Open order",
     "notPickedUpTitle": "Not picked up",
     "notPickedUpSince": "{{customer}} · since {{date}}",
@@ -1647,6 +1655,20 @@
     "noOpenOrders": "No open workshop orders for this customer.",
     "plannedFrom": "Planned from",
     "plannedTo": "Planned to",
+    "edit": "Edit",
+    "editBookingTitle": "Edit booking",
+    "note": {
+      "label": "Note",
+      "field": "Note (optional)",
+      "placeholder": "e.g. child seat requested",
+      "more": "more",
+      "less": "less"
+    },
+    "bookingForm": {
+      "invalidRange": "End must be after start",
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})",
+      "conflictPeriod": "The vehicle is already booked from {{from}} to {{to}}"
+    },
     "createBookingAnyway": "Create anyway",
     "period": {
       "quick": "Quick select",
@@ -1676,6 +1698,7 @@
       "saveFailed": "Save failed",
       "selectVehicleFirst": "Please select a loaner vehicle first",
       "customerRequired": "Customer is required",
+      "bookingUpdated": "Booking updated",
       "bookingCreated": "Booking created",
       "bookingFailed": "Booking failed",
       "handOverSuccess": "Handover logged",
@@ -1724,8 +1747,7 @@
       "newReturn": "New return date",
       "plusOneDay": "+1 day",
       "untilOrderEnd": "Until order end",
-      "invalidDate": "Return must be after the start",
-      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
+      "invalidDate": "Return must be after the start"
     },
     "handoverSummary": {
       "title": "At hand-over",
@@ -2115,6 +2137,10 @@
     "abort": "Abort",
     "delete": "Delete"
   },
+  "orderMeasurements": {
+    "title": "Measurements",
+    "emptyHint": "Record tyres · Import brakes"
+  },
   "measurementsSection": {
     "title": "Brake device results",
     "description": "Review external brake measurement and apply as evidence.",
@@ -2490,6 +2516,7 @@
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
+    "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
     "orderLoanerBook": "Book loaner"
   },

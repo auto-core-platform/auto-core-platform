@@ -44,7 +44,7 @@ export function getMechanicQueueView({
   return 'list'
 }
 
-export type MechanicQueuePartsReadiness = { kind: 'none' } | { kind: 'ready' } | { kind: 'open'; count: number }
+export type MechanicQueuePartsReadiness = { kind: 'none' } | { kind: 'ready'; toteCode: string | null } | { kind: 'open'; count: number }
 
 /** Cancelled lines are ignored; STAGED/CONSUMED are done; anything else (incl. no status) is still open. */
 export function getMechanicQueuePartsReadiness(item: MechanicQueueItem): MechanicQueuePartsReadiness {
@@ -53,5 +53,8 @@ export function getMechanicQueuePartsReadiness(item: MechanicQueueItem): Mechani
   const count = lines.filter(
     (line) => line.partExecutionStatus !== 'STAGED' && line.partExecutionStatus !== 'CONSUMED',
   ).length
-  return count === 0 ? { kind: 'ready' } : { kind: 'open', count }
+  if (count > 0) return { kind: 'open', count }
+  // The tote only matters while something still lies in it.
+  const staged = lines.some((line) => line.partExecutionStatus === 'STAGED')
+  return { kind: 'ready', toteCode: staged ? (item.stagingToteCode ?? null) : null }
 }

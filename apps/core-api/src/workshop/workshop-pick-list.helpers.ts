@@ -56,7 +56,59 @@ export function buildPickListWhere(
   };
 }
 
-const AGGREGATE_SORT_FIELDS = new Set(['partLines', 'requiredQty']);
+/** The pick queue shows open lines per order; sorting by it needs the lines, so it ranks in memory. */
+const PICK_LIST_INCLUDE = {
+  ...ORDER_WITH_RELATIONS,
+  mechanic: { select: { name: true } },
+} as const;
+
+const AGGREGATE_SORT_FIELDS = new Set(['partLines', 'pickProgress']);
+
+type PickListOrder = WorkshopOrderWithRelations & {
+  mechanic: { name: string } | null;
+};
+
+type OrderBy = Prisma.WorkshopOrderOrderByWithRelationInput;
+
+/** AUT-2049 urgency: running jobs first, then earliest start (no start last), then oldest first. */
+function urgencyOrderBy(direction: 'asc' | 'desc'): OrderBy[] {
+  const reverse = direction === 'asc' ? 'desc' : 'asc';
+  return [
+    // IN_PROGRESS sorts after INTAKE in the enum, so descending puts running jobs first.
+    { status: reverse },
+    { scheduled_start_at: { sort: direction, nulls: 'last' } },
+    { createdAt: direction },
+    { id: 'asc' },
+  ];
+}
+
+export function buildPickListOrderBy(
+  sortField?: string,
+  sortDirection: 'asc' | 'desc' = 'asc',
+): OrderBy[] {
+  switch (sortField) {
+    case 'neededFrom':
+      return urgencyOrderBy(sortDirection);
+    case 'mechanic':
+      return [{ mechanic: { name: sortDirection } }, { id: 'asc' }];
+    case 'plate':
+      return [{ vehicle: { plate: sortDirection } }, { id: 'asc' }];
+    case 'openedAt':
+    case 'createdAt':
+      return [{ createdAt: sortDirection }, { id: 'asc' }];
+    case 'orderNo':
+    case 'order_number':
+    case 'customer':
+    case 'vehicle':
+    case 'status':
+      return [
+        buildWorkshopOrderOrderBy(sortField, sortDirection),
+        { id: 'asc' },
+      ];
+    default:
+      return urgencyOrderBy('asc');
+  }
+}
 
 /** partLines / requiredQty are derived values: rank the (small) pick-eligible set in one narrow query. */
 async function pageIdsByAggregate(
@@ -78,7 +130,7 @@ async function pageIdsByAggregate(
         select: {
           line_items: {
             where: { tenant_id: tenantId, ...OPEN_PICK_LINE_WHERE },
-            select: { quantity: true },
+            select: { id: true },
           },
         },
       },
@@ -90,10 +142,7 @@ async function pageIdsByAggregate(
     return {
       id: row.id,
       createdAt: row.createdAt.getTime(),
-      metric:
-        params.sortField === 'partLines'
-          ? lines.length
-          : lines.reduce((sum, line) => sum + Number(line.quantity), 0),
+      metric: lines.length,
     };
   });
   ranked.sort(
@@ -121,7 +170,7 @@ export async function executePickList(
   );
   const where = buildPickListWhere(tenantId, siteId, params.search);
 
-  let orders: WorkshopOrderWithRelations[];
+  let orders: PickListOrder[];
   let total: number;
   if (params.sortField && AGGREGATE_SORT_FIELDS.has(params.sortField)) {
     const ranked = await pageIdsByAggregate(
@@ -135,7 +184,7 @@ export async function executePickList(
     );
     const loaded = await prisma.workshopOrder.findMany({
       where: { tenant_id: tenantId, site_id: siteId, id: { in: ranked.ids } },
-      include: ORDER_WITH_RELATIONS,
+      include: PICK_LIST_INCLUDE,
     });
     const byId = new Map(loaded.map((order) => [order.id, order]));
     orders = ranked.ids.flatMap((id) => byId.get(id) ?? []);
@@ -144,13 +193,10 @@ export async function executePickList(
     const [data, count] = await Promise.all([
       prisma.workshopOrder.findMany({
         where: { ...where, tenant_id: tenantId, site_id: siteId },
-        include: ORDER_WITH_RELATIONS,
+        include: PICK_LIST_INCLUDE,
         skip,
         take: pageSize,
-        orderBy: [
-          buildWorkshopOrderOrderBy(params.sortField, params.sortDirection),
-          { id: 'asc' },
-        ],
+        orderBy: buildPickListOrderBy(params.sortField, params.sortDirection),
       }),
       prisma.workshopOrder.count({
         where: { ...where, tenant_id: tenantId, site_id: siteId },
@@ -161,7 +207,10 @@ export async function executePickList(
   }
 
   return {
-    data: orders.map((order) => normalizeWorkshopOrder(order)),
+    data: orders.map(({ mechanic, ...order }) => ({
+      ...normalizeWorkshopOrder(order),
+      mechanic_name: mechanic?.name ?? null,
+    })),
     meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
   };
 }

@@ -438,6 +438,9 @@ type MockWorkshopOrder = {
   reported_issue: string;
   staging_location_id?: string | null;
   stagingLocationId?: string | null;
+  scheduled_start_at?: string | null;
+  mechanic_id?: string | null;
+  mechanic_name?: string | null;
   customer: MockCustomer;
   vehicle: MockVehicle;
   tasks: MockWorkshopTask[];

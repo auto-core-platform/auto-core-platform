@@ -55,6 +55,8 @@ export type LoanerPageHandlers = {
   /** Returns false when it could not open the dialog in place, so the action falls back to the loaner page. */
   return?: (bookingId: string) => boolean | void
   extend?: (bookingId: string) => void
+  /** Opens the booking dialog for a reserved booking. */
+  edit?: (bookingId: string) => void
 }
 
 export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove'
@@ -233,6 +235,18 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       isAvailable: (booking) => booking.status === 'HANDED_OVER',
       runChild: (booking, context, childId) => {
         if (context.page?.extend) context.page.extend(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
+    }),
+    bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingEdit,
+      permission: 'loaner.booking.update',
+      kind: 'dialog',
+      label: t('registryActions.loanerEditBooking'),
+      icon: Pencil,
+      isAvailable: (booking) => booking.status === 'RESERVED',
+      runChild: (booking, context, childId) => {
+        if (context.page?.edit) context.page.edit(booking.id)
         else openOnLoanerPage(booking, context, childId)
       },
     }),
