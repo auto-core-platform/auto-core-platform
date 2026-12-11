@@ -27,6 +27,9 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+/** New bookings may not end in the past (AUT-2006): create the Oct-Dec 2026 fixtures at a clock before them. */
+const CREATE_CLOCK = new Date('2026-09-30T00:00:00.000Z');
+
 describe('Loaner vehicles (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
@@ -37,6 +40,7 @@ describe('Loaner vehicles (e2e)', () => {
   let advisorToken: string;
   let salesToken: string;
   let mechanicToken: string;
+  let mechanicUserId: string;
   let siteId: string;
   let customerId: string;
   let loanerVehicleId: string;
@@ -51,7 +55,7 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   beforeEach(async () => {
-    setLoanerNowForTests(undefined);
+    setLoanerNowForTests(CREATE_CLOCK);
     tenant = await createTestTenant(basePrisma, 'loaner-vehicles');
     prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
     authToken = createTestAuthToken(authService, tenant);
@@ -198,6 +202,7 @@ describe('Loaner vehicles (e2e)', () => {
           email: `loaner-mech-${Date.now()}@test.local`,
         },
       });
+      mechanicUserId = mechanicUser.id;
       await seedTestTenantMember(basePrisma, {
         tenantId: tenant.tenantId,
         userId: mechanicUser.id,
@@ -487,6 +492,199 @@ describe('Loaner vehicles (e2e)', () => {
     }).expect(201);
   });
 
+  describe('known damages of the loaner (AUT-2014)', () => {
+    const photoDataUrl = `data:image/jpeg;base64,${Buffer.alloc(200_000, 7).toString('base64')}`;
+
+    async function returnWithDamage() {
+      const booking = await createReservedBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerOut: 100, fuelOut: 80, driverLicenceChecked: true })
+        .expect(201);
+      const returned = await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          odometerIn: 150,
+          fuelIn: 60,
+          newDamages: [
+            {
+              zone: 'REAR_RIGHT',
+              note: 'Kratzer Stoßstange hinten rechts',
+              photoDataUrl,
+            },
+          ],
+        })
+        .expect(201);
+      return { booking, returned };
+    }
+
+    it('stores a realistic 200 KB photo with the return and lists it without the photo', async () => {
+      const { booking, returned } = await returnWithDamage();
+      expect(returned.body.newDamageCount).toBe(1);
+
+      const list = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data).toHaveLength(1);
+      expect(list.body.data[0]).toMatchObject({
+        loanerVehicleId,
+        bookingId: booking.id,
+        phase: 'RETURN',
+        zone: 'REAR_RIGHT',
+        note: 'Kratzer Stoßstange hinten rechts',
+        hasPhoto: true,
+      });
+      expect(list.body.data[0]).not.toHaveProperty('photoDataUrl');
+
+      const photo = await request(app.getHttpServer())
+        .get(
+          `/api/workshop/loaner-vehicles/${loanerVehicleId}/damages/${list.body.data[0].id}/photo`,
+        )
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(photo.body.photoDataUrl).toBe(photoDataUrl);
+
+      await expect(
+        prisma.loanerVehicleDamage.count({
+          where: { tenant_id: tenant.tenantId, loaner_vehicle_id: loanerVehicleId },
+        }),
+      ).resolves.toBe(1);
+    });
+
+    it('accepts a repair order for the loaner vehicle of the returned booking (damage follow-up)', async () => {
+      const { booking } = await returnWithDamage();
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { id: loanerVehicleId },
+        select: { vehicle_id: true },
+      });
+      const order = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          vehicleId: fleet.vehicle_id,
+          customerId,
+          odometer: 150,
+          fuelLevel: 60,
+          reportedIssue: 'Hinten rechts: Kratzer Stoßstange hinten rechts',
+        })
+        .expect(201);
+      expect(order.body.purpose).toBe('CUSTOMER_REPAIR');
+      expect(booking.id).toBeDefined();
+    });
+
+    it('records damage found at hand-over with phase HANDOVER', async () => {
+      const booking = await createReservedBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          odometerOut: 100,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
+        })
+        .expect(201);
+      const list = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data).toEqual([
+        expect.objectContaining({ phase: 'HANDOVER', zone: 'ROOF', hasPhoto: false }),
+      ]);
+    });
+
+    it.each(['advisor', 'sales', 'mechanic'] as const)(
+      'serves the damage list to %s',
+      async (who) => {
+        const token = {
+          advisor: advisorToken,
+          sales: salesToken,
+          mechanic: mechanicToken,
+        }[who];
+        if (who === 'mechanic') {
+          // Reading needs an active site; the shared mechanic fixture has none.
+          await prisma.siteMembership.create({
+            data: {
+              tenant_id: tenant.tenantId,
+              user_id: mechanicUserId,
+              site_id: siteId,
+              is_active: true,
+            },
+          });
+          await basePrisma.user.update({
+            where: { id: mechanicUserId },
+            data: { active_site_id: siteId },
+          });
+        }
+        const response = await request(app.getHttpServer())
+          .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(response.body.data).toEqual([]);
+      },
+    );
+
+    it('rejects an unauthenticated caller', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .expect(401);
+    });
+
+    it('returns 404 for the damage list and photo from another site context', async () => {
+      await returnWithDamage();
+      const list = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const damageId = list.body.data[0].id as string;
+      await runWithTenantContext(tenant.tenantId, async () => {
+        await basePrisma.user.update({
+          where: { id: adminUserId },
+          data: { active_site_id: otherSiteId },
+        });
+      });
+      try {
+        await request(app.getHttpServer())
+          .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(404);
+        await request(app.getHttpServer())
+          .get(
+            `/api/workshop/loaner-vehicles/${loanerVehicleId}/damages/${damageId}/photo`,
+          )
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(404);
+      } finally {
+        await runWithTenantContext(tenant.tenantId, async () => {
+          await basePrisma.user.update({
+            where: { id: adminUserId },
+            data: { active_site_id: siteId },
+          });
+        });
+      }
+    });
+
+    it('rejects a damage list over the per-protocol maximum', async () => {
+      const booking = await createReservedBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          odometerOut: 100,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          newDamages: Array.from({ length: 5 }, () => ({
+            zone: 'ROOF',
+            note: 'Delle',
+          })),
+        })
+        .expect(400);
+    });
+  });
+
   it('allows SALES write with and without an advisor employee and blocks MECHANIC', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
@@ -575,6 +773,32 @@ describe('Loaner vehicles (e2e)', () => {
       ).resolves.toBe(status === 201 ? 1 : 0);
     },
   );
+
+  it('rejects a new booking that ends in the past and accepts a start in the past (AUT-2006)', async () => {
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
+    const rejected = await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(
+        bookingPayload({
+          plannedFrom: '2026-10-01T08:00:00.000Z',
+          plannedTo: '2026-10-02T16:00:00.000Z',
+        }),
+      )
+      .expect(400);
+    expect(rejected.body.code).toBe('LOANER_PERIOD_END_IN_PAST');
+
+    await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(
+        bookingPayload({
+          plannedFrom: '2026-10-15T10:00:00.000Z',
+          plannedTo: '2026-10-16T16:00:00.000Z',
+        }),
+      )
+      .expect(201);
+  });
 
   it('rejects return before handover', async () => {
     const created = await createReservedBooking();
@@ -749,7 +973,6 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('lists overdue bookings using injected clock via asOf', async () => {
-    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const overdueBooking = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',
       plannedTo: '2026-10-05T18:00:00.000Z',
@@ -763,6 +986,7 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-10-14T08:00:00.000Z',
       plannedTo: '2026-10-15T12:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
 
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${overdueBooking.id}/hand-over`)
@@ -787,11 +1011,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('keeps unpicked reservations out of overdue and lists them as not picked up until no-show frees the car', async () => {
-    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const unpicked = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',
       plannedTo: '2026-10-02T16:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const ids = (body: { data: Array<{ id: string }> }) =>
       body.data.map((row) => row.id);
 
@@ -820,6 +1044,7 @@ describe('Loaner vehicles (e2e)', () => {
     expect(ids(after.body)).not.toContain(unpicked.id);
 
     // The car is free again: the same window can be booked right away.
+    setLoanerNowForTests(CREATE_CLOCK);
     await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
       .set('Authorization', `Bearer ${authToken}`)
@@ -833,11 +1058,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('serves the not-picked-up and overdue lists to site members, only to authenticated callers and only for the active site', async () => {
-    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const unpicked = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',
       plannedTo: '2026-10-02T16:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
 
     for (const path of ['not-picked-up', 'overdue']) {
       // Sales and mechanic fixtures have no site membership (site-scoped 422); their mapping is covered by the permission specs.
@@ -1002,11 +1227,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('blocks availability for an overdue handed-over loan outside its planned window', async () => {
-    setLoanerNowForTests(new Date('2026-10-16T08:00:00.000Z'));
     const booking = await createReservedBooking({
       plannedFrom: '2026-10-05T08:00:00.000Z',
       plannedTo: '2026-10-14T18:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-16T08:00:00.000Z'));
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -1087,11 +1312,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('rejects a new reservation while the vehicle is overdue on loan (AUT-1994)', async () => {
-    setLoanerNowForTests(new Date('2026-12-06T10:00:00.000Z'));
     const first = await createReservedBooking({
       plannedFrom: '2026-12-01T08:00:00.000Z',
       plannedTo: '2026-12-05T18:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-12-06T10:00:00.000Z'));
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${first.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -1619,11 +1844,11 @@ describe('Loaner vehicles (e2e)', () => {
     });
 
     it('drops an extended overdue booking from the overdue list', async () => {
-      setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
       const created = await createReservedBooking({
         plannedFrom: '2026-10-01T08:00:00.000Z',
         plannedTo: '2026-10-05T18:00:00.000Z',
       });
+      setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)

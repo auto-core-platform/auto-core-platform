@@ -77,9 +77,11 @@ import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
 import { createWorkOrderEstimateActions } from './work-order-estimate-actions'
+import { createWorkOrderReadyEmailActions } from './work-order-ready-email-actions'
 import { createWorkOrderMeasurementActions } from './work-order-measurement-actions'
 import { createWarrantyClaimActions } from './warranty-claim-actions'
 import { createBookingRequestActions } from './booking-request-actions'
+import { createWorkOrderLoanerBookAction } from './work-order-loaner-actions'
 import {
   createLoanerBookingActions,
   createLoanerBookingPrintAction,
@@ -195,11 +197,13 @@ describe('entity action registry helpers', () => {
       ...createWorkOrderDetailActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderMeasurementActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderEstimateActions(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderReadyEmailActions(passthroughT as TFunction<'workshop'>),
       ...createWarrantyClaimActions(passthroughT as TFunction<'workshop'>),
       ...createBookingRequestActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
+      createWorkOrderLoanerBookAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
       createGewaehrleistungFollowUpAction(passthroughT as TFunction<'vehicles'>),

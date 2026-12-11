@@ -132,6 +132,8 @@ async function openAndCompleteLastTask(page: Page) {
   const corePage = new AutoCorePage(page, 'Order')
   await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
   await page.getByRole('checkbox', { name: 'Aufgabe „Ölwechsel“ als erledigt markieren' }).click()
+  // The finish announcement of AUT-2026 comes first; the estimate question follows once it is confirmed.
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
 }
 
 test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
@@ -222,6 +224,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     const corePage = new AutoCorePage(page, 'Order')
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
     await page.getByRole('checkbox', { name: /Ölwechsel/ }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Mark finished' }).click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'Estimate KV-2026-0004 not approved' })).toBeVisible()

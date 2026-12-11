@@ -43,3 +43,8 @@ export function splitKpiRows(report: WorkshopKpiReport): { rows: WorkshopKpiRepo
   }
   return { rows: report.data, totals: report.totals, periodGrouped }
 }
+
+/** Attendance columns are HR data: the API sends null without hr.attendance.read, then the UI hides them. */
+export function hasAttendanceData(report: WorkshopKpiReport | undefined): boolean {
+  return !report || report.totals.attended_hours != null
+}

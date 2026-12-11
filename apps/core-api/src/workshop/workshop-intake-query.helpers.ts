@@ -12,6 +12,7 @@ import {
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import { phoneWhere } from '../customer/customer-search-where.js';
@@ -211,50 +212,91 @@ export function buildWorkshopOrderFindAllWhere(
   siteId: string,
   search?: string,
 ): Prisma.WorkshopOrderWhereInput {
-  if (!search) {
+  const query = search?.trim();
+  if (!query) {
     return { tenant_id: tenantId, site_id: siteId };
   }
+
+  const plateNormalized = normalizePlate(query);
+  const terms = splitSearchTerms(query);
+  const digitsPhone = phoneWhere(query);
 
   return {
     tenant_id: tenantId,
     site_id: siteId,
     OR: [
-      {
-        order_number: { contains: search, mode: 'insensitive' },
-      },
-      { id: { contains: search, mode: 'insensitive' } },
+      { order_number: { contains: query, mode: 'insensitive' } },
       {
         customer: {
           OR: [
-            {
-              first_name: {
-                contains: search,
-                mode: 'insensitive',
-              },
-            },
-            {
-              last_name: { contains: search, mode: 'insensitive' },
-            },
-            {
-              company_name: {
-                contains: search,
-                mode: 'insensitive',
-              },
-            },
+            { first_name: { contains: query, mode: 'insensitive' } },
+            { last_name: { contains: query, mode: 'insensitive' } },
+            { company_name: { contains: query, mode: 'insensitive' } },
+            { email: { contains: query, mode: 'insensitive' } },
+            { phone: { contains: query, mode: 'insensitive' } },
+            // `0660 …`, `06601234567` and `+43 660 …` share the `phone_digits` key.
+            ...(digitsPhone ? [digitsPhone] : []),
+            // Multi-word queries: every word must match a name column, in any order.
+            ...(terms.length > 1
+              ? [{ AND: terms.map(customerNameTermWhere) }]
+              : []),
           ],
         },
       },
       {
         vehicle: {
           OR: [
-            { make: { contains: search, mode: 'insensitive' } },
-            { model: { contains: search, mode: 'insensitive' } },
-            { plate: { contains: search, mode: 'insensitive' } },
-            { vin: { contains: search, mode: 'insensitive' } },
+            { make: { contains: query, mode: 'insensitive' } },
+            { model: { contains: query, mode: 'insensitive' } },
+            { plate: { contains: query, mode: 'insensitive' } },
+            // "W3301UA", "w 3301 ua", "W-3301-UA" all hit the stored "W-3301UA".
+            ...(plateNormalized
+              ? [{ plate_normalized: { contains: plateNormalized } }]
+              : []),
+            { vin: { contains: query, mode: 'insensitive' } },
           ],
         },
       },
+      partLineSearchWhere(query),
     ],
+  };
+}
+
+/** AUT-2050: part number (separators ignored) or description of an open part line of the order. */
+function partLineSearchWhere(query: string): Prisma.WorkshopOrderWhereInput {
+  const normalized = normalizeIdentifier(query);
+  return {
+    tasks: {
+      some: {
+        line_items: {
+          some: {
+            type: 'PART',
+            OR: [
+              { part_execution_status: null },
+              { part_execution_status: { in: ['REQUESTED', 'PENDING_PICK'] } },
+            ],
+            AND: [
+              {
+                OR: [
+                  { description: { contains: query, mode: 'insensitive' } },
+                  { item_no: { contains: query, mode: 'insensitive' } },
+                  ...(normalized
+                    ? [
+                        {
+                          item_no_search: {
+                            contains: normalized,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ],
+          },
+        },
+      },
+    },
   };
 }
 

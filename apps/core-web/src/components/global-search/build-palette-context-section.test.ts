@@ -595,7 +595,7 @@ describe('work order page actions in the palette (AUT-703)', () => {
   }
 
   // WHEN an advisor opens Cmd+K on the order THEN checkout, warranty and loaner actions open the page that runs them.
-  it('opens the checkout, warranty claim and loaner pages with the registry action id', () => {
+  it('opens the checkout, warranty claim and hand-over on the order page with the registry action id', () => {
     const { items, navigate } = sectionFor('SALES')
     const byId = (id: string) => items.find((item) => item.id === id)
 
@@ -606,10 +606,34 @@ describe('work order page actions in the palette (AUT-703)', () => {
     expect(navigate.mock.calls).toEqual([
       ['/workshop/orders/order-1?action=workOrder.createDraftInvoice'],
       ['/workshop/orders/order-1/garantie-kulanz?claim=claim-1&action=warrantyClaim.print.claim1'],
-      ['/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerBooking.handOver.booking1'],
+      ['/workshop/orders/order-1?action=loanerBooking.handOver.booking1'],
     ])
     expect(byId(ENTITY_ACTION_IDS.workOrderIssueInvoice)).toBeUndefined()
     expect(byId(ENTITY_ACTION_IDS.loanerBookingReturn)).toBeUndefined()
+  })
+
+  // WHEN an advisor opens Cmd+K on an order without loaner THEN "book loaner" opens the order with its action id (AUT-2015).
+  it('offers booking a loaner on an order without one and opens the order page dialog', () => {
+    const navigate = vi.fn()
+    const order: WorkshopOrder = { ...completedOrder, customer_id: 'customer-1', loanerBooking: null }
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: order.id },
+      accessForRole('SALES'),
+      '',
+      { order },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    section?.items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderLoanerBook)?.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.loanerBook')
   })
 
   it('cancels a reserved loaner booking from Cmd+K after a single confirmation when the workshop context provides the mutation', () => {
@@ -806,13 +830,20 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     overrun_threshold_pct: '15.00',
   }
 
-  function buildOrderSection(role: TestRole, workOrderEstimate: WorkshopEstimate | null = null) {
+  function buildOrderSection(
+    role: TestRole,
+    workOrderEstimate: WorkshopEstimate | null = null,
+    noticeCode: NonNullable<WorkshopOrder['ready_email_notice']>['code'] | null = null,
+  ) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: openOrder.id },
       accessForRole(role),
       '',
-      { order: openOrder, workOrderEstimate },
+      {
+        order: noticeCode ? { ...openOrder, ready_email_notice: { code: noticeCode, message: '' } } : openOrder,
+        workOrderEstimate,
+      },
       translations,
       {
         workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
@@ -843,6 +874,25 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
       ['/workshop/orders/order-est-1?action=workOrder.createEstimate'],
       ['/workshop/orders/order-est-1?action=workOrder.resumeWaitingTasks'],
     ])
+  })
+
+  it('offers the ready notice actions by notice code and opens the order with ?action (AUT-2028)', () => {
+    const { items, navigate } = buildOrderSection('SALES', null, 'BLOCKED_EMAIL_NOT_CONFIRMED')
+    const ids = items.map((item) => item.id)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderConfirmReadyEmail)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderReadyPhoneInformed)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResendReadyEmail)
+
+    items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderReadyPhoneInformed)?.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-est-1?action=workOrder.readyPhoneInformed')
+  })
+
+  it('withholds the ready notice actions from TECH and without a notice', () => {
+    const tech = buildOrderSection('TECH', null, 'FAILED').items.map((item) => item.id)
+    expect(tech).not.toContain(ENTITY_ACTION_IDS.workOrderResendReadyEmail)
+    expect(tech).not.toContain(ENTITY_ACTION_IDS.workOrderReadyPhoneInformed)
+    const none = buildOrderSection('SALES', null, null).items.map((item) => item.id)
+    expect(none).not.toContain(ENTITY_ACTION_IDS.workOrderReadyPhoneInformed)
   })
 
   it('offers revise, recordDecision, and downloadPdf when estimate has a SENT version', () => {

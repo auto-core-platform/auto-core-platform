@@ -11,7 +11,8 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
-import { dateDaysAgo, KPI_UNASSIGNED_ROW_KEY, localIsoDate, splitKpiRows } from './workshop-kpi-format'
+import { KPI_UNASSIGNED_ROW_KEY, splitKpiRows } from './workshop-kpi-format'
+import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { ThroughputCard } from './workshop-kpi-throughput-card'
 import { KpiFilters, PartsTurnoverCard, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { KpiLaborSection } from './workshop-kpi-matrix-card'
@@ -174,14 +175,18 @@ function serializeKpiExport(report: WorkshopKpiReport, metric: KpiMatrixMetric, 
 function useKpiFilterState() {
   const session = useAuthSession()
   const sites = useMySites()
-  const [siteId, setSiteId] = useState('')
-  const [from, setFrom] = useState(() => dateDaysAgo(29))
-  const [to, setTo] = useState(() => localIsoDate(new Date()))
-  const [groupBy, setGroupBy] = useState<KpiGroupBy>('mechanic')
+  const { siteId, from, to, groupBy, update } = useWorkshopKpiUrlState()
   const [period, setPeriod] = useState<KpiPeriodMode>('range')
   const [matrixMetric, setMatrixMetric] = useState<KpiMatrixMetric>('utilisation')
-  const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
-  return { sites: sites.data ?? [], siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
+  const knownSites = sites.data ?? []
+  // A site from the URL that is not accessible (any more) falls back to the active or first site.
+  const urlSiteId = knownSites.some((site) => site.id === siteId) ? siteId : ''
+  const selectedSiteId = urlSiteId || session.data?.activeSiteId || knownSites[0]?.id || ''
+  const setSiteId = (value: string) => update('siteId', value)
+  const setFrom = (value: string) => update('from', value)
+  const setTo = (value: string) => update('to', value)
+  const setGroupBy = (value: KpiGroupBy) => update('groupBy', value)
+  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
 }
 
 function useKpiCsvExport(report: WorkshopKpiReport | undefined, metric: KpiMatrixMetric) {

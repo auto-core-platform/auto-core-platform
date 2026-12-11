@@ -735,6 +735,7 @@
       "createTote": "Behälter anlegen",
       "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
+      "assignedTote": "Zugeordnet: {{tote}}",
       "toteOccupied": "belegt: {{order}}",
       "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
@@ -760,7 +761,15 @@
       "success": "Teile kommissioniert und bereitgestellt.",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
-      "failed": "Kommissionierung fehlgeschlagen"
+      "failed": "Kommissionierung fehlgeschlagen",
+      "locationNone": "Kein Lagerplatz",
+      "reserved": "Reserviert",
+      "available": "Verfügbar",
+      "sortByLocation": "Nach Lagerplatz",
+      "reason": {
+        "noStock": "kein Bestand",
+        "partialStock": "Bestand reicht nicht"
+      }
     },
     "requests": {
       "title": "Offene Anforderungen",
@@ -797,8 +806,13 @@
         "vehicle": "Fahrzeug",
         "estimate": "KVA",
         "opened": "Eröffnet",
-        "status": "Status"
-      }
+        "status": "Status",
+        "plate": "Kennzeichen",
+        "scheduled": "Termin",
+        "mechanic": "Mechaniker",
+        "total": "Summe (netto)"
+      },
+      "overdue": "Überfällig"
     },
     "peek": {
       "titleFallback": "Werkstattauftrag",
@@ -938,7 +952,11 @@
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
       "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
-    }
+    },
+    "loanerBook": "Ersatzwagen buchen",
+    "loanerHandOver": "Übergeben",
+    "loanerExtend": "Verlängern",
+    "loanerReturn": "Rückgabe"
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
@@ -951,6 +969,23 @@
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
     "backToOrders": "Zurück zu Werkstattaufträgen",
+    "finishOrder": {
+      "title": "Auftrag {{number}} fertigmelden?",
+      "lastTask": "Letzte offene Aufgabe: „{{title}}“.",
+      "timeHeading": "Ist-Zeit",
+      "hours": "{{value}} h",
+      "timeTotal": "Gesamt",
+      "noTime": "Keine Arbeitszeit gestempelt (Ist 0,00 h).",
+      "openHeading": "Offene Punkte",
+      "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
+      "openEstimate": "KVA {{number}} nicht freigegeben.",
+      "openParts_one": "{{count}} Teil noch nicht entnommen.",
+      "openParts_other": "{{count}} Teile noch nicht entnommen.",
+      "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
+      "notifyLabel": "Kunde benachrichtigen",
+      "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
+      "confirm": "Fertigmelden"
+    },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
     "deleteTaskDescriptionGeneric": "Diese Aufgabe aus dem Werkstattauftrag löschen?",
@@ -1104,7 +1139,33 @@
     "resending": "Wird gesendet …",
     "resend": "Erneut senden",
     "queued": "Versand läuft …",
-    "sent": "Zugestellt oder in der Warteschlange beim Provider."
+    "sent": "Zugestellt oder in der Warteschlange beim Provider.",
+    "phoneSuccess": "Telefonische Info im Verlauf vermerkt.",
+    "phoneError": "Telefonische Info konnte nicht vermerkt werden.",
+    "confirmEmail": "E-Mail bestätigen",
+    "addEmail": "E-Mail ergänzen",
+    "sellerSettings": "Betriebsdaten ergänzen",
+    "phoneInformed": "Telefonisch informiert",
+    "confirmDialog": {
+      "title": "E-Mail bestätigen",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen und senden",
+      "body": "Adresse für Auftragskommunikation bestätigen und Abholbenachrichtigung senden."
+    },
+    "notice": {
+      "BLOCKED_NO_CUSTOMER": "Kunde zuordnen, um die Benachrichtigung zu senden.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.",
+      "BLOCKED_EMAIL_MISSING": "Beim Kunden ist keine E-Mail-Adresse hinterlegt.",
+      "BLOCKED_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist ungültig.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "Am Fahrzeug fehlen Marke und Modell.",
+      "BLOCKED_SELLER_INCOMPLETE": "Die Verkäuferangaben sind unvollständig.",
+      "NOT_QUEUED": "Nicht eingereiht – Kontaktdaten korrigieren.",
+      "QUEUED": "Abholbenachrichtigung wartet auf Versand.",
+      "SENT": "Abholbenachrichtigung wurde gesendet.",
+      "FAILED": "Abholbenachrichtigung konnte nicht zugestellt werden.",
+      "SUPPRESSED": "Abholbenachrichtigung wurde nicht gesendet.",
+      "unknown": "Status der Abholbenachrichtigung unbekannt."
+    }
   },
   "mechanicFinding": {
     "title": "Mechaniker-Befunde",
@@ -1308,6 +1369,11 @@
     "regenerateDraft": "Entwurf neu erzeugen",
     "discardDraft": "Entwurf verwerfen",
     "creatingDraft": "Entwurf wird erstellt…",
+    "draftBlockedOpenTasks_one": "Erst möglich, wenn alle Aufgaben erledigt sind (1 offen)",
+    "draftBlockedOpenTasks_other": "Erst möglich, wenn alle Aufgaben erledigt sind ({{count}} offen)",
+    "draftBlockedNotCompleted": "Erst möglich, wenn der Auftrag abgeschlossen ist",
+    "openTask": "Aufgabe öffnen",
+    "openTaskLabel": "Aufgabe öffnen: {{task}}",
     "issuing": "Wird ausgestellt…",
     "loadingInvoice": "Rechnung wird geladen…",
     "colItem": "Position",
@@ -1488,6 +1554,10 @@
       "PHONE": "Telefon",
       "IN_PERSON": "persönlich",
       "EMAIL": "E-Mail"
+    },
+    "readyPhone": {
+      "by": "Kunde telefonisch informiert, dass das Auto fertig ist (von {{actor}})",
+      "plain": "Kunde telefonisch informiert, dass das Auto fertig ist"
     }
   },
   "loaner": {
@@ -1577,6 +1647,16 @@
     "noOpenOrders": "Keine offenen Werkstattaufträge für diesen Kunden.",
     "plannedFrom": "Geplant von",
     "plannedTo": "Geplant bis",
+    "createBookingAnyway": "Trotzdem anlegen",
+    "period": {
+      "quick": "Schnellwahl",
+      "oneDay": "1 Tag",
+      "twoDays": "2 Tage",
+      "untilOrder": "Bis Fertigstellung",
+      "endInPast": "Das Ende liegt in der Vergangenheit.",
+      "startInPast": "Der Beginn liegt in der Vergangenheit.",
+      "tooLong": "Die Dauer beträgt über 14 Tage."
+    },
     "createBooking": "Buchung anlegen",
     "handOverTitle": "Übergabe protokollieren",
     "returnTitle": "Rückgabe protokollieren",
@@ -1687,6 +1767,48 @@
         "WARRANTY": "Hersteller"
       },
       "previewFailed": "Kosten konnten nicht berechnet werden."
+    },
+    "damage": {
+      "knownTitle": "Bekannte Schäden",
+      "loading": "Lädt…",
+      "loadFailed": "Schäden konnten nicht geladen werden",
+      "none": "Keine bekannten Schäden",
+      "confirm": "Bekannte Schäden geprüft",
+      "confirmRequired": "Bekannte Schäden bestätigen",
+      "newAtHandover": "Zusätzlicher Schaden bei Ausgabe",
+      "newAtReturn": "Neuer Schaden bei Rückgabe",
+      "sketchLabel": "Position am Fahrzeug",
+      "noteLabel": "Beschreibung",
+      "zoneRequired": "Position wählen",
+      "noteRequired": "Beschreibung eingeben",
+      "photoAdd": "Foto aufnehmen",
+      "photoReplace": "Foto ersetzen",
+      "photoInput": "Foto",
+      "photoAlt": "Schadensfoto",
+      "photoFailed": "Foto konnte nicht verarbeitet werden",
+      "add": "Schaden hinzufügen",
+      "remove": "Schaden entfernen",
+      "followUpTitle": "Neue Schäden erfasst: {{count}}",
+      "followUpWorkshop": "Wagen in Werkstatt",
+      "followUpOrder": "Schadensauftrag anlegen",
+      "followUpLater": "Später",
+      "zone": {
+        "FRONT": "Front",
+        "FRONT_LEFT": "Vorne links",
+        "FRONT_RIGHT": "Vorne rechts",
+        "LEFT": "Links",
+        "RIGHT": "Rechts",
+        "REAR": "Heck",
+        "REAR_LEFT": "Hinten links",
+        "REAR_RIGHT": "Hinten rechts",
+        "ROOF": "Dach",
+        "GLASS": "Scheiben",
+        "WHEELS": "Räder",
+        "INTERIOR": "Innenraum"
+      },
+      "photoShow": "Foto anzeigen",
+      "photoLoadFailed": "Foto nicht ladbar",
+      "orderFailed": "Auftrag konnte nicht angelegt werden"
     }
   },
   "taskList": {
@@ -2372,7 +2494,8 @@
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
-    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
+    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
+    "orderLoanerBook": "Ersatzwagen buchen"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -2630,5 +2753,12 @@
     "created": "Kostenvoranschlag angelegt",
     "reused": "Offener Auftrag geöffnet",
     "failed": "Kostenvoranschlag konnte nicht angelegt werden."
+  },
+  "orderLoaner": {
+    "title": "Ersatzwagen buchen",
+    "summary": "{{customer}} · Auftrag {{order}}",
+    "freeVehicles": "Freie Wagen",
+    "noneFree": "Kein Wagen frei im Zeitraum.",
+    "book": "Buchen"
   }
 }

@@ -1,0 +1,82 @@
+import type { AttendanceEventType } from '@prisma/client';
+import { summarizeAttendanceDay } from '../hr/hr-attendance-summary.js';
+import {
+  localDateForInstant,
+  localDateStartUtc,
+} from './workshop-kpi-reports.math.js';
+
+export type KpiAttendanceEvent = {
+  employee_id: string;
+  type: AttendanceEventType;
+  occurred_at: Date;
+};
+
+/** Present minutes per `employeeId:date` (site-local day) and the local "today" used for the open-day rule. */
+export type KpiAttendanceIndex = {
+  minutes: Map<string, number>;
+  /** `employeeId:date` keys with at least one CLOCK_IN. */
+  clockedIn: Set<string>;
+  today: string;
+};
+
+function nextIsoDate(isoDate: string): string {
+  const next = new Date(`${isoDate}T00:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/**
+ * Present time per employee and local day from the effective attendance events
+ * (CLOCK_IN until the next event; breaks and doctor visits excluded, same rule as the clock summary).
+ * Events are grouped by site-local day and only those inside the report range are read, so the part of a shift
+ * after midnight is not carried over to the next day.
+ */
+export function buildAttendanceIndex(
+  events: readonly KpiAttendanceEvent[],
+  timezone: string,
+  now: Date,
+): KpiAttendanceIndex {
+  const byDay = new Map<string, KpiAttendanceEvent[]>();
+  for (const event of events) {
+    const key = `${event.employee_id}:${localDateForInstant(event.occurred_at, timezone)}`;
+    byDay.set(key, [...(byDay.get(key) ?? []), event]);
+  }
+  const minutes = new Map<string, number>();
+  const clockedIn = new Set<string>();
+  for (const [key, dayEvents] of byDay) {
+    const date = key.slice(key.indexOf(':') + 1);
+    const summary = summarizeAttendanceDay(
+      dayEvents.map((event) => ({
+        type: event.type,
+        occurredAt: event.occurred_at,
+      })),
+      now,
+      localDateStartUtc(date, timezone),
+      localDateStartUtc(nextIsoDate(date), timezone),
+    );
+    minutes.set(key, summary.workMinutes);
+    if (dayEvents.some((event) => event.type === 'CLOCK_IN'))
+      clockedIn.add(key);
+  }
+  return { minutes, clockedIn, today: localDateForInstant(now, timezone) };
+}
+
+/**
+ * Present minutes of one scheduled day and whether it counts as "scheduled, but no clock-in and no leave".
+ * Today never counts (the shift may still start).
+ */
+export function attendanceForDay(
+  index: KpiAttendanceIndex,
+  employeeId: string,
+  date: string,
+  availableMinutes: number,
+  leaveMinutes: number | undefined,
+): { attendedMinutes: number; missing: boolean } {
+  const attendedMinutes = index.minutes.get(`${employeeId}:${date}`) ?? 0;
+  const missing =
+    !index.clockedIn.has(`${employeeId}:${date}`) &&
+    availableMinutes > 0 &&
+    !leaveMinutes &&
+    date < index.today;
+  return { attendedMinutes, missing };
+}

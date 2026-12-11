@@ -6,7 +6,7 @@ import { kpiEmptyTurnover, kpiRow, openMockedKpiReport } from './helpers/worksho
 const rates = { effective_hourly_rate: '128.00', revenue_per_clocked_hour: '7.47' }
 const noRates = { effective_hourly_rate: null, revenue_per_clocked_hour: null }
 const mechanic = kpiRow('m1', 'Florian Brandl', { clocked_hours: '60.00', sold_hours: '3.50', labor_net_revenue: '448.00', fees_net_revenue: '0.00', ...rates })
-const idle = kpiRow('m2', 'Ohne Stunden', { clocked_hours: '0.00', sold_hours: '0.00', labor_net_revenue: '0.00', fees_net_revenue: '0.00', ...noRates })
+const idle = kpiRow('m2', 'Ohne Stunden', { clocked_hours: '0.00', presence_utilisation_percent: '0.00', sold_hours: '0.00', labor_net_revenue: '0.00', fees_net_revenue: '0.00', ...noRates })
 const totals = kpiRow('total', null, { clocked_hours: '60.00', sold_hours: '3.50', labor_net_revenue: '448.00', fees_net_revenue: '0.00', ...rates })
 
 const reportOf = (data: unknown[]) => ({

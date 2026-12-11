@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { LoanerBookingStatus, Prisma } from '@prisma/client';
 import {
   LOANER_BOOKING_OVERLAP,
+  LOANER_PERIOD_END_IN_PAST,
   LOANER_ORDER_CUSTOMER_MISMATCH,
   LOANER_ORDER_NOT_OPEN,
   LOANER_VEHICLE_OVERDUE,
@@ -51,6 +52,51 @@ describe('LoanerVehiclesService', () => {
     expect(() => service.assertPlannedRange(from, to)).toThrow(
       BadRequestException,
     );
+  });
+
+  describe('planned end in the past (AUT-2006)', () => {
+    const now = new Date('2026-12-06T10:00:00.000Z');
+    beforeEach(() => setLoanerNowForTests(now));
+
+    it('rejects an end before now with LOANER_PERIOD_END_IN_PAST', () => {
+      let thrown: unknown;
+      try {
+        service.assertPlannedEndNotPast(new Date('2026-12-06T09:59:00.000Z'));
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(BadRequestException);
+      expect(
+        ((thrown as BadRequestException).getResponse() as { code?: string })
+          .code,
+      ).toBe(LOANER_PERIOD_END_IN_PAST);
+    });
+
+    it('accepts an end at or after now', () => {
+      expect(() => service.assertPlannedEndNotPast(now)).not.toThrow();
+      expect(() =>
+        service.assertPlannedEndNotPast(new Date('2026-12-07T10:00:00.000Z')),
+      ).not.toThrow();
+    });
+
+    it('createBooking rejects a past end before touching the database', async () => {
+      const svc = new LoanerVehiclesService(
+        {} as never,
+        { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: jest.fn() } as never,
+      );
+      await expect(
+        svc.createBooking({
+          loanerVehicleId: 'lv-1',
+          customerId: 'c1',
+          plannedFrom: '2026-12-01T08:00:00.000Z',
+          plannedTo: '2026-12-02T08:00:00.000Z',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: LOANER_PERIOD_END_IN_PAST },
+      });
+    });
   });
 
   it('detects postgres overlap errors', () => {
@@ -131,6 +177,10 @@ describe('LoanerVehiclesService', () => {
   });
 
   describe('overlap wiring', () => {
+    beforeEach(() =>
+      setLoanerNowForTests(new Date('2026-12-01T00:00:00.000Z')),
+    );
+
     const overlapError = new Error('loaner_bookings_no_active_overlap');
     const other = {
       planned_from: new Date('2026-12-07T07:30:00.000Z'),
@@ -990,5 +1040,64 @@ describe('LoanerVehiclesService', () => {
         );
       },
     );
+
+  it('records damage found at hand-over with phase HANDOVER for the tenant (AUT-2014)', async () => {
+    const reserved = {
+      id: 'b1',
+      loaner_vehicle_id: 'lv-1',
+      status: 'RESERVED',
+      loaner_vehicle: { vehicle_id: 'v-1' },
+    };
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      loanerBooking: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+      },
+      loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+      loanerVehicleDamage: { createMany },
+    };
+    const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+      employee: { findFirst: jest.fn().mockResolvedValue(null) },
+      loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
+      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
+      loanerVehicle: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'lv-1',
+          vehicle_id: 'v-1',
+          active: true,
+          status: 'AVAILABLE',
+        }),
+      },
+      $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('t1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+      } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertWriteAccess: jest.fn() } as never,
+    );
+
+    await svc.handOverBooking('b1', {
+      odometerOut: 100,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
+    });
+
+    expect(createMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({
+        tenant_id: 't1',
+        loaner_vehicle_id: 'lv-1',
+        booking_id: 'b1',
+        phase: 'HANDOVER',
+        zone: 'ROOF',
+      }),
+    ]);
+  });
   });
 });

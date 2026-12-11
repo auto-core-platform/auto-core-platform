@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useMySites } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
@@ -8,6 +9,7 @@ import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
+import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
@@ -18,8 +20,8 @@ const reportsT = i18n.getFixedT('de', 'reports')
 
 const row: WorkshopKpiReportRow = {
   key: 'm1', period: '2026-01', mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
-  available_hours: '10.00', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
-  utilisation_percent: '75.00', productivity_percent: '80.00', closed_orders: 2,
+  available_hours: '10.00', attended_hours: '12.50', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
+  utilisation_percent: '75.00', productivity_percent: '80.00', presence_utilisation_percent: '60.00', missing_attendance_days: 3, closed_orders: 2,
   average_net_revenue_per_order: '125.50', effective_hourly_rate: '16.67', revenue_per_clocked_hour: '13.33', open_labor_entry_count: 0,
 }
 
@@ -56,7 +58,7 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Gestempelt \(Aufträge\)/ })).toBeInTheDocument()
     expect(screen.queryByText('Gebucht')).not.toBeInTheDocument()
-    for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover']) {
+    for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover', 'attended', 'presenceUtilisation', 'missingDays']) {
       expect(screen.getByTestId(`kpi-hint-${key}`)).toBeInTheDocument()
     }
     for (const key of ['utilisation', 'productivity', 'sold', 'laborNet', 'orders']) {
@@ -82,6 +84,57 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getByTestId('kpi-tile-utilisation')).toHaveTextContent('75,00 %')
     expect(screen.getAllByText('75,00 %').length).toBeGreaterThanOrEqual(2)
     expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10.00;7.50;6.00;100.00;25.50;31.00;75.00;80.00')
+  })
+
+  it('shows attended hours, time per attendance and the missing clock-in note with explanation', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const columns = deReports.workshopKpi.laborPerformance.columns
+    expect(screen.getByRole('columnheader', { name: columns.attended })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: columns.presenceUtilisation })).toBeInTheDocument()
+    expect(screen.getAllByText('12,50').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('60,00 %').length).toBeGreaterThan(0)
+    expect(screen.getByTestId('kpi-missing-attendance')).toHaveTextContent('3 Tage ohne Stempelung, kein Urlaub gebucht')
+    expect(screen.getByTestId('kpi-hint-missingDays')).toBeInTheDocument()
+  })
+
+  it('explains the attendance figures in the cards hint for narrow screens', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    fireEvent.click(screen.getByTestId('kpi-cards-hint'))
+    expect(screen.getByText(deReports.workshopKpi.laborPerformance.hints.presenceUtilisation)).toBeInTheDocument()
+    expect(screen.getByText(deReports.workshopKpi.laborPerformance.hints.attended)).toBeInTheDocument()
+  })
+
+  it('hides the missing clock-in note when no day is missing', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    const none = { ...row, missing_attendance_days: 0 }
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { ...reportData, data: [none], totals: { ...reportData.totals, missing_attendance_days: 0 } },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.queryByTestId('kpi-missing-attendance')).not.toBeInTheDocument()
+  })
+
+  it('hides the attendance columns and note when the API sends no attendance figures', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    const hidden = { ...row, attended_hours: null, presence_utilisation_percent: null, missing_attendance_days: null }
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { ...reportData, data: [hidden], totals: { ...reportData.totals, ...hidden, key: 'total' } },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const columns = deReports.workshopKpi.laborPerformance.columns
+    expect(screen.queryByRole('columnheader', { name: columns.attended })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: columns.missingDays })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-missing-attendance')).not.toBeInTheDocument()
   })
 
   it.each([
@@ -400,6 +453,64 @@ describe('KPI period grouping (AUT-1971)', () => {
     expect(csv).not.toContain('Summe Zeitraum')
     expect(csv).toContain('2026-11;')
     expect(csv).toContain('251.00')
+  })
+})
+
+function setupAt(url: string) {
+  vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }, { id: 'site-2', name: 'Graz' }] } as never)
+  vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+  vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
+  render(<MemoryRouter initialEntries={[url]}><WorkshopKpiReportsPage /><SearchProbe /></MemoryRouter>)
+}
+
+function SearchProbe() {
+  return <span data-testid="search">{useLocation().search}</span>
+}
+
+describe('WorkshopKpiReportsPage URL state', () => {
+  it('loads range, site and grouping from the URL', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=site-2&groupBy=week')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith({ siteId: 'site-2', from: '2026-12-01', to: '2026-12-06', groupBy: 'week' })
+  })
+
+  it('ignores invalid parameters and falls back to the defaults', () => {
+    setupAt('/workshop/reports/kpis?from=bad&groupBy=year')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+    expect(vi.mocked(useWorkshopKpiReport).mock.calls.at(-1)?.[0].from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('falls back to the active site when the URL site is not accessible', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=gone')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1' }))
+  })
+
+  it('keeps the previous date when a date field is cleared', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06')
+    fireEvent.change(document.getElementById('workshop-report-to') as HTMLInputElement, { target: { value: '' } })
+    expect(screen.getByTestId('search').textContent).toBe('?from=2026-12-01&to=2026-12-06')
+  })
+
+  it('writes a changed date into the URL', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06')
+    fireEvent.change(document.getElementById('workshop-report-to') as HTMLInputElement, { target: { value: '2026-12-10' } })
+    expect(screen.getByTestId('search').textContent).toContain('to=2026-12-10')
+  })
+})
+
+describe('useWorkshopKpiUrlState writes', () => {
+  it.each([
+    ['from', '2026-11-15'],
+    ['to', '2026-12-02'],
+    ['siteId', 'site-2'],
+    ['groupBy', 'month'],
+  ] as const)('writes %s into the URL and reads it back', (key, value) => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={['/workshop/reports/kpis?from=2026-12-01&to=2026-12-06']}>{children}</MemoryRouter>
+    )
+    const { result } = renderHook(() => ({ state: useWorkshopKpiUrlState(), search: useLocation().search }), { wrapper })
+    act(() => result.current.state.update(key, value))
+    expect(new URLSearchParams(result.current.search).get(key)).toBe(value)
+    expect(result.current.state[key]).toBe(value)
   })
 })
 

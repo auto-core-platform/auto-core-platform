@@ -1,3 +1,4 @@
+import { revealTaskRow } from "./hooks/revealTaskRow";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -79,7 +80,10 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const checkout = useWorkshopCheckout({
     order,
     taskLineItemOverrides,
-    onReopenTask: setExpandedTaskId,
+    onReopenTask: (taskId) => {
+      setExpandedTaskId(taskId);
+      revealTaskRow(taskId);
+    },
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);

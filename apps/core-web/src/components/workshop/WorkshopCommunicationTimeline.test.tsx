@@ -250,4 +250,12 @@ describe('describeCommunication for AUT-355 entries', () => {
       ),
     ).toBe('Mehrbedarf gegenüber dem Kostenvoranschlag (Version 2) festgestellt')
   })
+
+  it('describes a phone ready notice with the user who recorded it', () => {
+    const phone = { kind: 'READY_PHONE' as const, channel: 'PHONE' as const, version: null, status: null }
+    expect(describeCommunication(entry({ ...phone, actor_name: 'Anna Berger' }))).toBe(
+      'Kunde telefonisch informiert, dass das Auto fertig ist (von Anna Berger)',
+    )
+    expect(describeCommunication(entry(phone))).toBe('Kunde telefonisch informiert, dass das Auto fertig ist')
+  })
 })
