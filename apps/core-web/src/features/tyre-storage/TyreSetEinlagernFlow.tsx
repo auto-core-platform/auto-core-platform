@@ -105,7 +105,10 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
 export function TyreSetEinlagernFlow({ open, ...rest }: Props) {
   /** A set of the vehicle picked in step 1: the dialog restarts as Re-Einlagern on that set (data and history stay). */
   const [reuse, setReuse] = useState<TyreSet | null>(null)
-  if (!open) return null
+  if (!open) {
+    if (reuse) setReuse(null)
+    return null
+  }
   return (
     <LazyNamespaceContentGate namespaces={['workshop']}>
       <EinlagernDialog key={reuse?.id ?? 'new'} {...rest} existing={reuse ?? rest.existing} onReuse={setReuse} />

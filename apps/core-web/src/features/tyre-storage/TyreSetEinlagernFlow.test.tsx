@@ -206,6 +206,26 @@ describe('TyreSetEinlagernFlow', () => {
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
+  it('starts at step 1 again when reopened after a reused set was saved', async () => {
+    mocks.vehicleSets = { data: [storedSet] }
+    const queryClient = new QueryClient()
+    const tree = (open: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter><TyreSetEinlagernFlow open={open} onOpenChange={vi.fn()} customerId="cust-1" /></MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tree(true))
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fireEvent.click(await screen.findByRole('button', { name: e.sameSeason.reuse }))
+    await screen.findByRole('button', { name: e.steps.measurement })
+    expect(screen.queryByLabelText(e.vehicle)).not.toBeInTheDocument()
+
+    rerender(tree(false))
+    rerender(tree(true))
+    expect(await screen.findByLabelText(e.vehicle)).toBeInTheDocument()
+  })
+
   it('warns about a stored set of the same season with its place and creates a second one only after confirmation', async () => {
     mocks.vehicleSets = { data: [{ ...storedSet, status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: 'R-01' }] }
     renderFlow({ customerId: 'cust-1' })

@@ -132,10 +132,10 @@ export function SetSectionFields({ draft, update, vehicles, showErrors, presetCu
       <CustomerField draft={draft} update={update} invalid={missing.customer} />
       <VehicleField value={draft.vehicleId} vehicles={vehicles} invalid={missing.vehicle}
         noVehicles={Boolean(draft.customer) && vehicles.length === 0}
-        disabled={!draft.customer && !presetCustomer} onChange={(vehicleId) => update({ vehicleId })} />
+        disabled={!draft.customer && !presetCustomer} onChange={(vehicleId) => update({ vehicleId, duplicateConfirmed: false })} />
       <Field id="einlagern-season" label={t('tyreStorage.einlagern.season')} invalid={missing.season}>
         <select id="einlagern-season" className={`${mobileNativeSelectClass} min-h-11`} value={draft.season}
-          aria-invalid={missing.season} onChange={(event) => update({ season: event.target.value as Season | '' })}>
+          aria-invalid={missing.season} onChange={(event) => update({ season: event.target.value as Season | '', duplicateConfirmed: false })}>
           <option value="">{t('tyreStorage.einlagern.seasonPlaceholder')}</option>
           {SEASONS.map((season) => <option key={season} value={season}>{t(seasonLabelKey(season))}</option>)}
         </select>

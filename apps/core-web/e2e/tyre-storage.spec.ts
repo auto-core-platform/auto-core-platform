@@ -843,6 +843,7 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => json(route, createMockListResponse([customer])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1130'), (route) => json(route, customer))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => json(route, []))
     await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) => json(route, { data: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       json(route, [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]))
@@ -911,6 +912,14 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     })
   }
 
+  /** Console errors, page errors and >= 400 responses of the flow; each AUT-2096 test asserts them empty. */
+  function collectBrowserErrors(page: Page) {
+    const errors: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`console: ${msg.text()}`) })
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`) })
+    return errors
+  }
   const SAME = EINLAGERN.sameSeason
   const existingSummer = {
     ...newSet, id: 'tyre-set-summer', label: 'Sommer W-1130R', season: 'SUMMER', vehicleId: 'veh-1130',
@@ -924,6 +933,7 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
   for (const width of [1280, 375]) {
     test(`AUT-2096: WHEN the vehicle already has a stored summer set THEN the dialog shows its place and a second set needs confirmation (${width})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      const errors = collectBrowserErrors(page)
       const { created } = await mockEinlagernRoutes(page)
       await mockVehicleSets(page, [{ ...existingSummer, status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: 'R-01' }])
       const dialog = await openFlowFromList(page)
@@ -940,11 +950,13 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       await expect(hint.getByText(EINLAGERN.required)).toBeVisible()
       expect(created).toHaveLength(0)
       await testInfo.attach(`aut-2096-duplicate-unconfirmed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
     })
   }
 
   test('AUT-2096: WHEN the vehicle has its summer set on the vehicle THEN it can be stored again from the dialog as a check-in', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = collectBrowserErrors(page)
     const { created, checkIns } = await mockEinlagernRoutes(page)
     await mockVehicleSets(page, [{ ...existingSummer, status: 'ON_VEHICLE', locationId: null, locationCode: null }])
     const dialog = await openFlowFromList(page)
@@ -968,6 +980,7 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     expect(checkIns).toHaveLength(1)
     expect(checkIns[0]).toContain('/tyre-sets/tyre-set-summer/check-in')
     expect(created).toHaveLength(0)
+    expect(errors).toEqual([])
   })
 
   test('WHEN the flow is shown at 390px THEN every checkbox hit area is at least 44px and the save button stays in the viewport on the measurement step', async ({ page }, testInfo) => {
