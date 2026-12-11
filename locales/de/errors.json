@@ -494,6 +494,7 @@
     "LOANER_ODOMETER_OUT_BELOW_LAST": "Der Kilometerstand muss mindestens {{minOdometer}} sein (letzter bekannter Stand).",
     "LOANER_ORDER_CUSTOMER_MISMATCH": "Dieser Werkstattauftrag gehört zu einem anderen Kunden.",
     "LOANER_ORDER_NOT_OPEN": "Dieser Werkstattauftrag ist bereits abgeschlossen, abgerechnet oder storniert.",
+    "LOANER_PERIOD_END_IN_PAST": "Das Ende der Buchung liegt in der Vergangenheit. Bitte Zeitraum prüfen.",
     "LOANER_RETURN_BEFORE_HANDOVER": "Der Wagen muss erst übergeben werden, bevor er zurückgegeben wird.",
     "LOANER_VEHICLE_CUSTOMER_OWNED": "Fahrzeug gehört {{ownerName}} – kein Ersatzwagen möglich.",
     "LOANER_VEHICLE_ON_LOAN": "Der Wagen ist noch auf einer anderen Buchung verliehen.",

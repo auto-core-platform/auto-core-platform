@@ -27,6 +27,9 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+/** New bookings may not end in the past (AUT-2006): create the Oct-Dec 2026 fixtures at a clock before them. */
+const CREATE_CLOCK = new Date('2026-09-30T00:00:00.000Z');
+
 describe('Loaner vehicles (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
@@ -52,7 +55,7 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   beforeEach(async () => {
-    setLoanerNowForTests(undefined);
+    setLoanerNowForTests(CREATE_CLOCK);
     tenant = await createTestTenant(basePrisma, 'loaner-vehicles');
     prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
     authToken = createTestAuthToken(authService, tenant);
@@ -750,6 +753,32 @@ describe('Loaner vehicles (e2e)', () => {
     },
   );
 
+  it('rejects a new booking that ends in the past and accepts a start in the past (AUT-2006)', async () => {
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
+    const rejected = await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(
+        bookingPayload({
+          plannedFrom: '2026-10-01T08:00:00.000Z',
+          plannedTo: '2026-10-02T16:00:00.000Z',
+        }),
+      )
+      .expect(400);
+    expect(rejected.body.code).toBe('LOANER_PERIOD_END_IN_PAST');
+
+    await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(
+        bookingPayload({
+          plannedFrom: '2026-10-15T10:00:00.000Z',
+          plannedTo: '2026-10-16T16:00:00.000Z',
+        }),
+      )
+      .expect(201);
+  });
+
   it('rejects return before handover', async () => {
     const created = await createReservedBooking();
     const response = await request(app.getHttpServer())
@@ -923,7 +952,6 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('lists overdue bookings using injected clock via asOf', async () => {
-    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const overdueBooking = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',
       plannedTo: '2026-10-05T18:00:00.000Z',
@@ -937,6 +965,7 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-10-14T08:00:00.000Z',
       plannedTo: '2026-10-15T12:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
 
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${overdueBooking.id}/hand-over`)
@@ -961,11 +990,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('keeps unpicked reservations out of overdue and lists them as not picked up until no-show frees the car', async () => {
-    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const unpicked = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',
       plannedTo: '2026-10-02T16:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const ids = (body: { data: Array<{ id: string }> }) =>
       body.data.map((row) => row.id);
 
@@ -994,6 +1023,7 @@ describe('Loaner vehicles (e2e)', () => {
     expect(ids(after.body)).not.toContain(unpicked.id);
 
     // The car is free again: the same window can be booked right away.
+    setLoanerNowForTests(CREATE_CLOCK);
     await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
       .set('Authorization', `Bearer ${authToken}`)
@@ -1007,11 +1037,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('serves the not-picked-up and overdue lists to site members, only to authenticated callers and only for the active site', async () => {
-    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
     const unpicked = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',
       plannedTo: '2026-10-02T16:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
 
     for (const path of ['not-picked-up', 'overdue']) {
       // Sales and mechanic fixtures have no site membership (site-scoped 422); their mapping is covered by the permission specs.
@@ -1176,11 +1206,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('blocks availability for an overdue handed-over loan outside its planned window', async () => {
-    setLoanerNowForTests(new Date('2026-10-16T08:00:00.000Z'));
     const booking = await createReservedBooking({
       plannedFrom: '2026-10-05T08:00:00.000Z',
       plannedTo: '2026-10-14T18:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-10-16T08:00:00.000Z'));
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -1261,11 +1291,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   it('rejects a new reservation while the vehicle is overdue on loan (AUT-1994)', async () => {
-    setLoanerNowForTests(new Date('2026-12-06T10:00:00.000Z'));
     const first = await createReservedBooking({
       plannedFrom: '2026-12-01T08:00:00.000Z',
       plannedTo: '2026-12-05T18:00:00.000Z',
     });
+    setLoanerNowForTests(new Date('2026-12-06T10:00:00.000Z'));
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${first.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -1793,11 +1823,11 @@ describe('Loaner vehicles (e2e)', () => {
     });
 
     it('drops an extended overdue booking from the overdue list', async () => {
-      setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
       const created = await createReservedBooking({
         plannedFrom: '2026-10-01T08:00:00.000Z',
         plannedTo: '2026-10-05T18:00:00.000Z',
       });
+      setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)

@@ -272,6 +272,8 @@ export function useCreateLoanerBooking() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+      // The booking of a work order shows in the order header.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   });
 }

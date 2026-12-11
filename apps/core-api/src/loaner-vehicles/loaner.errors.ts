@@ -12,6 +12,7 @@ import {
   LOANER_FORBIDDEN_WRITE,
   LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
+  LOANER_PERIOD_END_IN_PAST,
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
   LOANER_ODOMETER_OUT_BELOW_LAST,
   LOANER_ORDER_CUSTOMER_MISMATCH,
@@ -206,5 +207,12 @@ export function loanerOrderNotOpenException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_ORDER_NOT_OPEN,
     message: 'This workshop order is already completed, invoiced or cancelled.',
+  });
+}
+
+export function loanerPeriodEndInPastException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_PERIOD_END_IN_PAST,
+    message: 'The planned end of a new loaner booking must not be in the past.',
   });
 }

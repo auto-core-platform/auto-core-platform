@@ -2036,6 +2036,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_PERIOD_END_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "LOANER_RETURN_BEFORE_HANDOVER": {
       "public": true,
       "params": []
