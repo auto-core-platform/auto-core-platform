@@ -1,7 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BayKind } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -14,10 +16,28 @@ import {
   MAX_APPOINTMENT_TYPE_DURATION_MINUTES,
   MAX_APPOINTMENT_TYPE_NAME_LENGTH,
   MIN_APPOINTMENT_TYPE_DURATION_MINUTES,
+  ONLINE_BOOKING_RULE_LIMITS as LIMITS,
 } from '../online-booking.constants.js';
 
 function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
+}
+
+export class OnlineBookingRulesDto {
+  @ApiProperty({ description: 'Earliest bookable slot, hours from now' })
+  minLeadHours!: number;
+
+  @ApiProperty({ description: 'Booking horizon in days' })
+  maxDaysAhead!: number;
+
+  @ApiProperty({ description: 'Max online appointments per local day' })
+  dailyOnlineCap!: number;
+
+  @ApiProperty({ description: 'Share of the day capacity online may use' })
+  onlineSharePercent!: number;
+
+  @ApiProperty({ description: 'Lifetime of a verified request in hours' })
+  holdTtlHours!: number;
 }
 
 export class OnlineBookingSettingsResponseDto {
@@ -41,6 +61,14 @@ export class OnlineBookingSettingsResponseDto {
       'False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code',
   })
   emailDeliveryAvailable!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => OnlineBookingRulesDto,
+    description:
+      'Booking rules of the site; null while online booking is off or the site has no settings row',
+  })
+  rules!: OnlineBookingRulesDto | null;
 }
 
 export class UpdateOnlineBookingSettingsDto {
@@ -54,6 +82,56 @@ export class UpdateOnlineBookingSettingsDto {
   @Transform(({ value }) => trimString(value))
   @IsString()
   publicSlug?: string;
+
+  @ApiPropertyOptional({
+    minimum: LIMITS.minLeadHours.min,
+    maximum: LIMITS.minLeadHours.max,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(LIMITS.minLeadHours.min)
+  @Max(LIMITS.minLeadHours.max)
+  minLeadHours?: number;
+
+  @ApiPropertyOptional({
+    minimum: LIMITS.maxDaysAhead.min,
+    maximum: LIMITS.maxDaysAhead.max,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(LIMITS.maxDaysAhead.min)
+  @Max(LIMITS.maxDaysAhead.max)
+  maxDaysAhead?: number;
+
+  @ApiPropertyOptional({
+    minimum: LIMITS.dailyOnlineCap.min,
+    maximum: LIMITS.dailyOnlineCap.max,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(LIMITS.dailyOnlineCap.min)
+  @Max(LIMITS.dailyOnlineCap.max)
+  dailyOnlineCap?: number;
+
+  @ApiPropertyOptional({
+    minimum: LIMITS.onlineSharePercent.min,
+    maximum: LIMITS.onlineSharePercent.max,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(LIMITS.onlineSharePercent.min)
+  @Max(LIMITS.onlineSharePercent.max)
+  onlineSharePercent?: number;
+
+  @ApiPropertyOptional({
+    minimum: LIMITS.holdTtlHours.min,
+    maximum: LIMITS.holdTtlHours.max,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(LIMITS.holdTtlHours.min)
+  @Max(LIMITS.holdTtlHours.max)
+  holdTtlHours?: number;
 }
 
 export class WorkshopAppointmentTypeResponseDto {
@@ -68,6 +146,9 @@ export class WorkshopAppointmentTypeResponseDto {
 
   @ApiProperty()
   isOnlineBookable!: boolean;
+
+  @ApiProperty({ enum: BayKind, nullable: true })
+  requiredBayKind!: BayKind | null;
 
   @ApiProperty()
   isActive!: boolean;
@@ -97,6 +178,11 @@ export class CreateWorkshopAppointmentTypeDto {
   @IsOptional()
   @IsBoolean()
   isOnlineBookable?: boolean;
+
+  @ApiPropertyOptional({ enum: BayKind, nullable: true })
+  @IsOptional()
+  @IsEnum(BayKind)
+  requiredBayKind?: BayKind | null;
 }
 
 export class UpdateWorkshopAppointmentTypeDto {
@@ -122,6 +208,11 @@ export class UpdateWorkshopAppointmentTypeDto {
   @IsOptional()
   @IsBoolean()
   isOnlineBookable?: boolean;
+
+  @ApiPropertyOptional({ enum: BayKind, nullable: true })
+  @IsOptional()
+  @IsEnum(BayKind)
+  requiredBayKind?: BayKind | null;
 
   @ApiPropertyOptional()
   @IsOptional()

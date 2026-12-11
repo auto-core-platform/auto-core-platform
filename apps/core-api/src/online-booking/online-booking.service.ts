@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type BayKind,
   Prisma,
   WorkshopBookingRequestReason,
   WorkshopBookingRequestStatus,
@@ -40,6 +41,7 @@ type AppointmentTypeRow = {
   name: string;
   default_duration_minutes: number;
   is_online_bookable: boolean;
+  required_bay_kind: BayKind | null;
   is_active: boolean;
   sort_order: number;
 };
@@ -50,6 +52,7 @@ function mapType(row: AppointmentTypeRow) {
     name: row.name,
     defaultDurationMinutes: row.default_duration_minutes,
     isOnlineBookable: row.is_online_bookable,
+    requiredBayKind: row.required_bay_kind,
     isActive: row.is_active,
     sortOrder: row.sort_order,
   };
@@ -80,6 +83,40 @@ export function buildPublicSlug(siteName: string, suffix: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, MAX_PUBLIC_SLUG_LENGTH - suffix.length - 1);
   return base ? `${base}-${suffix}` : `werkstatt-${suffix}`;
+}
+
+type RuleRow = {
+  min_lead_hours: number;
+  max_days_ahead: number;
+  daily_online_cap: number;
+  online_share_percent: number;
+  hold_ttl_hours: number;
+};
+
+function mapRules(row: RuleRow | null) {
+  if (!row) return null;
+  return {
+    minLeadHours: row.min_lead_hours,
+    maxDaysAhead: row.max_days_ahead,
+    dailyOnlineCap: row.daily_online_cap,
+    onlineSharePercent: row.online_share_percent,
+    holdTtlHours: row.hold_ttl_hours,
+  };
+}
+
+function ruleColumns(
+  dto: UpdateOnlineBookingSettingsDto,
+): Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput {
+  const columns: Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput =
+    {};
+  if (dto.minLeadHours !== undefined) columns.min_lead_hours = dto.minLeadHours;
+  if (dto.maxDaysAhead !== undefined) columns.max_days_ahead = dto.maxDaysAhead;
+  if (dto.dailyOnlineCap !== undefined)
+    columns.daily_online_cap = dto.dailyOnlineCap;
+  if (dto.onlineSharePercent !== undefined)
+    columns.online_share_percent = dto.onlineSharePercent;
+  if (dto.holdTtlHours !== undefined) columns.hold_ttl_hours = dto.holdTtlHours;
+  return columns;
 }
 
 @Injectable()
@@ -117,7 +154,14 @@ export class OnlineBookingService {
       enabled && siteId
         ? await this.prisma.workshopOnlineBookingSettings.findFirst({
             where: { tenant_id: tenantId, site_id: siteId },
-            select: { public_slug: true },
+            select: {
+              public_slug: true,
+              min_lead_hours: true,
+              max_days_ahead: true,
+              daily_online_cap: true,
+              online_share_percent: true,
+              hold_ttl_hours: true,
+            },
           })
         : null;
     return {
@@ -126,6 +170,7 @@ export class OnlineBookingService {
       siteId: enabled ? siteId : null,
       publicSlug: settings?.public_slug ?? null,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
+      rules: mapRules(settings),
     };
   }
 
@@ -137,6 +182,10 @@ export class OnlineBookingService {
     }
     if (dto.publicSlug !== undefined) {
       await this.setPublicSlug(tenantId, dto.publicSlug);
+    }
+    const rules = ruleColumns(dto);
+    if (Object.keys(rules).length > 0) {
+      await this.setRules(tenantId, rules);
     }
     return this.getSettings();
   }
@@ -266,6 +315,23 @@ export class OnlineBookingService {
     }
   }
 
+  /** Rules belong to the site of the request; they apply to the next slot list and booking (the public service reads them per call). */
+  private async setRules(
+    tenantId: string,
+    rules: Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput,
+  ) {
+    await this.assertEnabled(tenantId);
+    const siteId = await this.siteContext.getSiteId();
+    await this.ensureSiteSlug(tenantId);
+    const updated = await this.prisma.workshopOnlineBookingSettings.updateMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+      data: rules,
+    });
+    if (updated.count === 0) {
+      throw new NotFoundException('Online booking settings not found.');
+    }
+  }
+
   private async setPublicSlug(tenantId: string, publicSlug: string) {
     if (!PUBLIC_SLUG_PATTERN.test(publicSlug)) {
       throw new BadRequestException({
@@ -334,6 +400,7 @@ export class OnlineBookingService {
           name: dto.name,
           default_duration_minutes: dto.defaultDurationMinutes,
           is_online_bookable: dto.isOnlineBookable ?? false,
+          required_bay_kind: dto.requiredBayKind ?? null,
           sort_order: (last._max.sort_order ?? -1) + 1,
         },
       });
@@ -371,6 +438,9 @@ export class OnlineBookingService {
           }),
           ...(dto.isOnlineBookable !== undefined && {
             is_online_bookable: dto.isOnlineBookable,
+          }),
+          ...(dto.requiredBayKind !== undefined && {
+            required_bay_kind: dto.requiredBayKind,
           }),
           ...(dto.isActive !== undefined && { is_active: dto.isActive }),
         },

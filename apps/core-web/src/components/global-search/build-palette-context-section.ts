@@ -59,7 +59,7 @@ import { createWorkOrderRescheduleNoticeActions } from '@/features/actions/work-
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
-import { createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import {
   createVehicleCostActions,
@@ -248,6 +248,20 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const outboundRecord = {
+    orderId: order.id,
+    bookable: (order.status === 'SCHEDULED' || order.status === 'INTAKE') && Boolean(order.scheduled_start_at),
+  }
+  const outboundItems = mapRegistryActionsToPalette(
+    [
+      createTyreOutboundAssignAction(input.translations.inventory('tyreStorage.outbound.title')),
+      createTyreOutboundRemoveAction(input.translations.inventory('tyreStorage.outbound.remove')),
+    ],
+    input.access,
+    outboundRecord,
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const loaner = order.loanerBooking
   const bookLoanerItems = mapRegistryActionsToPalette(
     [createWorkOrderLoanerBookAction(workshop)],
@@ -286,6 +300,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...rescheduleNoticeItems,
     ...warrantyItems,
     ...swapItems,
+    ...outboundItems,
     ...bookLoanerItems,
     ...loanerItems,
   ]

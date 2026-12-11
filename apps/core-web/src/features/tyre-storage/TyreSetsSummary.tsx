@@ -17,6 +17,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { TyreSetEinlagernFlow } from './TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from './TyreSetFormDialog'
+import { TyreOutboundAssignment } from './TyreOutboundAssignment'
 import { TyreSwapAction } from './TyreSwapAction'
 import type { SwapOrder } from './use-tyre-swap'
 
@@ -139,6 +140,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
             ))}
         </div>
       ) : null}
+      <TyreOutboundAssignment order={swapOrder} sets={sets} />
       <SummaryDialogs createOpen={createOpen} setCreateOpen={setCreateOpen} editSet={editSet} setEditSet={setEditSet}
         customerId={canCreate && !readOnly ? resolvedCustomerId : undefined} vehicleId={vehicleId} readOnly={readOnly} />
     </div>

@@ -42,3 +42,22 @@ describe('tyre prepare operation table (AUT-1137)', () => {
     },
   );
 });
+
+describe('tyre outbound assignment operation table (AUT-2440)', () => {
+  it.each([
+    ['listPickable', 'tyre.set.read', false],
+    ['getForOrder', 'tyre.set.read', false],
+    ['assign', 'tyre.set.check_out', true],
+    ['release', 'tyre.set.check_out', true],
+  ])(
+    'maps TyreOutboundAssignmentController.%s to %s for desk roles only',
+    (handler, key, writes) => {
+      const entry =
+        OPERATION_TABLE[`TyreOutboundAssignmentController.${handler}`];
+      expect(entry).toMatchObject({ kind: 'protected', permissions: [key] });
+      if (entry.kind !== 'protected') return;
+      expect(entry.legacy).not.toContain('TECH');
+      expect(entry.checks.includes('business_state')).toBe(writes);
+    },
+  );
+});

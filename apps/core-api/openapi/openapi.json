@@ -26141,6 +26141,138 @@
         ]
       }
     },
+    "/api/tyre-outbound-assignments": {
+      "get": {
+        "operationId": "TyreOutboundAssignmentController_listPickable",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Appointment day (site time zone). Defaults to today.",
+            "schema": {
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreOutboundPickableListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pickable outgoing sets of an appointment day (picking list source)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-outbound-assignments/orders/{orderId}": {
+      "get": {
+        "operationId": "TyreOutboundAssignmentController_getForOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreOutboundAssignmentStateDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Outgoing set assignment of a workshop order",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "put": {
+        "operationId": "TyreOutboundAssignmentController_assign",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyreOutboundAssignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreOutboundAssignmentStateDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Assign the outgoing stored set to a booked order",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "delete": {
+        "operationId": "TyreOutboundAssignmentController_release",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreOutboundAssignmentStateDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove the outgoing set assignment of an order",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/workshop-orders/{id}/tyre-measurements": {
       "post": {
         "operationId": "TyreMeasurementController_createForOrder",
@@ -30915,6 +31047,11 @@
           },
           "brandId": {
             "type": "integer"
+          },
+          "revenue_group_id": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Revenue group of the tenant; omitted keeps the current group, null clears it."
           }
         },
         "required": [
@@ -42746,6 +42883,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "sortOrder": {
             "type": "number"
           },
@@ -42756,6 +42902,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "sortOrder",
           "isActive"
         ]
@@ -43452,6 +43599,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "sortOrder": {
             "type": "number"
           },
@@ -43468,6 +43624,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "sortOrder",
           "isActive",
           "days"
@@ -60354,6 +60511,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -60372,6 +60538,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "isActive",
           "sortOrder",
           "createdAt",
@@ -60434,8 +60601,14 @@
       "CreateBayDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
           },
           "isActive": {
             "type": "boolean"
@@ -60443,6 +60616,9 @@
           "sortOrder": {
             "type": "number",
             "minimum": 0
+          },
+          "name": {
+            "type": "string"
           }
         },
         "required": [
@@ -60452,8 +60628,14 @@
       "UpdateBayDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
           },
           "isActive": {
             "type": "boolean"
@@ -60461,6 +60643,9 @@
           "sortOrder": {
             "type": "number",
             "minimum": 0
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -65232,6 +65417,156 @@
           "acknowledgementVersion"
         ]
       },
+      "TyreOutboundSetDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "example": "IN_STORAGE"
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "tyreSetId",
+          "number",
+          "label",
+          "status"
+        ]
+      },
+      "TyreOutboundPickableItemDto": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "set": {
+            "$ref": "#/components/schemas/TyreOutboundSetDto"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "workshopOrderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "set"
+        ]
+      },
+      "TyreOutboundPickableListDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-12-07"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreOutboundPickableItemDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "items"
+        ]
+      },
+      "TyreOutboundCompetingOrderDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "orderNumber"
+        ]
+      },
+      "TyreOutboundAssignmentStateDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ASSIGNED",
+              "CONFLICT",
+              "SET_UNAVAILABLE"
+            ]
+          },
+          "pickable": {
+            "type": "boolean",
+            "description": "True only for an unambiguous assignment on a booked order."
+          },
+          "set": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreOutboundSetDto"
+              }
+            ]
+          },
+          "competingOrders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreOutboundCompetingOrderDto"
+            }
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "state",
+          "pickable",
+          "competingOrders"
+        ]
+      },
+      "TyreOutboundAssignDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tyreSetId"
+        ]
+      },
       "CreateTyreMeasurementDto": {
         "type": "object",
         "properties": {
@@ -66533,6 +66868,38 @@
           "displayType"
         ]
       },
+      "OnlineBookingRulesDto": {
+        "type": "object",
+        "properties": {
+          "minLeadHours": {
+            "type": "number",
+            "description": "Earliest bookable slot, hours from now"
+          },
+          "maxDaysAhead": {
+            "type": "number",
+            "description": "Booking horizon in days"
+          },
+          "dailyOnlineCap": {
+            "type": "number",
+            "description": "Max online appointments per local day"
+          },
+          "onlineSharePercent": {
+            "type": "number",
+            "description": "Share of the day capacity online may use"
+          },
+          "holdTtlHours": {
+            "type": "number",
+            "description": "Lifetime of a verified request in hours"
+          }
+        },
+        "required": [
+          "minLeadHours",
+          "maxDaysAhead",
+          "dailyOnlineCap",
+          "onlineSharePercent",
+          "holdTtlHours"
+        ]
+      },
       "OnlineBookingSettingsResponseDto": {
         "type": "object",
         "properties": {
@@ -66554,6 +66921,16 @@
           "emailDeliveryAvailable": {
             "type": "boolean",
             "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
+          },
+          "rules": {
+            "nullable": true,
+            "description": "Booking rules of the site; null while online booking is off or the site has no settings row",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnlineBookingRulesDto"
+              }
+            ]
           }
         },
         "required": [
@@ -66561,7 +66938,8 @@
           "openRequestCount",
           "publicSlug",
           "siteId",
-          "emailDeliveryAvailable"
+          "emailDeliveryAvailable",
+          "rules"
         ]
       },
       "UpdateOnlineBookingSettingsDto": {
@@ -66573,6 +66951,31 @@
           "publicSlug": {
             "type": "string",
             "example": "werkstatt-wien"
+          },
+          "minLeadHours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 720
+          },
+          "maxDaysAhead": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "dailyOnlineCap": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "onlineSharePercent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "holdTtlHours": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 72
           }
         }
       },
@@ -66591,6 +66994,16 @@
           "isOnlineBookable": {
             "type": "boolean"
           },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -66603,6 +67016,7 @@
           "name",
           "defaultDurationMinutes",
           "isOnlineBookable",
+          "requiredBayKind",
           "isActive",
           "sortOrder"
         ]
@@ -66622,6 +67036,16 @@
           "isOnlineBookable": {
             "type": "boolean",
             "default": false
+          },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -66643,6 +67067,16 @@
           },
           "isOnlineBookable": {
             "type": "boolean"
+          },
+          "requiredBayKind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ],
+            "nullable": true
           },
           "isActive": {
             "type": "boolean"

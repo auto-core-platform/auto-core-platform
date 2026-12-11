@@ -8,6 +8,7 @@ type MockType = {
   name: string
   defaultDurationMinutes: number
   isOnlineBookable: boolean
+  requiredBayKind?: string | null
   isActive: boolean
   sortOrder: number
 }
@@ -34,10 +35,16 @@ async function mockOnlineBooking(
     emailDeliveryAvailable?: boolean
     openRequestCount?: number
     slugTaken?: boolean
-    patches?: Array<{ publicSlug?: string }>
   },
 ) {
-  const state = { slug: SLUG, enabled: options.enabled, types: [...(options.types ?? [])], openRequestCount: options.openRequestCount ?? 0 }
+  const state = {
+    slug: SLUG,
+    enabled: options.enabled,
+    types: [...(options.types ?? [])],
+    openRequestCount: options.openRequestCount ?? 0,
+    rules: { minLeadHours: 24, maxDaysAhead: 42, dailyOnlineCap: 4, onlineSharePercent: 50, holdTtlHours: 24 },
+    patches: [] as Record<string, unknown>[],
+  }
   // The menu counter (AUT-1885) asks for the open-request summary on every page.
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/summary'), async (route) => {
     await route.fulfill({
@@ -49,8 +56,8 @@ async function mockOnlineBooking(
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { enabled?: boolean; publicSlug?: string }
+      state.patches.push(body)
       if (body.publicSlug !== undefined) {
-        options.patches?.push(body)
         if (options.slugTaken) {
           await route.fulfill({
             status: 409,
@@ -61,6 +68,7 @@ async function mockOnlineBooking(
         }
         state.slug = body.publicSlug
       }
+      Object.assign(state.rules, Object.fromEntries(Object.entries(body).filter(([key]) => key in state.rules)))
       if (body.enabled !== undefined) state.enabled = body.enabled
       if (body.enabled === false) state.openRequestCount = 0
     }
@@ -73,6 +81,7 @@ async function mockOnlineBooking(
         siteId: state.enabled ? 'e2e-site-id' : null,
         publicSlug: state.enabled ? state.slug : null,
         emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
+        rules: state.enabled ? state.rules : null,
       }),
     })
   })
@@ -86,6 +95,7 @@ async function mockOnlineBooking(
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.types) })
   })
+  return state
 }
 
 async function setFlags(page: Page, flags: { enabled: boolean; role?: string }) {
@@ -209,8 +219,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
   test('AUT-2183: WHEN "Autohaus Müller" is typed THEN it becomes a slug with preview, and changing it asks first', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true })
     await mockSettingsBootstrap(page)
-    const patches: Array<{ publicSlug?: string }> = []
-    await mockOnlineBooking(page, { enabled: true, types: [type57a], patches })
+    const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
     const errors = watchBrowserErrors(page)
 
     await page.setViewportSize({ width: 375, height: 812 })
@@ -232,11 +241,11 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await attach(page, testInfo, 'online-booking-slug-change-confirm-de-375')
 
     await dialog.getByRole('button', { name: 'Abbrechen' }).click()
-    expect(patches).toEqual([])
+    expect(state.patches).toEqual([])
     await save.click()
     await dialog.getByRole('button', { name: 'Kennung ändern' }).click()
     await expect(page.getByTestId('online-booking-link-value')).toContainText('/book/autohaus-mueller')
-    expect(patches).toEqual([{ publicSlug: 'autohaus-mueller' }])
+    expect(state.patches).toEqual([{ publicSlug: 'autohaus-mueller' }])
     expect(errors).toEqual([])
     await attach(page, testInfo, 'online-booking-slug-changed-de-375')
   })
@@ -254,6 +263,52 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(page.getByTestId('online-booking-slug-error')).toHaveText('Dieser Buchungslink ist bereits vergeben.')
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-slug-taken-error-de-375')
+  })
+
+  test('AUT-2181: WHEN the lead time is set to 48 h THEN only that value is saved and shown after reload', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+    const errors = watchBrowserErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const lead = page.getByLabel('Vorlauf (Std.)')
+    await expect(lead).toHaveValue('24')
+    await expect(page.getByLabel('Horizont (Tage)')).toHaveValue('42')
+    await expectTapTarget(lead)
+    await attach(page, testInfo, 'online-booking-rules-default-de-375')
+
+    await lead.fill('48')
+    await page.getByRole('button', { name: 'Regeln speichern' }).click()
+    await expect(page.getByText('Regeln gespeichert')).toBeVisible()
+    expect(state.patches).toEqual([{ minLeadHours: 48 }])
+    await expectNoOverflow(page)
+    await lead.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-rules-saved-de-375')
+
+    await page.reload()
+    await expect(page.getByLabel('Vorlauf (Std.)')).toHaveValue('48')
+    await page.getByLabel('Vorlauf (Std.)').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-rules-after-reload-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-2181: WHEN a value is out of range THEN saving is blocked', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const hold = page.getByLabel('Reservierung (Std.)')
+    await hold.fill('100')
+    await expect(hold).toHaveAttribute('aria-invalid', 'true')
+    const save = page.getByRole('button', { name: 'Regeln speichern' })
+    await expect(save).toBeDisabled()
+    expect(state.patches).toEqual([])
+    await save.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-rules-invalid-de-375')
   })
 
   test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
@@ -278,6 +333,29 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(list.getByText('60 Min.')).toBeVisible()
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-advisor-created-type-de-375')
+  })
+
+  test('AUT-2153: WHEN a type requires an alignment rig THEN the choice is saved with the type', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await page.getByRole('button', { name: 'Terminart', exact: true }).click()
+    await page.getByLabel('Name').fill('Achsvermessung')
+    await expect(page.getByRole('combobox', { name: 'Benötigter Arbeitsplatz' })).toContainText('Beliebiger Arbeitsplatz')
+    await page.getByRole('combobox', { name: 'Benötigter Arbeitsplatz' }).click()
+    await page.getByRole('option', { name: 'Achsmessstand' }).click()
+    await expect(page.getByRole('combobox', { name: 'Benötigter Arbeitsplatz' })).toContainText('Achsmessstand')
+    await attach(page, testInfo, 'appointment-type-required-bay-de-375')
+
+    const request = page.waitForRequest(
+      (req) => req.method() === 'POST' && req.url().includes('/api/online-booking/appointment-types'),
+    )
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    expect((await request).postDataJSON()).toMatchObject({ name: 'Achsvermessung', requiredBayKind: 'ALIGNMENT' })
+    await expect(page.getByTestId('online-booking-types').getByText('Achsvermessung', { exact: true })).toBeVisible()
   })
 
   test('Scenario 4: WHEN a mechanic opens online booking settings THEN the page is not offered', async ({ page }, testInfo) => {

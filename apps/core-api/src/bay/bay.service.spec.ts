@@ -10,6 +10,7 @@ const mockPrisma = {
     findFirst: jest.fn(),
     findMany: jest.fn(),
     count: jest.fn(),
+    aggregate: jest.fn(),
     findUnique: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -35,6 +36,7 @@ describe('BayService', () => {
   const baseBay = {
     id: 'bay-1',
     name: 'Bay A',
+    kind: 'OTHER',
     is_active: true,
     sort_order: 1,
     createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -93,6 +95,37 @@ describe('BayService', () => {
     );
   });
 
+  it('puts a new bay at the end of the site list and stores its kind', async () => {
+    mockPrisma.bay.aggregate.mockResolvedValue({ _max: { sort_order: 4 } });
+    mockPrisma.bay.create.mockResolvedValue({ ...baseBay, kind: 'ALIGNMENT' });
+
+    const result = await service.create({ name: 'Bay A', kind: 'ALIGNMENT' });
+
+    expect(mockPrisma.bay.aggregate).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', site_id: 'site-1' },
+      _max: { sort_order: true },
+    });
+    expect(mockPrisma.bay.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        site_id: 'site-1',
+        kind: 'ALIGNMENT',
+        sort_order: 5,
+      }),
+    });
+    expect(result.kind).toBe('ALIGNMENT');
+  });
+
+  it('starts the order at 0 for the first bay of a site', async () => {
+    mockPrisma.bay.aggregate.mockResolvedValue({ _max: { sort_order: null } });
+    mockPrisma.bay.create.mockResolvedValue(baseBay);
+
+    await service.create({ name: 'Bay A' });
+
+    expect(mockPrisma.bay.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ kind: 'OTHER', sort_order: 0 }),
+    });
+  });
+
   it('maps duplicate create to ConflictException', async () => {
     const p2002 = new Prisma.PrismaClientKnownRequestError(
       'Unique constraint',
@@ -101,6 +134,7 @@ describe('BayService', () => {
         clientVersion: '0',
       },
     );
+    mockPrisma.bay.aggregate.mockResolvedValue({ _max: { sort_order: 0 } });
     mockPrisma.bay.create.mockRejectedValue(p2002);
 
     await expect(service.create({ name: 'Bay A' })).rejects.toThrow(
