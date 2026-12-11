@@ -197,7 +197,11 @@
     },
     "toast": {
       "created": "Erlösgruppe angelegt",
-      "createFailed": "Erlösgruppe konnte nicht angelegt werden"
+      "createFailed": "Erlösgruppe konnte nicht angelegt werden",
+      "updated": "Erlösgruppe gespeichert",
+      "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "deactivated": "Erlösgruppe deaktiviert",
+      "activated": "Erlösgruppe aktiviert"
     },
     "table": {
       "name": "Name",
@@ -205,7 +209,24 @@
       "accountNumber": "Kontonummer",
       "default": "Standard",
       "defaultBadge": "Standard",
-      "invalidRate": "Ungültiger Satz"
+      "invalidRate": "Ungültiger Satz",
+      "actions": "Aktionen",
+      "editAria": "{{name}} bearbeiten",
+      "deactivateAria": "{{name}} deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv"
+    },
+    "editDialog": {
+      "title": "Erlösgruppe bearbeiten",
+      "save": "Speichern",
+      "taxRateHintLabel": "Hinweis zum Steuersatz",
+      "taxRateHint": "Der Steuersatz ist fest. Bei geändertem Satz eine neue Gruppe anlegen und diese Gruppe deaktivieren; bestehende Rechnungen behalten ihren Satz."
+    },
+    "deactivate": {
+      "title": "„{{name}}“ deaktivieren?",
+      "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
+      "cancel": "Abbrechen",
+      "confirm": "Deaktivieren"
     }
   },
   "brands": {

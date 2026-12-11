@@ -175,7 +175,7 @@ export class AccountingExportReadinessService {
         select: { country_iso: true },
       }),
       this.prisma.revenueGroup.findMany({
-        where: { tenant_id: tenantId },
+        where: { tenant_id: tenantId, is_active: true },
         orderBy: { id: 'asc' },
         select: {
           id: true,

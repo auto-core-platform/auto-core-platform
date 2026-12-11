@@ -38,6 +38,14 @@ interface MarginRuleWithRelations {
   updatedAt: Date;
 }
 
+/** Deactivated groups stay on existing rules but cannot be newly picked. */
+function activeOnlyUnlessCurrent(
+  requestedId: number,
+  currentId: number | null,
+): { is_active?: true } {
+  return requestedId === currentId ? {} : { is_active: true };
+}
+
 @Injectable()
 export class MarginRuleService {
   constructor(
@@ -87,7 +95,11 @@ export class MarginRuleService {
 
     if (dto.revenue_group_id != null) {
       const revenueGroup = await this.prisma.revenueGroup.findFirst({
-        where: { id: dto.revenue_group_id, tenant_id: tenantId },
+        where: {
+          id: dto.revenue_group_id,
+          tenant_id: tenantId,
+          is_active: true,
+        },
         select: { id: true },
       });
       if (!revenueGroup) {
@@ -154,7 +166,14 @@ export class MarginRuleService {
 
     if (dto.revenue_group_id !== undefined && dto.revenue_group_id !== null) {
       const revenueGroup = await this.prisma.revenueGroup.findFirst({
-        where: { id: dto.revenue_group_id, tenant_id: tenantId },
+        where: {
+          id: dto.revenue_group_id,
+          tenant_id: tenantId,
+          ...activeOnlyUnlessCurrent(
+            dto.revenue_group_id,
+            existing.revenue_group_id,
+          ),
+        },
         select: { id: true },
       });
       if (!revenueGroup) {

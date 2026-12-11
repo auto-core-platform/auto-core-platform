@@ -1212,6 +1212,7 @@ model RevenueGroup {
   tax_rate       Decimal @db.Decimal(5, 2)
   account_number String
   is_default     Boolean @default(false)
+  is_active      Boolean @default(true)
 
   catalog_items CatalogItem[]
   marginRules   MarginRule[]

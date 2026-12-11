@@ -2243,6 +2243,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/revenue-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FinanceController_updateRevenueGroup"];
+        trace?: never;
+    };
     "/api/finance/analytics/revenue-by-group": {
         parameters: {
             query?: never;
@@ -11940,6 +11956,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default: boolean;
+            is_active: boolean;
+            /** @description Articles assigned to this group */
+            catalog_item_count: number;
+            /** @description Margin rules that use this group */
+            margin_rule_count: number;
         };
         CreateRevenueGroupDto: {
             name: string;
@@ -11947,6 +11968,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default?: boolean;
+        };
+        UpdateRevenueGroupDto: {
+            name?: string;
+            account_number?: string;
+            is_active?: boolean;
         };
         RevenueAnalyticsSliceDto: {
             name: string;
@@ -25386,6 +25412,31 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                };
+            };
+        };
+    };
+    FinanceController_updateRevenueGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRevenueGroupDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

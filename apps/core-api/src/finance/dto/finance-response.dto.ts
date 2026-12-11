@@ -65,6 +65,15 @@ export class RevenueGroupResponseDto {
 
   @ApiProperty()
   is_default!: boolean;
+
+  @ApiProperty()
+  is_active!: boolean;
+
+  @ApiProperty({ description: 'Articles assigned to this group' })
+  catalog_item_count!: number;
+
+  @ApiProperty({ description: 'Margin rules that use this group' })
+  margin_rule_count!: number;
 }
 
 export class RevenueAnalyticsSliceDto {

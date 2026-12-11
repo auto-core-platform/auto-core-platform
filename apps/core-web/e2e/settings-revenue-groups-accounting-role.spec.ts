@@ -4,7 +4,7 @@ import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 
 const ADD_BUTTON = /Gruppe/;
-const GROUP = { id: 'rg-1', name: 'Werkstatt', tax_rate: 20, account_number: '4000' };
+const GROUP = { id: 1, name: 'Werkstatt', tax_rate: 20, account_number: '4000', is_default: false, is_active: true, catalog_item_count: 0, margin_rule_count: 0 };
 
 async function openRevenueGroups(page: import('@playwright/test').Page, role: 'ACCOUNTING' | 'ADMIN') {
   await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role);
@@ -44,6 +44,7 @@ test.describe('Settings revenue groups create button (AUT-2173)', () => {
     await openRevenueGroups(page, 'ACCOUNTING');
     await expect(page.getByText('Werkstatt').first()).toBeVisible();
     await expect(page.getByRole('button', { name: ADD_BUTTON })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /bearbeiten/ })).toHaveCount(0);
     expect(errors).toEqual([]);
     await testInfo.attach('revenue-groups-accounting-no-add-de', {
       body: await page.screenshot(),

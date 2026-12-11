@@ -197,7 +197,11 @@
     },
     "toast": {
       "created": "Revenue group created",
-      "createFailed": "Failed to create revenue group"
+      "createFailed": "Failed to create revenue group",
+      "updated": "Revenue group saved",
+      "updateFailed": "Revenue group could not be saved",
+      "deactivated": "Revenue group deactivated",
+      "activated": "Revenue group activated"
     },
     "table": {
       "name": "Name",
@@ -205,7 +209,24 @@
       "accountNumber": "Account Number",
       "default": "Default",
       "defaultBadge": "Default",
-      "invalidRate": "Invalid rate"
+      "invalidRate": "Invalid rate",
+      "actions": "Actions",
+      "editAria": "Edit {{name}}",
+      "deactivateAria": "Deactivate {{name}}",
+      "activate": "Activate",
+      "inactiveBadge": "Inactive"
+    },
+    "editDialog": {
+      "title": "Edit revenue group",
+      "save": "Save",
+      "taxRateHintLabel": "Tax rate note",
+      "taxRateHint": "The tax rate is fixed. For a changed rate, create a new group and deactivate this one; existing invoices keep their rate."
+    },
+    "deactivate": {
+      "title": "Deactivate \"{{name}}\"?",
+      "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
+      "cancel": "Cancel",
+      "confirm": "Deactivate"
     }
   },
   "brands": {

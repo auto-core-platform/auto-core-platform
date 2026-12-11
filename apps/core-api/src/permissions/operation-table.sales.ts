@@ -246,6 +246,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'FinanceController.updateRevenueGroup': op(
+    'finance.revenue_group.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'FinanceController.getRevenueAnalytics': op(
     'finance.revenue_analytics.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

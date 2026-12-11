@@ -149,7 +149,7 @@ export class AccountingProfileService {
 
   private async loadRevenueGroups(tenantId: string) {
     return this.prisma.revenueGroup.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, is_active: true },
       orderBy: { id: 'asc' },
       select: {
         id: true,

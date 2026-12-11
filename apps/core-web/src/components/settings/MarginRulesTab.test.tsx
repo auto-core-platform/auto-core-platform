@@ -119,7 +119,7 @@ describe('MarginRulesTab', () => {
       isLoading: false,
     })
     ;(financeApi.useRevenueGroups as ReturnType<typeof vi.fn>).mockReturnValue({
-      data: [{ id: 2, name: 'Verschleißteile' }],
+      data: [{ id: 2, name: 'Verschleißteile', is_active: true }],
       isLoading: false,
     })
   })
