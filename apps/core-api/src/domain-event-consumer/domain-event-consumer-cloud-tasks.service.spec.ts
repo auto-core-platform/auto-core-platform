@@ -1,4 +1,5 @@
 import { InternalServerErrorException } from '@nestjs/common';
+import { CloudTasksClient } from '@google-cloud/tasks';
 import { DomainEventConsumerCloudTasksService } from './domain-event-consumer-cloud-tasks.service.js';
 import { signDomainEventConsumerTaskPayload } from './domain-event-consumer-task.payload.js';
 
@@ -11,11 +12,6 @@ const QUEUE_ENV = {
   CLOUD_TASKS_ENABLED: 'true',
 };
 const CONSUMER_KEY = 'workshop_estimate.decided.v1:internal_notice';
-
-type ClientMock = {
-  createTask: jest.Mock;
-  getProjectId: jest.Mock;
-};
 
 describe('DomainEventConsumerCloudTasksService', () => {
   const saved: Record<string, string | undefined> = {};
@@ -41,32 +37,34 @@ describe('DomainEventConsumerCloudTasksService', () => {
     }
   });
 
-  function createService(): {
-    service: DomainEventConsumerCloudTasksService;
-    client: ClientMock;
-  } {
-    const service = new DomainEventConsumerCloudTasksService();
-    const client = (service as unknown as { client: ClientMock }).client;
-    jest.spyOn(client, 'createTask').mockResolvedValue([{ name: 'task' }]);
-    jest
-      .spyOn(client, 'getProjectId')
-      .mockResolvedValue('auto-core-platform-test');
-    return { service, client };
+  function createService() {
+    const createTask = jest.spyOn(
+      CloudTasksClient.prototype,
+      'createTask',
+    ) as unknown as jest.Mock;
+    createTask.mockResolvedValue([{ name: 'task' }]);
+    const getProjectId = jest.spyOn(
+      CloudTasksClient.prototype,
+      'getProjectId',
+    ) as unknown as jest.Mock;
+    getProjectId.mockResolvedValue('auto-core-platform-test');
+    return {
+      service: new DomainEventConsumerCloudTasksService(),
+      client: { createTask, getProjectId },
+    };
   }
 
   it('is enabled with the full notification queue configuration', () => {
     expect(createService().service.isEnabled()).toBe(true);
   });
 
-  it('is disabled without the notification queue', () => {
+  it.each([
+    ['CLOUD_TASKS_NOTIFICATION_QUEUE', undefined],
+    ['CLOUD_TASKS_ENABLED', 'false'],
+  ])('is disabled when %s is %s', (key, value) => {
     const { service } = createService();
-    delete process.env.CLOUD_TASKS_NOTIFICATION_QUEUE;
-    expect(service.isEnabled()).toBe(false);
-  });
-
-  it('honours an explicit CLOUD_TASKS_ENABLED=false', () => {
-    const { service } = createService();
-    process.env.CLOUD_TASKS_ENABLED = 'false';
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
     expect(service.isEnabled()).toBe(false);
   });
 
@@ -124,11 +122,9 @@ describe('DomainEventConsumerCloudTasksService', () => {
         };
       };
     };
-    expect(
-      task.httpRequest.url.endsWith(
-        'domain-event-consumers/workshop_estimate.decided.v1%3Ainternal_notice/worker',
-      ),
-    ).toBe(true);
+    expect(task.httpRequest.url).toBe(
+      'https://worker.example/api/domain-event-consumers/workshop_estimate.decided.v1%3Ainternal_notice/worker',
+    );
     expect(task.httpRequest.headers).toMatchObject({
       'x-tenant-id': 'tenant-1',
     });
