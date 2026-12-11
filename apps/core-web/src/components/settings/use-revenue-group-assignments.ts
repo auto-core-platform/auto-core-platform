@@ -15,7 +15,8 @@ export function useRevenueGroupAssignments(groups: readonly RevenueGroup[] | und
     [enabled, entitiesQuery.data],
   )
   const profileQueries = useAccountingProfiles(activeEntities.map((entity) => entity.id))
-  const profiles = profileQueries.map((query) => query.data)
+  // While a refetch runs (e.g. after creating a group) cached data may predate the new category.
+  const profiles = profileQueries.map((query) => (query.isFetching ? undefined : query.data))
   const assignments = buildRevenueGroupAssignments(groups ?? [], activeEntities, profiles)
   const first = activeEntities[0]
   return { assignments, assignPath: first ? accountingProfilePath(first.id) : null }

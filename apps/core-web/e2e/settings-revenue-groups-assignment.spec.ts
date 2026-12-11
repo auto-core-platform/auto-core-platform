@@ -1,7 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { trackErrors } from './utils/track-errors';
-import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories';
+import {
+  createMockAccountingProfile,
+  createMockFinanceSettings,
+  createMockLegalEntity,
+  createMockListResponse,
+} from './utils/mock-factories';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 
@@ -41,6 +46,13 @@ async function open(page: Page, initiallyUnmapped: string[]) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${ENTITY.id}/accounting-profile`), (route) =>
     route.fulfill(json(profile(unmapped))),
   );
+  // Requests of the profile page the toast action opens; without mocks they hit the absent backend.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
+    route.fulfill(json(createMockFinanceSettings({ lock_date: null }))),
+  );
+  for (const path of ['/api/tenant-members', '/api/finance/accounting-exports']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(createMockListResponse([]))));
+  }
   await page.goto('/settings/revenue-groups');
   await page.waitForLoadState('networkidle');
 }
@@ -64,7 +76,7 @@ test.describe('Revenue groups: accounting assignment (AUT-2172)', () => {
   test('shows every group as assigned when nothing is unmapped', async ({ page }, testInfo) => {
     await open(page, []);
     await expect(page.getByText(rg.table.assigned)).toHaveCount(2);
-    await expect(page.getByRole('link', { name: /Fehlt bei/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: rg.table.missingAt.replace('{{entity}}', ENTITY.name) })).toHaveCount(0);
     await testInfo.attach('revenue-groups-assignment-all-assigned-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -93,6 +105,7 @@ test.describe('Revenue groups: accounting assignment (AUT-2172)', () => {
     });
     await action.click();
     await expect(page).toHaveURL(/\/settings\/finance\?subtab=accounting-export&legalEntityId=le-1/);
+    await page.waitForLoadState('networkidle');
     expect(errors).toEqual([]);
   });
 });
