@@ -69,65 +69,63 @@ for (const viewport of [
 
     test('WHEN the dialog opens THEN only the core fields, the required marker and the first name focus show without scrolling', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
-      await mockCustomers(page, () => undefined);
-      await openDialog(page);
-
-      for (const label of [D.type, D.firstName, D.lastName, D.phone, D.email]) {
-        await expectInView(page, page.getByLabel(label).first());
-      }
-      await expect(page.getByLabel(D.firstName)).toBeFocused();
-      await expect(page.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'true');
-      await expect(page.getByText(D.requiredHint)).toBeVisible();
-      await expect(page.getByRole('button', { name: D.moreDetails })).toHaveAttribute('aria-expanded', 'false');
-      for (const label of [D.street, D.zip, D.city, D.paymentTerms.days, D.paymentTerms.text]) {
-        await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeHidden();
-      }
-      await expect(page.getByRole('button', { name: D.createCustomer })).toBeInViewport();
-      await expectNoPageScroll(page);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-create-core-fields-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-
-    test('WHEN "Weitere Angaben" is opened THEN every former field is reachable and a hidden error opens the section', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
       let created: Record<string, unknown> | null = null;
       await mockCustomers(page, (body) => {
         created = body;
       });
       await openDialog(page);
 
-      const more = page.getByRole('button', { name: D.moreDetails });
-      expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await more.click();
-      await expect(more).toHaveAttribute('aria-expanded', 'true');
-      for (const label of [D.street, D.zip, D.city, D.country, D.paymentTerms.days, D.paymentTerms.text]) {
-        await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeVisible();
-      }
-      for (const label of [DE_CUSTOMERS.salutation.title, DE_CUSTOMERS.salutation.titleSuffix, DE_CUSTOMERS.salutation.letterSalutation]) {
-        await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeAttached();
-      }
-      await expect(page.getByRole('dialog').getByTestId('customer-price-group-select')).toBeAttached();
-      await expect(page.getByRole('dialog').getByRole('combobox', { name: DE_CUSTOMERS.block.label })).toBeAttached();
-      await testInfo.attach(`customer-create-more-details-open-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+      await test.step('the dialog opens with only the core fields, the required marker and first-name focus', async () => {
+        for (const label of [D.type, D.firstName, D.lastName, D.phone, D.email]) {
+          await expectInView(page, page.getByLabel(label).first());
+        }
+        await expect(page.getByLabel(D.firstName)).toBeFocused();
+        await expect(page.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'true');
+        await expect(page.getByText(D.requiredHint)).toBeVisible();
+        await expect(page.getByRole('button', { name: D.moreDetails })).toHaveAttribute('aria-expanded', 'false');
+        for (const label of [D.street, D.zip, D.city, D.paymentTerms.days, D.paymentTerms.text]) {
+          await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeHidden();
+        }
+        await expect(page.getByRole('button', { name: D.createCustomer })).toBeInViewport();
+        await expectNoPageScroll(page);
+        expect(problems).toEqual([]);
+        await testInfo.attach(`customer-create-core-fields-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
 
-      await page.getByLabel(D.lastName).fill('Muster');
-      await page.getByLabel(D.paymentTerms.days).fill('-3');
-      await more.click();
-      await expect(more).toHaveAttribute('aria-expanded', 'false');
-      await page.getByRole('button', { name: D.createCustomer }).click();
-      await expect(more).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.getByText(D.paymentTerms.errors.range.replace('{{max}}', '365'))).toBeVisible();
-      expect(created).toBeNull();
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-create-hidden-error-opens-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+      await test.step('Weitere Angaben reveals every former field and a hidden error reopens the section', async () => {
+        const more = page.getByRole('button', { name: D.moreDetails });
+        expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await more.click();
+        await expect(more).toHaveAttribute('aria-expanded', 'true');
+        for (const label of [D.street, D.zip, D.city, D.country, D.paymentTerms.days, D.paymentTerms.text]) {
+          await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeVisible();
+        }
+        for (const label of [DE_CUSTOMERS.salutation.title, DE_CUSTOMERS.salutation.titleSuffix, DE_CUSTOMERS.salutation.letterSalutation]) {
+          await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeAttached();
+        }
+        await expect(page.getByRole('dialog').getByTestId('customer-price-group-select')).toBeAttached();
+        await expect(page.getByRole('dialog').getByRole('combobox', { name: DE_CUSTOMERS.block.label })).toBeAttached();
+        await testInfo.attach(`customer-create-more-details-open-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+
+        await page.getByLabel(D.lastName).fill('Muster');
+        await page.getByLabel(D.paymentTerms.days).fill('-3');
+        await more.click();
+        await expect(more).toHaveAttribute('aria-expanded', 'false');
+        await page.getByRole('button', { name: D.createCustomer }).click();
+        await expect(more).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByText(D.paymentTerms.errors.range.replace('{{max}}', '365'))).toBeVisible();
+        expect(created).toBeNull();
+        expect(problems).toEqual([]);
+        await testInfo.attach(`customer-create-hidden-error-opens-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
     });
 

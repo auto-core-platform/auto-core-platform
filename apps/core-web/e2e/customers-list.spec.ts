@@ -90,62 +90,64 @@ test.describe('Customers list row navigation (AUT-220)', () => {
   }
 
   test('each row opens the matching customer peek and Open in full reaches detail', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-    await corePage.navigate('/customers');
-    await expectNoCriticalA11yViolations(page);
+    await test.step('each row opens the matching peek and Open in full reaches detail', async () => {
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await expectNoCriticalA11yViolations(page);
 
-    await clickRowAndExpectPeek(page, 'Max Mustermann3', 'cust-max', 'Max Mustermann3');
-    await clickRowAndExpectPeek(page, 'Anna Alpin', 'cust-anna', 'Anna Alpin');
-    await clickRowAndExpectPeek(page, 'Klaus Kombi', 'cust-klaus', 'Klaus Kombi');
-    await clickRowAndExpectPeek(page, 'Susi Sorglos', 'cust-susi', 'Susi Sorglos');
-    await clickRowAndExpectPeek(page, 'Thomas Turboschrauber', 'cust-thomas', 'Thomas Turboschrauber');
+      await clickRowAndExpectPeek(page, 'Max Mustermann3', 'cust-max', 'Max Mustermann3');
+      await clickRowAndExpectPeek(page, 'Anna Alpin', 'cust-anna', 'Anna Alpin');
+      await clickRowAndExpectPeek(page, 'Klaus Kombi', 'cust-klaus', 'Klaus Kombi');
+      await clickRowAndExpectPeek(page, 'Susi Sorglos', 'cust-susi', 'Susi Sorglos');
+      await clickRowAndExpectPeek(page, 'Thomas Turboschrauber', 'cust-thomas', 'Thomas Turboschrauber');
 
-    const annaRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Anna Alpin' }).first();
-    await annaRow.getByText('Anna Alpin').click();
-    await expectListPeekForRecord(page, 'cust-anna', 'Anna Alpin');
-    await openListPeekInFull(page);
-    await expect(page).toHaveURL(/\/customers\/cust-anna$/);
-  });
+      const annaRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Anna Alpin' }).first();
+      await annaRow.getByText('Anna Alpin').click();
+      await expectListPeekForRecord(page, 'cust-anna', 'Anna Alpin');
+      await openListPeekInFull(page);
+      await expect(page).toHaveURL(/\/customers\/cust-anna$/);
+    });
 
-  test('row clicks stay correct after scrolling a short viewport (AUT-220)', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
-    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-    await corePage.navigate('/customers');
-
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Max Mustermann3' }).first();
-    await row.getByText('Max Mustermann3').click();
-    await expectListPeekForRecord(page, 'cust-max', 'Max Mustermann3');
-    await openListPeekInFull(page);
-    await expect(page).toHaveURL(/\/customers\/cust-max$/);
-  });
-
-  test('mouse click at row center opens the matching customer peek (AUT-220)', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-    await corePage.navigate('/customers');
-
-    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Anna Alpin' }).first();
-    await expect(row).toBeVisible();
-    const box = await row.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await expectListPeekForRecord(page, 'cust-anna', 'Anna Alpin');
-    await openListPeekInFull(page);
-    await expect(page).toHaveURL(/\/customers\/cust-anna$/);
-  });
-
-  // AUT-883 validation: the create entry of the customer list was 36px high on a phone (the vehicle list's is 44px).
-  for (const width of PHONE_WIDTHS) {
-    test(`${width}px: the create button is a 44px touch target inside the screen`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
+    await test.step('mouse click at the row center opens the matching customer peek', async () => {
       const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
       await corePage.navigate('/customers');
 
-      const box = (await corePage.createButton.first().boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Anna Alpin' }).first();
+      await expect(row).toBeVisible();
+      const box = await row.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await expectListPeekForRecord(page, 'cust-anna', 'Anna Alpin');
+      await openListPeekInFull(page);
+      await expect(page).toHaveURL(/\/customers\/cust-anna$/);
     });
-  }
+
+    await test.step('row clicks stay correct after scrolling a 1280x520 viewport', async () => {
+      await page.setViewportSize({ width: 1280, height: 520 });
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Max Mustermann3' }).first();
+      await row.getByText('Max Mustermann3').click();
+      await expectListPeekForRecord(page, 'cust-max', 'Max Mustermann3');
+      await openListPeekInFull(page);
+      await expect(page).toHaveURL(/\/customers\/cust-max$/);
+    });
+
+    // AUT-883 validation: the create entry of the customer list was 36px high on a phone (the vehicle list's is 44px).
+    await test.step('create button is a 44px touch target inside the screen at 375 and 390', async () => {
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 844 });
+        const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+        await corePage.navigate('/customers');
+
+        const box = (await corePage.createButton.first().boundingBox())!;
+        expect(box.height, `${width}px create button height`).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width, `${width}px create button right edge`).toBeLessThanOrEqual(width);
+      }
+    });
+  });
 
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
@@ -220,79 +222,81 @@ test.describe('Customers list row navigation (AUT-220)', () => {
   }
 
   test('WHEN the customer list is shown at 375px with an email such as qa@auto.core.at THEN the visible text does not split inside auto or core', async ({ page }, testInfo) => {
-    const widths = [
-      { width: 1280, height: 900, shot: 'customer-list-email-wrap-de-1280' },
-      { width: 375, height: 812, shot: 'customer-list-email-wrap-de-375' },
-      { width: 390, height: 844, shot: 'customer-list-email-wrap-de-390' },
-    ] as const;
+    await test.step('emails do not split inside auto or core at 1280, 375 and 390', async () => {
+      const widths = [
+        { width: 1280, height: 900, shot: 'customer-list-email-wrap-de-1280' },
+        { width: 375, height: 812, shot: 'customer-list-email-wrap-de-375' },
+        { width: 390, height: 844, shot: 'customer-list-email-wrap-de-390' },
+      ] as const;
 
-    for (const viewport of widths) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await showContactEmails(page);
+      for (const viewport of widths) {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await showContactEmails(page);
 
-      const shortRow = page.locator('[data-table-row="true"]').filter({ hasText: 'QA Kontakt' });
-      const short = shortRow.getByText(shortEmail, { exact: true });
-      await expect(short).toBeVisible();
-      const shortLayout = await emailLayout(short);
-      expect(shortLayout.broken, `${viewport.width}px splits a token in ${shortEmail}`).toEqual([]);
-      expect(shortLayout.text, 'saved email is rendered unchanged').toBe(shortEmail);
-      expect(shortLayout.lineCount, `${viewport.width}px wraps ${shortEmail}`).toBe(1);
+        const shortRow = page.locator('[data-table-row="true"]').filter({ hasText: 'QA Kontakt' });
+        const short = shortRow.getByText(shortEmail, { exact: true });
+        await expect(short).toBeVisible();
+        const shortLayout = await emailLayout(short);
+        expect(shortLayout.broken, `${viewport.width}px splits a token in ${shortEmail}`).toEqual([]);
+        expect(shortLayout.text, 'saved email is rendered unchanged').toBe(shortEmail);
+        expect(shortLayout.lineCount, `${viewport.width}px wraps ${shortEmail}`).toBe(1);
 
-      const longRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Lange Adresse' });
-      const long = longRow.getByText(longEmail, { exact: true });
-      await expect(long).toBeVisible();
-      const longLayout = await emailLayout(long);
-      expect(longLayout.broken, `${viewport.width}px splits a token in the long address`).toEqual([]);
-      expect(longLayout.text, 'saved email is rendered unchanged').toBe(longEmail);
+        const longRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Lange Adresse' });
+        const long = longRow.getByText(longEmail, { exact: true });
+        await expect(long).toBeVisible();
+        const longLayout = await emailLayout(long);
+        expect(longLayout.broken, `${viewport.width}px splits a token in the long address`).toEqual([]);
+        expect(longLayout.text, 'saved email is rendered unchanged').toBe(longEmail);
 
-      if (viewport.width < 768) {
-        const tel = shortRow.locator('a[href^="tel:"]');
-        await expect(tel).toHaveText(contactPhone);
-        await expect(tel).toHaveAttribute('href', 'tel:+436607654321');
-        const box = (await tel.boundingBox())!;
-        expect(box.height).toBeGreaterThanOrEqual(43.5);
-        expect(box.width).toBeGreaterThanOrEqual(43.5);
-        expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
-        const emailBox = (await long.boundingBox())!;
-        expect(emailBox.x + emailBox.width).toBeLessThanOrEqual(viewport.width + 1);
+        if (viewport.width < 768) {
+          const tel = shortRow.locator('a[href^="tel:"]');
+          await expect(tel).toHaveText(contactPhone);
+          await expect(tel).toHaveAttribute('href', 'tel:+436607654321');
+          const box = (await tel.boundingBox())!;
+          expect(box.height).toBeGreaterThanOrEqual(43.5);
+          expect(box.width).toBeGreaterThanOrEqual(43.5);
+          expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+          const emailBox = (await long.boundingBox())!;
+          expect(emailBox.x + emailBox.width).toBeLessThanOrEqual(viewport.width + 1);
+        }
+
+        await expect(short).toBeVisible();
+        await testInfo.attach(viewport.shot, { body: await page.screenshot(), contentType: 'image/png' });
       }
-
-      await expect(short).toBeVisible();
-      await testInfo.attach(viewport.shot, { body: await page.screenshot(), contentType: 'image/png' });
-    }
-  });
-
-  test('WHEN the customer email is truncated at 375px THEN the full address is available on the title', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await showContactEmails(page);
-
-    const long = page.locator('[data-table-row="true"]').filter({ hasText: 'Lange Adresse' }).getByText(longEmail, { exact: true });
-    await expect(long).toBeVisible();
-    const layout = await emailLayout(long);
-    expect(layout.lineCount, 'truncated address stays on one line').toBe(1);
-    expect(layout.scrollWidth, 'address is truncated rather than fully expanded').toBeGreaterThan(layout.clientWidth);
-    expect(layout.title, 'full address on title').toBe(longEmail);
-    expect(layout.text, 'saved email is rendered unchanged').toBe(longEmail);
-    await long.hover();
-    const tip = page.getByRole('tooltip');
-    await expect(tip).toHaveText(longEmail);
-    await expect(async () => {
-      expect(await tip.evaluate((node) => Number(getComputedStyle(node).opacity))).toBe(1);
-    }).toPass();
-    await expect(long).toBeVisible();
-    await testInfo.attach('customer-list-email-truncated-title-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
     });
 
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await expect(long).toBeVisible();
-    await expect(long).toHaveAttribute('title', longEmail);
-    await long.hover();
-    await expect(page.getByRole('tooltip')).toHaveText(longEmail);
-    await testInfo.attach('customer-list-email-title-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+    await test.step('a truncated email at 375px keeps the full address on the title and tooltip, also at 1280', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await showContactEmails(page);
+
+      const long = page.locator('[data-table-row="true"]').filter({ hasText: 'Lange Adresse' }).getByText(longEmail, { exact: true });
+      await expect(long).toBeVisible();
+      const layout = await emailLayout(long);
+      expect(layout.lineCount, 'truncated address stays on one line').toBe(1);
+      expect(layout.scrollWidth, 'address is truncated rather than fully expanded').toBeGreaterThan(layout.clientWidth);
+      expect(layout.title, 'full address on title').toBe(longEmail);
+      expect(layout.text, 'saved email is rendered unchanged').toBe(longEmail);
+      await long.hover();
+      const tip = page.getByRole('tooltip');
+      await expect(tip).toHaveText(longEmail);
+      await expect(async () => {
+        expect(await tip.evaluate((node) => Number(getComputedStyle(node).opacity))).toBe(1);
+      }).toPass();
+      await expect(long).toBeVisible();
+      await testInfo.attach('customer-list-email-truncated-title-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect(long).toBeVisible();
+      await expect(long).toHaveAttribute('title', longEmail);
+      await long.hover();
+      await expect(page.getByRole('tooltip')).toHaveText(longEmail);
+      await testInfo.attach('customer-list-email-title-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 });

@@ -116,58 +116,42 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       });
     });
 
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    await page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices }).click();
+    await test.step('Rechnungen chip filters the timeline and persists the filter in the URL (desktop)', async () => {
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices }).click();
 
-    await expect(page).toHaveURL(/types=invoice(%2C|,)credit_note/);
-    await expect(page.getByText('RE-2026-0042')).toBeVisible();
-    await expect(page.getByText('GS-2026-0005')).toBeVisible();
-    await expect(page.getByText('WO-2026-0015')).not.toBeVisible();
+      await expect(page).toHaveURL(/types=invoice(%2C|,)credit_note/);
+      await expect(page.getByText('RE-2026-0042')).toBeVisible();
+      await expect(page.getByText('GS-2026-0005')).toBeVisible();
+      await expect(page.getByText('WO-2026-0015')).not.toBeVisible();
 
-    await testInfo.attach('customer-activity-invoices-filter-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await testInfo.attach('customer-activity-invoices-filter-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
-  });
 
-  test('375px: filter chips and record links meet 44px tap target without horizontal overflow', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
-      }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: sampleItems, meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-      }),
-    );
+    await test.step('375px: filter chips and record links meet 44px tap target without horizontal overflow', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
+      await expect(invoicesChip).toBeVisible();
+      expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-    await page.goto(`/customers/${CUSTOMER_ID}`);
-    const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
-    await expect(invoicesChip).toBeVisible();
-    expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
+      expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-    const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
-    expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(hasHorizontalOverflow).toBe(false);
 
-    const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    expect(hasHorizontalOverflow).toBe(false);
+      await openLink.scrollIntoViewIfNeeded();
+      await expect(invoicesChip).toBeInViewport();
+      await expect(openLink).toBeInViewport();
 
-    await openLink.scrollIntoViewIfNeeded();
-    await expect(invoicesChip).toBeInViewport();
-    await expect(openLink).toBeInViewport();
-
-    await testInfo.attach('customer-activity-mobile-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await testInfo.attach('customer-activity-mobile-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 });
@@ -800,85 +784,85 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
     await mockCustomerDetailForPhone(page);
 
-    for (const width of PHONE_WIDTHS) {
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+    await test.step('Kontaktpräferenzen at 375, 390 and 1280: Aktueller Stand is visible without inner scroll or page overflow', async () => {
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
 
+        const panel = page.getByRole('tabpanel');
+        await expect(panel.getByText(DE_CONSENT_PURPOSE.PICKERL_REMINDER).first()).toBeVisible();
+        await expectNoInnerHorizontalScroll(panel);
+        await expectNoPageScroll(page);
+
+        const statusLabel = panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first();
+        await expectWithinWidth(statusLabel, width);
+        await expectWithinWidth(panel.getByText(DE_STATUS.GRANTED).first(), width);
+        await expectWithinWidth(panel.getByText(DE_STATUS.REVOKED).first(), width);
+
+        await statusLabel.scrollIntoViewIfNeeded();
+        await testInfo.attach(`customer-consent-phone-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 });
       const panel = page.getByRole('tabpanel');
-      await expect(panel.getByText(DE_CONSENT_PURPOSE.PICKERL_REMINDER).first()).toBeVisible();
-      await expectNoInnerHorizontalScroll(panel);
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.channel }).first()).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.purpose }).first()).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.status }).first()).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.allowed })).toBeVisible();
+      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded })).toBeVisible();
       await expectNoPageScroll(page);
 
-      const statusLabel = panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first();
-      await expectWithinWidth(statusLabel, width);
-      await expectWithinWidth(panel.getByText(DE_STATUS.GRANTED).first(), width);
-      await expectWithinWidth(panel.getByText(DE_STATUS.REVOKED).first(), width);
-
-      await statusLabel.scrollIntoViewIfNeeded();
-      await testInfo.attach(`customer-consent-phone-de-${width}`, {
+      await testInfo.attach('customer-consent-desktop-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-    }
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const panel = page.getByRole('tabpanel');
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.channel }).first()).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.purpose }).first()).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.status }).first()).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.allowed })).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded })).toBeVisible();
-    await expectNoPageScroll(page);
-
-    await testInfo.attach('customer-consent-desktop-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
     });
-  });
 
-  test('WHEN Fahrzeuge is opened at 375, 390, and 1280 THEN FIN is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
-    await mockCustomerDetailForPhone(page);
+    await test.step('Fahrzeuge at 375, 390 and 1280: FIN is visible without inner scroll or page overflow', async () => {
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
 
-    for (const width of PHONE_WIDTHS) {
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
+        const panel = page.getByRole('tabpanel');
+        await expect(panel.getByText('Volkswagen Golf')).toBeVisible();
+        await expectNoInnerHorizontalScroll(panel);
+        await expectNoPageScroll(page);
 
+        const vinValue = panel.getByText('WVWZZZ1JZXW000001');
+        await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
+        await expectWithinWidth(vinValue, width);
+        await expectWithinWidth(panel.getByText('W-12345AB'), width);
+
+        await vinValue.scrollIntoViewIfNeeded();
+        await testInfo.attach(`customer-vehicles-phone-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 });
       const panel = page.getByRole('tabpanel');
-      await expect(panel.getByText('Volkswagen Golf')).toBeVisible();
-      await expectNoInnerHorizontalScroll(panel);
+      const vehicleHeaders = [
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.makeModel }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.plate }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.vin }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.role }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.validity }),
+        panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.partyStatus }),
+      ];
+      await vehicleHeaders[0].scrollIntoViewIfNeeded();
+      for (const header of vehicleHeaders) {
+        await expectWithinViewport(header, 1280, 800);
+      }
       await expectNoPageScroll(page);
 
-      const vinValue = panel.getByText('WVWZZZ1JZXW000001');
-      await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
-      await expectWithinWidth(vinValue, width);
-      await expectWithinWidth(panel.getByText('W-12345AB'), width);
-
-      await vinValue.scrollIntoViewIfNeeded();
-      await testInfo.attach(`customer-vehicles-phone-de-${width}`, {
+      await testInfo.attach('customer-vehicles-desktop-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-    }
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const panel = page.getByRole('tabpanel');
-    const vehicleHeaders = [
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.makeModel }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.plate }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.vin }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.role }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.validity }),
-      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.partyStatus }),
-    ];
-    await vehicleHeaders[0].scrollIntoViewIfNeeded();
-    for (const header of vehicleHeaders) {
-      await expectWithinViewport(header, 1280, 800);
-    }
-    await expectNoPageScroll(page);
-
-    await testInfo.attach('customer-vehicles-desktop-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
     });
   });
 });
