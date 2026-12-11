@@ -27,6 +27,8 @@ export type TyreSetListQueryParams = {
   feeOpen?: 'true'
   pageSize?: number
   page?: number
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
 }
 
 function optionalFilter(value: string): string | undefined {
@@ -36,7 +38,7 @@ function optionalFilter(value: string): string | undefined {
 /** Maps filter UI state and table pagination into the tyre-sets list API params. */
 export function buildTyreSetListParams(
   filters: TyreStorageListFilterState,
-  queryParams: Pick<DataTableQueryParams, 'page' | 'pageSize'>,
+  queryParams: Pick<DataTableQueryParams, 'page' | 'pageSize' | 'sortField' | 'sortDirection'>,
 ): TyreSetListQueryParams {
   return {
     search: filters.search || undefined,
@@ -49,6 +51,8 @@ export function buildTyreSetListParams(
     feeOpen: filters.fee === TYRE_STORAGE_FEE_OPEN ? 'true' : undefined,
     pageSize: queryParams.pageSize,
     page: queryParams.page,
+    sortField: queryParams.sortField,
+    sortDirection: queryParams.sortField ? queryParams.sortDirection : undefined,
   }
 }
 

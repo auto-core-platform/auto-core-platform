@@ -19,8 +19,8 @@ export const TYRE_SET_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.tyreSets;
 const TYRE_SET_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
- * Cursor-capable tyre set sorts (ADR-0035 §3): scalar, never-null columns of the row. The offset list has no
- * client sort; it orders by `updatedAt DESC`, which is the only cursor sort.
+ * Cursor-capable tyre set sorts (ADR-0035 §3): scalar, never-null columns of the row. The offset list sorts by
+ * more columns (tyre-set-list.sort.ts); `updatedAt` is the only cursor sort.
  */
 const TYRE_SET_CURSOR_SORTS: Record<'updatedAt', CursorSortConfig> = {
   updatedAt: { prismaField: 'updatedAt', valueKind: 'date', nullable: false },

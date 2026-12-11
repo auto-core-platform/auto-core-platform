@@ -33,6 +33,8 @@ export function useTyreStorageListData(filters: ListDataInput, queryParams: Data
       filters.status,
       queryParams.page,
       queryParams.pageSize,
+      queryParams.sortField,
+      queryParams.sortDirection,
     ],
   )
 

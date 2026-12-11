@@ -38,6 +38,7 @@ export function initialDraft(existing: TyreSet | null | undefined, vehicleId: st
     workshopOrderId: '',
     odometer: '',
     billStorageFee: true,
+    duplicateConfirmed: false,
   }
 }
 

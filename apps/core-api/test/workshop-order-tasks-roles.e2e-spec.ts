@@ -693,6 +693,40 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     });
   });
 
+  describe('GET /api/workshop/pick-shortages (AUT-2043)', () => {
+    it('refuses TECH with 403', async () => {
+      const { orderId } = await createTestOrder();
+      await api()
+        .get(`/api/workshop/pick-shortages?orderIds=${orderId}`)
+        .set('Authorization', `Bearer ${techToken}`)
+        .expect(403);
+    });
+
+    it('rejects a missing or malformed id list with 400', async () => {
+      await api()
+        .get('/api/workshop/pick-shortages?orderIds=not-a-uuid')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(400);
+    });
+
+    it.each(backOfficeTokens)(
+      'allows %s and lists only the orders in Fehlmenge',
+      async (_role, getToken) => {
+        const short = await createPickFixture({ reserve: false, onHand: 0 });
+        const covered = await createPickFixture({ reserve: false, onHand: 3 });
+
+        const res = await api()
+          .get(
+            `/api/workshop/pick-shortages?orderIds=${short.orderId},${covered.orderId}`,
+          )
+          .set('Authorization', `Bearer ${getToken()}`)
+          .expect(200);
+
+        expect(res.body.shortageOrderIds).toEqual([short.orderId]);
+      },
+    );
+  });
+
   describe('POST /api/workshop/orders/:id/pick-parts without a prior reservation (AUT-2038)', () => {
     const pickOne = (
       fixture: { orderId: string; toteId: string; lineId: string },

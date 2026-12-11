@@ -354,6 +354,73 @@ describe('Tyre storage cursor list (AUT-962 e2e)', () => {
     }
   });
 
+  // AUT-2094: the list search finds the same fields as Ctrl+K and stays on tenant and active site.
+  it('search finds a set by customer words, label, bin, brand and plate, only on the active site', async () => {
+    const gruber = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        first_name: 'Markus',
+        last_name: 'Gruber',
+        email: `tyre-gruber-${Date.now()}@example.com`,
+        type: 'PRIVATE',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        customer_id: gruber.id,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2020,
+        plate: 'G-482 UA',
+        plate_normalized: 'G482UA',
+      },
+    });
+    const base = {
+      tenant_id: tenant.tenantId,
+      customer_id: gruber.id,
+      vehicle_id: vehicle.id,
+      season: TyreSeason.WINTER,
+    };
+    await prisma.tyreSet.create({
+      data: {
+        ...base,
+        site_id: siteId,
+        number: testTyreSetNumber(),
+        label: 'Octavia Winter',
+        bin_label: 'R-02',
+        brand: 'Michelin',
+      },
+    });
+    await prisma.tyreSet.create({
+      data: {
+        ...base,
+        site_id: otherSiteId,
+        number: testTyreSetNumber(),
+        label: 'Octavia Winter other site',
+        bin_label: 'R-02',
+      },
+    });
+    await seedSets([{}]);
+    for (const search of [
+      'Gruber',
+      'Markus Gruber',
+      'gruber markus',
+      'Octavia',
+      'R-02',
+      'Michelin',
+      'g 482 ua',
+    ]) {
+      const page = await list({ search }).expect(200);
+      const labels = (page.body.data as { label: string }[]).map(
+        (row) => `${search}: ${row.label}`,
+      );
+      expect(labels).toEqual([`${search}: Octavia Winter`]);
+    }
+    const none = await list({ search: 'Nobody' }).expect(200);
+    expect(none.body.data as unknown[]).toHaveLength(0);
+  });
+
   // Regression: a cursor from one filter set served for another (cursor hash not bound to filters).
   it('binds the cursor to its filters', async () => {
     await seedSets([{}, {}, {}]);

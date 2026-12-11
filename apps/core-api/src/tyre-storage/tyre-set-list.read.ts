@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
+import { buildTyreSetListOrderBy } from './tyre-set-list.sort.js';
 import {
   buildTyreSetListWhere,
   type TyreSetFeeOpenPeriod,
@@ -59,7 +60,7 @@ export async function queryTyreSetsForList<T>(
     prisma.tyreSet.findMany({
       where,
       include: tyreSetListInclude,
-      orderBy: { updatedAt: 'desc' },
+      orderBy: buildTyreSetListOrderBy(query.sortField, query.sortDirection),
       skip,
       take: pageSize,
     }),

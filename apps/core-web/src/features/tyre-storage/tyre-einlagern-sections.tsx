@@ -13,6 +13,7 @@ import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
 import { NoRackHint } from './NoRackHint'
 import { StorageFeeOption } from './StorageFeeOption'
+import { SameSeasonSets } from './SameSeasonSets'
 import { seasonLabelKey, type EinlagernDraft, type EinlagernStep } from './tyre-einlagern-model'
 
 type Season = components['schemas']['TyreSeason']
@@ -73,6 +74,8 @@ type SetSectionProps = {
   vehicles: VehicleOption[]
   showErrors: boolean
   presetCustomer: boolean
+  sameSeasonSets: TyreSet[]
+  onReuse: (set: TyreSet) => void
 }
 
 function CustomerField({ draft, update, invalid }: { draft: EinlagernDraft; update: Patch; invalid: boolean }) {
@@ -122,7 +125,7 @@ function missingSetFields(draft: EinlagernDraft, show: boolean) {
   }
 }
 
-export function SetSectionFields({ draft, update, vehicles, showErrors, presetCustomer }: SetSectionProps) {
+export function SetSectionFields({ draft, update, vehicles, showErrors, presetCustomer, sameSeasonSets, onReuse }: SetSectionProps) {
   const { t } = useTranslation('inventory')
   const missing = missingSetFields(draft, showErrors)
   return (
@@ -130,14 +133,16 @@ export function SetSectionFields({ draft, update, vehicles, showErrors, presetCu
       <CustomerField draft={draft} update={update} invalid={missing.customer} />
       <VehicleField value={draft.vehicleId} vehicles={vehicles} invalid={missing.vehicle}
         noVehicles={Boolean(draft.customer) && vehicles.length === 0}
-        disabled={!draft.customer && !presetCustomer} onChange={(vehicleId) => update({ vehicleId })} />
+        disabled={!draft.customer && !presetCustomer} onChange={(vehicleId) => update({ vehicleId, duplicateConfirmed: false })} />
       <Field id="einlagern-season" label={t('tyreStorage.einlagern.season')} invalid={missing.season}>
         <select id="einlagern-season" className={`${mobileNativeSelectClass} min-h-11`} value={draft.season}
-          aria-invalid={missing.season} onChange={(event) => update({ season: event.target.value as Season | '' })}>
+          aria-invalid={missing.season} onChange={(event) => update({ season: event.target.value as Season | '', duplicateConfirmed: false })}>
           <option value="">{t('tyreStorage.einlagern.seasonPlaceholder')}</option>
           {SEASONS.map((season) => <option key={season} value={season}>{t(seasonLabelKey(season))}</option>)}
         </select>
       </Field>
+      <SameSeasonSets sets={sameSeasonSets} confirmed={draft.duplicateConfirmed} showErrors={showErrors}
+        onConfirm={(duplicateConfirmed) => update({ duplicateConfirmed })} onReuse={onReuse} />
       <Field id="einlagern-label" label={t('tyreStorage.einlagern.label')} invalid={missing.label}>
         <Input id="einlagern-label" className="min-h-11" value={draft.label} aria-invalid={missing.label} maxLength={120}
           onChange={(event) => update({ label: event.target.value, labelEdited: true })} />
@@ -216,6 +221,8 @@ type SectionsProps = {
   showErrors: boolean
   measurement: React.ReactNode
   feeCents?: number | null
+  sameSeasonSets: TyreSet[]
+  onReuse: (set: TyreSet) => void
 }
 
 /** Stepper and the three sections of the dialog form (the measurement body comes from the measurement form hook). */
@@ -228,7 +235,8 @@ export function EinlagernSections(props: SectionsProps) {
       <EinlagernStepper steps={steps} step={step} onStep={onStep} />
       {!existing && (
         <EinlagernSection id="set" active={step === 'set'}>
-          <SetSectionFields draft={draft} update={update} vehicles={props.vehicles} showErrors={showErrors} presetCustomer={Boolean(props.presetCustomer)} />
+          <SetSectionFields draft={draft} update={update} vehicles={props.vehicles} showErrors={showErrors} presetCustomer={Boolean(props.presetCustomer)}
+            sameSeasonSets={props.sameSeasonSets} onReuse={props.onReuse} />
           <NextStepButton onClick={() => onStep('measurement')} />
         </EinlagernSection>
       )}
