@@ -244,6 +244,80 @@ describe('WorkshopPlannerService', () => {
     );
   });
 
+  it('AUT-2072: returns active orders without a bay as unassigned, scoped to tenant and site', async () => {
+    mockPrisma.workshopOrder.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: 'wo-9',
+          order_number: 'WO-2026-0009',
+          status: WorkshopOrderStatus.INTAKE,
+          bay_id: null,
+          mechanic_id: 'e-1',
+          mechanic: { name: 'Lukas Hofer' },
+          scheduled_start_at: new Date('2026-12-06T11:00:00.000Z'),
+          scheduled_end_at: new Date('2026-12-06T13:00:00.000Z'),
+          customer: null,
+          vehicle: {
+            id: 'v-1',
+            make: 'VW',
+            model: 'Golf',
+            year: 2019,
+            plate: 'W-1',
+          },
+        },
+      ]);
+
+    mockPrisma.workshopOrder.count.mockResolvedValue(45);
+
+    const result = await service.getPlanner({
+      from: '2026-12-06T00:00:00.000Z',
+      to: '2026-12-07T00:00:00.000Z',
+    });
+
+    expect(result.unassignedTotal).toBe(45);
+    expect(mockPrisma.workshopOrder.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 20 }),
+    );
+    expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenant_id: TENANT_ID,
+        site_id: expect.any(String),
+        bay_id: null,
+      }),
+    });
+    expect(result.bookings).toEqual([]);
+    expect(result.unassignedOrders).toEqual([
+      expect.objectContaining({
+        orderId: 'wo-9',
+        mechanicName: 'Lukas Hofer',
+        scheduledStartAt: '2026-12-06T11:00:00.000Z',
+      }),
+    ]);
+    expect(mockPrisma.workshopOrder.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT_ID,
+          site_id: expect.any(String),
+          bay_id: null,
+        }),
+      }),
+    );
+  });
+
+  it('AUT-2072: skips the unassigned query when one bay is requested', async () => {
+    const result = await service.getPlanner({
+      from: '2026-12-06T00:00:00.000Z',
+      to: '2026-12-07T00:00:00.000Z',
+      bayId: '00000000-0000-0000-0000-0000000000b1',
+    });
+
+    expect(result.unassignedOrders).toEqual([]);
+    expect(result.unassignedTotal).toBe(0);
+    expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.workshopOrder.count).not.toHaveBeenCalled();
+  });
+
   it('AUT-2136: keeps a deactivated bay with scheduled orders as its own inactive row', async () => {
     mockPrisma.bay.findMany
       .mockResolvedValueOnce([

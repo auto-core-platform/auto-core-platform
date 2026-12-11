@@ -89,6 +89,7 @@ export default function WorkshopPickList() {
     {
       id: PICK_PROGRESS_FILTER_FIELD,
       accessorFn: (row) => row.stagingProgress.state,
+      enableSorting: false,
       meta: {
         mobile: 'status',
         label: t('pick.queue.columns.staging'),

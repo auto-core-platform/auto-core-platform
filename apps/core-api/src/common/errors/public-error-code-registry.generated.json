@@ -3812,6 +3812,13 @@
         "available"
       ]
     },
+    "WORKSHOP_PICK_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "unit"
+      ]
+    },
     "WORKSHOP_PICK_SOURCE_BIN_MISSING": {
       "public": true,
       "params": [

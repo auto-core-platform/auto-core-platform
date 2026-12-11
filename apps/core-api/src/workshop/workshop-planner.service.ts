@@ -30,6 +30,7 @@ import {
   plannerBayFilter,
   plannerLeaveFilter,
   plannerOrderFilter,
+  plannerUnassignedOrderFilter,
 } from './workshop-planner.queries.js';
 import { loadPlannerTyreSets } from './workshop-planner.tyre-sets.js';
 import {
@@ -55,6 +56,9 @@ import {
 } from './workshop-planner.slot-data.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
+/** Most unassigned orders listed on the planner; the response carries the real total. */
+export const PLANNER_UNASSIGNED_LIMIT = 20;
+
 /** Weeks (7 days each) searched for free slots before giving up. */
 const SLOT_SEARCH_WEEKS = 8;
 
@@ -74,7 +78,20 @@ export class WorkshopPlannerService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const [activeBays, settings, holidays, orders, holds] = await Promise.all([
+    const unassignedWhere = {
+      tenant_id: tenantId,
+      site_id: siteId,
+      ...plannerUnassignedOrderFilter(range),
+    };
+    const [
+      activeBays,
+      settings,
+      holidays,
+      orders,
+      holds,
+      unassignedOrders,
+      unassignedTotal,
+    ] = await Promise.all([
       this.prisma.bay.findMany({
         where: {
           tenant_id: tenantId,
@@ -105,6 +122,18 @@ export class WorkshopPlannerService {
             overlapping: { from: range.from, to: range.to },
           })
         : Promise.resolve([]),
+      // Orders without a bay never show on a bay row; with a bay filter the caller asked for that bay only.
+      query.bayId
+        ? Promise.resolve([])
+        : this.prisma.workshopOrder.findMany({
+            where: unassignedWhere,
+            include: { customer: true, vehicle: true, mechanic: true },
+            orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
+            take: PLANNER_UNASSIGNED_LIMIT,
+          }),
+      query.bayId
+        ? Promise.resolve(0)
+        : this.prisma.workshopOrder.count({ where: unassignedWhere }),
     ]);
 
     const bays = await this.withRetiredBays(
@@ -146,6 +175,8 @@ export class WorkshopPlannerService {
       holidays,
       leaveRequests,
       orders,
+      unassignedOrders,
+      unassignedTotal,
       holds,
       todayWindow,
       tyreSetsByVehicle,
