@@ -638,7 +638,9 @@ function TaskAccordionRow({
   return (
     <div
       data-workshop-task-row='true'
-      className='w-full rounded-lg border transition-colors hover:bg-accent'
+      data-workshop-task-id={task.id}
+      tabIndex={-1}
+      className='w-full scroll-mt-20 rounded-lg border transition-colors hover:bg-accent focus:outline-none'
     >
       <div className='flex items-start gap-3 px-3 py-2.5'>
         {/* The 16px box stays, the label gives it the 44px touch area of the list rows (AUT-1064 convention). */}

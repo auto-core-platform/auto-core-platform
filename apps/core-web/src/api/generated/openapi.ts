@@ -13942,6 +13942,8 @@ export interface components {
             mechanic_inactive: boolean;
             period: string;
             available_hours: string;
+            /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read. */
+            attended_hours: string | null;
             clocked_hours: string;
             sold_hours: string;
             labor_net_revenue: string;
@@ -13949,6 +13951,10 @@ export interface components {
             fees_net_revenue: string;
             utilisation_percent: string | null;
             productivity_percent: string | null;
+            /** @description Order time (clocked hours) divided by attended hours, in %. */
+            presence_utilisation_percent: string | null;
+            /** @description Past scheduled working days without any clock-in, without booked leave and not a closed holiday. Null without hr.attendance.read. */
+            missing_attendance_days: number | null;
             closed_orders: number;
             average_net_revenue_per_order: string | null;
             /** @description Labour net revenue / sold (invoiced) hours; null at 0 hours. */
