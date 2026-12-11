@@ -113,7 +113,7 @@ export class WorkshopAppointmentConfirmationService {
       timeZone: seller.timeZone,
       tenantDefaultLocale: seller.locale,
     });
-    if (!built.ok) return skipped(built.code);
+    if (!built.ok) return skipped(built.reason);
     const enqueued = await this.outbox.enqueueInTx(tx, {
       tenantId: scope.tenantId,
       eventType: NotificationEventType.WORKSHOP_APPOINTMENT_CONFIRMATION,

@@ -34,7 +34,7 @@ export interface AppointmentConfirmationEmailInput {
 
 export type AppointmentConfirmationBuildResult =
   | { ok: true; draft: EmailDraft }
-  | { ok: false; code: AppointmentConfirmationRefusalCode };
+  | { ok: false; reason: AppointmentConfirmationRefusalCode };
 
 /** "11.12.2026, 09:30" in the site time zone, so the mail names the time the customer sees on the clock. */
 export function formatAppointmentLabel(
@@ -57,14 +57,14 @@ export function buildAppointmentConfirmationEmail(
   input: AppointmentConfirmationEmailInput,
 ): AppointmentConfirmationBuildResult {
   const { customer } = input;
-  if (!customer) return { ok: false, code: 'NO_CUSTOMER' };
+  if (!customer) return { ok: false, reason: 'NO_CUSTOMER' };
   if (!customer.contact_email_ok) {
-    return { ok: false, code: 'EMAIL_NOT_CONFIRMED' };
+    return { ok: false, reason: 'EMAIL_NOT_CONFIRMED' };
   }
   const recipientEmail = customer.email?.trim() ?? '';
-  if (recipientEmail === '') return { ok: false, code: 'EMAIL_MISSING' };
+  if (recipientEmail === '') return { ok: false, reason: 'EMAIL_MISSING' };
   if (!isPlainEmailAddress(recipientEmail)) {
-    return { ok: false, code: 'EMAIL_INVALID' };
+    return { ok: false, reason: 'EMAIL_INVALID' };
   }
   const documentLocale = resolveCustomerDocumentLanguage(
     { preferred_language: customer.preferred_language ?? null },
@@ -86,6 +86,6 @@ export function buildAppointmentConfirmationEmail(
     });
     return { ok: true, draft };
   } catch {
-    return { ok: false, code: 'NOT_BUILDABLE' };
+    return { ok: false, reason: 'NOT_BUILDABLE' };
   }
 }

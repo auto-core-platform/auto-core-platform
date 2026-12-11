@@ -362,6 +362,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopAppointmentConfirmationController.send': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopCheckInController.create': op(
     'workshop.check_in.create',
     BACK_OFFICE,

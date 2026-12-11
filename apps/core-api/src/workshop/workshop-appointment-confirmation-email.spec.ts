@@ -47,7 +47,7 @@ describe('buildAppointmentConfirmationEmail', () => {
     expect(buildAppointmentConfirmationEmail({ ...base, ...override })).toEqual(
       {
         ok: false,
-        code,
+        reason: code,
       },
     );
   });
