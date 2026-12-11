@@ -11,6 +11,7 @@ export interface StorageLocation {
     code: string
     type: LocationType
     parent_id?: string | null
+    is_active?: boolean
     parent?: StorageLocation
     children?: StorageLocation[]
     _count?: {
@@ -21,15 +22,17 @@ export interface StorageLocation {
 
 export const locationKeys = {
     all: ['locations'] as const,
-    tree: () => [...locationKeys.all, 'tree'] as const,
+    tree: (includeInactive = false) => [...locationKeys.all, 'tree', { includeInactive }] as const,
     list: () => [...locationKeys.all, 'list'] as const,
 }
 
-export function useLocationTree() {
+/** Pickers get active locations only; the settings page passes `includeInactive` to manage deactivated ones. */
+export function useLocationTree(options?: { includeInactive?: boolean }) {
+    const includeInactive = options?.includeInactive ?? false
     return useQuery<StorageLocation[]>({
-        queryKey: locationKeys.tree(),
+        queryKey: locationKeys.tree(includeInactive),
         queryFn: async () => {
-            const response = await fetchWithAuth('/api/inventory/locations/tree')
+            const response = await fetchWithAuth(`/api/inventory/locations/tree${includeInactive ? '?includeInactive=true' : ''}`)
             if (!response.ok) throw new Error('Failed to fetch location tree')
             return response.json()
         },
@@ -59,6 +62,26 @@ export function useCreateLocation() {
             })
             if (!response.ok) {
                 await throwHttpError(response, i18n.t('common:apiErrors.locations.createFailed'))
+            }
+            return response.json()
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: locationKeys.all })
+        },
+    })
+}
+
+export function useUpdateLocation() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: async ({ id, ...data }: { id: string; name?: string; code?: string; parentId?: string; isActive?: boolean }) => {
+            const response = await fetchWithAuth(`/api/inventory/locations/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            })
+            if (!response.ok) {
+                await throwHttpError(response, i18n.t('common:apiErrors.locations.updateFailed'))
             }
             return response.json()
         },

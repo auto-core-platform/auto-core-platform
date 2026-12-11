@@ -581,6 +581,7 @@ describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142
     expect(screen.getByText('Hauptlager')).toBeVisible()
     expect(screen.queryByText(deSettings.storageLocations.add.title)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Lagerort Hauptlager/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lagerort Hauptlager .* bearbeiten/ })).not.toBeInTheDocument()
     expect(screen.getByTestId('settings-read-only-hint')).toHaveTextContent(deSettings.page.readOnly)
   })
 
@@ -590,7 +591,8 @@ describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142
     renderSettings('/locations')
 
     expect(screen.getAllByText(deSettings.storageLocations.add.title).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: /Lagerort Hauptlager/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Lagerort Hauptlager .* löschen/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Lagerort Hauptlager .* bearbeiten/ })).toBeVisible()
     expect(screen.queryByTestId('settings-read-only-hint')).not.toBeInTheDocument()
   })
 })

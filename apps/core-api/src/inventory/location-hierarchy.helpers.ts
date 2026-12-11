@@ -62,6 +62,10 @@ export async function validateLocationHierarchy(
     throw new NotFoundException('Parent location not found');
   }
 
+  if (!parent.is_active) {
+    throw new BadRequestException('Parent location is inactive');
+  }
+
   if (!ALLOWED_PARENT_TYPES[type].includes(parent.type)) {
     throw new BadRequestException(
       `Location of type ${type} cannot be child of ${parent.type}.`,
