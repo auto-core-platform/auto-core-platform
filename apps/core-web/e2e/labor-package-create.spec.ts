@@ -79,6 +79,8 @@ test.describe('AUT-2146: create labor package', () => {
       const search = dialog.getByLabel('Arbeitscode');
       await search.fill('brems');
       await expect(dialog.getByRole('option')).toHaveCount(2);
+      await dialog.getByRole('listbox').scrollIntoViewIfNeeded();
+      await expect(dialog.getByRole('option', { name: /BRK-004/ })).toBeInViewport();
       await testInfo.attach(`aut-2146-position-search-hits-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -86,9 +88,11 @@ test.describe('AUT-2146: create labor package', () => {
       await dialog.getByRole('option', { name: /BRK-003/ }).getByRole('button').click();
       await expect(search).toHaveValue('BRK-003');
       await dialog.getByLabel('Menge').first().fill('2');
-      await dialog.getByLabel('Preis', { exact: true }).fill('95');
+      // No own price typed: the picked operation's hourly rate (95) is the preview fallback.
       await expect(dialog.getByTestId('package-price')).toContainText('190,00');
+      await expect(dialog.getByLabel('Preis', { exact: true })).toHaveAttribute('placeholder', '95');
       if (width >= 640) await expect(dialog.getByTestId('package-item-headers')).toContainText('Menge');
+      else await expect(dialog.getByTestId('package-item-row').getByText('Menge')).toBeVisible();
       await dialog.getByTestId('package-totals').scrollIntoViewIfNeeded();
       await testInfo.attach(`aut-2146-package-price-live-de-${width}`, {
         body: await page.screenshot(),
@@ -102,6 +106,19 @@ test.describe('AUT-2146: create labor package', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test('WHEN a typed code has no known price THEN the preview marks it instead of showing a wrong sum', async ({ page }, testInfo) => {
+    await mockSettings(page);
+    await mockPackages(page);
+    const dialog = await openCreateDialog(page);
+    await dialog.getByLabel('Arbeitscode').fill('BRK-003');
+    await expect(dialog.getByTestId('package-price-from-master')).toContainText('1 Position(en) ohne Preis');
+    await dialog.getByTestId('package-totals').scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-2146-price-from-master-note-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 
   test('WHEN no operation matches THEN the empty state shows', async ({ page }, testInfo) => {
     await mockSettings(page);

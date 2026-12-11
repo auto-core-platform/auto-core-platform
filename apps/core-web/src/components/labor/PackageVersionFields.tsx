@@ -4,6 +4,7 @@ import {
   emptyPackageItem,
   packageItemsTotal,
   packagePrice,
+  packageUnknownPriceCount,
   type PackageItemForm,
   type PackageVersionForm,
 } from '@/components/settings/labor-package-model'
@@ -81,6 +82,11 @@ export function PackageVersionFields({
             <dd data-testid="package-price">{formatCurrency(packagePrice(form))}</dd>
           </div>
         </dl>
+        {!form.fixedPriceNet.trim() && packageUnknownPriceCount(form) > 0 ? (
+          <p className="text-xs text-muted-foreground" data-testid="package-price-from-master">
+            {t('labor.packages.priceFromMaster', { count: packageUnknownPriceCount(form) })}
+          </p>
+        ) : null}
       </div>
     </div>
   )

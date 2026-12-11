@@ -8,6 +8,8 @@ export type PackageItemForm = {
   description: string
   quantity: string
   unitPrice: string
+  /** Master-data price (hourly rate) of a picked operation; used when `unitPrice` is empty. */
+  masterPrice: string
 }
 
 export type PackageVersionForm = {
@@ -29,6 +31,7 @@ export const emptyPackageItem = (type: PackageItemType = 'LABOR'): PackageItemFo
   description: '',
   quantity: '1',
   unitPrice: '',
+  masterPrice: '',
 })
 
 export const emptyPackageVersion = (today: string): PackageVersionForm => ({
@@ -99,17 +102,29 @@ export function versionToForm(version: LaborPackage['versions'][number]): Packag
       description: (item.description as string | null) ?? '',
       quantity: item.quantity,
       unitPrice: (item.unit_price as string | null) ?? '',
+      masterPrice: '',
     })),
   }
 }
 
-/** Line sum of all priced items (quantity × unit price) of the form. */
+/** Own price, else the picked master price; null when neither is known. */
+function effectiveUnitPrice(item: PackageItemForm): number | null {
+  const raw = item.unitPrice.trim() || item.masterPrice.trim()
+  const value = raw ? num(raw) : NaN
+  return Number.isFinite(value) ? value : null
+}
+
+/** Line sum of all positions with a known price (own or master price). */
 export function packageItemsTotal(form: PackageVersionForm): number {
   return form.items.reduce((sum, item) => {
-    if (item.type === 'TEXT' || !item.unitPrice.trim()) return sum
-    const line = num(item.quantity) * num(item.unitPrice)
-    return Number.isFinite(line) ? sum + line : sum
+    const unit = item.type === 'TEXT' ? null : effectiveUnitPrice(item)
+    return unit === null ? sum : sum + num(item.quantity) * unit
   }, 0)
+}
+
+/** Positions whose price only comes from master data that the form does not know. */
+export function packageUnknownPriceCount(form: PackageVersionForm): number {
+  return form.items.filter((item) => item.type !== 'TEXT' && effectiveUnitPrice(item) === null).length
 }
 
 /** The package price: the fixed price when set, otherwise the item sum. */

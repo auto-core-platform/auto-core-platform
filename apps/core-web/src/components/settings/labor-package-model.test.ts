@@ -6,6 +6,7 @@ import {
   emptyPackageVersion,
   packageItemsTotal,
   packagePrice,
+  packageUnknownPriceCount,
   validatePackageVersion,
 } from './labor-package-model'
 
@@ -54,5 +55,16 @@ describe('package price preview', () => {
     expect(packagePrice(priced([{ quantity: '2', unitPrice: '10' }], '99'))).toBe(99)
     expect(packagePrice(priced([{ quantity: '2', unitPrice: '10' }], 'abc'))).toBe(20)
     expect(packagePrice(priced([]))).toBe(0)
+  })
+
+  it('falls back to the picked master price and flags unknown ones', () => {
+    const f = priced([
+      { quantity: '2', masterPrice: '95' },
+      { quantity: '1', unitPrice: '10', masterPrice: '95' },
+      { quantity: '1' },
+    ])
+    expect(packageItemsTotal(f)).toBe(200)
+    expect(packageUnknownPriceCount(f)).toBe(1)
+    expect(packageUnknownPriceCount(priced([{ type: 'TEXT', description: 'x' }]))).toBe(0)
   })
 })

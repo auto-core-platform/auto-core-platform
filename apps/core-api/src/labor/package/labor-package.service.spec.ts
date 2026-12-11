@@ -159,50 +159,35 @@ describe('LaborPackageService', () => {
     ]);
   });
 
-  it('names the position and code of an unknown operation or part', async () => {
-    const { service } = build();
-    const create = (items: Array<Record<string, unknown>>) =>
-      service.create({
-        code: 'X',
-        name: 'X',
-        version: versionInput({ items: items as never }),
-      });
-
-    await expect(
-      create([{ type: 'LABOR', laborOperationCode: ' Bremsscheibe ', quantity: 1 }]),
-    ).rejects.toMatchObject({
-      response: {
-        code: 'LABOR_PACKAGE_OPERATION_NOT_FOUND',
-        position: '1',
-        reference: 'Bremsscheibe',
-      },
-    });
-    await expect(
-      create([
+  it.each([
+    [
+      'LABOR_PACKAGE_OPERATION_NOT_FOUND',
+      [{ type: 'LABOR', laborOperationCode: ' Bremsscheibe ', quantity: 1 }],
+      '1',
+      'Bremsscheibe',
+    ],
+    [
+      'LABOR_PACKAGE_PART_NOT_FOUND',
+      [
         { type: 'TEXT', description: 'Hinweis', quantity: 0 },
         { type: 'PART', catalogItemSku: 'NOPE', quantity: 1 },
-      ]),
-    ).rejects.toMatchObject({
-      response: {
-        code: 'LABOR_PACKAGE_PART_NOT_FOUND',
-        position: '2',
-        reference: 'NOPE',
-      },
-    });
-  });
-
-  it('rejects an unknown operation code', async () => {
-    const { service } = build();
-    await expect(
-      service.create({
-        code: 'X',
-        name: 'X',
-        version: versionInput({
-          items: [{ type: 'LABOR', laborOperationCode: 'NOPE', quantity: 1 }],
+      ],
+      '2',
+      'NOPE',
+    ],
+  ] as const)(
+    'names the position and code of an unknown reference (%s)',
+    async (code, items, position, reference) => {
+      const { service } = build();
+      await expect(
+        service.create({
+          code: 'X',
+          name: 'X',
+          version: versionInput({ items: [...items] }),
         }),
-      }),
-    ).rejects.toBeInstanceOf(UnprocessableEntityException);
-  });
+      ).rejects.toMatchObject({ response: { code, position, reference } });
+    },
+  );
 
   it('scopes reads to the tenant and 404s on a foreign package', async () => {
     const { service, prisma } = build();
