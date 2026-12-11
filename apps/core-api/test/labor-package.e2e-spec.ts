@@ -247,7 +247,11 @@ describe('Labor packages (e2e)', () => {
     });
 
     it('does not link a make to another tenant brand', async () => {
-      await app.get<PrismaService>(PrismaService).brand.create({
+      const otherPrisma = createTenantAwarePrisma(
+        app.get<PrismaService>(PrismaService),
+        otherTenant.tenantId,
+      );
+      await otherPrisma.brand.create({
         data: {
           tenant_id: otherTenant.tenantId,
           name: `Foreign ${ts}`,
