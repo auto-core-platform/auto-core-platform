@@ -46,7 +46,10 @@ function renderBlock(
             element={
               <PlannerRescheduleNoticeContext.Provider value={options.onInform}>
                 <PlannerMechanicContext.Provider value={context}>
-                  <PlannerBookingBlock booking={{ ...booking, customerNotInformed: options.notInformed }} />
+                  <PlannerBookingBlock
+                    timezone="Europe/Vienna"
+                    booking={{ ...booking, customerNotInformed: options.notInformed }}
+                  />
                 </PlannerMechanicContext.Provider>
               </PlannerRescheduleNoticeContext.Provider>
             }

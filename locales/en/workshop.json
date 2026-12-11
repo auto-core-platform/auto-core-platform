@@ -72,6 +72,7 @@
     }
   },
   "tyreReport": {
+    "backToTask": "Back to task",
     "title": "Tyre report",
     "record": "Record tyre measurement",
     "save": "Save measurement",
@@ -342,6 +343,7 @@
         "title": "Customer Complaint"
       },
       "refreshTask": "Refresh task",
+      "measureTyres": "Measure tyres",
       "siblings": {
         "title": "More tasks on this vehicle",
         "open": "Open"
@@ -755,6 +757,21 @@
         "PHONE": "Phone call to the customer noted",
         "NOT_NEEDED": "No notice needed, noted"
       }
+    },
+    "search": {
+      "placeholder": "Customer, plate, no.",
+      "label": "Search bookings",
+      "count_one": "{{count}} match",
+      "count_other": "{{count}} matches",
+      "none": "No match"
+    },
+    "peek": {
+      "customer": "Customer",
+      "vehicle": "Vehicle",
+      "issue": "Reason",
+      "time": "Time",
+      "mechanic": "Mechanic",
+      "open": "Open order"
     },
     "moveMechanic": {
       "awayTitle": "{{name}} is away on {{date}}",

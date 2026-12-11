@@ -413,7 +413,8 @@
         "all": "All",
         "differences": "Differences only",
         "uncounted": "Uncounted only",
-        "recount": "Recount only"
+        "recount": "Recount only",
+        "implausible": "Conspicuous only"
       },
       "noMatches": "No matching lines.",
       "previous": "Previous",
@@ -422,6 +423,8 @@
       "requestRecount": "Request recount",
       "requestRecountAria": "Request recount: {{sku}} in {{location}}",
       "recountBadge": "Recount requested",
+      "implausibleBadge": "Conspicuous: please recount",
+      "implausibleConfirm": "Entering the same quantity again confirms it.",
       "unvalued": "No value",
       "valueSource": {
         "AVG": "Avg cost",

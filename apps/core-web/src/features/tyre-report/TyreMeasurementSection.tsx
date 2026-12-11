@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, type NavigateFunction, type NavigateOptions, type To } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -86,6 +86,20 @@ function useOrderModalAction(active: boolean) {
   return { isModalOpen, closeModal }
 }
 
+/** Opening the measurement dialog navigates by path; keep the originating task so "Zurück zur Aufgabe" survives. */
+function keepTaskId(navigate: NavigateFunction, taskId: string | null): NavigateFunction {
+  if (!taskId) return navigate
+  const withTask = (to: To): To => {
+    if (typeof to !== 'string') return to
+    const [path, query = ''] = to.split('?')
+    const params = new URLSearchParams(query)
+    params.set('taskId', taskId)
+    return `${path}?${params.toString()}`
+  }
+  return ((to: To | number, options?: NavigateOptions) =>
+    typeof to === 'number' ? navigate(to) : navigate(withTask(to), options)) as NavigateFunction
+}
+
 function OrderTyreSection({
   orderId,
   parent,
@@ -105,6 +119,8 @@ function OrderTyreSection({
 }) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
+  const [search] = useSearchParams()
+  const taskNavigate = keepTaskId(navigate, search.get('taskId'))
   const generatePdf = useGenerateWorkshopPdf()
   const measurements = useTyreMeasurements(parent, true)
   const create = useCreateTyreMeasurement(parent)
@@ -127,7 +143,7 @@ function OrderTyreSection({
           <RegistryActionButton
             action={createWorkshopOrderTyreMeasurementAction(t)}
             record={{ id: orderId }}
-            runContext={{ navigate, generatePdf, t }}
+            runContext={{ navigate: taskNavigate, generatePdf, t }}
             access={access}
             className="min-h-11"
           />
