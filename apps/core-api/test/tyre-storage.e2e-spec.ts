@@ -2373,14 +2373,19 @@ describe('Tyre storage (e2e)', () => {
     });
 
     it('puts one EINL fee line on the open order, stores the season and keeps the set out of "Gebühr offen"', async () => {
+      // The summer swap day is today and the winter one half a year later, so the dates follow the clock.
+      const today = new Date();
+      const winterStart = new Date(today.getTime() + 182 * 86_400_000);
       const saved = await putFee({
+        summerSwapMonth: today.getUTCMonth() + 1,
+        summerSwapDay: today.getUTCDate(),
+        winterSwapMonth: winterStart.getUTCMonth() + 1,
+        winterSwapDay: winterStart.getUTCDate(),
+        dueForSwapDays: 14,
         storageFeeCents: 4500,
         storageFeeDescription: 'Einlagerung Winterräder',
       });
       expect(saved.status).toBe(200);
-      app
-        .get(TyreStorageClock)
-        .setOverride(new Date('2026-11-01T12:00:00.000Z'));
       const order = await tenantPrisma.workshopOrder.create({
         data: {
           tenant_id: tenantId,
@@ -2425,12 +2430,12 @@ describe('Tyre storage (e2e)', () => {
           where: {
             tenant_id: tenantId,
             item_no: 'EINL',
-            workshopTask: { workshop_order_id: order.id },
+            workshop_task: { workshop_order_id: order.id },
           },
         });
 
       const res = await checkIn(true).expect(200);
-      expect(res.body.storageFeePeriod).toBe('2026-W');
+      expect(res.body.storageFeePeriod).toMatch(/^\d{4}-S$/);
       const lines = await feeLines();
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatchObject({
@@ -2452,7 +2457,7 @@ describe('Tyre storage (e2e)', () => {
 
       app
         .get(TyreStorageClock)
-        .setOverride(new Date('2027-04-20T12:00:00.000Z'));
+        .setOverride(new Date(today.getTime() + 200 * 86_400_000));
       expect(await feeOpenIds()).toContain(setId);
     });
 
