@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { LoanerBookingStatus, Prisma } from '@prisma/client';
 import {
   LOANER_BOOKING_OVERLAP,
+  LOANER_PERIOD_END_IN_PAST,
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
 import { getLoanerNow, setLoanerNowForTests } from './loaner-clock.js';
@@ -49,6 +50,51 @@ describe('LoanerVehiclesService', () => {
     expect(() => service.assertPlannedRange(from, to)).toThrow(
       BadRequestException,
     );
+  });
+
+  describe('planned end in the past (AUT-2006)', () => {
+    const now = new Date('2026-12-06T10:00:00.000Z');
+    beforeEach(() => setLoanerNowForTests(now));
+
+    it('rejects an end before now with LOANER_PERIOD_END_IN_PAST', () => {
+      let thrown: unknown;
+      try {
+        service.assertPlannedEndNotPast(new Date('2026-12-06T09:59:00.000Z'));
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(BadRequestException);
+      expect(
+        ((thrown as BadRequestException).getResponse() as { code?: string })
+          .code,
+      ).toBe(LOANER_PERIOD_END_IN_PAST);
+    });
+
+    it('accepts an end at or after now', () => {
+      expect(() => service.assertPlannedEndNotPast(now)).not.toThrow();
+      expect(() =>
+        service.assertPlannedEndNotPast(new Date('2026-12-07T10:00:00.000Z')),
+      ).not.toThrow();
+    });
+
+    it('createBooking rejects a past end before touching the database', async () => {
+      const svc = new LoanerVehiclesService(
+        {} as never,
+        { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: jest.fn() } as never,
+      );
+      await expect(
+        svc.createBooking({
+          loanerVehicleId: 'lv-1',
+          customerId: 'c1',
+          plannedFrom: '2026-12-01T08:00:00.000Z',
+          plannedTo: '2026-12-02T08:00:00.000Z',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: LOANER_PERIOD_END_IN_PAST },
+      });
+    });
   });
 
   it('detects postgres overlap errors', () => {
@@ -129,6 +175,10 @@ describe('LoanerVehiclesService', () => {
   });
 
   describe('overlap wiring', () => {
+    beforeEach(() =>
+      setLoanerNowForTests(new Date('2026-12-01T00:00:00.000Z')),
+    );
+
     const overlapError = new Error('loaner_bookings_no_active_overlap');
     const other = {
       planned_from: new Date('2026-12-07T07:30:00.000Z'),

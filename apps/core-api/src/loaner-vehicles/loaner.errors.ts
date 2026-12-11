@@ -12,6 +12,7 @@ import {
   LOANER_FORBIDDEN_WRITE,
   LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
+  LOANER_PERIOD_END_IN_PAST,
   LOANER_RETURN_BEFORE_HANDOVER,
   LOANER_VEHICLE_CUSTOMER_OWNED,
   LOANER_VEHICLE_ON_LOAN,
@@ -166,5 +167,12 @@ export function loanerFeeReasonRequiredException(): BadRequestException {
     code: LOANER_FEE_REASON_REQUIRED,
     message:
       'A reason is required when the proposed loaner cost is changed or not charged to the customer.',
+  });
+}
+
+export function loanerPeriodEndInPastException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_PERIOD_END_IN_PAST,
+    message: 'The planned end of a new loaner booking must not be in the past.',
   });
 }
