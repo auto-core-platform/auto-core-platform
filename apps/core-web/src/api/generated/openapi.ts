@@ -18200,6 +18200,8 @@ export interface components {
             addedOnScanner: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
+            /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
+            implausible: boolean;
             countedQty?: string | null;
             /** @description On-hand when the latest entry was counted (completed or posted counts). */
             onHandAtCount?: string | null;
