@@ -14,6 +14,11 @@ describe('quickRegisterPrefill', () => {
     expect(vehicle.plate).toBe('W-NEU2')
     expect(customer.lastName).toBe('')
   })
+  it('puts a phone-like term into the phone field', () => {
+    const { vehicle, customer } = quickRegisterPrefill('0699 1111111')
+    expect(customer.phone).toBe('0699 1111111')
+    expect(vehicle.plate).toBe('')
+  })
   it('splits a name into first and last name', () => {
     expect(quickRegisterPrefill('Susanne Andere').customer).toMatchObject({ firstName: 'Susanne', lastName: 'Andere' })
     expect(quickRegisterPrefill('Andere').customer).toMatchObject({ firstName: '', lastName: 'Andere' })

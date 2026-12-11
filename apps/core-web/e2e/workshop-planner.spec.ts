@@ -915,6 +915,18 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByTestId('planner-search-empty')).toBeVisible()
   }
 
+  async function fillQuickRegister(page: Page, values: Record<string, string>) {
+    const form = page.getByTestId('planner-quick-register')
+    for (const [placeholder, value] of Object.entries(values)) await form.getByPlaceholder(placeholder).fill(value)
+  }
+  const customerAndCar = {
+    [intake.firstName]: 'Susanne',
+    [intake.lastName]: 'Andere',
+    [intake.makePlaceholder]: 'Fiat',
+    [intake.modelPlaceholder]: 'Punto',
+    [intake.yearPlaceholder]: '2012',
+  }
+
   for (const width of [1280, 375]) {
     test(`AUT-2076: WHEN a plate finds nothing THEN the sheet registers customer and vehicle, selects it and keeps the slot at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
@@ -929,12 +941,7 @@ test.describe('Blueprint: Workshop Planner', () => {
 
       await page.getByTestId('planner-quick-register-open').click()
       await expect(page.getByTestId('planner-quick-register').getByPlaceholder(intake.platePlaceholder)).toHaveValue('W-NEU2')
-      await page.getByTestId('planner-quick-register').getByPlaceholder(intake.firstName).fill('Susanne')
-      await page.getByTestId('planner-quick-register').getByPlaceholder(intake.lastName).fill('Andere')
-      await page.getByTestId('planner-quick-register').getByPlaceholder(intake.phone).fill('0699 1111111')
-      await page.getByTestId('planner-quick-register').getByPlaceholder(intake.makePlaceholder).fill('Fiat')
-      await page.getByTestId('planner-quick-register').getByPlaceholder(intake.modelPlaceholder).fill('Punto')
-      await page.getByTestId('planner-quick-register').getByPlaceholder(intake.yearPlaceholder).fill('2012')
+      await fillQuickRegister(page, { ...customerAndCar, [intake.phone]: '0699 1111111' })
       await testInfo.attach(`aut-2076-quick-register-form-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.getByRole('button', { name: P.quickRegister.save }).click()
@@ -967,6 +974,47 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2076-duplicate-hint-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2076: WHEN register answers with an email/phone match THEN the advisor picks the existing customer and the vehicle is selected with the slot unchanged at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const bodies: Record<string, unknown>[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+      if (bodies.length === 1) {
+        await route.fulfill({
+          status: 409,
+          json: {
+            statusCode: 409,
+            code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+            message: 'Customer exists',
+            candidateCustomerId: 'cust-max',
+            candidateName: 'Max Mustermann',
+            candidatePhone: '0699 1111111',
+          },
+        })
+        return
+      }
+      await route.fulfill({ status: 201, json: { ...registeredVehicle, customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' } } })
+    })
+    const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/register' })
+    await openUnknownPlateSheet(page, 'W-NEU2')
+    const startBefore = await page.locator('#planner-start').inputValue()
+    await page.getByTestId('planner-quick-register-open').click()
+    await fillQuickRegister(page, { ...customerAndCar, [intake.phone]: '0699 1111111' })
+    await page.getByRole('button', { name: P.quickRegister.save }).click()
+
+    const match = page.getByTestId('customer-match')
+    await expect(match).toContainText('Max Mustermann')
+    await match.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2076-customer-match-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await match.getByRole('button', { name: deWorkshop.quickRegister.match.useExisting }).click()
+    await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Max Mustermann')
+    await expect(page.locator('#planner-start')).toHaveValue(startBefore)
+    expect(bodies[1]).toMatchObject({ customerId: 'cust-max' })
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2076-match-existing-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2076: WHEN the register call fails THEN an error toast shows and the form stays', async ({ page }, testInfo) => {
     const errors = trackErrors(page, { status: 400, urlSuffix: '/api/workshop/register' })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) =>
@@ -974,13 +1022,9 @@ test.describe('Blueprint: Workshop Planner', () => {
     )
     await openUnknownPlateSheet(page, 'W-NEU2')
     await page.getByTestId('planner-quick-register-open').click()
-    await page.getByTestId('planner-quick-register').getByPlaceholder(intake.firstName).fill('Susanne')
-    await page.getByTestId('planner-quick-register').getByPlaceholder(intake.lastName).fill('Andere')
-    await page.getByTestId('planner-quick-register').getByPlaceholder(intake.makePlaceholder).fill('Fiat')
-    await page.getByTestId('planner-quick-register').getByPlaceholder(intake.modelPlaceholder).fill('Punto')
-    await page.getByTestId('planner-quick-register').getByPlaceholder(intake.yearPlaceholder).fill('2012')
+    await fillQuickRegister(page, customerAndCar)
     await page.getByRole('button', { name: P.quickRegister.save }).click()
-    await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toBeInViewport({ ratio: 1 })
     await expect(page.getByTestId('planner-quick-register')).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut-2076-register-error-de', { body: await page.screenshot(), contentType: 'image/png' })

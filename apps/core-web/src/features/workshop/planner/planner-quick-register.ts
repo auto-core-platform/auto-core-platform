@@ -10,12 +10,18 @@ export type PlannerQuickRegisterForm = { customer: NewCustomerForm; vehicle: New
 
 const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/i
 
+/** Mostly digits with at least 5 of them: a phone number, not a plate. */
+function isPhoneLike(value: string): boolean {
+  return /^[+\d\s\-/()]+$/.test(value) && value.replace(/\D/g, '').length >= 5
+}
+
 /** Spreads the searched term over the form: a 17-char VIN, a plate (has a digit) or a customer name. */
 export function quickRegisterPrefill(term: string): PlannerQuickRegisterForm {
   const value = term.trim()
   const customer = emptyCustomerForm()
   const vehicle = emptyVehicleForm()
   if (VIN_PATTERN.test(value)) vehicle.vin = value.toUpperCase()
+  else if (isPhoneLike(value)) customer.phone = value
   else if (/\d/.test(value)) vehicle.plate = value.toUpperCase()
   else if (value) {
     const parts = value.split(/\s+/)

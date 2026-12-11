@@ -102,7 +102,7 @@ export function PlannerCreateSheet({
   const [reportedIssue, setReportedIssue] = useState('')
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), 250)
+    const timer = setTimeout(() => setDebouncedSearch(search), search ? 250 : 0)
     return () => clearTimeout(timer)
   }, [search])
 

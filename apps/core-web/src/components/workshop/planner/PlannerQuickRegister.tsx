@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useRegisterIntake } from '@/api/workshop'
@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
+import { QuickRegisterCustomerMatch, customerMatchFromError, type CustomerMatchCandidate, type CustomerMatchChoice } from '@/components/workshop/QuickRegisterCustomerMatch'
 import { parseExistingVehicle } from '@/components/workshop/parse-existing-vehicle'
 import { buildRegisterPayload, type NewCustomerForm, type NewVehicleForm } from '@/features/workshop/intake-form'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
@@ -32,6 +33,9 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
   const register = useRegisterIntake()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(() => quickRegisterPrefill(searchTerm))
+  const [match, setMatch] = useState<CustomerMatchCandidate | null>(null)
+  // Editing the form drops the match prompt, so a retry never resends stale values.
+  useEffect(() => setMatch(null), [form])
   const duplicates = usePlannerQuickRegisterDuplicates(
     open ? quickRegisterDuplicateQueries(form, searchTerm) : [],
   )
@@ -48,9 +52,9 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
     )
   }
 
-  async function submit() {
+  async function submit(choice?: CustomerMatchChoice) {
     try {
-      const created = await register.mutateAsync(buildRegisterPayload(vehicle, customer, 'new'))
+      const created = await register.mutateAsync({ ...buildRegisterPayload(vehicle, customer, 'new'), ...choice })
       if (!created.customer?.id) {
         toast.error(t('planner.createSheet.toastSelectVehicle'))
         return
@@ -58,6 +62,11 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
       toast.success(t('planner.quickRegister.created'))
       onCreated(created as PlannerSearchVehicle)
     } catch (error) {
+      const candidate = customerMatchFromError(error)
+      if (candidate) {
+        setMatch(candidate)
+        return
+      }
       const existing = parseExistingVehicle(error)
       if (existing) onExisting(existing.plate || vehicle.vin || vehicle.plate)
       toast.error(getErrorMessage(error, t('quickRegister.error')))
@@ -88,8 +97,9 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
           <AlertDescription>{duplicates.join(', ')}</AlertDescription>
         </Alert>
       )}
+      <QuickRegisterCustomerMatch candidate={match} disabled={register.isPending} onChoose={submit} />
       <div className="flex gap-2">
-        <Button type="button" className="min-h-11" disabled={!canSubmitQuickRegister(form) || register.isPending} onClick={submit}>
+        <Button type="button" className="min-h-11" disabled={!canSubmitQuickRegister(form) || register.isPending} onClick={() => submit()}>
           {t('planner.quickRegister.save')}
         </Button>
         <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOpen(false)}>
