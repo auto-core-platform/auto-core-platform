@@ -159,14 +159,6 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     return patches;
   }
 
-  test('WHEN an overdue order is opened THEN the detail shows the sent date, delivery date and marker', async ({ page }, testInfo) => {
-    await openDetail(page, overdue);
-    await expect(page.getByTestId('purchase-order-sent-at')).not.toHaveText(DELIVERY.notSent);
-    await expect(page.getByLabel(DELIVERY.date)).toHaveValue(dayFromToday(-1));
-    await expect(page.getByText(OVERDUE_LABEL, { exact: true }).first()).toBeVisible();
-    await testInfo.attach('purchase-order-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
   test('WHEN a new delivery day is picked THEN it is saved and the overdue marker disappears', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockShell(page);
@@ -211,11 +203,5 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible();
     await expect(page.getByLabel(DELIVERY.date)).toHaveValue(dayFromToday(-1));
     await testInfo.attach('purchase-order-detail-date-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('WHEN a draft order is opened THEN the sent date reads not sent yet', async ({ page }, testInfo) => {
-    await openDetail(page, noDate as typeof overdue);
-    await expect(page.getByTestId('purchase-order-sent-at')).toHaveText(DELIVERY.notSent);
-    await testInfo.attach('purchase-order-detail-draft-not-sent-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

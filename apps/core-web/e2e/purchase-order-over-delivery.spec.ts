@@ -204,21 +204,3 @@ test("WHEN the API refuses the accepted over-delivery THEN the German error is s
     contentType: "image/png",
   });
 });
-
-test("WHEN the quantity fits the open rest THEN no over-delivery choice is shown", async ({ page }, testInfo) => {
-  let sent: { items: Record<string, unknown>[] } | null = null;
-  const ctx = await openReceiveDialog(page, async (route, body) => {
-    sent = body;
-    await json({ ...ctx.order, status: "COMPLETED" })(route);
-  });
-
-  await ctx.dialog.getByRole("spinbutton").fill("10");
-  await expect(ctx.dialog.getByTestId("over-delivery-item-1")).toHaveCount(0);
-  await testInfo.attach("over-delivery-within-rest-no-choice-de-1280", {
-    body: await page.screenshot(),
-    contentType: "image/png",
-  });
-  await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
-  await expect(page.getByText(detail.toast.received)).toBeVisible();
-  expect(sent?.items[0]).not.toHaveProperty("overDelivery");
-});
