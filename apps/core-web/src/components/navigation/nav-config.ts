@@ -300,7 +300,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.inventoryCounts',
         to: APP_ROUTE_PATHS.inventoryCounts,
         icon: ListChecks,
-        isVisible: (context) => hasPermission(context, 'stock.count'),
+        isVisible: (context) => hasPermission(context, 'stock.count.read'),
         isActive: prefixMatch('/inventory-counts'),
       },
       {

@@ -232,6 +232,7 @@ export type PermissionId =
   | 'stock.adjust'
   | 'stock.adjust.override_value'
   | 'stock.count'
+  | 'stock.count.read'
   | 'stock.history.read'
   | 'stock.item.create'
   | 'stock.item.update'
