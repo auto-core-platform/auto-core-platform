@@ -12236,6 +12236,29 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/ready-email/phone-informed": {
+      "post": {
+        "operationId": "WorkshopOrderReadyEmailController_recordPhoneInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Phone notification recorded in the timeline."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in": {
       "post": {
         "operationId": "WorkshopCheckInController_create",
@@ -13039,6 +13062,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damages/{damageId}/photo": {
+      "get": {
+        "operationId": "LoanerVehiclesController_damagePhoto",
+        "parameters": [
+          {
+            "name": "damageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamagePhotoResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damages": {
+      "get": {
+        "operationId": "LoanerVehiclesController_damages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageListResponseDto"
                 }
               }
             }
@@ -45613,6 +45704,34 @@
           "catalogItemId"
         ]
       },
+      "WorkshopPickAvailabilityLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "A-01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Regal A, Fach 01"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the parent location (warehouse or shelf)."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName"
+        ]
+      },
       "WorkshopPickAvailabilityLineDto": {
         "type": "object",
         "properties": {
@@ -45629,12 +45748,35 @@
             "type": "string",
             "example": "1",
             "description": "Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered."
+          },
+          "reserved": {
+            "type": "string",
+            "example": "2",
+            "description": "Quantity an open reservation already holds for the line."
+          },
+          "available": {
+            "type": "string",
+            "example": "5",
+            "description": "Free stock of the article at the active site."
+          },
+          "location": {
+            "nullable": true,
+            "description": "Source bin: the reservation bin, else the bin with the most free stock. Null without stock.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickAvailabilityLocationDto"
+              }
+            ]
           }
         },
         "required": [
           "workshopTaskLineItemId",
           "remaining",
-          "shortage"
+          "shortage",
+          "reserved",
+          "available",
+          "location"
         ]
       },
       "WorkshopPickAvailabilityResponseDto": {
@@ -45837,6 +45979,10 @@
             "type": "string",
             "maxLength": 500,
             "description": "AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer."
+          },
+          "notifyCustomer": {
+            "type": "boolean",
+            "description": "AUT-2026: false skips the automatic ready email when this update completes the order. Default true."
           }
         }
       },
@@ -47016,6 +47162,7 @@
               "ESTIMATE_EMAIL",
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
+              "READY_PHONE",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
@@ -47065,7 +47212,7 @@
           "actor_name": {
             "type": "string",
             "nullable": true,
-            "description": "Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown."
+            "description": "Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown."
           }
         },
         "required": [
@@ -49014,6 +49161,90 @@
           "to"
         ]
       },
+      "LoanerDamagePhotoResponseDto": {
+        "type": "object",
+        "properties": {
+          "photoDataUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "photoDataUrl"
+        ]
+      },
+      "LoanerDamageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "loanerVehicleId": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "HANDOVER",
+              "RETURN"
+            ]
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "FRONT_LEFT",
+              "FRONT_RIGHT",
+              "LEFT",
+              "RIGHT",
+              "REAR",
+              "REAR_LEFT",
+              "REAR_RIGHT",
+              "ROOF",
+              "GLASS",
+              "WHEELS",
+              "INTERIOR"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "hasPhoto": {
+            "type": "boolean",
+            "description": "The photo is served by the photo endpoint."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "loanerVehicleId",
+          "bookingId",
+          "phase",
+          "zone",
+          "note",
+          "hasPhoto",
+          "createdAt"
+        ]
+      },
+      "LoanerDamageListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "LoanerLastOdometerResponseDto": {
         "type": "object",
         "properties": {
@@ -49383,6 +49614,10 @@
             ],
             "description": "Set on return: what happened with the loaner cost."
           },
+          "newDamageCount": {
+            "type": "number",
+            "description": "Set on return: number of new damages recorded."
+          },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
           },
@@ -49484,9 +49719,50 @@
           }
         }
       },
+      "LoanerDamageInputDto": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "FRONT_LEFT",
+              "FRONT_RIGHT",
+              "LEFT",
+              "RIGHT",
+              "REAR",
+              "REAR_LEFT",
+              "REAR_RIGHT",
+              "ROOF",
+              "GLASS",
+              "WHEELS",
+              "INTERIOR"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "photoDataUrl": {
+            "type": "string",
+            "description": "Downscaled camera photo as image data URL (jpeg, png or webp).",
+            "maxLength": 400000
+          }
+        },
+        "required": [
+          "zone",
+          "note"
+        ]
+      },
       "HandOverLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "newDamages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageInputDto"
+            }
+          },
           "odometerOut": {
             "type": "number"
           },
@@ -49565,6 +49841,12 @@
       "ReturnLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "newDamages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageInputDto"
+            }
+          },
           "odometerIn": {
             "type": "number"
           },

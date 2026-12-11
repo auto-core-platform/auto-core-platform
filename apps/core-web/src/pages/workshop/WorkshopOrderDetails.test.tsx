@@ -19,6 +19,7 @@ import type { FixtureRole } from "@/access/role-permissions";
 import { accessForRole } from "@/access/test-access";
 import * as authSessionApi from "@/api/auth-session";
 import * as estimateApi from "@/api/workshop-estimates";
+import { EntityActionConfirmHost } from "@/features/actions/action-confirm-host";
 import * as vehiclesApi from "@/api/vehicles";
 import * as catalogSettingsApi from "@/api/useCatalogProviderSettings";
 import { getCatalogSourceBannerCopy } from "@/features/workshop/catalog-source-copy";
@@ -390,9 +391,11 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
   });
 
-  const renderComponent = () =>
-    render(
+  const renderComponent = () => {
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockResolvedValue(null);
+    return render(
       <QueryClientProvider client={queryClient}>
+        <EntityActionConfirmHost />
         <MemoryRouter initialEntries={["/workshop/orders/order-1"]}>
           <Routes>
             <Route
@@ -403,6 +406,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
+  };
 
   // =====================================================================
   // P0: Loading & Not-Found States
@@ -1487,6 +1491,9 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       const checkboxes = screen.getAllByRole("checkbox");
       fireEvent.click(checkboxes[0]);
+      fireEvent.click(
+        await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
+      );
 
       await waitFor(() => {
         expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -1498,6 +1505,27 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(
         screen.queryByRole("heading", { name: "Pickerl erfasst" }),
       ).not.toBeInTheDocument();
+    });
+
+    it("announces the finish of the order and sends nothing until confirmed (AUT-2026)", async () => {
+      const mockMutateAsync = vi.fn().mockResolvedValue({});
+      asMock(workshopApi.useUpdateWorkshopTask).mockReturnValue(
+        createMutationMock({ mutateAsync: mockMutateAsync }),
+      );
+      renderComponent();
+
+      fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+
+      const dialog = await screen.findByRole("alertdialog");
+      expect(within(dialog).getByText(/WO-001/)).toBeInTheDocument();
+      expect(within(dialog).getByText(deWorkshop.orderDetail.finishOrder.timeHeading)).toBeInTheDocument();
+      expect(within(dialog).getByRole("checkbox", { name: deWorkshop.orderDetail.finishOrder.notifyLabel })).toBeChecked();
+      expect(mockMutateAsync).not.toHaveBeenCalled();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.orderDetail.cancel }));
+
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(mockMutateAsync).not.toHaveBeenCalled();
     });
 
     it("does not offer Pickerl recording to TECH when the §57a task is completed", async () => {
@@ -1536,9 +1564,12 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
       fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+      fireEvent.click(
+        await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
+      );
 
       expect(
-        await screen.findByRole("heading", { name: "Pickerl erfasst" }),
+        await screen.findByRole("heading", { name: "Pickerl erfasst" }, { timeout: 4000 }),
       ).toBeInTheDocument();
       expect(
         (screen.getByLabelText("Begutachtet am") as HTMLInputElement).value,
@@ -2552,6 +2583,9 @@ describe("WorkshopOrderDetails Characterization", () => {
         renderComponent();
 
         fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+        fireEvent.click(
+          await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
+        );
 
         await waitFor(() =>
           expect(toast.error).toHaveBeenCalledWith(orderDetailToast.taskStatusUpdateFailed),
@@ -3095,6 +3129,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         });
         view.rerender(
           <QueryClientProvider client={queryClient}>
+            <EntityActionConfirmHost />
             <MemoryRouter initialEntries={["/workshop/orders/order-1"]}>
               <Routes>
                 <Route path="/workshop/orders/:id" element={<WorkshopOrderDetails />} />

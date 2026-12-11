@@ -6,6 +6,7 @@ import {
   createGlobalValidationPipe,
   GlobalExceptionFilter,
 } from '../../src/common/index.js';
+import { configureLoanerProtocolBodyParser } from '../../src/common/http/loaner-protocol-body-parser.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { installFakeInvoiceArchiveStorage } from '../invoice-branding-archive-test-utils.js';
 import {
@@ -35,6 +36,7 @@ export async function createE2eApp(
 
   const app = moduleFixture.createNestApplication();
   app.setGlobalPrefix('api');
+  configureLoanerProtocolBodyParser(app);
   app.useGlobalPipes(createGlobalValidationPipe());
   if (options.productionErrorFilter) {
     app.useGlobalFilters(new GlobalExceptionFilter());
