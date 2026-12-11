@@ -189,6 +189,31 @@ describe('SettingsPage characterization: overview visibility by role', () => {
   })
 })
 
+describe('SettingsPage scope note (AUT-2155)', () => {
+  it.each(['hours', 'bays', 'locations'])('names the active site on /settings/%s', (value) => {
+    setRole('ADMIN')
+    renderSettings(`/${value}`)
+
+    const note = screen.getByTestId('settings-scope-note')
+    expect(note).toHaveTextContent(deSettings.scopeNote.site)
+    expect(within(note).getByLabelText(deSettings.scopeNote.switchAria)).toBeInTheDocument()
+  })
+
+  it.each(['brands', 'labor'])('says /settings/%s applies to all sites', (value) => {
+    setRole('ADMIN')
+    renderSettings(`/${value}`)
+
+    expect(screen.getByTestId('settings-scope-note')).toHaveTextContent(deSettings.scopeNote.tenant)
+  })
+
+  it('shows no scope note on tenant-neutral sections', () => {
+    setRole('ADMIN')
+    renderSettings('/finance')
+
+    expect(screen.queryByTestId('settings-scope-note')).not.toBeInTheDocument()
+  })
+})
+
 describe('SettingsPage characterization: section resolution and redirects', () => {
   it('renders the overview on /settings without opening finance', () => {
     renderSettings()
