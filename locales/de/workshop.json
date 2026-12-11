@@ -639,6 +639,10 @@
       "closedDayDrop": "Werkstatt am {{date}} geschlossen",
       "bayOccupied": "Bühne am {{date}} von {{range}} durch {{orderNumber}} belegt",
       "dragOccupied": "Belegt durch {{orderNumber}}",
+      "rescheduled": "{{orderNumber}} verschoben: {{target}}",
+      "rescheduledNoNumber": "Verschoben: {{target}}",
+      "undo": "Rückgängig",
+      "rescheduleUndone": "Verschieben rückgängig gemacht",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {

@@ -639,6 +639,10 @@
       "closedDayDrop": "Workshop closed on {{date}}",
       "bayOccupied": "Bay occupied by {{orderNumber}} on {{date}}, {{range}}",
       "dragOccupied": "Occupied by {{orderNumber}}",
+      "rescheduled": "{{orderNumber}} moved: {{target}}",
+      "rescheduledNoNumber": "Moved: {{target}}",
+      "undo": "Undo",
+      "rescheduleUndone": "Move undone",
       "rescheduleFailed": "Failed to reschedule workshop order"
     },
     "createSheet": {

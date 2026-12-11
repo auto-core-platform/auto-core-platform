@@ -477,6 +477,48 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2066: WHEN a booking is dragged THEN a toast names the new slot and Undo restores bay, start and end', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    const bookings = overlapping.map((booking) => ({ ...booking }))
+    const consoleErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') Object.assign(bookings[1]!, route.request().postDataJSON())
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await openLayout(page, 'day', bookings)
+    const card = page.getByTestId('planner-booking-0011')
+    const target = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+    const move = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+    expect((await move).postDataJSON()).toMatchObject({ bayId: BAY_ID, scheduledStartAt: `${monday}T05:30:00.000Z` })
+
+    const toastText = page.getByText(/WO-2026-0011 verschoben:/)
+    await expect(toastText).toBeVisible()
+    await expect(toastText).toContainText(mockBay.name)
+    await testInfo.attach('aut-2066-move-toast-with-undo-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    const undo = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.getByRole('button', { name: P.page.undo }).click()
+    expect((await undo).postDataJSON()).toEqual({
+      bayId: secondBay.id,
+      scheduledStartAt: `${monday}T06:00:00.000Z`,
+      scheduledEndAt: `${monday}T07:30:00.000Z`,
+    })
+    await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2066-move-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   for (const width of [375, 1280]) {
     test(`AUT-2073: WHEN a planned booking is extended by 1 h THEN the end moves and the start stays at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
