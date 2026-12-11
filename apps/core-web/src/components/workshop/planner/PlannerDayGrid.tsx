@@ -218,7 +218,7 @@ export function PlannerDayGrid({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div data-testid="planner-grid-scroll" className="isolate overflow-x-auto lg:max-h-[75vh] rounded-lg border border-border bg-card">
       <div
         className="grid"
         style={{
@@ -226,13 +226,13 @@ export function PlannerDayGrid({
           gridTemplateColumns: `${BAY_LABEL_WIDTH}px ${slotColumns}`,
         }}
       >
-        <div className="border-b border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
+        <div className="sticky top-0 left-0 z-50 border-b border-border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
           {t('planner.grid.bay')}
         </div>
         {slots.map((slot) => (
           <div
             key={slot.start.toISOString()}
-            className="border-b border-l border-border bg-muted/50 px-1 py-2 text-center text-xs font-medium text-muted-foreground"
+            className="sticky top-0 z-40 border-b border-l border-border bg-muted px-1 py-2 text-center text-xs font-medium text-muted-foreground"
           >
             {slot.label}
           </div>
@@ -240,7 +240,7 @@ export function PlannerDayGrid({
 
         {rows.map((bay) => (
           <React.Fragment key={bay.id}>
-            <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
+            <div className="sticky left-0 z-30 border-b border-border bg-card px-3 py-2 text-sm font-semibold text-foreground">
               {bay.label}
             </div>
             <div className="relative col-start-2 col-end-[-1] border-b border-border">

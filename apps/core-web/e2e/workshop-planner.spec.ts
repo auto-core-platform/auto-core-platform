@@ -5,7 +5,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockJson, watchForErrors } from './helpers/quick-register'
 import { trackErrors } from './utils/track-errors'
-import { createMockBay, createMockEmployee } from './utils/mock-factories'
+import { createMockBay, createMockEmployee, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
 
@@ -519,6 +519,105 @@ test.describe('Blueprint: Workshop Planner', () => {
       await lastCard.scrollIntoViewIfNeeded()
       await expect(lastCard).toBeInViewport()
       await testInfo.attach(`aut-1117-day-from-overflow-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2083: WHEN the week opens on a tablet THEN all seven days list without sideways scroll', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await openLayout(page, 'week', overlapping)
+    const compact = page.getByTestId('planner-week-compact')
+    await expect(compact).toBeVisible()
+    await expect(compact.getByRole('heading')).toHaveCount(7)
+    await expect(compact.getByTestId('planner-booking-0003')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2083-week-compact-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2083: WHEN the 1024px week grid scrolls sideways and down THEN bay names and the day header stay on top', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 1024, height: 700 })
+    const bays = [mockBay, secondBay, ...[3, 4, 5, 6, 7].map((n) => createMockBay({ id: `bay-planner-00${n}`, name: `Planner Bay 0${n}`, sortOrder: n }))]
+    await setupPlannerRoutes(page, { ...mockPlanner, bays, bookings: overlapping, employeesAway: [] })
+    await page.addInitScript(() => {
+      window.localStorage.setItem('workshop-planner-view', 'week')
+      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+    })
+    await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+
+    const scroller = page.locator('div.overflow-x-auto').filter({ hasText: P.grid.bay }).first()
+    const label = scroller.getByText('Planner Bay 02', { exact: true })
+    const header = scroller.getByText(P.grid.bay, { exact: true })
+    await expect(label).toBeVisible()
+    await scroller.evaluate((el) => {
+      el.scrollLeft = 300
+      el.scrollTop = 40
+    })
+    await scroller.scrollIntoViewIfNeeded()
+    const metrics = await scroller.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop }))
+    expect(metrics.left).toBeGreaterThan(0)
+    expect(metrics.top).toBeGreaterThan(0)
+
+    const host = (await scroller.boundingBox())!
+    const topmost = (locator: Locator) => locator.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return !!hit && el.contains(hit)
+    })
+    const labelBox = (await label.boundingBox())!
+    expect(Math.abs(labelBox.x - host.x)).toBeLessThan(4)
+    expect(await topmost(label)).toBe(true)
+    const dayHeader = scroller.getByText(/^Fr.*21\. Aug/)
+    const headerBox = (await dayHeader.boundingBox())!
+    expect(Math.abs(headerBox.y - host.y)).toBeLessThan(4)
+    expect(await topmost(dayHeader)).toBe(true)
+    expect(await topmost(header)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2083-week-pinned-scrolled-de-1024', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of [375, 768]) {
+    test(`AUT-2083: WHEN the page scrolls the day grid under the top bar at ${width}px THEN the sidebar toggle stays tappable`, async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
+      await page.setViewportSize({ width, height: 600 })
+      const bays = [mockBay, secondBay, ...[3, 4, 5, 6, 7].map((n) => createMockBay({ id: `bay-planner-00${n}`, name: `Planner Bay 0${n}`, sortOrder: n }))]
+      await setupPlannerRoutes(page, { ...mockPlanner, bays, bookings: overlapping, employeesAway: [] })
+      await page.addInitScript(() => {
+        window.localStorage.setItem('workshop-planner-view', 'day')
+        window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+      })
+      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+      const grid = page.getByTestId('planner-grid-scroll')
+      await expect(grid).toBeVisible()
+      const toggle = page.locator('[data-slot="sidebar-trigger"]').first()
+      await expect(toggle).toBeVisible()
+      const topBar = toggle.locator('xpath=ancestor::header[1]')
+
+      await grid.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top + 120))
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+
+      const [gridBox, barBox, toggleBox, labelBox] = await Promise.all([
+        grid.boundingBox(),
+        topBar.boundingBox(),
+        toggle.boundingBox(),
+        grid.getByText('Planner Bay 03', { exact: true }).boundingBox(),
+      ])
+      // Precondition: the grid really sits under the top bar, with its bay column beneath the toggle.
+      expect(gridBox!.y).toBeLessThan(barBox!.y + barBox!.height)
+      expect(gridBox!.y + gridBox!.height).toBeGreaterThan(barBox!.y + barBox!.height)
+      const toggleCentre = toggleBox!.x + toggleBox!.width / 2
+      expect(labelBox!.x).toBeLessThanOrEqual(toggleCentre)
+      expect(labelBox!.x + labelBox!.width + 24).toBeGreaterThan(toggleCentre)
+
+      const hitsToggle = await toggle.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return !!hit && el.contains(hit)
+      })
+      expect(hitsToggle).toBe(true)
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-2083-day-topbar-over-grid-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
@@ -1357,6 +1456,174 @@ test.describe('Blueprint: Workshop Planner', () => {
       page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.'),
     ).toBeVisible()
     await expect(page.getByText('Bay is already occupied by WO-2026-0099')).not.toBeVisible()
+  })
+
+  const CONFIRM = P.createSheet.confirmation
+
+  /** Renders the order page the sheet navigates to, so the flow ends on a loaded page without unmocked calls. */
+  async function mockCreatedOrderPage(page: Page, communications: unknown[] = []) {
+    const order = createMockWorkshopOrder({ id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' })
+    const vehicleId = order.vehicle?.id ?? 'veh-1'
+    await mockJson(page, '/api/workshop/orders/order-new', order)
+    await mockJson(page, '/api/workshop/orders/order-new/**', [])
+    for (const sub of ['estimates', 'mechanic-findings']) await mockJson(page, `/api/workshop/orders/order-new/${sub}`, [])
+    await mockJson(page, '/api/workshop/orders/order-new/check-in', null)
+    await mockJson(page, '/api/workshop/orders/order-new/communications', { data: communications })
+    await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: [] })
+    await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicleId}`, [])
+    await mockJson(page, '/api/workshop-orders/order-new/tyre-measurements', { data: [] })
+    await mockJson(page, '/api/workshop-orders/order-new/tyre-measurements/media', { data: [] })
+    const emptyPage = { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } }
+    await mockJson(page, `/api/vehicles/${vehicleId}`, createMockVehicle({ id: vehicleId }))
+    await mockJson(page, `/api/vehicles/${vehicleId}/notices`, { data: [], open_count: 0 })
+    await mockJson(page, `/api/vehicles/${vehicleId}/inspection-records`, emptyPage)
+    await mockJson(page, '/api/workshop-orders/order-new/measurements', emptyPage)
+    await mockJson(page, '/api/workshop-orders/inspection-device-sources', emptyPage)
+    await mockJson(page, '/api/settings/catalog-providers', [])
+    await mockJson(page, '/api/finance/settings', {})
+  }
+
+  /** Waits until the toast is fully faded in, so a screenshot shows it and not a half-transparent frame. */
+  async function settledToast(page: Page, text: string) {
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: text })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
+  }
+
+  async function setupConfirmationFlow(
+    page: Page,
+    customer: Record<string, unknown>,
+    confirmation: { status: 'QUEUED' | 'SKIPPED'; skip_reason: string | null },
+  ) {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page)
+    await mockCreatedOrderPage(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            vehicles: [
+              { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345', customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', ...customer } },
+            ],
+            customers: [],
+          },
+          meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' }) })
+        : route.continue(),
+    )
+    const requests: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/order-new/appointment-confirmation'), (route) => {
+      requests.push(route.request().url())
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(confirmation) })
+    })
+    return { requests, problems }
+  }
+
+  async function pickVehicleInSlotSheet(page: Page) {
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+    await page.getByText('2020 VW Golf').click()
+  }
+
+  async function createAndLand(page: Page) {
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    await expect(page.getByRole('heading', { name: 'WO-2026-0200' })).toBeVisible()
+  }
+
+  const QUEUED = { status: 'QUEUED', skip_reason: null } as const
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2079: WHEN the customer has a confirmed email THEN the confirmation is preselected with a preview and sent after creating at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const { requests, problems } = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, QUEUED)
+      await pickVehicleInSlotSheet(page)
+
+      const option = page.getByTestId('planner-confirmation')
+      await expect(option.getByRole('checkbox')).toBeChecked()
+      await expect(page.getByTestId('planner-confirmation-preview')).toHaveText(`An kunde@example.com · 21.08.2026, 09:30`)
+      const box = await option.locator('label').boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const checkboxBox = await option.getByRole('checkbox').boundingBox()
+      expect(checkboxBox?.height ?? 0).toBeLessThanOrEqual(20)
+      // At 375px the sticky footer covers the option below the time fields: centre it, then prove it is not covered.
+      await option.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await option.getByRole('checkbox').click({ trial: true })
+      await testInfo.attach(`aut-2079-confirmation-preselected-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await createAndLand(page)
+      await settledToast(page, CONFIRM.toastQueued)
+      expect(requests).toHaveLength(1)
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-2079-confirmation-queued-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2079: WHEN the advisor unticks the confirmation THEN no confirmation request is sent', async ({ page }, testInfo) => {
+    const { requests, problems } = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, QUEUED)
+    await pickVehicleInSlotSheet(page)
+    await page.getByTestId('planner-confirmation').getByRole('checkbox').click()
+    await expect(page.getByTestId('planner-confirmation').getByRole('checkbox')).not.toBeChecked()
+    await testInfo.attach('aut-2079-confirmation-unticked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await createAndLand(page)
+    expect(requests).toHaveLength(0)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2079: WHEN the customer has no email THEN the option is disabled with the reason and nothing is sent', async ({ page }, testInfo) => {
+    const { requests, problems } = await setupConfirmationFlow(page, { email: null, contact_email_ok: false }, QUEUED)
+    await pickVehicleInSlotSheet(page)
+    await expect(page.getByTestId('planner-confirmation').getByRole('checkbox')).toBeDisabled()
+    await expect(page.getByTestId('planner-confirmation-preview')).toHaveText(CONFIRM.unavailable.noEmail)
+    await testInfo.attach('aut-2079-confirmation-no-email-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await createAndLand(page)
+    expect(requests).toHaveLength(0)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2079: WHEN the server refuses for missing consent THEN the order stays planned and a warning shows', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    const { requests, problems } = await setupConfirmationFlow(page, { email: 'kunde@example.com', contact_email_ok: true }, { status: 'SKIPPED', skip_reason: 'CONSENT_BLOCKED' })
+    await pickVehicleInSlotSheet(page)
+    await createAndLand(page)
+    await settledToast(page, CONFIRM.toast.consentBlocked)
+    await settledToast(page, P.createSheet.toastScheduled)
+    expect(requests).toHaveLength(1)
+    expect(problems).toEqual([])
+    await testInfo.attach('aut-2079-confirmation-consent-blocked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2079: WHEN the order has a sent confirmation THEN the communication history lists it', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await mockCreatedOrderPage(page, [
+      {
+        id: 'outbox-1',
+        kind: 'APPOINTMENT_CONFIRMATION_EMAIL',
+        channel: 'EMAIL',
+        version: null,
+        occurred_at: '2026-08-17T06:00:00.000Z',
+        status: 'SENT',
+        decision: null,
+        actor_name: null,
+      },
+    ])
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await new AutoCorePage(page, '').navigate('/workshop/orders/order-new')
+    const entry = page.getByText(deWorkshop.communicationTimeline.appointmentEmail.SENT)
+    await entry.scrollIntoViewIfNeeded()
+    await expect(entry).toBeVisible()
+    expect(problems).toEqual([])
+    await testInfo.attach('aut-2079-communication-history-confirmation-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   const onlineRequest = {

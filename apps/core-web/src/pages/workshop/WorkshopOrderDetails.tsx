@@ -9,6 +9,7 @@ import { VehicleIdentityBanner } from "@/components/workshop/VehicleIdentityBann
 import { InvoiceOverrunWarning } from "@/components/workshop/InvoiceOverrunWarning";
 import { LazyNamespaceContentGate } from "@/features/i18n/LazyNamespaceContentGate";
 import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
+import type { SwapOrder } from "@/features/tyre-storage/use-tyre-swap";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
 import type { WorkshopOrder } from "@/api/types";
@@ -41,12 +42,17 @@ import { RecordPickerlDialog } from "@/components/vehicles/RecordPickerlDialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useWorkOrderDetailActionBinding } from "./hooks/useWorkOrderDetailActionBinding";
 
-export function WorkshopOrderTyreSetsEmbed({ vehicleId }: { vehicleId: string }) {
+export function WorkshopOrderTyreSetsEmbed({ vehicleId, swapOrder }: { vehicleId: string; swapOrder?: SwapOrder }) {
   return (
     <LazyNamespaceContentGate namespaces={['inventory']}>
-      <TyreSetsSummary vehicleId={vehicleId} readOnly as="h2" />
+      <TyreSetsSummary vehicleId={vehicleId} readOnly as="h2" swapOrder={swapOrder} />
     </LazyNamespaceContentGate>
   )
+}
+
+function swapOrderOf(order: WorkshopOrder, isLocked: boolean): SwapOrder | undefined {
+  if (isLocked || !order.customer_id) return undefined;
+  return { id: order.id, customerId: order.customer_id, vehicleId: order.vehicle.id, odometer: order.odometer, plate: order.vehicle.plate };
 }
 
 export function WorkshopOrderDetails() {
@@ -213,7 +219,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         <OrderMeasurementsGroup
           orderId={order.id}
           vehicleId={order.vehicle.id}
-          tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />}
+          tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} swapOrder={swapOrderOf(order, isLocked)} />}
         />
 
         <CheckoutFooter

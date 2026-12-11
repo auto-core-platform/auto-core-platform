@@ -197,6 +197,10 @@ describe('describeCommunication', () => {
       entry({ kind: 'READY_EMAIL', status: 'SENT' }),
       'Die Abholbenachrichtigung wurde per E-Mail gesendet',
     ],
+    [
+      entry({ kind: 'APPOINTMENT_CONFIRMATION_EMAIL', status: 'SENT' }),
+      'Die Terminbestätigung wurde per E-Mail gesendet',
+    ],
   ])('describes %j in German', (row, expected) => {
     expect(describeCommunication(row)).toBe(expected)
   })
