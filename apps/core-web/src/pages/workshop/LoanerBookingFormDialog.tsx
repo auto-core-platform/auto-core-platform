@@ -4,8 +4,8 @@ import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LoanerBookingPeriodFields } from './LoanerBookingPeriodFields'
 import { LoanerBookingOrderField } from './LoanerBookingOrderField'
 import { LoanerOverlapAlert } from './loaner-overlap-conflict'
 import { useLoanerBookingForm, type LoanerBookingFormTarget } from './use-loaner-booking-form'
@@ -45,32 +45,21 @@ function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFo
           </div>
           <LoanerBookingOrderField
             customerId={form.customerId}
+            orders={form.orders}
+            loading={form.ordersLoading}
             value={form.workshopOrderId}
             linked={editing}
             onChange={form.setWorkshopOrderId}
           />
-          <div className='grid gap-4 sm:grid-cols-2'>
-            <div className='space-y-2'>
-              <Label htmlFor='booking-from'>{t('loaner.plannedFrom')}</Label>
-              <Input
-                id='booking-from'
-                type='datetime-local'
-                className='h-11'
-                value={form.range.from}
-                onChange={(event) => form.setFrom(event.target.value)}
-              />
-            </div>
-            <div className='space-y-2'>
-              <Label htmlFor='booking-to'>{t('loaner.plannedTo')}</Label>
-              <Input
-                id='booking-to'
-                type='datetime-local'
-                className='h-11'
-                value={form.range.to}
-                onChange={(event) => form.setTo(event.target.value)}
-              />
-            </div>
-          </div>
+          <LoanerBookingPeriodFields
+            from={form.range.from}
+            to={form.range.to}
+            issue={form.periodState.issue}
+            canUseOrderEnd={form.periodState.canUseOrderEnd}
+            onFromChange={form.setFrom}
+            onToChange={form.setTo}
+            onQuickRange={form.periodState.applyQuickRange}
+          />
           <div className='space-y-2'>
             <Label htmlFor='booking-notes'>{t('loaner.note.field')}</Label>
             <textarea
@@ -87,8 +76,8 @@ function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFo
           <Button variant='outline' className='h-11' onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button className='h-11 px-6' onClick={form.save} disabled={form.pending}>
-            {editing ? t('actions.save') : t('loaner.createBooking')}
+          <Button className='h-11 px-6' onClick={form.save} disabled={form.pending || form.blocked}>
+            {editing ? t('actions.save') : form.periodState.issue ? t('loaner.createBookingAnyway') : t('loaner.createBooking')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -383,7 +383,7 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Der Wagen ist von 13.10.2026 10:00 bis 15.10.2026 20:00 bereits gebucht')
+    expect(await screen.findByText('Der Wagen ist von 13.10.2026 10:00 bis 15.10.2026 20:00 bereits gebucht')).toHaveAttribute('role', 'alert')
     expect(screen.getByRole('heading', { name: 'Buchung bearbeiten' })).toBeInTheDocument()
   })
 

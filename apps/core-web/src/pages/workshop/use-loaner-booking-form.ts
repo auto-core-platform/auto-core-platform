@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { useWorkshopOrders } from '@/api/workshop'
 import { useUpdateLoanerBooking } from '@/api/loaner-booking-update'
 import { useCreateLoanerBooking, type LoanerBooking } from '@/api/loaner-vehicles'
 import type { Customer } from '@/api/types'
 import { getErrorMessage } from '@/lib/error-utils'
 import { bookingFormError, changedBookingFields, normalizeBookingNotes } from './loaner-booking-form'
-import { toLocalDateTimeInput } from './loaner-datetime'
+import { toLocalDateTimeInput, type LoanerPeriod } from './loaner-datetime'
+import { useLoanerBookingPeriod } from './use-loaner-booking-period'
 import { readBookedPeriod, readOverlapConflict, type BookedPeriod, type OverlapConflict } from './loaner-overlap-conflict'
 
 /** What the dialog works on: a new booking for a vehicle (with a prefilled range), or an existing reservation. */
@@ -15,14 +17,11 @@ export type LoanerBookingFormTarget =
   | { kind: 'create'; vehicleId: string | null; range?: { from: string; to: string } }
   | { kind: 'edit'; booking: LoanerBooking }
 
-function initialRangeOf(target: LoanerBookingFormTarget) {
+function initialPeriodOf(target: LoanerBookingFormTarget): LoanerPeriod | undefined {
   if (target.kind === 'edit') {
     return { from: toLocalDateTimeInput(target.booking.plannedFrom), to: toLocalDateTimeInput(target.booking.plannedTo) }
   }
-  if (target.range) return target.range
-  const end = new Date()
-  end.setDate(end.getDate() + 1)
-  return { from: toLocalDateTimeInput(), to: toLocalDateTimeInput(end.toISOString()) }
+  return target.range
 }
 
 /** Field state and save of the booking dialog, for creating and for changing a reserved booking. */
@@ -31,12 +30,17 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
   const createBooking = useCreateLoanerBooking()
   const updateBooking = useUpdateLoanerBooking()
   const editing = target.kind === 'edit' ? target.booking : null
-  const [range, setRange] = useState(() => initialRangeOf(target))
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [workshopOrderId, setWorkshopOrderId] = useState(editing?.workshopOrderId ?? '')
+  const [workshopOrderId, setOrderId] = useState(editing?.workshopOrderId ?? '')
   const [notes, setNotes] = useState(editing?.notes ?? '')
   const [conflict, setConflict] = useState<OverlapConflict | BookedPeriod | null>(null)
   const customerId = editing?.customerId ?? customer?.id
+  const { data: ordersData, isLoading: ordersLoading } = useWorkshopOrders(
+    customerId ? { page: 1, pageSize: 50, filters: [{ field: 'customer_id', value: customerId }] } : undefined,
+  )
+  const orders = ordersData?.data ?? []
+  const periodState = useLoanerBookingPeriod(orders, workshopOrderId, initialPeriodOf(target))
+  const range = periodState.period
 
   const edit = <T,>(setter: (value: T) => void) => (value: T) => {
     setConflict(null)
@@ -105,9 +109,17 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
     conflict,
     pending: createBooking.isPending || updateBooking.isPending,
     setCustomer: edit(setCustomer),
-    setFrom: (from: string) => edit(setRange)({ ...range, from }),
-    setTo: (to: string) => edit(setRange)({ ...range, to }),
-    setWorkshopOrderId: edit(setWorkshopOrderId),
+    orders,
+    ordersLoading,
+    blocked: !editing && periodState.issue === 'endInPast',
+    periodState,
+    setFrom: (from: string) => edit(periodState.setPeriod)({ ...range, from }),
+    setTo: (to: string) => edit(periodState.setPeriod)({ ...range, to }),
+    setWorkshopOrderId: (orderId: string) => {
+      edit(setOrderId)(orderId)
+      // A new booking takes its period from the order; a booked period is left as it is.
+      if (!editing) periodState.prefillFromOrder(orderId)
+    },
     setNotes: edit(setNotes),
     save,
   }

@@ -1,0 +1,97 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { toast } from 'sonner'
+
+import { OrderLoanerBookDialog, type OrderLoanerBookTarget } from './OrderLoanerBookDialog'
+
+const mutateAsync = vi.fn()
+const refetch = vi.fn()
+let availability: { data?: unknown; isError: boolean; isLoading: boolean } = { isError: false, isLoading: false }
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('@/api/loaner-vehicles', () => ({
+  useCreateLoanerBooking: () => ({ mutateAsync, isPending: false }),
+  useLoanerAvailability: () => ({ ...availability, refetch }),
+}))
+
+const target: OrderLoanerBookTarget = {
+  orderId: 'order-1',
+  orderNumber: 'WO-1',
+  customerId: 'customer-1',
+  customerName: 'Alex Example',
+  schedule: { scheduledStartAt: '2099-01-02T08:00:00.000Z', scheduledEndAt: '2099-01-02T17:00:00.000Z' },
+}
+
+const vehicle = (id: string, displayName: string) => ({ id, displayName })
+const free = (id: string, name: string) => ({ vehicle: vehicle(id, name), available: true })
+
+describe('OrderLoanerBookDialog', () => {
+  beforeEach(() => {
+    vi.mocked(toast.error).mockClear()
+    mutateAsync.mockReset()
+    refetch.mockReset()
+    availability = { isError: false, isLoading: false, data: { data: [free('v1', 'Polo'), { vehicle: vehicle('v2', 'Golf'), available: false }] } }
+  })
+
+  // WHEN the dialog opens THEN only free cars are listed and booking needs a choice.
+  it('lists only free cars and books the chosen one for the order and its customer', async () => {
+    const onClose = vi.fn()
+    mutateAsync.mockResolvedValue({})
+    render(<OrderLoanerBookDialog target={target} onClose={onClose} />)
+
+    expect(screen.queryByText('Golf')).toBeNull()
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'orderLoaner.book' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        loanerVehicleId: 'v1',
+        customerId: 'customer-1',
+        workshopOrderId: 'order-1',
+        plannedFrom: '2099-01-02T08:00:00.000Z',
+        plannedTo: '2099-01-02T17:00:00.000Z',
+      }),
+    )
+  })
+
+  it('keeps the dialog open and reloads the free cars when the booking is refused', async () => {
+    const onClose = vi.fn()
+    mutateAsync.mockRejectedValue(new Error('Wagen im Zeitraum nicht frei'))
+    render(<OrderLoanerBookDialog target={target} onClose={onClose} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'orderLoaner.book' }))
+
+    await waitFor(() => expect(refetch).toHaveBeenCalledOnce())
+    expect(toast.error).toHaveBeenCalledWith('loaner.toast.bookingFailed')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no free car', { isError: false, isLoading: false, data: { data: [] } }, 'orderLoaner.noneFree'],
+    ['a failed request', { isError: true, isLoading: false }, 'loaner.availability.loadFailed'],
+    ['loading', { isError: false, isLoading: true }, 'loaner.availability.loading'],
+  ])('shows the %s state and cannot book', (_name, state, text) => {
+    availability = state
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+    expect(screen.getByText(text).textContent).toBe(text)
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeDisabled()
+  })
+
+  it('asks for a valid period when the end is not after the start', () => {
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('loaner.plannedTo'), { target: { value: '2099-01-01T08:00' } })
+    expect(screen.getByRole('alert').textContent).toBe('loaner.availability.invalidRange')
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeDisabled()
+  })
+
+  it('renders nothing without a target', () => {
+    const { container } = render(<OrderLoanerBookDialog target={null} onClose={vi.fn()} />)
+    expect(container.innerHTML).toBe('')
+  })
+})

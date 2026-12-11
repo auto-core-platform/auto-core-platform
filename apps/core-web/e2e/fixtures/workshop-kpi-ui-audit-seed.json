@@ -87,6 +87,13 @@
       "revenue_per_clocked_hour": "132.59",
       "open_labor_entry_count": 0
     },
+    "throughput": {
+      "periods": [
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" }
+      ],
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" },
+      "longest_orders": []
+    },
     "parts_turnover": {
       "issued_cost": "0.00",
       "workshop_issued_cost": "0.00",
@@ -184,6 +191,13 @@
       "revenue_per_clocked_hour": "138.97",
       "open_labor_entry_count": 0
     },
+    "throughput": {
+      "periods": [
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" }
+      ],
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" },
+      "longest_orders": []
+    },
     "parts_turnover": {
       "issued_cost": "0.00",
       "workshop_issued_cost": "0.00",
@@ -280,6 +294,13 @@
       "effective_hourly_rate": "128.00",
       "revenue_per_clocked_hour": "131.13",
       "open_labor_entry_count": 0
+    },
+    "throughput": {
+      "periods": [
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" }
+      ],
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_days": "4.00" },
+      "longest_orders": []
     },
     "parts_turnover": {
       "issued_cost": "0.00",

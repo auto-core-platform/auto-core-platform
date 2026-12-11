@@ -13,16 +13,14 @@ import { LOANER_VEHICLE_SEARCH_PARAM } from '@/features/actions/loaner-actions'
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { LoanerHandOverDialog } from './LoanerHandOverDialog'
+import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerBookingFormDialog'
 import { LoanerBookingNote } from './LoanerBookingNote'
-import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { LoanerOverdueCard } from './components/LoanerOverdueCard'
-import { toast } from 'sonner'
-import { getErrorMessage } from '@/lib/error-utils'
 import {
   useCancelLoanerBooking,
-  useHandOverLoanerBooking,
   useLoanerBookings,
   useLoanerFleet,
   useNoShowLoanerBooking,
@@ -37,23 +35,10 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
-import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { LoanerDailyRateField } from './LoanerDailyRateField'
-import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
-import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
 import { formatLoanerDailyRate } from './loaner-return-cost'
 
@@ -98,16 +83,8 @@ export default function LoanerVehiclesPage() {
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
   const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
 
-  const handOverOdometer = useLoanerHandOverOdometer(handOverBooking)
-  const [handOverFuel, setHandOverFuel] = useState('')
-  const [handOverLicenceChecked, setHandOverLicenceChecked] = useState(false)
-  const [handOverDamageNotes, setHandOverDamageNotes] = useState('')
-  const [handOverErrors, setHandOverErrors] = useState<LoanerProtocolErrors>({})
-
-
   const cancelBooking = useCancelLoanerBooking()
   const noShowBooking = useNoShowLoanerBooking()
-  const handOver = useHandOverLoanerBooking()
 
   useEffect(() => {
     const vehicleFromQuery = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
@@ -211,43 +188,7 @@ export default function LoanerVehiclesPage() {
     },
   ]
 
-  function validateHandOverInputs() {
-    const errors = validateLoanerProtocol({
-      odometer: handOverOdometer.value,
-      lastOdometer: handOverOdometer.last?.odometer,
-      jumpConfirmed: handOverOdometer.jumpConfirmed,
-      fuel: handOverFuel,
-      licenceChecked: handOverLicenceChecked,
-    })
-    setHandOverErrors(errors)
-    return !hasLoanerProtocolErrors(errors)
-  }
-
-  async function handleHandOver() {
-    if (!handOverBooking || !validateHandOverInputs()) return
-    try {
-      await handOver.mutateAsync({
-        id: handOverBooking.id,
-        data: {
-          odometerOut: Number(handOverOdometer.value),
-          confirmOdometerJump: handOverOdometer.jumpConfirmed || undefined,
-          fuelOut: Number(handOverFuel),
-          driverLicenceChecked: handOverLicenceChecked,
-          damageNotesOut: handOverDamageNotes.trim() || undefined,
-        },
-      })
-      toast.success(t('loaner.toast.handOverSuccess'))
-      setHandOverBooking(null)
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.handOverFailed')))
-    }
-  }
-
   function openHandOverDialog(booking: LoanerBooking) {
-    setHandOverFuel('')
-    setHandOverLicenceChecked(false)
-    setHandOverDamageNotes('')
-    setHandOverErrors({})
     setHandOverBooking(booking)
   }
 
@@ -391,46 +332,7 @@ export default function LoanerVehiclesPage() {
 
       <LoanerBookingFormDialog target={bookingTarget} onClose={() => setBookingTarget(null)} />
 
-      <Dialog open={Boolean(handOverBooking)} onOpenChange={(open) => !open && setHandOverBooking(null)}>
-        <DialogContent className='max-w-lg'>
-          <DialogHeader>
-            <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
-          </DialogHeader>
-          <div className='space-y-4'>
-            <LoanerHandOverOdometerField odometer={handOverOdometer} error={handOverErrors.odometer} />
-            <LoanerNumberField
-              id='handover-fuel'
-              label={t('loaner.fuel')}
-              value={handOverFuel}
-              error={handOverErrors.fuel}
-              onChange={setHandOverFuel}
-            />
-            <LoanerLicenceField
-              checked={handOverLicenceChecked}
-              label={t('loaner.licenceChecked')}
-              error={handOverErrors.licence}
-              onChange={setHandOverLicenceChecked}
-            />
-            <div className='space-y-2'>
-              <Label htmlFor='handover-damage'>{t('loaner.damageOut')}</Label>
-              <textarea
-                id='handover-damage'
-                className='flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                value={handOverDamageNotes}
-                onChange={(event) => setHandOverDamageNotes(event.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter className='gap-2 sm:gap-0'>
-            <Button variant='outline' onClick={() => setHandOverBooking(null)}>
-              {t('actions.cancel')}
-            </Button>
-            <Button className='h-11 px-6 text-base' onClick={handleHandOver} disabled={handOver.isPending}>
-              {t('loaner.saveHandOver')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LoanerHandOverDialog booking={handOverBooking} onClose={() => setHandOverBooking(null)} />
 
       <LoanerFleetDialogs
         dialog={fleetManagement.dialog}

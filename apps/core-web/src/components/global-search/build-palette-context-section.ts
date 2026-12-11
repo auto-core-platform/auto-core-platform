@@ -1,3 +1,4 @@
+import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/features/actions/work-order-loaner-actions'
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
@@ -7,6 +8,7 @@ import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { createBookingRequestActions } from '@/features/actions/booking-request-actions'
 import {
   createLoanerBookingActions,
+  loanerBookingActionId,
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
   toLoanerBookingActionBooking,
@@ -46,6 +48,7 @@ import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-act
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
 import { createInvoiceDownloadAction, invoiceOpenWorkshopOrderAction } from '@/features/actions/invoice-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
@@ -152,6 +155,15 @@ function technicianOrderItems(input: PaletteSectionInput): PaletteContextAction[
   )
 }
 
+function openLoanerActionOnOrder(input: PaletteSectionInput, parentId: string, bookingId: string) {
+  input.runContexts.workshop.navigate(
+    buildActionDialogHref(
+      APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', input.ref.id),
+      loanerBookingActionId(parentId, bookingId),
+    ),
+  )
+}
+
 function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const order = input.records.order
   if (!order) return []
@@ -213,6 +225,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     describeOrder,
   )
   const loaner = order.loanerBooking
+  const bookLoanerItems = mapRegistryActionsToPalette(
+    [createWorkOrderLoanerBookAction(workshop)],
+    input.access,
+    toWorkOrderLoanerRecord(order),
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const loanerItems = loaner
     ? mapRegistryActionsToPalette(
         createLoanerBookingActions(workshop),
@@ -221,8 +240,15 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
           id: loaner.loanerVehicleId,
           bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
         },
-        // The return dialog opens on the order itself; without an open order the action opens the loaner page.
-        { ...input.runContexts.workshop, page: { return: requestLoanerReturn } },
+        // Return, hand-over and extension open on the order itself (`?action=<id>` of the order page).
+        {
+          ...input.runContexts.workshop,
+          page: {
+            return: requestLoanerReturn,
+            handOver: (bookingId: string) => openLoanerActionOnOrder(input, ENTITY_ACTION_IDS.loanerBookingHandOver, bookingId),
+            extend: (bookingId: string) => openLoanerActionOnOrder(input, ENTITY_ACTION_IDS.loanerBookingExtend, bookingId),
+          },
+        },
         describeOrder,
       )
     : []
@@ -233,6 +259,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...measurementItems,
     ...estimateItemsForOrder,
     ...warrantyItems,
+    ...bookLoanerItems,
     ...loanerItems,
   ]
 }
