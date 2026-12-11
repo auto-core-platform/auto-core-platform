@@ -26,6 +26,20 @@ describe('PartsSection status', () => {
     expect(screen.queryByText(/€/)).not.toBeInTheDocument()
   })
 
+  it('names the tote on staged lines only', () => {
+    render(
+      <PartsSection partItems={lines} stagingToteCode="ZZ-TOTE-W1" isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />,
+    )
+
+    expect(screen.getAllByText('Tote ZZ-TOTE-W1')).toHaveLength(1)
+  })
+
+  it('shows no tote without a staging tote', () => {
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />)
+
+    expect(screen.queryByText(/^Tote /)).not.toBeInTheDocument()
+  })
+
   it('shows the German labels', async () => {
     await changeUiLanguage('de')
     render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />)
