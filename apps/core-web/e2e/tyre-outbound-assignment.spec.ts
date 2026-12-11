@@ -151,7 +151,7 @@ test.describe('AUT-2440 Auszulagernder Satz am Auftrag', () => {
     await testInfo.attach('aut-2440-outbound-no-checkout-hidden-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the order is opened with ?action=tyreSet.outboundRemove (Cmd+K) THEN the assignment is removed and the param leaves the URL', async ({ page }) => {
+  test('WHEN the order is opened with ?action=tyreSet.outboundRemove (Cmd+K) THEN the assignment is removed and the param leaves the URL', async ({ page }, testInfo) => {
     const state = await mockOrder(page, { sets: [winter, summer], initial: assigned(winter) })
     await page.setViewportSize({ width: 1280, height: 900 })
     const ready = waitForDeNamespace(page, 'inventory', 1000)
@@ -160,5 +160,8 @@ test.describe('AUT-2440 Auszulagernder Satz am Auftrag', () => {
     await expect(page.getByText(outbound.removed)).toBeVisible()
     expect(state.writes).toEqual(['DELETE'])
     await expect(page).not.toHaveURL(/action=/)
+    await expect(panel(page).getByRole('combobox', { name: outbound.title })).toContainText(outbound.choose)
+    await panel(page).scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2440-outbound-cmdk-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
