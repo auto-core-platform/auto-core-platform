@@ -167,7 +167,7 @@ describe('workshop-planner.grid', () => {
         leaveRequests: [],
         holds: [],
         todayWindow,
-      } as never);
+      });
       expect(grid.openings[0]).toEqual(
         expect.objectContaining({ breakStart: '12:00', breakEnd: '12:30' }),
       );
