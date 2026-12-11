@@ -349,8 +349,8 @@
     "costRange": {
       "all": "Alle",
       "from": "ab {{amount}}",
-      "to": "bis {{amount}}",
-      "between": "{{min}} – {{max}}"
+      "to": "unter {{amount}}",
+      "between": "{{min}} bis unter {{max}}"
     },
     "yes": "Ja",
     "no": "Nein",
@@ -377,7 +377,7 @@
       "revenueGroup": "Erlösgruppe (optional)",
       "allRevenueGroups": "Alle Erlösgruppen",
       "costMin": "Min. Einkaufspreis (€)",
-      "costMax": "Max. Einkaufspreis (€)",
+      "costMax": "Bis unter (€)",
       "rounding": "Rundungsstrategie",
       "useSupplierRrp": "UVP des Lieferanten bevorzugen (falls vorhanden)",
       "active": "Margenregel aktiv",
@@ -408,12 +408,17 @@
       "created": "Margenregel angelegt",
       "saveFailed": "Fehler beim Speichern der Margenregel",
       "deleted": "Margenregel gelöscht",
-      "deleteFailed": "Fehler beim Löschen der Margenregel"
+      "deleteFailed": "Fehler beim Löschen der Margenregel",
+      "priorityTaken": "Priorität {{priority}} ist schon vergeben. Bitte eine freie Priorität wählen."
     },
     "delete": {
       "title": "Margenregel wirklich löschen?",
       "description": "Möchten Sie die Margenregel \"{{name}}\" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
       "confirm": "Löschen bestätigen"
+    },
+    "conflict": {
+      "shadowed": "Überdeckt von „{{name}}“",
+      "sharedPriority": "Gleiche Prio: Reihenfolge offen"
     }
   },
   "apiKeys": {

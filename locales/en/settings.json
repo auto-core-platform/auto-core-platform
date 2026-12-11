@@ -349,8 +349,8 @@
     "costRange": {
       "all": "All",
       "from": "from {{amount}}",
-      "to": "up to {{amount}}",
-      "between": "{{min}} – {{max}}"
+      "to": "below {{amount}}",
+      "between": "{{min}} to below {{max}}"
     },
     "yes": "Yes",
     "no": "No",
@@ -377,7 +377,7 @@
       "revenueGroup": "Revenue group (optional)",
       "allRevenueGroups": "All revenue groups",
       "costMin": "Min. purchase price (€)",
-      "costMax": "Max. purchase price (€)",
+      "costMax": "Up to below (€)",
       "rounding": "Rounding strategy",
       "useSupplierRrp": "Prefer supplier RRP when available",
       "active": "Margin rule active",
@@ -408,12 +408,17 @@
       "created": "Margin rule created",
       "saveFailed": "Could not save margin rule",
       "deleted": "Margin rule deleted",
-      "deleteFailed": "Could not delete margin rule"
+      "deleteFailed": "Could not delete margin rule",
+      "priorityTaken": "Priority {{priority}} is already taken. Choose a free priority."
     },
     "delete": {
       "title": "Delete margin rule?",
       "description": "Delete margin rule \"{{name}}\"? This cannot be undone.",
       "confirm": "Confirm delete"
+    },
+    "conflict": {
+      "shadowed": "Covered by \"{{name}}\"",
+      "sharedPriority": "Same priority: order unclear"
     }
   },
   "apiKeys": {

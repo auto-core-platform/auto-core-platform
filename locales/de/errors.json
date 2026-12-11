@@ -517,6 +517,7 @@
     "LOCATION_PARENT_TYPE_INVALID": "Dieser Typ ist unter dem gewählten Ort nicht erlaubt.",
     "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",
     "MARGIN_RULE_MARKUP_REQUIRED": "Bitte einen Aufschlag angeben oder UVP bevorzugen.",
+    "MARGIN_RULE_PRIORITY_DUPLICATE": "Diese Priorität ist schon vergeben. Bitte eine freie Priorität wählen.",
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": "Margenregelung: Verkäuferland wird nicht unterstützt.",
     "MAX_ATTEMPTS_EXCEEDED": "Maximale Versuchsanzahl überschritten.",
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",

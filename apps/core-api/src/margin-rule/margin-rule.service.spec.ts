@@ -48,6 +48,7 @@ describe('MarginRuleService', () => {
 
     service = module.get<MarginRuleService>(MarginRuleService);
     jest.clearAllMocks();
+    mockPrisma.marginRule.findFirst.mockReset();
 
     mockTenantContext.getTenantId.mockResolvedValue('tenant-1');
     mockTenantContext.getAuthenticatedUser.mockReturnValue({
@@ -104,7 +105,7 @@ describe('MarginRuleService', () => {
 
       expect(mockPrisma.marginRule.findMany).toHaveBeenCalledWith({
         where: { tenant_id: 'tenant-1' },
-        orderBy: { priority: 'asc' },
+        orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
         include: {
           brand: { select: { id: true, name: true } },
           revenue_group: { select: { id: true, name: true } },
@@ -233,6 +234,21 @@ describe('MarginRuleService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('rejects a second rule with an already used priority', async () => {
+      mockPrisma.marginRule.findFirst.mockResolvedValue({ id: 'other' });
+      await expect(
+        service.create({ name: 'Gleiche Prio', priority: 10, markup_percent: 20 }),
+      ).rejects.toMatchObject({
+        response: { code: 'MARGIN_RULE_PRIORITY_DUPLICATE' },
+      });
+      expect(mockPrisma.marginRule.create).not.toHaveBeenCalled();
+      expect(mockPrisma.marginRule.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', priority: 10 },
+        }),
+      );
+    });
+
     it('rejects a rule without markup and without RRP preference', async () => {
       await expect(
         service.create({ name: 'Ohne Aufschlag', markup_percent: null }),
@@ -286,6 +302,33 @@ describe('MarginRuleService', () => {
   });
 
   describe('update', () => {
+    it('rejects moving a rule onto a priority another rule uses', async () => {
+      mockPrisma.marginRule.findFirst
+        .mockResolvedValueOnce({
+          id: 'rule-1',
+          tenant_id: 'tenant-1',
+          priority: 20,
+          markup_percent: new Prisma.Decimal('35.00'),
+          use_supplier_rrp: false,
+        })
+        .mockResolvedValueOnce({ id: 'rule-2' });
+      await expect(
+        service.update('rule-1', { priority: 10 }),
+      ).rejects.toMatchObject({
+        response: { code: 'MARGIN_RULE_PRIORITY_DUPLICATE' },
+      });
+      expect(mockPrisma.marginRule.update).not.toHaveBeenCalled();
+      expect(mockPrisma.marginRule.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            priority: 10,
+            id: { not: 'rule-1' },
+          },
+        }),
+      );
+    });
+
     it('rejects clearing the markup without RRP preference', async () => {
       mockPrisma.marginRule.findFirst.mockResolvedValue({
         id: 'rule-1',
@@ -301,12 +344,15 @@ describe('MarginRuleService', () => {
     });
 
     it('updates a margin rule successfully', async () => {
-      mockPrisma.marginRule.findFirst.mockResolvedValue({
-        id: 'rule-1',
-        tenant_id: 'tenant-1',
-        markup_percent: new Prisma.Decimal('35.00'),
-        use_supplier_rrp: false,
-      });
+      mockPrisma.marginRule.findFirst
+        .mockResolvedValueOnce({
+          id: 'rule-1',
+          tenant_id: 'tenant-1',
+          priority: 0,
+          markup_percent: new Prisma.Decimal('35.00'),
+          use_supplier_rrp: false,
+        })
+        .mockResolvedValueOnce(null);
       mockPrisma.brand.findFirst.mockResolvedValue({ id: 11, name: 'Continental' });
 
       const updatedRow = {

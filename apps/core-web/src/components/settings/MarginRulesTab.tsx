@@ -63,6 +63,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatPercent } from '@/lib/format'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { findDuplicatePriorities, findShadowedRules } from '@/components/settings/margin-rule-conflicts'
 
 const ROUNDING_STRATEGIES: readonly MarginRoundingStrategy[] = [
   'NONE',
@@ -144,6 +145,9 @@ export function MarginRulesTab() {
     )
   }, [rules, prioritySortOrder])
 
+  const shadowedRules = React.useMemo(() => findShadowedRules(rules), [rules])
+  const duplicatePriorities = React.useMemo(() => findDuplicatePriorities(rules), [rules])
+
   React.useEffect(() => {
     if (thresholdData?.price_jump_threshold_percent != null) {
       setThresholdInput(thresholdData.price_jump_threshold_percent)
@@ -154,7 +158,8 @@ export function MarginRulesTab() {
 
   const openCreateDialog = () => {
     setEditingRule(null)
-    setFormData(DEFAULT_FORM_DATA)
+    const nextFreePriority = rules.length > 0 ? Math.max(...rules.map((r) => r.priority)) + 10 : 0
+    setFormData({ ...DEFAULT_FORM_DATA, priority: nextFreePriority })
     setMarkupError(false)
     setDialogOpen(true)
   }
@@ -201,6 +206,11 @@ export function MarginRulesTab() {
       formData.cost_min > formData.cost_max
     ) {
       toast.error(t('marginRules.toast.costRangeInvalid'))
+      return
+    }
+
+    if (rules.some((r) => r.priority === formData.priority && r.id !== editingRule?.id)) {
+      toast.error(t('marginRules.toast.priorityTaken', { priority: formData.priority }))
       return
     }
 
@@ -380,7 +390,21 @@ export function MarginRulesTab() {
                 {sortedRules.map((rule) => (
                     <TableRow key={rule.id}>
                       <TableCell className="font-mono font-medium">{rule.priority}</TableCell>
-                      <TableCell className="font-medium">{rule.name}</TableCell>
+                      <TableCell className="font-medium">
+                        {rule.name}
+                        {shadowedRules.has(rule.id) ? (
+                          <p className="text-xs font-normal text-destructive" data-testid="margin-rule-shadowed">
+                            {t('marginRules.conflict.shadowed', {
+                              name: shadowedRules.get(rule.id)?.name ?? '',
+                            })}
+                          </p>
+                        ) : null}
+                        {duplicatePriorities.has(rule.priority) ? (
+                          <p className="text-xs font-normal text-warning" data-testid="margin-rule-shared-priority">
+                            {t('marginRules.conflict.sharedPriority')}
+                          </p>
+                        ) : null}
+                      </TableCell>
                       <TableCell>{rule.brand?.name || '—'}</TableCell>
                       <TableCell>{rule.revenue_group?.name || '—'}</TableCell>
                       <TableCell>{formatCostRange(rule.cost_min, rule.cost_max)}</TableCell>

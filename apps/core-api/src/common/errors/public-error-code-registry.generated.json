@@ -2164,6 +2164,10 @@
       "public": true,
       "params": []
     },
+    "MARGIN_RULE_PRIORITY_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": {
       "public": false,
       "params": []
