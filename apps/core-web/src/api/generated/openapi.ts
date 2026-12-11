@@ -26826,6 +26826,8 @@ export interface operations {
                 statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
+                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                waitingTasks?: "true";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -26894,6 +26896,8 @@ export interface operations {
                 statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
+                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                waitingTasks?: "true";
             };
             header: {
                 "X-ACP-Scope-Context": string;

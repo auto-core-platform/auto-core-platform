@@ -112,6 +112,7 @@ export class WorkshopOrdersController {
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
       estimateStates: query.estimateStates,
+      waitingTasks: query.waitingTasks,
     });
   }
 

@@ -844,7 +844,16 @@
         "mechanic": "Mechanic",
         "total": "Total (net)"
       },
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open",
+        "today": "Due today",
+        "waiting": "Waiting (parts/customer)",
+        "ready": "Done – not invoiced",
+        "all": "All"
+      },
+      "emptyFiltered": "No orders in this view."
     },
     "peek": {
       "titleFallback": "Workshop order",

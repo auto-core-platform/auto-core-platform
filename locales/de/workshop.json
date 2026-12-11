@@ -844,7 +844,16 @@
         "mechanic": "Mechaniker",
         "total": "Summe (netto)"
       },
-      "overdue": "Überfällig"
+      "overdue": "Überfällig",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen",
+        "today": "Heute fällig",
+        "waiting": "Wartet (Teile/Kunde)",
+        "ready": "Fertig – nicht abgerechnet",
+        "all": "Alle"
+      },
+      "emptyFiltered": "Keine Aufträge in dieser Ansicht."
     },
     "peek": {
       "titleFallback": "Werkstattauftrag",
