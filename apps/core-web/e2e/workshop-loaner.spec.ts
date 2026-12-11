@@ -1161,6 +1161,19 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    let postBody: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      postBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], id: 'booking-new' }) })
+    })
+    await page.getByText('Kunde wählen').click()
+    await page.getByRole('option', { name: /Pilot Customer/ }).click()
+    await dialog.getByRole('button', { name: 'Trotzdem anlegen' }).click()
+    await expect.poll(() => postBody?.plannedFrom).toBe(new Date(futureLocalInput(-1, 8)).toISOString())
     expect(problems).toEqual([])
   })
 
@@ -1192,19 +1205,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   test('server rejecting a past end shows the coded message (AUT-2006, de)', async ({ page }, testInfo) => {
     const problems = trackBrowserErrors(page, 400)
-    await setupLoanerRoutes(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [{ id: 'cust-pilot', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }],
-          total: 1,
-          page: 1,
-          pageSize: 10,
-        }),
-      })
-    })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const dialog = await openBookingDialogWithCustomer(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
       if (route.request().method() !== 'POST') {
         await route.fallback()
@@ -1220,13 +1222,16 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         }),
       })
     })
-    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Buchung', exact: true }).click()
     await page.getByText('Kunde wählen').click()
     await page.getByRole('option', { name: /Pilot Customer/ }).click()
-    await page.getByRole('button', { name: 'Buchung anlegen' }).click()
+    await dialog.getByRole('button', { name: 'Buchung anlegen' }).click()
 
     const toast = await expectMountedToast(page, 'Das Ende der Buchung liegt in der Vergangenheit.')
+    // Close the dialog so the settled toast is not hidden behind the overlay, then show it fully in view.
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.waitForTimeout(600)
+    await expect(toast).toBeInViewport({ ratio: 1 })
     await attachToastShots(page, testInfo, toast, 'loaner-booking-end-past-server-de')
     expect(problems).toEqual([])
   })
