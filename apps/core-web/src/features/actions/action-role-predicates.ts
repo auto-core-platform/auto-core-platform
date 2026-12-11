@@ -134,6 +134,11 @@ export function canActOnReadyEmail(access: Access | null | undefined): boolean {
   return can(access, 'workshop.ready_email.resend')
 }
 
+/** Mirrors the backend `workshop.order.update` permission, which guards the reschedule notice decision (AUT-2078). */
+export function canInformRescheduledCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.order.update')
+}
+
 /** Mirrors the backend `workshop.estimate.send` permission, which guards recording a follow-up (AUT-1929). */
 export function canFollowUpEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.send')

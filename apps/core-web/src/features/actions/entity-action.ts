@@ -87,6 +87,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderConfirmReadyEmail: 'workOrder.confirmReadyEmail',
   workOrderReadyPhoneInformed: 'workOrder.readyPhoneInformed',
   workOrderResendReadyEmail: 'workOrder.resendReadyEmail',
+  workOrderInformRescheduledCustomer: 'workOrder.informRescheduledCustomer',
   workOrderCreateEstimate: 'workOrder.createEstimate',
   workOrderReviseEstimate: 'workOrder.reviseEstimate',
   workOrderNotifyEstimateOverrun: 'workOrder.notifyEstimateOverrun',

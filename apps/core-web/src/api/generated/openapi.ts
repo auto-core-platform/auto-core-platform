@@ -13697,6 +13697,8 @@ export interface components {
             /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
             mechanic_name?: string | null;
             scheduled_start_at?: string | null;
+            /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
+            reschedule_notice_from_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
             staging_location_id?: string | null;

@@ -76,6 +76,7 @@ function CustomerNotInformedMarker({ show }: { show: boolean }) {
   return (
     <p
       data-testid="planner-booking-customer-not-informed"
+      title={t('planner.grid.customerNotInformedTitle')}
       className="flex max-w-full items-center gap-1 font-medium text-warning"
     >
       <BellRing className="size-3 shrink-0" aria-hidden />

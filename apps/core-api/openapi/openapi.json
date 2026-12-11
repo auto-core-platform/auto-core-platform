@@ -45213,6 +45213,11 @@
             "type": "string",
             "nullable": true
           },
+          "reschedule_notice_from_start_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078)."
+          },
           "callback_phone": {
             "type": "string",
             "nullable": true

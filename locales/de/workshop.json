@@ -625,7 +625,8 @@
       "filterAll": "Alle anzeigen",
       "awayRegion": "Abwesenheiten",
       "conflict": "Außerhalb der Zeiten",
-      "customerNotInformed": "Kunde nicht informiert"
+      "customerNotInformed": "Nicht informiert",
+      "customerNotInformedTitle": "Kunde noch nicht informiert"
     },
     "page": {
       "title": "Werkstattplaner",

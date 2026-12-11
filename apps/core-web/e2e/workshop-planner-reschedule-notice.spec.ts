@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
-import { createMockBay } from './utils/mock-factories'
+import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 const P = DE_WORKSHOP.planner
 const BAY = createMockBay({ id: 'bay-notice-001', name: 'Notice Bay 01', isActive: true, sortOrder: 1 })
@@ -33,7 +33,7 @@ function customerBooking(overrides: Partial<PlannerBooking> = {}): PlannerBookin
   } as PlannerBooking
 }
 
-function collectErrors(page: Page) {
+function collectErrors(page: Page, expectedRefusalPath?: string) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
@@ -43,8 +43,8 @@ function collectErrors(page: Page) {
   })
   page.on('response', (response) => {
     const { pathname } = new URL(response.url())
-    // The 422 of the refused email is the scenario under test, not a regression.
-    if (response.status() >= 400 && pathname.startsWith('/api/workshop') && pathname !== NOTICE_PATH) {
+    // Only the refusal scenario expects the 422 of the notice endpoint.
+    if (response.status() >= 400 && pathname.startsWith('/api/workshop') && pathname !== expectedRefusalPath) {
       errors.push(`${response.status()} ${response.url()}`)
     }
   })
@@ -158,7 +158,7 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
 
   test('WHEN the email is refused for missing contact permission THEN the dialog stays open with the reason', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
-    const errors = collectErrors(page)
+    const errors = collectErrors(page, NOTICE_PATH)
     await page.route(AutoCorePage.apiRouteMatcher(NOTICE_PATH), (route) =>
       route.fulfill({
         status: 422,
@@ -175,6 +175,44 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
     await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut-2078-notice-email-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the decisions were recorded THEN the order history lists email, phone call and "not needed"', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 1100 })
+    const errors = collectErrors(page)
+    const mockGet = (path: string, body: unknown) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback(),
+      )
+    await mockGet(
+      '/api/workshop/orders/0011',
+      createMockWorkshopOrder({
+        id: '0011',
+        order_number: 'WO-2026-0011',
+        status: 'SCHEDULED',
+        customer: createMockCustomer({ id: 'cust-1', first_name: 'Susi', last_name: 'Sorglos' }),
+      }),
+    )
+    await mockGet('/api/workshop/orders/0011/estimates', { data: [] })
+    await mockGet('/api/workshop/orders/0011/communications', {
+      data: [
+        { id: 'c3', kind: 'RESCHEDULE_NOT_NEEDED', channel: null, version: null, occurred_at: '2026-08-17T09:30:00.000Z', status: null, decision: null, actor_name: 'Anna Berater' },
+        { id: 'c2', kind: 'RESCHEDULE_PHONE', channel: 'PHONE', version: null, occurred_at: '2026-08-17T08:30:00.000Z', status: null, decision: null, actor_name: 'Anna Berater' },
+        { id: 'c1', kind: 'RESCHEDULE_EMAIL', channel: 'EMAIL', version: null, occurred_at: '2026-08-17T07:30:00.000Z', status: 'SENT', decision: null, actor_name: null },
+      ],
+    })
+    await mockGet('/api/workshop/resources', { mechanics: [], bays: [] })
+    await mockGet('/api/me/sites', [])
+    await mockGet(/\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
+    await new AutoCorePage(page, 'Order').navigate('/workshop/orders/0011')
+
+    const timeline = page.locator('main')
+    await expect(timeline).toContainText('Die Terminverschiebung wurde dem Kunden per E-Mail mitgeteilt')
+    await expect(timeline).toContainText('Kunde über die Terminverschiebung telefonisch informiert (von Anna Berater)')
+    await expect(timeline).toContainText('Terminverschiebung: keine Benachrichtigung nötig (von Anna Berater)')
+    await page.getByText('Terminverschiebung: keine Benachrichtigung nötig (von Anna Berater)').scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2078-timeline-entries-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const decision of ['PHONE', 'NOT_NEEDED'] as const) {

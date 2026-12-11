@@ -105,7 +105,7 @@ describe('PlannerBookingBlock customer notice marker (AUT-2078)', () => {
     renderBlock({ ...plannerBooking('0010', '08:00', '09:00'), customerNotInformed: true })
 
     expect(screen.getByTestId('planner-booking-customer-not-informed')).toHaveTextContent(
-      /Kunde nicht informiert|Customer not informed/,
+      /Nicht informiert|Not informed/,
     )
   })
 

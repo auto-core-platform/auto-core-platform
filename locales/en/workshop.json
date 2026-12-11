@@ -625,7 +625,8 @@
       "filterAll": "Show all",
       "awayRegion": "Absences",
       "conflict": "Outside hours",
-      "customerNotInformed": "Customer not informed"
+      "customerNotInformed": "Not informed",
+      "customerNotInformedTitle": "Customer not informed yet"
     },
     "page": {
       "title": "Workshop Planner",
