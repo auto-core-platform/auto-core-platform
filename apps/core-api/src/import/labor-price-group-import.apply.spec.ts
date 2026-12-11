@@ -12,6 +12,7 @@ function createTxMock() {
       deleteMany: jest.fn(),
     },
     externalIdMapping: { create: jest.fn(), upsert: jest.fn() },
+    laborPriceGroupRate: { create: jest.fn(), upsert: jest.fn() },
     importJobRow: { update: jest.fn() },
   };
 }
@@ -75,6 +76,9 @@ describe('labor price group import apply', () => {
       name: 'Old',
       hourly_rate: new Prisma.Decimal('90'),
       is_active: true,
+      tenant_id: 'tenant-1',
+      created_at: new Date('2026-01-01T00:00:00.000Z'),
+      rates: [],
     };
     tx.laborPriceGroup.findFirst.mockResolvedValue(stored);
     tx.laborPriceGroup.update.mockResolvedValue({ ...stored, name: 'New' });
@@ -87,10 +91,45 @@ describe('labor price group import apply', () => {
     });
     expect(tx.laborPriceGroup.findFirst).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', id: 'g1' },
+      include: { rates: true },
     });
     expect(tx.laborPriceGroup.update).toHaveBeenCalledTimes(1);
+    expect(tx.laborPriceGroupRate.upsert).not.toHaveBeenCalled();
     expect(tx.laborPriceGroup.delete).not.toHaveBeenCalled();
     expect(tx.laborPriceGroup.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('records an imported rate change as a rate row so it is not ignored', async () => {
+    const tx = createTxMock();
+    const stored = {
+      id: 'g1',
+      code: 'SYN-A',
+      name: 'Old',
+      hourly_rate: new Prisma.Decimal('90'),
+      is_active: true,
+      tenant_id: 'tenant-1',
+      created_at: new Date('2026-01-01T00:00:00.000Z'),
+      rates: [],
+    };
+    tx.laborPriceGroup.findFirst.mockResolvedValue(stored);
+    tx.laborPriceGroup.update.mockResolvedValue({ ...stored, hourly_rate: 99 });
+    await applyLaborPriceGroupImportRow(asTx(tx), ctx, {
+      row_no: 1,
+      action: ImportRowAction.UPDATE,
+      entity_id: 'g1',
+      external_id: 'PG-1',
+      normalized_json: { external_id: 'PG-1', name: 'Old', hourly_rate: 99 },
+    });
+    expect(tx.laborPriceGroupRate.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          hourly_rate: new Prisma.Decimal(99),
+        }),
+      }),
+    );
+    expect(tx.laborPriceGroupRate.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ hourly_rate: stored.hourly_rate }),
+    });
   });
 
   it('fails a stale update whose group is gone', async () => {

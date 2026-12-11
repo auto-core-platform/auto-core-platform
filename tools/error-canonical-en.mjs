@@ -422,6 +422,10 @@ export const CANONICAL_EN_MESSAGES = {
     "The validity period overlaps another version of this package.",
   LABOR_PACKAGE_ITEMS_INVALID:
     "The package items are invalid. Check operation, part, quantity and text.",
+  LABOR_PACKAGE_OPERATION_NOT_FOUND:
+    "Item {{position}}: labor operation \"{{reference}}\" was not found.",
+  LABOR_PACKAGE_PART_NOT_FOUND:
+    "Item {{position}}: part \"{{reference}}\" was not found.",
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
   WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',

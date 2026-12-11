@@ -11,6 +11,7 @@ import {
   ValidateNested,
   IsInt,
   IsIn,
+  Matches,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
@@ -373,6 +374,14 @@ export class ResolveLaborOperationQueryDto {
   @IsOptional()
   @IsString()
   customerId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Service date (YYYY-MM-DD) that selects the price-group rate; default today',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date?: string;
 }
 
 export class ResolvedLaborOperationResponseDto {

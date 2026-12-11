@@ -10,6 +10,8 @@ export const laborKeys = {
   all: ['labor'] as const,
   categories: () => [...laborKeys.all, 'categories'] as const,
   priceGroups: () => [...laborKeys.all, 'price-groups'] as const,
+  priceGroupImpact: (id: string, rate: number, validFrom: string) =>
+    [...laborKeys.priceGroups(), id, 'rate-impact', rate, validFrom] as const,
   operations: () => [...laborKeys.all, 'operations'] as const,
   operationsList: (queryParams?: object) => [...laborKeys.operations(), queryParams] as const,
   operation: (id: string) => [...laborKeys.all, 'operation', id] as const,
@@ -25,6 +27,7 @@ export type CreateLaborCategoryPayload = components['schemas']['CreateLaborCateg
 export type UpdateLaborCategoryPayload = components['schemas']['UpdateLaborCategoryDto']
 
 export type LaborPriceGroup = components['schemas']['LaborPriceGroupResponseDto']
+export type LaborPriceGroupRateImpact = components['schemas']['LaborPriceGroupRateImpactResponseDto']
 export type CreateLaborPriceGroupPayload = components['schemas']['CreateLaborPriceGroupDto']
 export type UpdateLaborPriceGroupPayload = components['schemas']['UpdateLaborPriceGroupDto']
 
@@ -133,6 +136,20 @@ export function useLaborPriceGroups(enabled = true) {
   })
 }
 
+/** Open labor lines of the group's customers that still carry another rate than the planned one. */
+export function useLaborPriceGroupRateImpact(groupId: string, rate: number | null, validFrom: string, enabled: boolean) {
+  return useQuery<LaborPriceGroupRateImpact>({
+    queryKey: laborKeys.priceGroupImpact(groupId, rate ?? 0, validFrom),
+    enabled: enabled && rate !== null,
+    queryFn: async () => {
+      const params = new URLSearchParams({ hourly_rate: String(rate), valid_from: validFrom })
+      const res = await fetchWithAuth(`${LABOR_API}/price-groups/${groupId}/rate-impact?${params.toString()}`)
+      if (!res.ok) await throwHttpError(res, i18n.t('settings:labor.priceGroups.rateChange.impactFailed'))
+      return (await res.json()) as LaborPriceGroupRateImpact
+    },
+  })
+}
+
 async function sendPriceGroup(url: string, method: 'POST' | 'PATCH', data: unknown) {
   const res = await fetchWithAuth(url, {
     method,
@@ -234,15 +251,17 @@ export function useLaborOperation(id: string) {
 }
 
 /**
- * Standard time and hourly rate that apply to this vehicle and customer.
+ * Standard time and hourly rate that apply to this vehicle and customer on the service date (default today).
  * Returns null on any failure so the caller keeps the operation's own values.
  */
 export async function fetchResolvedLaborOperation(
   id: string,
   vehicleId: string,
   customerId: string,
+  date?: string | null,
 ): Promise<ResolvedLaborOperation | null> {
   const params = new URLSearchParams({ vehicleId, customerId })
+  if (date) params.set('date', date)
   try {
     const res = await fetchWithAuth(`${LABOR_API}/operations/${id}/resolved?${params.toString()}`)
     if (!res.ok) return null

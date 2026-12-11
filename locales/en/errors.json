@@ -418,6 +418,8 @@
     "LABOR_PACKAGE_CODE_TAKEN": "A package with this code already exists.",
     "LABOR_PACKAGE_FITMENT_INVALID": "The validity or vehicle limit of the package version is invalid.",
     "LABOR_PACKAGE_ITEMS_INVALID": "The package items are invalid. Check operation, part, quantity and text.",
+    "LABOR_PACKAGE_OPERATION_NOT_FOUND": "Item {{position}}: labor operation \"{{reference}}\" was not found.",
+    "LABOR_PACKAGE_PART_NOT_FOUND": "Item {{position}}: part \"{{reference}}\" was not found.",
     "LABOR_PACKAGE_VERSION_OVERLAP": "The validity period overlaps another version of this package.",
     "LABOR_PRICE_GROUP_UNKNOWN": "The labor price group was not found. Check the code; the customer is imported without a group.",
     "LANDING_DEMO_ACCOUNT_CONFLICT": "Demo access cannot be provisioned for this email.",

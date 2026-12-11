@@ -31,13 +31,14 @@ function useStagedLaborResolution<T extends ResolvableDraft>(
     stagedIdRef.current = stagedOperationId;
   }, [stagedOperationId]);
   return async function resolveStagedLabor(operation: LaborOperationRef) {
-    const { vehicleId, customerId } = context ?? {};
+    const { vehicleId, customerId, date } = context ?? {};
     if (!vehicleId || !customerId) return;
     setStaged((draft) => (draft ? { ...draft, isResolving: true } : draft));
     const resolved = await fetchResolvedLaborOperation(
       operation.id,
       vehicleId,
       customerId,
+      date,
     );
     setStaged((draft) => {
       if (draft?.laborOperationId !== operation.id) return draft;

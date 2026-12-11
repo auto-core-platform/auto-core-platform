@@ -25,9 +25,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { normalizeApiError } from '@/api/api-error'
 import { formatCurrency } from '@/lib/utils'
 import { PackageVersionFields } from './PackageVersionFields'
+
+const ITEM_REFERENCE_CODES = new Set(['LABOR_PACKAGE_OPERATION_NOT_FOUND', 'LABOR_PACKAGE_PART_NOT_FOUND'])
 
 type Editing = { mode: 'create' } | { mode: 'version'; pkg: LaborPackage }
 
@@ -116,8 +119,20 @@ function initialForm(editing: Editing): PackageVersionForm {
   return latest ? { ...versionToForm(latest), validFrom: todayIso(), validTo: '' } : emptyPackageVersion(todayIso())
 }
 
-function PackageErrors({ headerMissing, errors }: { headerMissing: boolean; errors: PackageVersionError[] }) {
+/** An unknown code/SKU is shown at the position it names; any other failure is a toast. */
+function reportSaveError(error: unknown, fallback: string, setItemErrors: (errors: Record<number, string>) => void) {
+  const message = getErrorMessage(error, fallback)
+  const position = Number(normalizeApiError(error)?.params.position)
+  if (ITEM_REFERENCE_CODES.has(getErrorCode(error) ?? '') && position >= 1) {
+    setItemErrors({ [position - 1]: message })
+    return
+  }
+  toast.error(message)
+}
+
+function PackageErrors({ visible, headerMissing, errors }: { visible: boolean; headerMissing: boolean; errors: PackageVersionError[] }) {
   const { t } = useTranslation('settings')
+  if (!visible || (!headerMissing && errors.length === 0)) return null
   return (
     <ul className="space-y-0.5 rounded-md border border-destructive/40 p-2 text-sm text-destructive" role="alert" data-testid="package-errors">
       {headerMissing ? <li>{t('labor.packages.errors.header')}</li> : null}
@@ -125,6 +140,22 @@ function PackageErrors({ headerMissing, errors }: { headerMissing: boolean; erro
         <li key={error}>{t(`labor.packages.errors.${error}`)}</li>
       ))}
     </ul>
+  )
+}
+
+function PackageHeaderFields({ code, name, onCode, onName }: { code: string; name: string; onCode: (v: string) => void; onName: (v: string) => void }) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1">
+        <Label htmlFor="package-code">{t('labor.packages.code')}</Label>
+        <Input id="package-code" className="min-h-11" value={code} onChange={(e) => onCode(e.target.value)} />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="package-name">{t('labor.packages.name')}</Label>
+        <Input id="package-name" className="min-h-11" value={name} onChange={(e) => onName(e.target.value)} />
+      </div>
+    </div>
   )
 }
 
@@ -136,6 +167,7 @@ function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => 
   const [name, setName] = useState('')
   const [form, setForm] = useState<PackageVersionForm>(() => initialForm(editing))
   const [touched, setTouched] = useState(false)
+  const [itemErrors, setItemErrors] = useState<Record<number, string>>({})
 
   const errors = validatePackageVersion(form)
   const headerMissing = editing.mode === 'create' && (!code.trim() || !name.trim())
@@ -154,7 +186,7 @@ function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => 
       toast.success(t('labor.packages.saved'))
       onClose()
     } catch (error) {
-      toast.error(getErrorMessage(error, t('labor.packages.saveFailed')))
+      reportSaveError(error, t('labor.packages.saveFailed'), setItemErrors)
     }
   }
 
@@ -166,20 +198,9 @@ function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => 
             {editing.mode === 'create' ? t('labor.packages.create') : t('labor.packages.newVersionFor', { code: editing.pkg.code })}
           </DialogTitle>
         </DialogHeader>
-        {touched && (headerMissing || errors.length > 0) ? <PackageErrors headerMissing={headerMissing} errors={errors} /> : null}
-        {editing.mode === 'create' ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="package-code">{t('labor.packages.code')}</Label>
-              <Input id="package-code" className="min-h-11" value={code} onChange={(e) => setCode(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="package-name">{t('labor.packages.name')}</Label>
-              <Input id="package-name" className="min-h-11" value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-          </div>
-        ) : null}
-        <PackageVersionFields form={form} onChange={setForm} />
+        <PackageErrors visible={touched} headerMissing={headerMissing} errors={errors} />
+        {editing.mode === 'create' ? <PackageHeaderFields code={code} name={name} onCode={setCode} onName={setName} /> : null}
+        <PackageVersionFields form={form} itemErrors={itemErrors} onChange={(next) => { setItemErrors({}); setForm(next) }} />
         <DialogFooter>
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t('labor.packages.cancel')}
