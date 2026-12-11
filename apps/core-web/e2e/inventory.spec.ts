@@ -1465,7 +1465,7 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
   });
 
   async function openOilDetail(page: Page) {
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
     await mockCursorList(page, { path: '/api/inventory', rows: [oil] });
