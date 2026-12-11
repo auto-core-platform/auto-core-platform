@@ -900,6 +900,37 @@ describe('WorkshopPickPartsService', () => {
     },
   );
 
+  it.each([
+    ['uncovered quantity', 2, 0, ['wo-1']],
+    ['free stock covers it', 2, 9, []],
+  ])(
+    'lists the orders in Fehlmenge for a queue page: %s',
+    async (_name, lineQuantity, freeStock, expected) => {
+      arrangeShortagePick({ lineQuantity, reservations: [], freeStock });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          catalog_item_id: 'item-1',
+          quantity: new Prisma.Decimal(lineQuantity),
+          parts_reservations: [],
+        },
+      ]);
+
+      const result = await service.getPickShortageOrderIds(['wo-1', 'wo-1']);
+
+      expect(result).toEqual({ shortageOrderIds: expected });
+      expect(mockPrisma.workshopOrder.findFirst).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('skips orders outside the active site in the Fehlmenge list', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
+
+    await expect(service.getPickShortageOrderIds(['wo-x'])).resolves.toEqual({
+      shortageOrderIds: [],
+    });
+  });
+
   it('answers 404 for an order outside the active site', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
 

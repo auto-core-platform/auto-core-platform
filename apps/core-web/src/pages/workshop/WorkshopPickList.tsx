@@ -8,7 +8,7 @@ import { ArrowRight, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { useWorkshopPickList } from '@/api/workshop'
+import { useWorkshopPickList, useWorkshopPickShortages } from '@/api/workshop'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { WorkshopOrderPickDrawer } from '@/features/workshop/components/WorkshopOrderPickDrawer'
 import {
@@ -48,6 +48,10 @@ export default function WorkshopPickList() {
 
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, isLoading } = useWorkshopPickList(queryParams)
+
+  const pageOrderIds = useMemo(() => (responseData?.data ?? []).map((order) => order.id), [responseData])
+  const { data: shortages } = useWorkshopPickShortages(pageOrderIds)
+  const shortageIds = useMemo(() => new Set(shortages?.shortageOrderIds ?? []), [shortages])
 
   const rows = useMemo<WorkshopPickQueueRow[]>(() => {
     const source = responseData?.data ?? []
@@ -91,27 +95,6 @@ export default function WorkshopPickList() {
       ),
     },
     {
-      accessorKey: 'partLines',
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.partLines')} />
-      ),
-      cell: ({ row }) => <span className='tabular-nums'>{row.original.partLines}</span>,
-    },
-    {
-      accessorKey: 'requiredQty',
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.totalQty')} />
-      ),
-      cell: ({ row }) => <span className='tabular-nums'>{formatQuantity(row.original.requiredQty)}</span>,
-    },
-    {
-      accessorKey: 'openedAt',
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.opened')} />
-      ),
-      cell: ({ row }) => <span className='text-muted-foreground'>{row.original.openedAt}</span>,
-    },
-    {
       id: PICK_PROGRESS_FILTER_FIELD,
       accessorFn: (row) => row.progress.state,
       meta: {
@@ -131,11 +114,32 @@ export default function WorkshopPickList() {
       ),
       cell: ({ row }) => (
         <PickQueueProgressCell
-          orderId={row.original.id}
+          hasShortage={shortageIds.has(row.original.id)}
           progress={row.original.progress}
           stagingLocationId={row.original.stagingLocationId}
         />
       ),
+    },
+    {
+      accessorKey: 'partLines',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.partLines')} />
+      ),
+      cell: ({ row }) => <span className='tabular-nums'>{row.original.partLines}</span>,
+    },
+    {
+      accessorKey: 'requiredQty',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.totalQty')} />
+      ),
+      cell: ({ row }) => <span className='tabular-nums'>{formatQuantity(row.original.requiredQty)}</span>,
+    },
+    {
+      accessorKey: 'openedAt',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.opened')} />
+      ),
+      cell: ({ row }) => <span className='text-muted-foreground'>{row.original.openedAt}</span>,
     },
   ]
 

@@ -167,6 +167,8 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty
     }),
   ];
 
+  await page.route(/.*\/api\/workshop\/pick-shortages(\?.*)?$/, (route) => route.fulfill({ json: { shortageOrderIds: [] } }));
+
   await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/pick-availability(\\?.*)?$`), async (route) => {
     await route.fulfill({
       status: 200,
@@ -322,8 +324,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const row = page.getByRole('row').filter({ hasText: 'WO-2026-0004' });
     await expect(row).toHaveCount(1);
     const cells = row.getByRole('cell');
-    await expect(cells.nth(3)).toHaveText('1');
-    await expect(cells.nth(4)).toHaveText('2');
+    await expect(cells.nth(4)).toHaveText('1');
+    await expect(cells.nth(5)).toHaveText('2');
     await testInfo.attach('pick-queue-open-line-counts-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -331,6 +333,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   });
 
   // AUT-2043: queue shows the pick progress, Fehlmenge and tote instead of the order status.
+  const pickShortageRequests: string[] = [];
   async function mockProgressQueue(page: Page, availabilityStatus = 200) {
     await mockQueueOrders(page, [
       createMockWorkshopOrder({
@@ -355,14 +358,13 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         json: [createMockStorageLocation({ id: 'loc-tote-007', code: 'TOTE-007', name: 'Behälter 7', type: 'staging_tote' })],
       }),
     );
-    await page.route(/.*\/api\/workshop\/orders\/ws-open\/pick-availability(\?.*)?$/, (route) =>
-      availabilityStatus === 200
-        ? route.fulfill({ json: { lines: [{ workshopTaskLineItemId: 'l-open', remaining: '0', shortage: '2' }] } })
-        : route.fulfill({ status: availabilityStatus, json: { message: 'boom' } }),
-    );
-    await page.route(/.*\/api\/workshop\/orders\/ws-fresh\/pick-availability(\?.*)?$/, (route) =>
-      route.fulfill({ json: { lines: [{ workshopTaskLineItemId: 'l-fresh', remaining: '2', shortage: '0' }] } }),
-    );
+    pickShortageRequests.length = 0;
+    await page.route(/.*\/api\/workshop\/pick-shortages(\?.*)?$/, (route) => {
+      pickShortageRequests.push(route.request().url());
+      return availabilityStatus === 200
+        ? route.fulfill({ json: { shortageOrderIds: ['ws-open'] } })
+        : route.fulfill({ status: availabilityStatus, json: { message: 'boom' } });
+    });
   }
 
   test('shows pick progress, Fehlmenge and tote per order at desktop width', async ({ page }, testInfo) => {
@@ -380,6 +382,9 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const fresh = page.getByRole('row').filter({ hasText: 'WO-2026-0005' });
     await expect(fresh.getByText('0/1 bereitgelegt', { exact: true })).toBeVisible();
     await expect(fresh.getByTestId('pick-queue-shortage')).toHaveCount(0);
+    // One request for the whole page, not one per row.
+    expect(pickShortageRequests).toHaveLength(1);
+    await expect(partial.getByText('1/2 bereitgelegt', { exact: true })).toBeInViewport();
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(flowErrors.failedResponses).toEqual([]);
     await testInfo.attach('pick-queue-progress-shortage-de-desktop', {
@@ -398,6 +403,12 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const card = page.locator('[data-table-row="true"]').filter({ hasText: 'WO-2026-0004' });
     await expect(card.getByText('1/2 bereitgelegt', { exact: true })).toBeVisible();
     await expect(card.getByTestId('pick-queue-shortage')).toBeVisible();
+    // The card title keeps its width and the cell stays inside the card.
+    const cardBox = (await card.boundingBox())!;
+    const titleBox = (await card.getByText('John Doe', { exact: true }).boundingBox())!;
+    const toteBox = (await card.getByText('Behälter TOTE-007', { exact: true }).boundingBox())!;
+    expect(titleBox.width).toBeGreaterThan(60);
+    expect(toteBox.x + toteBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
     await testInfo.attach('pick-queue-progress-cards-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -416,11 +427,11 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
     await page.getByRole('button', { name: PICK.queue.columns.progress }).first().click();
     await page.getByRole('option', { name: PICK.queue.progress.state.partial }).click();
-    await page.keyboard.press('Escape');
 
     const rows = page.locator('[data-table-row="true"]');
     await expect(rows).toHaveCount(1);
     await expect(rows.first().getByText('WO-2026-0004', { exact: true })).toBeVisible();
+    await expect(rows.first().getByText('1/2 bereitgelegt', { exact: true })).toBeVisible();
     await testInfo.attach('pick-queue-filter-partial-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',

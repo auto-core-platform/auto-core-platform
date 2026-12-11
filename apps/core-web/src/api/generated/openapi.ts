@@ -3223,6 +3223,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/pick-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getPickShortages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-availability": {
         parameters: {
             query?: never;
@@ -13752,6 +13768,10 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        WorkshopPickShortagesResponseDto: {
+            /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
+            shortageOrderIds: string[];
         };
         WorkshopPickAvailabilityLineDto: {
             /** Format: uuid */
@@ -27037,6 +27057,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getPickShortages: {
+        parameters: {
+            query: {
+                /** @description Comma-separated workshop order ids (1 to 100) of the visible pick queue page. */
+                orderIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Orders of the given ids that have a Fehlmenge at the active site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickShortagesResponseDto"];
+                };
             };
         };
     };

@@ -26,20 +26,13 @@ function orderWith(statuses: Array<string | null>): WorkshopOrder {
 }
 
 describe('getPickProgress', () => {
-  it('is open when no line is staged', () => {
-    expect(getPickProgress(orderWith(['PENDING_PICK', null]))).toEqual({ done: 0, total: 2, state: 'open' })
-  })
-
-  it('is partial when some lines are staged or consumed', () => {
-    expect(getPickProgress(orderWith(['STAGED', 'PENDING_PICK']))).toEqual({ done: 1, total: 2, state: 'partial' })
-  })
-
-  it('is ready when every line is staged or consumed', () => {
-    expect(getPickProgress(orderWith(['STAGED', 'CONSUMED'])).state).toBe('ready')
-  })
-
-  it('ignores cancelled lines', () => {
-    expect(getPickProgress(orderWith(['STAGED', 'CANCELLED']))).toEqual({ done: 1, total: 1, state: 'ready' })
+  it.each([
+    ['open when no line is staged', ['PENDING_PICK', null], { done: 0, total: 2, state: 'open' }],
+    ['partial when some lines are staged', ['STAGED', 'PENDING_PICK'], { done: 1, total: 2, state: 'partial' }],
+    ['ready when every line is staged or consumed', ['STAGED', 'CONSUMED'], { done: 2, total: 2, state: 'ready' }],
+    ['ignoring cancelled lines', ['STAGED', 'CANCELLED'], { done: 1, total: 1, state: 'ready' }],
+  ])('is %s', (_name, statuses, expected) => {
+    expect(getPickProgress(orderWith(statuses))).toEqual(expected)
   })
 })
 

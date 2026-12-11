@@ -236,6 +236,25 @@ export class WorkshopPickPartsService {
     return { lines };
   }
 
+  /** Which of the given orders have a Fehlmenge at the active site (one request for a whole queue page). */
+  async getPickShortageOrderIds(orderIds: string[]) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const shortageOrderIds: string[] = [];
+    for (const orderId of new Set(orderIds)) {
+      const lines = await calculatePickAvailability(
+        this.prisma,
+        tenantId,
+        siteId,
+        orderId,
+      );
+      if (lines?.some((line) => Number(line.shortage) > 0)) {
+        shortageOrderIds.push(orderId);
+      }
+    }
+    return { shortageOrderIds };
+  }
+
   /** Staging totes of the active site with the holding order, and the free one to preselect. */
   async getStagingTotes(orderId: string) {
     const tenantId = await this.tenantContext.getTenantId();

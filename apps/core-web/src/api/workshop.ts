@@ -72,6 +72,7 @@ export const workshopKeys = {
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
+  pickShortages: (orderIds: string[]) => [...workshopKeys.all, 'pick-shortages', ...orderIds] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
@@ -521,7 +522,7 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
         sortDirection: queryParams?.sortDirection,
         filters: withoutPickProgressFilter(queryParams?.filters),
       }
-            const firstPage = await fetchWorkshopOrdersPage(sourceQueryParams)
+      const firstPage = await fetchWorkshopOrdersPage(sourceQueryParams)
       const sourcePageCount = Math.max(1, firstPage.meta.pageCount)
       const additionalPages = sourcePageCount > 1
         ? await Promise.all(
@@ -1007,6 +1008,20 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
       return response.json()
     },
     enabled: enabled && !!orderId,
+  })
+}
+
+/** Orders of the visible queue page that have a Fehlmenge: one request for the whole page. */
+export function useWorkshopPickShortages(orderIds: string[]) {
+  return useQuery<{ shortageOrderIds: string[] }>({
+    queryKey: workshopKeys.pickShortages(orderIds),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/pick-shortages?orderIds=${orderIds.join(',')}`)
+      if (!response.ok) throw new Error('Failed to fetch pick shortages')
+      return response.json()
+    },
+    enabled: orderIds.length > 0,
+    retry: false,
   })
 }
 
