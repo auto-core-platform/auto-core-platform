@@ -20,6 +20,7 @@ import { EinlagernSections } from './tyre-einlagern-sections'
 import { useDiscardGuard, useEinlagernData, useEinlagernSteps, useFocusFirstInvalid } from './use-einlagern-dialog-state'
 import { useEinlagernDraft, useEinlagernSave } from './use-einlagern-flow'
 import { useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
+import { useEinlagernPhotos } from './use-einlagern-photos'
 
 type Props = {
   open: boolean
@@ -62,7 +63,10 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
+  const photos = useEinlagernPhotos()
   const measurement = useTyreMeasurementForm({
+    onPhoto: photos.onPhoto,
+    mediaUrls: photos.mediaUrls,
     onSave: save,
     initial: prefill,
     season: draft.season || undefined,

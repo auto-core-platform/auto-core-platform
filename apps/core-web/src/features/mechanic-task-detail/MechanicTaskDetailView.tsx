@@ -16,6 +16,7 @@ import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
 import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
+import { TaskTyreLink } from "./components/TaskTyreLink";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
@@ -112,6 +113,8 @@ export function MechanicTaskDetailView({
         orderId={task.orderId}
         justCompleted={lifecycle.justCompleted}
       />
+
+      <TaskTyreLink orderId={task.orderId} taskId={task.taskId} />
 
       <VehicleInfoCard task={task} />
 

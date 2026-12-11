@@ -82,6 +82,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'tyre_measurements', clean: (p) => p.tyreMeasurement.deleteMany() },
   {
+    table: 'tyre_storage_media',
+    clean: (p) => p.tyreStorageMedia.deleteMany(),
+  },
+  {
     table: 'inventory_transactions',
     clean: async (p) => {
       await p.inventoryTransaction.deleteMany({

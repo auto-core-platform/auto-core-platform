@@ -72,6 +72,7 @@
     }
   },
   "tyreReport": {
+    "backToTask": "Zurück zur Aufgabe",
     "title": "Reifengutachten",
     "record": "Reifenmessung erfassen",
     "save": "Messung speichern",
@@ -342,6 +343,7 @@
         "title": "Kundenanliegen"
       },
       "refreshTask": "Aufgabe aktualisieren",
+      "measureTyres": "Reifen messen",
       "siblings": {
         "title": "Weitere Aufgaben an diesem Fahrzeug",
         "open": "Öffnen"

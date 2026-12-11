@@ -72,6 +72,7 @@
     }
   },
   "tyreReport": {
+    "backToTask": "Back to task",
     "title": "Tyre report",
     "record": "Record tyre measurement",
     "save": "Save measurement",
@@ -342,6 +343,7 @@
         "title": "Customer Complaint"
       },
       "refreshTask": "Refresh task",
+      "measureTyres": "Measure tyres",
       "siblings": {
         "title": "More tasks on this vehicle",
         "open": "Open"

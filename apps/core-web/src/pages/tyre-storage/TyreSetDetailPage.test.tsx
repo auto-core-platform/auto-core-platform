@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   isLoading: false,
   isError: false,
   qrEnabled: false,
+  photos: undefined as { id: string; preview_url: string | null }[] | undefined,
   sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
 }))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
@@ -35,6 +36,7 @@ vi.mock('@/api/tyre-storage', () => ({
 }))
 vi.mock('@/features/tyre-storage/receipt/use-tyre-receipt-enabled', () => ({ useTyreReceiptEnabled: () => false }))
 vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => state.qrEnabled }))
+vi.mock('@/api/tyre-measurements', () => ({ useTyreSetMediaList: () => ({ data: state.photos }) }))
 vi.mock('@/api/locations', () => ({ useLocations }))
 vi.mock('@/api/workshop', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop')>()
@@ -49,6 +51,7 @@ beforeEach(() => {
   state.isLoading = false
   state.isError = false
   state.qrEnabled = false
+  state.photos = undefined
   state.role = 'ADMIN'
   state.sites = [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]
   state.tyreSet = {
@@ -120,6 +123,21 @@ describe('TyreSetDetailPage', () => {
     expect(await screen.findByText(deInventory.shared.noVehicle)).toBeVisible()
     expect(screen.queryByRole('link', { name: deInventory.tyreStorage.detail.openOrder })).not.toBeInTheDocument()
     expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+  })
+
+  it('shows the counter photo of a wheel stored at Einlagern in the report (AUT-2102)', async () => {
+    state.tyreSet.latestMeasurement = { ...measurement, wheels: [{ ...measurement.wheels[0], mediaId: 'photo-1' }, ...measurement.wheels.slice(1)] }
+    state.photos = [{ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' }]
+    renderPage()
+    expect(await screen.findByRole('img', { name: /Reifenfoto/ })).toHaveAttribute('src', 'https://example.test/fl.jpg')
+  })
+
+  it('shows no photo when the wheel has none (AUT-2102)', async () => {
+    state.tyreSet.latestMeasurement = measurement
+    state.photos = []
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Reifengutachten' })).toBeVisible()
+    expect(screen.queryByRole('img', { name: /Reifenfoto/ })).not.toBeInTheDocument()
   })
 
   it('renders localized empty measurement state', async () => {
