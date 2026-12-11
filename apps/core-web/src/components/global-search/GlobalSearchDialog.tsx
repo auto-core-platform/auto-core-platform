@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { MessageSquareText } from 'lucide-react'
 
@@ -396,6 +396,7 @@ function SearchPalette({
   // Cmd/Ctrl+Enter or Cmd/Ctrl+click opens a new tab. cmdk's onSelect carries no event, so the modifier is read first.
   const newTabRef = React.useRef(false)
   const navigate = useNavigate()
+  const location = useLocation()
   const authSession = useAuthSession().data
   const sessionMeta = useSessionSearchMeta(authSession, open)
   const sites = useMySites().data ?? []
@@ -431,6 +432,7 @@ function SearchPalette({
     Boolean(authSession?.onlineBookingEnabled),
     Boolean(authSession?.tyrePrepareListEnabled),
     Boolean(authSession?.publicApiWriteEnabled),
+    { pathname: location.pathname, search: location.search },
   )
   const savedViewManageSection = getSavedViewManageSection(
     sessionMeta.roleInfo,

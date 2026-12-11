@@ -218,10 +218,10 @@ function getTyrePrepareSection(context: NavAccessContext, enabled: boolean): Qui
   ]
 }
 
-/** Cmd+K entries of the planner header (Heute, Zurück, Weiter): they open the planner and run the same step as the buttons. */
-function getPlannerSection(): QuickActionSection {
+/** Cmd+K entries of the planner header (Heute, Zurück, Weiter): on the planner the link keeps `date` and `view`, so paging starts from the shown date. */
+function getPlannerSection(plannerSearch: string): QuickActionSection {
   const entry = (id: string, icon: QuickActionSection['items'][number]['icon'], label: string, description: string) => ({
-    href: buildActionDialogHref(APP_ROUTE_PATHS.workshopPlanner, id),
+    href: buildActionDialogHref(APP_ROUTE_PATHS.workshopPlanner, id, plannerSearch),
     icon,
     label,
     description,
@@ -254,6 +254,7 @@ export function getPaletteSections(
   onlineBookingEnabled = false,
   tyrePrepareListEnabled = false,
   publicApiWriteEnabled = false,
+  currentLocation?: { pathname: string; search: string },
 ): QuickActionSection[] {
   if (!canOfferPaletteSections(context, query)) return []
 
@@ -262,7 +263,7 @@ export function getPaletteSections(
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection()] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
+    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
     query,
   )
 }

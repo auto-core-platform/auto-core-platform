@@ -1,5 +1,6 @@
+import * as React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setSingleKeyShortcutsEnabled } from '@/features/shortcuts/single-key-shortcuts-setting'
 import { PlannerDateNav } from './PlannerDateNav'
@@ -8,13 +9,18 @@ function Probe() {
   return <div data-testid="search">{useLocation().search}</div>
 }
 
+/** The planner page derives the shown date from `?date=` (AUT-2080); the harness does the same. */
+function NavWithUrlDate(props: Omit<React.ComponentProps<typeof PlannerDateNav>, 'anchorDate'>) {
+  const [params] = useSearchParams()
+  return <PlannerDateNav {...props} anchorDate={params.get('date') ?? '2026-08-25'} />
+}
+
 function renderNav(url = '/workshop/planner', viewMode: 'day' | 'week' = 'week') {
   const shiftAnchor = vi.fn()
   const setAnchorDate = vi.fn()
   render(
     <MemoryRouter initialEntries={[url]}>
-      <PlannerDateNav
-        anchorDate="2026-08-25"
+      <NavWithUrlDate
         viewMode={viewMode}
         timezone="Europe/Vienna"
         shiftAnchor={shiftAnchor}
@@ -67,6 +73,12 @@ describe('PlannerDateNav shortcuts', () => {
     fireEvent.keyDown(document.body, { key: 't' })
     dialog.remove()
     expect(setAnchorDate).not.toHaveBeenCalled()
+  })
+
+  it('pages from the shown date for a link that keeps ?date (Cmd+K on the planner)', () => {
+    renderNav('/workshop/planner?date=2026-09-15&view=week&action=planner.next')
+    expect(screen.getByTestId('search')).toHaveTextContent('date=2026-09-22')
+    expect(screen.getByTestId('search')).not.toHaveTextContent('action=')
   })
 
   it('runs the Cmd+K link ?action=planner.previous: one day back, action removed from the URL', () => {

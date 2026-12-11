@@ -289,3 +289,21 @@ describe('palette entries of the planner header (AUT-2081)', () => {
     )
   })
 })
+
+describe('palette planner entries keep the shown date (AUT-2081)', () => {
+  it('WHEN the palette opens on the planner THEN the links keep date and view', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+      pathname: '/workshop/planner',
+      search: '?date=2026-09-15&view=week',
+    }).flatMap((section) => hrefs(section))
+    expect(found).toContain('/workshop/planner?date=2026-09-15&view=week&action=planner.next')
+  })
+
+  it('WHEN the palette opens on another page THEN the links carry no date', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+      pathname: '/customers',
+      search: '?date=2026-09-15',
+    }).flatMap((section) => hrefs(section))
+    expect(found).toContain('/workshop/planner?action=planner.next')
+  })
+})
