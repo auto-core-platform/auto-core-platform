@@ -270,11 +270,13 @@ describe('Workshop Intake Module (e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/workshop/orders/${fixtureOrderId}`)
       .set('Authorization', `Bearer ${techAuthToken}`)
-      .send({ pickupPromisedAt: '2099-12-10T16:00:00.000Z' })
+      .send({ pickupPromisedAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })
       .expect(403);
 
-    const order = await prisma.workshopOrder.findUniqueOrThrow({ where: { id: fixtureOrderId } });
-    expect(order.pickup_promised_at).toBeNull();
+    const order = await prisma.workshopOrder.findFirst({
+      where: { id: fixtureOrderId, tenant_id: tenantId },
+    });
+    expect(order?.pickup_promised_at).toBeNull();
   });
 
   it('/api/workshop/search (GET) - should find vehicle by VIN', async () => {
