@@ -201,6 +201,11 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
         { id: 'c1', kind: 'RESCHEDULE_EMAIL', channel: 'EMAIL', version: null, occurred_at: '2026-08-17T07:30:00.000Z', status: 'SENT', decision: null, actor_name: null },
       ],
     })
+    await mockGet('/api/workshop/orders/0011/mechanic-findings', [])
+    await mockGet('/api/workshop-orders/0011/tyre-measurements', { data: [] })
+    await mockGet('/api/workshop-orders/0011/tyre-measurements/media', { data: [] })
+    await mockGet('/api/workshop-orders/0011/measurements', { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 0 } })
+    await mockGet('/api/workshop-orders/inspection-device-sources', { data: [] })
     await mockGet('/api/workshop/resources', { mechanics: [], bays: [] })
     await mockGet('/api/me/sites', [])
     await mockGet(/\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
