@@ -636,6 +636,15 @@
       "goToSettings": "Go to Settings",
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
+      "dragA11y": {
+        "pickedUp": "{{order}} picked up. Use arrow keys to move, Space to drop, Escape to cancel.",
+        "overTarget": "{{order}} is over {{target}}.",
+        "notOverTarget": "{{order}} is no longer over a time slot.",
+        "droppedOn": "{{order}} moved to {{target}}.",
+        "droppedOutside": "{{order}} was dropped outside a time slot and not moved.",
+        "cancelled": "Dragging cancelled. {{order}} was not moved.",
+        "orderFallback": "Workshop order"
+      },
       "closedDayDrop": "Workshop closed on {{date}}",
       "rescheduled": "{{orderNumber}} moved: {{target}}",
       "rescheduledNoNumber": "Moved: {{target}}",

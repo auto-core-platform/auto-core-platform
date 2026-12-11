@@ -30,11 +30,18 @@ const TOUCH_SENSOR_OPTIONS: TouchSensorOptions = {
 
 export interface UseDndSensorsOptions {
   enableKeyboard?: boolean
+  /** Restrict the keys that pick a card up (e.g. Space only, so Enter keeps opening it). */
+  keyboardStartCodes?: string[]
 }
 
-export function useDndSensors({ enableKeyboard = true }: UseDndSensorsOptions = {}) {
+export function useDndSensors({ enableKeyboard = true, keyboardStartCodes }: UseDndSensorsOptions = {}) {
   const mouseSensor = useSensor(MouseSensor, MOUSE_SENSOR_OPTIONS)
   const touchSensor = useSensor(TouchSensor, TOUCH_SENSOR_OPTIONS)
-  const keyboardSensor = useSensor(KeyboardSensor)
+  const keyboardSensor = useSensor(
+    KeyboardSensor,
+    keyboardStartCodes
+      ? { keyboardCodes: { start: keyboardStartCodes, cancel: ['Escape'], end: ['Space', 'Enter'] } }
+      : undefined,
+  )
   return useSensors(mouseSensor, touchSensor, enableKeyboard ? keyboardSensor : null)
 }

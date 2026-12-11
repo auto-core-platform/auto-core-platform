@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
+import { DndContext, DragOverlay, pointerWithin, rectIntersection, type CollisionDetection } from '@dnd-kit/core'
 import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
@@ -334,7 +334,8 @@ function WorkshopPlannerBoard({
       />
       <DndContext
         sensors={drag.sensors}
-        collisionDetection={pointerWithin}
+        collisionDetection={plannerCollisionDetection}
+        accessibility={{ announcements: drag.announcements }}
         onDragStart={drag.handleDragStart}
         onDragOver={drag.handleDragOver}
         onDragCancel={drag.handleDragCancel}
@@ -364,6 +365,10 @@ function WorkshopPlannerBoard({
     </PlannerBoardProviders>
   )
 }
+
+/** Pointer drags hit-test the pointer; keyboard drags have no pointer, so fall back to the card rectangle. */
+const plannerCollisionDetection: CollisionDetection = (args) =>
+  args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args)
 
 export default function WorkshopPlannerPage() {
   return <WorkshopPlannerPageContent {...useWorkshopPlannerPage()} />

@@ -8,6 +8,7 @@ import {
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerClosedWeekDropDate, resolvePlannerDragReschedule } from '@/features/workshop/planner/planner-drag-reschedule'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
+import { createPlannerDragAnnouncements } from '@/features/workshop/planner/planner-drag-announcements'
 import { usePlannerDragTarget } from './usePlannerDragTarget'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import type { components } from '@/api/generated/openapi'
@@ -26,7 +27,7 @@ export function usePlannerDragAndDrop(params: {
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
   const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
-  const sensors = useDndSensors({ enableKeyboard: false })
+  const sensors = useDndSensors({ keyboardStartCodes: ['Space'] })
 
   const activeBooking = activeBookingId
     ? params.bookings.find((booking) => booking.orderId === activeBookingId) ?? null
@@ -75,5 +76,18 @@ export function usePlannerDragAndDrop(params: {
     [params, setTargetLabel],
   )
 
-  return { sensors, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
+  const announcements = React.useMemo(
+    () =>
+      createPlannerDragAnnouncements({
+        bookings: params.bookings,
+        bays: params.bays ?? [],
+        openings: params.openings,
+        holidays: params.holidays,
+        timezone: params.plannerTimezone,
+        t: params.t,
+      }),
+    [params.bookings, params.bays, params.openings, params.holidays, params.plannerTimezone, params.t],
+  )
+
+  return { sensors, announcements, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
 }
