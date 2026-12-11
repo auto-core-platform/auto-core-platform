@@ -645,6 +645,15 @@
       "goToSettings": "Zu den Einstellungen",
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
+      "dragA11y": {
+        "pickedUp": "{{order}} aufgenommen. Mit den Pfeiltasten verschieben, Leertaste zum Ablegen, Escape zum Abbrechen.",
+        "overTarget": "{{order}} befindet sich über {{target}}.",
+        "notOverTarget": "{{order}} befindet sich nicht mehr über einem Termin-Feld.",
+        "droppedOn": "{{order}} abgelegt auf {{target}}.",
+        "droppedOutside": "{{order}} wurde außerhalb eines Termin-Felds abgelegt und nicht verschoben.",
+        "cancelled": "Ziehen abgebrochen. {{order}} wurde nicht verschoben.",
+        "orderFallback": "Werkstattauftrag"
+      },
       "closedDayDrop": "Werkstatt am {{date}} geschlossen",
       "bayOccupied": "Bühne am {{date}} von {{range}} durch {{orderNumber}} belegt",
       "dragOccupied": "Belegt durch {{orderNumber}}",

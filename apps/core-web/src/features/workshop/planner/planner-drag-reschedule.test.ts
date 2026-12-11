@@ -9,6 +9,7 @@ import {
   plannerBookingDurationMs,
   resolveWeekSlotStartIso,
   plannerClosedWeekDropDate,
+  isPlannerRescheduleNoOp,
 } from './planner-drag-reschedule'
 
 const booking: PlannerBooking = {
@@ -201,5 +202,18 @@ describe('planner-drag-reschedule', () => {
         )?.bayId,
       ).toBe('bay-2')
     })
+  })
+})
+
+describe('isPlannerRescheduleNoOp', () => {
+  const request = { orderId: 'order-1', bayId: 'bay-1', startIso: booking.scheduledStartAt, durationMs: 3_600_000 }
+
+  it('is true for the current bay and start', () => {
+    expect(isPlannerRescheduleNoOp(booking, request)).toBe(true)
+  })
+
+  it('is false for another bay or another start', () => {
+    expect(isPlannerRescheduleNoOp(booking, { ...request, bayId: 'bay-2' })).toBe(false)
+    expect(isPlannerRescheduleNoOp(booking, { ...request, startIso: '2026-08-21T08:30:00.000Z' })).toBe(false)
   })
 })

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
+import { DndContext, DragOverlay } from '@dnd-kit/core'
 import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
+import { plannerCollisionDetection } from '@/features/workshop/planner/planner-keyboard-dnd'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -368,7 +369,8 @@ function WorkshopPlannerBoard({
       />
       <DndContext
         sensors={drag.sensors}
-        collisionDetection={pointerWithin}
+        collisionDetection={plannerCollisionDetection}
+        accessibility={{ announcements: drag.announcements }}
         onDragStart={drag.handleDragStart}
         onDragOver={drag.handleDragOver}
         onDragCancel={drag.handleDragCancel}
