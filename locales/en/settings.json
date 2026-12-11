@@ -675,12 +675,19 @@
       "sourceApi": "API",
       "redactedTitle": "Redacted Secret Fields:",
       "modifiedFields": "Modified Fields:",
-      "statePayloads": "State Payloads:",
       "tabs": {
         "diff": "Diff",
         "before": "Before",
         "after": "After"
-      }
+      },
+      "diffTable": {
+        "field": "Field",
+        "before": "Before",
+        "after": "After"
+      },
+      "noVisibleChanges": "No business changes.",
+      "technicalFields": "Technical ({{count}})",
+      "rawData": "Raw data"
     }
   },
   "vehicleData": {

@@ -156,7 +156,7 @@ for (const width of [375, 1280] as const) {
       )
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
 
-      const entry = page.getByRole('button', { name: new RegExp(`DELETE TenantMember ${removedMemberId}`) }).first()
+      const entry = page.getByRole('button', { name: new RegExp(`DELETE Teammitglied ${removedMemberId}`) }).first()
       await expect(entry).toBeVisible()
       await expect(page.getByText('Gelöscht').first()).toBeVisible()
       await expectNoPageScroll(page)
@@ -164,10 +164,54 @@ for (const width of [375, 1280] as const) {
       await entry.click()
       const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
       await expect(sheet).toBeVisible()
-      await expect(sheet).toContainText('TenantMember')
+      await expect(sheet).toContainText('Teammitglied')
       await expect(sheet).toContainText(removedMemberId)
       await expect(sheet).toContainText('anna@example.test')
       await testInfo.attach(`audit-logs-member-removed-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-2195: a changed customer phone reads in business language, without raw names', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const phoneRow: Row = {
+        ...rows[0]!,
+        id: 'audit-customer-phone',
+        entityType: 'Customer',
+        entityId: 'cust-phone-1',
+        action: 'UPDATE',
+        actorType: 'USER',
+        occurredAt: '2026-12-06T09:36:58.000Z',
+        diff: {
+          phone: { before: '+43 660 1111111', after: '+43 660 2222222' },
+          phone_digits: { before: '436601111111', after: '436602222222' },
+          updatedAt: { before: '2026-12-01T00:00:00.000Z', after: '2026-12-06T09:36:58.000Z' },
+        },
+        changedFields: ['phone', 'phone_digits', 'updatedAt'],
+      }
+      await installApi(page, [])
+      await page.route(/\/api\/audit-logs(\?.*)?$/, (route) =>
+        route.fulfill(json({ data: [phoneRow], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } })),
+      )
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      const entry = page.getByRole('button', { name: /UPDATE Kunde cust-phone-1/ }).first()
+      await expect(entry).toBeVisible()
+      await expect(page.getByText('06.12.2026, 10:36').first()).toBeVisible()
+      await expect(page.getByText('phone_digits')).toHaveCount(0)
+      await expect(page.getByText('updatedAt')).toHaveCount(0)
+      await testInfo.attach(`audit-logs-customer-phone-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await entry.click()
+      const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
+      await expect(sheet).toBeVisible()
+      await expect(sheet.getByRole('cell', { name: 'Telefon' })).toBeVisible()
+      await expect(sheet.getByRole('cell', { name: '+43 660 2222222' })).toBeVisible()
+      await expect(sheet).toContainText('Benutzer')
+      // Raw names and JSON only live inside the collapsed "Technisch" and "Rohdaten" sections.
+      await expect(sheet.getByText('phone_digits')).toBeHidden()
+      await expect(sheet.getByText('updatedAt')).toBeHidden()
+      await expect(sheet.getByText('USER', { exact: true })).toHaveCount(0)
+      await expect(sheet.getByText(deSettings.auditLogs.sheet.rawData)).toBeVisible()
+      await testInfo.attach(`audit-logs-customer-phone-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 

@@ -1,0 +1,100 @@
+import * as React from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import { formatDateTime } from '@/lib/format'
+import type { AuditLog } from '@/api/audit'
+
+type AuditT = TFunction<'enums'>
+
+const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot)$/i
+
+/** `phone_digits` and `phoneDigits` both become `phonedigits`-style keys via snake_case. */
+function toSnake(field: string): string {
+  return field
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[\s-]+/g, '_')
+    .toLowerCase()
+}
+
+export function isTechnicalAuditField(field: string): boolean {
+  return TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
+}
+
+function humanize(raw: string): string {
+  const words = toSnake(raw).split('_').filter(Boolean).join(' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+export function auditEntityTypeLabel(t: AuditT, entityType: string): string {
+  const key = entityType.replace(/[^A-Za-z0-9]/g, '').toLowerCase()
+  return t(`auditEntityType.${key}`, { defaultValue: humanize(entityType) })
+}
+
+export function auditFieldLabel(t: AuditT, field: string): string {
+  return t(`auditField.${toSnake(field)}`, { defaultValue: humanize(field) })
+}
+
+export function auditActorTypeLabel(t: AuditT, actorType: string): string {
+  return t(`auditActorType.${actorType.toLowerCase()}`, { defaultValue: humanize(actorType) })
+}
+
+export function formatAuditTimestamp(timestamp: string, timezone: string): string {
+  return formatDateTime(timestamp, { timeZone: timezone })
+}
+
+export type AuditDiffRow = { field: string; before: unknown; after: unknown }
+
+export type AuditDiffRows = { rows: AuditDiffRow[]; technical: AuditDiffRow[] }
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+
+function isChange(entry: unknown): entry is { before?: unknown; after?: unknown } {
+  const record = asRecord(entry)
+  return 'before' in record || 'after' in record
+}
+
+/** Rows for the before/after table; technical columns are split off so the sheet can fold them away. */
+export function buildAuditDiffRows(log: Pick<AuditLog, 'diff' | 'before' | 'after' | 'changedFields'>): AuditDiffRows {
+  const diff = asRecord(log.diff)
+  const before = asRecord(log.before)
+  const after = asRecord(log.after)
+  const fields = new Set<string>([...Object.keys(diff), ...(log.changedFields ?? [])])
+  const rows: AuditDiffRow[] = []
+  const technical: AuditDiffRow[] = []
+  for (const field of fields) {
+    const entry = diff[field]
+    const row: AuditDiffRow = isChange(entry)
+      ? { field, before: entry.before, after: entry.after }
+      : { field, before: before[field], after: after[field] }
+    ;(isTechnicalAuditField(field) ? technical : rows).push(row)
+  }
+  return { rows, technical }
+}
+
+export function formatAuditValue(t: AuditT, value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (value === true) return t('auditValue.yes')
+  if (value === false) return t('auditValue.no')
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+export function visibleChangedFields(fields: readonly string[] | null | undefined): string[] {
+  return (fields ?? []).filter((field) => !isTechnicalAuditField(field))
+}
+
+/** Label helpers bound to the current language (keys live in the `enums` namespace). */
+export function useAuditLabels() {
+  const { t } = useTranslation('enums')
+  return React.useMemo(
+    () => ({
+      entityType: (entityType: string) => auditEntityTypeLabel(t, entityType),
+      field: (field: string) => auditFieldLabel(t, field),
+      actorType: (actorType: string) => auditActorTypeLabel(t, actorType),
+      value: (value: unknown) => formatAuditValue(t, value),
+    }),
+    [t],
+  )
+}

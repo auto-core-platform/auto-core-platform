@@ -194,9 +194,44 @@ describe('AuditLogsTab', () => {
     })
 
     expect(screen.getByText(deSettings.auditLogs.sheet.targetId.replace('{{id}}', 'cust-uuid-1'))).toBeInTheDocument()
-    expect(screen.getByText('2026-08-14 12:00:00')).toBeInTheDocument()
+    expect(screen.getByText('14.08.2026, 12:00')).toBeInTheDocument()
     expect(screen.getByText('admin@autocore.test')).toBeInTheDocument()
     expect(screen.getByText('req-abc-123')).toBeInTheDocument()
-    expect(screen.getByText('password')).toBeInTheDocument()
+    expect(screen.getByText('Passwort')).toBeInTheDocument()
+    expect(screen.getByText('Benutzer')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: deSettings.auditLogs.sheet.diffTable.before })).toBeInTheDocument()
+    expect(screen.getByText('Vorname')).toBeInTheDocument()
+    expect(screen.getByText('Johnny')).toBeInTheDocument()
+    expect(screen.queryByText('first_name')).not.toBeInTheDocument()
+  })
+
+  it('folds technical fields and raw data away instead of listing them as changes', async () => {
+    useAuditLogsMock.mockImplementation(() => ({
+      ...defaultAuditResponse(),
+      data: {
+        data: [
+          {
+            ...mockAuditLogs[0]!,
+            entityType: 'VehicleSale',
+            diff: { phone: { before: '1', after: '2' }, phone_digits: { before: '1', after: '2' }, updatedAt: { before: 'a', after: 'b' } },
+            changedFields: ['phone', 'phone_digits', 'updatedAt'],
+          },
+        ],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      },
+    }))
+    render(
+      <MemoryRouter>
+        <AuditLogsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByText('VehicleSale - cust-uuid-1'))
+    await waitFor(() => expect(screen.getByText(deSettings.auditLogs.sheet.title)).toBeInTheDocument())
+
+    expect(screen.getByText('Fahrzeugverkauf')).toBeInTheDocument()
+    expect(screen.getByText('Telefon')).toBeInTheDocument()
+    const technical = screen.getByText('Technisch (2)').closest('details')!
+    expect(technical).not.toHaveAttribute('open')
+    expect(screen.getByText(deSettings.auditLogs.sheet.rawData).closest('details')).not.toHaveAttribute('open')
   })
 })
