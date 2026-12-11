@@ -133,6 +133,17 @@ function CardValue({ label, value, delta }: { label: string; value: ReactNode; d
   )
 }
 
+function AttendanceHintItems() {
+  const { t } = useTranslation('reports')
+  return (
+    <>
+      <li>{t('workshopKpi.laborPerformance.hints.attended')}</li>
+      <li>{t('workshopKpi.laborPerformance.hints.presenceUtilisation')}</li>
+      <li>{t('workshopKpi.laborPerformance.hints.missingDays')}</li>
+    </>
+  )
+}
+
 /** Narrow screens: one card per row with the core values, no sideways scrolling; also carries the loading and empty state the hidden table would show. */
 export function LaborCards({ report, previousReport, isLoading, missing }: { report: WorkshopKpiReport | undefined; previousReport: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
   const { t } = useTranslation('reports')
@@ -182,6 +193,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
           <li>{t('workshopKpi.laborPerformance.hints.available')}</li>
           <li>{t('workshopKpi.laborPerformance.hints.openTimes')}</li>
           <li>{t('workshopKpi.laborPerformance.hints.avgNetPerOrder')}</li>
+          {showAttendance && <AttendanceHintItems />}
         </ul>
       </InfoHint>
     </div>

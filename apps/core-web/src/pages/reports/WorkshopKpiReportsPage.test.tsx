@@ -55,7 +55,7 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Gestempelt \(Aufträge\)/ })).toBeInTheDocument()
     expect(screen.queryByText('Gebucht')).not.toBeInTheDocument()
-    for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover']) {
+    for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover', 'attended', 'presenceUtilisation', 'missingDays']) {
       expect(screen.getByTestId(`kpi-hint-${key}`)).toBeInTheDocument()
     }
     for (const key of ['utilisation', 'productivity', 'sold', 'laborNet', 'orders']) {
@@ -95,6 +95,16 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getAllByText('60,00 %').length).toBeGreaterThan(0)
     expect(screen.getByTestId('kpi-missing-attendance')).toHaveTextContent('3 Tage ohne Stempelung, kein Urlaub gebucht')
     expect(screen.getByTestId('kpi-hint-missingDays')).toBeInTheDocument()
+  })
+
+  it('explains the attendance figures in the cards hint for narrow screens', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    fireEvent.click(screen.getByTestId('kpi-cards-hint'))
+    expect(screen.getByText(deReports.workshopKpi.laborPerformance.hints.presenceUtilisation)).toBeInTheDocument()
+    expect(screen.getByText(deReports.workshopKpi.laborPerformance.hints.attended)).toBeInTheDocument()
   })
 
   it('hides the missing clock-in note when no day is missing', () => {

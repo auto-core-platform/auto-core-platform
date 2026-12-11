@@ -14,7 +14,7 @@ const meta = { from: '2026-11-07', to: '2026-12-06', timezone: 'Europe/Vienna', 
 const reportOf = (data: unknown[], totals: unknown) => ({ data, totals, meta, parts_turnover: kpiEmptyTurnover, open_labor_entries: [] })
 const mechanic = kpiRow('m1', 'Mechaniker Eins', attendance)
 const columns = reportsDe.workshopKpi.laborPerformance.columns
-const info = reportsDe.workshopKpi.laborPerformance.hints.missingDays
+const hints = reportsDe.workshopKpi.laborPerformance.hints
 
 const emptyTotals = kpiRow('total', null, {
   available_hours: '0.00', attended_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00', labor_net_revenue: '0.00',
@@ -45,17 +45,34 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     })
   })
 
-  test('WHEN the explanation is opened THEN it names the present-time rule (1280px)', async ({ page }, testInfo) => {
+  test('WHEN the explanation is opened THEN it explains time per attendance (1280px)', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 900 })
     await openMockedKpiReport(page, reportOf([mechanic], kpiRow('total', null, attendance)))
 
     await expect(page.getByRole('columnheader', { name: new RegExp(`^${columns.attended}\\b`) })).toBeVisible()
-    await page.getByTestId('kpi-hint-missingDays').click()
-    await expect(page.getByText(info)).toBeVisible()
+    await page.getByTestId('kpi-hint-presenceUtilisation').click()
+    await expect(page.getByText(hints.presenceUtilisation)).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
     await testInfo.attach('aut1984-kpi-attendance-hint-open-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the cards explanation is opened THEN it explains the attendance figures (375px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 900 })
+    await openMockedKpiReport(page, reportOf([mechanic], kpiRow('total', null, attendance)))
+
+    await page.getByTestId('kpi-cards-hint').click()
+    await expect(page.getByText(hints.presenceUtilisation)).toBeVisible()
+    await expect(page.getByText(hints.attended)).toBeVisible()
+    await expect(page.getByText(hints.missingDays)).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(errors, 'no console, page or API errors').toEqual([])
+    await testInfo.attach('aut1984-kpi-attendance-cards-hint-open-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -106,6 +123,7 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     await expect(page.getByTestId('kpi-missing-attendance')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
+    await page.getByRole('columnheader', { name: new RegExp(columns.openTimes) }).scrollIntoViewIfNeeded()
     await testInfo.attach('aut1984-kpi-attendance-hidden-without-permission-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
