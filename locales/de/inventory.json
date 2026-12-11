@@ -466,11 +466,12 @@
     },
     "cancelConfirm": {
       "title": "Inventur abbrechen?",
-      "description": "Nicht gebuchte Zählungen entfallen. Der Grund wird gespeichert.",
+      "discardInfo": "Nicht gebuchte Zählungen entfallen.",
       "confirm": "Inventur abbrechen",
       "reasonLabel": "Grund",
       "reasonRequired": "Bitte einen Grund angeben.",
-      "back": "Zurück"
+      "back": "Zurück",
+      "hintLabel": "Hinweis zum Abbrechen"
     }
   },
   "stockTransfers": {

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -49,9 +50,11 @@ export function InventoryCountCancelDialog({ open, onOpenChange, onCancelCount }
     <Dialog open={open} onOpenChange={close}>
       <DialogContent fullScreenOnPhone className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('inventoryCounts.cancelConfirm.title')}</DialogTitle>
+          <div className="flex items-center gap-2">
+            <DialogTitle>{t('inventoryCounts.cancelConfirm.title')}</DialogTitle>
+            <InfoHint label={t('inventoryCounts.cancelConfirm.hintLabel')}>{t('inventoryCounts.cancelConfirm.discardInfo')}</InfoHint>
+          </div>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">{t('inventoryCounts.cancelConfirm.description')}</p>
         <form onSubmit={(event) => void submit(event)} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="inventory-count-cancel-reason">{t('inventoryCounts.cancelConfirm.reasonLabel')}</Label>

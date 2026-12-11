@@ -466,11 +466,12 @@
     },
     "cancelConfirm": {
       "title": "Cancel stocktake?",
-      "description": "Unposted counts are discarded. The reason is saved.",
+      "discardInfo": "Unposted counts are discarded.",
       "confirm": "Cancel stocktake",
       "reasonLabel": "Reason",
       "reasonRequired": "Please enter a reason.",
-      "back": "Back"
+      "back": "Back",
+      "hintLabel": "Cancel hint"
     }
   },
   "stockTransfers": {
