@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
+import { Badge } from '@/components/ui/badge'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { EstimateStateBadge, useEstimateStateText } from '@/components/workshop/EstimateStateBadge'
@@ -120,9 +121,7 @@ export function useWorkshopOrderListColumns(
             <span className="flex flex-wrap items-center gap-2">
               <span>{formatDateTime(order.scheduledStartAt)}</span>
               {isWorkshopOrderOverdue(order) ? (
-                <span className="rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
-                  {t('orders.list.overdue')}
-                </span>
+                <Badge variant="destructive">{t('orders.list.overdue')}</Badge>
               ) : null}
             </span>
           )
