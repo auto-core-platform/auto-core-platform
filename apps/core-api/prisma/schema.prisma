@@ -5351,6 +5351,8 @@ enum NotificationEventType {
   STOCK_TRANSFER_REJECTED
   /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
   STOCK_TRANSFER_SHIPPED
+  /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
+  WORKSHOP_APPOINTMENT_CONFIRMATION
   /// AUT-2054: every part line of a task is staged in the order tote; in-app notice to the assigned mechanic.
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.

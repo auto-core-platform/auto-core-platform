@@ -176,3 +176,21 @@ export function createTyreStorageListActions(
     },
   ]
 }
+
+export type TyreReminderActionRecord = { selectedCount: number; maxCount: number }
+
+/** "Erinnerung senden" of the due view. It acts on the ticked sets, so it is not offered in Cmd+K. */
+export function createTyreSendReminderAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreReminderActionRecord, { openReminder: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetSendReminder,
+    kind: 'dialog',
+    label: t('tyreStorage.list.due.reminder.send'),
+    isAllowed: canWriteTyreSet,
+    isEnabled: (record) => record.selectedCount > 0 && record.selectedCount <= record.maxCount,
+    run: (_record, context) => {
+      context.openReminder()
+    },
+  }
+}

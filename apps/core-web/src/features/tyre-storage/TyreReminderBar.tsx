@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { TyreSet } from '@/api/tyre-storage'
-import { Button } from '@/components/ui/button'
+import { useAccess } from '@/access/use-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createTyreSendReminderAction } from '@/features/actions/tyre-set-row-actions'
 import { Checkbox } from '@/components/ui/checkbox'
 
 import { TyreSwapReminderDialog } from './TyreSwapReminderDialog'
@@ -14,6 +16,8 @@ export type TyreReminderSelection = ReturnType<typeof useTyreReminderSelection>
 export function TyreReminderBar({ rows, selection }: { rows: TyreSet[]; selection: TyreReminderSelection }) {
   const { t } = useTranslation('inventory')
   const [reminderIds, setReminderIds] = useState<string[] | null>(null)
+  const access = useAccess()
+  const sendAction = useMemo(() => createTyreSendReminderAction(t), [t])
   const count = selection.selectedIds.length
   const tooMany = count > TYRE_REMINDER_MAX_SETS
 
@@ -30,9 +34,15 @@ export function TyreReminderBar({ rows, selection }: { rows: TyreSet[]; selectio
       <span className="text-sm text-muted-foreground" aria-live="polite">
         {t('tyreStorage.list.due.reminder.selected', { count })}
       </span>
-      <Button className="min-h-11" disabled={count === 0 || tooMany} onClick={() => setReminderIds(selection.selectedIds)}>
-        {t('tyreStorage.list.due.reminder.send')}
-      </Button>
+      <RegistryActionButton
+        action={sendAction}
+        record={{ selectedCount: count, maxCount: TYRE_REMINDER_MAX_SETS }}
+        runContext={{ openReminder: () => setReminderIds(selection.selectedIds) }}
+        access={access}
+        whenUnavailable="disable"
+        showIcon={false}
+        className="min-h-11"
+      />
       {tooMany ? (
         <span className="text-sm text-destructive">
           {t('tyreStorage.list.due.reminder.tooMany', { max: TYRE_REMINDER_MAX_SETS })}

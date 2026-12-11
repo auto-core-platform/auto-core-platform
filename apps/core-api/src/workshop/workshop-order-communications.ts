@@ -80,6 +80,8 @@ export interface WorkshopCommunicationsInput {
   sentVersions?: SentVersionRecord[];
   emails: EstimateEmailRecord[];
   readyEmails: ReadyEmailRecord[];
+  /** Appointment confirmation mails of this order (AUT-2079). Empty when none was sent. */
+  appointmentEmails?: ReadyEmailRecord[];
   /** Phone ready notifications of this order. Empty when none was recorded. */
   readyPhones?: ReadyPhoneRecord[];
   approvals: EstimateApprovalRecord[];
@@ -146,6 +148,7 @@ export function buildWorkshopOrderCommunications({
   sentVersions = [],
   emails,
   readyEmails,
+  appointmentEmails = [],
   readyPhones = [],
   approvals,
   overrunRecords = [],
@@ -193,6 +196,20 @@ export function buildWorkshopOrderCommunications({
       dto: {
         id: row.id,
         kind: 'READY_EMAIL',
+        channel: 'EMAIL',
+        version: null,
+        occurred_at: row.createdAt.toISOString(),
+        status: EMAIL_STATUS[row.status],
+        decision: null,
+        actor_name: null,
+      },
+    })),
+    ...appointmentEmails.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.createdAt,
+      dto: {
+        id: row.id,
+        kind: 'APPOINTMENT_CONFIRMATION_EMAIL',
         channel: 'EMAIL',
         version: null,
         occurred_at: row.createdAt.toISOString(),

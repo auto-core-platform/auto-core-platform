@@ -27,6 +27,11 @@
       "bodyNoPlate": "Your tyre set {{setLabel}} stored with us is due for its seasonal change soon.",
       "booking": "Book your tyre change appointment online: {{bookingUrl}}",
       "call": "We are also happy to arrange your tyre change appointment by phone. {{contactSentence}}"
+    },
+    "appointmentConfirmation": {
+      "subject": "Appointment confirmation {{orderNumber}}",
+      "body": "we confirm your workshop appointment for your vehicle {{vehicleLabel}} on {{appointment}}.",
+      "footer": "This email relates to your order no. {{orderNumber}}."
     }
   },
   "landingDemo": {

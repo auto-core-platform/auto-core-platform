@@ -663,8 +663,8 @@
       "title": "Reifenlager",
       "description": "Kundenreifensätze, Lagerorte und saisonale Wechselplanung.",
       "filters": {
-        "plateVin": "Kennzeichen / FIN",
-        "searchPlateVin": "Kennz., FIN, TS-Nr.",
+        "plateVin": "Suche",
+        "searchPlateVin": "Kennz., Kunde, Fach …",
         "customer": "Kunde",
         "season": "Saison",
         "status": "Status",
@@ -923,7 +923,15 @@
       },
       "lastMeasurement": "Letzte Messung: {{date}}",
       "noMeasurement": "Noch keine Messung",
-      "required": "Pflichtfeld"
+      "required": "Pflichtfeld",
+      "sameSeason": {
+        "sameSeasonTitle": "Vorhandener Satz",
+        "onVehicle": "Am Fahrzeug",
+        "inStorage": "Eingelagert",
+        "reuse": "Diesen Satz wieder einlagern",
+        "alreadyStored": "Bereits eingelagert in {{place}}",
+        "confirmDuplicate": "Trotzdem neuen Satz anlegen"
+      }
     },
     "receipt": {
       "title": "Einlagerungsschein",

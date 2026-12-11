@@ -60,12 +60,12 @@ describe('tyre storage list state (AUT-962)', () => {
     expect(Object.fromEntries(list?.searchParams ?? [])).toEqual({
       pagination: 'cursor',
       limit: '50',
-      vehicleSearch: 'W-1',
+      search: 'W-1',
       season: 'WINTER',
     })
     await waitFor(() => {
       const count = vi.mocked(fetchWithAuth).mock.calls.map(urlOf).find((url) => url.pathname === '/api/tyre-sets/capped-count')
-      expect(Object.fromEntries(count?.searchParams ?? [])).toEqual({ vehicleSearch: 'W-1', season: 'WINTER' })
+      expect(Object.fromEntries(count?.searchParams ?? [])).toEqual({ search: 'W-1', season: 'WINTER' })
     })
   })
 

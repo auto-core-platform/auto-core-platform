@@ -8,6 +8,7 @@ import {
   EINLAGERN_STEPS,
   firstInvalidStep,
   pickPrefillMeasurement,
+  pickSameSeasonSets,
   type EinlagernDraft,
   type EinlagernStep,
 } from './tyre-einlagern-model'
@@ -22,6 +23,15 @@ type DataInput = {
   hydrate: (patch: Partial<EinlagernDraft>) => void
 }
 
+/** Measurement prefill and same-season sets, both derived from the vehicle's sets. */
+function useVehicleSetHints(existing: TyreSet | null | undefined, draft: EinlagernDraft) {
+  const vehicleSets = useTyreSetsByVehicle(draft.vehicleId || undefined).data?.data ?? []
+  return {
+    prefill: existing?.latestMeasurement ?? pickPrefillMeasurement(vehicleSets, draft.season, existing?.id),
+    sameSeasonSets: existing ? [] : pickSameSeasonSets(vehicleSets, draft.season),
+  }
+}
+
 /** Customer vehicles, racks, swap settings and the prefill measurement; also runs the one-time autofill. */
 export function useEinlagernData({ existing, customerId, draft, hydrate }: DataInput) {
   const presetCustomer = useCustomer<CustomerWithVehicles>(existing ? '' : (customerId ?? '')).data
@@ -30,19 +40,18 @@ export function useEinlagernData({ existing, customerId, draft, hydrate }: DataI
   const { data: locations } = useLocations()
   const storageLocations = (locations ?? []).filter((location) => location.type === 'customer_storage')
   const settings = useTyreStorageSettings().data
-  const vehicleSets = useTyreSetsByVehicle(draft.vehicleId || undefined).data?.data
   useEinlagernAutofill({ draft, hydrate, existing, presetCustomer, vehicles, settings, locations: storageLocations })
-  const prefill = existing?.latestMeasurement ?? pickPrefillMeasurement(vehicleSets ?? [], draft.season, existing?.id)
-  return { vehicles, storageLocations, prefill }
+  const { prefill, sameSeasonSets } = useVehicleSetHints(existing, draft)
+  return { vehicles, storageLocations, prefill, sameSeasonSets }
 }
 
 /** Phone steps, the required-field gate of a save attempt and the focus jump to the first missing field. */
-export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft) {
+export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft, needsConfirm = false) {
   const steps = existing ? EINLAGERN_STEPS.filter((id) => id !== 'set') : EINLAGERN_STEPS
   const [step, setStep] = useState<EinlagernStep>(steps[0])
   const [showErrors, setShowErrors] = useState(false)
   const [focusTick, setFocusTick] = useState(0)
-  const invalidStep = firstInvalidStep(draft, Boolean(existing))
+  const invalidStep = firstInvalidStep(draft, Boolean(existing), needsConfirm)
 
   const goToStep = (next: EinlagernStep) => {
     setStep(next)
