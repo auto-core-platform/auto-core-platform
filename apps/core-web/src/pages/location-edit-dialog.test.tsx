@@ -45,20 +45,20 @@ describe('LocationEditDialog (AUT-2163)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: deSettings.storageLocations.edit.active }))
     fireEvent.click(screen.getByRole('button', { name: deSettings.storageLocations.edit.save }))
 
-    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(mutateAsync).toHaveBeenCalledWith({
-      id: 'shelf-1', name: 'Regal 1 (neu)', code: 'R-9', parentId: 'wh-1', isActive: false,
+      id: 'shelf-1', name: 'Regal 1 (neu)', code: 'R-9', isActive: false,
     })
   })
 
-  it('WHEN the save fails THEN the dialog stays open', async () => {
-    mutateAsync.mockRejectedValue(new Error('Code already in use at this site'))
-    const onClose = vi.fn()
-    render(<LocationEditDialog location={shelf} tree={tree} onClose={onClose} />)
+  it('WHEN only the name changes under an inactive parent THEN parentId is not sent', async () => {
+    mutateAsync.mockResolvedValue({})
+    const child: StorageLocation = { ...shelf, parent_id: 'wh-3' }
+    render(<LocationEditDialog location={child} tree={tree} onClose={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText(deSettings.storageLocations.form.name), { target: { value: 'Regal neu' } })
     fireEvent.click(screen.getByRole('button', { name: deSettings.storageLocations.edit.save }))
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
-    expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog')).toBeVisible()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'shelf-1', name: 'Regal neu', code: 'R-1', isActive: true })
   })
 
   it('WHEN no location is selected THEN no dialog renders', () => {

@@ -140,6 +140,20 @@ describe('updateStorageLocation (AUT-2163)', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('renames a sub-location below an inactive parent when the parent stays unchanged', async () => {
+    const rows = fixture();
+    rows[0].is_active = false;
+    rows[2].is_active = false;
+    const updated = await updateStorageLocation(
+      buildPrisma(rows),
+      scope,
+      'shelf-1',
+      { name: 'Regal 1 (neu)', parentId: 'wh-1' },
+    );
+    expect(updated.name).toBe('Regal 1 (neu)');
+    expect(updated.is_active).toBe(false);
+  });
+
   it('deactivates a location together with its sub-locations', async () => {
     const rows = fixture();
     await updateStorageLocation(buildPrisma(rows), scope, 'shelf-1', {

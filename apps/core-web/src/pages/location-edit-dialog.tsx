@@ -42,6 +42,9 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
     const [isActive, setIsActive] = React.useState(location.is_active !== false)
     const isRoot = location.type === 'warehouse'
     const parents = selectableParents(location, tree)
+    const currentParent = parents.some(loc => loc.id === location.parent_id)
+        ? undefined
+        : flattenLocations(tree).find(loc => loc.id === location.parent_id)
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
@@ -50,7 +53,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
                 id: location.id,
                 name: name.trim(),
                 code: code.trim(),
-                ...(isRoot || !parentId ? {} : { parentId }),
+                ...(isRoot || !parentId || parentId === location.parent_id ? {} : { parentId }),
                 isActive,
             })
             toast.success(t('storageLocations.toast.updated'))
@@ -77,6 +80,11 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
                         <SelectValue placeholder={isRoot ? t('storageLocations.form.parentNone') : t('storageLocations.form.parentSelect')} />
                     </SelectTrigger>
                     <SelectContent>
+                        {currentParent && (
+                            <SelectItem value={currentParent.id} disabled>
+                                {currentParent.name} ({t(`storageLocations.types.${currentParent.type}`)})
+                            </SelectItem>
+                        )}
                         {parents.map(loc => (
                             <SelectItem key={loc.id} value={loc.id}>
                                 {loc.name} ({t(`storageLocations.types.${loc.type}`)})

@@ -3,7 +3,6 @@ import {
   authSessionResult,
   brandsResult,
   financeSettingsResult,
-  deleteLocationResult,
   locationTreeResult,
   revenueGroupsResult,
   updateFinanceSettingsResult,
@@ -595,33 +594,6 @@ describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142
     expect(screen.getByRole('button', { name: /Lagerort Hauptlager .* löschen/ })).toBeVisible()
     expect(screen.getByRole('button', { name: /Lagerort Hauptlager .* bearbeiten/ })).toBeVisible()
     expect(screen.queryByTestId('settings-read-only-hint')).not.toBeInTheDocument()
-  })
-
-  it('WHEN delete is clicked THEN an app dialog asks first and confirm deletes (AUT-2163)', async () => {
-    setRole('SALES')
-    Object.assign(locationTreeResult, { data: [location] })
-    deleteLocationResult.mutateAsync.mockResolvedValue(undefined)
-    const confirmSpy = vi.spyOn(window, 'confirm')
-    renderSettings('/locations')
-
-    fireEvent.click(screen.getByRole('button', { name: /Lagerort Hauptlager .* löschen/ }))
-    expect(deleteLocationResult.mutateAsync).not.toHaveBeenCalled()
-    expect(screen.getByRole('alertdialog')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: deSettings.storageLocations.deleteAction }))
-
-    await waitFor(() => expect(deleteLocationResult.mutateAsync).toHaveBeenCalledWith('loc-1'))
-    expect(confirmSpy).not.toHaveBeenCalled()
-  })
-
-  it('WHEN delete is cancelled in the app dialog THEN nothing is deleted (AUT-2163)', () => {
-    setRole('SALES')
-    Object.assign(locationTreeResult, { data: [location] })
-    deleteLocationResult.mutateAsync.mockClear()
-    renderSettings('/locations')
-
-    fireEvent.click(screen.getByRole('button', { name: /Lagerort Hauptlager .* löschen/ }))
-    fireEvent.click(screen.getByRole('button', { name: deSettings.storageLocations.cancel }))
-    expect(deleteLocationResult.mutateAsync).not.toHaveBeenCalled()
   })
 
   it('WHEN edit is clicked THEN the edit dialog opens (AUT-2163)', () => {

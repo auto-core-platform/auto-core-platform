@@ -161,7 +161,10 @@ async function assertHierarchyUpdate(
   data: LocationUpdateData,
   location: StorageLocation,
 ): Promise<void> {
-  if (!data.type && data.parentId === undefined) return;
+  const typeChanged = data.type !== undefined && data.type !== location.type;
+  const parentChanged =
+    data.parentId !== undefined && data.parentId !== location.parent_id;
+  if (!typeChanged && !parentChanged) return;
   const parentId = data.parentId ?? location.parent_id;
   if (parentId === id) {
     throw new BadRequestException('Cannot set location as its own parent');
