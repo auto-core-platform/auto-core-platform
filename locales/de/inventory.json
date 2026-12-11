@@ -400,6 +400,7 @@
       "value": "Wert",
       "enter": "Erfassen",
       "countedAria": "Gezählte Menge {{sku}} in {{location}}",
+      "entered": "{{sku}} @ {{location}}: {{quantity}} erfasst",
       "invalidQuantity": "Menge von 0 oder mehr eingeben.",
       "showTrail": "Zählverlauf ({{count}})",
       "trail": "Zählverlauf",

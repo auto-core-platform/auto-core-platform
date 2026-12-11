@@ -400,6 +400,7 @@
       "value": "Value",
       "enter": "Enter",
       "countedAria": "Counted quantity {{sku}} in {{location}}",
+      "entered": "{{sku}} @ {{location}}: {{quantity}} counted",
       "invalidQuantity": "Enter a quantity of 0 or more.",
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
