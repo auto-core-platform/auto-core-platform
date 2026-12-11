@@ -122,6 +122,29 @@ export function pageOfLines<T>(lines: readonly T[], page: number): { rows: T[]; 
   return { rows: lines.slice(current * LINES_PAGE_SIZE, (current + 1) * LINES_PAGE_SIZE), pageCount, page: current }
 }
 
+/** Quantity as typed in the add-line form: a non-negative number, or null while invalid. */
+export function parseCountQuantity(value: string): number | null {
+  if (value.trim() === '') return null
+  const quantity = Number(value.replace(',', '.'))
+  return Number.isFinite(quantity) && quantity >= 0 ? quantity : null
+}
+
+/** Items of an item-list count with no line (no stock in a bin at opening): they need a bin picked by hand. */
+export function itemListItemsWithoutLines(count: Pick<InventoryCount, 'scope' | 'status' | 'itemIds' | 'lines'>): string[] {
+  if (count.scope !== 'ITEM_LIST' || (count.status !== 'OPEN' && count.status !== 'COUNTING')) return []
+  const covered = new Set(count.lines.map((line) => line.catalogItemId))
+  return count.itemIds.filter((id) => !covered.has(id))
+}
+
+/** Bins a count line can sit on: the server only keeps stock in bins and staging totes. */
+export const COUNTABLE_LOCATION_TYPES: readonly string[] = ['bin', 'staging_tote']
+
+/** Which empty-lines message applies: before opening, a running count the user can add to (explains why it is empty), or plain empty. */
+export function emptyLinesKey(status: InventoryCountStatus, canAdd: boolean): 'draft' | 'open' | 'plain' {
+  if (status === 'DRAFT') return 'draft'
+  return canAdd ? 'open' : 'plain'
+}
+
 /** Splits lines (already in walking order) into consecutive runs of one bin, for the grouped count sheet. */
 export function groupLinesByLocation(lines: readonly InventoryCountLine[]): { locationCode: string; lines: InventoryCountLine[] }[] {
   const groups: { locationCode: string; lines: InventoryCountLine[] }[] = []
@@ -138,4 +161,12 @@ export function overdueDays(count: Pick<InventoryCount, 'status' | 'effectiveDat
   if (count.status === 'POSTED' || count.status === 'CANCELLED') return null
   const days = -daysUntil(count.effectiveDate, today)
   return days > 0 ? days : null
+}
+
+/** At most this many item-list items without a line are named in the note; the rest is only counted. */
+export const MAX_LISTED_UNCOVERED_ITEMS = 10
+
+/** The first `max` ids to show and how many more there are. */
+export function capListedItems(ids: readonly string[], max: number = MAX_LISTED_UNCOVERED_ITEMS): { shown: string[]; more: number } {
+  return { shown: ids.slice(0, max), more: Math.max(0, ids.length - max) }
 }

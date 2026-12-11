@@ -48,6 +48,8 @@ export function createAgentProposalSpecHarness() {
     $transaction: jest.fn().mockImplementation(async (callback) => {
       return callback(mockPrisma);
     }),
+    brand: { findFirst: jest.fn().mockResolvedValue(null) },
+    vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
     agentProposal: {
       updateMany: jest.fn(),
       findMany: jest.fn(),

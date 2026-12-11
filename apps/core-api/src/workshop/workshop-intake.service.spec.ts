@@ -1068,6 +1068,7 @@ describe('WorkshopIntakeService', () => {
       asFake<RegisterIntakeDto>({
         email: 'john@example.com',
         plate: 'PL-1',
+        make: 'VW',
       }),
     );
 
@@ -1113,6 +1114,7 @@ describe('WorkshopIntakeService', () => {
         email: 'alice@example.com',
         phone: '+43123456',
         plate: 'PL-2',
+        make: 'VW',
       }),
     );
 

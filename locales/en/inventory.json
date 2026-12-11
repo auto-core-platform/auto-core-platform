@@ -353,6 +353,19 @@
       "ITEM_LIST": "Item list"
     },
     "progress": "{{counted}} of {{total}} counted",
+    "addLine": {
+      "title": "Add line",
+      "item": "Item",
+      "itemSearchPlaceholder": "Search or scan item…",
+      "bin": "Bin",
+      "pickBin": "Pick a bin",
+      "quantity": "Counted quantity",
+      "submit": "Add and enter",
+      "pickItem": "Pick an item.",
+      "pickBinFirst": "Pick a bin.",
+      "invalidQuantity": "Enter a number from 0.",
+      "changeItem": "Change item"
+    },
     "create": {
       "title": "New stocktake",
       "scope": "Scope",
@@ -370,6 +383,7 @@
       "pickWarehouse": "Pick a warehouse"
     },
     "actions": {
+      "addLine": "Add line",
       "open": "Open",
       "complete": "Complete",
       "post": "Post",
@@ -392,6 +406,13 @@
       "linesHint": "A recount adds an entry; earlier entries stay.",
       "emptyDraft": "Lines appear once the stocktake is open.",
       "emptyLines": "No lines.",
+      "emptyOpen": "No bin stock in this selection. Add found goods here.",
+      "addedWeb": "Added (web)",
+      "addedScanner": "Added (scanner)",
+      "itemsWithoutStock_one": "{{count}} item without bin stock. Pick a bin.",
+      "itemsWithoutStockMore_one": "+{{count}} more item",
+      "itemsWithoutStockMore_other": "+{{count}} more items",
+      "itemsWithoutStock_other": "{{count}} items without bin stock. Pick a bin.",
       "expected": "Expected",
       "onHandAtCount": "On hand at count",
       "movedSinceOpen": "{{delta}} since opening",
@@ -435,6 +456,16 @@
         "LAST_EK": "Last cost",
         "MANUAL": "Manual"
       },
+      "history": {
+        "title": "History",
+        "created": "Created",
+        "opened": "Opened",
+        "completed": "Completed",
+        "posted": "Posted",
+        "cancelled": "Cancelled",
+        "by": "by {{name}}",
+        "at": "on {{date}}"
+      },
       "cancelReason": "Cancellation reason"
     },
     "post": {
@@ -467,6 +498,7 @@
       "signature": "Signature"
     },
     "errors": {
+      "addLineFailed": "Could not add the line.",
       "listLoadFailed": "Could not load stocktakes.",
       "detailLoadFailed": "Could not load the stocktake.",
       "createFailed": "Could not create the stocktake.",

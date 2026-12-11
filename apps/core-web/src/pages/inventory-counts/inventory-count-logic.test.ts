@@ -17,6 +17,9 @@ import {
   parseBlockedLines,
   movedSinceOpen,
   uncountedLineCount,
+  itemListItemsWithoutLines,
+  parseCountQuantity,
+  capListedItems,
   groupLinesByLocation,
 } from './inventory-count-logic'
 
@@ -33,6 +36,7 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     bookingDifference: null,
     unitCost: '2.50',
     addedOnScanner: false,
+    addedOnWeb: false,
     recountRequested: false,
     implausible: false,
     countedQty: '8',
@@ -185,6 +189,30 @@ describe('filterLines and pageOfLines', () => {
   })
 })
 
+describe('AUT-2119: lines added by hand', () => {
+  const base = { status: 'OPEN' as const, scope: 'ITEM_LIST' as const }
+
+  it('counts item-list items that have no line yet', () => {
+    const covered = line({ id: 'l1', catalogItemId: 'item-1' })
+    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1', 'item-2', 'item-3'], lines: [covered] })).toEqual(['item-2', 'item-3'])
+    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1'], lines: [covered] })).toEqual([])
+  })
+
+  it('stays silent for other scopes and for counts nobody can add to', () => {
+    expect(itemListItemsWithoutLines({ ...base, scope: 'SITE', itemIds: ['item-9'], lines: [] })).toEqual([])
+    expect(itemListItemsWithoutLines({ ...base, status: 'COMPLETED', itemIds: ['item-9'], lines: [] })).toEqual([])
+    expect(itemListItemsWithoutLines({ ...base, status: 'COUNTING', itemIds: ['item-9'], lines: [] })).toEqual(['item-9'])
+  })
+
+  it('parses a quantity of zero or more and refuses the rest', () => {
+    expect(parseCountQuantity('0')).toBe(0)
+    expect(parseCountQuantity('2,5')).toBe(2.5)
+    expect(parseCountQuantity('')).toBeNull()
+    expect(parseCountQuantity('-1')).toBeNull()
+    expect(parseCountQuantity('abc')).toBeNull()
+  })
+})
+
 describe('groupLinesByLocation', () => {
   it('groups consecutive lines of one bin', () => {
     const groups = groupLinesByLocation([
@@ -213,5 +241,19 @@ describe('overdueDays (AUT-2126)', () => {
     expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-01')).toBeNull()
     expect(overdueDays({ status: 'POSTED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
     expect(overdueDays({ status: 'CANCELLED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
+  })
+})
+
+describe('AUT-2119: capped item list note', () => {
+  it('names at most ten items and counts the rest', () => {
+    const ids = Array.from({ length: 500 }, (_, index) => `item-${index}`)
+    const { shown, more } = capListedItems(ids)
+    expect(shown).toHaveLength(10)
+    expect(shown[0]).toBe('item-0')
+    expect(more).toBe(490)
+  })
+
+  it('shows everything when there are few items', () => {
+    expect(capListedItems(['a', 'b'])).toEqual({ shown: ['a', 'b'], more: 0 })
   })
 })

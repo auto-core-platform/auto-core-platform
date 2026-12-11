@@ -63,6 +63,16 @@ describe('workshop-capacity.helpers', () => {
       expect(openWindowHours(saturdayHours).toNumber()).toBe(4);
     });
 
+    it('subtracts the break from the open window', () => {
+      expect(
+        openWindowHours({
+          ...weekdayHours,
+          breakStart: '12:00',
+          breakEnd: '12:30',
+        }).toNumber(),
+      ).toBe(9);
+    });
+
     it('returns zero for closed days', () => {
       expect(openWindowHours(closedHours).toNumber()).toBe(0);
     });

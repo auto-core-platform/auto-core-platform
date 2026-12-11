@@ -398,6 +398,42 @@ describe('FinanceService.updateSettings', () => {
     });
   });
 
+  it('AUT-2122: inventory_count_four_eyes is OWNER only', async () => {
+    const build = (role: string) => {
+      const prisma = {
+        financeSettings: {
+          update: jest
+            .fn()
+            .mockResolvedValue({ inventory_count_four_eyes: true }),
+        },
+      } as unknown as PrismaService;
+      const tenantContext = {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      } as unknown as TenantContextService;
+      return {
+        prisma,
+        service: new FinanceService(
+          prisma,
+          tenantContext,
+          {} as unknown as SiteContextService,
+        ),
+      };
+    };
+    const admin = build('ADMIN');
+    await expect(
+      admin.service.updateSettings({ inventory_count_four_eyes: true }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(admin.prisma.financeSettings.update).not.toHaveBeenCalled();
+
+    const owner = build('OWNER');
+    await owner.service.updateSettings({ inventory_count_four_eyes: true });
+    expect(owner.prisma.financeSettings.update).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT_ID },
+      data: { inventory_count_four_eyes: true },
+    });
+  });
+
   it('allows OWNER to update bank_reconciliation_enabled', async () => {
     const prisma = {
       financeSettings: {

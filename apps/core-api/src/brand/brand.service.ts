@@ -19,6 +19,41 @@ import {
 } from '../common/errors/application-errors.js';
 import { normalizeVehicleMakeAlias } from '../catalog/vehicle-make-alias.util.js';
 
+export const BRAND_NAME_EXISTS_CODE = 'BRAND_NAME_EXISTS';
+
+/** Wire code per kind of record that blocks deleting a brand (AUT-2149). */
+export const BRAND_IN_USE_CODES = {
+  catalogItems: 'BRAND_IN_USE_CATALOG_ITEMS',
+  vendors: 'BRAND_IN_USE_VENDORS',
+  marginRules: 'BRAND_IN_USE_MARGIN_RULES',
+  laborOperations: 'BRAND_IN_USE_LABOR_OPERATIONS',
+  vehicles: 'BRAND_IN_USE_VEHICLES',
+  makeAliases: 'BRAND_IN_USE_MAKE_ALIASES',
+  oemConcerns: 'BRAND_IN_USE_OEM_CONCERNS',
+  partsRequisitions: 'BRAND_IN_USE_PARTS_REQUISITIONS',
+} as const;
+
+function brandNameExists(existingName: string): ConflictException {
+  return new ConflictException({
+    code: BRAND_NAME_EXISTS_CODE,
+    message: `Brand with name "${existingName}" already exists`,
+    existingName,
+  });
+}
+
+function brandInUse(
+  kind: keyof typeof BRAND_IN_USE_CODES,
+  brandName: string,
+  count: number,
+): ConflictException {
+  return new ConflictException({
+    code: BRAND_IN_USE_CODES[kind],
+    message: `Cannot delete brand with ${count} ${kind} linked`,
+    brandName,
+    count: String(count),
+  });
+}
+
 @Injectable()
 export class BrandService {
   private brandRepository?: PrismaRepository<Brand>;
@@ -111,17 +146,20 @@ export class BrandService {
       createBrandDto.isPartManufacturer,
     );
 
+    const normalizedName = this.normalizeBrandName(createBrandDto.name);
+    await this.assertNameFree(tenantId, normalizedName);
+
     try {
       return await this.getBrandRepository().create({
         ...createBrandDto,
-        normalized_name: this.normalizeBrandName(createBrandDto.name),
+        normalized_name: normalizedName,
         tenant_id: tenantId,
       });
     } catch (error) {
       if (error instanceof ConflictError) {
-        throw new ConflictException(
-          `Brand with name "${createBrandDto.name}" already exists`,
-        );
+        // A parallel save won the race: name the brand that now holds the name.
+        await this.assertNameFree(tenantId, normalizedName);
+        throw brandNameExists(createBrandDto.name);
       }
       throw error;
     }
@@ -131,8 +169,16 @@ export class BrandService {
     brandId: number,
     updateBrandDto: UpdateBrandDto,
   ): Promise<Brand> {
+    const tenantId = await this.tenantContext.getTenantId();
     await this.findOne(brandId);
     await this.validateUpdateFlags(brandId, updateBrandDto);
+    if (updateBrandDto.name !== undefined) {
+      await this.assertNameFree(
+        tenantId,
+        this.normalizeBrandName(updateBrandDto.name),
+        brandId,
+      );
+    }
 
     try {
       return await this.getBrandRepository().update(brandId, {
@@ -146,15 +192,22 @@ export class BrandService {
         throw new NotFoundException(`Brand with ID ${brandId} not found`);
       }
       if (error instanceof ConflictError) {
-        throw new ConflictException(`Brand with name already exists`);
+        if (updateBrandDto.name !== undefined) {
+          await this.assertNameFree(
+            tenantId,
+            this.normalizeBrandName(updateBrandDto.name),
+            brandId,
+          );
+        }
+        throw brandNameExists(updateBrandDto.name ?? '');
       }
       throw error;
     }
   }
 
   async remove(brandId: number): Promise<Brand> {
-    await this.findOne(brandId);
-    await this.ensureNoDependencies(brandId);
+    const brand = await this.findOne(brandId);
+    await this.ensureNoDependencies(brandId, brand.name);
 
     try {
       return await this.getBrandRepository().delete(brandId);
@@ -168,6 +221,25 @@ export class BrandService {
         );
       }
       throw error;
+    }
+  }
+
+  /** Names the existing brand, so the form can say which one already uses the name. */
+  private async assertNameFree(
+    tenantId: string,
+    normalizedName: string,
+    exceptBrandId?: number,
+  ): Promise<void> {
+    const existing = await this.prisma.brand.findFirst({
+      where: {
+        tenant_id: tenantId,
+        normalized_name: normalizedName,
+        ...(exceptBrandId === undefined ? {} : { id: { not: exceptBrandId } }),
+      },
+      select: { name: true },
+    });
+    if (existing) {
+      throw brandNameExists(existing.name);
     }
   }
 
@@ -204,41 +276,47 @@ export class BrandService {
    * the repository pattern covers single-entity CRUD against one delegate;
    * cross-entity queries remain in the service layer.
    */
-  private async ensureNoDependencies(brandId: number): Promise<void> {
+  private async ensureNoDependencies(
+    brandId: number,
+    brandName: string,
+  ): Promise<void> {
     const tenantId = await this.tenantContext.getTenantId();
-    const catalogItemsCount = await this.prisma.catalogItem.count({
-      where: { brand_id: brandId, tenant_id: tenantId },
-    });
-
-    if (catalogItemsCount > 0) {
-      throw new ConflictException(
-        `Cannot delete brand with ${catalogItemsCount} catalog items linked`,
-      );
+    const counts = this.countReferences(brandId, tenantId);
+    const results = await Promise.all(counts.map(([, c]) => c));
+    const blocked = results.findIndex((count) => count > 0);
+    if (blocked >= 0) {
+      throw brandInUse(counts[blocked][0], brandName, results[blocked]);
     }
+  }
 
-    const vendorsCount = await this.prisma.vendor.count({
-      where: {
-        tenant_id: tenantId,
-        supportedBrands: {
-          some: { id: brandId },
-        },
-      },
-    });
-
-    if (vendorsCount > 0) {
-      throw new ConflictException(
-        `Cannot delete brand with ${vendorsCount} vendors linked`,
-      );
-    }
-    const referenceCounts: ReadonlyArray<[string, Promise<number>]> = [
+  private countReferences(
+    brandId: number,
+    tenantId: string,
+  ): ReadonlyArray<[keyof typeof BRAND_IN_USE_CODES, Promise<number>]> {
+    return [
       [
-        'margin rules',
+        'catalogItems',
+        this.prisma.catalogItem.count({
+          where: { brand_id: brandId, tenant_id: tenantId },
+        }),
+      ],
+      [
+        'vendors',
+        this.prisma.vendor.count({
+          where: {
+            tenant_id: tenantId,
+            supportedBrands: { some: { id: brandId } },
+          },
+        }),
+      ],
+      [
+        'marginRules',
         this.prisma.marginRule.count({
           where: { brand_id: brandId, tenant_id: tenantId },
         }),
       ],
       [
-        'labor operations',
+        'laborOperations',
         this.prisma.laborOperation.count({
           where: { make_brand_id: brandId, tenant_id: tenantId },
         }),
@@ -250,30 +328,23 @@ export class BrandService {
         }),
       ],
       [
-        'vehicle make aliases',
+        'makeAliases',
         this.prisma.vehicleMakeAlias.count({
           where: { brand_id: brandId, tenant_id: tenantId },
         }),
       ],
       [
-        'OEM concern assignments',
+        'oemConcerns',
         this.prisma.catalogOemConcernMake.count({
           where: { brand_id: brandId, tenant_id: tenantId },
         }),
       ],
       [
-        'parts requisitions',
+        'partsRequisitions',
         this.prisma.partsRequisition.count({
           where: { vehicle_make_brand_id: brandId, tenant_id: tenantId },
         }),
       ],
     ];
-    const counts = await Promise.all(referenceCounts.map(([, c]) => c));
-    const blocked = referenceCounts.findIndex((_, i) => counts[i] > 0);
-    if (blocked >= 0) {
-      throw new ConflictException(
-        `Cannot delete brand with ${counts[blocked]} ${referenceCounts[blocked][0]} linked`,
-      );
-    }
   }
 }

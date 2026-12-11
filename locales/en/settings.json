@@ -176,6 +176,12 @@
         "removed": "Payer removed",
         "removeFailed": "Could not remove payer"
       }
+    },
+    "inventoryFourEyes": {
+      "title": "Post stocktake",
+      "toggle": "Four-eyes principle",
+      "toggleHint": "Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.",
+      "ownerOnly": "Owner only"
     }
   },
   "revenueGroups": {
@@ -221,7 +227,8 @@
       "logoUrl": "Logo URL (optional)",
       "saveChanges": "Save Changes",
       "create": "Create Brand",
-      "logoUrlPlaceholder": "https://…"
+      "logoUrlPlaceholder": "https://…",
+      "logoUrlInvalid": "Enter a valid address starting with https://."
     },
     "toast": {
       "typeRequired": "Brand must be at least one type",
@@ -239,6 +246,9 @@
       "vehicleMakeBadge": "Vehicle Make",
       "partManufacturerBadge": "Part Manufacturer",
       "deleteConfirm": "Are you sure you want to delete this brand?",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteCancel": "Cancel",
+      "deleteAction": "Delete",
       "editAria": "Edit brand {{name}}",
       "deleteAria": "Delete brand {{name}}"
     },
@@ -732,7 +742,8 @@
       "importSuccess": "Imported {{imported}} public holidays ({{skipped}} skipped)",
       "importFailed": "Failed to import public holidays",
       "holidayDeleted": "Holiday deleted",
-      "holidayDeleteFailed": "Failed to delete holiday"
+      "holidayDeleteFailed": "Failed to delete holiday",
+      "breakInvalid": "{{day}} break must be within opening hours"
     },
     "holidayDialog": {
       "editTitle": "Edit Holiday",
@@ -771,7 +782,15 @@
       "openPlanner": "Reschedule in planner",
       "saveAnyway": "Save anyway",
       "checkFailed": "Could not check the impact on appointments"
-    }
+    },
+    "breakLabel": "Break",
+    "breakAdd": "+ Break",
+    "breakAddAria": "Add break {{day}}",
+    "breakRemove": "Remove",
+    "breakRemoveAria": "Remove break {{day}}",
+    "breakStartAria": "Break start {{day}}",
+    "breakEndAria": "Break end {{day}}",
+    "copyToWeekdays": "Apply Mon to Mon–Fri"
   },
   "labor": {
     "categories": {
@@ -2375,5 +2394,32 @@
         "RETRY_BUDGET_EXHAUSTED": "All attempts used"
       }
     }
+  },
+  "scopeNote": {
+    "site": "Applies to site:",
+    "tenant": "Applies to all sites",
+    "switchAria": "Switch site",
+    "switchFailed": "Could not switch site"
+  },
+  "copyFromSite": {
+    "button": "Copy from site",
+    "sourceLabel": "Source site",
+    "sourcePlaceholder": "Select site",
+    "cancel": "Cancel",
+    "confirm": "Copy",
+    "hours": {
+      "title": "Copy opening hours",
+      "effect": "Slot size and weekly hours of the selected site replace this site's values."
+    },
+    "holidays": {
+      "title": "Copy holidays",
+      "effect": "Holidays of the selected site are added. Existing days stay unchanged."
+    },
+    "toast": {
+      "hoursCopied": "Opening hours copied from {{site}}",
+      "holidaysCopied": "{{copied}} holidays copied from {{site}} ({{skipped}} skipped)",
+      "failed": "Copy failed"
+    },
+    "hintLabel": "About copying"
   }
 }

@@ -5,7 +5,10 @@ import {
   type WorkshopHoliday,
   type WorkshopOpeningHour,
 } from '@prisma/client';
-import { effectiveHours } from '../workshop/workshop-planner.hours.js';
+import {
+  breakMinutes,
+  effectiveHours,
+} from '../workshop/workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
@@ -106,7 +109,10 @@ function bookableMinutesOfDay(ctx: CapacityContext, isoDate: string): number {
   const open = parseHhMm(hours.openTime);
   const close = parseHhMm(hours.closeTime);
   const perBay =
-    close.hour * 60 + close.minute - (open.hour * 60 + open.minute);
+    close.hour * 60 +
+    close.minute -
+    (open.hour * 60 + open.minute) -
+    breakMinutes(hours);
   return Math.max(0, perBay) * ctx.activeBayCount;
 }
 

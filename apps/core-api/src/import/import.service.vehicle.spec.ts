@@ -468,6 +468,7 @@ describe('ImportService vehicle import (characterization)', () => {
         data: {
           tenant_id: TENANT_ID,
           make: 'VW',
+          make_brand_id: null,
           model: 'Golf',
           year: 2019,
           vin: VIN,
@@ -623,6 +624,7 @@ describe('ImportService vehicle import (characterization)', () => {
       const { data } = h.prisma.vehicle.update.mock.calls[0][0];
       expect(data).toEqual({
         make: 'VW',
+        make_brand_id: null,
         model: 'Golf',
         year: 2019,
         vin: VIN,

@@ -63,8 +63,9 @@ export async function validateLocationHierarchy(
   }
 
   if (!ALLOWED_PARENT_TYPES[type].includes(parent.type)) {
-    throw new BadRequestException(
-      `Location of type ${type} cannot be child of ${parent.type}.`,
-    );
+    throw new BadRequestException({
+      code: 'LOCATION_PARENT_TYPE_INVALID',
+      message: `Location of type ${type} cannot be child of ${parent.type}.`,
+    });
   }
 }

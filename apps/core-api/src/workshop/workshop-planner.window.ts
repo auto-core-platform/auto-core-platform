@@ -95,3 +95,28 @@ export function syntheticWindow(
     ),
   };
 }
+
+/** The day's break as a UTC window, or null when there is none. */
+export function breakWindow(
+  timeZone: string,
+  isoDate: string,
+  hours: EffectiveHours,
+): TimeWindow | null {
+  if (hours.isClosed || !hours.breakStart || !hours.breakEnd) {
+    return null;
+  }
+  const { year, month, day } = parseLocalDate(isoDate);
+  const start = parseHhMm(hours.breakStart);
+  const end = parseHhMm(hours.breakEnd);
+  return {
+    start: zonedWallClockToUtc(
+      timeZone,
+      year,
+      month,
+      day,
+      start.hour,
+      start.minute,
+    ),
+    end: zonedWallClockToUtc(timeZone, year, month, day, end.hour, end.minute),
+  };
+}
