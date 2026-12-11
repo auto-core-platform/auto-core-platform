@@ -15,9 +15,21 @@ const CAPTURE_ERRORS: Readonly<Record<string, { code: string }>> = {
   TYRE_THRESHOLDS_INVALID: { code: 'TYRE_THRESHOLDS_INVALID' },
 };
 
+function mediaColumns(
+  mediaId: string | null | undefined,
+  source: 'workshop' | 'storage',
+): { media_id: string | null; storage_media_id: string | null } {
+  const id = mediaId ?? null;
+  return source === 'storage'
+    ? { media_id: null, storage_media_id: id }
+    : { media_id: id, storage_media_id: null };
+}
+
 export function captureTyreWheel(
   wheel: CreateTyreWheelDto,
   context: TyreEvaluationContext,
+  /** Counter photos (Einlagern) live in `tyre_storage_media`; work-order photos in `workshop_media`. */
+  mediaSource: 'workshop' | 'storage' = 'workshop',
 ): Prisma.TyreWheelReadingUncheckedCreateWithoutMeasurementInput {
   try {
     return {
@@ -32,7 +44,7 @@ export function captureTyreWheel(
       season: wheel.season,
       construction: wheel.construction ?? 'RADIAL',
       winter_marking: wheel.winterMarking ?? 'NONE',
-      media_id: wheel.mediaId ?? null,
+      ...mediaColumns(wheel.mediaId, mediaSource),
       damages: wheel.damages ?? [],
       evaluation: evaluateTyreWheel(wheel, context),
     };

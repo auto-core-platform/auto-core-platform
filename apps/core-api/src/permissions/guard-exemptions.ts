@@ -58,6 +58,7 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'WarrantyClaimController',
   'WebhookEndpointController',
   'WebhookEventTypeController',
+  'WorkshopAppointmentConfirmationController',
   'WorkshopCheckInController',
   'WorkshopCommandController',
   'WorkshopEstimateController',

@@ -10,6 +10,7 @@ import type {
 } from './dto/inventory-count-response.dto.js';
 import { compareCountLineOrder } from './inventory-count-line-order.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
+import { isCountImplausible } from './inventory-count-plausibility.js';
 
 export const INVENTORY_COUNT_INCLUDE = {
   lines: {
@@ -97,6 +98,7 @@ function serializeLine(
     unitCostSource: cost?.valueSource ?? null,
     addedOnScanner: line.added_on_scanner,
     recountRequested: line.recount_requested,
+    implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,
     onHandAtCount: state?.onHandAtCount.toString() ?? null,
     bookingDifference: state?.difference.toString() ?? null,

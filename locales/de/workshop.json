@@ -694,6 +694,20 @@
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
       "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
+      "confirmation": {
+        "label": "Terminbestätigung per E-Mail senden",
+        "preview": "An {{email}} · {{time}}",
+        "toastQueued": "Terminbestätigung wird gesendet.",
+        "toast": {
+          "notSent": "Terminbestätigung nicht gesendet.",
+          "consentBlocked": "Terminbestätigung nicht gesendet: Kunde nicht kontaktierbar."
+        },
+        "unavailable": {
+          "noCustomer": "Kein Kunde gewählt.",
+          "noEmail": "Keine E-Mail-Adresse hinterlegt.",
+          "emailNotConfirmed": "E-Mail-Adresse nicht bestätigt."
+        }
+      },
       "appointmentType": "Terminart",
       "appointmentTypeNone": "Freitext-Termin",
       "appointmentTypeOption": "{{name}} ({{minutes}} min)",
@@ -723,6 +737,16 @@
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "moveMechanic": {
+      "awayTitle": "{{name}} ist am {{date}} abwesend",
+      "overlapTitle": "{{name}} ist am {{date}} schon belegt",
+      "awayDescription": "Auftrag {{orderNumber}} verschieben?",
+      "overlapDescription": "Überschneidung mit Auftrag {{other}}. {{orderNumber}} trotzdem verschieben?",
+      "change": "Mechaniker ändern",
+      "without": "Ohne Mechaniker",
+      "anyway": "Trotzdem verschieben",
+      "cancel": "Abbrechen"
     },
     "rows": {
       "label": "Zeilen",
@@ -1639,6 +1663,13 @@
     "readyPhone": {
       "by": "Kunde telefonisch informiert, dass das Auto fertig ist (von {{actor}})",
       "plain": "Kunde telefonisch informiert, dass das Auto fertig ist"
+    },
+    "appointmentEmail": {
+      "QUEUED": "Die Terminbestätigung wird per E-Mail versendet",
+      "SENT": "Die Terminbestätigung wurde per E-Mail gesendet",
+      "FAILED": "Die Terminbestätigung konnte nicht per E-Mail gesendet werden",
+      "SUPPRESSED": "Die Terminbestätigung wurde nicht per E-Mail gesendet",
+      "default": "Terminbestätigung per E-Mail"
     }
   },
   "loaner": {

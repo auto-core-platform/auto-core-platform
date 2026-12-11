@@ -694,6 +694,20 @@
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
       "toastCreateFailed": "Failed to create workshop order",
+      "confirmation": {
+        "label": "Send appointment confirmation by email",
+        "preview": "To {{email}} · {{time}}",
+        "toastQueued": "Appointment confirmation is being sent.",
+        "toast": {
+          "notSent": "Appointment confirmation not sent.",
+          "consentBlocked": "Appointment confirmation not sent: customer cannot be contacted."
+        },
+        "unavailable": {
+          "noCustomer": "No customer selected.",
+          "noEmail": "No email address on file.",
+          "emailNotConfirmed": "Email address not confirmed."
+        }
+      },
       "appointmentType": "Appointment type",
       "appointmentTypeNone": "Free-text appointment",
       "appointmentTypeOption": "{{name}} ({{minutes}} min)",
@@ -723,6 +737,16 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "moveMechanic": {
+      "awayTitle": "{{name}} is away on {{date}}",
+      "overlapTitle": "{{name}} is already booked on {{date}}",
+      "awayDescription": "Move order {{orderNumber}}?",
+      "overlapDescription": "Overlaps order {{other}}. Move {{orderNumber}} anyway?",
+      "change": "Change mechanic",
+      "without": "Without mechanic",
+      "anyway": "Move anyway",
+      "cancel": "Cancel"
     },
     "rows": {
       "label": "Rows",
@@ -1639,6 +1663,13 @@
     "readyPhone": {
       "by": "Customer informed by phone that the car is ready (by {{actor}})",
       "plain": "Customer informed by phone that the car is ready"
+    },
+    "appointmentEmail": {
+      "QUEUED": "The appointment confirmation is being emailed",
+      "SENT": "The appointment confirmation was emailed",
+      "FAILED": "The appointment confirmation could not be emailed",
+      "SUPPRESSED": "The appointment confirmation was not emailed",
+      "default": "Appointment confirmation by email"
     }
   },
   "loaner": {

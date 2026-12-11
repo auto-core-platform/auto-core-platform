@@ -49,6 +49,8 @@ import { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.serv
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
 import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js';
 import { WorkshopWaitingTasksController } from './workshop-waiting-tasks.controller.js';
+import { WorkshopAppointmentConfirmationController } from './workshop-appointment-confirmation.controller.js';
+import { WorkshopAppointmentConfirmationService } from './workshop-appointment-confirmation.service.js';
 import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.controller.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { AuditModule } from '../audit/audit.module.js';
@@ -123,6 +125,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateController,
     WorkshopWaitingTasksController,
     WorkshopOrderReadyEmailController,
+    WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
     WorkshopEstimateDecidedConsumerWorkerController,
   ],
@@ -149,6 +152,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopWaitingTasksService,
     WorkshopNoticeTaskService,
     WorkshopOrderReadyEmailService,
+    WorkshopAppointmentConfirmationService,
     WorkshopEstimatePdfService,
     WorkshopEstimatePdfRenderer,
     WorkshopIntakeService,

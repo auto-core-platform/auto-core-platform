@@ -12326,6 +12326,36 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/appointment-confirmation": {
+      "post": {
+        "operationId": "WorkshopAppointmentConfirmationController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentConfirmationDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in": {
       "post": {
         "operationId": "WorkshopCheckInController_create",
@@ -25970,6 +26000,77 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      }
+    },
+    "/api/tyre-storage/tyre-measurements/media": {
+      "post": {
+        "operationId": "TyreMeasurementController_uploadStorageMedia",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadOrderTyreMediaBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/tyre-measurements/media": {
+      "get": {
+        "operationId": "TyreMeasurementController_listSetMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaListDto"
                 }
               }
             }
@@ -47363,6 +47464,7 @@
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "READY_PHONE",
+              "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
@@ -48236,6 +48338,36 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopAppointmentConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "SKIPPED"
+            ]
+          },
+          "skip_reason": {
+            "type": "string",
+            "enum": [
+              "NO_CUSTOMER",
+              "EMAIL_MISSING",
+              "EMAIL_INVALID",
+              "EMAIL_NOT_CONFIRMED",
+              "NOT_BUILDABLE",
+              "SELLER_INCOMPLETE",
+              "CONSENT_BLOCKED"
+            ],
+            "nullable": true,
+            "description": "Why no mail was queued. Null when it was queued."
+          }
+        },
+        "required": [
+          "status",
+          "skip_reason"
         ]
       },
       "CreateWorkshopCheckInDto": {
@@ -60587,6 +60719,10 @@
             "type": "boolean",
             "description": "A reviewer asked for this line to be counted again."
           },
+          "implausible": {
+            "type": "boolean",
+            "description": "The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself."
+          },
           "countedQty": {
             "type": "string",
             "nullable": true
@@ -60617,6 +60753,7 @@
           "locationCode",
           "addedOnScanner",
           "recountRequested",
+          "implausible",
           "entries"
         ]
       },

@@ -33,6 +33,7 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     unitCost: '2.50',
     addedOnScanner: false,
     recountRequested: false,
+    implausible: false,
     countedQty: '8',
     entries: [],
     ...overrides,
@@ -150,6 +151,11 @@ describe('filterLines and pageOfLines', () => {
     expect(filterLines(lines, 'bin-b', 'all').map((l) => l.id)).toEqual(['b'])
     expect(filterLines(lines, '', 'differences').map((l) => l.id)).toEqual(['b'])
     expect(filterLines(lines, '', 'uncounted').map((l) => l.id)).toEqual(['c'])
+  })
+
+  it('AUT-2116: the conspicuous filter keeps only lines the server flagged', () => {
+    const flagged = [line({ id: 'a' }), line({ id: 'b', implausible: true })]
+    expect(filterLines(flagged, '', 'implausible').map((l) => l.id)).toEqual(['b'])
   })
 
   it('AUT-1447: SKU search ignores separators and case', () => {

@@ -368,6 +368,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopAppointmentConfirmationController.send': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopCheckInController.create': op(
     'workshop.check_in.create',
     BACK_OFFICE,
@@ -752,6 +758,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'TyreMeasurementController.uploadOrderMedia': op(
     'tyre.measurement.create',
     BACK_OFFICE_TECH,
+    'site',
+    ['document_site'],
+  ),
+  'TyreMeasurementController.uploadStorageMedia': op(
+    'tyre.measurement.create',
+    BACK_OFFICE_TECH,
+    'site',
+    ['document_site'],
+  ),
+  'TyreMeasurementController.listSetMedia': op(
+    'tyre.measurement.read',
+    EVERY_ROLE,
     'site',
     ['document_site'],
   ),

@@ -60,13 +60,14 @@ describe.each([
   })
 
   it('drag and drop asks the same question', () => {
-    const performReschedule = vi.fn()
+    const performReschedule = vi.fn().mockResolvedValue(true)
     const dragged = booking('2026-12-02T08:00:00.000Z', new Date(new Date('2026-12-02T08:00:00.000Z').getTime() + hours * 3_600_000).toISOString())
     const { result } = renderHook(() =>
       usePlannerDragAndDrop({
         bookings: [dragged],
         openings,
         holidays: [],
+        employeesAway: [],
         plannerTimezone: TZ,
         t,
         performReschedule,

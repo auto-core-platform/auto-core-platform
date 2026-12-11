@@ -89,7 +89,7 @@ export function parseBlockedLines(value: unknown): string[] {
 
 export const LINES_PAGE_SIZE = 50
 
-export type LineFilter = 'all' | 'differences' | 'uncounted' | 'recount'
+export type LineFilter = 'all' | 'differences' | 'uncounted' | 'recount' | 'implausible'
 
 /** ASCII letters and digits only, lower-case (mirrors core-api normalizeIdentifier and the sku_search column): "AF 1006" and "af-1006" match SKU "AF-1006" (AUT-1447). */
 function normalizeIdentifier(value: string): string {
@@ -103,6 +103,7 @@ export function filterLines(lines: readonly InventoryCountLine[], search: string
   return lines.filter((line) => {
     if (needle && ![line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle)) && !(skuNeedle && normalizeIdentifier(line.sku).includes(skuNeedle))) return false
     if (filter === 'recount') return line.recountRequested
+    if (filter === 'implausible') return line.implausible
     if (filter === 'uncounted') return line.countedQty == null
     if (filter === 'differences') return (lineDifference(line) ?? 0) !== 0
     return true
