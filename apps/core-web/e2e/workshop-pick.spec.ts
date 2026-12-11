@@ -5,7 +5,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop';
 import { deErrorCode } from './helpers/de-errors';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
-import { trackFlowErrors } from './helpers/flow-errors';
+import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -335,6 +335,9 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   // AUT-2043: queue shows the pick progress, Fehlmenge and tote instead of the order status.
   const pickShortageRequests: string[] = [];
   async function mockProgressQueue(page: Page, availabilityStatus = 200) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
+      route.fulfill({ json: { data: [] } }),
+    );
     await mockQueueOrders(page, [
       createMockWorkshopOrder({
         id: 'ws-open',
@@ -368,7 +371,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   }
 
   test('shows pick progress, Fehlmenge and tote per order at desktop width', async ({ page }, testInfo) => {
-    const flowErrors = trackFlowErrors(page);
+    const flowErrors = collectFlowErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockProgressQueue(page);
 
@@ -385,8 +388,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     // One request for the whole page, not one per row.
     expect(pickShortageRequests).toHaveLength(1);
     await expect(partial.getByText('1/2 bereitgelegt', { exact: true })).toBeInViewport();
-    expect(flowErrors.consoleErrors).toEqual([]);
-    expect(flowErrors.failedResponses).toEqual([]);
+    expect(flowErrors).toEqual([]);
+    await expect(page.getByText(DE_WORKSHOP.pick.requests.loadFailed)).toHaveCount(0);
     await testInfo.attach('pick-queue-progress-shortage-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -417,6 +420,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
   test('filters the queue by pick progress and keeps the list without Fehlmenge data', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
+    const flowErrors = collectFlowErrors(page);
     await mockProgressQueue(page, 500);
 
     await page.goto('/workshop/pick-list');
@@ -424,6 +428,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(page.locator('[data-table-row="true"]')).toHaveCount(2);
     // Error state: no availability means no Fehlmenge badge, the progress stays.
     await expect(page.getByTestId('pick-queue-shortage')).toHaveCount(0);
+    // Only the deliberate pick-shortages 500 fails.
+    expect(flowErrors.filter((entry) => !entry.includes('/api/workshop/pick-shortages') && !entry.includes('status of 500'))).toEqual([]);
 
     await page.getByRole('button', { name: PICK.queue.columns.progress }).first().click();
     await page.getByRole('option', { name: PICK.queue.progress.state.partial }).click();

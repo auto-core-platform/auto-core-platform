@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopOrder } from '@/api/types'
+import { workshopKeys } from '@/api/workshop'
 import { getPickProgress, selectPickQueueOrders, withoutPickProgressFilter } from './pick-progress'
 
 function orderWith(statuses: Array<string | null>): WorkshopOrder {
@@ -54,6 +55,14 @@ describe('selectPickQueueOrders', () => {
   it('does not send the facet to the orders endpoint', () => {
     expect(withoutPickProgressFilter([{ field: 'pickState', value: 'open' }, { field: 'status', value: 'x' }])).toEqual([
       { field: 'status', value: 'x' },
+    ])
+  })
+})
+
+describe('workshopKeys.pickShortages', () => {
+  it('sits under the pick list key so pick and assignment invalidations refresh the badges', () => {
+    expect(workshopKeys.pickShortages(['o1', 'o2']).slice(0, workshopKeys.pickList().length)).toEqual([
+      ...workshopKeys.pickList(),
     ])
   })
 })
