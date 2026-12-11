@@ -176,7 +176,8 @@ export class PlannerBookingDto {
 
   @ApiPropertyOptional({
     type: String,
-    description: 'Reason for the visit as reported on the order; absent when empty.',
+    description:
+      'Reason for the visit as reported on the order; absent when empty.',
   })
   reportedIssue?: string;
 
