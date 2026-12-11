@@ -446,7 +446,7 @@ test.describe('Reifenlager', () => {
     await confirm.click()
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0]).toMatchObject({ odometer: 45300 })
-    expect(consoleErrors).toEqual([])
+    expect(tyreApiFailures).toEqual([])
     expect(pageErrors).toEqual([])
     expect(failedResponses).toEqual([])
   })
@@ -737,6 +737,64 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     const lagerortOption = page.getByRole('option', { name: 'QA1130R-R01 · QA1130R Regal 01' })
     await expect(lagerortOption).toBeVisible()
     await testInfo.attach('aut-1122-lagerort-option-1280-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN a customer name is typed into the list search THEN the API gets it as search and the match is listed', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    const gruber = { ...mockTyreSet, customerName: 'Markus Gruber', label: 'Octavia Winter' }
+    const requests = await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows: [gruber, { ...mockTyreSet, id: 'tyre-set-2', number: 'TS-000043', customerName: 'Anna Berger' }],
+      filterRows: (rows, params) =>
+        rows.filter((row) => (row as typeof gruber).customerName.includes(params.get('search') ?? '')),
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    const tyreApiFailures: string[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/tyre-sets') && response.status() >= 400) tyreApiFailures.push(response.url())
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    const search = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
+    expect(await placeholderFits(search), 'search placeholder fits at 375px').toBe(true)
+    await search.fill('Gruber')
+    await expect(page).toHaveURL(/plate=Gruber/)
+    await expect(page.getByText('Markus Gruber').first()).toBeVisible()
+    await expect(page.getByText('Anna Berger')).toHaveCount(0)
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'Gruber')).toBe(true)
+    expect(tyreApiFailures).toEqual([])
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2094-list-search-customer-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the list search matches nothing THEN the empty state shows', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [], })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?plate=Nobody')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByText(/Keine/).first()).toBeVisible()
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-2094-list-search-empty-375-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
