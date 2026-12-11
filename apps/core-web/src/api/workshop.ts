@@ -31,17 +31,10 @@ import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interac
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
-import {
-  getOpenPickPartLines,
-  getTotalRequiredQuantity,
-  getWorkshopCustomerDisplayName,
-  hasOpenPickQuantity,
-} from '@/features/workshop/pick-utils'
 
 const WORKSHOP_API = '/api/workshop'
 const LABOR_API = '/api/labor'
 const CATALOG_API = '/api/catalog'
-const PICK_LIST_SOURCE_PAGE_SIZE = 100
 
 export interface WorkshopTaskChecklist {
   id: string
@@ -399,6 +392,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
+    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,
@@ -407,71 +401,8 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
   }
 }
 
-function countPickablePartLines(order: WorkshopOrder) {
-  return getOpenPickPartLines(order).length
-}
-
-function totalPickablePartQuantity(order: WorkshopOrder) {
-  return getTotalRequiredQuantity(getOpenPickPartLines(order))
-}
-
-function comparePickListOrders(
-  left: WorkshopOrder,
-  right: WorkshopOrder,
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'desc',
-) {
-  const direction = sortDirection === 'asc' ? 1 : -1
-
-  if (sortField === 'orderNo' || sortField === 'order_number') {
-    return direction * (left.order_number ?? '').localeCompare(right.order_number ?? '')
-  }
-
-  if (sortField === 'customer') {
-    return direction * getWorkshopCustomerDisplayName(left).localeCompare(getWorkshopCustomerDisplayName(right))
-  }
-
-  if (sortField === 'vehicle') {
-    const leftVehicle = `${left.vehicle.year} ${left.vehicle.make} ${left.vehicle.model}`
-    const rightVehicle = `${right.vehicle.year} ${right.vehicle.make} ${right.vehicle.model}`
-    return direction * leftVehicle.localeCompare(rightVehicle)
-  }
-
-  if (sortField === 'status') {
-    return direction * left.status.localeCompare(right.status)
-  }
-
-  if (sortField === 'partLines') {
-    return direction * (countPickablePartLines(left) - countPickablePartLines(right))
-  }
-
-  if (sortField === 'requiredQty') {
-    return direction * (totalPickablePartQuantity(left) - totalPickablePartQuantity(right))
-  }
-
-  const leftCreatedAt = Number(new Date(left.createdAt))
-  const rightCreatedAt = Number(new Date(right.createdAt))
-  return direction * (leftCreatedAt - rightCreatedAt)
-}
-
 async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {
   return parseHttpError(response, fallbackMessage)
-}
-
-async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promise<WorkshopOrderResponse> {
-  const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
-    searchFallbackFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
-    exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
-  })
-
-  const response = await fetchWithAuth(url)
-  if (!response.ok) throw new Error('Failed to fetch workshop pick list')
-
-  const json = await response.json()
-  return {
-    ...json,
-    data: (json.data ?? []).map(normalizeOrder),
-  }
 }
 
 /** Old links and saved views put the search into these filters; the offset and the cursor list read them alike. */
@@ -504,49 +435,21 @@ export function useWorkshopOrders(
   })
 }
 
+/** AUT-2051: one request per page; the API filters (open pick quantity, site), sorts and pages. */
 export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
   return useQuery<WorkshopOrderResponse>({
     queryKey: workshopKeys.pickListPage(queryParams),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const sourceQueryParams: DataTableQueryParams = {
-        page: 1,
-        pageSize: PICK_LIST_SOURCE_PAGE_SIZE,
-        search: queryParams?.search,
-        sortField: queryParams?.sortField,
-        sortDirection: queryParams?.sortDirection,
-        filters: queryParams?.filters ?? [],
-      }
-      const firstPage = await fetchWorkshopOrdersPage(sourceQueryParams)
-      const sourcePageCount = Math.max(1, firstPage.meta.pageCount)
-      const additionalPages = sourcePageCount > 1
-        ? await Promise.all(
-          Array.from({ length: sourcePageCount - 1 }, (_, index) => fetchWorkshopOrdersPage({
-            ...sourceQueryParams,
-            page: index + 2,
-          })),
-        )
-        : []
-
-      const normalizedOrders = [firstPage, ...additionalPages].flatMap((page) => page.data)
-      const filteredOrders = normalizedOrders.filter(hasOpenPickQuantity)
-      const sortedOrders = [...filteredOrders].sort((left, right) =>
-        comparePickListOrders(left, right, queryParams?.sortField, queryParams?.sortDirection),
-      )
-
-      const page = queryParams?.page ?? 1
-      const pageSize = queryParams?.pageSize ?? 25
-      const offset = (page - 1) * pageSize
-      const pagedOrders = sortedOrders.slice(offset, offset + pageSize)
-      const pageCount = Math.max(1, Math.ceil(sortedOrders.length / pageSize))
-
+      const url = buildDataTableUrl(`${WORKSHOP_API}/pick-list`, queryParams, {
+        searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
+      })
+      const response = await fetchWithAuth(url)
+      if (!response.ok) throw new Error('Failed to fetch workshop pick list')
+      const json = await response.json()
       return {
-        data: pagedOrders,
-        meta: {
-          total: sortedOrders.length,
-          page,
-          pageSize,
-          pageCount,
-        },
+        ...json,
+        data: (json.data ?? []).map(normalizeOrder),
       }
     },
   })

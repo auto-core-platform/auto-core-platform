@@ -3,6 +3,7 @@ import {
   plannerBayFilter,
   plannerLeaveFilter,
   plannerOrderFilter,
+  plannerUnassignedOrderFilter,
 } from './workshop-planner.queries.js';
 
 const range = {
@@ -55,6 +56,29 @@ describe('workshop-planner.queries', () => {
       expect(plannerOrderFilter(range, 'bay-2')).toEqual(
         expect.objectContaining({ bay_id: 'bay-2' }),
       );
+    });
+  });
+
+  describe('plannerUnassignedOrderFilter', () => {
+    it('selects active orders without a bay that are slotted in range or have no slot', () => {
+      expect(plannerUnassignedOrderFilter(range)).toEqual({
+        status: {
+          in: [
+            WorkshopOrderStatus.SCHEDULED,
+            WorkshopOrderStatus.INTAKE,
+            WorkshopOrderStatus.IN_PROGRESS,
+          ],
+        },
+        bay_id: null,
+        OR: [
+          {
+            scheduled_start_at: { lt: range.to },
+            scheduled_end_at: { gt: range.from },
+          },
+          { scheduled_start_at: null },
+          { scheduled_end_at: null },
+        ],
+      });
     });
   });
 

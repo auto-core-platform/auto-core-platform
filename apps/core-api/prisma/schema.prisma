@@ -5351,6 +5351,8 @@ enum NotificationEventType {
   STOCK_TRANSFER_REJECTED
   /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
   STOCK_TRANSFER_SHIPPED
+  /// AUT-2054: every part line of a task is staged in the order tote; in-app notice to the assigned mechanic.
+  WORKSHOP_PARTS_READY
 }
 
 enum NotificationChannel {

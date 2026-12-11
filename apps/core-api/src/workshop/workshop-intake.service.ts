@@ -30,6 +30,10 @@ import {
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
+import {
+  executePickList,
+  type PickListParams,
+} from './workshop-pick-list.helpers.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -151,6 +155,14 @@ export class WorkshopIntakeService {
       siteId,
       params,
     );
+  }
+
+  /** AUT-2051: pick-eligible orders only, filtered, sorted and paged in the database. */
+  async pickList(params: PickListParams) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    const siteId = await services.siteContext.getSiteId();
+    return executePickList(services.prisma, tenantId, siteId, params);
   }
 
   async lastOdometer(vehicleId: string) {

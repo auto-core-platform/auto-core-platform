@@ -178,6 +178,7 @@ export function MechanicTaskDetailView({
 
       <PartsSection
         partItems={partItems}
+        stagingToteCode={task.stagingToteCode}
         isDone={capabilities.isDone}
         blockedByParts={task.blockedByParts}
         onRequestPart={partRequest.openRequestPart}

@@ -69,7 +69,7 @@ async function mockWorkshop(page: Page, checkInStatus: 'DRAFT' | 'COMPLETED' = '
   await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
   await page.route(/\/api\/vehicles\/[^/]+\/(notices|inspection-records)/, (route) => route.fulfill(json({ data: [] })))
   await page.route(/\/api\/vehicles\/[^/?]+$/, (route) => route.fulfill(json(SEARCH_RESULT.data.vehicles[0])))
-  await page.route(/\/api\/(workshop-orders\/(order-aut1952\/measurements|inspection-device-sources)|settings\/catalog-providers)/, (route) =>
+  await page.route(/\/api\/(workshop-orders\/(order-aut1952\/(measurements|tyre-measurements(\/media)?)|inspection-device-sources)|settings\/catalog-providers)/, (route) =>
     route.fulfill(json({ data: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) => route.fulfill(json({})))

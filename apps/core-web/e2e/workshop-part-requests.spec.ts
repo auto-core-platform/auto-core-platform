@@ -76,7 +76,7 @@ async function mockPickList(page: Page, requests: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: open }) })
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(orders)) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
@@ -105,7 +105,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await expect(page.getByRole('heading', { name: R.title })).toHaveCount(0)
     const queueRow = page.getByRole('row', { name: /WO-2026-0003/ })
     await expect(queueRow).toBeVisible()
-    await expect(queueRow.locator('td[data-column-id="partLines"]')).toHaveText('1')
+    await expect(queueRow.locator('td[data-column-id="pickProgress"]')).toHaveText('1 / 1')
     expect(assigned).toEqual([{ catalogItemId: 'catalog-1' }])
     await testInfo.attach('part-requests-assigned-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])

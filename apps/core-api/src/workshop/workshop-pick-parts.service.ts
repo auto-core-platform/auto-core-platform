@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { PushNotifierService } from '../push/push-notifier.service.js';
+import { enqueuePartsReadyNotices } from './workshop-pick-parts-ready.notification.js';
 import {
   LocationType,
   PartsReservationKind,
@@ -214,6 +216,8 @@ export class WorkshopPickPartsService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Inject(PushNotifierService)
+    private readonly pushNotifier: PushNotifierService,
   ) {
     void this.prisma;
     void this.ledgerService;
@@ -319,7 +323,8 @@ export class WorkshopPickPartsService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    return this.prisma.$transaction(async (tx) => {
+    const pushRowIds: string[] = [];
+    const result = await this.prisma.$transaction(async (tx) => {
       const { order, destinationLocation } =
         await this.validateOrderAndStagingLocation({
           tx,
@@ -375,7 +380,7 @@ export class WorkshopPickPartsService {
 
       await this.releaseReservedStock(tx, plans);
       await this.ledgerService.recordTransactions(ledgerTransactions, tx);
-      const { movedLines } = await this.persistStageState({
+      const staged = await this.persistStageState({
         tx,
         tenantId,
         siteId,
@@ -387,13 +392,16 @@ export class WorkshopPickPartsService {
         transferGroupId,
       });
 
+      pushRowIds.push(...staged.pushRowIds);
       return {
         id: order.id,
         stagingLocationId: destinationLocation.id,
         transferGroupId,
-        movedLines,
+        movedLines: staged.movedLines,
       };
     });
+    await this.pushNotifier.wakeUp(tenantId, pushRowIds);
+    return result;
   }
 
   private async validateOrderAndStagingLocation(
@@ -563,7 +571,13 @@ export class WorkshopPickPartsService {
       destinationLocationId,
     });
 
+    // After the tote is set, so the notice of an order's first pick names it.
+    const pushRowIds = await enqueuePartsReadyNotices(db, this.pushNotifier, {
+      tenantId,
+      siteId,
+      taskIds,
+    });
     const movedLines = buildMovedLines(plans, transferGroupId);
-    return { movedLines };
+    return { movedLines, pushRowIds };
   }
 }

@@ -10,6 +10,7 @@ import type {
 import type { WorkshopOpeningHourDto } from './dto/workshop-settings.dto.js';
 import {
   buildPlannerBookings,
+  buildUnassignedOrders,
   type PlannerBookableOrder,
 } from './workshop-planner.bookings.js';
 import type { BookingHoldWindow } from './workshop-booking-holds.js';
@@ -48,6 +49,10 @@ export type PlannerGridInput = {
   holidays: WorkshopHoliday[];
   leaveRequests: PlannerLeaveRow[];
   orders: PlannerBookableOrder[];
+  /** Active orders without a bay, still to be planned. */
+  unassignedOrders?: PlannerBookableOrder[];
+  /** All matching unassigned orders; `unassignedOrders` may hold only the first rows. */
+  unassignedTotal?: number;
   /** Verified online holds in the range; shown as "online request" blocks. */
   holds: BookingHoldWindow[];
   todayWindow: TimeWindow;
@@ -81,6 +86,8 @@ export function buildPlannerGrid(
       input.tyreSetsByVehicle,
     ),
     onlineRequests: input.holds.map(toOnlineRequest),
+    unassignedOrders: buildUnassignedOrders(input.unassignedOrders ?? []),
+    unassignedTotal: input.unassignedTotal ?? 0,
   };
 }
 

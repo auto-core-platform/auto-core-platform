@@ -132,6 +132,44 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
+  // AUT-2052: scan mode builds on the visible quantities; manual edits survive later scans.
+  it('keeps manual quantity edits between scans, counts by EAN and reports complete lines', () => {
+    const order = createOrder('tote-1', 3)
+    order.tasks[0].lineItems.push({
+      id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'PART-002', description: 'Oil', qty: 2, ean: '4006381333931',
+    } as never)
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const scanInput = screen.getByTestId('pick-scan-input')
+    const scan = (code: string) => {
+      fireEvent.change(scanInput, { target: { value: code } })
+      fireEvent.keyDown(scanInput, { key: 'Enter' })
+    }
+    const airFilter = () => screen.getByLabelText(qtyLabel)
+    const oil = () => screen.getByLabelText(deWorkshop.pick.drawer.qtyAria.replace('{{description}}', 'Oil').replace('{{itemNo}}', 'PART-002'))
+
+    scan('PART-001')
+    scan('PART-001')
+    expect(airFilter()).toHaveValue(2)
+    expect(oil()).toHaveValue(0)
+
+    fireEvent.change(airFilter(), { target: { value: '1' } })
+    scan('4006381333931')
+    expect(airFilter()).toHaveValue(1)
+    expect(oil()).toHaveValue(1)
+
+    fireEvent.change(oil(), { target: { value: '2' } })
+    scan('4006381333931')
+    expect(oil()).toHaveValue(2)
+    expect(screen.getByRole('alert')).toHaveTextContent('bereits komplett')
+  })
+
   // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
   it('prefills the open quantity and shows picked and open per line after a partial pick', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
