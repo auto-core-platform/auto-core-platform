@@ -88,7 +88,10 @@ export function PlannerDurationPicker({
               disabled={!startAt}
               onClick={() => {
                 const end = endForPreset(preset, startAt, openings, holidays, timezone)
-                if (end) onEndChange(end)
+                if (!end) return
+                // A hand-picked duration no longer matches the type's duration: book it as free text.
+                onTypeChange(null)
+                onEndChange(end)
               }}
             >
               {presetLabel(preset)}

@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { WorkshopAppointmentTypeAccessGuard } from './workshop-appointment-type-access.guard.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
@@ -59,6 +60,7 @@ export class WorkshopOrdersController {
   ) {}
 
   @Post('orders')
+  @UseGuards(WorkshopAppointmentTypeAccessGuard)
   @RequireCapability('pickerl57a', { bodyFlag: 'createPickerlTask' })
   @ApiOperation({ operationId: 'WorkshopController_create' })
   @DryRunSupported()

@@ -1113,6 +1113,11 @@ test.describe('Blueprint: Workshop Planner', () => {
     { id: 'type-pickerl', name: '§57a-Begutachtung', defaultDurationMinutes: 60, isOnlineBookable: true, isActive: true, sortOrder: 2 },
   ]
 
+  // Screenshots must not catch the button colour transition half way.
+  async function freezeTransitions(page: Page) {
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+  }
+
   async function openCreateWithVehicle(page: Page, role: 'SALES' | 'DEMO', types: unknown[] | null) {
     await page.addInitScript((activeRole) => {
       window.localStorage.setItem('e2e-online-booking-enabled', 'true')
@@ -1131,6 +1136,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
     await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
     await page.getByText('2020 VW Golf').click()
+    await freezeTransitions(page)
     return typeRequests
   }
 
@@ -1171,8 +1177,13 @@ test.describe('Blueprint: Workshop Planner', () => {
 
   test('AUT-2077: WHEN a quick duration is tapped THEN the end follows (0,5 h, 4 h, full day until closing)', async ({ page }, testInfo) => {
     await openCreateWithVehicle(page, 'SALES', appointmentTypes)
+    await page.locator('#planner-appointment-type').click()
+    await page.getByRole('option', { name: 'Service (120 min)' }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T11:30')
     await page.getByRole('button', { name: P.createSheet.durationMinutes.replace('{{minutes}}', '30') }).click()
     await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T10:00')
+    // A hand-picked duration drops the type, so the task never claims another duration.
+    await expect(page.locator('#planner-appointment-type')).toContainText(P.createSheet.appointmentTypeNone)
     await page.getByRole('button', { name: P.createSheet.durationHours.replace('{{hours}}', '4') }).click()
     await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T13:30')
     await page.getByRole('button', { name: P.createSheet.durationDay }).click()
