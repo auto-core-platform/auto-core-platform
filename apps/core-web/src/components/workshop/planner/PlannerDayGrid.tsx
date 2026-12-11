@@ -30,7 +30,7 @@ const TYRE_CARD_MIN_WIDTH = 272
 // The extend trigger's 44px column next to the card header (AUT-2073); tyre cards already fit it.
 const EXTEND_TRIGGER_WIDTH = 44
 const TIMELINE_MIN_WIDTH = 480
-const LANE_HEIGHT_REM = 6
+const LANE_HEIGHT_REM = 7
 
 function cardMinWidth(booking: PlannerBooking, canExtend: boolean) {
   if (booking.tyreSets?.length) return TYRE_CARD_MIN_WIDTH
@@ -104,9 +104,11 @@ function DayBookingLanes({
   bookings,
   dayEnd,
   isConflict,
+  timezone,
 }: {
   bookings: PositionedBooking[]
   dayEnd: Date | null
+  timezone: string
   isConflict: (booking: PlannerBooking) => boolean
 }) {
   const laneEnds: number[] = []
@@ -128,7 +130,7 @@ function DayBookingLanes({
         const position = { left: `${left}%`, width: `${width}%`, top: `${lane * LANE_HEIGHT_REM + 0.25}rem` }
         return (
           <React.Fragment key={booking.orderId}>
-            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} />
+            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} timezone={timezone} />
             <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
           </React.Fragment>
         )
@@ -206,7 +208,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.label}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
+                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} />
               </div>
             </div>
           </div>
@@ -216,7 +218,7 @@ export function PlannerDayGrid({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div data-testid="planner-grid-scroll" className="isolate overflow-x-auto lg:max-h-[75vh] rounded-lg border border-border bg-card">
       <div
         className="grid"
         style={{
@@ -224,13 +226,13 @@ export function PlannerDayGrid({
           gridTemplateColumns: `${BAY_LABEL_WIDTH}px ${slotColumns}`,
         }}
       >
-        <div className="border-b border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
+        <div className="sticky top-0 left-0 z-50 border-b border-border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
           {t('planner.grid.bay')}
         </div>
         {slots.map((slot) => (
           <div
             key={slot.start.toISOString()}
-            className="border-b border-l border-border bg-muted/50 px-1 py-2 text-center text-xs font-medium text-muted-foreground"
+            className="sticky top-0 z-40 border-b border-l border-border bg-muted px-1 py-2 text-center text-xs font-medium text-muted-foreground"
           >
             {slot.label}
           </div>
@@ -238,7 +240,7 @@ export function PlannerDayGrid({
 
         {rows.map((bay) => (
           <React.Fragment key={bay.id}>
-            <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
+            <div className="sticky left-0 z-30 border-b border-border bg-card px-3 py-2 text-sm font-semibold text-foreground">
               {bay.label}
             </div>
             <div className="relative col-start-2 col-end-[-1] border-b border-border">
@@ -254,7 +256,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
+              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} />
             </div>
           </React.Fragment>
         ))}

@@ -4,7 +4,8 @@
     "title": "Einstellungen",
     "description": "Plattformkonfiguration, Stammdaten und Lagerorte verwalten.",
     "backToOverview": "Zurück zu Einstellungen",
-    "sectionRestricted": "Dieser Bereich ist nur für Administratoren verfügbar."
+    "sectionRestricted": "Keine Berechtigung für diesen Bereich.",
+    "readOnly": "Nur lesend – Änderungen durch Admin"
   },
   "overview": {
     "searchLabel": "Einstellungen durchsuchen",
@@ -808,7 +809,9 @@
         "parent": "Übergeordnete Kategorie",
         "parentNone": "Keine (oberste Ebene)",
         "defaultRate": "Standard-Stundensatz",
-        "defaultRatePlaceholder": "z. B. 850,00",
+        "defaultRatePlaceholder": "z. B. 115,00",
+        "defaultRateInfoAria": "Info zum Standard-Stundensatz",
+        "defaultRateInfo": "Verkaufssatz für Katalog-Arbeitspositionen dieser Kategorie. Preisgruppen und Sätze einzelner Arbeitswerte bleiben unberührt.",
         "sortOrder": "Sortierreihenfolge",
         "sortOrderPlaceholder": "z. B. 10",
         "active": "Aktiv",

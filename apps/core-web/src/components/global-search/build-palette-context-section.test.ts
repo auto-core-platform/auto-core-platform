@@ -20,7 +20,7 @@ import {
   type CreditNoteActionRecord,
   type CreditNoteRowActionContext,
 } from '@/features/actions/credit-note-row-actions'
-import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import { canSwapTyreSets, createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext, type TyreSwapActionContext, type TyreSwapActionRecord } from '@/features/actions/tyre-set-row-actions'
 import { createWorkshopOrderTyreMeasurementAction, type WorkshopOrderListRow, type WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import {
@@ -61,6 +61,7 @@ const translations = {
   sales: i18n.getFixedT('de', 'sales') as TFunction<'sales'>,
   hr: i18n.getFixedT('de', 'hr') as TFunction<'hr'>,
   vehicleStock: i18n.getFixedT('de', 'vehicleStock') as TFunction<'vehicleStock'>,
+  inventory: i18n.getFixedT('de', 'inventory') as TFunction<'inventory'>,
 }
 
 type TestRole = FixtureRole | null | undefined
@@ -212,6 +213,66 @@ describe('work order measurement page and palette parity', () => {
       }
     },
   )
+})
+
+describe('work order Räderwechsel page and palette parity (AUT-2097)', () => {
+  const order: WorkshopOrder = {
+    id: 'order-1',
+    order_number: 'WO-1',
+    status: 'INTAKE',
+    purpose: 'CUSTOMER_REPAIR',
+    vehicle_id: 'vehicle-1',
+    odometer: 50000,
+    fuel_level: 50,
+    customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example' },
+    vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024 },
+    tasks: [],
+    createdAt: '2026-01-01T12:00:00Z',
+  }
+
+  function paletteItem(role: TestRole, record: WorkshopOrder, navigate = vi.fn()) {
+    const workshop = { navigate, generatePdf: {} as never, t: translations.workshop }
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: record.id }, accessForRole(role), '', { order: record }, translations,
+      {
+        workshop,
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return section?.items.find((item) => item.id === ENTITY_ACTION_IDS.tyreSetSwap)
+  }
+
+  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH', 'ACCOUNTING', 'DEMO', null, undefined] as const)(
+    'uses the same role gate and opens the order with ?action=tyreSet.swap (%s)',
+    (role) => {
+      const navigate = vi.fn()
+      const item = paletteItem(role, order, navigate)
+      const definition = createTyreSwapAction(translations.inventory)
+      render(createElement(RegistryActionButton<TyreSwapActionRecord, TyreSwapActionContext>, {
+        action: definition, record: { orderId: order.id, hasStoredSet: true }, runContext: { navigate: vi.fn() }, access: accessForRole(role),
+      }))
+      const button = screen.queryByRole('button', { name: 'Räderwechsel' })
+      if (canSwapTyreSets(accessForRole(role))) {
+        expect(button).toHaveAttribute('data-action-id', 'tyreSet.swap')
+        expect(item?.label).toBe('Räderwechsel')
+        item!.onSelect()
+        expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=tyreSet.swap')
+      } else {
+        expect(button).toBeNull()
+        expect(item).toBeUndefined()
+      }
+    },
+  )
+
+  it('offers no Räderwechsel on a locked order', () => {
+    expect(paletteItem('ADMIN', { ...order, status: 'INVOICED' })).toBeUndefined()
+    expect(paletteItem('ADMIN', order)).toBeDefined()
+  })
 })
 
 describe('work order notes undo palette context', () => {
@@ -834,14 +895,18 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     role: TestRole,
     workOrderEstimate: WorkshopEstimate | null = null,
     noticeCode: NonNullable<WorkshopOrder['ready_email_notice']>['code'] | null = null,
+    rescheduleNoticePending = false,
   ) {
     const navigate = vi.fn()
+    const baseOrder = rescheduleNoticePending
+      ? { ...openOrder, reschedule_notice_from_start_at: '2026-12-01T08:00:00.000Z' }
+      : openOrder
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: openOrder.id },
       accessForRole(role),
       '',
       {
-        order: noticeCode ? { ...openOrder, ready_email_notice: { code: noticeCode, message: '' } } : openOrder,
+        order: noticeCode ? { ...baseOrder, ready_email_notice: { code: noticeCode, message: '' } } : baseOrder,
         workOrderEstimate,
       },
       translations,
@@ -885,6 +950,19 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
 
     items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderReadyPhoneInformed)?.onSelect()
     expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-est-1?action=workOrder.readyPhoneInformed')
+  })
+
+  it('offers "Kunde informieren" for an open reschedule case and opens the order with ?action (AUT-2078)', () => {
+    const { items, navigate } = buildOrderSection('SALES', null, null, true)
+    const item = items.find((entry) => entry.id === ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+    expect(item).toBeDefined()
+    item?.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-est-1?action=workOrder.informRescheduledCustomer')
+
+    const closed = buildOrderSection('SALES', null, null, false).items.map((entry) => entry.id)
+    expect(closed).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+    const tech = buildOrderSection('TECH', null, null, true).items.map((entry) => entry.id)
+    expect(tech).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
   })
 
   it('withholds the ready notice actions from TECH and without a notice', () => {

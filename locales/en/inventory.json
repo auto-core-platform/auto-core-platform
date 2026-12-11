@@ -335,6 +335,8 @@
       "newCount": "New stocktake",
       "saveViewTitle": "Stocktakes",
       "searchPlaceholder": "Search stocktakes…",
+      "overdue_one": "unposted for {{count}} day",
+      "overdue_other": "unposted for {{count}} days",
       "columns": {
         "countNumber": "Stocktake #",
         "scope": "Scope",
@@ -398,6 +400,7 @@
       "value": "Value",
       "enter": "Enter",
       "countedAria": "Counted quantity {{sku}} in {{location}}",
+      "entered": "{{sku}} @ {{location}}: {{quantity}} counted",
       "invalidQuantity": "Enter a quantity of 0 or more.",
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
@@ -413,7 +416,8 @@
         "all": "All",
         "differences": "Differences only",
         "uncounted": "Uncounted only",
-        "recount": "Recount only"
+        "recount": "Recount only",
+        "implausible": "Conspicuous only"
       },
       "noMatches": "No matching lines.",
       "previous": "Previous",
@@ -422,6 +426,8 @@
       "requestRecount": "Request recount",
       "requestRecountAria": "Request recount: {{sku}} in {{location}}",
       "recountBadge": "Recount requested",
+      "implausibleBadge": "Conspicuous: please recount",
+      "implausibleConfirm": "Entering the same quantity again confirms it.",
       "unvalued": "No value",
       "valueSource": {
         "AVG": "Avg cost",
@@ -437,7 +443,8 @@
         "cancelled": "Cancelled",
         "by": "by {{name}}",
         "at": "on {{date}}"
-      }
+      },
+      "cancelReason": "Cancellation reason"
     },
     "post": {
       "title": "Post differences",
@@ -446,7 +453,11 @@
       "summary_other": "{{count}} lines with a difference, value {{value}}.",
       "blockedNoValuation": "Cannot post. No average or last cost for:",
       "uncounted_one": "{{count}} line not counted, it will not be posted.",
-      "uncounted_other": "{{count}} lines not counted, they will not be posted."
+      "uncounted_other": "{{count}} lines not counted, they will not be posted.",
+      "bookingDate": "Posted with today's date {{date}}.",
+      "stichtagWarning_one": "Count date {{stichtag}}: {{count}} stock movement since.",
+      "stichtagWarning_other": "Count date {{stichtag}}: {{count}} stock movements since.",
+      "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since."
     },
     "complete": {
       "title": "Complete counting?",
@@ -459,7 +470,10 @@
     "print": {
       "title": "Count sheet {{number}}",
       "location": "Location",
-      "item": "Item"
+      "item": "Item",
+      "page": "Page",
+      "counter": "Counter",
+      "signature": "Signature"
     },
     "errors": {
       "listLoadFailed": "Could not load stocktakes.",
@@ -475,8 +489,12 @@
     },
     "cancelConfirm": {
       "title": "Cancel stocktake?",
-      "description": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake"
+      "discardInfo": "Unposted counts are discarded.",
+      "confirm": "Cancel stocktake",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "back": "Back",
+      "hintLabel": "Cancel hint"
     }
   },
   "stockTransfers": {
@@ -734,6 +752,7 @@
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline",
+      "openOrder": "Open order",
       "recorded": {
         "title": "Recorded set data",
         "source": "From check-in/import, not measured",
@@ -787,6 +806,7 @@
       "dispose": "Dispose",
       "location": "Location",
       "selectRack": "Select rack",
+      "bin": "Bin",
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
       "noOtherRack": "No other tyre rack available.",
@@ -931,6 +951,26 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    },
+    "binOccupancy": {
+      "occupied": "Occupied by {{occupants}}",
+      "confirm": "Use anyway",
+      "suggest": "Next free bin: {{bin}}",
+      "loadFailed": "Could not load bin occupancy."
+    },
+    "swap": {
+      "title": "Wheel swap",
+      "open": "Wheel swap",
+      "outgoing": "Set to hand out",
+      "incoming": "Removed set",
+      "newSet": "New set",
+      "season": "Season",
+      "label": "Name",
+      "bin": "Bin",
+      "submit": "Book wheel swap",
+      "success": "Wheel swap booked",
+      "failed": "Wheel swap failed",
+      "partial": "Check-out booked. Check-in still pending."
     }
   },
   "unit": {

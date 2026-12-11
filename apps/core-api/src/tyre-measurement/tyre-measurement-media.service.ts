@@ -4,20 +4,22 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopMediaPurpose, WorkshopMediaUrlStrategy } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import { processUploadImage } from '../common/media/image-processing.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { assertTyreStorageRead } from '../tyre-storage/tyre-storage-access.js';
 import { assertMcpWorkshopMediaUploadDeclared } from '../workshop/workshop-check-in-media-validation.js';
 import { resolveCheckInMediaUploaderEmployeeId } from '../workshop/workshop-check-in-media-attribution.js';
-import { CHECK_IN_PHOTO_MAIN_LIMITS } from '../workshop/workshop-check-in-photo-limits.js';
 import { CHECK_IN_ERROR_CODES } from '../workshop/workshop-check-in.rules.js';
+import {
+  normalizeTyrePhoto,
+  resolveUploadId,
+  signedPreviewUrl,
+} from './tyre-measurement-photo.js';
 import {
   ORDER_TYRE_MEDIA_LIMIT,
   isOrderTyreGeneralMedia,
@@ -27,9 +29,6 @@ import type {
   OrderTyreMediaItemDto,
   OrderTyreMediaListDto,
 } from './tyre-measurement.dto.js';
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const mediaRowSelect = {
   id: true,
@@ -89,11 +88,11 @@ export class TyreMeasurementMediaService {
     if (!file?.buffer?.length) {
       throw new BadRequestException('Multipart field "file" is required.');
     }
-    const clientUploadId = this.resolveUploadId(input.clientUploadId);
+    const clientUploadId = resolveUploadId(input.clientUploadId);
     const declaredMime = file.mimetype || 'application/octet-stream';
     assertMcpWorkshopMediaUploadDeclared(declaredMime, file.size);
 
-    const processedBytes = await this.normalizePhoto(file.buffer);
+    const processedBytes = await normalizeTyrePhoto(file.buffer);
     const scope = await this.assertOrderScope(orderId);
 
     const existing = await this.prisma.workshopMedia.findFirst({
@@ -154,29 +153,6 @@ export class TyreMeasurementMediaService {
     }
   }
 
-  private resolveUploadId(raw?: string): string {
-    const trimmed = raw?.trim();
-    if (!trimmed) return randomUUID();
-    if (!UUID_RE.test(trimmed)) {
-      throw new BadRequestException('client_upload_id must be a valid UUID.');
-    }
-    return trimmed;
-  }
-
-  private async normalizePhoto(buffer: Buffer): Promise<Buffer> {
-    try {
-      const processed = await processUploadImage(buffer, {
-        main: CHECK_IN_PHOTO_MAIN_LIMITS,
-      });
-      return processed.main.bytes;
-    } catch {
-      throw new UnprocessableEntityException({
-        code: 'TYRE_MEASUREMENT_MEDIA_INVALID',
-        message: 'Tyre photo could not be processed.',
-      });
-    }
-  }
-
   private async assertOrderScope(orderId: string) {
     assertTyreStorageRead(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
@@ -211,9 +187,7 @@ export class TyreMeasurementMediaService {
   }
 
   private async toDto(row: MediaRow): Promise<OrderTyreMediaItemDto> {
-    const preview_url = await this.mediaStorage
-      .generateSignedReadUrl(row.storage_bucket, row.storage_key, row.mime_type)
-      .catch(() => null);
+    const preview_url = await signedPreviewUrl(this.mediaStorage, row);
     return {
       id: row.id,
       purpose: row.purpose,

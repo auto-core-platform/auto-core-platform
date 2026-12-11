@@ -18,6 +18,7 @@ import { RevenueGroupTable } from "@/components/RevenueGroupTable"
 import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
 import { AddBrandDialog } from "@/components/AddBrandDialog"
+import { LaborCategoriesReadOnly } from "@/components/labor/LaborCategoriesReadOnly"
 import { LaborCategoriesTab } from "@/components/labor/LaborCategoriesTab"
 import { LaborOperationsSection } from "@/components/labor/LaborOperationsSection"
 import { LaborPriceGroupsSection } from "@/components/labor/LaborPriceGroupsSection"
@@ -48,9 +49,9 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import type { Brand } from "@/api/types"
 import { FinanceSettingsTab, LockDateAlertDialog, useFinanceSettingsForm } from "./settings-finance-tab"
 import {
-    ADMIN_ONLY_TABS,
     getVisibleTabsForSession,
-    isValidSettingsTab,
+    isTabReadOnly,
+    isRestrictedSection,
     resolveLegacySettingsRedirect,
     SETTINGS_SECTION_META,
     type SettingsTab,
@@ -61,17 +62,42 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 
+// Delete needs stock.location.manage; readers get no button.
+function LocationDeleteAction({ location, onDelete, canDelete }: { location: StorageLocation; onDelete: (id: string) => void; canDelete: boolean }) {
+    const { t } = useTranslation(['settings'])
+    if (!canDelete) return null
+    return (
+        <div className="ml-auto shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100">
+            <Button
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 hover:bg-destructive/10"
+                aria-label={t('storageLocations.deleteAria', { name: location.name, code: location.code })}
+                onClick={(e) => {
+                    e.stopPropagation()
+                    if (confirm(t('storageLocations.deleteConfirm', { name: location.name }))) {
+                        onDelete(location.id)
+                    }
+                }}
+            >
+                <Trash2 className="h-3 w-3" />
+            </Button>
+        </div>
+    )
+}
+
 // ─── Location Tree Item (reused from former LocationManagement) ────────────
 const LocationTreeItem = ({
     location,
     level = 0,
-    onDelete
+    onDelete,
+    canDelete,
 }: {
     location: StorageLocation;
     level?: number;
     onDelete: (id: string) => void;
+    canDelete: boolean;
 }) => {
-    const { t } = useTranslation(['settings', 'common'])
     const [expanded, setExpanded] = React.useState(true)
     const hasChildren = location.children && location.children.length > 0
 
@@ -107,28 +133,13 @@ const LocationTreeItem = ({
                     </span>
                 </button>
 
-                <div className="ml-auto shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100">
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 hover:bg-destructive/10"
-                        aria-label={t('storageLocations.deleteAria', { name: location.name, code: location.code })}
-                        onClick={(e) => {
-                            e.stopPropagation()
-                            if (confirm(t('storageLocations.deleteConfirm', { name: location.name }))) {
-                                onDelete(location.id)
-                            }
-                        }}
-                    >
-                        <Trash2 className="h-3 w-3" />
-                    </Button>
-                </div>
+                <LocationDeleteAction location={location} onDelete={onDelete} canDelete={canDelete} />
             </div>
 
             {expanded && hasChildren && (
                 <div className="ml-2">
                     {location.children!.map(child => (
-                        <LocationTreeItem key={child.id} location={child} level={level + 1} onDelete={onDelete} />
+                        <LocationTreeItem key={child.id} location={child} level={level + 1} onDelete={onDelete} canDelete={canDelete} />
                     ))}
                 </div>
             )}
@@ -141,6 +152,7 @@ function StorageLocationsTab() {
     const { t } = useTranslation(['settings', 'common'])
     const { data: tree, isLoading, refetch } = useLocationTree()
     const deleteMutation = useDeleteLocation()
+    const canManage = can(useAccess(), 'stock.location.manage')
 
     const handleDelete = async (id: string) => {
         try {
@@ -166,7 +178,7 @@ function StorageLocationsTab() {
                         ) : (
                             <div className="space-y-1">
                                 {tree?.map(loc => (
-                                    <LocationTreeItem key={loc.id} location={loc} onDelete={handleDelete} />
+                                    <LocationTreeItem key={loc.id} location={loc} onDelete={handleDelete} canDelete={canManage} />
                                 ))}
                             </div>
                         )}
@@ -174,7 +186,7 @@ function StorageLocationsTab() {
                 </Card>
             </div>
 
-            <LocationCreateCard tree={tree} refetch={refetch} />
+            {canManage ? <LocationCreateCard tree={tree} refetch={refetch} /> : null}
         </div>
     )
 }
@@ -257,7 +269,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "hours": () => <WorkshopHoursSettingsPanel />,
     "labor": () => (
       <div className="space-y-8">
-        <LaborCategoriesTab />
+        <LaborCategoriesSection />
         <LaborOperationsSection />
         <LaborPriceGroupsSection />
         <LaborPackagesSection />
@@ -304,6 +316,18 @@ function RestrictedSectionRedirect({ notify }: { notify: boolean }) {
     return <Navigate to={APP_ROUTE_PATHS.settings} replace />
 }
 
+function SettingsReadOnlyHint({ section }: { section: SettingsTab }) {
+    const { t } = useTranslation(['settings'])
+    const access = useAccess()
+    if (!isTabReadOnly(access, section)) return null
+    return <p className="text-sm text-muted-foreground" data-testid="settings-read-only-hint">{t('page.readOnly')}</p>
+}
+
+function LaborCategoriesSection() {
+    const canManage = can(useAccess(), 'labor.category.manage')
+    return canManage ? <LaborCategoriesTab /> : <LaborCategoriesReadOnly />
+}
+
 // ─── Main Settings Page ────────────────────────────────────────────────────
 export default function SettingsPage() {
     const { t } = useTranslation(['settings', 'common'])
@@ -335,7 +359,7 @@ export default function SettingsPage() {
 
     const activeSection = visibleTabs.find((tab) => tab === section)
     if (!activeSection) {
-        return <RestrictedSectionRedirect notify={isValidSettingsTab(section) && ADMIN_ONLY_TABS.has(section) && !canManageTeam} />
+        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} />
     }
 
     const sectionTitle = t(SETTINGS_SECTION_META[activeSection].labelKey)
@@ -361,6 +385,8 @@ export default function SettingsPage() {
                 }
                 title={sectionTitle}
             />
+
+            <SettingsReadOnlyHint section={activeSection} />
 
             <SettingsSectionPanel
                 section={activeSection}

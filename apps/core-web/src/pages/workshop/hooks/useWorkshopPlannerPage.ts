@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
+import { usePlannerRescheduleNotice } from './usePlannerRescheduleNotice'
 import { persistPlannerViewMode } from '@/features/workshop/planner/planner-view-mode'
 import { usePlannerViewMode } from './usePlannerViewMode'
 import { usePlannerRowMode } from './usePlannerRowMode'
@@ -31,6 +32,8 @@ export function useWorkshopPlannerPage() {
     [performReschedule],
   )
 
+  const rescheduleNotice = usePlannerRescheduleNotice(query.bookings, performReschedule)
+
   const createSheet = usePlannerCreateSheet({
     openings: query.openings,
     holidays: query.holidays,
@@ -41,10 +44,11 @@ export function useWorkshopPlannerPage() {
     bookings: query.bookings,
     openings: query.openings,
     holidays: query.holidays,
+    employeesAway: query.employeesAway,
     plannerTimezone: query.plannerTimezone,
     t,
     bays: query.bays,
-    performReschedule,
+    performReschedule: rescheduleNotice.performRescheduleWithNotice,
   })
 
   // One URL write: two separate updates would each start from the same old params and drop one.
@@ -71,6 +75,7 @@ export function useWorkshopPlannerPage() {
     showDay,
     pendingMoves,
     extendBooking,
+    rescheduleNotice,
     createSheet,
     drag,
     ...query,

@@ -294,6 +294,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   return {
     contextSection,
     intakePrefill,
+    location,
     isLoadingContext: recordData.isLoadingContext,
   }
 }

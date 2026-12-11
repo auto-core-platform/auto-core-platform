@@ -49,6 +49,11 @@ export class InventoryCountLineResponseDto {
     description: 'A reviewer asked for this line to be counted again.',
   })
   recountRequested!: boolean;
+  @ApiProperty({
+    description:
+      'The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself.',
+  })
+  implausible!: boolean;
   @ApiPropertyOptional({ type: String, nullable: true }) countedQty!:
     string | null;
   @ApiPropertyOptional({
@@ -92,6 +97,8 @@ export class InventoryCountResponseDto {
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) cancelledAt!:
     string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) cancelReason!:
+    string | null;
   @ApiProperty() createdAt!: string;
   @ApiPropertyOptional({ type: String, nullable: true }) createdByName!:
     string | null;
@@ -114,4 +121,11 @@ export class InventoryCountPostingPreviewDto {
   positionCount!: number;
   @ApiProperty({ description: 'Value of those differences at cost price.' })
   totalValue!: string;
+  @ApiProperty({ description: 'Stichtag of the count (YYYY-MM-DD).' })
+  effectiveDate!: string;
+  @ApiProperty({
+    description:
+      'Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag.',
+  })
+  movementsSinceEffectiveDate!: number;
 }

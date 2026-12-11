@@ -87,6 +87,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderConfirmReadyEmail: 'workOrder.confirmReadyEmail',
   workOrderReadyPhoneInformed: 'workOrder.readyPhoneInformed',
   workOrderResendReadyEmail: 'workOrder.resendReadyEmail',
+  workOrderInformRescheduledCustomer: 'workOrder.informRescheduledCustomer',
   workOrderCreateEstimate: 'workOrder.createEstimate',
   workOrderReviseEstimate: 'workOrder.reviseEstimate',
   workOrderNotifyEstimateOverrun: 'workOrder.notifyEstimateOverrun',
@@ -131,6 +132,7 @@ export const ENTITY_ACTION_IDS = {
   estimateCreate: 'estimate.create',
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
   tyreSetCreate: 'tyreSet.create',
+  tyreSetSwap: 'tyreSet.swap',
   tyreSetEdit: 'tyreSet.edit',
   tyreSetPrintTag: 'tyreSet.printTag',
   tyreSetCheckIn: 'tyreSet.checkIn',
@@ -146,6 +148,7 @@ export const ENTITY_ACTION_IDS = {
   inventoryCountPost: 'inventoryCount.post',
   inventoryCountPrint: 'inventoryCount.print',
   inventoryCountCancel: 'inventoryCount.cancel',
+  inventoryCountCancelCompleted: 'inventoryCount.cancelCompleted',
   inventoryCountLineRecount: 'inventoryCount.lineRecount',
   stockTransferCreate: 'stockTransfer.create',
   stockTransferApprove: 'stockTransfer.approve',
@@ -290,6 +293,9 @@ export const ENTITY_ACTION_IDS = {
   legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
   legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
   dashboardAddWidget: 'dashboard.addWidget',
+  plannerToday: 'planner.today',
+  plannerPrevious: 'planner.previous',
+  plannerNext: 'planner.next',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

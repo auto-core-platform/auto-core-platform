@@ -375,6 +375,7 @@ const SHORTCUT_HANDLER_SITES: Readonly<Record<string, 'row' | 'global'>> = {
   'features/shortcuts/use-registry-row-shortcuts.ts': 'row',
   'features/shortcuts/GlobalShortcutLayer.tsx': 'global',
   'features/shortcuts/use-g-sequence-navigation.ts': 'global',
+  'components/workshop/planner/PlannerDateNav.tsx': 'global',
   'pages/finance/useBankReconciliationReview.ts': 'row',
 }
 

@@ -8,7 +8,9 @@ import type {
   InventoryCountLineResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import { compareCountLineOrder } from './inventory-count-line-order.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
+import { isCountImplausible } from './inventory-count-plausibility.js';
 
 const ACTOR_SELECT = {
   select: { firstName: true, lastName: true, email: true },
@@ -26,7 +28,6 @@ export const INVENTORY_COUNT_ACTOR_INCLUDE = {
 export const INVENTORY_COUNT_INCLUDE = {
   ...INVENTORY_COUNT_ACTOR_INCLUDE,
   lines: {
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
       catalog_item: { select: { sku: true, name: true } },
       location: { select: { code: true } },
@@ -117,6 +118,7 @@ function serializeLine(
     unitCostSource: cost?.valueSource ?? null,
     addedOnScanner: line.added_on_scanner,
     recountRequested: line.recount_requested,
+    implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,
     onHandAtCount: state?.onHandAtCount.toString() ?? null,
     bookingDifference: state?.difference.toString() ?? null,
@@ -159,13 +161,29 @@ export function serializeInventoryCount(
     completedByName: actorLabel(count.completed_by),
     postedByName: actorLabel(count.posted_by),
     cancelledByName: actorLabel(count.cancelled_by),
+    cancelReason: count.cancel_reason,
     createdAt: count.createdAt.toISOString(),
     lineCount: progress?.lineCount ?? count.lines.length,
     countedLineCount:
       progress?.countedLineCount ??
       count.lines.filter((line) => line.counted_qty !== null).length,
-    lines: count.lines.map((line) =>
-      serializeLine(line, hideExpected, states?.get(line.id), costs),
-    ),
+    lines: [...count.lines]
+      .sort((left, right) =>
+        compareCountLineOrder(
+          {
+            id: left.id,
+            binCode: left.location.code,
+            sku: left.catalog_item.sku,
+          },
+          {
+            id: right.id,
+            binCode: right.location.code,
+            sku: right.catalog_item.sku,
+          },
+        ),
+      )
+      .map((line) =>
+        serializeLine(line, hideExpected, states?.get(line.id), costs),
+      ),
   };
 }

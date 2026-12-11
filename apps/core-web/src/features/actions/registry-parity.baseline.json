@@ -61,7 +61,5 @@
   "pages/workshop/WorkshopPickList.tsx::Button::navigate('/workshop/intake')",
   "pages/workshop/WorkshopPickList.tsx::Button::navigate('/workshop/orders')",
   "pages/workshop/WorkshopPlannerPage.tsx::Button::onGoToSettings",
-  "pages/workshop/WorkshopPlannerPage.tsx::Button::shiftAnchor(viewMode === 'day' ? -1 : -7)",
-  "pages/workshop/WorkshopPlannerPage.tsx::Button::shiftAnchor(viewMode === 'day' ? 1 : 7)",
   "pages/workshop/WorkshopPlannerPage.tsx::Button::{ setCreatePrefill(null) setCreateOpen(true) }"
 ]

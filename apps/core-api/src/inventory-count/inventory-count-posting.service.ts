@@ -268,11 +268,16 @@ export class InventoryCountPostingService {
   async preview(
     access: CountAccess,
     countId: string,
-  ): Promise<{ positionCount: number; totalValue: Decimal }> {
+  ): Promise<{
+    positionCount: number;
+    totalValue: Decimal;
+    effectiveDate: string;
+    movementsSinceEffectiveDate: number;
+  }> {
     const { tenantId, siteId } = access;
     const count = await this.prisma.inventoryCount.findFirst({
       where: { id: countId, tenant_id: tenantId, site_id: siteId },
-      select: { status: true },
+      select: { status: true, effective_date: true },
     });
     if (!count) {
       throw new NotFoundException(`Inventory count ${countId} not found`);
@@ -299,7 +304,23 @@ export class InventoryCountPostingService {
         sum.add(row.difference.mul(costs.get(row.itemId)?.unitCost ?? 0)),
       new Decimal(0),
     );
-    return { positionCount: rows.length, totalValue };
+    const dayAfterEffective = new Date(count.effective_date);
+    dayAfterEffective.setUTCDate(dayAfterEffective.getUTCDate() + 1);
+    // Posting books "now" (ADR §8): movements after the Stichtag day sit between the count date and the booking.
+    const movementsSinceEffectiveDate =
+      await this.prisma.inventoryTransaction.count({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          createdAt: { gte: dayAfterEffective },
+        },
+      });
+    return {
+      positionCount: rows.length,
+      totalValue,
+      effectiveDate: count.effective_date.toISOString().slice(0, 10),
+      movementsSinceEffectiveDate,
+    };
   }
 
   /**

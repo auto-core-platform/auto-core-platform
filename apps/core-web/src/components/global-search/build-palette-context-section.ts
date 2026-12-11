@@ -55,10 +55,11 @@ import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-orde
 import { createWorkOrderDetailActions, type WorkOrderNoticeTarget } from '@/features/actions/work-order-detail-actions'
 import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
+import { createWorkOrderRescheduleNoticeActions } from '@/features/actions/work-order-reschedule-notice-actions'
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
-import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import { createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import {
   createVehicleCostActions,
@@ -225,10 +226,25 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const rescheduleNoticeItems = mapRegistryActionsToPalette(
+    createWorkOrderRescheduleNoticeActions(workshop),
+    input.access,
+    { orderId: order.id, customerNotInformed: order.reschedule_notice_from_start_at != null },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const warrantyItems = mapRegistryActionsToPalette(
     createWarrantyClaimActions(workshop),
     input.access,
     { id: order.id, claims: input.records.warrantyClaims ?? [] },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  // The order page decides on open: a stored set of the vehicle is not part of the palette record.
+  const swapItems = mapRegistryActionsToPalette(
+    [createTyreSwapAction(input.translations.inventory)],
+    input.access,
+    { orderId: order.id, hasStoredSet: !isWorkshopOrderLockedStatus(order.status) },
     input.runContexts.workshop,
     describeOrder,
   )
@@ -267,7 +283,9 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...measurementItems,
     ...estimateItemsForOrder,
     ...readyEmailItems,
+    ...rescheduleNoticeItems,
     ...warrantyItems,
+    ...swapItems,
     ...bookLoanerItems,
     ...loanerItems,
   ]

@@ -1,0 +1,39 @@
+import * as React from 'react'
+import type { PlannerBooking } from '@/api/workshop'
+
+/** The order a "Kunde informieren" dialog is about. */
+export type RescheduleNoticeTarget = {
+  orderId: string
+  orderNumber: string
+  customerName: string | null
+}
+
+/** Opens the dialog for a planner card whose customer is not yet told about the move. */
+export type PlannerRescheduleNoticeHandler = (target: RescheduleNoticeTarget) => void
+
+export const PlannerRescheduleNoticeContext = React.createContext<PlannerRescheduleNoticeHandler | undefined>(
+  undefined,
+)
+
+export function rescheduleNoticeTarget(booking: PlannerBooking): RescheduleNoticeTarget {
+  return {
+    orderId: booking.orderId,
+    orderNumber: booking.orderNumber,
+    customerName: booking.customer?.displayName ?? null,
+  }
+}
+
+/**
+ * A move of the start (date or time) of a customer appointment offers the notice; a bay change or a longer slot on
+ * the same start does not (AUT-2078).
+ */
+export function movesCustomerAppointment(booking: PlannerBooking | undefined, newStartIso: string): boolean {
+  return (
+    booking !== undefined &&
+    booking.customer !== null &&
+    booking.customer !== undefined &&
+    booking.status === 'SCHEDULED' &&
+    booking.occupancyKind === 'BOOKING' &&
+    Date.parse(booking.scheduledStartAt) !== Date.parse(newStartIso)
+  )
+}

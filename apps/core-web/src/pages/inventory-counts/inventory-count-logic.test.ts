@@ -3,6 +3,7 @@ import type { InventoryCount, InventoryCountLine } from '@/api/inventory-counts'
 import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { toAccess } from '@/access/access'
 import {
+  overdueDays,
   canEnterCounts,
   counterProgress,
   defaultLineFilter,
@@ -16,6 +17,7 @@ import {
   parseBlockedLines,
   movedSinceOpen,
   uncountedLineCount,
+  groupLinesByLocation,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -32,6 +34,7 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     unitCost: '2.50',
     addedOnScanner: false,
     recountRequested: false,
+    implausible: false,
     countedQty: '8',
     entries: [],
     ...overrides,
@@ -151,6 +154,11 @@ describe('filterLines and pageOfLines', () => {
     expect(filterLines(lines, '', 'uncounted').map((l) => l.id)).toEqual(['c'])
   })
 
+  it('AUT-2116: the conspicuous filter keeps only lines the server flagged', () => {
+    const flagged = [line({ id: 'a' }), line({ id: 'b', implausible: true })]
+    expect(filterLines(flagged, '', 'implausible').map((l) => l.id)).toEqual(['b'])
+  })
+
   it('AUT-1447: SKU search ignores separators and case', () => {
     const dashed = [line({ id: 'x', sku: 'AF-1006' }), line({ id: 'y', sku: 'OIL-1' })]
     for (const term of ['af1006', 'AF 1006', 'af-1006', 'Af/1006']) {
@@ -174,5 +182,36 @@ describe('filterLines and pageOfLines', () => {
     expect(pageOfLines(many, 2).rows).toHaveLength(20)
     expect(pageOfLines(many, 9).page).toBe(2)
     expect(pageOfLines([], 0)).toEqual({ rows: [], pageCount: 1, page: 0 })
+  })
+})
+
+describe('groupLinesByLocation', () => {
+  it('groups consecutive lines of one bin', () => {
+    const groups = groupLinesByLocation([
+      line({ id: 'a', locationCode: 'A01' }),
+      line({ id: 'b', locationCode: 'A01' }),
+      line({ id: 'c', locationCode: 'GEN' }),
+    ])
+    expect(groups.map((g) => [g.locationCode, g.lines.map((l) => l.id)])).toEqual([
+      ['A01', ['a', 'b']],
+      ['GEN', ['c']],
+    ])
+  })
+
+  it('returns no group for no lines', () => {
+    expect(groupLinesByLocation([])).toEqual([])
+  })
+})
+
+describe('overdueDays (AUT-2126)', () => {
+  it('counts the days an unposted count is past its Stichtag', () => {
+    expect(overdueDays({ status: 'COMPLETED', effectiveDate: '2026-12-31' }, '2027-01-08')).toBe(8)
+  })
+
+  it('is null on the Stichtag, before it, and for posted or cancelled counts', () => {
+    expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-31')).toBeNull()
+    expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-01')).toBeNull()
+    expect(overdueDays({ status: 'POSTED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
+    expect(overdueDays({ status: 'CANCELLED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
   })
 })

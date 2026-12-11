@@ -16,8 +16,10 @@ type Measurement = components['schemas']['TyreMeasurementResponseDto']
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  upload: vi.fn(),
   action: vi.fn(),
   vehicleSets: { data: [] as unknown[] },
+  occupancy: { occupants: [] as Array<{ id: string; number: string; customerName: string }>, suggestedBinLabel: 'R-02' },
   locations: [] as Array<{ id: string; code: string; name?: string; type: string }>,
   customer: {
     id: 'cust-1', type: 'PRIVATE', first_name: 'Anna', last_name: 'Berger',
@@ -25,14 +27,20 @@ const mocks = vi.hoisted(() => ({
   } as Record<string, unknown>,
 }))
 const e = deInventory.tyreStorage.einlagern
+const occ = deInventory.tyreStorage.binOccupancy
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/tyre-storage', () => ({
   useCreateTyreSet: () => ({ mutateAsync: mocks.create, isPending: false }),
   useTyreSetAction: () => ({ mutateAsync: mocks.action, isPending: false }),
   useTyreSetsByVehicle: () => ({ data: mocks.vehicleSets }),
+  useTyreBinOccupancy: () => ({ data: mocks.occupancy }),
   useTyreStorageSettings: () => ({ data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15 } }),
   tyreStorageKeys: { all: ['tyre-sets'] },
+}))
+vi.mock('@/api/tyre-measurements', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/tyre-measurements')>()),
+  uploadTyreStorageMedia: mocks.upload,
 }))
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
@@ -88,8 +96,10 @@ beforeEach(() => {
     hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
   })
   mocks.create.mockReset().mockResolvedValue({ id: 'new-1' })
+  mocks.upload.mockReset().mockResolvedValue({ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' })
   mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
   mocks.vehicleSets = { data: [] }
+  mocks.occupancy = { occupants: [], suggestedBinLabel: 'R-02' }
   mocks.locations = [
     { id: 'rack-1', code: 'R1', name: 'Halle A/B & "x"', type: 'customer_storage' },
     { id: 'rack-2', code: 'R2', type: 'customer_storage' },
@@ -136,6 +146,39 @@ describe('TyreSetEinlagernFlow', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
     await waitFor(() => expect(screen.getByLabelText('Pfad')).toHaveTextContent('/workshop/tyre-storage/new-1'))
     expect(window.localStorage.getItem(LAST_LOCATION_STORAGE_KEY)).toBe('rack-2')
+  })
+
+  it('takes a wheel photo without a work order and sends its id with the wheel', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+    const [frontLeft] = await screen.findAllByLabelText(/Reifenfoto aufnehmen/)
+    fireEvent.change(frontLeft, { target: { files: [new File(['x'], 'fl.jpg', { type: 'image/jpeg' })] } })
+
+    expect(await screen.findByRole('img', { name: /Reifenfoto/ })).toHaveAttribute('src', 'https://example.test/fl.jpg')
+    expect(mocks.upload).toHaveBeenCalledWith({ file: expect.any(File), clientUploadId: expect.any(String) })
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    const { wheels } = mocks.create.mock.calls[0][0].body
+    expect(wheels.filter((wheel: { mediaId?: string }) => wheel.mediaId === 'photo-1')).toHaveLength(1)
+  })
+
+  it('keeps the form and the values when the photo upload fails', async () => {
+    mocks.upload.mockRejectedValue(new Error('upload failed'))
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    const [frontLeft] = await screen.findAllByLabelText(/Reifenfoto aufnehmen/)
+    fireEvent.change(frontLeft, { target: { files: [new File(['x'], 'fl.jpg', { type: 'image/jpeg' })] } })
+
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('img', { name: /Reifenfoto/ })).toBeNull()
+    expect(screen.getAllByLabelText(new RegExp(TREAD_LABEL.replace(/[()]/g, '.')))[0]).toHaveValue('4,5')
+    expect(mocks.create).not.toHaveBeenCalled()
   })
 
   it('shows the last set of the same season as axle summary and never prefills treads', async () => {
@@ -361,6 +404,63 @@ describe('TyreSetEinlagernFlow', () => {
     expect(option.textContent).not.toContain('&amp;')
     expect(option.textContent).not.toContain('&quot;')
     expect(screen.queryByRole('option', { name: 'WH' })).not.toBeInTheDocument()
+  })
+
+  describe('occupied bin (AUT-2095)', () => {
+    const occupiedBy = { id: 'set-4', number: 'TS-000004', customerName: 'Max Mustermann' }
+
+    async function fillStorage(bin: string) {
+      await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+      chooseSeason('WINTER')
+      fillTreads('4,5')
+      await chooseRack(/R2/)
+      fireEvent.change(screen.getByLabelText(e.bin), { target: { value: bin } })
+    }
+
+    it('warns with the set number and blocks saving until the bin is confirmed', async () => {
+      mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      expect(await screen.findByText(occ.occupied.replace('{{occupants}}', 'TS-000004 (Max Mustermann)'))).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      expect(mocks.create).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: occ.confirm }))
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      expect(mocks.create.mock.calls[0][0].body).toMatchObject({ locationId: 'rack-2', binLabel: 'R-01' })
+    })
+
+    it('sends nothing while the occupancy check of a just typed bin is still running', async () => {
+      mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect(await screen.findByRole('checkbox', { name: occ.confirm })).toBeInTheDocument()
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('asks again when the bin changes after the confirmation', async () => {
+      mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      fireEvent.click(await screen.findByRole('checkbox', { name: occ.confirm }))
+      expect(screen.getByRole('checkbox', { name: occ.confirm })).toBeChecked()
+
+      fireEvent.change(screen.getByLabelText(e.bin), { target: { value: 'R-03' } })
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: occ.confirm })).not.toBeChecked())
+    })
+
+    it('offers the next free bin and fills it on tap; a free bin shows no warning', async () => {
+      renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      fireEvent.click(await screen.findByRole('button', { name: occ.suggest.replace('{{bin}}', 'R-02') }))
+      expect(screen.getByLabelText(e.bin)).toHaveValue('R-02')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByRole('checkbox', { name: occ.confirm })).not.toBeInTheDocument()
+    })
   })
 
   it('keeps every checkbox in a label with at least 44px height class', async () => {

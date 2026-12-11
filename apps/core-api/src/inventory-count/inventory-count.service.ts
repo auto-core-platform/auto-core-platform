@@ -17,6 +17,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { STOCK_ENABLED_LOCATION_TYPES } from '../inventory/ledger.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import type {
@@ -91,6 +92,8 @@ export class InventoryCountService {
     private readonly posting: InventoryCountPostingService,
     @Inject(InventoryCountCostService)
     private readonly costs: InventoryCountCostService,
+    @Inject(PermissionResolver)
+    private readonly permissions: PermissionResolver,
   ) {}
 
   async list(): Promise<InventoryCountResponseDto[]> {
@@ -441,21 +444,45 @@ export class InventoryCountService {
     return this.load(this.prisma, access, id);
   }
 
-  async cancel(id: string): Promise<InventoryCountResponseDto> {
+  async cancel(id: string, reason: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
     const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
+      const count = await this.requireStatus(tx, access, id, [
+        DRAFT,
+        OPEN,
+        COUNTING,
+        COMPLETED,
+      ]);
+      if (count.status === COMPLETED) {
+        await this.assertMayCancelCompleted();
+      }
       await transitionInventoryCount(
         tx,
         access,
         id,
-        [DRAFT, OPEN, COUNTING, COMPLETED],
+        [count.status],
         CANCELLED,
-        { cancelled_at: new Date(), cancelled_by_user_id: userId },
+        {
+          cancelled_at: new Date(),
+          cancel_reason: reason,
+          cancelled_by_user_id: userId,
+        },
       );
-      await this.auditCount(tx, id, 'inventory_count.cancel', {});
+      await this.auditCount(tx, id, 'inventory_count.cancel', { reason });
     });
     return this.load(this.prisma, access, id);
+  }
+
+  /** A count that waits for review and posting is the stock.adjust holder's to cancel, like completing and posting. */
+  private async assertMayCancelCompleted(): Promise<void> {
+    const user = this.tenantContext.getAuthenticatedUser();
+    const effective = await this.permissions.resolveUser(user);
+    if (!effective?.permissions.has('stock.adjust')) {
+      throw new ForbiddenException(
+        'Only users who may post stock adjustments can cancel a completed stocktake.',
+      );
+    }
   }
 
   private async access(): Promise<CountAccess> {
@@ -508,6 +535,8 @@ export class InventoryCountService {
     return {
       positionCount: preview.positionCount,
       totalValue: preview.totalValue.toString(),
+      effectiveDate: preview.effectiveDate,
+      movementsSinceEffectiveDate: preview.movementsSinceEffectiveDate,
     };
   }
 

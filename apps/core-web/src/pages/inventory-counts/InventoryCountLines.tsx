@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
@@ -52,7 +52,7 @@ function EntryTrail({ entries }: { entries: InventoryCountEntry[] }) {
   )
 }
 
-function EntryForm({ line, actions }: { line: InventoryCountLine; actions: LineActions }) {
+function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; actions: LineActions; onEntered: (lineId: string) => void }) {
   const { t } = useTranslation(['inventory', 'common'])
   const [value, setValue] = useState('')
 
@@ -65,6 +65,8 @@ function EntryForm({ line, actions }: { line: InventoryCountLine; actions: LineA
     try {
       await actions.onEnter(line.id, quantity)
       setValue('')
+      toast.success(t('inventory:inventoryCounts.detail.entered', { sku: line.sku, location: line.locationCode, quantity: formatNumber(quantity) }))
+      onEntered(line.id)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.entryFailed')))
     }
@@ -142,6 +144,18 @@ function usePublishRecountPaletteActions(lines: readonly InventoryCountLine[], a
   usePublishMountedRecordActions('inventory_count', records, definitions, context, access, actions.count.countNumber)
 }
 
+/** Server-flagged count far off the expected quantity (without naming it, so blind counts stay blind); counters learn how to confirm. */
+function ImplausibleNotice({ implausible, canEnter }: { implausible: boolean; canEnter: boolean }) {
+  const { t } = useTranslation('inventory')
+  if (!implausible) return null
+  return (
+    <div className="text-sm" data-testid="inventory-count-implausible" role="status">
+      <p className="font-medium text-warning">{t('inventoryCounts.detail.implausibleBadge')}</p>
+      {canEnter ? <p className="text-muted-foreground">{t('inventoryCounts.detail.implausibleConfirm')}</p> : null}
+    </div>
+  )
+}
+
 /** Value of the difference with its source; "unvalued" only where the server values differences (completed, posted). */
 function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
@@ -152,13 +166,21 @@ function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean
   return <Stat label={t('inventoryCounts.detail.value')} value={text} testId="inventory-count-value" />
 }
 
-function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions: LineActions; valued: boolean }) {
+const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
+const activeAttr = (active: boolean) => (active ? 'true' : undefined)
+
+function LineCard({ line, actions, valued, active, onEntered }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
   const moved = movedSinceOpen(line)
   return (
-    <li className="space-y-3 rounded-md border border-border p-3" data-testid="inventory-count-line">
+    <li
+      className={lineCardClass(active)}
+      data-testid="inventory-count-line"
+      data-line-id={line.id}
+      aria-current={activeAttr(active)}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <p className="font-medium">
           {line.sku} <span className="font-normal text-muted-foreground">{line.itemName}</span>
@@ -192,8 +214,9 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
           {t('inventoryCounts.detail.recountBadge')}
         </p>
       ) : null}
+      <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
       {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
-      {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
+      {actions.canEnter ? <EntryForm line={line} actions={actions} onEntered={onEntered} /> : null}
       {line.entries.length > 0 ? (
         <Collapsible>
           <CollapsibleTrigger asChild>
@@ -210,7 +233,36 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
   )
 }
 
-const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount']
+/** Scanner flow: Enter picks the single match (or the arrow-selected one) and focuses its quantity field. */
+function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<HTMLUListElement | null>) {
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const scannedId = useRef<string | null>(null)
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (rows.length < 2) return
+      event.preventDefault()
+      const index = rows.findIndex((row) => row.id === activeId)
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      setActiveId(rows[(index + step + rows.length) % rows.length].id)
+      return
+    }
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    const target = rows.length === 1 ? rows[0] : rows.find((row) => row.id === activeId)
+    const field = listRef.current?.querySelector<HTMLInputElement>(`[data-line-id="${target?.id}"] input[type="number"]`)
+    scannedId.current = field && target ? target.id : null
+    field?.focus()
+  }
+  /** True once, for the entry of the line the scan flow focused; entries made elsewhere in the list keep search, page and focus. */
+  const consumeScan = (lineId: string) => {
+    const scanned = scannedId.current === lineId
+    scannedId.current = null
+    return scanned
+  }
+  return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), consumeScan, onKeyDown }
+}
+
+const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount', 'implausible']
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({
@@ -232,15 +284,28 @@ export function InventoryCountLines({
   const matching = useMemo(() => filterLines(lines, search, filter), [lines, search, filter])
   const view = useMemo(() => pageOfLines(matching, page), [matching, page])
   usePublishRecountPaletteActions(view.rows, actions)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const scan = useScanSearch(view.rows, listRef)
+  const backToSearch = (lineId: string) => {
+    if (!scan.consumeScan(lineId)) return
+    setSearch('')
+    setPage(0)
+    scan.resetActive()
+    searchRef.current?.focus()
+  }
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <Input
+          ref={searchRef}
           className="min-h-11 min-w-0 flex-1"
           value={search}
+          onKeyDown={scan.onKeyDown}
           onChange={(event) => {
             setSearch(event.target.value)
             setPage(0)
+            scan.resetActive()
           }}
           placeholder={t('inventoryCounts.detail.searchPlaceholder')}
           aria-label={t('inventoryCounts.detail.searchPlaceholder')}
@@ -267,9 +332,9 @@ export function InventoryCountLines({
       {matching.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('inventoryCounts.detail.noMatches')}</p>
       ) : (
-        <ul className="space-y-3">
+        <ul ref={listRef} className="space-y-3">
           {view.rows.map((line) => (
-            <LineCard key={line.id} line={line} actions={actions} valued={valuationApplies(status)} />
+            <LineCard key={line.id} line={line} actions={actions} valued={valuationApplies(status)} active={line.id === scan.activeId} onEntered={backToSearch} />
           ))}
         </ul>
       )}

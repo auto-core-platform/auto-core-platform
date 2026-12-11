@@ -1,14 +1,15 @@
 import { can } from '@/access/access'
-import { Bookmark, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { Bookmark, CalendarDays, ChevronLeft, ChevronRight, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { canManageSharedSavedViews, canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { canEditSavedView } from '@/features/actions/saved-view-actions'
 import { savedViewPath, type SavedView } from '@/features/saved-views/SavedViewsProvider'
 import type { PaletteContextActionSection } from './global-search-context-actions'
 import { i18n } from '@/lib/i18n'
 import { getVisibleNavGroups, type NavAccessContext } from '@/components/navigation/nav-config'
-import { canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, SETTINGS_SECTION_META, type SettingsTab } from '@/pages/settings-page-tabs'
+import { canReadTab, canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, SETTINGS_SECTION_META, type SettingsTab } from '@/pages/settings-page-tabs'
 import { filterQuickActionSections, type QuickActionSection } from './global-search-quick-actions'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 import { parseSearchInput } from './global-search-types'
@@ -58,7 +59,7 @@ export function getSettingsSection(
   return {
     heading: i18n.t('nav:modules.settings'),
     items: [
-      ...getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled).map((tab) => ({
+      ...getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled).filter((tab) => canReadTab(context.access, tab)).map((tab) => ({
         href: getSettingsSectionPath(tab),
         icon: Settings,
         label: i18n.t(`settings:${SETTINGS_SECTION_META[tab].labelKey}`),
@@ -217,6 +218,24 @@ function getTyrePrepareSection(context: NavAccessContext, enabled: boolean): Qui
   ]
 }
 
+/** Cmd+K entries of the planner header (Heute, Zurück, Weiter): on the planner the link keeps `date` and `view`, so paging starts from the shown date. */
+function getPlannerSection(plannerSearch: string): QuickActionSection {
+  const entry = (id: string, icon: QuickActionSection['items'][number]['icon'], label: string, description: string) => ({
+    href: buildActionDialogHref(APP_ROUTE_PATHS.workshopPlanner, id, plannerSearch),
+    icon,
+    label,
+    description,
+  })
+  return {
+    heading: i18n.t('nav:globalSearch.quickActions.planner.heading'),
+    items: [
+      entry(ENTITY_ACTION_IDS.plannerToday, CalendarDays, i18n.t('nav:globalSearch.quickActions.planner.today.label'), i18n.t('nav:globalSearch.quickActions.planner.today.description')),
+      entry(ENTITY_ACTION_IDS.plannerPrevious, ChevronLeft, i18n.t('nav:globalSearch.quickActions.planner.previous.label'), i18n.t('nav:globalSearch.quickActions.planner.previous.description')),
+      entry(ENTITY_ACTION_IDS.plannerNext, ChevronRight, i18n.t('nav:globalSearch.quickActions.planner.next.label'), i18n.t('nav:globalSearch.quickActions.planner.next.description')),
+    ],
+  }
+}
+
 /** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
 function canOfferPaletteSections(context: NavAccessContext | null, query: string): context is NavAccessContext {
   return Boolean(context) && can(context?.access, 'workshop.order.read') && !parseSearchInput(query).types
@@ -235,6 +254,7 @@ export function getPaletteSections(
   onlineBookingEnabled = false,
   tyrePrepareListEnabled = false,
   publicApiWriteEnabled = false,
+  currentLocation?: { pathname: string; search: string },
 ): QuickActionSection[] {
   if (!canOfferPaletteSections(context, query)) return []
 
@@ -243,7 +263,7 @@ export function getPaletteSections(
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
+    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
     query,
   )
 }

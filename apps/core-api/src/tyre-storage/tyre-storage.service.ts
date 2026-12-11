@@ -55,10 +55,15 @@ import {
   startOfDayInTimeZone,
 } from './tyre-due-workshop-order.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
+import { suggestFreeBinLabel } from './tyre-bin-occupancy.js';
 import {
   DEFAULT_DISPLAY_LANGUAGE,
   type DisplayLanguage,
 } from '../common/i18n/display-language.js';
+import type {
+  TyreBinOccupancyQueryDto,
+  TyreBinOccupancyResponseDto,
+} from './dto/tyre-bin-occupancy.dto.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
 import type {
   CreateTyreSetDto,
@@ -307,6 +312,54 @@ export class TyreStorageService {
     );
     return {
       data: rows.map((row) => this.toResponse(row, latest.get(row.id))),
+    };
+  }
+
+  /** Sets stored in the same bin (tenant + site + rack) and the next free bin of the rack. */
+  async binOccupancy(
+    query: TyreBinOccupancyQueryDto,
+  ): Promise<TyreBinOccupancyResponseDto> {
+    assertTyreStorageRead(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const binLabel = normalizeBinLabel(query.binLabel);
+    const inRack = {
+      tenant_id: tenantId,
+      site_id: siteId,
+      location_id: query.locationId,
+      status: 'IN_STORAGE' as const,
+      ...(query.excludeSetId ? { id: { not: query.excludeSetId } } : {}),
+    };
+    const [occupants, used] = await Promise.all([
+      binLabel
+        ? this.prisma.tyreSet.findMany({
+            where: { ...inRack, bin_label: binLabel },
+            select: {
+              id: true,
+              number: true,
+              customer: { select: { first_name: true, last_name: true } },
+            },
+            orderBy: { number: 'asc' },
+            take: 5,
+          })
+        : Promise.resolve([]),
+      this.prisma.tyreSet.findMany({
+        where: { ...inRack, bin_label: { not: null } },
+        select: { bin_label: true },
+        distinct: ['bin_label'],
+        take: 1000,
+      }),
+    ]);
+    return {
+      occupants: occupants.map((row) => ({
+        id: row.id,
+        number: row.number,
+        customerName: `${row.customer.first_name} ${row.customer.last_name}`,
+      })),
+      suggestedBinLabel: suggestFreeBinLabel(
+        used.map((row) => row.bin_label),
+        binLabel,
+      ),
     };
   }
 
@@ -819,7 +872,15 @@ export class TyreStorageService {
   ): Promise<void> {
     const { tenantId, set, wheels, actorId } = draft;
     if (wheels.length === 0 || !actorId || !set.vehicle_id) return;
+    await assertStorageMedia(tx, {
+      tenantId,
+      siteId: set.site_id,
+      mediaIds: wheels.flatMap((wheel) =>
+        wheel.mediaId ? [wheel.mediaId] : [],
+      ),
+    });
     await createTyreMeasurementRow(tx, {
+      mediaSource: 'storage',
       scope: { tenantId, siteId: set.site_id },
       vehicleId: set.vehicle_id,
       workshopOrderId: draft.dto.workshopOrderId ?? null,
@@ -1040,6 +1101,26 @@ function locationEventData(
   };
 }
 
+/** Counter photos must exist in this tenant and site and may be attached to one wheel only. */
+async function assertStorageMedia(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; siteId: string; mediaIds: string[] },
+): Promise<void> {
+  const ids = [...new Set(input.mediaIds)];
+  if (ids.length === 0) return;
+  const found = await tx.tyreStorageMedia.count({
+    where: {
+      tenant_id: input.tenantId,
+      site_id: input.siteId,
+      id: { in: ids },
+      wheel_readings: { none: {} },
+    },
+  });
+  if (found !== ids.length || ids.length !== input.mediaIds.length) {
+    throw new BadRequestException({ code: 'TYRE_MEASUREMENT_MEDIA_INVALID' });
+  }
+}
+
 function assertLocationEventPayload(
   eventType: LocationEventType,
   wheels: CreateTyreWheelDto[],
@@ -1049,7 +1130,7 @@ function assertLocationEventPayload(
       code: 'TYRE_MEASUREMENT_EVENT_INVALID',
     });
   }
-  if (wheels.some((wheel) => wheel.mediaId)) {
+  if (eventType !== 'CHECK_IN' && wheels.some((wheel) => wheel.mediaId)) {
     throw new BadRequestException({
       code: 'TYRE_MEASUREMENT_MEDIA_INVALID',
     });

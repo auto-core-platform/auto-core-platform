@@ -77,6 +77,7 @@ describe('firstInvalidStep', () => {
     expect(firstInvalidStep({ ...draft, locationId: '' }, false)).toBe('storage')
     expect(firstInvalidStep({ ...draft, season: '', locationId: '' }, true)).toBe('storage')
     expect(firstInvalidStep(draft, false)).toBeNull()
+    expect(firstInvalidStep(draft, false, false, true)).toBe('storage')
   })
 })
 

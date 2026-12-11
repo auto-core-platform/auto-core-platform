@@ -28,6 +28,7 @@ import { can } from '@/access/access'
 import { canEnterCounts, defaultLineFilter, uncountedLineCount, type LineFilter } from './inventory-count-logic'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountHistory } from './InventoryCountHistory'
+import { InventoryCountCancelDialog } from './InventoryCountCancelDialog'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
 import { InventoryCountPrintSheet } from './InventoryCountPrintSheet'
@@ -59,6 +60,11 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
             {t(`inventoryCounts.scope.${count.scope}`)} · {formatIsoDateOnly(count.effectiveDate)}
             {count.blindCount ? ` · ${t('inventoryCounts.detail.blind')}` : ''}
           </p>
+          {count.status === 'CANCELLED' && count.cancelReason ? (
+            <p className="text-sm" data-testid="inventory-count-cancel-reason">
+              {t('inventoryCounts.detail.cancelReason')}: {count.cancelReason}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {button(ENTITY_ACTION_IDS.inventoryCountOpen, 'default')}
@@ -66,6 +72,7 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
           {button(ENTITY_ACTION_IDS.inventoryCountPost, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPrint)}
           {button(ENTITY_ACTION_IDS.inventoryCountCancel)}
+          {button(ENTITY_ACTION_IDS.inventoryCountCancelCompleted)}
         </div>
       </div>
     </div>
@@ -126,6 +133,7 @@ export default function InventoryCountDetail() {
   useDocumentTitle(count?.countNumber)
   const [postOpen, setPostOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
   const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
   const actionMutation = useInventoryCountAction(id)
 
@@ -136,6 +144,7 @@ export default function InventoryCountDetail() {
       }),
     openComplete: () => setCompleteOpen(true),
     openPost: () => setPostOpen(true),
+    openCancel: () => setCancelOpen(true),
     print: () => window.print(),
   }
 
@@ -163,6 +172,7 @@ export default function InventoryCountDetail() {
         onShowUncounted={() => setLineFilter('uncounted')}
         onCompleteAsZero={() => actionMutation.mutateAsync({ action: 'complete', uncountedAsZero: true })}
       />
+      <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={postOpen} onOpenChange={setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
       <InventoryCountPrintSheet count={count} />
     </div>

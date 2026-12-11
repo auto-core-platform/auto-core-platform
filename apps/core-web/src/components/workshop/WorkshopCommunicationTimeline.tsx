@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, Handshake, Mail, Phone, XCircle } from 'lucide-react'
+import { AlertTriangle, BellOff, CheckCircle2, Handshake, Mail, Phone, XCircle } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrderCommunications } from '@/api/workshop-communications'
 import type { WorkshopOrderCommunication } from '@/api/workshop-communications'
@@ -46,6 +47,18 @@ function describeReadyEmail(entry: WorkshopOrderCommunication, t: TFunction<'wor
       return t(`communicationTimeline.readyEmail.${entry.status}`)
     default:
       return t('communicationTimeline.readyEmail.default')
+  }
+}
+
+function describeRescheduleEmail(entry: WorkshopOrderCommunication, t: TFunction<'workshop'>): string {
+  switch (entry.status) {
+    case 'QUEUED':
+    case 'SENT':
+    case 'FAILED':
+    case 'SUPPRESSED':
+      return t(`communicationTimeline.rescheduleEmail.${entry.status}`)
+    default:
+      return t('communicationTimeline.rescheduleEmail.default')
   }
 }
 
@@ -136,6 +149,16 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
       return entry.actor_name
         ? t('communicationTimeline.readyPhone.by', { actor: entry.actor_name })
         : t('communicationTimeline.readyPhone.plain')
+    case 'RESCHEDULE_EMAIL':
+      return describeRescheduleEmail(entry, t)
+    case 'RESCHEDULE_PHONE':
+      return entry.actor_name
+        ? t('communicationTimeline.reschedulePhone.by', { actor: entry.actor_name })
+        : t('communicationTimeline.reschedulePhone.plain')
+    case 'RESCHEDULE_NOT_NEEDED':
+      return entry.actor_name
+        ? t('communicationTimeline.rescheduleNotNeeded.by', { actor: entry.actor_name })
+        : t('communicationTimeline.rescheduleNotNeeded.plain')
     case 'ESTIMATE_EMAIL':
       return describeEstimateEmail(entry, wording, t)
     case 'ESTIMATE_HANDOVER':
@@ -149,19 +172,25 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
   }
 }
 
+const MUTED_ICON_CLASS = 'mt-0.5 h-4 w-4 shrink-0 text-muted-foreground'
+
+/** Icon and tone per entry kind; an approval takes its icon from the decision instead. */
+const KIND_ICONS: Partial<Record<WorkshopOrderCommunication['kind'], { Icon: LucideIcon; className: string }>> = {
+  ESTIMATE_HANDOVER: { Icon: Handshake, className: MUTED_ICON_CLASS },
+  RESCHEDULE_NOT_NEEDED: { Icon: BellOff, className: MUTED_ICON_CLASS },
+  READY_PHONE: { Icon: Phone, className: MUTED_ICON_CLASS },
+  RESCHEDULE_PHONE: { Icon: Phone, className: MUTED_ICON_CLASS },
+  ESTIMATE_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  READY_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  APPOINTMENT_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  RESCHEDULE_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  OVERRUN_DETECTED: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
+  OVERRUN_NOTIFICATION: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
+}
+
 function TimelineIcon({ entry }: { entry: WorkshopOrderCommunication }) {
-  if (entry.kind === 'ESTIMATE_HANDOVER') {
-    return <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-  }
-  if (entry.kind === 'READY_PHONE') {
-    return <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-  }
-  if (entry.kind === 'ESTIMATE_EMAIL' || entry.kind === 'READY_EMAIL' || entry.kind === 'APPOINTMENT_CONFIRMATION_EMAIL') {
-    return <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-  }
-  if (entry.kind === 'OVERRUN_DETECTED' || entry.kind === 'OVERRUN_NOTIFICATION') {
-    return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-  }
+  const byKind = KIND_ICONS[entry.kind]
+  if (byKind) return <byKind.Icon className={byKind.className} aria-hidden="true" />
   return entry.decision === 'APPROVED' ? (
     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
   ) : (

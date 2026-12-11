@@ -17,9 +17,10 @@ import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementFo
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { EinlagernSections } from './tyre-einlagern-sections'
-import { useDiscardGuard, useEinlagernData, useEinlagernSteps, useFocusFirstInvalid } from './use-einlagern-dialog-state'
+import { useDiscardGuard, useEinlagernData, useEinlagernGuards, useFocusFirstInvalid } from './use-einlagern-dialog-state'
 import { useEinlagernDraft, useEinlagernSave } from './use-einlagern-flow'
 import { useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
+import { useEinlagernPhotos } from './use-einlagern-photos'
 
 type Props = {
   open: boolean
@@ -58,11 +59,14 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
 
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId)
   const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate })
-  const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft, sameSeasonSets.some((set) => set.status === 'IN_STORAGE'))
+  const { bin, steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernGuards(existing, draft, sameSeasonSets)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
+  const photos = useEinlagernPhotos()
   const measurement = useTyreMeasurementForm({
+    onPhoto: photos.onPhoto,
+    mediaUrls: photos.mediaUrls,
     onSave: save,
     initial: prefill,
     season: draft.season || undefined,
@@ -90,7 +94,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
             </DialogHeader>
             <EinlagernSections steps={steps} step={step} onStep={goToStep} existing={existing} presetCustomer={customerId}
               draft={draft} update={update} hydrate={hydrate} vehicles={vehicles} locations={storageLocations}
-              showErrors={showErrors} measurement={measurement.body}
+              showErrors={showErrors} bin={bin} measurement={measurement.body}
               sameSeasonSets={sameSeasonSets} onReuse={onReuse} />
             {measurement.footer}
           </form>

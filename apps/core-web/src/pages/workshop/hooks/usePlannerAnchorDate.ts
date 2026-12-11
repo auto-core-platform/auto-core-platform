@@ -40,5 +40,5 @@ export function usePlannerAnchorDate(settingsTimezone: string | undefined) {
     [anchorDate, setAnchorDate],
   )
 
-  return { anchorDate, shiftAnchor }
+  return { anchorDate, setAnchorDate, shiftAnchor }
 }

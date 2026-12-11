@@ -8,6 +8,8 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
+import { can } from "@/access/access"
+import { useAccess } from "@/access/use-access"
 import { Button } from "@/components/ui/button"
 import { Trash2, Edit2 } from "lucide-react"
 import type { Brand } from "@/api/types"
@@ -31,15 +33,20 @@ function BrandRowActions({
     onDelete: (id: number) => void
 }) {
     const { t } = useTranslation('settings')
+    const access = useAccess()
 
     return (
         <>
-            <Button variant="ghost" size="icon" aria-label={t('brands.table.editAria', { name: brand.name })} onClick={() => onEdit(brand)}>
-                <Edit2 className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('brands.table.deleteAria', { name: brand.name })} onClick={() => onDelete(brand.id)}>
-                <Trash2 className="h-4 w-4" />
-            </Button>
+            {can(access, 'brand.update') ? (
+                <Button variant="ghost" size="icon" aria-label={t('brands.table.editAria', { name: brand.name })} onClick={() => onEdit(brand)}>
+                    <Edit2 className="h-4 w-4" />
+                </Button>
+            ) : null}
+            {can(access, 'brand.delete') ? (
+                <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('brands.table.deleteAria', { name: brand.name })} onClick={() => onDelete(brand.id)}>
+                    <Trash2 className="h-4 w-4" />
+                </Button>
+            ) : null}
         </>
     )
 }

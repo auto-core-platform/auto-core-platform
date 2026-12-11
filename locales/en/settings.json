@@ -4,7 +4,8 @@
     "title": "Settings",
     "description": "Manage your platform configuration, master data, and storage locations.",
     "backToOverview": "Back to settings",
-    "sectionRestricted": "This section is available to administrators only."
+    "sectionRestricted": "No permission for this section.",
+    "readOnly": "Read-only – changes by admin"
   },
   "overview": {
     "searchLabel": "Search settings",
@@ -808,7 +809,9 @@
         "parent": "Parent Category",
         "parentNone": "None (Top Level)",
         "defaultRate": "Default Hourly Rate",
-        "defaultRatePlaceholder": "e.g. 850.00",
+        "defaultRatePlaceholder": "e.g. 115.00",
+        "defaultRateInfoAria": "Info on default hourly rate",
+        "defaultRateInfo": "Selling rate for catalog labor lines of this category. Price groups and rates of single labor operations stay unchanged.",
         "sortOrder": "Sort Order",
         "sortOrderPlaceholder": "e.g. 10",
         "active": "Active",

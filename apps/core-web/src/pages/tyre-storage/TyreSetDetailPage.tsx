@@ -18,6 +18,7 @@ import {
   type TyreSetRowActionContext,
 } from '@/features/actions/tyre-set-row-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { useTyreSetMediaList } from '@/api/tyre-measurements'
 import { TyreReport } from '@/features/tyre-report/TyreReport'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
@@ -70,6 +71,39 @@ function TyreSetInspectionAction({
   )
 }
 
+const RECORD_LINK_CLASS = 'inline-flex min-h-11 items-center text-primary underline underline-offset-2'
+
+function TyreSetLinkedRecords({ tyreSet }: { tyreSet: TyreSet }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground" data-testid="tyre-set-linked-records">
+      {tyreSet.customerId ? (
+        <Link to={APP_ROUTE_PATHS.customerDetail.replace(':id', tyreSet.customerId)} className={RECORD_LINK_CLASS}>
+          {String(tyreSet.customerName ?? '')}
+        </Link>
+      ) : (
+        <span>{String(tyreSet.customerName ?? '')}</span>
+      )}
+      <span aria-hidden="true">·</span>
+      {tyreSet.vehicleId && tyreSet.vehiclePlate ? (
+        <Link to={APP_ROUTE_PATHS.vehicleDetail.replace(':id', tyreSet.vehicleId)} className={RECORD_LINK_CLASS}>
+          {tyreSet.vehiclePlate}
+        </Link>
+      ) : (
+        <span>{tyreSet.vehiclePlate ?? t('shared.noVehicle')}</span>
+      )}
+      {tyreSet.customerPhone ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <a href={`tel:${tyreSet.customerPhone}`} className={RECORD_LINK_CLASS}>
+            {tyreSet.customerPhone}
+          </a>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
 function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: TyreSetHeaderProps) {
   const { t } = useTranslation('inventory')
   const detailActions = useMemo(() => createTyreSetDetailActions(t), [t])
@@ -100,9 +134,7 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
           <p className="font-mono text-sm text-muted-foreground" data-testid="tyre-set-number">
             {tyreSet.number}
           </p>
-          <p className="text-muted-foreground">
-            {String(tyreSet.customerName ?? '')} · {tyreSet.vehiclePlate ?? t('shared.noVehicle')}
-          </p>
+          <TyreSetLinkedRecords tyreSet={tyreSet} />
           <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge status={tyreSet.status} label={formatTyreSetStatusLabel(tyreSet.status)} />
             <StatusBadge status={tyreSet.season} />
@@ -169,11 +201,13 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
 function LatestTyreReport({ tyreSet }: { tyreSet: TyreSet }) {
   const measurement = tyreSet.latestMeasurement
   const { t } = useTranslation('workshop')
+  const photos = useTyreSetMediaList(tyreSet.id, Boolean(measurement)).data
+  const mediaUrls = Object.fromEntries((photos ?? []).flatMap((item) => (item.preview_url ? [[item.id, item.preview_url]] : [])))
 
   return (
     <section className="no-print order-2 md:order-1" aria-label={t('tyreReport.title')}>
       {measurement ? (
-        <TyreReport measurement={measurement} />
+        <TyreReport measurement={measurement} mediaUrls={mediaUrls} />
       ) : (
         <div className="space-y-4">
           <Card><CardContent className="p-6 text-sm text-muted-foreground">
@@ -271,6 +305,14 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
                 </span>
               </div>
               {event.note ? <p className="mt-2">{event.note}</p> : null}
+              {event.workshopOrderId ? (
+                <Link
+                  to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', event.workshopOrderId)}
+                  className={RECORD_LINK_CLASS}
+                >
+                  {t('tyreStorage.detail.openOrder')}
+                </Link>
+              ) : null}
               {receipt.enabled && isReceiptEvent(event) ? (
                 <div className="mt-2">
                   <TyreReceiptActions
