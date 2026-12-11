@@ -30915,6 +30915,11 @@
           },
           "brandId": {
             "type": "integer"
+          },
+          "revenue_group_id": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Revenue group of the tenant; omitted keeps the current group, null clears it."
           }
         },
         "required": [

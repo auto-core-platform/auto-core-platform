@@ -9512,6 +9512,8 @@ export interface components {
              */
             unit?: "pcs" | "l" | "m" | "kg" | "set";
             brandId?: number;
+            /** @description Revenue group of the tenant; omitted keeps the current group, null clears it. */
+            revenue_group_id?: number | null;
         };
         AvailabilityCheckResultDto: {
             sku: string;
