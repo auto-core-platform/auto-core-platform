@@ -51,7 +51,7 @@ export default defineConfig({
       // AUT-1129: phone-sized touch viewport for keyboard and pinned-footer checks. Playwright cannot raise the iOS keyboard.
       name: 'chromium-mobile',
       use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
-      testMatch: /tyre-report\.spec\.ts$/,
+      // Any spec can opt in: a test or describe tagged @mobile runs here and is skipped by chromium.
       grep: /@mobile/,
     },
     {
