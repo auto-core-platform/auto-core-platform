@@ -887,7 +887,15 @@ export class TyreStorageService {
   ): Promise<void> {
     const { tenantId, set, wheels, actorId } = draft;
     if (wheels.length === 0 || !actorId || !set.vehicle_id) return;
+    await assertStorageMedia(tx, {
+      tenantId,
+      siteId: set.site_id,
+      mediaIds: wheels.flatMap((wheel) =>
+        wheel.mediaId ? [wheel.mediaId] : [],
+      ),
+    });
     await createTyreMeasurementRow(tx, {
+      mediaSource: 'storage',
       scope: { tenantId, siteId: set.site_id },
       vehicleId: set.vehicle_id,
       workshopOrderId: draft.dto.workshopOrderId ?? null,
@@ -1111,6 +1119,26 @@ function locationEventData(
   };
 }
 
+/** Counter photos must exist in this tenant and site and may be attached to one wheel only. */
+async function assertStorageMedia(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; siteId: string; mediaIds: string[] },
+): Promise<void> {
+  const ids = [...new Set(input.mediaIds)];
+  if (ids.length === 0) return;
+  const found = await tx.tyreStorageMedia.count({
+    where: {
+      tenant_id: input.tenantId,
+      site_id: input.siteId,
+      id: { in: ids },
+      wheel_readings: { none: {} },
+    },
+  });
+  if (found !== ids.length || ids.length !== input.mediaIds.length) {
+    throw new BadRequestException({ code: 'TYRE_MEASUREMENT_MEDIA_INVALID' });
+  }
+}
+
 function assertLocationEventPayload(
   eventType: LocationEventType,
   wheels: CreateTyreWheelDto[],
@@ -1120,7 +1148,7 @@ function assertLocationEventPayload(
       code: 'TYRE_MEASUREMENT_EVENT_INVALID',
     });
   }
-  if (wheels.some((wheel) => wheel.mediaId)) {
+  if (eventType !== 'CHECK_IN' && wheels.some((wheel) => wheel.mediaId)) {
     throw new BadRequestException({
       code: 'TYRE_MEASUREMENT_MEDIA_INVALID',
     });

@@ -45,7 +45,7 @@ export function toTyreMeasurementResponse(
       season: wheel.season,
       construction: wheel.construction,
       winterMarking: wheel.winter_marking,
-      mediaId: wheel.media_id,
+      mediaId: wheel.media_id ?? wheel.storage_media_id,
       damages: wheel.damages,
       evaluation: wheel.evaluation as unknown as TyreEvaluation,
     })),

@@ -33,6 +33,7 @@ import {
 } from './tyre-measurement.dto.js';
 import { TyreMeasurementMediaService } from './tyre-measurement-media.service.js';
 import { TyreMeasurementService } from './tyre-measurement.service.js';
+import { TyreStorageMediaService } from './tyre-storage-media.service.js';
 
 @ApiTags('tyre-measurements')
 @MechanicAccessible()
@@ -41,6 +42,7 @@ export class TyreMeasurementController {
   constructor(
     private readonly measurements: TyreMeasurementService,
     private readonly media: TyreMeasurementMediaService,
+    private readonly storageMedia: TyreStorageMediaService,
   ) {}
 
   @Post('workshop-orders/:id/tyre-measurements')
@@ -78,6 +80,30 @@ export class TyreMeasurementController {
     });
     res.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
     return result.item;
+  }
+
+  @Post('tyre-storage/tyre-measurements/media')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: UploadOrderTyreMediaBodyDto })
+  @ApiCreatedResponse({ type: OrderTyreMediaItemDto })
+  @ApiOkResponse({ type: OrderTyreMediaItemDto })
+  async uploadStorageMedia(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('client_upload_id') clientUploadId: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<OrderTyreMediaItemDto> {
+    const result = await this.storageMedia.upload({ file, clientUploadId });
+    res.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
+    return result.item;
+  }
+
+  @Get('tyre-sets/:id/tyre-measurements/media')
+  @ApiOkResponse({ type: OrderTyreMediaListDto })
+  listSetMedia(@Param('id', ParseUUIDPipe) id: string) {
+    return this.storageMedia.listForSet(id);
   }
 
   @Post('workshop-check-ins/:id/tyre-measurements')
