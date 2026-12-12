@@ -12,13 +12,15 @@ function missingLabelKey(
 
 /**
  * Names the required fields that still block saving ("Zum Speichern fehlen: …") and says whether the form holds
- * input that is not stored: anything typed while a required field is missing, or after a failed save.
+ * input that is not stored: anything typed while the form cannot be saved, or after a failed save.
  */
 export function usePurchaseRequiredState<F extends PurchaseRequiredForm>(
   form: F,
   emptyForm: F,
   isDraft: boolean,
   saveStatus: string,
+  /** The form is complete but still cannot be saved (invalid value such as a too-late year, or VIN already in stock). */
+  blocked: boolean,
 ) {
   const { t } = useTranslation('vehicleStock')
   const missing = useMemo(() => (isDraft ? missingPurchaseFields(form) : []), [isDraft, form])
@@ -27,5 +29,5 @@ export function usePurchaseRequiredState<F extends PurchaseRequiredForm>(
   const typed = (Object.keys(emptyForm) as Array<keyof F>).some(
     (key) => key !== 'seller_type' && form[key] !== emptyForm[key],
   )
-  return { missingHint, hasUnsaved: isDraft && typed && (missing.length > 0 || saveStatus === 'error') }
+  return { missingHint, hasUnsaved: isDraft && typed && (missing.length > 0 || blocked || saveStatus === 'error') }
 }

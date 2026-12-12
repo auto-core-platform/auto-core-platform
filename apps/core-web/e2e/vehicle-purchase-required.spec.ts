@@ -30,6 +30,8 @@ test.describe('Vehicle purchase required fields (AUT-1713)', () => {
     await page.getByLabel(p.purchasePrice).fill('');
     const hint = page.getByRole('status').filter({ hasText: missingHint(p.purchasePrice) });
     await expect(hint).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByLabel(p.purchasePrice).scrollIntoViewIfNeeded();
     await testInfo.attach('aut1713-purchase-missing-price-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -57,6 +59,7 @@ test.describe('Vehicle purchase required fields (AUT-1713)', () => {
     await openNew(page);
     await fillPurchaseBase(page);
     await expect(page.getByRole('status').filter({ hasText: p.missingHint.split('{{')[0] })).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await testInfo.attach('aut1713-purchase-complete-no-hint-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -86,6 +89,35 @@ test.describe('Vehicle purchase required fields (AUT-1713)', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: p.leave.discard }).click();
     await expect(page).not.toHaveURL(/purchases\/new/);
     expect(problems).toEqual([]);
+  });
+
+  test('WHEN the form is complete but the year is too late THEN leaving still asks', { tag: ['@golden-vehicle'] }, async ({
+    page,
+  }, testInfo) => {
+    await openNew(page);
+    await fillPurchaseBase(page);
+    await page.getByLabel(new RegExp(`^${p.year}`)).fill('2099');
+    await expect(page.getByRole('alert').filter({ hasText: /2\d{3}/ })).toBeVisible();
+    await page.getByRole('button', { name: p.backAria }).click();
+    await expect(page.getByRole('alertdialog').getByText(p.leave.title)).toBeVisible();
+    await testInfo.attach('aut1713-purchase-year-too-late-leave-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the VIN is already in stock THEN leaving still asks', async ({ page }, testInfo) => {
+    await mockPurchaseBase(page, 'vehicle-1');
+    await new AutoCorePage(page, p.title).navigate('/vehicle-stock/purchases/new');
+    await fillPurchaseBase(page);
+    await page.getByLabel(p.vin).blur();
+    await expect(page.getByText(p.vinInStock)).toBeVisible();
+    await page.getByRole('button', { name: p.backAria }).click();
+    await expect(page.getByRole('alertdialog').getByText(p.leave.title)).toBeVisible();
+    await testInfo.attach('aut1713-purchase-vin-in-stock-leave-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('WHEN leaving an empty form THEN no dialog is shown', async ({ page }, testInfo) => {

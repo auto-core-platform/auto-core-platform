@@ -164,7 +164,13 @@ export default function VehiclePurchasePage() {
   const payload = useMemo(() => toPayload(form), [form])
   const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
-  const { missingHint, hasUnsaved } = usePurchaseRequiredState(form, emptyForm, isDraft, saveStatus)
+  const { missingHint, hasUnsaved } = usePurchaseRequiredState(
+    form,
+    emptyForm,
+    isDraft,
+    saveStatus,
+    !payload || Boolean(vinInStockId),
+  )
   const leaveGuard = usePurchaseLeaveGuard(hasUnsaved)
 
   useEffect(() => {
