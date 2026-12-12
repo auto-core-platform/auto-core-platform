@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { generateId } from "@/lib/id"
 import { useUnbilledReceipts, useCreatePurchaseInvoice } from "@/api/usePurchaseInvoices"
 import { Button } from "@/components/ui/button"
+import { DateField } from "@/components/ui/date-field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
@@ -185,11 +186,11 @@ export default function PurchaseInvoiceCreatePage() {
                     </div>
                     <div className="space-y-2">
                         <Label>{t('purchaseInvoices.create.invoiceDate')}</Label>
-                        <Input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} />
+                        <DateField value={invoiceDate} onChange={setInvoiceDate} />
                     </div>
                     <div className="space-y-2">
                         <Label>{t('purchaseInvoices.create.dueDate')}</Label>
-                        <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+                        <DateField value={dueDate} onChange={setDueDate} />
                     </div>
                 </div>
 

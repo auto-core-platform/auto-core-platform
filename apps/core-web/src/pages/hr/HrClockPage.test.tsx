@@ -219,7 +219,7 @@ describe('HrClockPage', () => {
 
     expect(screen.getAllByText('08:05')).toHaveLength(2)
     expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-24')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('24.08.2026')
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith(
       '2026-08-24',
       '2026-08-24',
@@ -234,7 +234,7 @@ describe('HrClockPage', () => {
     renderPage()
 
     const table = screen.getByTestId('attendance-table')
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
     expect(table).toHaveAttribute('data-csv-file-name', 'anwesenheit_ada-lovelace_2026-08-23.csv')
     const attendanceRow = within(table).getByText('08:05')
     expect(attendanceRow).toHaveAttribute('data-employee', 'Ada Lovelace')
@@ -248,7 +248,7 @@ describe('HrClockPage', () => {
     const pageHeader = screen.getByTestId('hr-clock-header')
     expect(within(pageHeader).getByLabelText(deHr.clock.employee)).toBeInTheDocument()
     expect(within(pageHeader).getByRole('button', { name: punch.clockIn })).toBeInTheDocument()
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
     expect(screen.getByPlaceholderText(deHr.clock.searchPlaceholder)).toBeInTheDocument()
     expect(screen.getByText(deHr.clock.teamAttendance)).toBeInTheDocument()
 
@@ -789,7 +789,7 @@ describe('HrClockPage page states and side effects', () => {
 
     renderPage()
 
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
   })
 
   it('falls back to the current day when there are no events today', () => {
@@ -803,7 +803,7 @@ describe('HrClockPage page states and side effects', () => {
 
       renderPage()
 
-      expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-09-01')
+      expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('01.09.2026')
     } finally {
       vi.useRealTimers()
     }

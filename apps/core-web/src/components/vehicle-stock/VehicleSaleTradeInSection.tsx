@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import {
   useRemoveVehicleSaleTradeIn,
@@ -264,12 +265,11 @@ export function VehicleSaleTradeInSection({
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.firstRegistration')}</span>
-          <Input
-            type="date"
+          <DateField
             disabled={!canEdit}
             {...fieldErrorProps('firstRegistrationDate')}
             value={draft.firstRegistrationDate}
-            onChange={handleFieldChange('firstRegistrationDate')}
+            onChange={(firstRegistrationDate) => setDraft((current) => ({ ...current, firstRegistrationDate }))}
           />
         </label>
         <label className="space-y-1 text-sm">

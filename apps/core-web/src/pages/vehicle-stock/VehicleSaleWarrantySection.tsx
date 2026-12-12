@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
@@ -149,22 +150,20 @@ export function VehicleSaleWarrantySection({
       {sale?.gewaehrleistung_ends_on ? <GewaehrleistungFristen sale={sale} /> : null}
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.contractDate')}</span>
-        <Input
+        <DateField
           aria-label={t('sale.contractDate')}
-          type="date"
           disabled={locked}
           value={form.contractDate}
-          onChange={(event) => form.setContractDate(event.target.value)}
+          onChange={form.setContractDate}
         />
       </label>
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.handoverDate')}</span>
-        <Input
+        <DateField
           aria-label={t('sale.handoverDate')}
-          type="date"
           disabled={locked}
           value={form.handoverDate}
-          onChange={(event) => form.setHandoverDate(event.target.value)}
+          onChange={form.setHandoverDate}
         />
       </label>
       <ShorteningFields

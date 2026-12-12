@@ -42,6 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -646,13 +647,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
 
             <div className='space-y-2'>
               <Label htmlFor='employee-hired-on'>{t('employees.createDialog.hireDate')}</Label>
-              <Input
+              <DateField
                 id='employee-hired-on'
-                type='date'
                 value={formState.hiredOn}
                 disabled={!hasHrEditAccess}
-                onChange={(event) => {
-                  setFormState((previous) => ({ ...previous, hiredOn: event.target.value }))
+                onChange={(hiredOn) => {
+                  setFormState((previous) => ({ ...previous, hiredOn }))
                 }}
               />
             </div>

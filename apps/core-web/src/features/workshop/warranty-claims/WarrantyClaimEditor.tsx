@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateField } from "@/components/ui/date-field"
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -441,12 +442,11 @@ export function WarrantyClaimEditor({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="warranty-claim-decision-date">{t("warranty.editor.decisionDate")}</Label>
-              <Input
+              <DateField
                 id="warranty-claim-decision-date"
-                type="date"
                 value={draft.decisionDate}
                 disabled={metadataLocked}
-                onChange={(event) => updateDraft({ decisionDate: event.target.value })}
+                onChange={(decisionDate) => updateDraft({ decisionDate })}
               />
             </div>
             <div className="space-y-1.5">

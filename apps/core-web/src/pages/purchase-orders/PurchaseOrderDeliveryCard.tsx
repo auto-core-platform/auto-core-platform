@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useUpdatePODeliveryDate } from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { canUpdatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
@@ -26,16 +26,16 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   const day = deliveryDayOf(po)
   const editable = canUpdatePurchaseOrder(access) && po.status !== 'COMPLETED'
 
-  // A native date input fires `change` per typed segment; only a finished entry (blur or Enter) is saved.
-  const commit = (input: HTMLInputElement) => {
-    const value = input.value
-    if (value === day && !input.validity.badInput) return
-    // A half-typed date reads as empty with `badInput`: revert instead of clearing the stored day.
-    if (input.validity.badInput || (value && !isPlausibleDeliveryDay(value))) {
+  // The field reports only complete dates (typed or picked) or an empty value; a cleared field is saved on blur.
+  const [value, setValue] = useState(day)
+  useEffect(() => setValue(day), [day, failedSaves])
+  const commit = (next: string) => {
+    if (next === day) return
+    if (next && !isPlausibleDeliveryDay(next)) {
       setFailedSaves((count) => count + 1)
       return
     }
-    save(value)
+    save(next)
   }
 
   const save = (value: string) => {
@@ -65,17 +65,17 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
         </label>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {editable ? (
-            <Input
-              key={`${day}-${failedSaves}`}
-              id="purchase-order-delivery-date"
-              type="date"
-              className="w-auto"
-              defaultValue={day}
-              onBlur={(event) => commit(event.currentTarget)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') commit(event.currentTarget)
-              }}
-            />
+            <div onBlur={() => value === '' && commit('')}>
+              <DateField
+                id="purchase-order-delivery-date"
+                className="w-auto"
+                value={value}
+                onChange={(next) => {
+                  setValue(next)
+                  if (next) commit(next)
+                }}
+              />
+            </div>
           ) : (
             <span id="purchase-order-delivery-date" className="font-medium">
               {day ? formatDate(`${day}T12:00:00Z`) : t('purchaseOrders.delivery.none')}

@@ -176,8 +176,11 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
 
     await test.step('start date has today as minimum', async () => {
       const start = dialog.getByLabel('Beginn')
-      await expect(start).toHaveAttribute('min', TODAY)
-      await expect(start).toHaveValue(TODAY)
+      await expect(start).toHaveValue('07.12.2026')
+      await start.fill('06.12.2026')
+      await expect(start).toHaveAttribute('aria-invalid', 'true')
+      await start.fill('07.12.2026')
+      await expect(start).not.toHaveAttribute('aria-invalid', 'true')
       await testInfo.attach('hr-leave-self-min-today-de-375', { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
@@ -207,9 +210,9 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
     const dialog = await openBookingDialog(page, startInPast)
 
     const start = dialog.getByLabel('Beginn')
-    await expect(start).not.toHaveAttribute('min', /.+/)
-    await start.fill('2026-11-23')
-    await expect(start).toHaveValue('2026-11-23')
+    await start.fill('23.11.2026')
+    await expect(start).toHaveValue('23.11.2026')
+    await expect(start).not.toHaveAttribute('aria-invalid', 'true')
     await testInfo.attach('hr-leave-admin-backdate-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })

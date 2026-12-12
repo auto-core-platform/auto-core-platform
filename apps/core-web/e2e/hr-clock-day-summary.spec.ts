@@ -95,7 +95,7 @@ for (const viewport of [
       await new AutoCorePage(page, '').navigate('/hr/clock')
       await expect(page.getByTestId('summary-work').last()).toContainText('0:00 h')
 
-      await page.getByLabel('Anwesenheitstag').fill('2026-12-05')
+      await page.getByLabel('Anwesenheitstag').fill('05.12.2026')
 
       await expect.poll(() => requests).toContain(`day=2026-12-05&employeeId=${EMPLOYEE_ID}`)
       const manager = page.getByTestId('attendance-day-summary').last()
@@ -103,6 +103,30 @@ for (const viewport of [
       await expect(manager.getByTestId('summary-pause')).toContainText('0:30 h')
       await revealCentered(manager)
       await testInfo.attach(`hr-clock-day-summary-past-day-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the manager clicks Vortag, Folgetag and Heute THEN the day changes by one and the field shows TT.MM.JJJJ', async ({ page }, testInfo) => {
+      const requests: string[] = []
+      await mockHr(page, { own: emptyDay, manager: { '2026-12-05': closedDay }, summaryRequests: requests })
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+      const field = page.getByLabel('Anwesenheitstag')
+      const today = await field.inputValue()
+      expect(today).toMatch(/^\d{2}\.\d{2}\.\d{4}$/)
+
+      await field.fill('06.12.2026')
+      await page.getByRole('button', { name: 'Vortag' }).click()
+      await expect(field).toHaveValue('05.12.2026')
+      await expect.poll(() => requests).toContain(`day=2026-12-05&employeeId=${EMPLOYEE_ID}`)
+      const manager = page.getByTestId('attendance-day-summary').last()
+      await expect(manager.getByTestId('summary-work')).toContainText('9:10 h')
+      await revealCentered(manager)
+      await testInfo.attach(`hr-clock-day-stepper-previous-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: 'Folgetag' }).click()
+      await expect(field).toHaveValue('06.12.2026')
+      await page.getByRole('button', { name: 'Heute', exact: true }).click()
+      await expect(field).toHaveValue(today)
+      await expect(page.getByRole('button', { name: 'Heute', exact: true })).toBeDisabled()
     })
   })
 }

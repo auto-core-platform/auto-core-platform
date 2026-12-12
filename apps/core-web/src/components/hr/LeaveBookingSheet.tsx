@@ -18,6 +18,7 @@ import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -261,18 +262,17 @@ function LeaveDateRangeFields({
     <div className='grid gap-4 sm:grid-cols-2'>
       <div className='space-y-2'>
         <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
-        <Input id='leave-start' type='date' min={minStartOn} value={startOn} onChange={(event) => onStartChange(event.target.value)} required />
+        <DateField id='leave-start' minDate={minStartOn} value={startOn} onChange={onStartChange} required />
       </div>
       <div className='space-y-2'>
         <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
-        <Input
+        <DateField
           id='leave-end'
-          type='date'
-          min={startOn || undefined}
+          minDate={startOn || undefined}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? 'leave-end-error' : undefined}
           value={endOn}
-          onChange={(event) => onEndChange(event.target.value)}
+          onChange={onEndChange}
           required
         />
         {invalid ? (

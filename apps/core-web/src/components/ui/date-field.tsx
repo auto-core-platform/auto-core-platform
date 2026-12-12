@@ -72,7 +72,10 @@ interface DateFieldProps {
   id?: string
   className?: string
   disabled?: boolean
+  required?: boolean
   'aria-label'?: string
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
   'data-testid'?: string
 }
 
@@ -85,7 +88,10 @@ export function DateField({
   id,
   className,
   disabled,
+  required,
   'aria-label': ariaLabel,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
   'data-testid': testId,
 }: DateFieldProps) {
   const { t } = useTranslation('common')
@@ -130,7 +136,9 @@ export function DateField({
         autoComplete="off"
         placeholder={t('dateField.placeholder')}
         maxLength={10}
-        aria-invalid={isInvalid ? true : undefined}
+        aria-invalid={isInvalid || ariaInvalid ? true : undefined}
+        aria-describedby={ariaDescribedBy}
+        required={required}
         value={draft}
         disabled={disabled}
         aria-label={ariaLabel}

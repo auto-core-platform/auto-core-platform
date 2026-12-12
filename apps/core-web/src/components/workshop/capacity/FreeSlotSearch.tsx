@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useWorkshopFreeSlots, type FreeSlotSearch as SlotSearch } from '@/api/workshop-free-slots'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -150,13 +151,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="free-slot-from">{t('capacity.slots.from')}</Label>
-          <Input
-            id="free-slot-from"
-            type="date"
-            className="w-44"
-            value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
+          <DateField id="free-slot-from" value={fromDate} onChange={setFromDate} />
         </div>
         <Button type="submit" className="max-md:min-h-11">
           {t('capacity.slots.search')}

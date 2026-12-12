@@ -37,7 +37,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
+import { DayStepper } from '@/components/ui/day-stepper'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
@@ -344,13 +344,7 @@ function ManagerAttendanceSection({
 
       <div className='space-y-1'>
         <label htmlFor='attendance-day' className='text-sm font-medium'>{t('clock.attendanceDay')}</label>
-        <Input
-          id='attendance-day'
-          type='date'
-          value={selectedDay}
-          onChange={(event) => setSelectedDay(event.target.value)}
-          className='w-fit'
-        />
+        <DayStepper id='attendance-day' value={selectedDay} today={today} onChange={setSelectedDay} />
       </div>
 
       <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />

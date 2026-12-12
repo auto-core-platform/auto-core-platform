@@ -11,6 +11,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { canManageCreditNotes } from '@/lib/credit-note-quantity'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -60,13 +61,7 @@ function ExternalReceiptFields({
       </div>
       <div className="space-y-1">
         <Label htmlFor={dateId} className="text-xs">{t('settlement.receiptDate')}</Label>
-        <Input
-          id={dateId}
-          className="h-9 w-36 max-sm:w-full"
-          type="date"
-          value={date}
-          onChange={(event) => onDateChange(event.target.value)}
-        />
+        <DateField id={dateId} className="h-9" value={date} onChange={onDateChange} />
       </div>
     </div>
   )

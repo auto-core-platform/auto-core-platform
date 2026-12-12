@@ -4,7 +4,7 @@ import { Printer } from 'lucide-react'
 
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { buttonVariants } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatIsoDateOnly } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -40,12 +40,11 @@ export function TyrePrepareHeader({ targetDate, leadWorkingDays, items, sort, on
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="date"
+        <DateField
           aria-label={t('tyreStorage.prepare.datePicker')}
-          className="h-11 w-auto"
+          className="h-11"
           value={targetDate ?? ''}
-          onChange={(event) => event.target.value && onDateChange(event.target.value)}
+          onChange={(next) => next && onDateChange(next)}
         />
         <ToggleGroup
           type="single"
