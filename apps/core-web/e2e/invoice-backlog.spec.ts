@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SALES } from './helpers/de-sales';
+import { draftTitlePattern } from './utils/invoice-draft';
+import deSales from '../../../locales/de/sales.json' with { type: 'json' };
 import { mockCursorList } from './utils/cursor-list-mock';
 
 /** AUT-1594: "Abzurechnen (n)" above the invoice list. Demo data only, every API response is mocked. */
@@ -86,6 +88,8 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           id: 'inv-new',
+          invoice_number: null,
+          draft_number: 'RE-D-4',
           status: 'DRAFT',
           sales_order_id: 'so-4',
           customer_id: 'cust-1',
@@ -107,7 +111,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await page.getByTestId('invoice-backlog-row-SO-2026-4').getByRole('button', { name: copy.createInvoice }).click();
     await page.waitForURL('**/sales/invoices/inv-new/edit');
     expect(created).toEqual(['POST']);
-    await expect(page.getByRole('heading', { name: 'Rechnungsentwurf bearbeiten' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: draftTitlePattern(deSales, 'RE-D-4') })).toBeVisible();
     expect(problems).toEqual([]);
     await testInfo.attach('invoice-backlog-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
