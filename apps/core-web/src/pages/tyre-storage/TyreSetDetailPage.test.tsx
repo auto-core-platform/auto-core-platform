@@ -225,7 +225,7 @@ describe('TyreSetDetailPage', () => {
     const storage = storageCard()
     expect(storage.getByText(/: B-4$/)).toBeVisible()
     expect(storage.getByText(/RACK-A/)).toBeVisible()
-    expect(storage.getByText('Dimension: 205/55 R16')).toBeVisible()
+    expect(storage.queryByText(/Dimension/)).not.toBeInTheDocument()
     expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
     expect(screen.getByText('Rack checked')).toBeVisible()
   })
@@ -234,7 +234,8 @@ describe('TyreSetDetailPage', () => {
     state.tyreSet.dimension = '205/55 R16 91H'
     state.tyreSet.binLabel = 'RACK/B-1'
     renderPage()
-    expect(await screen.findByText('Dimension: 205/55 R16 91H')).toBeVisible()
+    expect(await screen.findByText('205/55 R16 91H')).toBeVisible()
+    expect(storageCard().queryByText(/91H/)).not.toBeInTheDocument()
     expect(storageCard().getByText('Lagerplatz: RACK/B-1')).toBeVisible()
     expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
   })
@@ -279,7 +280,8 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByText(/Eingelagert seit/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerplatz/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()
-    expect(screen.getByText('Dimension: 205/55 R16')).toBeVisible()
+    expect(screen.getAllByText('205/55 R16')).toHaveLength(1)
+    expect(storageCard().queryByText(/Dimension/)).not.toBeInTheDocument()
   })
 
   it('shows the disposal date instead of storage rows for a DISPOSED set (AUT-1115)', async () => {
@@ -297,7 +299,7 @@ describe('TyreSetDetailPage', () => {
     withStoredFixture()
     state.tyreSet.status = 'NEW'
     renderPage()
-    expect(await screen.findByText('Dimension: 205/55 R16')).toBeVisible()
+    expect(await screen.findByText('205/55 R16')).toBeVisible()
     expect(screen.queryByText(/Eingelagert seit/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerplatz/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()

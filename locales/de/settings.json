@@ -518,7 +518,31 @@
       "revoked": "API-Schlüssel widerrufen",
       "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden"
     },
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "requestsButton": "Zugriffe",
+    "requests": {
+      "title": "Zugriffe: {{name}}",
+      "a11y": "Alle Anfragen mit diesem Schlüssel, auch abgewiesene.",
+      "empty": "Noch keine Zugriffe.",
+      "loadFailed": "Zugriffe konnten nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}} von {{count}}",
+      "noScope": "Kein Bereich",
+      "outcomes": {
+        "EXECUTED": "Ausgeführt",
+        "REFUSED": "Abgewiesen",
+        "FAILED": "Fehlgeschlagen"
+      },
+      "reasons": {
+        "revoked_or_expired": "Widerrufen oder abgelaufen",
+        "unmapped_endpoint": "Route nicht freigegeben",
+        "rate_limited": "Zu viele Anfragen",
+        "write_disabled": "Schreibzugriff aus",
+        "missing_scope": "Bereich fehlt"
+      }
+    }
   },
   "scanner": {
     "infoLabel": "Hinweise zu autoscan",
@@ -681,11 +705,12 @@
       "clearRange": "Zeitraum löschen"
     },
     "searchPlaceholder": "Objekt, ID, Akteur, Request-ID",
+    "entityDeleted": "gelöscht",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",
       "entityType": "Objekttyp",
-      "entityId": "Objekt-ID",
+      "entityId": "Objekt",
       "actor": "Akteur",
       "changedFields": "Geänderte Felder"
     },
@@ -729,6 +754,12 @@
         "identity": "Identitäts-Zugangsdaten konfiguriert",
         "parts": "Aftermarket-Teile-Zugangsdaten konfiguriert",
         "labor": "Aftermarket-Arbeits-Zugangsdaten konfiguriert"
+      },
+      "dependentIdentity": "Ohne Identitäts-Adapter ist im Auftrag keine Katalogsuche möglich.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo-Fahrzeugidentität (Testdaten)",
+        "sandbox-aftermarket-parts": "Demo-Teilekatalog (Testdaten)",
+        "sandbox-aftermarket-labor": "Demo-Arbeitskatalog (Testdaten)"
       }
     },
     "oemConcerns": {
@@ -1141,7 +1172,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leer lassen, um aktuellen Wert zu behalten. Zugangsdaten werden verschlüsselt gespeichert und nie zurückgegeben.",
     "credentialInfoAria": "Hinweis zu Zugangsdaten anzeigen",
-    "credentialNotConfigured": "Nicht konfiguriert",
     "showCredential": "Zugangsdaten anzeigen",
     "overwriteConfirm": "Die aktuell konfigurierten Google-Zugangsdaten überschreiben?",
     "saving": "Wird gespeichert…",
@@ -1149,7 +1179,8 @@
     "toast": {
       "saved": "Einstellungen zur Sprachübersetzung gespeichert",
       "saveFailed": "Einstellungen zur Sprachübersetzung konnten nicht gespeichert werden"
-    }
+    },
+    "dependentFeatures": "Ohne Google-Zugang sind keine Sprachnotizen der Mechaniker möglich."
   },
   "sites": {
     "columns": {
@@ -1764,6 +1795,7 @@
       "fileLabel": "CSV-Datei",
       "fileSummary": "{{name}} ({{columns}} Spalten)",
       "directUploadHint": "Dateien über 30 MiB werden beim Probelauf direkt in den Speicher übertragen; der Fortschritt wird dort angezeigt.",
+      "encodingConverted": "Datei war Windows-1252, Umlaute wurden umgewandelt.",
       "tooLarge": "Die Datei ist zu groß. Maximal {{max}} MiB sind möglich.",
       "back": "Zurück",
       "continue": "Weiter"
@@ -2180,7 +2212,7 @@
     },
     "events": {
       "title": "Ereignisse",
-      "description": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
+      "info": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2193,11 +2225,19 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Teile bereit"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater und zugewiesener Mechaniker",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater",
+        "WORKSHOP_PART_REQUESTED": "Serviceberater und Teiledienst",
+        "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker"
+      },
+      "recipientsLine": "An: {{who}} am Auftragsstandort",
+      "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht."
     },
     "quietHours": {
       "title": "Ruhezeiten",
-      "description": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
+      "info": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
       "enabled": "Ruhezeiten verwenden",
       "from": "Von",
       "to": "Bis",
@@ -2227,7 +2267,8 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
-    }
+    },
+    "infoLabel": "Hinweis"
   },
   "customFields": {
     "legalNotice": "Hinweis zur DSGVO: Ihre Werkstatt ist Verantwortlicher für diese Felder, benötigt eine gültige Rechtsgrundlage, muss das Verzeichnis von Verarbeitungstätigkeiten aktuell halten und darf keine Daten auf Vorrat erheben.",
@@ -2295,7 +2336,12 @@
       "copyFailed": "Kopieren fehlgeschlagen",
       "slug": "Kennung",
       "save": "Speichern",
-      "saved": "Link gespeichert"
+      "saved": "Link gespeichert",
+      "slugHelp": "Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).",
+      "preview": "Neuer Link:",
+      "changeTitle": "Kennung ändern?",
+      "changeBody": "Der bisherige Link funktioniert dann nicht mehr. Bereits verschickte oder veröffentlichte Links müssen ersetzt werden.",
+      "changeConfirm": "Kennung ändern"
     },
     "types": {
       "title": "Terminarten",
@@ -2496,6 +2542,23 @@
         "PERMANENT_FAILURE": "Dauerhafter Fehler",
         "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
       }
+    },
+    "ping": {
+      "label": "Letztes Testergebnis",
+      "outcome": {
+        "DELIVERED": "Zugestellt (HTTP {{status}})",
+        "DELIVERED_NOSTATUS": "Zugestellt",
+        "NETWORK_ERROR": "Nicht erreichbar (Netz/DNS/Zertifikat) – Adresse prüfen.",
+        "TIMEOUT": "Keine Antwort (Zeitüberschreitung) – Partner prüfen.",
+        "BLOCKED_TARGET": "Ziel nicht öffentlich – HTTPS-Adresse verwenden.",
+        "REDIRECT_NOT_FOLLOWED": "Weiterleitung ({{status}}) – endgültige URL eintragen.",
+        "PAYLOAD_TOO_LARGE": "Nachricht zu groß – Support kontaktieren.",
+        "HTTP_ERROR": "Partner antwortet {{status}} – Antwort prüfen.",
+        "HTTP_401": "Partner antwortet 401 – Signatur/Secret prüfen.",
+        "HTTP_403": "Partner antwortet 403 – Zugriff prüfen.",
+        "HTTP_404": "Partner antwortet 404 – URL prüfen.",
+        "HTTP_5XX": "Partner antwortet {{status}} – später erneut testen."
+      }
     }
   },
   "scopeNote": {
@@ -2524,5 +2587,23 @@
       "failed": "Übernahme fehlgeschlagen"
     },
     "hintLabel": "Hinweis zur Übernahme"
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Nicht konfiguriert",
+      "configured": "Eingerichtet, nicht getestet",
+      "connected": "Verbunden",
+      "error": "Fehler"
+    },
+    "test": "Verbindung testen",
+    "testing": "Teste …",
+    "saveFirst": "Erst speichern, dann testen.",
+    "result": {
+      "adapter_unknown": "Adapter nicht verfügbar. Bitte neu wählen.",
+      "credential_invalid": "Zugangsdaten unlesbar. Bitte neu eintragen.",
+      "project_id_missing": "Google-Projekt-ID fehlt.",
+      "provider_rejected": "Google lehnt die Zugangsdaten ab.",
+      "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
+    }
   }
 }

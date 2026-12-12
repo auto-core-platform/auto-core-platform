@@ -1,6 +1,7 @@
 {
   "generic": {
-    "unexpected": "An unexpected error occurred."
+    "unexpected": "An unexpected error occurred.",
+    "requestTimeout": "The server is not responding. Please try again."
   },
   "codes": {
     "ACCOUNTING_MAPPING_INCOMPLETE": "Accounting mapping is incomplete.",
@@ -163,6 +164,7 @@
     "DASHBOARD_WIDGET_LIMIT": "Maximum number of dashboard widgets reached.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "The default bin still holds stock of this item.",
     "DEVICE_BINDING_MISMATCH": "Device binding mismatch.",
+    "DRY_RUN_FLAG_INVALID": "Dry run flag invalid.",
     "DRY_RUN_NOT_SUPPORTED": "Dry run not supported.",
     "DUNNING_BLOCK_REASON_REQUIRED": "A dunning block requires a reason.",
     "DUPLICATE_CUSTOMER": "A customer with this email or VAT ID already exists.",
@@ -284,6 +286,8 @@
     "IMPORT_CORE_PART_PENDING_TAX_REVIEW": "Core and deposit amounts are stored as an attribute only. Tax handling follows after review.",
     "IMPORT_CUSTOMER_ANONYMIZED": "Customer is anonymized and was skipped.",
     "IMPORT_CUSTOMER_GDPR_INACTIVE": "Customer was skipped due to inactivity without open matters.",
+    "IMPORT_CUSTOMER_NAME_REQUIRED": "The name is missing. Enter a first name, last name or company.",
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN": "Unknown customer type – imported as private.",
     "IMPORT_DESCRIPTION_REQUIRED": "The description is missing. Enter a description for this row.",
     "IMPORT_DIRECT_UPLOAD_CONTENT_TYPE": "This file type is not supported. Upload a CSV file.",
     "IMPORT_DIRECT_UPLOAD_INVALID": "The file could not be prepared for import. Upload it again.",
@@ -413,12 +417,14 @@
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Every invoice line needs a description.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Invoice line quantity must be greater than zero.",
     "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": "Line {{line}}: The VAT rate must be one of {{rates}} percent.",
+    "INVOICE_LINE_ORDER_MISMATCH": "An invoice line references a workshop line of another order.",
     "INVOICE_NEXT_NUMBER_TOO_LOW": "The next number must be higher than the highest issued number ({{highestIssued}}).",
     "INVOICE_NOT_DRAFT": "Discounts can only be updated on DRAFT invoices.",
     "INVOICE_PAYMENT_TERMS_MISSING": "No payment term is set for the customer or the business. Please add a payment term.",
     "INVOICE_PREFIX_INVALID": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "The source changed while posting. Reload and try again.",
     "INVOICE_TOTAL_NEGATIVE": "An invoice total cannot be negative. Use a credit note for corrections.",
+    "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Workshop invoice drafts are changed in the workshop invoice flow.",
     "LABOR_CATEGORY_UNKNOWN": "The labor category was not found. Check the category; the row is imported without it.",
     "LABOR_FITMENT_KEY_CONFLICT": "The external ID is already linked to a fitment with another make, model, years or engine. Check the row.",
     "LABOR_FITMENT_STANDARD_AW_INVALID": "The standard time must be greater than zero (max. 2 decimals).",
@@ -570,6 +576,7 @@
     "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Online booking request not found.",
     "ONLINE_BOOKING_REQUEST_NOT_HELD": "Online booking request not held.",
     "ONLINE_BOOKING_SLOT_TAKEN": "This time is no longer free. Please choose another.",
+    "ONLINE_BOOKING_SLUG_INVALID": "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
     "ONLINE_BOOKING_SLUG_TAKEN": "This booking link is already in use.",
     "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "This plate belongs to another customer. Check the holder in the vehicle record.",
     "OPERATION_FENCED": "Operation fenced.",
