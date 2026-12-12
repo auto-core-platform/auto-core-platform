@@ -648,7 +648,7 @@ describe('AccountingExportReadinessPage', () => {
       renderPage()
 
       const label = deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY
-      expect(screen.getByRole('button', { name: new RegExp(`^${label} \\d`) })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d`) })).toBeInTheDocument()
       expect(label).not.toMatch(/\bDE\b|Deutschland/)
     })
 

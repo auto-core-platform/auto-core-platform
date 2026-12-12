@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 
 const MARGIN_TEXT =
   'Mit diesem Profil nicht exportierbar. Manuell buchen. Differenzbesteuerung gibt es nur im DATEV-Profil.';
@@ -104,6 +105,70 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
       await testInfo.attach('what-to-do-margin-row-de-375', {
         body: await page.screenshot(),
         contentType: 'image/png',
+      });
+    });
+  });
+
+  test.describe('country reason (AUT-1297)', () => {
+    const COUNTRY_LABEL = deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY;
+    const COUNTRY_TEXT = deFinance.accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY;
+    const COUNTRY_DOCUMENTS = [
+      { id: 'inv-country', number: 'RE-2026-0001', status: 'BLOCKED' as const, blockerCode: 'UNSUPPORTED_EXPORT_COUNTRY' },
+    ];
+
+    async function openCountry(page: Page) {
+      return mockAccountingReadinessPage(page, COUNTRY_DOCUMENTS, {
+        summary: { reasons: [{ code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 }] },
+      });
+    }
+
+    async function expectCountryReason(page: Page) {
+      expect(COUNTRY_LABEL).not.toMatch(/außerhalb|Deutschland/);
+      expect(COUNTRY_TEXT).toContain('DATEV: DE, RZL/BMD: AT');
+      await expect(page.getByRole('button', { name: new RegExp(`^${COUNTRY_LABEL} 1`) })).toBeVisible();
+      const row = page.getByRole('row', { name: /RE-2026-0001/ });
+      await expect(row.getByText(COUNTRY_LABEL)).toBeVisible();
+      await row.getByText('Was tun?').click();
+      await expect(row.getByText(COUNTRY_TEXT)).toBeVisible();
+      await page.getByRole('combobox', { name: deFinance.accountingExportReadiness.reasonFilter }).click();
+      await expect(page.getByRole('option', { name: COUNTRY_LABEL })).toBeVisible();
+    }
+
+    test('WHEN a document is blocked by the country reason THEN chip, filter option and row show the neutral text', async ({ page }, testInfo) => {
+      const { consoleErrors, failedResponses } = await openCountry(page);
+      await page.goto(READINESS_URL);
+      await page.waitForLoadState('networkidle');
+
+      await expectCountryReason(page);
+      expect(failedResponses, 'failed API responses').toEqual([]);
+      expect(consoleErrors, 'console errors').toEqual([]);
+      await testInfo.attach('country-reason-neutral-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test.describe('phone', () => {
+      test.use({ viewport: { width: 375, height: 900 }, hasTouch: true });
+
+      test('WHEN opened at 375px THEN the country reason shows in chip, row text and filter option', async ({ page }, testInfo) => {
+        const { consoleErrors, failedResponses } = await openCountry(page);
+        await page.goto(READINESS_URL);
+        await page.waitForLoadState('networkidle');
+
+        await expect(page.getByRole('button', { name: new RegExp(`^${COUNTRY_LABEL} 1`) })).toBeVisible();
+        const card = page.getByText('RE-2026-0001').locator('xpath=ancestor::*[.//*[normalize-space()="Was tun?"]][1]');
+        await expect(card.getByText(COUNTRY_LABEL)).toBeVisible();
+        await card.getByText('Was tun?').tap();
+        await expect(card.getByText(COUNTRY_TEXT)).toBeVisible();
+        await page.getByRole('combobox', { name: deFinance.accountingExportReadiness.reasonFilter }).click();
+        await expect(page.getByRole('option', { name: COUNTRY_LABEL })).toBeVisible();
+        expect(failedResponses, 'failed API responses').toEqual([]);
+        expect(consoleErrors, 'console errors').toEqual([]);
+        await testInfo.attach('country-reason-neutral-de-375', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
     });
   });
