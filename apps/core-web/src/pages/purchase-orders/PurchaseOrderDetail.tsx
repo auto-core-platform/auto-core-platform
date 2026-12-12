@@ -37,6 +37,7 @@ import { useActionParamDispatch } from "@/features/actions/use-action-dialog-par
 import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./receive-quantities";
 import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
+import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
@@ -148,6 +149,7 @@ export default function PurchaseOrderDetail() {
 
   const { id } = useParams<{ id: string }>();
   const markAsSent = useMarkPOSent();
+  const handleDelete = usePurchaseOrderDelete(id);
   const { data: po, isLoading, error } = usePurchaseOrder(id!);
   useDocumentTitle(po?.order_number);
   const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
@@ -179,6 +181,7 @@ export default function PurchaseOrderDetail() {
         onMarkAsSent={handleMarkAsSent}
         onSend={editAccess.openSend}
         onReceive={() => setIsReceiveDialogOpen(true)}
+        onDelete={handleDelete}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

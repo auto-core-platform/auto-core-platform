@@ -220,6 +220,7 @@ describe('PurchaseOrderDetail behavior', () => {
   let updateMutate: ReturnType<typeof vi.fn>
   let addMutate: ReturnType<typeof vi.fn>
   let deleteMutate: ReturnType<typeof vi.fn>
+  let deleteOrderAsync: ReturnType<typeof vi.fn>
   let receiveMutate: ReturnType<typeof vi.fn>
   let markAsSentAsync: ReturnType<typeof vi.fn>
 
@@ -270,6 +271,8 @@ describe('PurchaseOrderDetail behavior', () => {
       isPending: false,
     })
     asMock(purchaseOrderApi.useAddPOItems).mockReturnValue({ mutate: addMutate, isPending: false })
+    deleteOrderAsync = vi.fn().mockResolvedValue('po-1')
+    asMock(purchaseOrderApi.useDeletePurchaseOrder).mockReturnValue({ mutateAsync: deleteOrderAsync })
     asMock(purchaseOrderApi.useDeletePOItem).mockReturnValue({ mutate: deleteMutate })
     asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue({
       data: [],
@@ -402,6 +405,58 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
       },
     )
+
+    describe('AUT-1573 delete draft from the header menu', () => {
+      const openMenu = async () => {
+        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
+        fireEvent.click(await screen.findByRole('menuitem', { name: detail.deleteDraft }))
+      }
+      const confirm = () =>
+        fireEvent.click(
+          within(screen.getByRole('alertdialog')).getByRole('button', { name: deFinance.actions.delete }),
+        )
+
+      it('WHEN the draft delete is confirmed THEN it is deleted and the list opens', async () => {
+        renderPage()
+        await openMenu()
+        expect(deleteOrderAsync).not.toHaveBeenCalled()
+        confirm()
+        await vi.waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/purchase-orders'))
+        expect(deleteOrderAsync).toHaveBeenCalledWith('po-1')
+        expect(toast.success).toHaveBeenCalledWith(deFinance.purchaseOrders.list.deleted)
+      })
+
+      it('WHEN the confirmation is cancelled THEN nothing is deleted', async () => {
+        renderPage()
+        await openMenu()
+        fireEvent.click(
+          within(screen.getByRole('alertdialog')).getByRole('button', { name: deCommon.actions.cancel }),
+        )
+        expect(deleteOrderAsync).not.toHaveBeenCalled()
+        expect(navigateMock).not.toHaveBeenCalledWith('/purchase-orders')
+      })
+
+      it('WHEN the delete fails THEN the error is shown and the detail stays', async () => {
+        deleteOrderAsync.mockRejectedValue(new Error('boom'))
+        renderPage()
+        await openMenu()
+        confirm()
+        await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+        expect(navigateMock).not.toHaveBeenCalledWith('/purchase-orders')
+      })
+
+      it.each(['SENT', 'PARTIAL', 'COMPLETED'] as const)('does not offer the menu for a %s order', (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        expect(screen.queryByTestId('po-more-menu')).not.toBeInTheDocument()
+      })
+
+      it('does not offer the menu to a read-only role', () => {
+        roleMock.role = 'DEMO'
+        renderPage()
+        expect(screen.queryByTestId('po-more-menu')).not.toBeInTheDocument()
+      })
+    })
 
     it('disables the bill button without unbilled receipts of this order', () => {
       setUnbilled([{ purchaseOrderNumber: 'PO-OTHER' }])
