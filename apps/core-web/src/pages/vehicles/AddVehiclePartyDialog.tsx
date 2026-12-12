@@ -10,10 +10,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
-import { VEHICLE_PARTY_ROLES, formatVehiclePartyRole, type VehiclePartyRole } from './vehicle-party-model'
-
-/** PREVIOUS_OWNER needs an end date and OWNER is changed via "Halter wechseln", so neither is offered here. */
-const ADDABLE_ROLES = VEHICLE_PARTY_ROLES.filter((option) => option !== 'PREVIOUS_OWNER' && option !== 'OWNER')
+import { MANUAL_PARTY_ROLES, formatVehiclePartyRole, type VehiclePartyRole } from './vehicle-party-model'
 
 type AddVehiclePartyDialogProps = {
   vehicleId: string
@@ -71,7 +68,7 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ADDABLE_ROLES.map((option) => (
+                {MANUAL_PARTY_ROLES.map((option) => (
                   <SelectItem key={option} value={option}>
                     {formatVehiclePartyRole(option)}
                   </SelectItem>
