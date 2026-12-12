@@ -49,4 +49,21 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
       contentType: 'image/png',
     });
   });
+
+  test('AUT-1305: WHEN the user exports CSV THEN the date column is DD.MM.YYYY, not the displayed "10. Nov. 2026"', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockReadiness(page, [], 2);
+    await new AutoCorePage(page, deFinance.accountingExportReadiness.title).navigate('/finance/accounting-export-readiness');
+    await expect(page.getByText('RE-2026-0002')).toBeVisible();
+
+    const lines = await downloadCsvLines(page);
+
+    expect(lines[1]!.split(';')[2]).toBe('10.11.2026');
+    expect(lines.join('\n')).not.toContain('Nov.');
+    expect(errors).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-csv-date-numeric-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });
