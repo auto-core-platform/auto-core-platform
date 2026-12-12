@@ -20,6 +20,7 @@ import { EmployeeAccountCell } from '@/components/hr/EmployeeAccountField'
 import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
+import { useEmployeeDetailParam } from '@/components/hr/use-employee-detail-param'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -268,7 +269,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const patchLeaveBalanceMutation = usePatchLeaveBalance()
   const [formState, setFormState] = React.useState<EmployeeFormState>(defaultFormState)
   const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
-  const [sheetOpen, setSheetOpen] = React.useState(false)
+  const { employeeId: detailId, openEmployee, closeEmployee } = useEmployeeDetailParam()
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
@@ -379,15 +380,29 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
 
-  const openDetails = React.useCallback(
+  const showDetails = React.useCallback(
     (employee: Employee) => {
       setSelectedEmployee(employee)
       setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
       setSheetAllowanceDays('')
-      setSheetOpen(true)
     },
     [setCarryoverDays, setSelectedEmployee],
   )
+  const openDetails = React.useCallback(
+    (employee: Employee) => {
+      showDetails(employee)
+      openEmployee(employee.id)
+    },
+    [openEmployee, showDetails],
+  )
+  // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
+  const listLoaded = responseData !== undefined
+  React.useEffect(() => {
+    if (!detailId || !listLoaded || selectedSnapshot?.id === detailId) return
+    const linked = employees.find((employee) => employee.id === detailId)
+    if (linked) showDetails(linked)
+    else closeEmployee()
+  }, [closeEmployee, detailId, employees, listLoaded, selectedSnapshot?.id, showDetails])
 
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
@@ -689,8 +704,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       </Dialog>
 
       <EmployeeDetailSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        open={detailId !== null && selectedEmployee?.id === detailId}
+        onOpenChange={(open) => { if (!open) closeEmployee() }}
         employee={selectedEmployee}
         canEdit={hasHrEditAccess}
         canEditMaster={hasHrEditAccess && canUpdateEmployee}
