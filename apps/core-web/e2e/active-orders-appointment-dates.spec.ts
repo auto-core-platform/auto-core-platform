@@ -57,13 +57,13 @@ async function mockJson(page: Page, path: string | RegExp, body: unknown) {
   })
 }
 
-/** Console errors, page errors, failed requests and API responses >= 400 of the flow. */
+/** Console errors, page errors, failed requests and API responses >= 400 of the flow (502 = unmocked endpoint without backend in the preview server). */
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
-  page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/') && errors.push(`${response.status()} ${response.url()}`))
+  page.on('response', (response) => response.status() >= 400 && response.status() !== 502 && response.url().includes('/api/') && errors.push(`${response.status()} ${response.url()}`))
   return errors
 }
 
@@ -142,7 +142,11 @@ test.describe('AUT-1118 Aktive Aufträge appointment dates', () => {
     await expect(link).toHaveAttribute('href', `/workshop/orders/${scheduledWorkshopOrder.id}`)
     const box = await link.boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await expect(page.getByRole('tabpanel').getByRole('listitem').filter({ has: link })).toHaveCount(1)
+    await expect(
+      page.getByRole('tabpanel').locator('li', {
+        has: page.locator('a[href^="/workshop/orders/"]', { hasText: scheduledWorkshopOrder.order_number }),
+      }),
+    ).toHaveCount(1)
     await expect(page.getByRole('tabpanel').getByRole('table')).toHaveCount(0)
     await link.scrollIntoViewIfNeeded()
     expect(errors).toEqual([])
