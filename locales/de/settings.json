@@ -569,8 +569,10 @@
       "title": "Zugangsdaten (einmalig sichtbar)",
       "username": "Benutzername",
       "accessKey": "Zugangsschlüssel",
-      "token": "AuthenticationToken",
-      "done": "Fertig"
+      "token": "Authentifizierungs-Token",
+      "done": "Fertig",
+      "groupedKey": "Zugangsschlüssel in Blöcken",
+      "nextStep": "Danach: Module wählen, Installation und Benutzer verknüpfen."
     },
     "rotateDialog": {
       "title": "Schlüssel erneuern?",
@@ -587,7 +589,9 @@
       "nameLabel": "Name",
       "add": "Installation hinzufügen",
       "empty": "Keine Installation.",
-      "idInvalid": "Gültige ID (GUID) eingeben."
+      "idInvalid": "Gültige ID (GUID) eingeben.",
+      "idHintLabel": "Hinweis zur Installations-ID",
+      "idHint": "Die ID zeigt autoscan am Gerät. Erst die Zugangsdaten am Gerät eintragen und eine Anfrage senden."
     },
     "mappings": {
       "storageCode": "Lagercode",
@@ -607,7 +611,9 @@
       "staffUser": "Mitarbeiter",
       "add": "Verknüpfung hinzufügen",
       "empty": "Keine Verknüpfung.",
-      "required": "ID und Mitarbeiter wählen."
+      "required": "ID und Mitarbeiter wählen.",
+      "idHintLabel": "Hinweis zur Benutzer-ID",
+      "idHint": "Die Benutzer-ID zeigt autoscan am Gerät beim angemeldeten Benutzer."
     },
     "requests": {
       "empty": "Noch keine Anfragen.",
@@ -633,6 +639,20 @@
       "ledger": "Lagerbuch",
       "operations": {
         "TransferArticle": "Umlagern"
+      }
+    },
+    "setup": {
+      "title": "Einrichtung",
+      "ready": "Bereit",
+      "done": "erledigt",
+      "open": "offen",
+      "noModules": "Kein Modul aktiv: Der Scanner kann nichts. Module wählen.",
+      "steps": {
+        "credentials": "Zugangsdaten",
+        "modules": "Module",
+        "installations": "Installation",
+        "users": "Benutzer",
+        "connected": "Gekoppelt"
       }
     }
   },
