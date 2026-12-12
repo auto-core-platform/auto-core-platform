@@ -41,7 +41,7 @@ export function PickerlRecordsTable({
           <div className='flex flex-wrap items-baseline justify-between gap-x-3'>
             <span className='font-medium'>{String(record.inspected_on).slice(0, 10)}</span>
             <span>
-              <span className='text-muted-foreground'>{t('pickerlSection.columns.sticker')} </span>
+              <span className='text-muted-foreground'>{t('pickerlSection.columns.sticker')}: </span>
               {String(record.plaketten_valid_until_month).padStart(2, '0')}/{record.plaketten_valid_until_year}
             </span>
           </div>

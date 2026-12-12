@@ -4,6 +4,8 @@ import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockVehicleStockRow } from './utils/mock-factories'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 import { controlsOutsideTheirCard, controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /** AUT-792: the vehicle detail header stacks on a phone, the Pickerl actions wrap inside the card and the tabs fit. */
@@ -86,6 +88,11 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
   // AUT-1760: the Pickerl records stay readable without cut-off values or sideways scroll at desktop, tablet and phone widths.
   for (const width of [1440, 768, 390]) {
     test(`AUT-1760 WHEN a vehicle with a long inspection station opens at ${width}px THEN no Pickerl value is cut off`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await ensureDefaultScopeContextHandshake(page)
+      for (const path of ['/api/me/sites', '/api/saved-views', `/api/vehicles/${vehicle.id}/notices`, `/api/tyre-sets/by-vehicle/${vehicle.id}`, `/api/tyre-sets/by-customer/${vehicle.customer.id}`]) {
+        await mockJson(page, path, [])
+      }
       await page.setViewportSize({ width, height: 900 })
       await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
       await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
@@ -105,13 +112,16 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
 
       const entry = page.getByTestId('pickerl-record')
       await expect(entry).toContainText('Prüfstelle Autohaus Mustermann Wien Nord GmbH')
+      await expect(entry).toContainText(deVehicles.pickerlSection.sourceEbv)
       await expect(entry).toContainText('2026-03-01')
       await expect(entry).toContainText('03/2027')
       expect(await entry.evaluate((node) => [...node.querySelectorAll<HTMLElement>('*')].filter((n) => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
       const box = (await entry.boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
+      if (width === 390) await expectNoPageScroll(page)
       await entry.scrollIntoViewIfNeeded()
       await testInfo.attach(`pickerl-records-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
     })
   }
 

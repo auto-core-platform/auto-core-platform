@@ -169,6 +169,7 @@ describe('VehiclePickerlSection', () => {
     expect(entry).toHaveTextContent('2026-03-01')
     expect(entry).toHaveTextContent('03/2028')
     expect(entry).toHaveTextContent('Prüfstelle Autohaus Mustermann Wien Nord')
+    expect(entry).toHaveTextContent('EBV importiert')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
