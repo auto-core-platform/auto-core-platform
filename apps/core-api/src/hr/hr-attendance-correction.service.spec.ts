@@ -144,6 +144,21 @@ describe('HrAttendanceCorrectionService', () => {
     expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
   });
 
+  it('rejects a correction in the future with HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE', async () => {
+    stubOriginal();
+
+    await expect(
+      service.correct('evt-auto', {
+        occurredAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        reason: 'Tippfehler',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+    });
+    expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a missing reason with ATTENDANCE_NOTE_REQUIRED', async () => {
     await expect(
       service.cancel('evt-auto', { reason: '  ' }),

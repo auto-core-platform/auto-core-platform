@@ -563,6 +563,21 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         });
     });
 
+    it('rejects a correction with occurredAt in the future and writes no row', async () => {
+      const before = await listDay(-4);
+      await post(ownerAuthToken, `/api/hr/attendance/${clockInId}/correct`, {
+        occurredAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        type: 'CLOCK_IN',
+        reason: 'Tippfehler beim Datum',
+      })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE');
+        });
+      const after = await listDay(-4);
+      expect(after.body).toEqual(before.body);
+    });
+
     it('cancels an entry with a reason and rejects a second cancel', async () => {
       const list = await listDay(-1);
       const todayIn = list.body.find((e: { type: string }) => e.type === 'CLOCK_IN');

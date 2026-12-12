@@ -17,6 +17,7 @@ import {
   ATTENDANCE_EVENT_ALREADY_CANCELLED,
   ATTENDANCE_EVENT_NOT_FOUND,
   deriveAttendanceState,
+  assertNotInFuture,
   EFFECTIVE_ATTENDANCE_WHERE,
   findSequenceViolation,
   loadSequenceWindow,
@@ -69,6 +70,7 @@ export class HrAttendanceCorrectionService {
           'Invalid occurredAt timestamp',
         );
       }
+      assertNotInFuture(occurredAt);
     }
     return this.apply(eventId, reason, { type: dto.type, occurredAt });
   }
