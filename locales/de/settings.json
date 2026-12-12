@@ -2401,7 +2401,13 @@
     "summerDay": "Sommer: Tag",
     "summerMonth": "Sommer: Monat",
     "winterDay": "Winter: Tag",
-    "winterMonth": "Winter: Monat"
+    "winterMonth": "Winter: Monat",
+    "fee": {
+      "title": "Einlagerungsgebühr",
+      "info": "Netto je Saison. Leer = keine Gebühr. Mit dem Einlagern wird die Gebühr als Position auf den gewählten Auftrag gesetzt, abwählbar.",
+      "amount": "Betrag netto (€)",
+      "text": "Text der Position"
+    }
   },
   "webhooks": {
     "createButton": "+ Webhook",
