@@ -218,9 +218,39 @@ function DashboardWidgetCard({
   )
 }
 
-export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
+function HiddenWidgetsNote({ count }: { count: number }) {
+  const { t } = useTranslation('common')
+  if (count <= 0) return null
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="widgets-hidden-note">
+      {t('dashboard.hiddenWidgets', { count })}
+    </p>
+  )
+}
+
+function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: () => void }) {
   const { t } = useTranslation('common')
   const { t: tw } = useTranslation('workshop')
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
+            <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
+          </div>
+          <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={onAdd}>
+            {tw('dashboard.addWidget')}
+          </Button>
+        </div>
+        <HiddenWidgetsNote count={hiddenCount} />
+      </CardContent>
+    </Card>
+  )
+}
+
+export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
+  const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { widgets, addWidget, storageKey, isLoading, isError, reload } = useDashboardWidgets()
   const removeWidget = useRemoveWidgetWithUndo()
@@ -232,11 +262,6 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
   const hiddenCount = widgets.length - visibleWidgets.length
-  const hiddenNote = hiddenCount > 0 ? (
-    <p className="text-sm text-muted-foreground" data-testid="widgets-hidden-note">
-      {t('dashboard.hiddenWidgets', { count: hiddenCount })}
-    </p>
-  ) : null
 
   if (isLoading) {
     return (
@@ -268,21 +293,8 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   if (visibleWidgets.length === 0) {
     return (
       <>
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5">
-              <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
-              <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
-            </div>
-            <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={() => setPickerOpen(true)}>
-              {tw('dashboard.addWidget')}
-            </Button>
-          </div>
-          {hiddenNote}
-        </CardContent>
-      </Card>
-      {picker}
+        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
+        {picker}
       </>
     )
   }
@@ -326,7 +338,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         )
       })}
     </div>
-    {hiddenNote}
+    <HiddenWidgetsNote count={hiddenCount} />
     {picker}
     </>
   )
