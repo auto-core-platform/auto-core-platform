@@ -97,6 +97,7 @@ export function addReceiptLines(
     catalogItemName: string
     quantityPending: number
     lastUnitCost: number
+    unit: string
   }>,
   taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
 ): BillLine[] {
@@ -443,6 +444,7 @@ export function usePurchaseBillLines(params: {
     catalogItemName: string
     quantityPending: number
     lastUnitCost: number
+    unit: string
   }>
   stagedItem: StagedBillItem | null
   taxDefaults: LineTaxDefaults
@@ -787,6 +789,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     otherInventory: vendorData.otherInventory,
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,
     receiptSummaries: vendorData.receiptSummaries,
+    unbilledItems: vendorData.unbilledItems,
     selectedReceiptIds: linesManager.selectedReceiptIds,
     freeTextCandidate,
     totals,

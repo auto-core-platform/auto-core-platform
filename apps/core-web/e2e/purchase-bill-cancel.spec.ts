@@ -45,7 +45,7 @@ async function mockBill(page: Page, options: Options = {}) {
     await route.fulfill(json(released ? [{
       purchaseOrderItemId: 'poi-1', purchaseOrderId: 'po-1', purchaseOrderNumber: 'PO-2026-001',
       catalogItemId: 'cat-1', catalogItemName: 'Bremsbeläge vorne', quantityReceived: 2, quantityInvoiced: 2,
-      quantityPending: 0, lastUnitCost: 50,
+      quantityPending: 0, lastUnitCost: 50, unit: 'pcs',
     }] : []))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/cancel`), async (route) => {

@@ -113,6 +113,7 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
       existing.lineCount += 1
       existing.pendingQuantity += item.quantityPending
       existing.pendingAmount += pendingAmount
+      if (!existing.units.includes(item.unit)) existing.units = [...existing.units, item.unit].sort()
     } else {
       grouped.set(item.purchaseOrderId, {
         id: item.purchaseOrderId,
@@ -120,6 +121,7 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
         lineCount: 1,
         pendingQuantity: item.quantityPending,
         pendingAmount,
+        units: [item.unit],
       })
     }
   }
@@ -127,10 +129,25 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))
 }
 
+/** The unit to print after a summed quantity; null when units are mixed (no sum across units). */
+export function receiptQuantityUnit(units: string[]): string | null {
+  return units.length === 1 ? units[0] : null
+}
+
 /** Quantity, net amount and line count a receipt contributes to the bill being edited. */
-export function summarizeReceiptInBill(lines: BillLine[], receiptId: string) {
+export function summarizeReceiptInBill(
+  lines: BillLine[],
+  receiptId: string,
+  unitByItemId: ReadonlyMap<string, string>,
+) {
   const own = lines.filter((line) => line.receiptId === receiptId)
+  const units = new Set<string>()
+  for (const line of own) {
+    const unit = line.purchaseOrderItemId ? unitByItemId.get(line.purchaseOrderItemId) : undefined
+    if (unit) units.add(unit)
+  }
   return {
+    units: Array.from(units).sort(),
     lineCount: own.length,
     quantity: own.reduce((sum, line) => sum + line.quantity, 0),
     amount: own.reduce((sum, line) => sum + line.quantity * line.unitCost, 0),

@@ -12,6 +12,7 @@ import {
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   summarizeReceiptInBill,
+  receiptQuantityUnit,
   getBillLineLimitError,
   calculateBillTotals,
   groupReceiptSummaries,
@@ -133,6 +134,7 @@ describe('groupReceiptSummaries', () => {
         quantityInvoiced: 0,
         quantityPending: 2,
         lastUnitCost: 10,
+        unit: 'pcs',
       },
       {
         purchaseOrderItemId: 'poi-1',
@@ -144,6 +146,7 @@ describe('groupReceiptSummaries', () => {
         quantityInvoiced: 0,
         quantityPending: 1,
         lastUnitCost: 5,
+        unit: 'l',
       },
       {
         purchaseOrderItemId: 'poi-3',
@@ -155,6 +158,7 @@ describe('groupReceiptSummaries', () => {
         quantityInvoiced: 1,
         quantityPending: 2,
         lastUnitCost: 4,
+        unit: 'pcs',
       },
     ]
 
@@ -165,6 +169,7 @@ describe('groupReceiptSummaries', () => {
         lineCount: 2,
         pendingQuantity: 3,
         pendingAmount: 13,
+        units: ['l', 'pcs'],
       },
       {
         id: 'po-b',
@@ -172,6 +177,7 @@ describe('groupReceiptSummaries', () => {
         lineCount: 1,
         pendingQuantity: 2,
         pendingAmount: 20,
+        units: ['pcs'],
       },
     ])
   })
@@ -414,16 +420,31 @@ describe('getBillLineLimitError', () => {
   })
 })
 
+describe('receiptQuantityUnit', () => {
+  it('returns the unit only when all units agree', () => {
+    expect(receiptQuantityUnit(['l'])).toBe('l')
+    expect(receiptQuantityUnit(['l', 'pcs'])).toBeNull()
+    expect(receiptQuantityUnit([])).toBeNull()
+  })
+})
+
 describe('summarizeReceiptInBill', () => {
   const line = (receiptId: string | undefined, quantity: number, unitCost: number): BillLine =>
-    ({ tempId: `${receiptId}-${quantity}`, source: 'receipt', receiptId, description: 'x', quantity, unitCost, taxRate: 20, taxCode: 'DOMESTIC' }) as BillLine
+    ({ tempId: `${receiptId}-${quantity}`, source: 'receipt', receiptId, purchaseOrderItemId: `poi-${receiptId}-${quantity}`, description: 'x', quantity, unitCost, taxRate: 20, taxCode: 'DOMESTIC' }) as BillLine
 
   it('sums quantity, amount and lines of the given receipt only', () => {
     const lines = [line('po-1', 6, 17), line('po-1', 2, 5), line('po-2', 9, 1)]
-    expect(summarizeReceiptInBill(lines, 'po-1')).toEqual({ lineCount: 2, quantity: 8, amount: 112 })
+    const units = new Map([['poi-po-1-6', 'l'], ['poi-po-1-2', 'l']])
+    expect(summarizeReceiptInBill(lines, 'po-1', units)).toEqual({ lineCount: 2, quantity: 8, amount: 112, units: ['l'] })
+  })
+
+  it('reports every unit of a mixed receipt so no quantity is summed across units', () => {
+    const lines = [line('po-1', 20, 5), line('po-1', 6, 17)]
+    const units = new Map([['poi-po-1-20', 'l'], ['poi-po-1-6', 'pcs']])
+    expect(summarizeReceiptInBill(lines, 'po-1', units).units).toEqual(['l', 'pcs'])
   })
 
   it('returns zeros when the receipt is not in the bill', () => {
-    expect(summarizeReceiptInBill([], 'po-1')).toEqual({ lineCount: 0, quantity: 0, amount: 0 })
+    expect(summarizeReceiptInBill([], 'po-1', new Map())).toEqual({ lineCount: 0, quantity: 0, amount: 0, units: [] })
   })
 })

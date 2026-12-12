@@ -1,18 +1,54 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ReceiptText } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { summarizeReceiptInBill } from '../bill-utils'
+import { receiptQuantityUnit, summarizeReceiptInBill } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
+import type { ReceiptSummary } from '../types'
+
+const UNIT_KEYS: Record<string, string> = {
+  pcs: 'shared.unitShort.pcs',
+  l: 'shared.unitShort.l',
+  m: 'shared.unitShort.m',
+  kg: 'shared.unitShort.kg',
+  set: 'shared.unitShort.set',
+}
 
 export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
+
+  const unitByItemId = useMemo(
+    () => new Map(form.unbilledItems.map((item) => [item.purchaseOrderItemId, item.unit])),
+    [form.unbilledItems],
+  )
+
+  function describeReceipt(
+    receipt: ReceiptSummary,
+    inBill: ReturnType<typeof summarizeReceiptInBill> | null,
+  ): string {
+    const source = inBill ?? { lineCount: receipt.lineCount, quantity: receipt.pendingQuantity, units: receipt.units }
+    const unit = receiptQuantityUnit(source.units)
+    const count = source.lineCount
+    // Mixed units (l + pcs) must not be added up: show the line count only.
+    if (unit === null) {
+      return inBill
+        ? t('purchaseBills.form.receiptInBillMixed', { count })
+        : t('shared.lineCountPendingMixed', { count })
+    }
+    const qty = t('shared.quantityWithUnit', {
+      qty: source.quantity,
+      unit: t(UNIT_KEYS[unit] ?? 'shared.unitShort.pcs', { defaultValue: unit }),
+    })
+    return inBill
+      ? t('purchaseBills.form.receiptInBill', { count, qty })
+      : t('shared.lineCountPending', { count, qty })
+  }
 
   if (!form.vendorId) return null
 
@@ -39,7 +75,7 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
 
           {form.filteredReceiptSummaries.map((receipt) => {
             const isChecked = form.selectedReceiptIds.includes(receipt.id)
-            const inBill = isChecked ? summarizeReceiptInBill(form.lines, receipt.id) : null
+            const inBill = isChecked ? summarizeReceiptInBill(form.lines, receipt.id, unitByItemId) : null
             return (
               <label
                 key={receipt.id}
@@ -57,15 +93,7 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
                       {t('purchaseBills.form.receiptOrder', { number: receipt.number })}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {inBill
-                        ? t('purchaseBills.form.receiptInBill', {
-                            count: inBill.lineCount,
-                            qty: inBill.quantity,
-                          })
-                        : t('shared.lineCountPending', {
-                            count: receipt.lineCount,
-                            qty: receipt.pendingQuantity,
-                          })}
+                      {describeReceipt(receipt, inBill)}
                     </span>
                   </div>
                 </div>
