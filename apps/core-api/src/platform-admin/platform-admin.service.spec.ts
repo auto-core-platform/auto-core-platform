@@ -322,6 +322,22 @@ describe('PlatformAdminService', () => {
     expect(result.data[0]).not.toHaveProperty('plan');
   });
 
+  it.each([
+    [{}, { is_active: true }],
+    [{ includeInactive: true }, {}],
+    [{ onlyInactive: true }, { is_active: false }],
+    [{ includeInactive: true, onlyInactive: true }, { is_active: false }],
+  ])('filters the tenant status for %j', async (query, where) => {
+    mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenant.count.mockResolvedValue(0);
+
+    await service.findAll({ page: 1, limit: 10, ...query });
+
+    expect(mockSystemPrisma.tenant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where }),
+    );
+  });
+
   it('passes search, paging and sort to the database query', async () => {
     mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
     mockSystemPrisma.tenant.count.mockResolvedValue(150);

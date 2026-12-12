@@ -3,6 +3,12 @@
     "pageTitle": "Mandanten",
     "pageDescription": "Plattform-Mandanten und Onboarding-Status verwalten.",
     "createButton": "+ Mandant",
+    "statusFilter": {
+      "label": "Status",
+      "all": "Alle",
+      "active": "Aktiv",
+      "inactive": "Inaktiv"
+    },
     "searchPlaceholder": "Mandanten suchen…",
     "loadFailed": "Mandanten konnten nicht geladen werden.",
     "retry": "Erneut versuchen",

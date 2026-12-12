@@ -48,6 +48,7 @@ import { TenantCharsLeft } from './TenantCharsLeft'
 import { TENANT_NAME_MAX_LENGTH } from './tenant-slug'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
+import { TenantStatusFilter } from './TenantStatusFilter'
 import { useTenantList } from './useTenantList'
 
 type TenantFormState = {
@@ -145,6 +146,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     setPagination,
     handleGlobalFilterChange,
     tableState,
+    status,
+    setStatus,
+    statusCounts,
     onlyOpenSetup,
     toggleOnlyOpenSetup,
     loadedTenants,
@@ -336,11 +340,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
         toolbarFilters={
-          <OnboardingOpenFilter
-            active={onlyOpenSetup}
-            onToggle={toggleOnlyOpenSetup}
-            checkedLimit={checkedLimit}
-          />
+          <>
+            <TenantStatusFilter value={status} counts={statusCounts} onChange={setStatus} />
+            <OnboardingOpenFilter
+              active={onlyOpenSetup}
+              onToggle={toggleOnlyOpenSetup}
+              checkedLimit={checkedLimit}
+            />
+          </>
         }
         setPagination={setPagination}
         setGlobalFilter={handleGlobalFilterChange}

@@ -23552,6 +23552,15 @@
             }
           },
           {
+            "name": "onlyInactive",
+            "required": false,
+            "in": "query",
+            "description": "Only inactive tenants when true (takes precedence over includeInactive)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
