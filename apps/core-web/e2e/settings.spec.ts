@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { DE_HR } from './helpers/de-hr';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
@@ -152,16 +151,11 @@ test.describe('Blueprint: Settings Page', () => {
 
     // 7. Navigate to Employees via overview
     await page.getByRole('link', { name: DE_SETTINGS.page.backToOverview }).click();
-    const employeesResponsePromise = waitForApiResponse('/api/employees');
     await page.locator('main a[href="/settings/employees"]').click();
     await expect(page).toHaveURL(/\/settings\/employees$/);
-    await employeesResponsePromise;
-    await expect(page.getByRole('cell', { name: 'Alex Novak' })).toBeVisible();
-    await expect(page.getByRole('button', { name: DE_SETTINGS.employees.createButton })).toBeVisible();
-
-    await page.getByRole('button', { name: DE_SETTINGS.employees.createButton }).click();
-    await expect(page.getByRole('dialog', { name: DE_HR.employees.createDialog.title })).toBeVisible();
-    await page.keyboard.press('Escape');
+    // AUT-1412: employees live under HR; the settings tab only links there.
+    await expect(page.getByTestId('employee-table')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: DE_SETTINGS.employees.openHr })).toHaveAttribute('href', '/hr/employees');
 
     // 8. Navigate to Bays via overview
     await page.getByRole('link', { name: DE_SETTINGS.page.backToOverview }).click();
@@ -408,7 +402,7 @@ function singleTitleCases(language: 'de' | 'en'): SingleTitleCase[] {
   const removed = removedSectionDescriptions[language];
   return [
     { path: 'bays', title: copy.tabs.bays, paragraph: removed.bays, action: copy.bays.createButton },
-    { path: 'employees', title: copy.tabs.employees, paragraph: removed.employees, action: copy.employees.createButton },
+    { path: 'employees', title: copy.tabs.employees, paragraph: removed.employees },
     { path: 'team', title: copy.tabs.team, paragraph: removed.team, action: copy.team.inviteButton },
     { path: 'api-keys', title: copy.tabs.apiKeys, action: copy.apiKeys.createButton },
     { path: 'audit-logs', title: copy.tabs.auditLogs },

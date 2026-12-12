@@ -98,20 +98,26 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`hr-employees-delete-shown-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('settings: SALES (employee.create) sees "+ Mitarbeiter"', async ({ page }, testInfo) => {
+    test('settings: SALES links to the HR employees page instead of a second table', async ({ page }, testInfo) => {
       const errors = await openAs(page, 'SALES', '/settings/employees')
+      const link = page.getByRole('link', { name: 'Zu Personal' })
+      await expect(link).toHaveAttribute('href', '/hr/employees')
+      await expect(page.getByTestId('employee-table')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toHaveCount(0)
+      await testInfo.attach(`settings-employees-link-shown-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await link.click()
+      await expect(page).toHaveURL(/\/hr\/employees$/)
       await expect(page.getByTestId('employee-table')).toBeVisible()
-      await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toBeVisible()
-      await testInfo.attach(`settings-employees-create-shown-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])
     })
 
-    test('settings: DEMO without employee.create sees no "+ Mitarbeiter"', async ({ page }, testInfo) => {
-      const errors = await openAs(page, 'DEMO', '/settings/employees')
-      await expect(page.getByTestId('employee-table')).toBeVisible()
-      await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toHaveCount(0)
+    test('settings: ACCOUNTING without employee.read sees a hint and no link', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'ACCOUNTING', '/settings/employees')
+      await expect(page.getByTestId('employee-settings-link')).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Zu Personal' })).toHaveCount(0)
+      expect(errors.employeeRequests).toBe(0)
+      await testInfo.attach(`settings-employees-link-hidden-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])
-      await testInfo.attach(`settings-employees-create-hidden-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('SALES (employee.create/update) sees create and rename on the HR page', async ({ page }, testInfo) => {

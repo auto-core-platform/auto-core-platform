@@ -114,7 +114,9 @@
     "webhooks": "Webhooks"
   },
   "employees": {
-    "createButton": "+ Employee"
+    "movedHint": "Manage employees under HR.",
+    "movedHintNoAccess": "Employees are managed under HR.",
+    "openHr": "Go to HR"
   },
   "finance": {
     "subTabs": {
