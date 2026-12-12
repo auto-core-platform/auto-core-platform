@@ -15,6 +15,7 @@ import { useVendor } from '@/api/vendors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
+import { useVendorChangeConfirm } from './useVendorChangeConfirm'
 import {
   appendFreeTextLine,
   applyBillLineUpdates,
@@ -697,20 +698,18 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     grossTotal: totals.grandTotal,
   })
 
-  const handleVendorChange = (nextVendorId: string) => {
-    if (nextVendorId === vendorId) return
-    if (linesManager.lines.length > 0) {
-      const proceed = window.confirm(
-        i18n.t('purchaseBills.form.changeVendorConfirm', { ns: 'finance' }),
-      )
-      if (!proceed) return
-    }
-
+  const applyVendorChange = (nextVendorId: string) => {
     setVendorId(nextVendorId)
     linesManager.setLines([])
     quickEntry.clearQuickEntry()
     queueSave({ vendorId: nextVendorId, lines: [] }, true)
   }
+
+  const { pendingVendorId, handleVendorChange, confirmVendorChange, cancelVendorChange } = useVendorChangeConfirm(
+    vendorId,
+    linesManager.lines.length > 0,
+    applyVendorChange,
+  )
 
   const handleCreateDraft = () =>
     executeCreatePurchaseBillDraft({
@@ -796,6 +795,11 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     isPosting,
     isPending,
     handleVendorChange,
+    pendingVendorId,
+    confirmVendorChange,
+    cancelVendorChange,
+    clearPendingSave,
+    abortInFlightSave,
     toggleReceiptSelection: linesManager.toggleReceiptSelection,
     stagePart: quickEntry.stagePart,
     confirmAddItem: linesManager.confirmAddItem,

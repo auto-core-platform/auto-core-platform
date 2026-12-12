@@ -263,6 +263,24 @@ export function useCopyPurchaseInvoiceAsDraft() {
     })
 }
 
+type CursorCache = { pages?: { data: { id: string }[] }[] }
+
+/** Cursor lists never refetch on invalidation (ADR-0035): drop the deleted draft from the cached rows and the exact count. */
+function removeBillFromCursorLists(queryClient: QueryClient, id: string) {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: purchaseInvoiceKeys.cursorLists() })) {
+        const cache = query.state.data as CursorCache | undefined
+        if (!cache?.pages?.some((page) => page.data.some((row) => row.id === id))) continue
+        queryClient.setQueryData(query.queryKey, {
+            ...cache,
+            pages: cache.pages.map((page) => ({ ...page, data: page.data.filter((row) => row.id !== id) })),
+        })
+    }
+    queryClient.setQueriesData<{ count: number; isCapped: boolean }>(
+        { queryKey: [...purchaseInvoiceKeys.all, 'capped-count'] },
+        (data) => (data && !data.isCapped ? { ...data, count: Math.max(0, data.count - 1) } : data),
+    )
+}
+
 export function useDeletePurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
@@ -276,7 +294,8 @@ export function useDeletePurchaseInvoice() {
             }
             return id
         },
-        onSuccess: () => {
+        onSuccess: (id) => {
+            removeBillFromCursorLists(queryClient, id)
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
         },
     })

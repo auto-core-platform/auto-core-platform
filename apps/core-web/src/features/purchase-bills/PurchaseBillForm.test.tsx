@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { toast } from 'sonner'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 registerGermanUiForTests()
@@ -64,13 +65,14 @@ describe('PurchaseBillForm Characterization', () => {
     asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseApi.usePostPurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
     asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   })
 
-  const renderComponent = (url = '/purchase-bills/bill-1') => {
+  const renderComponent = (url = '/purchase-bills/bill-1', onCancel = vi.fn()) => {
     return render(
       <MemoryRouter initialEntries={[url]}>
         <QueryClientProvider client={queryClient}>
-          <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
+          <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={onCancel} />
         </QueryClientProvider>
       </MemoryRouter>
     )
@@ -92,6 +94,55 @@ describe('PurchaseBillForm Characterization', () => {
         })
       }))
     }, { timeout: 2000 })
+  })
+
+  const openDeleteDialog = async () => {
+    fireEvent.keyDown(screen.getByRole('button', { name: deFinance.purchaseBills.delete.menu }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: deFinance.purchaseBills.delete.title }))
+    return screen.findByRole('alertdialog')
+  }
+
+  it('WHEN the draft is deleted from its menu THEN the dialog names it, the bill is deleted and the list opens', async () => {
+    const deleteBill = vi.fn().mockResolvedValue('bill-1')
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: deleteBill, isPending: false })
+    const onCancel = vi.fn()
+    renderComponent('/purchase-bills/bill-1', onCancel)
+
+    const dialog = await openDeleteDialog()
+    expect(dialog).toHaveTextContent('INV-001')
+    expect(dialog).toHaveTextContent('120,00')
+    expect(deleteBill).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
+
+    await waitFor(() => expect(deleteBill).toHaveBeenCalledWith('bill-1'))
+    await waitFor(() => expect(onCancel).toHaveBeenCalled())
+  })
+
+  it('WHEN the delete dialog is cancelled THEN nothing is deleted and the draft stays open', async () => {
+    const deleteBill = vi.fn()
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: deleteBill, isPending: false })
+    const onCancel = vi.fn()
+    renderComponent('/purchase-bills/bill-1', onCancel)
+
+    const dialog = await openDeleteDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.cancel }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(deleteBill).not.toHaveBeenCalled()
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it('WHEN deleting fails THEN an error toast shows and the draft stays open', async () => {
+    const deleteBill = vi.fn().mockRejectedValue(new Error('boom'))
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: deleteBill, isPending: false })
+    const onCancel = vi.fn()
+    renderComponent('/purchase-bills/bill-1', onCancel)
+
+    const dialog = await openDeleteDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(onCancel).not.toHaveBeenCalled()
   })
 
   it('calculates totals correctly', async () => {
@@ -178,6 +229,7 @@ describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
     asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseApi.usePostPurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
     asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     const tree = (showForm: boolean) => (
       <MemoryRouter>
         <QueryClientProvider client={new QueryClient()}>

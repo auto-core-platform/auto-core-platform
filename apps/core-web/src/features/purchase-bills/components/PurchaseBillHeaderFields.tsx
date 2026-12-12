@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -33,6 +43,20 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           <VendorCombobox value={form.vendorId} onChange={form.handleVendorChange} />
         </div>
       </div>
+      <AlertDialog open={Boolean(form.pendingVendorId)} onOpenChange={(open) => !open && form.cancelVendorChange()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('purchaseBills.form.changeVendorTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('purchaseBills.form.changeVendorConfirm')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="max-md:min-h-11">{t('actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction className="max-md:min-h-11" onClick={form.confirmVendorChange}>
+              {t('purchaseBills.form.changeVendorAction')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="space-y-2">
           <Label htmlFor="vendorInvoiceNumber">{t('purchaseBills.form.vendorBillNumber')}</Label>

@@ -513,7 +513,6 @@
       "subtitle": "Lieferantenrechnungen und Zahlungsstatus verwalten",
       "create": "Rechnung",
       "saveViewTitle": "Eingangsrechnungen",
-      "deleteConfirm": "Diese Eingangsrechnung wirklich löschen?",
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Unbezahlt",
@@ -599,7 +598,9 @@
         "itemAdded": "Position zur Rechnung hinzugefügt",
         "lineRemoved": "Position entfernt",
         "lineRemoveFailed": "Position konnte nicht entfernt werden"
-      }
+      },
+      "changeVendorTitle": "Lieferant wechseln",
+      "changeVendorAction": "Wechseln"
     },
     "payment": {
       "title": "Zahlung erfassen",
@@ -682,6 +683,12 @@
       "soon_one": "Fällig in {{count}} Tag",
       "soon_other": "Fällig in {{count}} Tagen",
       "today": "Heute fällig"
+    },
+    "delete": {
+      "title": "Entwurf löschen",
+      "description": "Entwurf {{number}} von {{vendor}} über {{amount}} löschen?",
+      "menu": "Weitere Aktionen",
+      "noNumber": "ohne Nummer"
     }
   },
   "vendors": {

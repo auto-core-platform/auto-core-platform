@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -76,7 +76,6 @@ describe('PurchaseBillsPage row context Delete', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({
       mutateAsync,
       isPending: false,
@@ -177,11 +176,32 @@ describe('PurchaseBillsPage row context Delete', () => {
     renderPage()
     fireEvent.contextMenu(screen.getByText('VB-001'))
     fireEvent.click(screen.getByRole('button', { name: deFinance.actions.delete }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('VB-001')
+    expect(dialog).toHaveTextContent('Bosch')
+    expect(dialog).toHaveTextContent('100,00')
+    expect(mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
 
     await waitFor(() => {
       expect(mutateAsync).toHaveBeenCalledWith('bill-draft')
     })
     expect(toast.success).toHaveBeenCalledWith(deFinance.purchaseBills.list.deleted)
+  })
+
+  it('does not delete when the dialog is cancelled', async () => {
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill()],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+
+    renderPage()
+    fireEvent.contextMenu(screen.getByText('VB-001'))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.delete }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: deFinance.actions.cancel }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('toasts the backend error when delete is rejected', async () => {
@@ -194,6 +214,7 @@ describe('PurchaseBillsPage row context Delete', () => {
     renderPage()
     fireEvent.contextMenu(screen.getByText('VB-001'))
     fireEvent.click(screen.getByRole('button', { name: deFinance.actions.delete }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: deFinance.actions.delete }))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(deFinance.purchaseBills.list.deleteFailed)
