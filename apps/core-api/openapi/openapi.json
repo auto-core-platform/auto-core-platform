@@ -22018,6 +22018,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelLeaveDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -60438,6 +60448,10 @@
             "type": "string",
             "nullable": true
           },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdByUserId": {
             "type": "string",
             "nullable": true
@@ -60557,6 +60571,16 @@
           "endOn",
           "employeeId"
         ]
+      },
+      "CancelLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional reason for the cancellation"
+          }
+        }
       },
       "LeavePreviewPartDto": {
         "type": "object",

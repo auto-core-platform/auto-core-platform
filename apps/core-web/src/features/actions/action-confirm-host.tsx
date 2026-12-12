@@ -20,7 +20,9 @@ export type EntityActionConfirmRequest = {
   confirmLabel?: string
   cancelLabel?: string
   destructive?: boolean
-  onConfirm: () => void
+  /** Free-text field shown in the dialog (optional); its trimmed, non-empty value is passed to `onConfirm`. */
+  reason?: { label: string; placeholder?: string; maxLength: number }
+  onConfirm: (reason?: string) => void
   /** A ready-made element (the estimate question of AUT-2023) shown as it is, in place of the confirm dialog. */
   element?: ReactElement
 }
@@ -53,10 +55,16 @@ export function EntityActionConfirmHost() {
     }
   }, [])
 
+  const [reason, setReason] = useState('')
+  useEffect(() => {
+    setReason('')
+  }, [pending])
+
   const handleConfirm = () => {
     const callback = pending?.onConfirm
+    const trimmed = reason.trim()
     setActiveConfirmRequest(null)
-    callback?.()
+    callback?.(trimmed || undefined)
   }
 
   return (
@@ -75,6 +83,22 @@ export function EntityActionConfirmHost() {
             <AlertDialogTitle>{pending.title}</AlertDialogTitle>
             <AlertDialogDescription className="whitespace-pre-line">{pending.description}</AlertDialogDescription>
           </AlertDialogHeader>
+          {pending.reason ? (
+            <div className="space-y-2">
+              <label htmlFor="entity-action-confirm-reason" className="text-sm font-medium leading-none">
+                {pending.reason.label}
+              </label>
+              <input
+                id="entity-action-confirm-reason"
+                type="text"
+                className="flex h-9 max-sm:min-h-11 pointer-coarse:min-h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
+                value={reason}
+                maxLength={pending.reason.maxLength}
+                placeholder={pending.reason.placeholder}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </div>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel
               className="max-sm:min-h-11"

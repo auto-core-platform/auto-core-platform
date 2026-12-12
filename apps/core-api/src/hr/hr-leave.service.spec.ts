@@ -790,6 +790,45 @@ describe('HrLeaveService', () => {
       expect(result.status).toBe('CANCELLED');
     });
 
+    it.each([
+      ['a trimmed reason', { reason: '  Krankheit ' }, 'Krankheit'],
+      ['whitespace only', { reason: '   ' }, null],
+      ['no reason', undefined, null],
+    ])('stores %s as cancel_reason', async (_name, dto, expected) => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({ role: 'OWNER' });
+      mockPrisma.leaveRequest.findFirst.mockResolvedValue({
+        id: 'leave-1',
+        employee_id: 'emp-1',
+        start_on: new Date('2026-12-01T00:00:00.000Z'),
+        status: LeaveRequestStatus.BOOKED,
+      });
+      mockPrisma.leaveRequest.update.mockResolvedValue({
+        id: 'leave-1',
+        employee_id: 'emp-1',
+        start_on: new Date('2026-12-01T00:00:00.000Z'),
+        end_on: new Date('2026-12-05T00:00:00.000Z'),
+        status: LeaveRequestStatus.CANCELLED,
+        minutes_charged: 2400,
+        note: null,
+        cancel_reason: expected,
+        created_by_user_id: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await service.cancelLeave('leave-1', dto);
+
+      expect(mockPrisma.leaveRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ tenant_id: expect.any(String) }) }),
+      );
+      expect(mockPrisma.leaveRequest.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: LeaveRequestStatus.CANCELLED, cancel_reason: expected },
+        }),
+      );
+      expect(result.cancelReason).toBe(expected);
+    });
+
     it('rejects when non-admin employee tries to cancel another employee leave', async () => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({
         role: 'SALES',

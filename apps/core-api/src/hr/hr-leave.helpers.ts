@@ -183,6 +183,7 @@ export function toLeaveRequestDto(
     status: booking.status,
     minutesCharged: booking.minutes_charged,
     note: booking.note,
+    cancelReason: booking.cancel_reason,
     createdByUserId: booking.created_by_user_id,
     ...(booking.employee && {
       employee: {
@@ -199,4 +200,11 @@ export function toLeaveRequestDto(
 /** Minutes as hours with at most one decimal, for client-facing error params. */
 export function minutesToHours(minutes: number): string {
   return String(Math.round((minutes / 60) * 10) / 10);
+}
+
+/** The optional cancel reason, trimmed; blank means none. */
+export function normalizeCancelReason(dto?: {
+  reason?: string;
+}): string | null {
+  return dto?.reason?.trim() || null;
 }

@@ -108,8 +108,10 @@ describe('MechanicLeavePage', () => {
     expect(cancelButtons).toHaveLength(1)
     fireEvent.click(cancelButtons[0]!)
     const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(/Urlaub von Lukas Hofer, .+–.+ \(.+\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
+    expect(dialog.textContent).not.toContain('{{')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
-    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith('future', expect.any(Object)))
+    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'future' }, expect.any(Object)))
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
   })
 
@@ -120,7 +122,7 @@ describe('MechanicLeavePage', () => {
     expect(await screen.findAllByTestId('mechanic-leave-booking')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Stornieren' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Stornieren' }))
-    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith('next-year', expect.any(Object)))
+    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'next-year' }, expect.any(Object)))
   })
 
   it('shows the empty state without bookings', async () => {

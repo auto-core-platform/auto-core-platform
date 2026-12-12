@@ -322,9 +322,19 @@ export function isRegisteredEntityActionId(id: string): boolean {
 
 export type EntityActionKind = 'run' | 'navigate' | 'dialog'
 
+/** Optional free-text field of a confirm dialog; its trimmed value reaches `run` as `input.reason`. */
+export type EntityActionConfirmReason = {
+  label: string
+  placeholder?: string
+  maxLength: number
+}
+
+export type EntityActionRunInput = { reason?: string }
+
 export type EntityActionConfirmPrompt = {
   title: string
   description: string
+  reason?: EntityActionConfirmReason
   confirmLabel?: string
   cancelLabel?: string
 }
@@ -374,7 +384,7 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   /** Why a disabled action cannot run; the page shows it as visible text (not yet used by the shared button or Cmd+K). */
   unavailableReason?: (record: TRecord) => string | undefined
   children?: EntityActionChildren<TRecord, TRunContext>
-  run: (record: TRecord, context: TRunContext) => void | Promise<void>
+  run: (record: TRecord, context: TRunContext, input?: EntityActionRunInput) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>
 
 export function resolveEntityActionChildren<TRecord, TRunContext>(
@@ -439,7 +449,7 @@ export function executeEntityAction<TRecord, TRunContext>(
     EntityActionDefinition<TRecord, TRunContext>,
     'confirm' | 'destructive'
   > & {
-    run?: (record: TRecord, context: TRunContext) => void | Promise<void>
+    run?: (record: TRecord, context: TRunContext, input?: EntityActionRunInput) => void | Promise<void>
   },
   record: TRecord,
   runContext: TRunContext,
@@ -459,8 +469,8 @@ export function executeEntityAction<TRecord, TRunContext>(
     requestEntityActionConfirm({
       ...prompt,
       destructive: definition.destructive,
-      onConfirm: () => {
-        void runner(record, runContext)
+      onConfirm: (reason) => {
+        void runner(record, runContext, reason ? { reason } : undefined)
       },
     })
     return

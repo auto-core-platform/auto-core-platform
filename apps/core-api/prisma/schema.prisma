@@ -4884,6 +4884,7 @@ model LeaveRequest {
   status             LeaveRequestStatus @default(BOOKED)
   minutes_charged    Int
   note               String?
+  cancel_reason      String?
   created_by_user_id String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
