@@ -15,6 +15,7 @@ import {
   assertPriorityFree,
 } from './margin-rule.validation.js';
 import type { PreviewMarginRuleDto } from './dto/preview-margin-rule.dto.js';
+import { MARGIN_RULE_ORDER } from './margin-rule.order.js';
 import { calculateRetail } from './retail-from-cost.util.js';
 import {
   type MarginRulePreviewResponseDto,
@@ -53,7 +54,7 @@ export class MarginRuleService {
     const tenantId = await this.tenantContext.getTenantId();
     const rules = await this.prisma.marginRule.findMany({
       where: { tenant_id: tenantId },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: MARGIN_RULE_ORDER,
       include: {
         brand: { select: { id: true, name: true } },
         revenue_group: { select: { id: true, name: true } },
@@ -69,7 +70,7 @@ export class MarginRuleService {
     const tenantId = await this.tenantContext.getTenantId();
     const rules = await this.prisma.marginRule.findMany({
       where: { tenant_id: tenantId, is_active: true },
-      orderBy: { priority: 'asc' },
+      orderBy: MARGIN_RULE_ORDER,
     });
     const items = rules.map((rule) => ({
       id: rule.id,
@@ -91,6 +92,7 @@ export class MarginRuleService {
     const matched = rules.find((rule) => rule.id === calc.rule?.id) ?? null;
     return {
       matched: matched != null,
+      cost: Math.round(dto.cost * 100) / 100,
       rule_id: matched?.id ?? null,
       rule_name: matched?.name ?? null,
       basis: calc.basis,

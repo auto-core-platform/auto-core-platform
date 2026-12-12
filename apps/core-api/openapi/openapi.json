@@ -65923,6 +65923,10 @@
             "type": "boolean",
             "description": "Whether a rule matches the sample"
           },
+          "cost": {
+            "type": "number",
+            "description": "Cost used for the calculation, rounded to cents"
+          },
           "rule_id": {
             "type": "string",
             "nullable": true
@@ -65966,7 +65970,8 @@
           }
         },
         "required": [
-          "matched"
+          "matched",
+          "cost"
         ]
       },
       "MarginRoundingStrategy": {

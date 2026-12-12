@@ -32,6 +32,7 @@ function watchForErrors(page: Page, ignoreStatus: number[] = []) {
 
 const MATCH = {
   matched: true,
+  cost: 12.35,
   rule_id: "r1",
   rule_name: "Kleinteile",
   basis: "COST",
@@ -42,6 +43,7 @@ const MATCH = {
 };
 const NO_MATCH = {
   matched: false,
+  cost: 99,
   rule_id: null,
   rule_name: null,
   basis: null,

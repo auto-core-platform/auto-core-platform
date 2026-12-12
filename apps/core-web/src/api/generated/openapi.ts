@@ -19938,6 +19938,8 @@ export interface components {
         MarginRulePreviewResponseDto: {
             /** @description Whether a rule matches the sample */
             matched: boolean;
+            /** @description Cost used for the calculation, rounded to cents */
+            cost: number;
             rule_id?: string | null;
             rule_name?: string | null;
             /**

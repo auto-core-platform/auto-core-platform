@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { MARGIN_RULE_ORDER } from './margin-rule.order.js';
 import { MarginRuleService } from './margin-rule.service.js';
 
 describe('MarginRuleService', () => {
@@ -83,10 +84,12 @@ describe('MarginRuleService', () => {
       expect(mockPrisma.marginRule.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { tenant_id: 'tenant-1', is_active: true },
+          orderBy: MARGIN_RULE_ORDER,
         }),
       );
       expect(result).toMatchObject({
         matched: true,
+        cost: 12.35,
         rule_name: 'Kleinteile',
         basis: 'COST',
         markup_percent: 60,

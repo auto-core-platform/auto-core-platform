@@ -116,6 +116,11 @@ export class MarginRulePreviewResponseDto {
   @ApiProperty({ description: 'Whether a rule matches the sample' })
   matched!: boolean;
 
+  @ApiProperty({
+    description: 'Cost used for the calculation, rounded to cents',
+  })
+  cost!: number;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   rule_id!: string | null;
 

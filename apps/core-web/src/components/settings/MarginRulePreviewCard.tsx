@@ -40,13 +40,7 @@ export function parseDecimalInput(raw: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function PreviewResult({
-  result,
-  cost,
-}: {
-  result: MarginRulePreview;
-  cost: number;
-}) {
+function PreviewResult({ result }: { result: MarginRulePreview }) {
   const { t } = useTranslation("settings");
   const name = result.rule_name ?? "";
   let text: string;
@@ -67,7 +61,7 @@ function PreviewResult({
         ? t("marginRules.preview.resultRrp", shared)
         : t("marginRules.preview.resultMarkup", {
             ...shared,
-            cost: formatCurrency(cost),
+            cost: formatCurrency(result.cost),
             factor: formatNumber(1 + (result.markup_percent ?? 0) / 100, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 4,
@@ -221,12 +215,7 @@ export function MarginRulePreviewCard({
             ) : null}
             {t("marginRules.preview.submit")}
           </Button>
-          {preview.data ? (
-            <PreviewResult
-              result={preview.data}
-              cost={preview.variables?.cost ?? 0}
-            />
-          ) : null}
+          {preview.data ? <PreviewResult result={preview.data} /> : null}
         </form>
       </CardContent>
     </Card>

@@ -15,14 +15,13 @@ vi.mock("@/api/margin-rules", () => ({ usePreviewMarginRule: vi.fn() }));
 const copy = deSettings.marginRules.preview;
 const mutate = vi.fn();
 
-function mockPreview(data?: MarginRulePreview, variables?: { cost: number }) {
+function mockPreview(data?: MarginRulePreview) {
   (
     marginRulesApi.usePreviewMarginRule as ReturnType<typeof vi.fn>
   ).mockReturnValue({
     mutate,
     isPending: false,
     data,
-    variables,
   });
 }
 
@@ -65,23 +64,22 @@ describe("MarginRulePreviewCard", () => {
   });
 
   it("shows rule, calculation and rounded retail price", () => {
-    mockPreview(
-      {
-        matched: true,
-        rule_id: "r1",
-        rule_name: "Kleinteile",
-        basis: "COST",
-        markup_percent: 60,
-        raw_price: 19.76,
-        rounding: "ROUND_90",
-        retail_price: 19.9,
-      },
-      { cost: 12.35 },
-    );
+    mockPreview({
+      matched: true,
+      cost: 12.35,
+      rule_id: "r1",
+      rule_name: "Kleinteile",
+      basis: "COST",
+      markup_percent: 60,
+      raw_price: 19.76,
+      rounding: "ROUND_90",
+      retail_price: 19.9,
+    });
     renderCard();
     const result = screen.getByRole("status");
     expect(result).toHaveTextContent("Kleinteile");
     expect(result).toHaveTextContent("1,60");
+    expect(result).toHaveTextContent("12,35");
     expect(result).toHaveTextContent("19,76");
     expect(result).toHaveTextContent("19,90");
   });
@@ -89,6 +87,7 @@ describe("MarginRulePreviewCard", () => {
   it("shows the empty state when no rule applies", () => {
     mockPreview({
       matched: false,
+      cost: 99,
       rule_id: null,
       rule_name: null,
       basis: null,
