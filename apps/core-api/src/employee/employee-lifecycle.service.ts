@@ -75,6 +75,7 @@ export class EmployeeLifecycleService {
     name: string,
     isActive: boolean,
   ): Promise<void> {
+    // site-scope-exempt: orders without a site must count too (AUT-2219)
     const linkedOrders = await db.workshopOrder.count({
       where: { tenant_id: tenantId, mechanic_id: id },
     });
@@ -207,27 +208,25 @@ export class EmployeeLifecycleService {
     name: string,
   ): Promise<EmployeeDeleteResponseDto> {
     try {
-      await this.prisma.$transaction(async (tx) => {
-        // Lock the row: a concurrent FK reference needs FOR KEY SHARE and waits.
-        // eslint-disable-next-line no-restricted-syntax -- AUT-2219: row lock (FOR UPDATE) is not expressible in typed Prisma; tenant_id bound.
-        const locked = await tx.$queryRaw<{ id: string }[]>`
-          SELECT id FROM employees WHERE id = ${id} AND tenant_id = ${tenantId} FOR UPDATE`;
-        if (locked.length === 0) {
-          throw employeeNotFound(id);
-        }
-        await this.assertNoWorkshopOrders(tx, tenantId, id, name, false);
-        await this.assertNoLinkedRecords(tx, tenantId, id, name);
-        const deleted = await tx.employee.deleteMany({
-          where: { id, tenant_id: tenantId },
-        });
-        if (deleted.count === 0) {
-          throw employeeNotFound(id);
-        }
-      });
+      // Serializable: a link created concurrently to the counted rows makes
+      // one side fail with P2034 instead of SetNull silently clearing it.
+      await this.prisma.$transaction(
+        async (tx) => {
+          await this.assertNoWorkshopOrders(tx, tenantId, id, name, false);
+          await this.assertNoLinkedRecords(tx, tenantId, id, name);
+          const deleted = await tx.employee.deleteMany({
+            where: { id, tenant_id: tenantId },
+          });
+          if (deleted.count === 0) {
+            throw employeeNotFound(id);
+          }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
+        (error.code === 'P2003' || error.code === 'P2034')
       ) {
         throw deleteConflict(
           EMPLOYEE_HAS_LINKED_RECORDS_CODE,

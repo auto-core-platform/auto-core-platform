@@ -68,7 +68,6 @@ const mockPrisma = {
   loanerBooking: { count: jest.fn().mockResolvedValue(0) },
   tyreSetEvent: { count: jest.fn().mockResolvedValue(0) },
   $transaction: jest.fn(),
-  $queryRaw: jest.fn(),
 };
 
 const mockScheduleService = {
@@ -111,7 +110,6 @@ describe('EmployeeService', () => {
       async (callback: (transaction: typeof mockPrisma) => unknown) =>
         callback(mockPrisma),
     );
-    mockPrisma.$queryRaw.mockResolvedValue([{ id: 'emp-1' }]);
     mockPrisma.site.findFirst.mockResolvedValue({
       timezone: 'Europe/Vienna',
     });

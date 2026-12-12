@@ -7,7 +7,6 @@ describe('EmployeeLifecycleService', () => {
   let service: EmployeeLifecycleService;
   const mockPrisma = {
     $transaction: jest.fn(),
-    $queryRaw: jest.fn(),
     loanerBooking: { count: jest.fn() },
     tyreSetEvent: { count: jest.fn() },
     employee: {
@@ -49,7 +48,6 @@ describe('EmployeeLifecycleService', () => {
     mockPrisma.inspectorEvidenceRevision.count.mockResolvedValue(0);
     mockPrisma.loanerBooking.count.mockResolvedValue(0);
     mockPrisma.tyreSetEvent.count.mockResolvedValue(0);
-    mockPrisma.$queryRaw.mockResolvedValue([{ id: 'emp-1' }]);
     mockPrisma.$transaction.mockImplementation(
       (fn: (tx: unknown) => Promise<unknown>) => fn(mockPrisma),
     );
@@ -273,26 +271,39 @@ describe('EmployeeLifecycleService', () => {
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
 
-  it('locks the employee row inside a transaction before checking and deleting', async () => {
+  it('runs checks and delete in one serializable transaction', async () => {
     setupInactive();
     mockPrisma.employee.deleteMany.mockResolvedValue({ count: 1 });
 
     await service.remove('tenant-1', 'emp-1');
 
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      mockPrisma.workshopOrder.count.mock.invocationCallOrder[0],
-    );
+    expect(mockPrisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
   });
 
-  it('throws NotFound when the locked employee row is gone', async () => {
+  it('maps a serialization failure (P2034) to a linked-records conflict', async () => {
     setupInactive();
-    mockPrisma.$queryRaw.mockResolvedValue([]);
+    mockPrisma.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('conflict', {
+        code: 'P2034',
+        clientVersion: '0',
+      }),
+    );
+
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_HAS_LINKED_RECORDS' },
+    });
+  });
+
+  it('throws NotFound when the employee row is gone', async () => {
+    setupInactive();
+    mockPrisma.employee.deleteMany.mockResolvedValue({ count: 0 });
 
     await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
       response: { code: 'EMPLOYEE_NOT_FOUND' },
     });
-    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.employee.deleteMany).toHaveBeenCalledTimes(1);
   });
 });
