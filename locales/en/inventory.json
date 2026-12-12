@@ -96,7 +96,6 @@
   },
   "itemInfoCard": {
     "title": "Item Info",
-    "idLabel": "ID: {{id}}",
     "skuLockedHint": "SKU is locked to preserve traceability across documents.",
     "brand": "Brand",
     "selectBrand": "Select brand",

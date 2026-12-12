@@ -96,7 +96,6 @@
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
-    "idLabel": "ID: {{id}}",
     "skuLockedHint": "Die SKU bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
     "brand": "Marke",
     "selectBrand": "Marke wählen",
