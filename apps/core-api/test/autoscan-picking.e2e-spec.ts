@@ -34,8 +34,8 @@ const at = (isoDate: string, hhmmUtc: string) =>
 
 type Scanner = SeededScanner & { userId: string };
 
-/** AUT-2441: daily tyre hotel picking lists (`DepotOrder`) as SOAP summaries and details. */
-describe('autoscan tyre hotel picking lists (e2e, AUT-2441)', () => {
+/** AUT-2441/AUT-2443: daily tyre hotel picking lists (`DepotOrder`) as SOAP summaries and details, and the single check-out per scan. */
+describe('autoscan tyre hotel picking lists (e2e, AUT-2441, AUT-2443)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let tenant: TestTenantResult;
@@ -604,6 +604,184 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441)', () => {
         (await call(disabled, operation, fields))['StatusCode'],
       ]).toEqual([operation, 'A30903']);
     }
+  });
+
+  const pick = (
+    booked: Awaited<ReturnType<typeof book>>,
+    fields: Record<string, string> = {},
+    scanner = admin,
+    storage = 'TYRES',
+  ) =>
+    call(
+      scanner,
+      'PickLineItem',
+      {
+        PickingListId: numberOf(FRIDAY, 'WH-1'),
+        PickingLineItemId: booked.assignment.id,
+        Number: booked.set.number,
+        PickedQuantity: '1',
+        FinishPicking: 'false',
+        ...fields,
+      },
+      storage,
+    );
+  const checkOutsOf = (booked: Awaited<ReturnType<typeof book>>) =>
+    tp().tyreSetEvent.findMany({
+      where: { tyre_set_id: booked.set.id, event_type: 'CHECK_OUT' },
+    });
+
+  it('12: the scan of the assigned label checks the set out once and returns the line as 1/1', async () => {
+    const booked = await book({ day: FRIDAY, rack: 'RACK-A', bin: 'B9' });
+
+    const result = await pick(booked);
+
+    expect(result['StatusCode']).toBe('0');
+    const line = result['PickingLineItem'] as Record<string, any>;
+    expect(line['Id']).toBe(booked.assignment.id);
+    expect(line['ActualQuantity']).toBe('1.000');
+    expect(line['TargetQuantity']).toBe('1.000');
+    expect(line['IsPickingFinished']).toBe('true');
+    // The checkout is the linked user's, names the order and keeps the original rack and bin.
+    const events = await checkOutsOf(booked);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      workshop_order_id: booked.order.id,
+      from_location_id: loc['RACK-A'],
+      bin_label: 'B9',
+    });
+    const stored = await tp().tyreSet.findFirstOrThrow({
+      where: { id: booked.set.id },
+    });
+    expect(stored.status).not.toBe('IN_STORAGE');
+    // The refreshed list still shows the line as picked, from its original rack.
+    const refreshed = linesOf(await initOf(numberOf(FRIDAY, 'WH-1'))).find(
+      (l) => l['Id'] === booked.assignment.id,
+    ) as Record<string, any>;
+    expect(refreshed['ActualQuantity']).toBe('1.000');
+    expect(JSON.stringify(refreshed)).toContain('RACK-A');
+  });
+
+  it('13: parallel scans and a retry after a timeout create at most one checkout', async () => {
+    const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
+
+    const results = await Promise.all([
+      pick(booked),
+      pick(booked),
+      pick(booked),
+    ]);
+    const retry = await pick(booked);
+
+    for (const result of [...results, retry]) {
+      expect(result['StatusCode']).toBe('0');
+      expect(result['PickingLineItem']['ActualQuantity']).toBe('1.000');
+    }
+    expect(await checkOutsOf(booked)).toHaveLength(1);
+  });
+
+  it('14: a forged list, line, set number or quantity books nothing', async () => {
+    const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
+    const other = await book({ day: FRIDAY, rack: 'RACK-A' });
+
+    const wrongLine = await pick(booked, { PickingLineItemId: randomUUID() });
+    const wrongSet = await pick(booked, { Number: other.set.number });
+    const otherDay = await pick(booked, {
+      PickingListId: numberOf(TUESDAY, 'WH-1'),
+    });
+    const otherWarehouse = await pick(booked, {
+      PickingListId: numberOf(FRIDAY, 'WH-2'),
+    });
+    const disagreeing = await pick(booked, {
+      PickingListNumber: numberOf(FRIDAY, 'WH-2'),
+    });
+    const noLine = await pick(booked, { PickingLineItemId: '' });
+    const two = await pick(booked, { PickedQuantity: '2' });
+    const zero = await pick(booked, { PickedQuantity: '0' });
+
+    expect(
+      [wrongLine, wrongSet, otherDay, otherWarehouse].map(
+        (r) => r['StatusCode'],
+      ),
+    ).toEqual(['A20604', 'A20604', 'A20604', 'A20604']);
+    expect([disagreeing, two, zero].map((r) => r['StatusCode'])).toEqual([
+      'A10604',
+      'A10604',
+      'A10604',
+    ]);
+    expect(noLine['StatusCode']).toBe('A10601');
+    expect(await checkOutsOf(booked)).toHaveLength(0);
+    expect(await checkOutsOf(other)).toHaveLength(0);
+  });
+
+  it('15: a stale assignment, a moved set and a competing ACP checkout book nothing', async () => {
+    const cancelled = await book({ day: FRIDAY, rack: 'RACK-A' });
+    await tp().workshopOrder.update({
+      where: { id: cancelled.order.id },
+      data: { status: 'CANCELLED' },
+    });
+    const released = await book({ day: FRIDAY, rack: 'RACK-A' });
+    await tp().tyreSetOutboundAssignment.update({
+      where: { id: released.assignment.id },
+      data: { released_at: NOW, released_by_user_id: admin.userId },
+    });
+    const moved = await book({ day: FRIDAY, rack: 'RACK-A' });
+    await tp().tyreSet.update({
+      where: { id: moved.set.id },
+      data: { location_id: loc['RACK-C'] },
+    });
+    const taken = await book({ day: FRIDAY, rack: 'RACK-A' });
+    await tp().tyreSet.update({
+      where: { id: taken.set.id },
+      data: { status: 'ON_VEHICLE', location_id: null, bin_label: null },
+    });
+
+    for (const booked of [cancelled, released, moved, taken]) {
+      expect((await pick(booked))['StatusCode']).toBe('A20604');
+      expect(await checkOutsOf(booked)).toHaveLength(0);
+    }
+  });
+
+  it('16: an ACP checkout of the order wins; the scan then replays it without a second event', async () => {
+    const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
+    await checkOut(booked);
+
+    const result = await pick(booked);
+
+    expect(result['StatusCode']).toBe('0');
+    expect(result['PickingLineItem']['ActualQuantity']).toBe('1.000');
+    expect(await checkOutsOf(booked)).toHaveLength(1);
+  });
+
+  it('17: without tyre.set.check_out, outside the warehouse scope or in another site nothing is booked', async () => {
+    const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
+
+    const asMechanic = await pick(booked, {}, mechanic);
+    const otherScope = await pick(booked, {}, admin, 'WH2');
+    const otherSite = await pick(booked, {}, admin, 'BRANCH');
+
+    expect(asMechanic['StatusCode']).toMatch(/^A3/);
+    expect(otherScope['StatusCode']).toBe('A40601');
+    expect(otherSite['StatusCode']).toBe('A40601');
+    expect(await checkOutsOf(booked)).toHaveLength(0);
+  });
+
+  it('18: FinishPickingList acknowledges, books nothing and leaves open lines available', async () => {
+    const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
+    const number = numberOf(FRIDAY, 'WH-1');
+
+    const done = await call(admin, 'FinishPickingList', { Id: number });
+    const unknown = await call(admin, 'FinishPickingList', {
+      Id: numberOf('2030-01-01', 'WH-1'),
+    });
+    const denied = await call(mechanic, 'FinishPickingList', { Id: number });
+
+    expect(done['StatusCode']).toBe('0');
+    expect(unknown['StatusCode']).toBe('A40601');
+    expect(denied['StatusCode']).toMatch(/^A3/);
+    expect(await checkOutsOf(booked)).toHaveLength(0);
+    const open = linesOf(await initOf(number)).find(
+      (l) => l['Id'] === booked.assignment.id,
+    ) as Record<string, any>;
+    expect(open['IsPickingFinished']).toBe('false');
   });
 
   it("11: tenant scope: another tenant's assigned sets never appear and its list number opens nothing", async () => {

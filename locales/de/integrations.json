@@ -16,6 +16,8 @@
       "A10603": "Der DOT-Code ist ungültig.",
       "A20602": "Dieser Lagerplatz ist bereits belegt.",
       "A20603": "Dieser Einlagerungsauftrag hat kein Fahrzeug.",
+      "A10604": "Es kann nur ein ganzer Satz ausgelagert werden.",
+      "A20604": "Die Zeile hat sich geändert. Bitte die Liste aktualisieren.",
       "A10702": "Die Nummer gehört zu einem Verkaufs- und einem Werkstattauftrag. Bitte den Barcode des Belegs scannen.",
       "A10703": "Die Menge ist keine gültige Zahl.",
       "A20702": "Rückgabe über Reservierung freigeben.",

@@ -129,6 +129,12 @@ describe('scanner operation permissions (ADR-0044 section 2)', () => {
     ['InitPickingList', 'ADMIN', true],
     ['InitPickingList', 'TECH', false],
     ['InitPickingList', 'DEMO', false],
+    ['PickLineItem', 'SALES', true],
+    ['PickLineItem', 'ADMIN', true],
+    ['PickLineItem', 'TECH', false],
+    ['PickLineItem', 'DEMO', false],
+    ['FinishPickingList', 'SALES', true],
+    ['FinishPickingList', 'TECH', false],
   ];
   it.each(matrix)('%s for %s -> %s', (operation, role, allowed) => {
     expect(isScannerOperationAllowed(operation, legacyAccess(role))).toBe(
