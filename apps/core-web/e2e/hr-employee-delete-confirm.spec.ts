@@ -203,6 +203,92 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
   })
 }
 
+/** AUT-2263: stateful backend, so undo, reload, toast expiry and delete-after-deactivate are checked against real list state. */
+async function mockStatefulEmployees(page: Page, deleted: { value: boolean }, calls: string[]) {
+  const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false)]
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })),
+  )
+  await page.route(/\/api\/employees\/e1\/open-orders$/, (route) => route.fulfill(json({ count: 0, orders: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
+    const data = rows.filter((row) => !(deleted.value && row.id === 'e1'))
+    return route.fulfill(json({ data, meta: { total: data.length, page: 1, limit: 100, pageCount: 1 } }))
+  })
+  await page.route(/\/api\/employees\/e1$/, async (route) => {
+    const request = route.request()
+    calls.push(`${request.method()} ${request.postData() ?? ''}`.trim())
+    if (deleted.value) {
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Not found' }) })
+    }
+    if (request.method() === 'PATCH') Object.assign(rows[0], JSON.parse(request.postData() ?? '{}'))
+    return route.fulfill(json(rows[0]))
+  })
+}
+
+async function deactivateAnna(page: Page) {
+  await openRowMenu(page, 'Anna Aktiv')
+  await menuItem(page, 'Deaktivieren').click()
+  await page.getByTestId('employee-deactivate-dialog').getByRole('button', { name: 'Deaktivieren' }).click()
+  await settledDeactivatedToast(page)
+}
+
+const annaRow = (page: Page) =>
+  page.getByRole('row').filter({ hasText: 'Anna Aktiv' }).or(page.getByRole('listitem').filter({ hasText: 'Anna Aktiv' }))
+
+for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
+  test.describe(`Employee deactivate undo state ${label}`, () => {
+    test.use({ viewport: { width, height: 812 } })
+
+    test('Rückgängig makes the employee active again, also after a reload', async ({ page }, testInfo) => {
+      const calls: string[] = []
+      await mockStatefulEmployees(page, { value: false }, calls)
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
+      await deactivateAnna(page)
+      await page.getByRole('button', { name: 'Rückgängig' }).click()
+      await expect.poll(() => calls.some((c) => c.includes('"isActive":true'))).toBe(true)
+      await page.reload()
+      await expect(annaRow(page).getByText('Aktiv', { exact: true }).first()).toBeVisible()
+      await expect(annaRow(page).getByText('Inaktiv', { exact: true })).toHaveCount(0)
+      await testInfo.attach(`employee-undo-reactivated-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('without undo the employee stays inactive after the toast expires', async ({ page }, testInfo) => {
+      const calls: string[] = []
+      await mockStatefulEmployees(page, { value: false }, calls)
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
+      await deactivateAnna(page)
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Mitarbeiter deaktiviert' })).toHaveCount(0, { timeout: 15_000 })
+      await page.reload()
+      await expect(annaRow(page).getByText('Inaktiv', { exact: true }).first()).toBeVisible()
+      expect(calls.filter((c) => c.includes('"isActive":true'))).toHaveLength(0)
+      await testInfo.attach(`employee-deactivated-stays-inactive-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('Rückgängig never brings back an employee deleted meanwhile', async ({ page }, testInfo) => {
+      const deleted = { value: false }
+      const calls: string[] = []
+      await mockStatefulEmployees(page, deleted, calls)
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
+      await deactivateAnna(page)
+      deleted.value = true // removed via Endgültig löschen in another session
+      await page.getByRole('button', { name: 'Rückgängig' }).click()
+      const errorToast = page.locator('[data-sonner-toast][data-type="error"]')
+      await expect(errorToast).toBeVisible()
+      await expect(errorToast).toHaveCSS('opacity', '1')
+      await expect(page.getByText('Mitarbeiter aktiviert')).toHaveCount(0)
+      await testInfo.attach(`employee-undo-after-delete-error-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.reload()
+      // The list must be rendered before "gone" means anything (the splash also has no Anna).
+      await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
+      await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
+      await testInfo.attach(`employee-undo-after-delete-list-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}
+
 /** AUT-1398: on a touch tablet the table has a visible "..." row menu; right-click stays as a shortcut. */
 function collectBrowserErrors(page: Page) {
   const errors: string[] = []
