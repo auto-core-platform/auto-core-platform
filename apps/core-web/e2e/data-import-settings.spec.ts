@@ -4,6 +4,7 @@ import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
+import { collectFlowErrors } from './helpers/flow-errors'
 
 type ImportJobMock = {
   id: string
@@ -185,11 +186,13 @@ async function installImportMocks(
   )
 
   let applyCount = 0
+  let uploadBody: Buffer | null = null
   await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
     if (route.request().method() !== 'POST') {
       await route.continue()
       return
     }
+    uploadBody = route.request().postDataBuffer()
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
@@ -272,7 +275,7 @@ async function installImportMocks(
     })
   })
 
-  return { getApplyCount: () => applyCount }
+  return { getApplyCount: () => applyCount, getUploadBody: () => uploadBody }
 }
 
 test.describe('Data import settings wizard', () => {
@@ -317,8 +320,9 @@ test.describe('Data import settings wizard', () => {
 
   test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
+    const flowErrors = collectFlowErrors(page)
     await installSettingsShellMocks(page)
-    await installImportMocks(page, {})
+    const { getUploadBody } = await installImportMocks(page, {})
 
     const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
     await corePage.navigate('/settings/data-import')
@@ -352,6 +356,14 @@ test.describe('Data import settings wizard', () => {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    const body = getUploadBody()
+    expect(body).not.toBeNull()
+    expect(body!.includes(Buffer.from('Größinger', 'utf8'))).toBe(true)
+    expect(body!.includes(Buffer.from([0xf6, 0xdf]))).toBe(false)
+    expect(flowErrors).toEqual([])
   })
 
   test('error-rows path: filter and download errors CSV', async ({ page }) => {
