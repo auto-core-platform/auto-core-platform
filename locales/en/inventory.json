@@ -576,6 +576,8 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
+      "receiveQtyRequired": "Quantity missing",
+      "destinationBinRequired": "Select a bin",
       "destinationFixed": "Destination fixed",
       "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
       "destinationFixedAria": "Note on the fixed destination bin",
@@ -730,7 +732,9 @@
         "new": "Not stored",
         "inStorage": "In storage",
         "onVehicle": "On Vehicle",
-        "disposed": "Disposed"
+        "disposed": "Disposed",
+        "fee": "Fee",
+        "feeOpen": "Fee open"
       },
       "columns": {
         "number": "Number",
@@ -1006,6 +1010,9 @@
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
     },
+    "fee": {
+      "option": "Storage fee {{amount}} on order"
+    },
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",
       "confirm": "Use anyway",
@@ -1064,5 +1071,12 @@
     "none": "No revenue group",
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Could not load revenue groups."
+  },
+  "retailSuggestion": {
+    "text": "Retail per rule “{{rule}}”: {{price}}",
+    "apply": "Apply",
+    "receiveText": "New retail per rule: {{price}} (now {{current}}) – update with the receipt",
+    "receiveApplied": "Retail price updated",
+    "receiveFailed": "Receipt booked, retail price could not be updated"
   }
 }

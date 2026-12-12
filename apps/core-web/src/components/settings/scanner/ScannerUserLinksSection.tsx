@@ -9,6 +9,7 @@ import {
   type ScannerOptions,
 } from '@/api/scanner-integrations'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -68,7 +69,10 @@ export function ScannerUserLinksSection({ integration, options }: ScannerUserLin
       {revoked ? null : (
         <form onSubmit={submit} className='grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end'>
           <div className='space-y-1'>
-            <Label htmlFor={`scanner-${integration.id}-link-id`}>{t('scanner.links.scannerUserId')}</Label>
+            <div className='flex items-center gap-1'>
+              <Label htmlFor={`scanner-${integration.id}-link-id`}>{t('scanner.links.scannerUserId')}</Label>
+              <InfoHint label={t('scanner.links.idHintLabel')}>{t('scanner.links.idHint')}</InfoHint>
+            </div>
             <Input id={`scanner-${integration.id}-link-id`} className='min-h-11' value={scannerUserId} maxLength={120} onChange={(event) => setScannerUserId(event.target.value)} />
           </div>
           <div className='space-y-1'>

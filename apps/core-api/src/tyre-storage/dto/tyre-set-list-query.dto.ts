@@ -1,7 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { TyreSeason, TyreSetStatus } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
@@ -60,6 +61,18 @@ export class TyreSetListQueryDto {
   @IsOptional()
   @IsDateString()
   dueTo?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Stored sets whose storage fee is not billed for the current season (needs a configured fee).',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  feeOpen?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

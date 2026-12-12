@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 
 import { OneTimeSecretDialog, useOneTimeSecret } from '../OneTimeSecretDialog'
 import { scannerEndpointUrl } from './scanner-endpoint'
+import { groupKey } from './scanner-setup'
 
 type CopyFieldProps = { id: string; label: string; value: string; /** Counts toward lifting the close prompt (access key, token). */ secret?: boolean }
 
@@ -47,7 +48,16 @@ export function ScannerSecretsDialog({ secrets, onClose }: ScannerSecretsDialogP
       <CopyField id='scanner-secret-endpoint' label={t('scanner.endpointLabel')} value={scannerEndpointUrl()} />
       <CopyField id='scanner-secret-username' label={t('scanner.secretsDialog.username')} value={secrets?.basicUsername ?? ''} />
       <CopyField id='scanner-secret-key' label={t('scanner.secretsDialog.accessKey')} secret value={secrets?.accessKey ?? ''} />
+      {secrets ? (
+        <div className='space-y-1'>
+          <p className='text-sm font-medium'>{t('scanner.secretsDialog.groupedKey')}</p>
+          <p data-testid='scanner-secret-key-grouped' className='break-words rounded-md border bg-muted px-3 py-2 font-mono text-base leading-relaxed tracking-wide'>
+            {groupKey(secrets.accessKey)}
+          </p>
+        </div>
+      ) : null}
       <CopyField id='scanner-secret-token' label={t('scanner.secretsDialog.token')} secret value={secrets?.authenticationToken ?? ''} />
+      <p className='text-sm text-muted-foreground'>{t('scanner.secretsDialog.nextStep')}</p>
     </OneTimeSecretDialog>
   )
 }

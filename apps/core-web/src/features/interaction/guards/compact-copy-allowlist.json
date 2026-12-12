@@ -57,7 +57,6 @@
     "components/vehicles/InspectionImportDialog.tsx::key:inspectionImport.description",
     "components/workshop/EstimateSendDialog.tsx::dialog-description",
     "components/workshop/EstimateSendDialog.tsx::key:estimateSend.description",
-    "components/workshop/FitmentSearchModal.tsx::dialog-description",
     "components/workshop/FitmentSearchModal.tsx::key:catalog.fitmentModal.description",
     "components/workshop/InspectionCatalogueReferencePicker.tsx::key:inspection.catalogueRef.description",
     "components/workshop/MechanicFindingAdvisorPanel.tsx::key:mechanicFinding.description",

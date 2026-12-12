@@ -24,6 +24,7 @@ import {
   type SecretReveal,
   type WebhookFormValues,
 } from './webhook-settings-parts'
+import type { WebhookPingEntry } from './webhook-ping-text'
 
 const EMPTY_FORM: WebhookFormValues = { name: '', url: '', events: [] }
 
@@ -47,6 +48,8 @@ export function WebhooksSettingsTab() {
   const [reveal, setReveal] = React.useState<SecretReveal | null>(null)
   const [rotateTarget, setRotateTarget] = React.useState<WebhookEndpoint | null>(null)
   const [revokeTarget, setRevokeTarget] = React.useState<WebhookEndpoint | null>(null)
+
+  const [pings, setPings] = React.useState<Record<string, WebhookPingEntry>>({})
 
   const endpoints = data?.data ?? []
 
@@ -105,9 +108,11 @@ export function WebhooksSettingsTab() {
   const handlePing = async (endpoint: WebhookEndpoint) => {
     try {
       const result = await pingMutation.mutateAsync(endpoint.id)
+      setPings((current) => ({ ...current, [endpoint.id]: { result, at: new Date().toISOString() } }))
       if (result.delivered) toast.success(t('webhooks.toast.pingDelivered'))
       else toast.error(t('webhooks.toast.pingFailed'))
     } catch (mutationError) {
+      setPings((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== endpoint.id)))
       toast.error(getErrorMessage(mutationError, t('webhooks.toast.pingFailed')))
     }
   }
@@ -158,6 +163,7 @@ export function WebhooksSettingsTab() {
             key={endpoint.id}
             endpoint={endpoint}
             pingPending={pingMutation.isPending}
+            lastPing={pings[endpoint.id]}
             enablePending={enableMutation.isPending}
             onEnable={() => void handleEnable(endpoint)}
             onRotate={() => setRotateTarget(endpoint)}

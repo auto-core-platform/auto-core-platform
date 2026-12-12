@@ -1,8 +1,6 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import { getFirebaseAdminAuth } from '../firebase-admin.js';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
 import type { TenantAuthenticatedUser } from '../types/authenticated-user.js';
-import { throwMappedFirebaseRevokeError } from './scope-context-idp-firebase-errors.js';
 import { buildContinuityDigest } from './scope-context-token.js';
 import { assertScopeContextConfigured } from './scope-context-secret.js';
 import { findValidatedActiveSiteIdForTenant } from './scope-context-active-site.js';
@@ -41,11 +39,7 @@ export class ScopeContextLogoutService {
       verified.authTimeSeconds,
     );
 
-    try {
-      await getFirebaseAdminAuth().revokeRefreshTokens(verified.sub);
-    } catch (error) {
-      throwMappedFirebaseRevokeError(error);
-    }
+    await this.idpPort.revokeRefreshTokens(verified.sub);
     const refreshTokensRevokedAt = new Date();
 
     const memberships = await this.systemPrisma.tenantMember.findMany({

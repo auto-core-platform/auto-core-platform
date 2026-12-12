@@ -52,6 +52,13 @@ function OverdueBadge({ item }: { item: LegacyOpenItem }) {
   return item.overdue ? <Badge variant='destructive'>{t('legacyOpenItems.overdue')}</Badge> : null
 }
 
+function SettledBadge({ item }: { item: LegacyOpenItem }) {
+  const { t } = useTranslation('finance')
+  return Number(item.remaining_amount) === 0 ? (
+    <Badge variant='secondary'>{t('legacyOpenItems.settled')}</Badge>
+  ) : null
+}
+
 export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
   const { t } = useTranslation('finance')
   const labels = useItemLabels()
@@ -81,6 +88,7 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
               <TableCell>
                 <span className='mr-2'>{labels.due(item)}</span>
                 <OverdueBadge item={item} />
+                <SettledBadge item={item} />
                 <InstalmentOverdueSummary item={item} />
                 <InstalmentList item={item} />
               </TableCell>
@@ -117,6 +125,7 @@ export function LegacyOpenItemsCards({ items }: { items: LegacyOpenItem[] }) {
               <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
                 <span>{t('legacyOpenItems.columns.dueDate')}: {labels.due(item)}</span>
                 <OverdueBadge item={item} />
+                <SettledBadge item={item} />
               </p>
               <InstalmentOverdueSummary item={item} />
               <InstalmentList item={item} />

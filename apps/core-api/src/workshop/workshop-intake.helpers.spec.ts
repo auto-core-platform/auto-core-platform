@@ -919,6 +919,56 @@ describe('workshop-intake.helpers', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    it.each([{ firstName: '   ', lastName: '  ' }, {}])(
+      'rejects a missing or whitespace-only name %j with CUSTOMER_NAME_REQUIRED and creates no customer (AUT-2229)',
+      async (names) => {
+        const prisma = {
+          customer: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+            create: jest.fn(),
+          },
+        } as any;
+
+        await expect(
+          computeCustomerId(
+            prisma,
+            'tenant-1',
+            asFake<RegisterIntakeDto>({ ...names, createNewCustomer: true }),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'CUSTOMER_NAME_REQUIRED' } });
+        expect(prisma.customer.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('creates the customer with trimmed names when one name is present (AUT-2229)', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest.fn().mockResolvedValue([]),
+          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+        },
+      } as any;
+
+      const id = await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          firstName: '  ',
+          lastName: ' Muster ',
+          createNewCustomer: true,
+        }),
+      );
+      expect(id).toBe('c-new');
+      expect(prisma.customer.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          first_name: '',
+          last_name: 'Muster',
+        }),
+      });
+    });
+
     const emailOwner = {
       id: 'c-email',
       first_name: 'Max',

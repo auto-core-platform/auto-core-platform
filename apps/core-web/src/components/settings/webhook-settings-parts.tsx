@@ -21,6 +21,7 @@ import { formatDateTime } from '@/lib/format'
 import { OneTimeSecretDialog, OneTimeSecretField } from './OneTimeSecretDialog'
 import { WebhookEventPicker } from './webhook-event-picker'
 import { webhookState } from './webhook-endpoint-form'
+import { pingResultText, type WebhookPingEntry } from './webhook-ping-text'
 import { WebhookDeliveriesPanel, WebhookDeliverySummary } from './webhook-deliveries'
 
 export const WEBHOOK_BUTTON_CLASS = 'max-sm:min-h-11'
@@ -30,6 +31,7 @@ export type SecretReveal = { secret: string; rotated: boolean }
 export function WebhookRow(props: {
   endpoint: WebhookEndpointListItem
   pingPending: boolean
+  lastPing?: WebhookPingEntry
   onEnable: () => void
   enablePending: boolean
   onRotate: () => void
@@ -82,6 +84,7 @@ export function WebhookRow(props: {
       </p>
       <WebhookDeliverySummary stats={endpoint} />
       <WebhookDeliveriesPanel endpointId={endpoint.id} canReplay={state !== 'revoked'} deadCount={endpoint.deadCount} />
+      <WebhookPingResult entry={state === 'revoked' ? undefined : props.lastPing} />
       {state === 'revoked' ? null : (
         <div className='flex flex-wrap gap-2'>
           {state === 'disabled' ? (
@@ -101,6 +104,22 @@ export function WebhookRow(props: {
         </div>
       )}
     </li>
+  )
+}
+
+function WebhookPingResult({ entry }: { entry?: WebhookPingEntry }) {
+  const { t } = useTranslation('settings')
+  return (
+    <div role='status'>
+      {entry ? (
+        <p
+          data-testid='webhook-ping-result'
+          className={`text-xs ${entry.result.delivered ? 'text-muted-foreground' : 'text-destructive'}`}
+        >
+          {t('webhooks.ping.label')}: {pingResultText(entry.result, t)} · {formatDateTime(entry.at)}
+        </p>
+      ) : null}
+    </div>
   )
 }
 

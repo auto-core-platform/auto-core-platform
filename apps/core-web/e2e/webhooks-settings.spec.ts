@@ -536,4 +536,55 @@ test.describe("Blueprint: webhook settings", () => {
     await expect(row.getByRole("button", { name: W.retry })).toBeVisible();
     await testInfo.attach("webhooks-delivery-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
+
+  const PING_CASES = [
+    { key: "network", body: { outcome: "NETWORK_ERROR", statusCode: null, delivered: false }, text: W.ping.outcome.NETWORK_ERROR },
+    { key: "401", body: { outcome: "HTTP_ERROR", statusCode: 401, delivered: false }, text: W.ping.outcome.HTTP_401 },
+    { key: "404", body: { outcome: "HTTP_ERROR", statusCode: 404, delivered: false }, text: W.ping.outcome.HTTP_404 },
+  ];
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`a failed test ping shows cause, partner status and time next to the button (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "OWNER", true);
+      await mockWebhooks(page, [seeded]);
+      const errors = trackErrors(page);
+      let pingBody: unknown = PING_CASES[0].body;
+      await page.route(/\/api\/webhook-endpoints\/[^/]+\/test-ping$/, (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(pingBody) }),
+      );
+      await openSettings(page, "/settings/webhooks");
+
+      const row = page.getByTestId("webhook-row");
+      await expect(row.getByTestId("webhook-ping-result")).toHaveCount(0);
+      for (const pingCase of PING_CASES) {
+        pingBody = pingCase.body;
+        await row.getByRole("button", { name: W.actions.testPing }).click();
+        const result = row.getByTestId("webhook-ping-result");
+        await expect(result).toContainText(pingCase.text);
+        await expect(result).toContainText(W.ping.label);
+        await expect(result).toContainText(/\d{1,2}:\d{2}/);
+        await noHorizontalOverflow(page);
+        await result.scrollIntoViewIfNeeded();
+        await testInfo.attach(`webhooks-ping-${pingCase.key}-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+      }
+      // The last result stays on the row after the toast is gone.
+      await expect(page.getByText(W.toast.pingFailed, { exact: true })).toHaveCount(0, { timeout: 15000 });
+      await expect(row.getByTestId("webhook-ping-result")).toContainText(W.ping.outcome.HTTP_404);
+      await testInfo.attach(`webhooks-ping-persisted-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("a delivered test ping shows the HTTP status on the row", async ({ page }, testInfo) => {
+    await enableFlag(page, "OWNER", true);
+    await mockWebhooks(page, [seeded]);
+    await openSettings(page, "/settings/webhooks");
+    const row = page.getByTestId("webhook-row");
+    await row.getByRole("button", { name: W.actions.testPing }).click();
+    await expect(row.getByTestId("webhook-ping-result")).toContainText(W.ping.outcome.DELIVERED.replace("{{status}}", "200"));
+    await testInfo.attach("webhooks-ping-delivered-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
 });

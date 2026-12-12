@@ -89,30 +89,30 @@ function ConsentHistoryMobileList({ history }: { history: NonNullable<HistoryEve
   useTranslation('enums')
 
   return (
-    <ul data-testid='consent-history-mobile-list' className='divide-y divide-border rounded-md border border-border'>
-      {history.map((event) => (
-        <li key={event.id} className='space-y-1.5 px-3 py-2.5 text-sm'>
-          <div className='flex items-baseline justify-between gap-2'>
-            <span className='font-medium text-foreground'>
-              {translateEnumWithGenericFallback('consentPurpose', event.purpose)}
-            </span>
-            <span className='text-xs text-muted-foreground'>
-              {translateEnumWithGenericFallback('consentChannel', event.channel)}
-            </span>
-          </div>
-          <div className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
-            <span>
-              {t('consent.status')}:{' '}
-              <span className='text-foreground'>{formatStatusLabel(event.status)}</span>
-            </span>
-            <span>
-              {t('consent.recorded')}:{' '}
-              <span className='text-foreground'>{formatDateTime(event.recorded_at)}</span>
-            </span>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div data-testid='consent-history-mobile-list' className='rounded-md border border-border'>
+      <div className='grid grid-cols-2 gap-x-4 border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground'>
+        <span>{t('consent.status')}</span>
+        <span>{t('consent.recorded')}</span>
+      </div>
+      <ul className='divide-y divide-border'>
+        {history.map((event) => (
+          <li key={event.id} className='space-y-1.5 px-3 py-2.5 text-sm'>
+            <div className='flex items-baseline justify-between gap-2'>
+              <span className='font-medium text-foreground'>
+                {translateEnumWithGenericFallback('consentPurpose', event.purpose)}
+              </span>
+              <span className='text-xs text-muted-foreground'>
+                {translateEnumWithGenericFallback('consentChannel', event.channel)}
+              </span>
+            </div>
+            <div className='grid grid-cols-2 gap-x-4 text-xs text-foreground'>
+              <span>{formatStatusLabel(event.status)}</span>
+              <span>{formatDateTime(event.recorded_at)}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -189,32 +189,30 @@ function ConsentPreferencesMobileList({ rows }: { rows: ConsentPreferenceRow[] }
   useTranslation('enums')
 
   return (
-    <ul data-testid='consent-preferences-mobile-list' className='divide-y divide-border rounded-md border border-border'>
-      {rows.map((row) => (
-        <li key={`${row.channel}-${row.purpose}`} className='space-y-1.5 px-3 py-2.5 text-sm'>
-          <div className='flex items-baseline justify-between gap-2'>
-            <span className='font-medium text-foreground'>
-              {translateEnumWithGenericFallback('consentPurpose', row.purpose)}
-            </span>
-            <span className='text-xs text-muted-foreground'>
-              {translateEnumWithGenericFallback('consentChannel', row.channel)}
-            </span>
-          </div>
-          <div className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
-            <span>
-              {t('consent.status')}:{' '}
-              <span className='text-foreground'>
-                {row.effective_status ? formatStatusLabel(row.effective_status) : '—'}
+    <div data-testid='consent-preferences-mobile-list' className='rounded-md border border-border'>
+      <div className='grid grid-cols-2 gap-x-4 border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground'>
+        <span>{t('consent.status')}</span>
+        <span>{t('consent.allowed')}</span>
+      </div>
+      <ul className='divide-y divide-border'>
+        {rows.map((row) => (
+          <li key={`${row.channel}-${row.purpose}`} className='space-y-1.5 px-3 py-2.5 text-sm'>
+            <div className='flex items-baseline justify-between gap-2'>
+              <span className='font-medium text-foreground'>
+                {translateEnumWithGenericFallback('consentPurpose', row.purpose)}
               </span>
-            </span>
-            <span>
-              {t('consent.allowed')}:{' '}
-              <span className='text-foreground'>{row.allowed ? t('consent.yes') : t('consent.no')}</span>
-            </span>
-          </div>
-        </li>
-      ))}
-    </ul>
+              <span className='text-xs text-muted-foreground'>
+                {translateEnumWithGenericFallback('consentChannel', row.channel)}
+              </span>
+            </div>
+            <div className='grid grid-cols-2 gap-x-4 text-xs text-foreground'>
+              <span>{row.effective_status ? formatStatusLabel(row.effective_status) : '—'}</span>
+              <span>{row.allowed ? t('consent.yes') : t('consent.no')}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
