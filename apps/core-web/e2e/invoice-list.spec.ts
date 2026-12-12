@@ -140,6 +140,11 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await expect(page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.vehicle })).toBeHidden();
     await expect(page.getByTestId('invoice-customer-vehicle')).toHaveText('L-AB 123 · VW Crafter');
     await regionFits(page);
+
+    await openList(page, '?cols=vehicle');
+    await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('invoice-customer-vehicle')).toHaveCount(0);
+    await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-1599: WHEN the viewport is 1600px THEN the Fahrzeug column shows plate and model, and cols=vehicle hides it', async ({ page }, testInfo) => {
@@ -165,6 +170,10 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     test('AUT-1599: WHEN a draft invoice has a vehicle THEN the phone card shows plate and model (375px)', async ({ page }, testInfo) => {
       await expectVehicleShown(page, testInfo, 'aut-1599-invoice-list-vehicle-de-375');
+      await openList(page, '?cols=vehicle');
+      await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('invoice-customer-vehicle')).toHaveCount(0);
+      await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('keeps the complete product draft number readable at 375px without UUID fragments', async ({ page }, testInfo) => {

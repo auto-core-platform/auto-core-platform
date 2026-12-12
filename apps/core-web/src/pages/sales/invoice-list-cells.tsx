@@ -37,14 +37,17 @@ export function InvoiceDueDateCell({ invoice }: { invoice: Invoice }) {
 export function InvoiceCustomerCell({
   invoice,
   onDismiss,
+  showVehicle = true,
 }: {
   invoice: Invoice
   onDismiss: (localId: string) => void
+  /** False when the user hid the Fahrzeug column: the vehicle line under the customer follows that choice. */
+  showVehicle?: boolean
 }) {
   const failure = (invoice as PendingCreateRow<Invoice>).pendingFailure
   const customerName = formatInvoiceCustomerName(invoice)
   // Below 2xl the Fahrzeug column is hidden by CSS (no room at 1280px), so the vehicle shows under the customer; phone cards use it as subtitle.
-  const vehicleLine = isDataTablePendingRow(invoice) ? '' : Object.values(invoiceVehicleLabel(invoice)).filter(Boolean).join(' · ')
+  const vehicleLine = !showVehicle || isDataTablePendingRow(invoice) ? '' : Object.values(invoiceVehicleLabel(invoice)).filter(Boolean).join(' · ')
   return (
     <div className="md:max-w-[150px]">
       <div className="md:truncate" title={customerName}>{customerName}</div>

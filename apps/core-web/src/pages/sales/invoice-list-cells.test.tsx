@@ -16,15 +16,19 @@ describe('invoice vehicle cell (AUT-1599)', () => {
     expect(invoiceVehicleLabel(withVehicle(vehicle))).toEqual({ plate, model })
   })
 
-  it('WHEN there is no plate and no model THEN the cell renders nothing, and the customer cell has no vehicle line', () => {
+  it('WHEN there is no plate and no model THEN the vehicle cell renders nothing', () => {
     const { container } = render(<InvoiceVehicleCell invoice={withVehicle({ plate: ' ', make: null, model: null })} />)
     expect(container).toBeEmptyDOMElement()
-    render(<InvoiceCustomerCell invoice={withVehicle(null)} onDismiss={() => undefined} />)
-    expect(screen.queryByTestId('invoice-customer-vehicle')).not.toBeInTheDocument()
   })
 
-  it('WHEN the invoice has a vehicle THEN the customer cell shows plate and model as a line', () => {
-    render(<InvoiceCustomerCell invoice={withVehicle({ plate: 'L-AB 123', make: 'VW', model: 'Crafter' })} onDismiss={() => undefined} />)
-    expect(screen.getByTestId('invoice-customer-vehicle')).toHaveTextContent('L-AB 123 · VW Crafter')
+  it.each([
+    ['the invoice has a vehicle and the column is shown', { plate: 'L-AB 123', make: 'VW', model: 'Crafter' }, true, 'L-AB 123 · VW Crafter'],
+    ['the Fahrzeug column is hidden', { plate: 'L-AB 123', make: 'VW', model: 'Crafter' }, false, null],
+    ['the invoice has no vehicle', null, true, null],
+  ])('WHEN %s THEN the customer cell vehicle line is %s', (_name, vehicle, showVehicle, line) => {
+    render(<InvoiceCustomerCell invoice={withVehicle(vehicle)} onDismiss={() => undefined} showVehicle={showVehicle} />)
+    const element = screen.queryByTestId('invoice-customer-vehicle')
+    if (line === null) expect(element).not.toBeInTheDocument()
+    else expect(element).toHaveTextContent(line)
   })
 })

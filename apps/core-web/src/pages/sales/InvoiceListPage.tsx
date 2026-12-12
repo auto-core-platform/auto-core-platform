@@ -121,7 +121,13 @@ export default function InvoiceListPage() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.customer')} compact="wide" />
       ),
-      cell: ({ row }) => <InvoiceCustomerCell invoice={row.original} onDismiss={pending.dismiss} />,
+      cell: ({ row, table }) => (
+        <InvoiceCustomerCell
+          invoice={row.original}
+          onDismiss={pending.dismiss}
+          showVehicle={table.getColumn('vehicle')?.getIsVisible() ?? true}
+        />
+      ),
     },
     {
       id: 'vehicle',
