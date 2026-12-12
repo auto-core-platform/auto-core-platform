@@ -477,6 +477,27 @@ function formatSignedAmount(tx: Pick<BankTransactionItem, 'amount' | 'is_credit'
   return formatCurrency(tx.is_credit ? amount : -amount)
 }
 
+function ReferenceFields({ transaction }: { transaction: BankTransactionItem }) {
+  const { t } = useTranslation('finance')
+  if (!transaction.reference_text && !transaction.bank_ref) return null
+  return (
+    <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
+      {transaction.reference_text ? (
+        <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground xl:flex-1">
+          <span className="mr-1.5 text-xs text-muted-foreground">{t('bankReconciliation.referenceLabel')}:</span>
+          {transaction.reference_text}
+        </p>
+      ) : null}
+      {transaction.bank_ref ? (
+        <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground">
+          <span className="mr-1.5 text-xs text-muted-foreground">{t('bankReconciliation.bankRefLabel')}:</span>
+          <span className="break-all tabular-nums">{transaction.bank_ref}</span>
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function TransactionSummaryHeader({ transaction }: { transaction: BankTransactionItem }) {
   const { t } = useTranslation('finance')
 
@@ -516,26 +537,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
           </div>
         </div>
       </div>
-      {transaction.reference_text || transaction.bank_ref ? (
-        <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
-          {transaction.reference_text ? (
-            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground xl:flex-1">
-              <span className="mr-1.5 text-xs text-muted-foreground">
-                {t('bankReconciliation.referenceLabel')}:
-              </span>
-              {transaction.reference_text}
-            </p>
-          ) : null}
-          {transaction.bank_ref ? (
-            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground">
-              <span className="mr-1.5 text-xs text-muted-foreground">
-                {t('bankReconciliation.bankRefLabel')}:
-              </span>
-              <span className="break-all tabular-nums">{transaction.bank_ref}</span>
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      <ReferenceFields transaction={transaction} />
     </CardHeader>
   )
 }
