@@ -54,6 +54,10 @@ async function mockTransferDialog(
     body: JSON.stringify(body),
   });
 
+  // The workshop order picker of the create dialog (AUT-1670) loads the bays.
+  await page.route(AutoCorePage.apiRouteMatcher("/api/bays"), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0 } })),
+  );
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) =>
     route.fulfill(json([])),
   );

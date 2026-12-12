@@ -20,6 +20,7 @@ import {
   toTransferPayloadLines,
   transferDraftBlocker,
 } from './stock-transfer-create-parts'
+import { contextPayload, TransferContextFields } from './stock-transfer-context-fields'
 import { transferQtyInputId } from './stock-transfer-part-combobox'
 import { useStockTransferCreateForm, type StockTransferCreatePrefill } from './useStockTransferCreateForm'
 import type { StockTransferCreateRequest } from './useStockTransferPendingCreate'
@@ -89,6 +90,7 @@ export function StockTransferCreateDialog({
       fromSiteId,
       toSiteId,
       lines: payloadLines,
+      ...contextPayload(form.context),
       fromSiteName: form.sites.find((site) => site.id === fromSiteId)?.name ?? '',
       toSiteName: form.sites.find((site) => site.id === toSiteId)?.name ?? '',
     })
@@ -155,6 +157,8 @@ export function StockTransferCreateDialog({
             ))}
           </div>
         ) : null}
+
+        <TransferContextFields value={form.context} onChange={form.updateContext} />
 
         <DialogFooter className="max-sm:gap-2">
           <Button variant="outline" onClick={() => handleClose(false)}>
