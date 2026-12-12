@@ -9,7 +9,7 @@ import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readine
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
-/** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden by default. */
+/** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden on tablets only and stays in the CSV. */
 export function useReadinessColumns(legalEntityId: string): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
@@ -105,7 +105,7 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         id: 'site',
         accessorFn: (row) => row.site?.code ?? '',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.site')} />,
-        meta: { mobile: 'hidden', defaultHidden: true },
+        meta: { mobile: 'hidden', hideOnTablet: true, alwaysExport: true, label: t('columns.site') },
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
     ],
