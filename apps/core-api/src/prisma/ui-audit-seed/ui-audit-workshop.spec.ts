@@ -27,6 +27,7 @@ function buildMaster(): UiAuditMasterData {
     bays: { main: ['bay-1', 'bay-2', 'bay-3'], graz: ['bay-g1'] },
     mechanicEmployeeId: 'employee-mechanic',
     advisorEmployeeId: 'employee-advisor',
+    seedEmployeeIds: ['employee-mechanic', 'employee-advisor'],
   };
 }
 
@@ -74,6 +75,7 @@ function buildContext() {
     app,
     prisma: {
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      invoice: { findFirst: jest.fn().mockResolvedValue(null) },
       // No catalog article: the pickable part line is skipped.
       catalogItem: { findFirst: jest.fn().mockResolvedValue(null) },
       // The requested part line of UIA-WO-11.
@@ -86,7 +88,7 @@ function buildContext() {
     admin: { firebaseUid: 'admin', email: 'admin@x', role: 'ADMIN' },
     log: jest.fn(),
   } as unknown as UiAuditSeedContext;
-  return { ctx, intake, tasks, approval };
+  return { ctx, intake, tasks, approval, workshopInvoice, invoices };
 }
 
 describe('seedUiAuditWorkshop: finishing tasks (AUT-2273)', () => {
@@ -167,5 +169,57 @@ describe('seedUiAuditWorkshop: intake next to a scheduled order (AUT-1955)', () 
 
     expect(intake.create).toHaveBeenCalledTimes(1);
     expect(intake.create.mock.calls[0][0].createSeparate).toBeUndefined();
+  });
+});
+
+describe('seedUiAuditWorkshop: continue a stopped run (AUT-1277)', () => {
+  function withExistingOrder(
+    harness: ReturnType<typeof buildContext>,
+    invoice: { id: string; status: string } | null,
+  ) {
+    const prisma = harness.ctx.prisma as unknown as {
+      workshopOrder: { findFirst: jest.Mock };
+      invoice: { findFirst: jest.Mock };
+    };
+    prisma.workshopOrder.findFirst.mockResolvedValue({ id: 'order-existing' });
+    prisma.invoice.findFirst.mockResolvedValue(invoice);
+  }
+
+  it('creates and issues the missing invoice of an order that already exists', async () => {
+    const harness = buildContext();
+    withExistingOrder(harness, null);
+
+    await seedUiAuditWorkshop(harness.ctx, buildMaster(), ['UIA-WO-06']);
+
+    expect(harness.intake.create).not.toHaveBeenCalled();
+    expect(harness.workshopInvoice.createInvoiceFromOrder).toHaveBeenCalledWith(
+      'order-existing',
+    );
+    expect(harness.invoices.issueInvoice).toHaveBeenCalledWith('invoice-1');
+  });
+
+  it('issues an invoice that was left in DRAFT without creating a second one', async () => {
+    const harness = buildContext();
+    withExistingOrder(harness, { id: 'invoice-draft', status: 'DRAFT' });
+
+    await seedUiAuditWorkshop(harness.ctx, buildMaster(), ['UIA-WO-06']);
+
+    expect(
+      harness.workshopInvoice.createInvoiceFromOrder,
+    ).not.toHaveBeenCalled();
+    expect(harness.invoices.issueInvoice).toHaveBeenCalledWith('invoice-draft');
+  });
+
+  it('changes nothing on a second run when the invoice is already issued', async () => {
+    const harness = buildContext();
+    withExistingOrder(harness, { id: 'invoice-1', status: 'ISSUED' });
+
+    await seedUiAuditWorkshop(harness.ctx, buildMaster(), ['UIA-WO-06']);
+
+    expect(harness.intake.create).not.toHaveBeenCalled();
+    expect(
+      harness.workshopInvoice.createInvoiceFromOrder,
+    ).not.toHaveBeenCalled();
+    expect(harness.invoices.issueInvoice).not.toHaveBeenCalled();
   });
 });

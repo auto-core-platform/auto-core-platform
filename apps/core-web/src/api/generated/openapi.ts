@@ -9923,6 +9923,8 @@ export interface components {
              * @description Timestamp when mutation occurred
              */
             occurredAt: string;
+            /** @description True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page */
+            entityDeleted?: boolean;
         };
         AuditLogPaginationMetaDto: {
             /**
@@ -10899,6 +10901,15 @@ export interface components {
          * @enum {string}
          */
         PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
+        PushPreferencesResponseDto: {
+            /** @description Events this user wants as push. Empty by default. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+            /** @description Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none. */
+            quietStartMin: number | null;
+            quietEndMin: number | null;
+            /** @description Events a push can reach this user for, from their employee role. Empty without an active employee record. */
+            receivableEvents: components["schemas"]["PushUserEventType"][];
+        };
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -12673,6 +12684,8 @@ export interface components {
             creditEntries: number;
             debitEntries: number;
             importedCount: number;
+            importedCreditCount: number;
+            importedDebitCount: number;
             duplicateCount: number;
             deduplicated: boolean;
         };
@@ -19440,6 +19453,13 @@ export interface components {
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
             prepareLeadWorkingDays: number;
+            storageFeeCents: number | null;
+            storageFeeDescription: string | null;
+            /**
+             * @description Storage season a fee billed today belongs to; null while no fee is configured.
+             * @example 2026-W
+             */
+            storageFeeCurrentPeriod: string | null;
         };
         UpdateTyreStorageSettingsDto: {
             /** @description Profile-keyed amber overrides; may only raise defaults. Omission preserves saved values; {} resets them. Legal minima cannot change. */
@@ -19458,6 +19478,10 @@ export interface components {
             tyrePrepareListEnabled?: boolean;
             tyreStorageReceiptEnabled?: boolean;
             prepareLeadWorkingDays?: number;
+            /** @description Net storage fee per season in cents; null removes the fee. Omission keeps the saved value. */
+            storageFeeCents?: number | null;
+            /** @description Text of the fee position on the order. */
+            storageFeeDescription?: string | null;
         };
         /** @enum {string} */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";
@@ -19608,6 +19632,11 @@ export interface components {
              */
             swapRemindedAt?: string | null;
             binLabel?: string | null;
+            /**
+             * @description Storage season the fee was put on an order for.
+             * @example 2026-W
+             */
+            storageFeePeriod?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
@@ -19770,6 +19799,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             workshopOrderId?: string;
             odometer?: number;
+            /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
+            billStorageFee?: boolean;
         };
         UpdateTyreSetDto: {
             vehicleId?: Record<string, never>;
@@ -19804,6 +19835,8 @@ export interface components {
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;
+            /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
+            billStorageFee?: boolean;
         };
         TyrePrepareTickDto: {
             workshopOrderId: string;
@@ -24014,7 +24047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PushPreferencesDto"];
+                    "application/json": components["schemas"]["PushPreferencesResponseDto"];
                 };
             };
         };
@@ -26110,6 +26143,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Also show settled items (remaining 0.00); hidden by default */
+                includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -26137,6 +26172,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Also show settled items (remaining 0.00); hidden by default */
+                includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
@@ -35958,8 +35995,8 @@ export interface operations {
             query?: {
                 action?: "CREATE" | "UPDATE" | "SKIP" | "ERROR";
                 hasErrors?: boolean;
-                limit?: string;
-                page?: string;
+                limit?: number;
+                page?: number;
             };
             header?: never;
             path: {
@@ -36358,6 +36395,8 @@ export interface operations {
                 customerId?: string;
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Stored sets whose storage fee is not billed for the current season (needs a configured fee). */
+                feeOpen?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 locationId?: string;
@@ -36398,6 +36437,8 @@ export interface operations {
                 customerId?: string;
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Stored sets whose storage fee is not billed for the current season (needs a configured fee). */
+                feeOpen?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 locationId?: string;

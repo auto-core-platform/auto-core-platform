@@ -248,7 +248,6 @@
       "monthsAria": "Guarantee duration in months",
       "monthsError": "Enter a duration between 1 and 120 months.",
       "terms": "Guarantee terms",
-      "termsHint": "Without a duration, no guarantee block appears on the contract. The guarantee applies in addition to statutory warranty.",
       "repairsNote": "Extensions through repairs are not recorded.",
       "repairsNoteAria": "Show extension note"
     },
@@ -264,8 +263,8 @@
       "allowance": "Trade-in allowance",
       "amountDue": "Amount due after trade-in",
       "amountDueLabel": "Amount due after trade-in:",
-      "hintWithSale": "The buyer’s vehicle is credited against the sale price. The invoice bills the remaining amount.",
-      "hintSaveFirst": "Save the sale first, then add the buyer’s vehicle as a trade-in.",
+      "hintSaveFirst": "Save the sale first.",
+      "hintSaveFirstAria": "Trade-in hint",
       "allowanceLabel": "Allowance (EUR)",
       "vin": "VIN",
       "make": "Make",

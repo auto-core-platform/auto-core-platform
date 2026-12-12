@@ -106,9 +106,6 @@ function GarantieFields({ form, locked }: { form: VehicleSaleForm; locked: boole
           onChange={(event) => form.setGarantieTerms(event.target.value)}
         />
       </label>
-      <p className="text-xs text-muted-foreground">
-        {t('sale.warranty.termsHint')}
-      </p>
     </div>
   )
 }

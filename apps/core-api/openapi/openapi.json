@@ -4123,7 +4123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushPreferencesDto"
+                  "$ref": "#/components/schemas/PushPreferencesResponseDto"
                 }
               }
             }
@@ -8093,6 +8093,15 @@
             }
           },
           {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -8170,6 +8179,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -24635,7 +24653,9 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 200,
+              "type": "number"
             }
           },
           {
@@ -24643,7 +24663,8 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "type": "number"
             }
           }
         ],
@@ -25263,6 +25284,15 @@
             }
           },
           {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -25436,6 +25466,15 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -32287,6 +32326,10 @@
             "type": "string",
             "format": "date-time",
             "description": "Timestamp when mutation occurred"
+          },
+          "entityDeleted": {
+            "type": "boolean",
+            "description": "True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page"
           }
         },
         "required": [
@@ -35496,6 +35539,44 @@
           "WORKSHOP_PARTS_READY"
         ],
         "description": "Events this user wants as push. Empty by default."
+      },
+      "PushPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events this user wants as push. Empty by default.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "quietStartMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none."
+          },
+          "quietEndMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "receivableEvents": {
+            "type": "array",
+            "description": "Events a push can reach this user for, from their employee role. Empty without an active employee record.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          }
+        },
+        "required": [
+          "enabledEvents",
+          "quietStartMin",
+          "quietEndMin",
+          "receivableEvents"
+        ]
       },
       "PushPreferencesDto": {
         "type": "object",
@@ -41687,6 +41768,12 @@
           "importedCount": {
             "type": "number"
           },
+          "importedCreditCount": {
+            "type": "number"
+          },
+          "importedDebitCount": {
+            "type": "number"
+          },
           "duplicateCount": {
             "type": "number"
           },
@@ -41704,6 +41791,8 @@
           "creditEntries",
           "debitEntries",
           "importedCount",
+          "importedCreditCount",
+          "importedDebitCount",
           "duplicateCount",
           "deduplicated"
         ]
@@ -64153,6 +64242,20 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "storageFeeCurrentPeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season a fee billed today belongs to; null while no fee is configured."
           }
         },
         "required": [
@@ -64165,7 +64268,10 @@
           "tyreQrScanEnabled",
           "tyrePrepareListEnabled",
           "tyreStorageReceiptEnabled",
-          "prepareLeadWorkingDays"
+          "prepareLeadWorkingDays",
+          "storageFeeCents",
+          "storageFeeDescription",
+          "storageFeeCurrentPeriod"
         ]
       },
       "UpdateTyreStorageSettingsDto": {
@@ -64228,6 +64334,19 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Net storage fee per season in cents; null removes the fee. Omission keeps the saved value."
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Text of the fee position on the order."
           }
         },
         "required": [
@@ -64837,6 +64956,12 @@
             "type": "string",
             "nullable": true
           },
+          "storageFeePeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season the fee was put on an order for."
+          },
           "events": {
             "type": "array",
             "items": {
@@ -65436,6 +65561,10 @@
           },
           "odometer": {
             "type": "number"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         },
         "required": [
@@ -65543,6 +65672,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         }
       },

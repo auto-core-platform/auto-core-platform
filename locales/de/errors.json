@@ -1,6 +1,7 @@
 {
   "generic": {
-    "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+    "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
+    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
   },
   "codes": {
     "ACCOUNTING_MAPPING_INCOMPLETE": "Die Buchhaltungszuordnung ist unvollständig.",
@@ -416,12 +417,14 @@
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
     "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": "Position {{line}}: Der USt-Satz muss einer von {{rates}} Prozent sein.",
+    "INVOICE_LINE_ORDER_MISMATCH": "Eine Rechnungsposition verweist auf eine Werkstattposition eines anderen Auftrags.",
     "INVOICE_NEXT_NUMBER_TOO_LOW": "Die nächste Nummer muss größer sein als die höchste vergebene Nummer ({{highestIssued}}).",
     "INVOICE_NOT_DRAFT": "Rabatte können nur auf Rechnungsentwürfen geändert werden.",
     "INVOICE_PAYMENT_TERMS_MISSING": "Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.",
     "INVOICE_PREFIX_INVALID": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "Die Eigentümerschaft der Rechnungsquelle hat sich während der Buchung geändert.",
     "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
+    "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
     "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
     "LABOR_FITMENT_KEY_CONFLICT": "Die externe ID gehört bereits zu einer Zuordnung mit anderer Marke, anderem Modell, Baujahr oder Motor. Bitte prüfen Sie die Zeile.",
     "LABOR_FITMENT_STANDARD_AW_INVALID": "Die Vorgabezeit muss größer als null sein (max. 2 Nachkommastellen).",

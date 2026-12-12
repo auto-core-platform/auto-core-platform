@@ -203,3 +203,30 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
     });
   });
 }
+
+// AUT-2265: the sale page carries no explanatory paragraphs (Kompakte Texte).
+for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 375 }]) {
+  test.describe(`Vehicle sale compact texts (${viewport.name})`, () => {
+    test.use({ viewport: { width: viewport.width, height: 900 } });
+
+    test('WHEN the vehicle sale page is opened THEN Inzahlungnahme and Gewährleistung show no explanatory paragraphs', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
+      }
+      await mockSalePage(page, createSale(), (route) => fulfillJson(route, createSale()));
+      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
+
+      const tradeIn = page.getByRole('region', { name: deVehicleStock.sale.tradeIn.title });
+      const warranty = page.getByRole('region', { name: deVehicleStock.sale.gewaehrleistung });
+      await expect(tradeIn).toBeVisible();
+      await expect(warranty).toBeVisible();
+      await expect(tradeIn.locator('p').filter({ hasText: /angerechnet|Speichern Sie den Verkauf/ })).toHaveCount(0);
+      await expect(warranty.getByText(/Ohne Dauer erscheint im Kaufvertrag/)).toHaveCount(0);
+      await expect(warranty.getByText(/zusätzlich zur gesetzlichen Gewährleistung/)).toHaveCount(0);
+      if (viewport.width === 375) await expectNoPageScroll(page);
+      await testInfo.attach(`sale-no-explanations-de-${viewport.width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+  });
+}
