@@ -4,6 +4,8 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Access } from '@/access/access'
+import { toAccess } from '@/access/access'
+import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 
 const mocks = vi.hoisted(() => ({ access: null as unknown as Access, fetch: vi.fn() }))
@@ -18,36 +20,33 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
-describe('useWorkshopResources (AUT-1854)', () => {
+// Holds workshop.board.read, so only the mechanic-profile guard can disable the query (AUT-1496).
+const mechanicWithBoardRead = toAccess({
+  permissions: [...ROLE_PERMISSIONS.TECH, 'workshop.board.read'],
+  uiProfile: 'MECHANIC',
+  permissionsVersion: 'test-mechanic-board-read',
+})
+
+describe('useWorkshopResources (AUT-1854, AUT-1496)', () => {
   beforeEach(() => {
     mocks.fetch.mockReset()
     mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ mechanics: [], bays: [] }) })
   })
 
-  it('sends no /workshop/resources request for ACCOUNTING', async () => {
-    mocks.access = accessForRole('ACCOUNTING')
+  it.each([
+    ['ACCOUNTING', () => accessForRole('ACCOUNTING')],
+    ['TECH', () => accessForRole('TECH')],
+    ['a mechanic profile holding workshop.board.read', () => mechanicWithBoardRead],
+  ])('sends no /workshop/resources request for %s', async (_name, access) => {
+    mocks.access = access()
     const { result } = renderHook(() => useWorkshopResources(), { wrapper })
     expect(result.current.data).toBeUndefined()
     expect(result.current.fetchStatus).toBe('idle')
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
 
-  it('requests resources for SALES', async () => {
-    mocks.access = accessForRole('SALES')
-    const { result } = renderHook(() => useWorkshopResources(), { wrapper })
-    await waitFor(() => expect(result.current.data).toEqual({ mechanics: [], bays: [] }))
-    expect(mocks.fetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('sends no /workshop/resources request for TECH in mechanic mode (AUT-1496)', async () => {
-    mocks.access = accessForRole('TECH')
-    const { result } = renderHook(() => useWorkshopResources(), { wrapper })
-    expect(result.current.fetchStatus).toBe('idle')
-    expect(mocks.fetch).not.toHaveBeenCalled()
-  })
-
-  it('still requests resources for ADMIN (AUT-1496)', async () => {
-    mocks.access = accessForRole('ADMIN')
+  it.each(['SALES', 'ADMIN'] as const)('requests resources for %s', async (role) => {
+    mocks.access = accessForRole(role)
     const { result } = renderHook(() => useWorkshopResources(), { wrapper })
     await waitFor(() => expect(result.current.data).toEqual({ mechanics: [], bays: [] }))
     expect(mocks.fetch).toHaveBeenCalledTimes(1)
