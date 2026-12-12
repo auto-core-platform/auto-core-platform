@@ -95,6 +95,16 @@ export function useInvoiceEditor() {
         setItems(prev => prev.filter((_, i) => i !== index))
     }
 
+    /** Puts a removed line back at its old position (undo of `removeItem`), keeping all its fields. */
+    const restoreItem = (item: InvoiceEditorItem, index: number) => {
+        setItems(prev => {
+            if (prev.some(i => i.tempId === item.tempId)) return prev
+            const next = [...prev]
+            next.splice(Math.min(index, next.length), 0, item)
+            return next
+        })
+    }
+
     const hydrateFromSnapshot = useCallback((snapshot: {
         customer: Customer | null
         date: Date | null
@@ -133,6 +143,7 @@ export function useInvoiceEditor() {
         addItem,
         updateItem,
         removeItem,
+        restoreItem,
         hydrateFromSnapshot,
         totals,
         isValid

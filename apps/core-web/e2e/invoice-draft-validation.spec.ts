@@ -184,4 +184,46 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       })
     }
   }
+
+  for (const { lang, copy, width } of [{ lang: 'de', copy: deSales, width: 375 }, { lang: 'en', copy: enSales, width: 1280 }] as const) {
+    test(`${lang} ${width}px: removing a line offers Undo, which restores it, and the last line cannot be removed (AUT-1611)`, async ({ page }, testInfo) => {
+      const two = [
+        draft.items[0],
+        { id: 'line-2', description: 'Brake disc', quantity: '2', unit_price: '30', tax_rate: '20', line_total: '60', catalog_item_id: 'cat-2' },
+      ]
+      const { patches, problems } = await openDraft(page, lang, width, two)
+      const lines = copy.invoiceEditor.lineItemsTable
+      const descriptions = page.getByPlaceholder(lines.descriptionPlaceholder)
+      await expect(descriptions).toHaveCount(2)
+      await expect(page.getByText(lines.lastLineHint)).toHaveCount(0)
+
+      await page.getByRole('button', { name: lines.removeLineAria.replace('{{index}}', '2') }).click()
+      await expect(descriptions).toHaveCount(1)
+      await expect(page.getByText(lines.lineRemoved)).toBeVisible()
+      await expect(page.getByText(lines.lastLineHint)).toBeVisible()
+      await expect(page.getByRole('button', { name: lines.removeLineAria.replace('{{index}}', '1') })).toBeDisabled()
+      await testInfo.attach(`invoice-draft-line-removed-undo-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      // The autosave stores the removal first; Undo then has to save the line again.
+      await expect.poll(() => patches.length).toBe(1)
+      expect(JSON.parse(patches[0]).items).toHaveLength(1)
+
+      await page.getByRole('button', { name: lines.undoRemoveLine }).click()
+      await expect(descriptions).toHaveCount(2)
+      await expect(descriptions.nth(1)).toHaveValue('Brake disc')
+      await expect(page.locator('input[type="number"]').nth(2)).toHaveValue('2')
+      await expect(page.getByText(lines.lastLineHint)).toHaveCount(0)
+      await expect.poll(() => patches.length).toBe(2)
+      const last = JSON.parse(patches[1])
+      expect(last.items).toHaveLength(2)
+      expect(last.items[1].catalogItemId).toBe('cat-2')
+      expect(problems).toEqual([])
+      await testInfo.attach(`invoice-draft-line-restored-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })
