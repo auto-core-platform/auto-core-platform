@@ -658,3 +658,74 @@ test.describe('Legal entities seller settings', () => {
     });
   });
 });
+
+test.describe('Legal entity list readiness vs status', () => {
+  const entities = [
+    createMockLegalEntity({
+      id: 'le-ready',
+      name: 'Bereit GmbH',
+      seller_readiness: { is_ready: true, missing_fields: [] },
+    }),
+    createMockLegalEntity({
+      id: 'le-incomplete',
+      name: 'Unvollstaendig GmbH',
+      seller_readiness: { is_ready: false, missing_fields: ['address_street', 'vat_id', 'payment_terms_text'] },
+    }),
+    createMockLegalEntity({
+      id: 'le-inactive',
+      name: 'Inaktiv GmbH',
+      is_active: false,
+      seller_readiness: { is_ready: true, missing_fields: [] },
+    }),
+  ];
+
+  async function openList(page: import('@playwright/test').Page) {
+    await mockCommonSettingsApi(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(entities) }),
+    );
+    for (const entity of entities) {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/accounting-profile`), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockAccountingProfile({ legal_entity_id: entity.id, tenant_id: entity.tenant_id })),
+        }),
+      );
+    }
+    await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities');
+  }
+
+  test('WHEN an active entity has missing invoice data THEN readiness shows Unvollständig with count and status Aktiv (DE 1280)', async ({
+    page,
+  }, testInfo) => {
+    const problems = trackErrors(page);
+    await openList(page);
+    const incomplete = page.getByRole('row', { name: /Unvollstaendig GmbH/ });
+    await expect(incomplete.getByText('Unvollständig: 3 Angaben fehlen')).toBeVisible();
+    await expect(incomplete.getByText('Aktiv', { exact: true })).toBeVisible();
+    await expect(incomplete.getByText('Inaktiv', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Bereit GmbH/ }).getByText('Bereit', { exact: true })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Inaktiv GmbH/ }).getByText('Inaktiv', { exact: true })).toBeVisible();
+    await testInfo.attach('legal-entities-list-readiness-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('WHEN the list renders on a phone THEN cards show Unvollständig and Aktiv (DE 375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openList(page);
+    const card = page.getByRole('listitem').filter({ hasText: 'Unvollstaendig GmbH' });
+    await expect(card.getByText('Unvollständig: 3 Angaben fehlen')).toBeVisible();
+    await expect(card.getByText('Aktiv', { exact: true })).toBeVisible();
+    await testInfo.attach('legal-entities-list-readiness-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
