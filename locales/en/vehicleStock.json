@@ -175,6 +175,13 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "missingHint": "Required to save: {{fields}}",
+    "leave": {
+      "title": "Leave this page?",
+      "body": "Your input is not saved and will be lost.",
+      "stay": "Stay",
+      "discard": "Leave"
+    },
     "registration": {
       "title": "Registration",
       "firstRegistration": "First registration",
@@ -402,7 +409,7 @@
       "netSale": "Net sale",
       "costBasis": "Cost basis",
       "grossMargin": "Gross margin",
-      "grossMarginPercent": "Gross margin %",
+      "grossMarginPercent": "Gross margin % of sales",
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },

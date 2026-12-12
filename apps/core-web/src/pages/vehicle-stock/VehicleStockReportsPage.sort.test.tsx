@@ -86,7 +86,7 @@ describe('VehicleStockReportsPage sorting and search', () => {
     await waitFor(() => expect(marginFilters().sort).toBe('gross_margin_eur:desc'))
     fireEvent.click(screen.getByRole('button', { name: 'Sortieren nach Rohertrag' }))
     await waitFor(() => expect(marginFilters().sort).toBe('gross_margin_eur:asc'))
-    expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rohertrag %' })).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rohertrag % v. Umsatz' })).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rechnungsdatum' })).toBeInTheDocument()
   })
 
