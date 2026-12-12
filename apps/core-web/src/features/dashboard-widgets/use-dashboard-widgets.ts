@@ -140,7 +140,7 @@ async function importLegacyWidgets(legacy: DashboardWidget[]): Promise<boolean> 
 /**
  * The widgets of the signed-in user: on the server per tenant, so they follow the user across devices (AUT-1256).
  * Without an active tenant they stay in this browser. The list lives in the query cache, shared by every page.
- * `load: false` is for a consumer that only adds widgets (the list toolbar): it never requests the list.
+ * `load: false` is for a consumer that does not need the list yet: the list toolbar asks for it only while its add dialog is open (duplicate hint), and then the legacy import below can run from a list page too.
  */
 export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): DashboardWidgetsContextValue {
   const scope = React.useContext(DashboardWidgetsScopeContext)
