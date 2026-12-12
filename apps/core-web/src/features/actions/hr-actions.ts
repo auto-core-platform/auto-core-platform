@@ -313,6 +313,33 @@ type LeaveRegistryParams = {
   onCancelled: () => void
 }
 
+type LeaveCancelRecordsParams = Pick<
+  LeaveRegistryParams,
+  't' | 'isMissingEmployee' | 'bookings' | 'selectedBooking' | 'isManager' | 'employeeId' | 'today'
+> & { selectedId: string | null }
+
+function useLeaveCancelRecords({
+  t,
+  isMissingEmployee,
+  bookings,
+  selectedBooking,
+  isManager,
+  employeeId,
+  today,
+  selectedId,
+}: LeaveCancelRecordsParams): HrLeaveCancelRecord[] {
+  const employees = useLeaveCancelEmployees()
+  return useMemo(
+    () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
+      id: booking.id,
+      summary: toCancelSummary(booking, employees, t('leave.bookingSheet.employeeFallback')),
+      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
+      canEdit: booking.status === 'BOOKED' && booking.id === selectedId,
+    })),
+    [bookings, employeeId, employees, isManager, isMissingEmployee, selectedBooking, selectedId, t, today],
+  )
+}
+
 function useLeaveCancelActions({
   t,
   isMissingEmployee,
@@ -325,7 +352,6 @@ function useLeaveCancelActions({
   cancelLeave,
   onCancelled,
 }: LeaveRegistryParams) {
-  const employees = useLeaveCancelEmployees()
   const onCancel = useCallback((bookingId: string, reason?: string) => {
     cancelLeave({ id: bookingId, reason }, {
       onSuccess: onCancelled,
@@ -344,15 +370,7 @@ function useLeaveCancelActions({
   const editAction = useMemo(() => createHrLeaveEditAction(t), [t])
   const cancelDefinitions = useMemo(() => [editAction, cancelAction], [editAction, cancelAction])
   const cancelContext = useMemo(() => ({ onCancel, onEdit }), [onCancel, onEdit])
-  const cancelRecords = useMemo(
-    () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
-      id: booking.id,
-      summary: toCancelSummary(booking, employees, t('leave.bookingSheet.employeeFallback')),
-      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
-      canEdit: booking.status === 'BOOKED' && booking.id === selectedId,
-    })),
-    [bookings, employeeId, employees, isManager, isMissingEmployee, selectedBooking, selectedId, t, today],
-  )
+  const cancelRecords = useLeaveCancelRecords({ t, isMissingEmployee, bookings, selectedBooking, isManager, employeeId, today, selectedId })
   usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.bookingSheet.viewTitle'))
   const leaveCancelActions = useCallback((row: { id: string }) => {
     const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, summary: NO_CANCEL_SUMMARY, canCancel: false, canEdit: false }
