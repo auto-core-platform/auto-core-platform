@@ -82,6 +82,12 @@
       "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
       "carryover": "Übertrag dieses Jahr (Tage)",
       "carryoverAria": "Übertrag dieses Jahr",
+      "setup": {
+        "title": "Nächste Schritte",
+        "schedule": "Arbeitszeit prüfen",
+        "site": "Standort festlegen",
+        "account": "Konto verknüpfen"
+      },
       "sections": {
         "master": "Stammdaten",
         "schedule": "Arbeitszeit",

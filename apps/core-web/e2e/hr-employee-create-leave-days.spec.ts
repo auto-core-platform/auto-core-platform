@@ -8,6 +8,7 @@ import { createMockEmployee } from './utils/mock-factories'
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
+const emptyPage = { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } }
 const AVG_MINUTES = 515
 const created = {
   id: EMPLOYEE_ID,
@@ -47,6 +48,8 @@ async function setupEmployeeCreateRoutes(page: Page, createdEmployee: unknown) {
     }
     await route.fulfill(json({ data: employees, meta: { total: employees.length, page: 1, limit: 100, totalPages: 1 } }))
   })
+  await page.route(/\/api\/hr\/employees\/[^/]+\/work-schedule/, (route) => route.fulfill(json(schedule)))
+  await page.route(/\/api\/employees\/[^/]+\/inspection-evidence/, (route) => route.fulfill(json(emptyPage)))
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
@@ -76,10 +79,6 @@ for (const width of [1280, 375]) {
   test(`AUT-1393: WHEN 25 days are entered THEN only days are sent and the detail shows about 25 days (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
     const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
-    await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
-    await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
-      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
-    )
     await new AutoCorePage(page, '').navigate('/hr/employees')
 
     await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
@@ -96,12 +95,13 @@ for (const width of [1280, 375]) {
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Test Tage', annualLeaveDays: 25 })
     expect(posted()).not.toHaveProperty('annualLeaveMinutes')
-
-    await (width < 768
-      ? page.locator('[data-row-primary="true"]').first()
-      : page.getByRole('cell', { name: /^25 Tage$/ })
-    ).click({ position: { x: 6, y: 6 } })
+    // AUT-1408: the detail of the new employee is open right after creating, with the open setup steps.
     const sheet = page.getByRole('dialog')
+    await expect(sheet.getByTestId('employee-setup-checklist').getByRole('listitem')).toHaveText(['Arbeitszeit prüfen', 'Standort festlegen', 'Konto verknüpfen'])
+    await testInfo.attach(`hr-employee-created-detail-setup-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
     await expect(sheet.getByText('25 Tage', { exact: true }).first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-leave-days-detail-de-${width}`, {
@@ -127,14 +127,16 @@ for (const width of [1280, 375]) {
       await expect(page.getByRole('option', { name: label })).toBeVisible()
     }
     await page.getByRole('option', { name: 'Buchhaltung / Büro' }).click()
-    await testInfo.attach(`hr-employee-create-role-office-de-${width}`, {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+    await testInfo.attach(`hr-employee-create-role-office-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Anlegen' }).click()
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Anna Buero', role: 'ACCOUNTING' })
+    await expect(page.getByTestId('employee-setup-checklist')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    // With the sheet closed, name and role can only come from the list.
+    await expect(page.getByText('Anna Buero').first()).toBeVisible()
     await expect(page.getByText('Buchhaltung / Büro').first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-role-listed-de-${width}`, {
       body: await page.screenshot(),

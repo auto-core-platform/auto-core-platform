@@ -13,6 +13,7 @@ import {
   type EmployeeSection,
   type MasterDraft,
 } from '@/components/hr/employee-detail-drafts'
+import { EmployeeSetupChecklist } from '@/components/hr/EmployeeSetupChecklist'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
 import { UnsavedChangesDialog } from '@/components/hr/UnsavedChangesDialog'
@@ -36,6 +37,8 @@ type EmployeeDetailSheetProps = {
   onCarryoverChange: (value: string) => void
   onSaveMaster: (draft: MasterDraft) => Promise<boolean>
   onSaveLeave: () => void
+  /** True right after creation: shows the open setup steps. */
+  showSetup?: boolean
 }
 
 /** Unsaved-input flags per section; master data and schedule report theirs, leave is derived by the parent. */
@@ -145,7 +148,7 @@ function EmployeeDetailSections({
 }
 
 /** Sections with one save button each; closing with unsaved input asks first. */
-export function EmployeeDetailSheet({ open, onOpenChange, employee, ...sectionProps }: EmployeeDetailSheetProps) {
+export function EmployeeDetailSheet({ open, onOpenChange, employee, showSetup = false, ...sectionProps }: EmployeeDetailSheetProps) {
   const { t } = useTranslation('hr')
   const { dirty, anyDirty, reportMaster, reportSchedule, reset } = useDirtySections(
     employee && sectionProps.canEdit
@@ -175,6 +178,8 @@ export function EmployeeDetailSheet({ open, onOpenChange, employee, ...sectionPr
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('employees.detailSheet.title')}</SheetTitle>
           </SheetHeader>
+
+          {employee && showSetup ? <EmployeeSetupChecklist canLinkAccount={sectionProps.canEditMaster} /> : null}
 
           {employee ? (
             <EmployeeDetailSections
