@@ -245,7 +245,7 @@ export async function executeIssueInvoice(
     await extendEstimateRetentionForInvoicedOrder(
       tx,
       tenantId,
-      invoice.workshop_order_id,
+      invoice.workshop_order_id!,
     );
   }
 
