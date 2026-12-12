@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { NotificationEventType, PushPlatform } from '@prisma/client';
+import {
+  EmployeeRole,
+  NotificationEventType,
+  PushPlatform,
+} from '@prisma/client';
 import {
   ArrayUnique,
   IsArray,
@@ -13,7 +17,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { PUSH_USER_EVENT_TYPES } from '../push.constants.js';
+import {
+  PUSH_DEFAULT_ROLES,
+  PUSH_USER_EVENT_TYPES,
+} from '../push.constants.js';
 
 export class RegisterPushDeviceDto {
   @ApiProperty({
@@ -105,4 +112,45 @@ export class PushPreferencesResponseDto extends PushPreferencesDto {
 export class PushTestResponseDto {
   @ApiProperty({ description: 'Outbox row that carries the test push.' })
   id!: string;
+}
+
+export class UpdatePushRoleDefaultDto {
+  @ApiProperty({
+    enum: PUSH_USER_EVENT_TYPES,
+    enumName: 'PushUserEventType',
+    isArray: true,
+    description:
+      'Events that count as on for everyone in this role who never chose themselves.',
+  })
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(PUSH_USER_EVENT_TYPES, { each: true })
+  enabledEvents!: NotificationEventType[];
+}
+
+export class PushRoleDefaultDto extends UpdatePushRoleDefaultDto {
+  @ApiProperty({ enum: PUSH_DEFAULT_ROLES, enumName: 'PushDefaultRole' })
+  role!: EmployeeRole;
+}
+
+export class PushTeamMemberDto {
+  @ApiProperty() employeeId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: EmployeeRole, enumName: 'EmployeeRole' })
+  role!: EmployeeRole;
+  @ApiProperty({ description: 'At least one active push device.' })
+  deviceRegistered!: boolean;
+  @ApiProperty({
+    enum: PUSH_USER_EVENT_TYPES,
+    enumName: 'PushUserEventType',
+    isArray: true,
+    description: 'Events that apply to this person right now.',
+  })
+  activeEvents!: NotificationEventType[];
+  @ApiProperty({
+    enum: ['PERSONAL', 'ROLE_DEFAULT'],
+    description:
+      'PERSONAL when the person chose themselves, else the role default applies.',
+  })
+  source!: 'PERSONAL' | 'ROLE_DEFAULT';
 }

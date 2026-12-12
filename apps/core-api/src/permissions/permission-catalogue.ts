@@ -459,6 +459,11 @@ const DEFINITIONS = [
   ['member.read', 'Mitglieder ansehen', 'View members'],
   ['member.update', 'Mitglied ändern', 'Edit member'],
   [
+    'notification.defaults.manage',
+    'Benachrichtigungs-Standards je Rolle verwalten',
+    'Manage notification defaults per role',
+  ],
+  [
     'notification.outbox.replay',
     'Fehlgeschlagene Benachrichtigungen wiederholen',
     'Replay failed notifications',

@@ -11,6 +11,8 @@ async function mockPush(page: Page, receivableEvents: readonly string[], enabled
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
   await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/devices'), (route) => route.fulfill(json([])));
+  // Not an admin: the admin-only role-default and team cards (AUT-2214) would repeat these checkbox names.
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'));
   await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), (route) => {
     if (route.request().method() === 'PUT') return route.fulfill(json(route.request().postDataJSON()));
     return route.fulfill(json({ enabledEvents, quietStartMin: null, quietEndMin: null, receivableEvents }));

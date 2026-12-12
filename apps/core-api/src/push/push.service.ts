@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  EmployeeRole,
   NotificationChannel,
   NotificationEventType,
   NotificationRecipientKind,
@@ -105,17 +106,25 @@ export class PushService {
       if (
         this.tenantContext.getAuthenticatedUser()?.role === PUSH_MECHANIC_ROLE
       ) {
-        // Opt-in rows are what resolvePushRecipients reads; a mechanic who never chose gets the useful default once.
-        await tx.pushPreference.createMany({
-          data: [
-            {
-              tenant_id: tenantId,
-              user_id: userId,
-              enabled_events: [...PUSH_MECHANIC_DEFAULT_EVENTS],
-            },
-          ],
-          skipDuplicates: true,
+        // A mechanic who never chose inherits the tenant's MECHANIC default (AUT-2214); only without one do they get
+        // the built-in events (AUT-2212), as an inherited, not a personal, choice (`customized` stays false).
+        const tenantDefault = await tx.pushRoleDefault.findFirst({
+          where: { tenant_id: tenantId, role: EmployeeRole.MECHANIC },
+          select: { id: true },
         });
+        if (!tenantDefault) {
+          await tx.pushPreference.createMany({
+            data: [
+              {
+                tenant_id: tenantId,
+                user_id: userId,
+                enabled_events: [...PUSH_MECHANIC_DEFAULT_EVENTS],
+                customized: false,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
       }
       return saved;
     });
@@ -154,10 +163,28 @@ export class PushService {
     ]);
     return {
       receivableEvents: employee ? receivableEventsForRole(employee.role) : [],
-      enabledEvents: preference?.enabled_events ?? [],
+      enabledEvents: preference?.customized
+        ? preference.enabled_events
+        : ((employee
+            ? await this.roleDefaultEvents(tenantId, employee.role)
+            : null) ??
+          preference?.enabled_events ??
+          []),
       quietStartMin: preference?.quiet_start_min ?? null,
       quietEndMin: preference?.quiet_end_min ?? null,
     };
+  }
+
+  /** What the tenant switched on for this user's role, for someone who never chose (AUT-2214). */
+  private async roleDefaultEvents(
+    tenantId: string,
+    role: EmployeeRole,
+  ): Promise<NotificationEventType[] | null> {
+    const row = await this.prisma.pushRoleDefault.findFirst({
+      where: { tenant_id: tenantId, role },
+      select: { enabled_events: true },
+    });
+    return row?.enabled_events ?? null;
   }
 
   async updatePreferences(
@@ -172,6 +199,7 @@ export class PushService {
     }
     const { tenantId, userId } = await this.requireCaller();
     const data = {
+      customized: true,
       enabled_events: dto.enabledEvents,
       quiet_start_min: quietStartMin,
       quiet_end_min: quietEndMin,
