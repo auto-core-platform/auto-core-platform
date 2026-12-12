@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { E2E_TEST_SIGN_IN_EVENT } from '../src/auth/e2e-test-token-user.ts'
+import { E2E_TEST_SIGN_IN_EVENT, resolveE2ETestTokenIdentity } from '../src/auth/e2e-test-token-user.ts'
 import { scanA11y } from './a11y-checkpoint.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
 import { gotoWithReadySession } from './harness.ts'
@@ -33,7 +33,6 @@ const USER_B = {
   displayName: 'User B',
 }
 
-const USER_A_EMAIL = 'e2e-fullstack@auto.core.test'
 const SAVED_VIEW_A = 'A gespeicherte Ansicht'
 const DASHBOARD_WIDGET_A = 'A Dashboard Widget'
 
@@ -310,6 +309,8 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
 
   test('the next user signing in on the same tab never sees the previous user\'s data', async ({ page }) => {
     const fixture = loadE2eFullstackFixture()
+    const { uid: userAUid, email: userAEmail } = resolveE2ETestTokenIdentity(fixture.authToken)
+    if (!userAEmail) throw new Error('The full-stack test token carries no e-mail claim.')
     const state: SessionState = { switched: false, lastSession: null }
     const customersGate = deferred()
 
@@ -340,7 +341,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
                   name: SAVED_VIEW_A,
                   href: '/customers',
                   visibility: 'PERSONAL',
-                  ownerUserId: 'e2e-fullstack-user',
+                  ownerUserId: userAUid,
                   version: 1,
                   createdAt: '2026-10-30T10:00:00.000Z',
                   updatedAt: '2026-10-30T10:00:00.000Z',
@@ -384,7 +385,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
       page.locator('[data-table-row="true"]').filter({ hasText: fixture.customerLabel }),
     ).toBeVisible()
 
-    await page.getByRole('button', { name: USER_A_EMAIL }).click()
+    await page.getByRole('button', { name: userAEmail }).click()
     await page.getByRole('menuitem', { name: 'Abmelden' }).click()
 
     // Signed out: the login screen is shown and nothing of the previous user is left on screen. The harness has no
@@ -417,5 +418,36 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await page.getByRole('link', { name: 'Dashboard' }).first().click()
     await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
+  })
+
+  test('the user menu shows the admin token user, then the TECH token user', async ({ page }, testInfo) => {
+    const fixture = loadE2eFullstackFixture()
+    const admin = resolveE2ETestTokenIdentity(fixture.authToken)
+    const tech = resolveE2ETestTokenIdentity(fixture.mechanicAuthToken)
+    if (!admin.email || !tech.email) throw new Error('The full-stack test tokens carry no e-mail claim.')
+    expect(tech.email).not.toBe(admin.email)
+
+    await gotoWithReadySession(page, '/customers')
+    const adminMenu = page.getByRole('button', { name: admin.email })
+    await expect(adminMenu).toBeVisible()
+    await expect(page.getByRole('button', { name: 'e2e-fullstack@auto.core.test' })).toHaveCount(0)
+    await testInfo.attach('user-menu-admin-token-user-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    // The harness has no Firebase; the sign-in seam switches the shell to the TECH token's identity.
+    await page.evaluate(
+      ({ eventName, user }) => {
+        window.dispatchEvent(new CustomEvent(eventName, { detail: user }))
+      },
+      { eventName: E2E_TEST_SIGN_IN_EVENT, user: tech },
+    )
+    await expect(page.getByRole('button', { name: tech.email })).toBeVisible()
+    await expect(adminMenu).toHaveCount(0)
+    await testInfo.attach('user-menu-tech-token-user-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
