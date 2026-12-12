@@ -8,7 +8,7 @@ import type {
 } from '@/api/useCatalogProviderSettings'
 import type { IntegrationStatusKind, IntegrationStatusLine } from '@/components/settings/integration-status'
 
-export const test_request_failed_CODE = 'test_request_failed'
+export const TEST_REQUEST_FAILED_CODE = 'test_request_failed'
 
 export function statusToKind(status: IntegrationTestStatus): IntegrationStatusKind {
   if (status === 'ok') return 'connected'
@@ -33,10 +33,6 @@ export function useIntegrationText() {
   return React.useMemo(() => {
     const resultText = (code: string): string => {
       switch (code) {
-        case 'ok':
-          return t('integration.result.ok')
-        case 'not_configured':
-          return t('integration.result.not_configured')
         case 'adapter_unknown':
           return t('integration.result.adapter_unknown')
         case 'credential_invalid':
@@ -57,7 +53,9 @@ export function useIntegrationText() {
     }
 
     const catalogTestLines = (result: CatalogProviderTestResult | null): IntegrationStatusLine[] =>
-      (result?.checks ?? []).map((check) => ({
+      (result?.checks ?? [])
+        .filter((check) => check.status === 'error')
+        .map((check) => ({
         key: check.slot,
         label: slotLabel(check.slot),
         kind: statusToKind(check.status),

@@ -1118,7 +1118,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leer lassen, um aktuellen Wert zu behalten. Zugangsdaten werden verschlüsselt gespeichert und nie zurückgegeben.",
     "credentialInfoAria": "Hinweis zu Zugangsdaten anzeigen",
-    "credentialNotConfigured": "Nicht konfiguriert",
     "showCredential": "Zugangsdaten anzeigen",
     "overwriteConfirm": "Die aktuell konfigurierten Google-Zugangsdaten überschreiben?",
     "saving": "Wird gespeichert…",
@@ -2480,7 +2479,7 @@
   },
   "integration": {
     "status": {
-      "notConfigured": "Nicht eingerichtet",
+      "notConfigured": "Nicht konfiguriert",
       "configured": "Eingerichtet, nicht getestet",
       "connected": "Verbunden",
       "error": "Fehler"
@@ -2489,8 +2488,6 @@
     "testing": "Teste …",
     "saveFirst": "Erst speichern, dann testen.",
     "result": {
-      "ok": "Verbindung funktioniert.",
-      "not_configured": "Nicht eingerichtet.",
       "adapter_unknown": "Adapter nicht verfügbar. Bitte neu wählen.",
       "credential_invalid": "Zugangsdaten unlesbar. Bitte neu eintragen.",
       "project_id_missing": "Google-Projekt-ID fehlt.",

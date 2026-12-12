@@ -1118,7 +1118,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leave empty to keep current value. Credentials are stored encrypted and never returned.",
     "credentialInfoAria": "Show credential info",
-    "credentialNotConfigured": "Not configured",
     "showCredential": "Show credential",
     "overwriteConfirm": "Overwrite the currently configured Google credential?",
     "saving": "Saving...",
@@ -2480,7 +2479,7 @@
   },
   "integration": {
     "status": {
-      "notConfigured": "Not set up",
+      "notConfigured": "Not configured",
       "configured": "Set up, not tested",
       "connected": "Connected",
       "error": "Error"
@@ -2489,8 +2488,6 @@
     "testing": "Testing…",
     "saveFirst": "Save first, then test.",
     "result": {
-      "ok": "Connection works.",
-      "not_configured": "Not set up.",
       "adapter_unknown": "Adapter unavailable. Please choose again.",
       "credential_invalid": "Credentials unreadable. Please enter again.",
       "project_id_missing": "Google project ID missing.",

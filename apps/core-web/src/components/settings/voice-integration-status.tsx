@@ -8,7 +8,7 @@ import {
 import { IntegrationStatus, type IntegrationStatusKind } from '@/components/settings/integration-status'
 import {
   statusToKind,
-  test_request_failed_CODE,
+  TEST_REQUEST_FAILED_CODE,
   useIntegrationText,
 } from '@/components/settings/integration-status-model'
 
@@ -25,10 +25,10 @@ function voiceStatusKind(
 /** Status and "Test connection" for the saved Google voice translation credential. */
 export function VoiceIntegrationStatus({
   hasCredential,
-  hasUnsavedCredential,
+  hasUnsavedChanges,
 }: {
   hasCredential: boolean
-  hasUnsavedCredential: boolean
+  hasUnsavedChanges: boolean
 }) {
   const { t } = useTranslation('settings')
   const text = useIntegrationText()
@@ -46,12 +46,12 @@ export function VoiceIntegrationStatus({
     }
   }
 
-  const code = failed ? test_request_failed_CODE : result?.code
+  const code = failed ? TEST_REQUEST_FAILED_CODE : result?.status === 'error' ? result.code : undefined
   const lines = [
     ...(code
-      ? [{ key: 'result', kind: failed || !result ? ('error' as const) : statusToKind(result.status), text: text.resultText(code) }]
+      ? [{ key: 'result', kind: 'error' as const, text: text.resultText(code) }]
       : []),
-    ...(hasUnsavedCredential
+    ...(hasUnsavedChanges
       ? [{ key: 'unsaved', kind: 'configured' as const, text: text.saveFirst }]
       : []),
   ]
@@ -62,7 +62,7 @@ export function VoiceIntegrationStatus({
       lines={lines}
       dependentHint={hasCredential ? null : t('voiceTranslation.dependentFeatures')}
       testing={testMutation.isPending}
-      testDisabled={hasUnsavedCredential}
+      testDisabled={hasUnsavedChanges}
       onTest={() => void runTest()}
     />
   )

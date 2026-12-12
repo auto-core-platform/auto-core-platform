@@ -41,7 +41,7 @@ describe('VoiceTranslationSettingsTab', () => {
     mockSettings.data.hasGoogleCredential = false
     renderTab()
 
-    expect(screen.getByText(deSettings.voiceTranslation.credentialNotConfigured)).toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(deSettings.integration.status.notConfigured)
     expect(screen.queryByText(/Die Zugangsdaten werden verschlüsselt/)).not.toBeInTheDocument()
   })
 
@@ -50,7 +50,7 @@ describe('VoiceTranslationSettingsTab', () => {
     renderTab()
 
     expect(screen.queryByText('Konfiguriert')).not.toBeInTheDocument()
-    expect(screen.queryByText(deSettings.voiceTranslation.credentialNotConfigured)).not.toBeInTheDocument()
+    expect(screen.queryByText(deSettings.integration.status.notConfigured)).not.toBeInTheDocument()
   })
 
   it('renders info trigger with credential guidance', () => {
@@ -77,7 +77,8 @@ describe('VoiceTranslationSettingsTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
 
-    expect(await screen.findByText(deSettings.integration.result.ok)).toBeInTheDocument()
+    expect(await screen.findByText(deSettings.integration.status.connected)).toBeInTheDocument()
+    expect(screen.queryByText(/Verbindung funktioniert/)).not.toBeInTheDocument()
     expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
       deSettings.integration.status.connected,
     )

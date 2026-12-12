@@ -253,7 +253,7 @@ describe('VehicleDataSettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
 
     expect(await screen.findByText(deSettings.integration.result.adapter_unknown)).toBeInTheDocument()
-    expect(screen.getByText(deSettings.integration.result.ok)).toBeInTheDocument()
+    expect(screen.queryByText(/Verbindung funktioniert/)).not.toBeInTheDocument()
     expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
       deSettings.integration.status.error,
     )

@@ -49,6 +49,13 @@ export function VoiceTranslationSettingsTab() {
     }))
   }, [data])
 
+  const hasUnsavedChanges =
+    Boolean(formState.googleServiceAccountJson.trim()) ||
+    (data !== undefined &&
+      (formState.targetLanguageCode !== data.targetLanguageCode ||
+        formState.googleProjectId !== (data.googleProjectId ?? '') ||
+        formState.googleLocation !== data.googleLocation))
+
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault()
     const isOverwritingCredential =
@@ -161,11 +168,6 @@ export function VoiceTranslationSettingsTab() {
               readOnly={!showCredential}
               placeholder={t('voiceTranslation.credentialPlaceholder')}
             />
-            {!data?.hasGoogleCredential ? (
-              <p className='text-sm text-muted-foreground'>
-                {t('voiceTranslation.credentialNotConfigured')}
-              </p>
-            ) : null}
             <label className='flex max-sm:min-h-11 items-center gap-2 text-sm text-muted-foreground'>
               <input
                 type='checkbox'
@@ -177,8 +179,9 @@ export function VoiceTranslationSettingsTab() {
           </div>
 
           <VoiceIntegrationStatus
+            key={data?.updatedAt}
             hasCredential={Boolean(data?.hasGoogleCredential)}
-            hasUnsavedCredential={Boolean(formState.googleServiceAccountJson.trim())}
+            hasUnsavedChanges={hasUnsavedChanges}
           />
 
           <div className='flex justify-end'>
