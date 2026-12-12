@@ -8092,6 +8092,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/margin-rules/retail-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest a retail price for a cost price from the matching rule */
+        get: operations["MarginRuleController_suggestRetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/margin-rules/threshold": {
         parameters: {
             query?: never;
@@ -18247,8 +18264,8 @@ export interface components {
         BayDeleteResponseDto: {
             /** Format: uuid */
             id: string;
-            isActive?: boolean;
-            deleted?: boolean;
+            /** @example true */
+            deleted: boolean;
         };
         /**
          * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
@@ -19877,6 +19894,18 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        RetailSuggestionResponseDto: {
+            /**
+             * @description Retail price from the matching rule; null when none applies
+             * @example 13.9
+             */
+            retail_price: number | null;
+            /**
+             * @description Name of the matching margin rule
+             * @example Kleinteile
+             */
+            rule_name: string | null;
         };
         PriceJumpThresholdResponseDto: {
             /**
@@ -34403,7 +34432,7 @@ export interface operations {
                     "application/json": components["schemas"]["BayDeleteResponseDto"];
                 };
             };
-            /** @description Bay is referenced by workshop orders, tasks or booking requests */
+            /** @description Bay is still active (deactivate it first) or referenced by workshop orders, tasks or booking requests */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -37016,6 +37045,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarginRuleResponseDto"];
+                };
+            };
+        };
+    };
+    MarginRuleController_suggestRetail: {
+        parameters: {
+            query: {
+                brand_id?: number;
+                /** @description Purchase (cost) price */
+                cost_price: number;
+                /** @description Existing item: brand and revenue group are taken from it, like in the price list import */
+                item_id?: string;
+                revenue_group_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailSuggestionResponseDto"];
                 };
             };
         };

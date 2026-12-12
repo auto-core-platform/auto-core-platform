@@ -65,6 +65,7 @@ import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
 import { LegalEntitySectionNav } from './LegalEntitySectionNav'
 import type { LegalEntitySection } from './legal-entity-sections'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
+import { Textarea } from '@/components/ui/textarea'
 
 type SellerFormState = {
   name: string
@@ -206,6 +207,10 @@ function formatMissingField(field: string, countryIso: 'AT' | 'DE', t: TFunction
 
 const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
 const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1'
+const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
+const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
+const BMD_PROFILE_CODE = 'ACP-BMD-AT-EUR-1'
+const BMD_FORMAT_VERSION = 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1'
 const RZL_STEUERCODE_SUGGESTIONS = { vat20: '20', vat13: '13', vat10: '10' } as const
 
 type ProfileFormState = {
@@ -251,6 +256,78 @@ function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState 
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
   }
+}
+
+const ACCOUNTING_SYSTEMS = [
+  { key: 'datev', profileCode: DATEV_PROFILE_CODE, formatVersion: DATEV_FORMAT_VERSION, country: 'DE' },
+  { key: 'rzl', profileCode: RZL_PROFILE_CODE, formatVersion: RZL_FORMAT_VERSION, country: 'AT' },
+  { key: 'bmd', profileCode: BMD_PROFILE_CODE, formatVersion: BMD_FORMAT_VERSION, country: 'AT' },
+] as const
+
+function findAccountingSystem(profileCode: string) {
+  return ACCOUNTING_SYSTEMS.find((system) => system.profileCode === profileCode)
+}
+
+/** Plain-language reason why the selected profile cannot export yet. */
+function unsupportedProfileReasonKey(profileCode: string, countryIso: string | null | undefined) {
+  const system = findAccountingSystem(profileCode)
+  if (!system) return profileCode === '' ? 'none' : 'unknown'
+  if (system.key === 'bmd') return 'bmd'
+  if (system.country !== countryIso) return system.key === 'datev' ? 'countryDatev' : 'countryRzl'
+  return 'unknown'
+}
+
+function AccountingSystemFields({
+  profileCode,
+  formatVersion,
+  onSelect,
+}: {
+  profileCode: string
+  formatVersion: string
+  onSelect: (profileCode: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  const known = findAccountingSystem(profileCode)
+  const shownFormatVersion = known?.key === 'rzl' ? RZL_FORMAT_VERSION : formatVersion
+  return (
+    <div className="grid gap-2 md:col-span-2">
+      <Label htmlFor="profile-system">{t('legalEntities.profile.fields.system')}</Label>
+      <Select value={profileCode === '' ? undefined : profileCode} onValueChange={onSelect}>
+        <SelectTrigger id="profile-system" className="min-h-11">
+          <SelectValue placeholder={t('legalEntities.profile.system.placeholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {ACCOUNTING_SYSTEMS.map((system) => (
+            <SelectItem key={system.key} value={system.profileCode}>
+              {t(`legalEntities.profile.system.options.${system.key}`)}
+            </SelectItem>
+          ))}
+          {profileCode !== '' && !known ? (
+            <SelectItem value={profileCode} disabled>
+              {t('legalEntities.profile.system.other')}
+            </SelectItem>
+          ) : null}
+        </SelectContent>
+      </Select>
+      {profileCode !== '' ? (
+        <details className="text-sm text-muted-foreground" data-testid="profile-technical-details">
+          <summary className="flex min-h-11 cursor-pointer items-center">
+            {t('legalEntities.profile.technical.title')}
+          </summary>
+          <dl className="grid gap-1 pb-2">
+            <div className="flex flex-wrap gap-x-2">
+              <dt>{t('legalEntities.profile.fields.profileCode')}:</dt>
+              <dd className="font-mono">{profileCode}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-2">
+              <dt>{t('legalEntities.profile.fields.formatVersion')}:</dt>
+              <dd className="font-mono">{shownFormatVersion === '' ? '–' : shownFormatVersion}</dd>
+            </div>
+          </dl>
+        </details>
+      ) : null}
+    </div>
+  )
 }
 
 function blankToNull(value: string): string | null {
@@ -610,30 +687,21 @@ export function LegalEntityAccountingProfileForm({
             }
           />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="profile-code">{t('legalEntities.profile.fields.profileCode')}</Label>
-          <Input
-            id="profile-code"
-            value={form.profileCode}
-            onChange={(event) =>
-              updateForm((current) => ({ ...current, profileCode: event.target.value }))
-            }
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="profile-format-version">{t('legalEntities.profile.fields.formatVersion')}</Label>
-          <Input
-            id="profile-format-version"
-            value={form.profileCode === RZL_PROFILE_CODE ? RZL_FORMAT_VERSION : form.formatVersion}
-            disabled={form.profileCode === RZL_PROFILE_CODE}
-            onChange={(event) =>
-              updateForm((current) => ({ ...current, formatVersion: event.target.value }))
-            }
-          />
-        </div>
+        <AccountingSystemFields
+          profileCode={form.profileCode}
+          formatVersion={form.formatVersion}
+          onSelect={(profileCode) =>
+            updateForm((current) => ({
+              ...current,
+              profileCode,
+              formatVersion: findAccountingSystem(profileCode)?.formatVersion ?? current.formatVersion,
+              isEnabled: current.profileCode === profileCode ? current.isEnabled : false,
+            }))
+          }
+        />
       </div>
 
-      {form.profileCode === 'ACP-DATEV-DE-EUR-1' && entity.country_iso === 'DE' ? (
+      {form.profileCode === DATEV_PROFILE_CODE && entity.country_iso === 'DE' ? (
         <div className="flex items-center justify-between rounded-md border border-border p-4">
           <div>
             <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
@@ -753,7 +821,11 @@ export function LegalEntityAccountingProfileForm({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t('legalEntities.profile.unsupportedSerializer')}
+          {t('legalEntities.profile.unsupported.lead', {
+            reason: t(
+              `legalEntities.profile.unsupported.${unsupportedProfileReasonKey(form.profileCode, entity.country_iso)}`,
+            ),
+          })}
         </p>
       )}
 
@@ -1264,7 +1336,7 @@ function LegalEntitySellerForm({
 
         <div className="grid gap-2 md:col-span-2">
           <Label htmlFor="seller-representatives">{t('legalEntities.seller.fields.representatives')}</Label>
-          <textarea
+          <Textarea
             id="seller-representatives"
             className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={form.representatives}
@@ -1316,7 +1388,7 @@ function LegalEntitySellerForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="seller-payment-text">{t('legalEntities.seller.fields.paymentTermsText')}</Label>
-          <textarea
+          <Textarea
             id="seller-payment-text"
             className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={form.paymentTermsText}

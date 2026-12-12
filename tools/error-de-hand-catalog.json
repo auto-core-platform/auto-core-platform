@@ -889,6 +889,7 @@
   "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
   "PLATFORM_TENANT_SLUG_INVALID": "Der Slug darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten, z. B. autohaus-gruber.",
   "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
+  "ONLINE_BOOKING_SLUG_INVALID": "Die Kennung darf nur a–z, 0–9 und Bindestriche enthalten (3–48 Zeichen).",
   "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
   "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
   "IMPORT_UNKNOWN_PACKAGE_VERSION": "Die Paketversion wurde nicht gefunden. Bitte importieren Sie zuerst die Paketversionen.",

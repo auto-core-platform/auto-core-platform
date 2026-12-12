@@ -3,6 +3,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { LoanerProtocolErrors } from './loaner-protocol-validation'
+import { Textarea } from '@/components/ui/textarea'
 
 type ErrorKey = NonNullable<LoanerProtocolErrors[keyof LoanerProtocolErrors]>
 
@@ -74,7 +75,7 @@ export function LoanerDamageField(props: { value: string; onChange: (value: stri
   return (
     <div className='space-y-2'>
       <Label htmlFor='return-damage'>{t('loaner.damageIn')}</Label>
-      <textarea
+      <Textarea
         id='return-damage'
         className='flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         value={props.value}

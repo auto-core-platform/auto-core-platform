@@ -1071,4 +1071,96 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
     expect(h.prisma.customerCommunicationState.upsert).not.toHaveBeenCalled();
     expect(h.prisma.customerConsent.create).not.toHaveBeenCalled();
   });
+  describe('before snapshot of a restricting UPDATE row (AUT-2242)', () => {
+    async function applyUpdate(
+      before: Record<string, unknown>,
+      restricted: boolean,
+    ) {
+      h.prisma.customer.findFirst.mockResolvedValue(before);
+      h.prisma.customer.update.mockResolvedValue(before);
+      arrangeApply(
+        h,
+        importJobRecord({
+          entity_type: ImportEntityType.CUSTOMER,
+          source_system: 'incadea',
+          options_json: { update_existing: true, gdpr_activity_filter: true },
+        }),
+        [
+          jobRowRecord({
+            row_no: 1,
+            action: ImportRowAction.UPDATE,
+            entity_id: 'cust-1',
+            external_id: 'K-1',
+            normalized_json: {
+              external_id: 'K-1',
+              type: 'PRIVATE',
+              company_name: null,
+              first_name: 'Anna',
+              last_name: 'Berger',
+              email: null,
+              phone: null,
+              vat_id: null,
+              address_street: null,
+              address_zip: null,
+              address_city: null,
+              address_country: null,
+              ...(restricted
+                ? {
+                    legacy_restricted: true,
+                    legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
+                  }
+                : {}),
+            },
+          }),
+        ],
+      );
+      await h.service.applyJob(JOB_ID);
+      return h.prisma.importJobRow.update.mock.calls[0][0].data
+        .before_snapshot_json as Record<string, unknown>;
+    }
+
+    it('records the unrestricted state when the row sets the restriction', async () => {
+      const snapshot = await applyUpdate(
+        existingCustomer({
+          legacy_restricted_at: null,
+          legacy_restricted_reason: null,
+        }),
+        true,
+      );
+      expect(snapshot).toMatchObject({
+        legacy_restricted_at: null,
+        legacy_restricted_reason: null,
+      });
+      expect(h.prisma.customer.update).toHaveBeenCalledWith({
+        where: { id: 'cust-1' },
+        data: expect.objectContaining({
+          legacy_restricted_at: expect.any(Date),
+        }),
+      });
+    });
+
+    it('leaves the restriction fields out when the customer was already restricted', async () => {
+      const snapshot = await applyUpdate(
+        existingCustomer({
+          legacy_restricted_at: new Date('2025-01-01T00:00:00Z'),
+          legacy_restricted_reason: 'MANUAL',
+        }),
+        true,
+      );
+      expect(snapshot).not.toHaveProperty('legacy_restricted_at');
+      expect(snapshot).not.toHaveProperty('legacy_restricted_reason');
+    });
+
+    it('leaves the restriction fields out when the row sets no restriction', async () => {
+      const snapshot = await applyUpdate(
+        existingCustomer({
+          legacy_restricted_at: null,
+          legacy_restricted_reason: null,
+        }),
+        false,
+      );
+      expect(snapshot).not.toHaveProperty('legacy_restricted_at');
+      expect(snapshot).not.toHaveProperty('legacy_restricted_reason');
+    });
+  });
 });

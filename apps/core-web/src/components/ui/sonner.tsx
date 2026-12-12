@@ -1,4 +1,4 @@
-import { useTheme } from "next-themes"
+import { useTheme } from "@/components/theme/useTheme"
 import { Toaster as Sonner } from "sonner"
 import {
     TOAST_STACK_OFFSET_DESKTOP,
@@ -20,7 +20,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
             toastOptions={{
                 classNames: {
                     toast:
-                        "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
+                        "group toast motion-reduce:!transition-none motion-reduce:!animate-none group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
                     description: "group-[.toast]:text-muted-foreground",
                     actionButton:
                         "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground max-sm:min-h-11 max-sm:min-w-11 max-sm:px-3",

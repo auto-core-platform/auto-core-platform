@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TEXTAREA_CLASS_NAME } from "./warranty-claim-form";
+import { Textarea } from '@/components/ui/textarea'
 
 export type WarrantyClaimDecisionOutcome = "APPROVED" | "REJECTED";
 
@@ -76,7 +77,7 @@ export function WarrantyClaimDecisionDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="warranty-decision-note">{t("warranty.decisionDialog.note")}</Label>
-            <textarea
+            <Textarea
               id="warranty-decision-note"
               className={TEXTAREA_CLASS_NAME}
               value={decisionNote}

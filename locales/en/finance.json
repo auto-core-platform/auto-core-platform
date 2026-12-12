@@ -27,7 +27,9 @@
   },
   "shared": {
     "draftLabel": "Draft {{id}}",
-    "creditNoteTitle": "Credit note {{id}}",
+    "draftForInvoiceCustomer": "Draft for {{invoice}} · {{customer}}",
+    "draftForInvoice": "Draft for {{invoice}}",
+    "draftPlain": "Draft",
     "vendorLabel": "Vendor: {{name}}",
     "itemsCount": "{{count}} items",
     "itemsCount_one": "{{count}} item",
