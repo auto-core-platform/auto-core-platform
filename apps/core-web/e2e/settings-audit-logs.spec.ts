@@ -207,8 +207,9 @@ for (const width of [375, 1280] as const) {
       await expect(sheet.getByRole('cell', { name: '+43 660 2222222' })).toBeVisible()
       await expect(sheet).toContainText('Benutzer')
       // Raw names and JSON only live inside the collapsed "Technisch" and "Rohdaten" sections.
-      await expect(sheet.getByText('phone_digits')).toBeHidden()
-      await expect(sheet.getByText('updatedAt')).toBeHidden()
+      await expect(sheet.getByRole('cell', { name: 'phone_digits' })).toHaveCount(0)
+      await expect(sheet.getByRole('cell', { name: 'updatedAt' })).toHaveCount(0)
+      await expect(sheet.locator('pre')).toBeHidden()
       await expect(sheet.getByText('USER', { exact: true })).toHaveCount(0)
       await expect(sheet.getByText(deSettings.auditLogs.sheet.rawData)).toBeVisible()
       await testInfo.attach(`audit-logs-customer-phone-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
