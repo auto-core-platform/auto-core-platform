@@ -55,12 +55,14 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
             {t('parties.loadFailed')}
           </p>
         ) : null}
-        <VehiclePartyTable
-          parties={shownActive}
-          onEnd={canManage ? onEnd : undefined}
-          endingPartyId={endingPartyId}
-          access={access}
-        />
+        {shownActive.length > 0 ? (
+          <VehiclePartyTable
+            parties={shownActive}
+            onEnd={canManage ? onEnd : undefined}
+            endingPartyId={endingPartyId}
+            access={access}
+          />
+        ) : null}
         <Collapsible>
           <CollapsibleTrigger asChild>
             <Button variant='ghost' size='sm' className='px-0'>

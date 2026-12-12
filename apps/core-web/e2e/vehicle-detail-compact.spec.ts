@@ -2,9 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
-import { DE_VEHICLES } from './helpers/de-vehicles'
+import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
+import enVehicles from '../../../locales/en/vehicles.json' with { type: 'json' }
 
-const MISSING_SENTENCE = 'Fälligkeit kann nicht berechnet werden'
+const LOCALES = [
+  { language: 'de', copy: deVehicles, sentence: 'Fälligkeit kann nicht berechnet werden', mainContact: 'Hauptkontakt' },
+  { language: 'en', copy: enVehicles, sentence: 'due date cannot be calculated', mainContact: 'Main contact' },
+] as const
 
 function partyOf(id: string, role: string, customer: ReturnType<typeof createMockCustomer>) {
   return {
@@ -18,7 +22,8 @@ function partyOf(id: string, role: string, customer: ReturnType<typeof createMoc
   }
 }
 
-async function openVehicle(page: Page, width: number, roles: Array<{ role: string; customer: ReturnType<typeof createMockCustomer> }>, vehicleCustomer: ReturnType<typeof createMockCustomer>) {
+async function openVehicle(page: Page, language: string, width: number, roles: Array<{ role: string; customer: ReturnType<typeof createMockCustomer> }>, vehicleCustomer: ReturnType<typeof createMockCustomer>) {
+  await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
   await ensureDefaultScopeContextHandshake(page)
   await page.setViewportSize({ width, height: 900 })
   const vehicle = {
@@ -56,31 +61,33 @@ async function openVehicle(page: Page, width: number, roles: Array<{ role: strin
 test.describe('Vehicle detail compact texts (AUT-2259)', () => {
   const person = createMockCustomer({ id: 'cust-same', first_name: 'Andrea', last_name: 'Steiner' })
 
-  for (const width of [375, 1280]) {
-    test(`WHEN Kunde, Hauptkontakt and Halter are the same person THEN the name shows once and the missing-registration sentence is gone (${width})`, async ({ page }, testInfo) => {
-      await openVehicle(page, width, [{ role: 'OWNER', customer: person }], person)
+  for (const { language, copy, sentence, mainContact } of LOCALES) for (const width of [375, 1280]) {
+    test(`WHEN Kunde, Hauptkontakt and Halter are the same person THEN the name shows once and the missing-registration sentence is gone (${language} ${width})`, async ({ page }, testInfo) => {
+      await openVehicle(page, language, width, [{ role: 'OWNER', customer: person }], person)
 
       await expect(page.getByRole('link', { name: 'Andrea Steiner' })).toHaveCount(1)
-      await expect(page.getByText(DE_VEHICLES.pickerlSection.missingFirstRegistration, { exact: true })).toBeVisible()
-      await expect(page.getByText(MISSING_SENTENCE)).toHaveCount(0)
+      await expect(page.getByText(copy.pickerlSection.missingFirstRegistration, { exact: true })).toBeVisible()
+      await expect(page.getByText(sentence)).toHaveCount(0)
+      await expect(page.getByText(mainContact)).toHaveCount(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
       await page.getByTestId('vehicle-customer-link').scrollIntoViewIfNeeded()
-      await testInfo.attach(`aut-2259-vehicle-same-person-once-de-${width}`, {
+      await testInfo.attach(`aut-2259-vehicle-same-person-once-${language}-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
     })
 
-    test(`WHEN Kunde, Halter and Fahrer are different people THEN each name still shows once (${width})`, async ({ page }, testInfo) => {
+    test(`WHEN Kunde, Halter and Fahrer are different people THEN each name still shows once (${language} ${width})`, async ({ page }, testInfo) => {
       const owner = createMockCustomer({ id: 'cust-owner', first_name: 'Berta', last_name: 'Holzer' })
       const driver = createMockCustomer({ id: 'cust-driver', first_name: 'Carl', last_name: 'Maier' })
-      await openVehicle(page, width, [{ role: 'OWNER', customer: owner }, { role: 'DRIVER', customer: driver }], person)
+      await openVehicle(page, language, width, [{ role: 'OWNER', customer: owner }, { role: 'DRIVER', customer: driver }], person)
 
       for (const name of ['Andrea Steiner', 'Berta Holzer', 'Carl Maier']) {
         await expect(page.getByRole('link', { name })).toHaveCount(1)
       }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
       await page.getByRole('link', { name: 'Berta Holzer' }).scrollIntoViewIfNeeded()
-      await testInfo.attach(`aut-2259-vehicle-different-people-de-${width}`, {
+      await testInfo.attach(`aut-2259-vehicle-different-people-${language}-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
