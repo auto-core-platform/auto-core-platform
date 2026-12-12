@@ -48,6 +48,10 @@ test.describe('Stock Transfers — destination-only request and cancel', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
       )
+      // The workshop order picker of the create dialog (AUT-1670) loads the bays.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0 } }) }),
+      )
 
       const errors = trackErrors(page)
       const corePage = new AutoCorePage(page, DE_INVENTORY.stockTransfers.list.newTransfer)

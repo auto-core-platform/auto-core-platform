@@ -541,7 +541,9 @@
         "lines": "Teile",
         "linesMore": "+{{count}} weitere",
         "linesAll": "Alle Teile",
-        "receiptProgress": "Empfang"
+        "receiptProgress": "Empfang",
+        "neededBy": "Benötigt bis",
+        "workshopOrder": "Auftrag"
       },
       "partialApproval": "Teilmenge"
     },
@@ -665,7 +667,10 @@
       },
       "approveSourceBin": "Quell-Lagerplatz (optional)",
       "approveQtyLabel": "Freigeben: {{part}}",
-      "partialApproval": "Teilmenge"
+      "partialApproval": "Teilmenge",
+      "neededBy": "Benötigt bis",
+      "workshopOrder": "Werkstattauftrag",
+      "note": "Notiz"
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -691,7 +696,11 @@
       "sourceBinAria": "Quell-Lagerplatz für {{sku}}",
       "availableAtSource": "Quelle: {{qty}} Stk.",
       "availableAtDest": "Ziel: {{qty}} Stk.",
-      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar"
+      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar",
+      "neededBy": "Benötigt bis",
+      "workshopOrder": "Werkstattauftrag",
+      "note": "Notiz",
+      "notePlaceholder": "Notiz für den Teiledienst (optional)"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",

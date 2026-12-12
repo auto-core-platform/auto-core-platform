@@ -7,10 +7,12 @@ import {
   IsArray,
   IsEnum,
   IsInt,
+  IsISO8601,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -49,6 +51,31 @@ export class CreateStockTransferDto {
   @ValidateNested({ each: true })
   @Type(() => CreateStockTransferLineDto)
   lines!: CreateStockTransferLineDto[];
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description: 'Why the part is requested.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-15',
+    description: 'Date the parts are needed by (YYYY-MM-DD).',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  neededBy?: string;
+
+  @ApiPropertyOptional({
+    description: 'Workshop order of the same tenant the parts are for.',
+  })
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string;
 }
 
 export class ApproveStockTransferLineDto {

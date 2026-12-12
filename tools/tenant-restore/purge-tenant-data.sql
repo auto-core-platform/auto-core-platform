@@ -126,7 +126,6 @@ VALUES
   ('scanner_request_logs'),
   ('scanner_writes'),
   ('site_memberships'),
-  ('stock_transfers'),
   ('storage_locations'),
   ('tenant_inspection_catalogue_activations'),
   ('tyre_storage_media'),
@@ -149,8 +148,6 @@ VALUES
   ('purchase_order_items'),
   ('purchase_receipts'),
   ('scanner_storage_mappings'),
-  ('stock_transfer_commands'),
-  ('stock_transfer_lines'),
   ('vehicles'),
   ('webhook_deliveries'),
   ('workshop_booking_requests'),
@@ -183,6 +180,7 @@ VALUES
   ('registration_document_intakes'),
   ('sales_order_items'),
   ('scanner_receipt_reversals'),
+  ('stock_transfers'),
   ('tyre_set_events'),
   ('tyre_set_outbound_assignments'),
   ('tyre_set_preparations'),
@@ -198,6 +196,8 @@ VALUES
   ('loaner_vehicle_damages'),
   ('registration_intake_byte_purges'),
   ('sales_order_item_picks'),
+  ('stock_transfer_commands'),
+  ('stock_transfer_lines'),
   ('vehicle_inspection_records'),
   ('vehicle_ledger_entries'),
   ('vehicle_listing_channels'),
@@ -688,6 +688,7 @@ VALUES
   ('stock_transfers', 'users', 'received_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('stock_transfers', 'users', 'requested_by_user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('stock_transfers', 'users', 'shipped_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('stock_transfers', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'storage_locations', 'tenant_id,site_id,parent_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1159,6 +1160,10 @@ DELETE FROM public."vehicle_ledger_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_inspection_records"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."stock_transfer_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."stock_transfer_commands"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_item_picks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."registration_intake_byte_purges"
@@ -1188,6 +1193,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_outbound_assignments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_events"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."stock_transfers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_receipt_reversals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1253,10 +1260,6 @@ DELETE FROM public."webhook_deliveries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."stock_transfer_lines"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."stock_transfer_commands"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_storage_mappings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_receipts"
@@ -1300,8 +1303,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_inspection_catalogue_activations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."storage_locations"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."stock_transfers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."site_memberships"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

@@ -126,6 +126,23 @@ export class StockTransferResponseDto {
   @ApiProperty({ enum: StockTransferReturnReason, nullable: true })
   returnReason!: StockTransferReturnReason | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-15',
+    description: 'Needed-by date (YYYY-MM-DD).',
+  })
+  neededBy!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  workshopOrderId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'WO-1001' })
+  workshopOrderNumber!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 

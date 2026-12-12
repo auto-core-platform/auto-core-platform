@@ -18591,6 +18591,15 @@ export interface components {
             cancelReason: string | null;
             /** @enum {string|null} */
             returnReason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY" | null;
+            note: string | null;
+            /**
+             * @description Needed-by date (YYYY-MM-DD).
+             * @example 2026-12-15
+             */
+            neededBy: string | null;
+            workshopOrderId: string | null;
+            /** @example WO-1001 */
+            workshopOrderNumber: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -18633,6 +18642,15 @@ export interface components {
             fromSiteId: string;
             toSiteId: string;
             lines: components["schemas"]["CreateStockTransferLineDto"][];
+            /** @description Why the part is requested. */
+            note?: string;
+            /**
+             * @description Date the parts are needed by (YYYY-MM-DD).
+             * @example 2026-12-15
+             */
+            neededBy?: string;
+            /** @description Workshop order of the same tenant the parts are for. */
+            workshopOrderId?: string;
         };
         ApproveStockTransferLineDto: {
             id: string;

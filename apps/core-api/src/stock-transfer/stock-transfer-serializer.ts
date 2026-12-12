@@ -49,6 +49,11 @@ export interface SerializedStockTransfer {
   rejectReason: string | null;
   cancelReason: string | null;
   returnReason: StockTransferReturnReason | null;
+  note: string | null;
+  /** Needed-by date as YYYY-MM-DD. */
+  neededBy: string | null;
+  workshopOrderId: string | null;
+  workshopOrderNumber: string | null;
   createdAt: Date;
   updatedAt: Date;
   lines: SerializedTransferLine[];
@@ -130,6 +135,10 @@ export function serializeStockTransfer(
     rejectReason: transfer.reject_reason,
     cancelReason: transfer.cancel_reason,
     returnReason: transfer.return_reason,
+    note: transfer.note,
+    neededBy: transfer.needed_by?.toISOString().slice(0, 10) ?? null,
+    workshopOrderId: transfer.workshop_order_id,
+    workshopOrderNumber: transfer.workshop_order?.order_number ?? null,
     createdAt: transfer.createdAt,
     updatedAt: transfer.updatedAt,
     lines: transfer.lines.map((line) => ({
@@ -163,6 +172,10 @@ type TransferRow = {
   reject_reason: string | null;
   cancel_reason: string | null;
   return_reason: StockTransferReturnReason | null;
+  note: string | null;
+  needed_by: Date | null;
+  workshop_order_id: string | null;
+  workshop_order?: { order_number: string } | null;
   createdAt: Date;
   updatedAt: Date;
   from_site: { name: string } | null;
