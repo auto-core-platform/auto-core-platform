@@ -29,7 +29,7 @@ test('reports page: Cmd+K switches to the margin report (375 and 1280)', async (
       await expect(page.getByRole('option', { name: /Weiter/ })).toBeEnabled();
       await expect(page.getByRole('option', { name: /Zurück/ })).toBeDisabled();
       await testInfo.attach(`vehicle-stock-reports-cmdk-open-${name}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
-      await page.getByRole('option', { name: /Rohertrag/ }).click();
+      await page.getByRole('option', { name: /^Rohertrag(\s|$)/ }).click();
 
       await expect(marginTab).toHaveAttribute('aria-selected', 'true');
       expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
