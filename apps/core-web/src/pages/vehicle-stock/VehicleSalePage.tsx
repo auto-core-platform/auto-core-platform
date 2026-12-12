@@ -248,6 +248,11 @@ export default function VehicleSalePage() {
             locked={locked}
             shorteningSaveError={draft.shorteningSaveError}
             clearShorteningSaveError={() => draft.setShorteningSaveError(null)}
+            onFirstRegistrationSaved={() => {
+              draft.setShorteningSaveError(null)
+              // The refused sale save is retried now that the server knows the date; a new refusal shows inline.
+              void draft.saveIfChanged().catch(() => undefined)
+            }}
           />
           <CapabilityGate capability="nova">
             <VehicleSaleNovaPreview vehicle={vehicle} />

@@ -707,6 +707,7 @@
       "availableAtSource": "Source: {{qty}} pcs",
       "availableAtDest": "Dest.: {{qty}} pcs",
       "qtyExceedsAvailable": "Only {{qty}} pcs available",
+      "qtyAboveMax": "Quantity at most {{max}}",
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
       "note": "Note",

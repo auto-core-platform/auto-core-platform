@@ -169,7 +169,7 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
       if (!response.ok) await parseError(response, 'Failed to fetch vehicle margin report')
       return response.json()
     },
-    enabled: Boolean(filters.from && filters.to),
+    enabled: Boolean(filters.from && filters.to && filters.from <= filters.to),
   })
 }
 

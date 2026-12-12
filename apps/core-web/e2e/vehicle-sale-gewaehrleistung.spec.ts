@@ -124,6 +124,77 @@ test.describe('Vehicle sale Gewährleistung save feedback', () => {
   });
 });
 
+test.describe('Vehicle sale missing first registration (AUT-1707)', () => {
+  for (const width of [1280, 375]) {
+    test(`${width}px: neutral hint until the shortening is checked, then inline registration field`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const errors = trackErrors(page);
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
+      }
+      await mockSalePage(page, createSale({ handed_over_at: null }), (route) => fulfillJson(route, createSale()), {
+        ...stockVehicle,
+        first_registration_date: null,
+      });
+      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
+
+      const checkbox = page.getByRole('checkbox', { name: SHORTENING_CHECKBOX });
+      await expect(checkbox).toBeVisible();
+      await expect(page.getByText(SHORTENING_MESSAGE)).not.toHaveClass(/text-destructive/);
+      await expect(page.getByRole('textbox', { name: deVehicleStock.sale.warranty.firstRegistrationLabel })).toHaveCount(0);
+      await checkbox.scrollIntoViewIfNeeded();
+      await testInfo.attach(`sale-shortening-unchecked-neutral-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await checkbox.click();
+      await expect(page.getByText(SHORTENING_MESSAGE).first()).toHaveClass(/text-destructive/);
+      const field = page.getByRole('textbox', { name: deVehicleStock.sale.warranty.firstRegistrationLabel });
+      await expect(field).toBeVisible();
+      await field.scrollIntoViewIfNeeded();
+      await testInfo.attach(`sale-shortening-checked-registration-field-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('Vehicle sale shortening with handover date and missing first registration (AUT-1707)', () => {
+  test('saves the shortening once the first registration is entered', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
+    }
+    const salePatches: Array<Record<string, unknown>> = [];
+    await mockSalePage(
+      page,
+      createSale(),
+      async (route) => {
+        salePatches.push(route.request().postDataJSON());
+        if (salePatches.length === 1) {
+          return fulfillJson(route, { statusCode: 422, message: SHORTENING_MESSAGE, error: 'Unprocessable Entity', code: 'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED' }, 422);
+        }
+        return fulfillJson(route, createSale({ gewaehrleistung_shortened_negotiated: true }));
+      },
+      { ...stockVehicle, first_registration_date: null },
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
+      route.request().method() === 'PATCH'
+        ? fulfillJson(route, { ...stockVehicle, first_registration_date: '2020-01-02' })
+        : fulfillJson(route, { ...stockVehicle, first_registration_date: null }),
+    );
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
+
+    await page.getByRole('checkbox', { name: SHORTENING_CHECKBOX }).click();
+    await expect(page.getByText(DE_VEHICLE_STOCK.sale.saveStatus.error)).toBeVisible();
+    await page.getByRole('textbox', { name: deVehicleStock.sale.warranty.firstRegistrationLabel }).fill('02.01.2020');
+
+    await expect(page.getByText(deVehicleStock.sale.saveStatus.saved)).toBeVisible();
+    expect(salePatches).toHaveLength(2);
+    expect(salePatches[1]).toMatchObject({ gewaehrleistung_shortened_negotiated: true });
+    await testInfo.attach('sale-shortening-saved-after-registration-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    // The 422 of the first save is the expected refusal; no other request may fail.
+    expect(errors.filter((entry) => !entry.includes('422'))).toEqual([]);
+  });
+});
+
 // AUT-883 validation: on a phone the header pushed "Rechnung ausstellen" to x=700, outside the screen and under the status badge.
 test.describe('Vehicle sale header on a phone (AUT-883)', () => {
   for (const width of PHONE_WIDTHS) {
