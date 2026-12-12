@@ -45,6 +45,7 @@ import {
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
 import { generateId } from "@/lib/id";
 import type { LegalEntityRecord } from "@/api/site-admin";
+import { Textarea } from '@/components/ui/textarea'
 
 const MIME_SHORT_LABELS: Record<string, string> = {
   "image/png": "PNG",
@@ -798,7 +799,7 @@ export function DocumentBrandingSettings({
               {decorativeTextMaxCodePoints}
             </span>
           </div>
-          <textarea
+          <Textarea
             id="brand-header-text"
             maxLength={decorativeTextMaxCodePoints}
             rows={2}
