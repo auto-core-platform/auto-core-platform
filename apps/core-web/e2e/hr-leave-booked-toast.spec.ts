@@ -1,9 +1,18 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockBookablePreview, mockEmptyPlanner, mockHrLeave, mockLeavePost, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { json, leaveBooking, mockBookablePreview, mockEmptyPlanner, mockHrLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /** AUT-1429: after booking leave a toast confirms employee, range and days, with Anzeigen (jump to month) and Rückgängig (cancel). */
 const TOAST = 'Urlaub gebucht: Florian Brandl, 11.01.2027–15.01.2027 (5 Tage)'
+
+/** POST /api/hr/leave answers with a booked record of the other employee (average workday 480 min); cancels use the `mockHrLeave` route. */
+async function mockLeavePost(page: Page, booked: { startOn: string; endOn: string; minutesCharged: number }) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ ...json({ ...leaveBooking('team', booked.startOn), ...booked }), status: 201 })
+      : route.fallback(),
+  )
+}
 
 async function setup(page: Page, width: number): Promise<HrLeaveMockState> {
   const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '' }

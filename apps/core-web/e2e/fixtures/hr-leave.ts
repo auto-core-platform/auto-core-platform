@@ -160,12 +160,3 @@ export async function mockBookablePreview(page: Page, options: { everyDay?: bool
     return route.fulfill(json({ workdays, minutesCharged: workdays * 540, bookable: workdays > 0, parts }))
   })
 }
-
-/** AUT-1429: POST /api/hr/leave answers with a booked record of the other employee (average workday 480 min); cancels use the `mockHrLeave` route. */
-export async function mockLeavePost(page: Page, booked: { startOn: string; endOn: string; minutesCharged: number }): Promise<void> {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) =>
-    route.request().method() === 'POST'
-      ? route.fulfill({ ...json({ ...leaveBooking('team', booked.startOn), ...booked }), status: 201 })
-      : route.fallback(),
-  )
-}
