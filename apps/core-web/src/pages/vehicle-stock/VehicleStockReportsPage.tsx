@@ -1,5 +1,5 @@
 import type { Access } from '@/access/access'
-import { useEffect, type ComponentProps, type MouseEvent } from 'react'
+import { useEffect, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -13,6 +13,7 @@ import type { ReportSort, ReportSortDirection } from './vehicle-stock-report-sor
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
+import { yearToDateInputRange } from '@/lib/date-utils'
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
 import { useVehicleStockReportsUrlState } from './use-vehicle-stock-reports-url-state'
@@ -318,6 +319,7 @@ export default function VehicleStockReportsPage() {
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
+  const hasNoRows = activeRows.length === 0 && !isLoading && !activeReport.isError
 
   const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1, sort: '' })
 
@@ -338,7 +340,12 @@ export default function VehicleStockReportsPage() {
   const headerFor = tab === 'age' ? buildAgeHeaders : buildMarginHeaders
   const headers = headerFor(t, siteHeader)
 
-  const section: SectionBase = { headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
+  const resetFilters = () => update(tab === 'age'
+    ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
+    : { ...yearToDateInputRange(), page: 1 })
+  const emptyState = <ReportEmptyState tab={tab} searching={searching} onReset={resetFilters} />
+
+  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
 
   return (
     <div className="space-y-6">
@@ -365,19 +372,19 @@ export default function VehicleStockReportsPage() {
         ? <AgeSection base={section} ageReport={ageReport} filters={{ urlState, update, searchTerm, changeSearch, reportActions }} />
         : <MarginSection {...section} marginReport={marginReport} from={from} to={to} update={update} />}
 
-      <div className="flex items-center justify-between text-sm">
+      {hasNoRows ? null : <div className="flex items-center justify-between text-sm">
         <span>{t('reports.pageSummary', { page, total: activeReport.isError ? emDash : totalPages })}</span>
         <div className="flex gap-2">
           <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
           <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
         </div>
-      </div>
-      {activeRows.length === 0 && !isLoading && !activeReport.isError ? <ReportEmptyState searching={searching} /> : null}
+      </div>}
     </div>
   )
 }
 
 type SectionBase = {
+  emptyState: ReactNode
   t: ReportsTranslate
   headers: ReportHeader[]
   formatMoney: (value: string | null) => string
@@ -433,7 +440,7 @@ function AgeSection({ base, ageReport, filters }: {
   ageReport: ReturnType<typeof useVehicleStockReportQueries>['ageReport']
   filters: AgeFilterState
 }) {
-  const { t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate } = base
+  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate } = base
   const ageRows = ageReport.data?.data ?? []
   const table = ageTable(ageRows, t, formatMoney, emDash, siteCell)
   return (
@@ -442,6 +449,7 @@ function AgeSection({ base, ageReport, filters }: {
       <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} />
       <GuardedReportTable
         query={ageReport}
+        emptyState={emptyState}
         loading={loading}
         headers={headers}
         sort={sort}
@@ -461,7 +469,7 @@ function CalcProfitLine({ report, t, formatMoney }: { report: { isError: boolean
   return <p className="text-sm text-muted-foreground">{calcProfitSummary(report.data, t, formatMoney)}</p>
 }
 
-function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport, from, to, update }: SectionBase & {
+function MarginSection({ t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport, from, to, update }: SectionBase & {
   marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
   from: string
   to: string
@@ -477,6 +485,7 @@ function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sor
       <MarginTotalsCard totals={marginReport.isError ? undefined : marginReport.data?.totals} formatMoney={formatMoney} />
       <GuardedReportTable
         query={marginReport}
+        emptyState={emptyState}
         loading={loading}
         headers={headers}
         sort={sort}
@@ -493,8 +502,9 @@ function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sor
 type ReportQuery = { isError: boolean; error: unknown; refetch: () => unknown }
 
 /** A failed load shows the error with retry instead of an empty table. */
-function GuardedReportTable({ query, ...props }: ComponentProps<typeof ReportTable> & { query: ReportQuery }) {
+function GuardedReportTable({ query, emptyState, ...props }: ComponentProps<typeof ReportTable> & { query: ReportQuery; emptyState: ReactNode }) {
   if (query.isError) return <ReportLoadError error={query.error} onRetry={() => void query.refetch()} />
+  if (!props.loading && props.rows.length === 0) return <>{emptyState}</>
   return <ReportTable {...props} />
 }
 

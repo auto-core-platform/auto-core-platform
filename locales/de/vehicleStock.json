@@ -346,6 +346,8 @@
       "retry": "Erneut versuchen"
     },
     "empty": "Keine Fahrzeuge für diese Auswahl.",
+    "emptyMargin": "Keine abgerechneten Verkäufe im Zeitraum.",
+    "resetFilters": "Filter zurücksetzen",
     "paginationPrev": "Zurück",
     "paginationNext": "Weiter",
     "pageSummary": "Seite {{page}} von {{total}}",

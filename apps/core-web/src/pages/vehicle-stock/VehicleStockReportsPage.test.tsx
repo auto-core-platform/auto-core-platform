@@ -221,6 +221,26 @@ describe('VehicleStockReportsPage', () => {
     const { container } = renderPage()
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Keine Fahrzeuge für diese Auswahl.')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Seite 1 von/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter zurücksetzen' })).toBeInTheDocument()
+  })
+
+  it('AUT-1735: WHEN the margin report has no sales THEN the tab text and a reset action replace the table and paging', () => {
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+      data: { data: [], meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 }, totals: undefined },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+
+    expect(screen.getByText('Keine abgerechneten Verkäufe im Zeitraum.')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Fahrzeuge für diese Auswahl.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Seite 1 von/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter zurücksetzen' })).toBeInTheDocument()
   })
 
   it('WHEN a vehicle has an asking price and calculated profit THEN both show with the price source as tooltip and the page sum', () => {

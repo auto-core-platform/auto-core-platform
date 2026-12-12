@@ -346,6 +346,8 @@
       "retry": "Try again"
     },
     "empty": "No vehicles for this selection.",
+    "emptyMargin": "No invoiced sales in this period.",
+    "resetFilters": "Reset filters",
     "paginationPrev": "Previous",
     "paginationNext": "Next",
     "pageSummary": "Page {{page}} of {{total}}",

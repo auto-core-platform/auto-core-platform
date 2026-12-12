@@ -28,7 +28,9 @@ for (const { slug, instant, expected } of [
       expect(url).toContain(`from=${expected.from}`);
       expect(url).toContain(`to=${expected.to}`);
     }
-    await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toBeVisible();
+    await expect(page.getByText('Keine abgerechneten Verkäufe im Zeitraum.')).toBeVisible();
+    await expect(page.getByText(/Seite 1 von/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Filter zurücksetzen' })).toBeVisible();
     await testInfo.attach(`vehicle-stock-margin-dates-${slug}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
