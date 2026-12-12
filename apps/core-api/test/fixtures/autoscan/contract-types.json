@@ -1208,6 +1208,179 @@
     "PutArticlesIntoStoragesResponse": {
       "sequence": ["StatusCode", "Message", "DisplayMessage"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "PickingListSummary": {
+      "sequence": [
+        "Number",
+        "DescriptiveNumber",
+        "Name",
+        "CutOffDate",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit",
+        "NoticeSummary"
+      ],
+      "mandatory": [
+        "Number",
+        "DescriptiveNumber",
+        "Name",
+        "CutOffDate",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit"
+      ],
+      "children": {
+        "NoticeSummary": "DocumentNoticeSummary"
+      }
+    },
+    "ArrayOfPickingListSummary": {
+      "sequence": ["PickingListSummary"],
+      "mandatory": ["PickingListSummary"],
+      "children": {
+        "PickingListSummary": "PickingListSummary"
+      }
+    },
+    "GetPickingListSummariesResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "Type",
+        "DescriptiveType",
+        "PickingListSummaries"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "Type",
+        "DescriptiveType",
+        "PickingListSummaries"
+      ],
+      "children": {
+        "PickingListSummaries": "ArrayOfPickingListSummary"
+      }
+    },
+    "PickingRecord": {
+      "sequence": ["Quantity", "StorageAidCode", "Timestamp", "UserId"],
+      "mandatory": ["Quantity", "StorageAidCode", "Timestamp", "UserId"]
+    },
+    "ArrayOfPickingRecord": {
+      "sequence": ["PickingRecord"],
+      "mandatory": ["PickingRecord"],
+      "children": {
+        "PickingRecord": "PickingRecord"
+      }
+    },
+    "PickingGroup": {
+      "sequence": ["Number", "Name"],
+      "mandatory": ["Number", "Name"]
+    },
+    "ArrayOfPickingGroup": {
+      "sequence": ["PickingGroup"],
+      "mandatory": ["PickingGroup"],
+      "children": {
+        "PickingGroup": "PickingGroup"
+      }
+    },
+    "PickingLineItem": {
+      "sequence": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Id",
+        "Number",
+        "Article",
+        "ReferenceNumber",
+        "Storage",
+        "Lot",
+        "AdditionalInfo",
+        "StoragesToPickFrom",
+        "PickingGroup",
+        "IsPickingFinished",
+        "SuggestedStorageAid",
+        "PickingRecords"
+      ],
+      "mandatory": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Id",
+        "Number",
+        "Article",
+        "ReferenceNumber",
+        "AdditionalInfo",
+        "StoragesToPickFrom",
+        "IsPickingFinished",
+        "SuggestedStorageAid",
+        "PickingRecords"
+      ],
+      "children": {
+        "Article": "LineItemArticleInfo",
+        "Storage": "LineItemStorageInfo",
+        "StoragesToPickFrom": "ArrayOfLineItemStorageInfo",
+        "PickingGroup": "PickingGroup",
+        "PickingRecords": "ArrayOfPickingRecord"
+      }
+    },
+    "ArrayOfPickingLineItem": {
+      "sequence": ["PickingLineItem"],
+      "mandatory": ["PickingLineItem"],
+      "children": {
+        "PickingLineItem": "PickingLineItem"
+      }
+    },
+    "PickingList": {
+      "sequence": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "Name",
+        "CutOffDate",
+        "PickingLineItems",
+        "PickingGroups",
+        "EnablePickAll",
+        "Notices"
+      ],
+      "mandatory": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "Name",
+        "CutOffDate",
+        "PickingLineItems",
+        "PickingGroups",
+        "EnablePickAll",
+        "Notices"
+      ],
+      "children": {
+        "PickingLineItems": "ArrayOfPickingLineItem",
+        "PickingGroups": "ArrayOfPickingGroup",
+        "Notices": "ArrayOfDocumentNotice"
+      }
+    },
+    "ArrayOfPickingList": {
+      "sequence": ["PickingList"],
+      "mandatory": ["PickingList"],
+      "children": {
+        "PickingList": "PickingList"
+      }
+    },
+    "GetPickingListsResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "PickingLists"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "PickingLists"],
+      "children": {
+        "PickingLists": "ArrayOfPickingList"
+      }
+    },
+    "InitPickingListResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "PickingList"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "PickingList"],
+      "children": {
+        "PickingList": "PickingList"
+      }
     }
   }
 }

@@ -22,6 +22,9 @@ const stored = {
   tyrePrepareListEnabled: true,
   tyreStorageReceiptEnabled: false,
   prepareLeadWorkingDays: 1,
+  storageFeeCents: null,
+  storageFeeDescription: null,
+  storageFeeCurrentPeriod: null,
 }
 
 let sessionQrFlag = false
@@ -134,5 +137,38 @@ describe('TyreStorageSettingsTab', () => {
     renderTab()
     expect(await screen.findByText('Reifenlager-Einstellungen konnten nicht geladen werden.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
+  })
+
+  it('saves the storage fee in cents with its position text (AUT-2099)', async () => {
+    renderTab()
+    fireEvent.change(await screen.findByLabelText('Betrag netto (€)'), { target: { value: '45,50' } })
+    fireEvent.change(screen.getByLabelText('Text der Position'), { target: { value: 'Einlagerung Winterräder' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(JSON.parse((putCall()?.[2] as { body: string }).body)).toMatchObject({
+      storageFeeCents: 4550,
+      storageFeeDescription: 'Einlagerung Winterräder',
+    })
+    expect(screen.getByLabelText('Betrag netto (€)')).toHaveValue('45,50')
+  })
+
+  it('removes the fee when the amount is cleared', async () => {
+    mockFetchJsonWithAuth.mockImplementation(async (_url: string, _fallback: unknown, init?: { method?: string; body?: string }) =>
+      init?.method === 'PUT' ? { ...stored, ...JSON.parse(init.body ?? '{}') } : { ...stored, storageFeeCents: 6000 },
+    )
+    renderTab()
+    const amount = await screen.findByLabelText('Betrag netto (€)')
+    expect(amount).toHaveValue('60,00')
+    fireEvent.change(amount, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(JSON.parse((putCall()?.[2] as { body: string }).body)).toMatchObject({ storageFeeCents: null })
+  })
+
+  it('blocks saving an invalid fee with an inline error', async () => {
+    renderTab()
+    fireEvent.change(await screen.findByLabelText('Betrag netto (€)'), { target: { value: 'abc' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Ungültiger Wert')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
   })
 })

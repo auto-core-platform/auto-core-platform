@@ -4,6 +4,8 @@ export type ParsedImportCsvPreview = {
   headers: string[]
   rows: string[][]
   delimiter: ';' | ','
+  /** True when the file was not valid UTF-8 and was read as Windows-1252. */
+  convertedFromWindows1252: boolean
 }
 
 export const IMPORT_PREVIEW_MAX_BYTES = 1024 * 1024
@@ -97,6 +99,28 @@ function parseCsvRecords(text: string, delimiter: string): string[][] {
   return rows
 }
 
+/** Decodes as UTF-8; falls back to Windows-1252 (Excel "CSV" in DE/AT) when the bytes are not valid UTF-8. */
+function decodeImportCsvBuffer(
+  buffer: ArrayBuffer,
+  partial: boolean,
+): { text: string; convertedFromWindows1252: boolean } {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer, { stream: partial })
+    return { text, convertedFromWindows1252: false }
+  } catch {
+    return {
+      text: new TextDecoder('windows-1252').decode(buffer),
+      convertedFromWindows1252: true,
+    }
+  }
+}
+
+/** Re-encodes a Windows-1252 CSV file as UTF-8 so the backend accepts it. */
+export async function convertImportCsvFileToUtf8(file: File): Promise<File> {
+  const text = new TextDecoder('windows-1252').decode(await file.arrayBuffer())
+  return new File([text], file.name, { type: file.type || 'text/csv' })
+}
+
 export async function parseImportCsvFile(
   file: File,
 ): Promise<ParsedImportCsvPreview> {
@@ -104,9 +128,8 @@ export async function parseImportCsvFile(
   const buffer = truncated
     ? await file.slice(0, IMPORT_PREVIEW_MAX_BYTES).arrayBuffer()
     : await file.arrayBuffer()
-  const text = new TextDecoder('utf-8', { fatal: false })
-    .decode(buffer)
-    .replace(/^\uFEFF/, '')
+  const decoded = decodeImportCsvBuffer(buffer, truncated)
+  const text = decoded.text.replace(/^\uFEFF/, '')
   const delimiter = detectDelimiter(firstCsvRecord(text))
   const records = parseCsvRecords(text, delimiter)
   const headers = restoreReportSourceHeaders(
@@ -116,7 +139,7 @@ export async function parseImportCsvFile(
   if (truncated && rows.length > 0) {
     rows.pop()
   }
-  return { headers, rows, delimiter }
+  return { headers, rows, delimiter, convertedFromWindows1252: decoded.convertedFromWindows1252 }
 }
 
 export async function sha256HexFromFile(file: File): Promise<string> {

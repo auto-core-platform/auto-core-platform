@@ -33,7 +33,15 @@ export type BuildFormattedInvoiceItemsOptions = {
   existingItems?: ExistingDraftItemDiscountSource[];
   globalDiscountType?: DiscountType | null;
   globalDiscountValue?: Prisma.Decimal | null;
+  /**
+   * AUT-2424: when the key is present, referenced workshop lines must belong
+   * to this workshop order. `null` = the invoice has no order, so no workshop
+   * line may be referenced.
+   */
+  workshopOrderId?: string | null;
 };
+
+export const INVOICE_LINE_ORDER_MISMATCH_CODE = 'INVOICE_LINE_ORDER_MISMATCH';
 
 export type FormattedInvoiceItem =
   Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput;
@@ -61,6 +69,36 @@ export function buildInvoiceDueDate(
 export function assertInvoiceHasItems(items: InvoiceLineInput[]): void {
   if (!items || items.length === 0) {
     throw new BadRequestException('Invoice must have at least one item');
+  }
+}
+
+async function assertWorkshopLineItemsBelongToOrder(
+  prisma: Pick<PrismaService, 'workshopTaskLineItem'>,
+  tenantId: string,
+  workshopLineIds: string[],
+  workshopOrderId: string | null,
+): Promise<void> {
+  if (workshopLineIds.length === 0) {
+    return;
+  }
+  const ownLines =
+    workshopOrderId === null
+      ? []
+      : await prisma.workshopTaskLineItem.findMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: workshopLineIds },
+            workshop_task: { workshop_order_id: workshopOrderId },
+          },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        });
+  const ownIds = new Set(ownLines.map((line) => line.id));
+  if (workshopLineIds.some((id) => !ownIds.has(id))) {
+    throw new BadRequestException({
+      code: INVOICE_LINE_ORDER_MISMATCH_CODE,
+      message: 'An invoice line references a workshop line of another order.',
+    });
   }
 }
 
@@ -194,6 +232,14 @@ export async function buildFormattedInvoiceItems(
     tenantId,
     uniqueWorkshopLineIds,
   );
+  if (options?.workshopOrderId !== undefined) {
+    await assertWorkshopLineItemsBelongToOrder(
+      prisma,
+      tenantId,
+      uniqueWorkshopLineIds,
+      options.workshopOrderId,
+    );
+  }
 
   const existingPool = [...(options?.existingItems ?? [])];
   const formattedItems: FormattedInvoiceItem[] = [];

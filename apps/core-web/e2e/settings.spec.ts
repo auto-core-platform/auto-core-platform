@@ -169,7 +169,7 @@ test.describe('Blueprint: Settings Page', () => {
     await page.locator('main a[href="/settings/bays"]').click();
     await expect(page).toHaveURL(/\/settings\/bays$/);
     await baysResponsePromise;
-    await expect(page.getByRole('cell', { name: 'Bay 01' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Bay 01', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: DE_SETTINGS.bays.createButton })).toBeVisible();
 
     await page.getByRole('button', { name: DE_SETTINGS.bays.createButton }).click();

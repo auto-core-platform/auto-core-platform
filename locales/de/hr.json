@@ -1,7 +1,6 @@
 {
   "layout": {
     "title": "Personal",
-    "description": "Mitarbeiter, Zeiterfassung und Urlaub verwalten.",
     "sectionsAria": "Personalbereiche",
     "tabs": {
       "employees": "Mitarbeiter",
@@ -10,8 +9,6 @@
     }
   },
   "employees": {
-    "pageTitle": "Mitarbeiter",
-    "pageDescription": "Werkstattpersonal für Zuweisungen verwalten.",
     "createButton": "+ Mitarbeiter",
     "roles": {
       "MECHANIC": "Mechaniker",
@@ -379,6 +376,7 @@
   },
   "inspectorEvidence": {
     "title": "Prüfernachweise",
+    "descriptionLabel": "Hinweis zu Prüfernachweisen",
     "description": "Eingeschränkte HR-Dokumentenprüfung und Unterstützungsstatus — keine offizielle Qualifikation.",
     "supportCurrent": "Unterstützung gültig",
     "supportExpired": "Unterstützung abgelaufen",
@@ -391,7 +389,6 @@
   },
   "workSchedule": {
     "title": "Arbeitszeitmodell",
-    "description": "Erwartete Arbeitszeiten pro Wochentag. Urlaubsminuten werden nach diesem Modell verrechnet.",
     "currentFrom": "Aktuelle Version ab {{date}}",
     "noVersion": "Noch keine Version.",
     "siteAssignment": "Standortzuweisung",

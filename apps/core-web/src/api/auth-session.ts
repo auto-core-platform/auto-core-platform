@@ -87,6 +87,9 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   const tyreStorageReceiptEnabled =
     window.localStorage.getItem('e2e-tyre-storage-receipt-enabled') === 'true'
 
+  const pickerlDisabled =
+    window.localStorage.getItem('e2e-pickerl-disabled') === 'true'
+
   const platformRole =
     window.localStorage.getItem('e2e-platform-role') === 'SUPER_ADMIN'
       ? ('SUPER_ADMIN' as const)
@@ -94,6 +97,9 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
 
   return {
     ...e2eAuthSession,
+    effectiveCapabilities: pickerlDisabled
+      ? { nova: true, pickerl57a: false, kaufvertragAt: true, willhabenExport: true }
+      : e2eAuthSession.effectiveCapabilities,
     activeRole,
     platformRole,
     activeSiteId,

@@ -14,7 +14,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TARGET_LANGUAGE_CODES, formatTargetLanguage } from '@/constants/voice-languages'
 import { getErrorMessage } from '@/lib/error-utils'
-import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { VoiceIntegrationStatus } from '@/components/settings/voice-integration-status'
+import { SettingsLoadFailedState, SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Textarea } from '@/components/ui/textarea'
 
 type FormState = {
@@ -33,11 +34,10 @@ const defaultFormState: FormState = {
 
 export function VoiceTranslationSettingsTab() {
   const { t } = useTranslation('settings')
-  const { data, isLoading } = useVoiceTranslationSettings()
+  const { data, isLoading, isError, refetch } = useVoiceTranslationSettings()
   const updateMutation = useUpdateVoiceTranslationSettings()
   const [formState, setFormState] = React.useState<FormState>(defaultFormState)
   const [showCredential, setShowCredential] = React.useState(false)
-
   React.useEffect(() => {
     if (!data) return
     setFormState((previous) => ({
@@ -48,6 +48,13 @@ export function VoiceTranslationSettingsTab() {
       googleServiceAccountJson: '',
     }))
   }, [data])
+
+  const hasUnsavedChanges =
+    Boolean(formState.googleServiceAccountJson.trim()) ||
+    (data !== undefined &&
+      (formState.targetLanguageCode !== data.targetLanguageCode ||
+        formState.googleProjectId !== (data.googleProjectId ?? '') ||
+        formState.googleLocation !== data.googleLocation))
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -78,6 +85,15 @@ export function VoiceTranslationSettingsTab() {
   if (isLoading) {
     return (
       <SettingsTabLoadingState className='py-12' label={t('voiceTranslation.loading')} />
+    )
+  }
+
+  if (isError || !data) {
+    return (
+      <SettingsLoadFailedState
+        message={t('voiceTranslation.loadFailed')}
+        onRetry={() => void refetch()}
+      />
     )
   }
 
@@ -161,11 +177,6 @@ export function VoiceTranslationSettingsTab() {
               readOnly={!showCredential}
               placeholder={t('voiceTranslation.credentialPlaceholder')}
             />
-            {!data?.hasGoogleCredential ? (
-              <p className='text-sm text-muted-foreground'>
-                {t('voiceTranslation.credentialNotConfigured')}
-              </p>
-            ) : null}
             <label className='flex max-sm:min-h-11 items-center gap-2 text-sm text-muted-foreground'>
               <input
                 type='checkbox'
@@ -175,6 +186,12 @@ export function VoiceTranslationSettingsTab() {
               {t('voiceTranslation.showCredential')}
             </label>
           </div>
+
+          <VoiceIntegrationStatus
+            key={data?.updatedAt}
+            hasCredential={Boolean(data?.hasGoogleCredential)}
+            hasUnsavedChanges={hasUnsavedChanges}
+          />
 
           <div className='flex justify-end'>
             <Button type='submit' disabled={updateMutation.isPending}>

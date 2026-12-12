@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { runSerializableWithRetry } from './hr-serializable-retry.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   formatLocalDate,
@@ -37,6 +38,7 @@ import {
   ALLOWED_NEXT,
   ATTENDANCE_CORRECTIONS_INCLUDE,
   deriveAttendanceState,
+  assertNotInFuture,
   EFFECTIVE_ATTENDANCE_WHERE,
   findSequenceViolation,
   loadSequenceWindow,
@@ -54,11 +56,6 @@ const STOPS_LABOR_TIME: AttendanceEventType[] = [
   AttendanceEventType.PAUSE,
   AttendanceEventType.DOCTOR,
 ];
-
-/** Tolerance for clock skew between the client and the server. */
-const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
-
-const ATTENDANCE_OCCURRED_AT_IN_FUTURE = 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE';
 
 export type AttendanceEventRow = AttendanceEvent & {
   corrections?: {
@@ -210,53 +207,55 @@ export class HrAttendanceService {
     const tenantId = await this.tenantContext.getTenantId();
 
     let stoppedTaskIds: string[] = [];
-    const event = await this.prisma.$transaction(
-      async (tx) => {
-        stoppedTaskIds = [];
-        const lastEvent = await tx.attendanceEvent.findFirst({
-          where: {
-            tenant_id: tenantId,
-            employee_id: me.id,
-            ...EFFECTIVE_ATTENDANCE_WHERE,
-          },
-          orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-        });
+    const event = await runSerializableWithRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          stoppedTaskIds = [];
+          const lastEvent = await tx.attendanceEvent.findFirst({
+            where: {
+              tenant_id: tenantId,
+              employee_id: me.id,
+              ...EFFECTIVE_ATTENDANCE_WHERE,
+            },
+            orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+          });
 
-        const currentState = deriveAttendanceState(lastEvent?.type);
-        const allowed = ALLOWED_NEXT[currentState];
-        const now = new Date();
-        assertNotBeforeLastEvent(lastEvent, now);
+          const currentState = deriveAttendanceState(lastEvent?.type);
+          const allowed = ALLOWED_NEXT[currentState];
+          const now = new Date();
+          assertNotBeforeLastEvent(lastEvent, now);
 
-        if (!allowed.includes(type)) {
-          throw invalidTransition(
-            type,
-            me.name,
-            currentState,
-            lastEvent?.occurred_at,
-          );
-        }
+          if (!allowed.includes(type)) {
+            throw invalidTransition(
+              type,
+              me.name,
+              currentState,
+              lastEvent?.occurred_at,
+            );
+          }
 
-        if (STOPS_LABOR_TIME.includes(type)) {
-          stoppedTaskIds = await this.closeOpenLaborEntries(
-            tx,
-            tenantId,
-            me.id,
-            now,
-          );
-        }
+          if (STOPS_LABOR_TIME.includes(type)) {
+            stoppedTaskIds = await this.closeOpenLaborEntries(
+              tx,
+              tenantId,
+              me.id,
+              now,
+            );
+          }
 
-        return tx.attendanceEvent.create({
-          data: {
-            tenant_id: tenantId,
-            employee_id: me.id,
-            type,
-            source: AttendanceEventSource.SELF,
-            occurred_at: now,
-            note: note ?? null,
-          },
-        });
-      },
-      { isolationLevel: 'Serializable' },
+          return tx.attendanceEvent.create({
+            data: {
+              tenant_id: tenantId,
+              employee_id: me.id,
+              type,
+              source: AttendanceEventSource.SELF,
+              occurred_at: now,
+              note: note ?? null,
+            },
+          });
+        },
+        { isolationLevel: 'Serializable' },
+      ),
     );
 
     for (const taskId of stoppedTaskIds) {
@@ -492,63 +491,60 @@ export class HrAttendanceService {
       if (isNaN(occurredAt.getTime())) {
         throw new BadRequestException('Invalid occurredAt timestamp');
       }
-      if (occurredAt.getTime() > Date.now() + ATTENDANCE_FUTURE_TOLERANCE_MS) {
-        throw new BadRequestException({
-          code: ATTENDANCE_OCCURRED_AT_IN_FUTURE,
-          message: 'occurredAt must not be in the future',
-        });
-      }
+      assertNotInFuture(occurredAt);
     }
     const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
 
-    const event = await this.prisma.$transaction(
-      async (tx) => {
-        if (!dto.occurredAt) {
-          const lastEvent = await tx.attendanceEvent.findFirst({
-            where: {
+    const event = await runSerializableWithRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          if (!dto.occurredAt) {
+            const lastEvent = await tx.attendanceEvent.findFirst({
+              where: {
+                tenant_id: tenantId,
+                employee_id: dto.employeeId,
+                ...EFFECTIVE_ATTENDANCE_WHERE,
+              },
+              orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+            });
+            assertNotBeforeLastEvent(lastEvent, occurredAt);
+          }
+          const window = await loadSequenceWindow(
+            tx,
+            tenantId,
+            dto.employeeId,
+            occurredAt,
+          );
+          const violation = findSequenceViolation([
+            ...window,
+            { type: dto.type, occurredAt, createdAt: new Date() },
+          ]);
+          if (violation) {
+            const latest = window.at(-1);
+            if (!dto.occurredAt) {
+              throw invalidTransition(
+                dto.type,
+                employee.name,
+                deriveAttendanceState(latest?.type),
+                latest?.occurredAt,
+              );
+            }
+            throw sequenceInvalid(violation);
+          }
+
+          return tx.attendanceEvent.create({
+            data: {
               tenant_id: tenantId,
               employee_id: dto.employeeId,
-              ...EFFECTIVE_ATTENDANCE_WHERE,
+              type: dto.type,
+              source: AttendanceEventSource.MANAGER,
+              occurred_at: occurredAt,
+              note,
             },
-            orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
           });
-          assertNotBeforeLastEvent(lastEvent, occurredAt);
-        }
-        const window = await loadSequenceWindow(
-          tx,
-          tenantId,
-          dto.employeeId,
-          occurredAt,
-        );
-        const violation = findSequenceViolation([
-          ...window,
-          { type: dto.type, occurredAt, createdAt: new Date() },
-        ]);
-        if (violation) {
-          const latest = window.at(-1);
-          if (!dto.occurredAt) {
-            throw invalidTransition(
-              dto.type,
-              employee.name,
-              deriveAttendanceState(latest?.type),
-              latest?.occurredAt,
-            );
-          }
-          throw sequenceInvalid(violation);
-        }
-
-        return tx.attendanceEvent.create({
-          data: {
-            tenant_id: tenantId,
-            employee_id: dto.employeeId,
-            type: dto.type,
-            source: AttendanceEventSource.MANAGER,
-            occurred_at: occurredAt,
-            note,
-          },
-        });
-      },
-      { isolationLevel: 'Serializable' },
+        },
+        { isolationLevel: 'Serializable' },
+      ),
     );
 
     const clock = await this.getClockForEmployee(

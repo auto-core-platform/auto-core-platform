@@ -13,6 +13,7 @@ import { createInvoiceListActions } from '@/features/actions/invoice-actions'
 import { createCreditNoteListActions } from '@/features/actions/credit-note-row-actions'
 import { createPurchaseOrderListActions, createVendorListActions, PURCHASE_ORDER_OVERDUE_HREF } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
+import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
 import { createInventoryCountCreateAction } from '@/features/actions/inventory-count-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
@@ -113,6 +114,19 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
     const action = createReceivablesExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
   },
+  [APP_ROUTE_PATHS.accountingExportReadiness]: (c) => {
+    const actions = createAccountingExportReadinessEmptyActions(c.translations.finance)
+    return mapRegistryActionsToPalette(
+      [actions.currentMonth, actions.resetFilters],
+      c.access,
+      {},
+      {
+        showCurrentMonth: () => openDialog(c, actions.currentMonth.id),
+        resetFilters: () => openDialog(c, actions.resetFilters.id),
+      },
+      () => '',
+    )
+  },
   [APP_ROUTE_PATHS.legacyOpenItems]: (c) => {
     const action = createLegacyOpenItemsExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
@@ -192,6 +206,14 @@ function combinePageAndRecordActions(
   return { heading, items: [...pageItems, ...(recordSection?.items ?? [])] }
 }
 
+function idOfEntity(ref: ReturnType<typeof usePaletteRecordRef>, entity: string) {
+  return ref?.entity === entity ? ref.id : ''
+}
+
+function readableRecordRef(ref: ReturnType<typeof usePaletteRecordRef>, access: Access) {
+  return ref?.entity === 'workshop_order' && !can(access, 'workshop.order.read') ? null : ref
+}
+
 function usePaletteRecordActions(
   ref: ReturnType<typeof usePaletteRecordRef>,
   access: Access,
@@ -200,13 +222,9 @@ function usePaletteRecordActions(
   translations: ReturnType<typeof usePaletteContextTranslations>,
   inspectionEnabled: boolean,
 ) {
-  const runContexts = usePaletteContextRunContexts(
-    translations,
-    ref?.entity === 'vehicle' ? ref.id : '',
-    ref?.entity === 'customer' ? ref.id : '',
-  )
+  const runContexts = usePaletteContextRunContexts(translations, idOfEntity(ref, 'vehicle'), idOfEntity(ref, 'customer'))
   const recordData = useGlobalSearchRecordData(
-    ref?.entity === 'workshop_order' && !can(access, 'workshop.order.read') ? null : ref,
+    readableRecordRef(ref, access),
     enabled,
     access,
     inspectionEnabled,
