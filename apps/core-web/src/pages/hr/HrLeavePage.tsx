@@ -23,10 +23,11 @@ import { useHrLeaveRegistryActions } from '@/features/actions/hr-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
-import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
+import { formatLocalDateInZone } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { LeaveYearSwitcher } from './LeaveYearSwitcher'
 import { useLeaveMonth } from './leave-month-url-state'
+import { TeamLeaveMonthSwitcher } from './TeamLeaveMonthSwitcher'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
 import { ownAverageWorkday, toLeaveEmployees, withOwnAverage } from './leave-employees'
@@ -47,14 +48,6 @@ function getMonthRange(month: string): { from: string; to: string } {
   const [yearText, monthText] = month.split('-')
   const lastDay = new Date(Date.UTC(Number(yearText), Number(monthText), 0)).getUTCDate()
   return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
-}
-
-function formatMonthLabel(month: string): string {
-  const [yearText, monthText] = month.split('-')
-  return formatMonthYear(
-    new Date(Date.UTC(Number(yearText), Number(monthText) - 1, 1)),
-    DEFAULT_TIMEZONE,
-  )
 }
 
 function MissingEmployeeState({ t }: { t: TFunction<'hr'> }) {
@@ -230,36 +223,12 @@ export default function HrLeavePage() {
               <h3 id='team-leave-heading' className='text-lg font-semibold'>{t('leave.teamLeave')}</h3>
               <p className='text-sm text-muted-foreground'>{t('leave.teamLeaveHint')}</p>
             </div>
-            <div className='flex items-center gap-2 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
-              <RegistryActionButton
-                action={leaveActions.previousMonth}
-                record={{}}
-                runContext={leaveRunContext}
-                access={access}
-                variant='outline'
-                size='sm'
-                showIcon={false}
-              />
-              <span className='min-w-36 text-center text-sm font-medium'>{formatMonthLabel(month)}</span>
-              <RegistryActionButton
-                action={leaveActions.currentMonth}
-                record={{}}
-                runContext={leaveRunContext}
-                access={access}
-                variant='outline'
-                size='sm'
-                showIcon={false}
-              />
-              <RegistryActionButton
-                action={leaveActions.nextMonth}
-                record={{}}
-                runContext={leaveRunContext}
-                access={access}
-                variant='outline'
-                size='sm'
-                showIcon={false}
-              />
-            </div>
+            <TeamLeaveMonthSwitcher
+              month={month}
+              actions={leaveActions}
+              runContext={leaveRunContext}
+              access={access}
+            />
           </div>
           <TeamLeaveMonthGrid
             month={month}

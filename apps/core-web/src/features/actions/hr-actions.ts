@@ -330,6 +330,17 @@ function useLeaveCancelActions({
   return { leaveCancelActions, sheetCancel }
 }
 
+/** Months to move per leave action id (`null` = back to the current month) and years to move per id. */
+const MONTH_ACTION_OFFSETS = new Map<string, number | null>([
+  [ENTITY_ACTION_IDS.hrLeavePreviousMonth, -1],
+  [ENTITY_ACTION_IDS.hrLeaveNextMonth, 1],
+  [ENTITY_ACTION_IDS.hrLeaveCurrentMonth, null],
+])
+const YEAR_ACTION_OFFSETS = new Map<string, number>([
+  [ENTITY_ACTION_IDS.hrLeavePreviousYear, -1],
+  [ENTITY_ACTION_IDS.hrLeaveNextYear, 1],
+])
+
 export function useHrLeaveRegistryActions({
   t,
   isMissingEmployee,
@@ -380,26 +391,16 @@ export function useHrLeaveRegistryActions({
         openCreateSheet()
         return true
       }
-      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousMonth && showsTeamLeave) {
-        return editMonthParams(-1)
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextMonth && showsTeamLeave) {
-        return editMonthParams(1)
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeaveCurrentMonth && showsTeamLeave) {
-        return editMonthParams(null)
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousYear) {
-        onPreviousYear()
-        return true
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextYear) {
-        onNextYear()
+      const monthOffset = MONTH_ACTION_OFFSETS.get(actionId)
+      if (monthOffset !== undefined) return showsTeamLeave && editMonthParams(monthOffset)
+      const yearOffset = YEAR_ACTION_OFFSETS.get(actionId)
+      if (yearOffset !== undefined) {
+        shiftYearBy(yearOffset)
         return true
       }
       return false
     },
-    [editMonthParams, isMissingEmployee, onNextYear, onPreviousYear, openCreateSheet, showsTeamLeave],
+    [editMonthParams, isMissingEmployee, openCreateSheet, shiftYearBy, showsTeamLeave],
   )
   useActionParamDispatch(dispatchLeaveAction)
   useEffect(() => {
