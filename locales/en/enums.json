@@ -68,6 +68,7 @@
     "BLOCKED_INVOICING": "Invoicing blocked",
     "BLOCKED_ALL": "All blocked",
     "READY": "Ready",
+    "READINESS_INCOMPLETE": "Incomplete",
     "SHORTAGE": "Shortage",
     "WAITING": "Waiting",
     "NO_PARTS": "No Parts",

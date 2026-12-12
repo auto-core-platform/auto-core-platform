@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 
 import { useAccountingProfile, type LegalEntityRecord } from '@/api/site-admin'
 import { Button } from '@/components/ui/button'
-import { StatusBadge } from '@/components/status/StatusBadge'
 
 import { SettingsSubsectionHeading } from './SettingsSectionHeading'
 import { SettingsTabLoadingState } from './settings-tab-shared'
+import { ReadinessBadge } from './readiness-badge'
 import { getAccountingProfileEditPath } from './legal-entity-sections'
 
 /** Read-only status of the accounting profile; editing happens in Finance → Accounting export. */
@@ -27,7 +27,14 @@ export function LegalEntityAccountingSummary({ entity }: { entity: LegalEntityRe
     >
       <SettingsSubsectionHeading id="legal-entity-accounting-heading" title={t('legalEntities.profile.title')} />
       <div className="flex items-center gap-3" role="status">
-        {!isReady && !isError ? <StatusBadge status="INACTIVE" /> : null}
+        {!isReady && !isError ? (
+          <ReadinessBadge
+            isReady={false}
+            incompleteLabel={t('legalEntities.table.incompleteBadge', {
+              count: profile?.mapping_readiness.missing_fields.length ?? 0,
+            })}
+          />
+        ) : null}
         <span className="text-sm font-medium">
           {isError
             ? t('legalEntities.detail.accounting.loadFailed')
