@@ -106,7 +106,7 @@
     },
     "contactInformation": "Kontaktdaten",
     "invoiceHint": "Rechnungen werden aus Kundenaufträgen erstellt.",
-    "idLabel": "ID: {{id}}",
+    "phoneLabel": "Tel.: {{phone}}",
     "notAvailable": "k. A.",
     "selectVehicleTitle": "Fahrzeug wählen",
     "vehicleSummary": "FIN: {{vin}} | Kennzeichen: {{plate}}",

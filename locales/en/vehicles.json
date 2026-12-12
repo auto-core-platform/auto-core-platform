@@ -121,7 +121,11 @@
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
-    "idLabel": "ID: {{id}}",
+    "untitled": "Vehicle",
+    "vinLabel": "VIN: {{vin}}",
+    "copyVinAria": "Copy VIN",
+    "vinCopied": "VIN copied.",
+    "vinCopyFailed": "Could not copy VIN.",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
     "fieldLabels": {
       "make": "Make",

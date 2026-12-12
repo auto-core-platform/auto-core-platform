@@ -370,6 +370,7 @@ type TestCustomer = Omit<typeof mockCustomer, 'type' | 'company_name' | 'email' 
 const baseCustomer = (overrides: Partial<TestCustomer> = {}): TestCustomer => ({
   ...mockCustomer,
   id: '12345678-aaaa-bbbb',
+  phone: '+43 660 1234567',
   sales_orders: [],
   workshop_orders: [],
   invoices: [],
@@ -435,14 +436,22 @@ describe('CustomerDetail characterization', () => {
   })
 
   describe('header', () => {
-    it('shows a private customer by full name without company badge, with the short id and back link', () => {
+    it('shows a private customer by full name without company badge, with phone instead of an id fragment and back link', () => {
       renderDetail(baseCustomer())
 
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('John Doe')
       expect(screen.queryByText(detail.companyBadge)).not.toBeInTheDocument()
-      expect(screen.getByText(fill(detail.idLabel, { id: '12345678' }))).toBeInTheDocument()
+      expect(screen.getByText(fill(detail.phoneLabel, { phone: '+43 660 1234567' }))).toBeInTheDocument()
+      expect(screen.queryByText(/^ID: /)).not.toBeInTheDocument()
       expect(screen.getByRole('link', { name: detail.backAria })).toHaveAttribute('href', '/customers')
       expect(screen.getByTestId('tyre-sets')).toHaveTextContent('12345678-aaaa-bbbb')
+    })
+
+    it('omits the header phone when the customer has none', () => {
+      renderDetail(baseCustomer({ phone: null }))
+
+      expect(screen.queryByText(/Tel\./)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^ID: /)).not.toBeInTheDocument()
     })
 
     it('shows a company customer by company name with the company badge and contact person fields', () => {

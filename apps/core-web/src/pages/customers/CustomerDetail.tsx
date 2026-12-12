@@ -94,7 +94,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
             {customer.legacy_restricted_at != null && <StatusBadge status='RESTRICTED' />}
             <ReceivablesBadge customerId={customer.id} />
             <LegacyOpenItemsBadge customerId={customer.id} />
-            <span>{t('detail.idLabel', { id: customer.id.substring(0, 8) })}</span>
+            {customer.phone && <span>{t('detail.phoneLabel', { phone: customer.phone })}</span>}
           </div>
         }
         actions={

@@ -121,7 +121,11 @@
       "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter",
       "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter"
     },
-    "idLabel": "ID: {{id}}",
+    "untitled": "Fahrzeug",
+    "vinLabel": "FIN: {{vin}}",
+    "copyVinAria": "FIN kopieren",
+    "vinCopied": "FIN kopiert.",
+    "vinCopyFailed": "FIN konnte nicht kopiert werden.",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
       "make": "Marke",
