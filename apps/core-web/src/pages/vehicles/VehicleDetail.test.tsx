@@ -255,11 +255,33 @@ describe('VehicleDetail', () => {
   })
 
   describe('header', () => {
-    it('shows title, short id and plate badge', () => {
+    it('shows title, plate badge and VIN instead of an id fragment', () => {
       renderVehicle()
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2019 Audi A4')
-      expect(screen.getByText(d.idLabel.replace('{{id}}', 'veh-1234'))).toBeInTheDocument()
+      expect(screen.getByText(d.vinLabel.replace('{{vin}}', 'WAUZZZ8K9DA000001'))).toBeInTheDocument()
+      expect(screen.queryByText(/^ID: /)).not.toBeInTheDocument()
       expect(screen.getAllByText('W-12345X').length).toBeGreaterThan(0)
+    })
+
+    it('copies the VIN and confirms with a toast', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.copyVinAria }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('WAUZZZ8K9DA000001'))
+      expect(toast.success).toHaveBeenCalledWith(d.vinCopied)
+    })
+
+    it('reports a failed VIN copy with an error toast', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) }, configurable: true })
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.copyVinAria }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(d.vinCopyFailed))
+    })
+
+    it('omits VIN and copy button when the vehicle has no VIN', () => {
+      renderVehicle({ vin: null })
+      expect(screen.queryByRole('button', { name: d.copyVinAria })).not.toBeInTheDocument()
     })
 
     it('omits the plate badge when the vehicle has no plate', () => {
