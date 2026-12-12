@@ -11,6 +11,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 
@@ -53,7 +55,7 @@ export function PurchaseBillDeleteDialog({ target, onClose, onBeforeDelete, onDe
         <AlertDialogHeader>
           <AlertDialogTitle>{t('purchaseBills.delete.title')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('purchaseBills.delete.description', {
+            {t('purchaseBills.delete.question', {
               number: target?.number || t('purchaseBills.delete.noNumber'),
               vendor: target?.vendorName ?? t('placeholders.missing', { ns: 'common' }),
               amount: formatCurrency(target?.amount ?? 0),
@@ -65,7 +67,7 @@ export function PurchaseBillDeleteDialog({ target, onClose, onBeforeDelete, onDe
             {t('actions.cancel')}
           </AlertDialogCancel>
           <AlertDialogAction
-            className="max-md:min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            className={cn(buttonVariants({ variant: 'destructive' }), 'max-md:min-h-11')}
             disabled={mutation.isPending}
             aria-busy={mutation.isPending}
             onClick={(event) => {

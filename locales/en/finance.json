@@ -686,7 +686,7 @@
     },
     "delete": {
       "title": "Delete draft",
-      "description": "Delete draft {{number}} from {{vendor}} for {{amount}}?",
+      "question": "Delete draft {{number}} from {{vendor}} for {{amount}}?",
       "menu": "More actions",
       "noNumber": "no number"
     }

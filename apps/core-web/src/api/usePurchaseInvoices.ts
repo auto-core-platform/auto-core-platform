@@ -20,7 +20,8 @@ export const purchaseInvoiceKeys = {
     /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
     cursorLists: () => [...purchaseInvoiceKeys.all, 'cursor'] as const,
     cursorList: (params: CursorListQueryParams) => [...purchaseInvoiceKeys.cursorLists(), params] as const,
-    cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'capped-count', filters] as const,
+    cappedCounts: () => [...purchaseInvoiceKeys.all, 'capped-count'] as const,
+    cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.cappedCounts(), filters] as const,
     duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
         [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
@@ -276,7 +277,7 @@ function removeBillFromCursorLists(queryClient: QueryClient, id: string) {
         })
     }
     queryClient.setQueriesData<{ count: number; isCapped: boolean }>(
-        { queryKey: [...purchaseInvoiceKeys.all, 'capped-count'] },
+        { queryKey: purchaseInvoiceKeys.cappedCounts() },
         (data) => (data && !data.isCapped ? { ...data, count: Math.max(0, data.count - 1) } : data),
     )
 }

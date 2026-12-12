@@ -686,7 +686,7 @@
     },
     "delete": {
       "title": "Entwurf löschen",
-      "description": "Entwurf {{number}} von {{vendor}} über {{amount}} löschen?",
+      "question": "Entwurf {{number}} von {{vendor}} über {{amount}} löschen?",
       "menu": "Weitere Aktionen",
       "noNumber": "ohne Nummer"
     }
