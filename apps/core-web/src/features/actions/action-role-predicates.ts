@@ -235,6 +235,10 @@ export function canCreateEmployee(access: Access | null | undefined): boolean {
   return can(access, 'employee.create')
 }
 
+export function canUpdateEmployee(access: Access | null | undefined): boolean {
+  return can(access, 'employee.update')
+}
+
 /** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
 export function canManageHr(access: Access | null | undefined): boolean {
   return can(access, 'hr.leave.update')
