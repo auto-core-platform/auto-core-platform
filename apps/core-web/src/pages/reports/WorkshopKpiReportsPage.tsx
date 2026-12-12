@@ -244,7 +244,10 @@ export default function WorkshopKpiReportsPage() {
         <DashboardCardError
           showPlaceholder={false}
           message={getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
-          onRetry={() => void report.refetch()}
+          onRetry={() => {
+            void report.refetch()
+            retryCompare()
+          }}
         />
       )}
       <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
