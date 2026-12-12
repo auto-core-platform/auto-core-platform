@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAppQueryClient, removeDomainQueries } from './query-client'
+import { createAppQueryClient, removeDomainQueries, shouldRetryQuery } from './query-client'
 import { mePermissionKeys } from './me-permissions'
 
 function forbidden() {
@@ -71,5 +71,30 @@ describe('removeDomainQueries', () => {
     expect(client.getQueryData(['customers', 'list'])).toBeUndefined()
     expect(client.getQueryData(['auth-session', 'user-1'])).toEqual({ userId: 'user-1' })
     expect(client.getQueryData(mePermissionKeys.member('tenant-a', 'user-1'))).toEqual({ permissions: [] })
+  })
+})
+
+describe('shouldRetryQuery', () => {
+  const withStatus = (status: number) => Object.assign(new Error('x'), { status })
+
+  it.each([403, 404, 422])('does not retry %i answers', (status) => {
+    expect(shouldRetryQuery(0, withStatus(status))).toBe(false)
+  })
+
+  it.each([408, 429, 500, 503])('retries %i answers once', (status) => {
+    expect(shouldRetryQuery(0, withStatus(status))).toBe(true)
+    expect(shouldRetryQuery(1, withStatus(status))).toBe(false)
+  })
+
+  it('retries network errors without status once', () => {
+    expect(shouldRetryQuery(0, new TypeError('Failed to fetch'))).toBe(true)
+    expect(shouldRetryQuery(1, new TypeError('Failed to fetch'))).toBe(false)
+  })
+
+  it('does not call a 422 twice through the client defaults', async () => {
+    const client = createAppQueryClient()
+    const queryFn = vi.fn().mockRejectedValue(withStatus(422))
+    await Promise.allSettled([client.fetchQuery({ queryKey: ['range'], queryFn })])
+    expect(queryFn).toHaveBeenCalledTimes(1)
   })
 })
