@@ -729,6 +729,12 @@
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
+      },
+      "dependentIdentity": "Without an identity adapter, catalog search in orders is unavailable.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
+        "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
+        "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
       }
     },
     "oemConcerns": {
@@ -1141,7 +1147,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leave empty to keep current value. Credentials are stored encrypted and never returned.",
     "credentialInfoAria": "Show credential info",
-    "credentialNotConfigured": "Not configured",
     "showCredential": "Show credential",
     "overwriteConfirm": "Overwrite the currently configured Google credential?",
     "saving": "Saving...",
@@ -1149,7 +1154,8 @@
     "toast": {
       "saved": "Voice translation settings saved",
       "saveFailed": "Failed to save voice translation settings"
-    }
+    },
+    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable."
   },
   "sites": {
     "columns": {
@@ -2546,5 +2552,23 @@
       "failed": "Copy failed"
     },
     "hintLabel": "About copying"
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Not configured",
+      "configured": "Set up, not tested",
+      "connected": "Connected",
+      "error": "Error"
+    },
+    "test": "Test connection",
+    "testing": "Testing…",
+    "saveFirst": "Save first, then test.",
+    "result": {
+      "adapter_unknown": "Adapter unavailable. Please choose again.",
+      "credential_invalid": "Credentials unreadable. Please enter again.",
+      "project_id_missing": "Google project ID missing.",
+      "provider_rejected": "Google rejects the credentials.",
+      "test_request_failed": "Test failed. Please try again."
+    }
   }
 }

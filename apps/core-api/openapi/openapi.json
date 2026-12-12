@@ -16553,6 +16553,27 @@
         ]
       }
     },
+    "/api/voice-translation/settings/test-connection": {
+      "post": {
+        "operationId": "VoiceTranslationController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationTestResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "voice-translation"
+        ]
+      }
+    },
     "/api/voice-translation/transcribe": {
       "post": {
         "operationId": "VoiceTranslationController_transcribe",
@@ -24023,6 +24044,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CatalogProviderSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/catalog-providers/test-connection": {
+      "post": {
+        "operationId": "CatalogProviderSettingsController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProviderTestResponseDto"
                 }
               }
             }
@@ -53670,6 +53712,33 @@
           }
         }
       },
+      "IntegrationTestResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).",
+            "example": "ok"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "checkedAt"
+        ]
+      },
       "VoiceTranscriptResponseDto": {
         "type": "object",
         "properties": {
@@ -62692,6 +62761,60 @@
             }
           }
         }
+      },
+      "CatalogAdapterTestCheckDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "partsAftermarket",
+              "laborAftermarket"
+            ]
+          },
+          "adapterId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "example": "ok"
+          }
+        },
+        "required": [
+          "slot",
+          "adapterId",
+          "status",
+          "code"
+        ]
+      },
+      "CatalogProviderTestResponseDto": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogAdapterTestCheckDto"
+            }
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checks",
+          "checkedAt"
+        ]
       },
       "ImportEntityType": {
         "type": "string",

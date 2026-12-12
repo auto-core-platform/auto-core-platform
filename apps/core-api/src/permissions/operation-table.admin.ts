@@ -388,6 +388,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'CatalogProviderSettingsController.testConnection': op(
+    'settings.catalog_provider.update',
+    ADMINS,
+    'tenant',
+  ),
   'AgentPolicyController.listRules': op('agent.policy.read', ADMINS, 'tenant'),
   'AgentPolicyController.upsertRule': op(
     'agent.policy.update',
