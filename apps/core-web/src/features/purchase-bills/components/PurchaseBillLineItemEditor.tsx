@@ -133,7 +133,6 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   <TableCell className="@max-3xl:col-span-2 @max-3xl:p-0">
                     <div className="space-y-1">
                       <Input
-                        aria-label={t('columns.description')}
                         className="@max-3xl:min-h-11"
                         value={line.description}
                         onChange={(event) =>
