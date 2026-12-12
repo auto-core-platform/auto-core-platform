@@ -477,6 +477,27 @@ function formatSignedAmount(tx: Pick<BankTransactionItem, 'amount' | 'is_credit'
   return formatCurrency(tx.is_credit ? amount : -amount)
 }
 
+function ReferenceFields({ transaction }: { transaction: BankTransactionItem }) {
+  const { t } = useTranslation('finance')
+  if (!transaction.reference_text && !transaction.bank_ref) return null
+  return (
+    <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
+      {transaction.reference_text ? (
+        <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground xl:flex-1">
+          <span className="mr-1.5 text-xs text-muted-foreground">{t('bankReconciliation.referenceLabel')}:</span>
+          {transaction.reference_text}
+        </p>
+      ) : null}
+      {transaction.bank_ref ? (
+        <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground">
+          <span className="mr-1.5 text-xs text-muted-foreground">{t('bankReconciliation.bankRefLabel')}:</span>
+          <span className="break-all tabular-nums">{transaction.bank_ref}</span>
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function TransactionSummaryHeader({ transaction }: { transaction: BankTransactionItem }) {
   const { t } = useTranslation('finance')
 
@@ -516,26 +537,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
           </div>
         </div>
       </div>
-      {transaction.reference_text || transaction.bank_ref ? (
-        <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
-          {transaction.reference_text ? (
-            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground xl:flex-1">
-              <span className="mr-1.5 text-xs text-muted-foreground">
-                {t('bankReconciliation.referenceLabel')}:
-              </span>
-              {transaction.reference_text}
-            </p>
-          ) : null}
-          {transaction.bank_ref ? (
-            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground">
-              <span className="mr-1.5 text-xs text-muted-foreground">
-                {t('bankReconciliation.bankRefLabel')}:
-              </span>
-              <span className="break-all tabular-nums">{transaction.bank_ref}</span>
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      <ReferenceFields transaction={transaction} />
     </CardHeader>
   )
 }
@@ -613,7 +615,7 @@ function SuggestionsSection({
 function ShortcutHints({ canIgnore }: { canIgnore: boolean }) {
   const { t } = useTranslation('finance')
   return (
-    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+    <div className="hidden flex-wrap gap-3 text-xs text-muted-foreground lg:[@media(pointer:fine)]:flex">
       <span>{t('bankReconciliation.shortcuts.navigate')}</span>
       <span>{t('bankReconciliation.shortcuts.select')}</span>
       <span>{t('bankReconciliation.shortcuts.toggle')}</span>
@@ -670,7 +672,7 @@ function DetailActionFooter({
   const { t } = useTranslation('finance')
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 max-sm:scroll-mb-24">
+    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 max-lg:sticky max-lg:bottom-0 max-lg:bg-card max-lg:pb-4 max-sm:scroll-mb-24 [@media(pointer:fine)]:justify-between">
       <ShortcutHints canIgnore={canIgnore} />
 
       <div className="flex flex-wrap items-center gap-2">

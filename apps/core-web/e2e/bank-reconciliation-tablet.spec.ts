@@ -33,8 +33,11 @@ test.describe("Bank reconciliation tablet layout (AUT-1329)", () => {
     });
 
     await page.goto("/finance/bank-reconciliation");
-    const row = page.getByRole("option", { name: /Andrea Leitner/i });
+    const row = page.locator('[role="option"]', { hasText: /Andrea Leitner/i });
     await expect(row).toBeVisible();
+    await expect(page.locator('[data-action-id="bankTransaction.confirm"]')).toHaveCount(0);
+    await row.click();
+    await expect(page.getByTestId("bank-detail-sheet")).toBeVisible();
 
     await testInfo.attach("bank-reconciliation-tablet-detail-de-768", {
       body: await page.screenshot(),

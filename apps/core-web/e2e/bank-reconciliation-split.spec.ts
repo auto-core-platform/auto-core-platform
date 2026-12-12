@@ -74,6 +74,7 @@ test.describe('Bank reconciliation split across invoices (AUT-1315)', () => {
     await attach(page, testInfo, 'bank-split-combination-preselected-de-1280')
 
     await page.setViewportSize({ width: 375, height: 812 })
+    await page.getByRole('option').first().click()
     await page.locator('[data-selection-summary]').scrollIntoViewIfNeeded()
     await expect(page.locator('[data-selection-summary]')).toBeVisible()
     await attach(page, testInfo, 'bank-split-combination-preselected-de-375')

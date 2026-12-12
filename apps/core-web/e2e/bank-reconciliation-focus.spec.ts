@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import {
   bankSuggestion,
@@ -43,6 +44,10 @@ test.describe('Bank reconciliation focus after confirm (AUT-1332)', () => {
       await first.focus()
       await expect(first).toBeFocused()
       await page.keyboard.press('Enter')
+      if (width < 1024) {
+        // Below lg Enter on a row opens the detail sheet (AUT-1330); confirming happens there.
+        await page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }).click()
+      }
 
       const next = page.getByRole('option', { name: /Erika Musterfrau/ })
       await expect(next).toHaveAttribute('aria-selected', 'true')
