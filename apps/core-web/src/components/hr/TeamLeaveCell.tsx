@@ -44,34 +44,34 @@ type TeamLeaveBookingBarProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employe
 function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBookedCellClick }: TeamLeaveBookingBarProps) {
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
-    return (
-      <button
-        type='button'
-        data-testid={`leave-cell-${employeeId}-${date}`}
-        data-booking-bar='true'
-        className={cn(
-          'relative flex min-h-11 cursor-pointer items-center border-b px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          statusClassMap.BOOKED,
-        )}
-        aria-label={t('leave.grid.cellAria', {
-          name: employeeName,
-          date: longDate,
-          status: formatStatusLabel('BOOKED'),
-        })}
-        title={booking.note || holidayName || t('leave.grid.bookedLeave')}
-        onClick={() => onBookedCellClick(booking)}
-      >
-        {bar.span > 0 && (
-          <span
-            data-testid={`leave-bar-label-${employeeId}-${date}`}
-            className='pointer-events-none absolute left-0 top-1/2 z-[1] -translate-y-1/2 truncate px-1 text-xs font-medium'
-            style={{ width: `${bar.span * 100}%` }}
-          >
-            {formatStatusLabel('BOOKED')}
-          </span>
-        )}
-      </button>
-    )
+  return (
+    <button
+      type='button'
+      data-testid={`leave-cell-${employeeId}-${date}`}
+      data-booking-bar='true'
+      className={cn(
+        'relative flex min-h-11 cursor-pointer items-center border-b px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        statusClassMap.BOOKED,
+      )}
+      aria-label={t('leave.grid.cellAria', {
+        name: employeeName,
+        date: longDate,
+        status: formatStatusLabel('BOOKED'),
+      })}
+      title={booking.note || holidayName || t('leave.grid.bookedLeave')}
+      onClick={() => onBookedCellClick(booking)}
+    >
+      {bar.span > 0 && (
+        <span
+          data-testid={`leave-bar-label-${employeeId}-${date}`}
+          className='pointer-events-none absolute left-0 top-1/2 z-[1] -translate-y-1/2 truncate px-1 text-xs font-medium'
+          style={{ width: `${bar.span * 100}%` }}
+        >
+          {formatStatusLabel('BOOKED')}
+        </span>
+      )}
+    </button>
+  )
 }
 
 type TeamLeaveBadgeCellProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employeeName' | 'day' | 'onBookedCellClick'> & {
@@ -81,22 +81,22 @@ type TeamLeaveBadgeCellProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employee
 function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCellClick }: TeamLeaveBadgeCellProps) {
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
-    return (
-      <button
-        type='button'
-        data-testid={`leave-cell-${employeeId}-${date}`}
-        className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-        aria-label={t('leave.grid.cellAria', {
-          name: employeeName,
-          date: longDate,
-          status: formatStatusLabel('BOOKED'),
-        })}
-        title={booking.note || holidayName || t('leave.grid.bookedLeave')}
-        onClick={() => onBookedCellClick(booking)}
-      >
-        <StatusBadge status='BOOKED' className='px-1 py-0.5 text-xs' />
-      </button>
-    )
+  return (
+    <button
+      type='button'
+      data-testid={`leave-cell-${employeeId}-${date}`}
+      className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      aria-label={t('leave.grid.cellAria', {
+        name: employeeName,
+        date: longDate,
+        status: formatStatusLabel('BOOKED'),
+      })}
+      title={booking.note || holidayName || t('leave.grid.bookedLeave')}
+      onClick={() => onBookedCellClick(booking)}
+    >
+      <StatusBadge status='BOOKED' className='px-1 py-0.5 text-xs' />
+    </button>
+  )
 }
 
 type TeamLeaveEmptyCellProps = Pick<
