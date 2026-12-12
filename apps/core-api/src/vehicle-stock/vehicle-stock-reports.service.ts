@@ -113,6 +113,7 @@ function dateAtDayOffset(days: number): Date {
 
 function stockDateFilter(bucket?: string): Prisma.VehicleWhereInput {
   if (!bucket) return {};
+  if (bucket === 'missing_date') return { stock_received_at: null };
   const bounds: Record<string, readonly [number, number | null]> = {
     '0_30': [30, null],
     '31_60': [60, 30],
@@ -504,6 +505,7 @@ export class VehicleStockReportsService {
       '61_90',
       '91_180',
       'over_180',
+      'missing_date',
     ] as const;
     const sort = parseReportSort(params.sort, AGE_REPORT_SORT_FIELDS);
     const pageIds =

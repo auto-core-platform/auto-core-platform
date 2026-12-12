@@ -32,6 +32,7 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
     const ids = listVehicleStockReportsActions(t).map((action) => action.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids).toContain('vehicleStockReports.bucketOver180')
+    expect(ids).toContain('vehicleStockReports.bucketMissingDate')
     expect(vehicleStockReportsBucketActionId('ALL')).toBe('vehicleStockReports.bucketAll')
   })
 
@@ -65,7 +66,7 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
     expect(context.changeTab).toHaveBeenCalledWith('margin')
     expect(context.changePage).toHaveBeenNthCalledWith(1, 1)
     expect(context.changePage).toHaveBeenNthCalledWith(2, -1)
-    expect(context.setBucket).toHaveBeenCalledWith('0_30')
+    expect(context.setBucket).toHaveBeenCalledWith('over_90')
     expect(context.navigate).toHaveBeenCalledWith('/vehicle-stock')
   })
 

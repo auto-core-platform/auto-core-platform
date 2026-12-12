@@ -124,6 +124,10 @@ async function exportReportCsv(
 
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
+function allCount(counts: Record<string, number> | undefined): number {
+  return Object.values(counts ?? {}).reduce((sum, value) => sum + value, 0)
+}
+
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary, failed, emDash }: {
   actions: ReportActions['buckets']
   record: VehicleStockReportsActionRecord
@@ -137,8 +141,9 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
   return actions.map((action, index) => {
     const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
     const count = failed ? emDash : value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
+    const quickFilter = value === 'over_90' && bucket !== value ? 'border-warning text-warning-foreground' : undefined
     return (
-      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
+      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} className={quickFilter} label={`${action.label} (${count})`} />
     )
   })
 }
@@ -420,7 +425,7 @@ function AgeFilterBar({ base, ageReport, filters }: {
   const { bucket, inventoryRole, stockStatus } = urlState
   return (
       <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
-        <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
+        <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} label={`${reportActions.bucketAll.label} (${ageReport.isError ? emDash : allCount(ageReport.data?.summary.bucket_counts)})`} />
         <ReportSearchField value={searchTerm} onChange={changeSearch} />
         <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} failed={ageReport.isError} emDash={emDash} />
         <AgeSelects t={t} inventoryRole={inventoryRole} stockStatus={stockStatus} update={update} />

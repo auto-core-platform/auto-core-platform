@@ -185,7 +185,8 @@ describe('VehicleStockReportsService', () => {
       .mockResolvedValueOnce(3)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(5);
+      .mockResolvedValueOnce(5)
+      .mockResolvedValueOnce(2);
     prisma.vehicle.aggregate.mockResolvedValue({
       _count: { id: 1 },
       _sum: { stock_cost_basis: new Prisma.Decimal('10300') },
@@ -210,6 +211,7 @@ describe('VehicleStockReportsService', () => {
       '61_90': 2,
       '91_180': 1,
       over_180: 5,
+      missing_date: 2,
     });
     expect(report.summary.totals).toEqual({
       count: 1,

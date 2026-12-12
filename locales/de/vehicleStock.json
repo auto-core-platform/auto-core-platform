@@ -335,7 +335,8 @@
       "61_90": "61–90 Tage",
       "91_180": "91–180 Tage",
       "over_180": "Über 180 Tage",
-      "over_90": "Über 90 Tage"
+      "over_90": "Langsteher > 90 Tage",
+      "missing_date": "Datum fehlt"
     },
     "stockStatus": {
       "IN_STOCK": "Auf Lager",
