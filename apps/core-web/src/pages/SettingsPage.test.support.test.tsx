@@ -180,6 +180,9 @@ vi.mock('@/api/sites', () => ({
 
 export const accessState: { role: FixtureRole | null; without: readonly PermissionId[] } = { role: 'ADMIN', without: [] }
 
+vi.mock('@/components/settings/use-revenue-group-assignments', () => ({
+  useRevenueGroupAssignments: () => ({ assignments: null, assignPath: null }),
+}))
 vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
   useSettingsSetupStatus: () => ({ steps: [], hints: {} }),
 }))

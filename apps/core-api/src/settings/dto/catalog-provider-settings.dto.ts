@@ -1,4 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  INTEGRATION_TEST_STATUSES,
+  type IntegrationTestStatus,
+} from '../../common/dto/integration-test-result.dto.js';
 import { CatalogOemConcernCode } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -220,4 +224,33 @@ export class UpdateCatalogProviderSettingsDto {
   @ValidateNested({ each: true })
   @Type(() => UpdateCatalogProviderOemConcernDto)
   oemConcerns?: UpdateCatalogProviderOemConcernDto[];
+}
+
+export const CATALOG_ADAPTER_SLOTS = [
+  'identity',
+  'partsAftermarket',
+  'laborAftermarket',
+] as const;
+export type CatalogAdapterSlot = (typeof CATALOG_ADAPTER_SLOTS)[number];
+
+export class CatalogAdapterTestCheckDto {
+  @ApiProperty({ enum: CATALOG_ADAPTER_SLOTS })
+  slot!: CatalogAdapterSlot;
+
+  @ApiProperty({ nullable: true, type: String })
+  adapterId!: string | null;
+
+  @ApiProperty({ enum: INTEGRATION_TEST_STATUSES })
+  status!: IntegrationTestStatus;
+
+  @ApiProperty({ example: 'ok' })
+  code!: string;
+}
+
+export class CatalogProviderTestResponseDto {
+  @ApiProperty({ type: [CatalogAdapterTestCheckDto] })
+  checks!: CatalogAdapterTestCheckDto[];
+
+  @ApiProperty()
+  checkedAt!: Date;
 }

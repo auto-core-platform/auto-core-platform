@@ -67,6 +67,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
     isSettingsError: false,
     refetchSettings: vi.fn(),
     updateSettingsMutateAsync: vi.fn(),
+    testMutateAsync: vi.fn(),
     laborCategories: {
       data: [
         {
@@ -101,6 +102,10 @@ vi.mock('@/api/useCatalogProviderSettings', () => ({
   }),
   useUpdateCatalogProviderSettings: () => ({
     mutateAsync: mocks.updateSettingsMutateAsync,
+    isPending: false,
+  }),
+  useTestCatalogProviderConnection: () => ({
+    mutateAsync: mocks.testMutateAsync,
     isPending: false,
   }),
 }))
@@ -166,6 +171,7 @@ describe('VehicleDataSettingsPanel', () => {
     mocks.isSettingsError = false
     mocks.refetchSettings.mockReset()
     mocks.updateSettingsMutateAsync.mockReset()
+    mocks.testMutateAsync.mockReset()
     mocks.updateSettingsMutateAsync.mockResolvedValue(defaultSettings)
   })
 
@@ -221,5 +227,55 @@ describe('VehicleDataSettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: deCommon.actions.retry }))
 
     expect(mocks.refetchSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('warns that catalog search needs an identity adapter and shows no developer names', () => {
+    renderTab()
+
+    expect(screen.getByText(deSettings.vehicleData.catalog.dependentIdentity)).toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.notConfigured,
+    )
+    expect(screen.queryByText(/Sandbox/)).not.toBeInTheDocument()
+  })
+
+  it('tests the connection and shows plain-language results per adapter', async () => {
+    mocks.testMutateAsync.mockResolvedValue({
+      checkedAt: '2026-12-11T10:00:00.000Z',
+      checks: [
+        { slot: 'identity', adapterId: null, status: 'not_configured', code: 'not_configured' },
+        { slot: 'partsAftermarket', adapterId: 'sandbox-aftermarket-parts', status: 'ok', code: 'ok' },
+        { slot: 'laborAftermarket', adapterId: 'gone', status: 'error', code: 'adapter_unknown' },
+      ],
+    })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.result.adapter_unknown)).toBeInTheDocument()
+    expect(screen.queryByText(/Verbindung funktioniert/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.error,
+    )
+  })
+
+  it('shows a plain error when the test request itself fails', async () => {
+    mocks.testMutateAsync.mockRejectedValue(new Error('boom'))
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.result.test_request_failed)).toBeInTheDocument()
+  })
+
+  it('disables the test while there are unsaved changes', () => {
+    renderTab()
+
+    fireEvent.change(screen.getByLabelText(deSettings.vehicleData.catalog.awMinutes), {
+      target: { value: '9' },
+    })
+
+    expect(screen.getByRole('button', { name: deSettings.integration.test })).toBeDisabled()
+    expect(screen.getByText(deSettings.integration.saveFirst)).toBeInTheDocument()
   })
 })
