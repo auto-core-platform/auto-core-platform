@@ -120,7 +120,7 @@ test.describe('Blueprint: Settings Page', () => {
     await page.getByRole('link', { name: DE_SETTINGS.page.backToOverview }).click();
     await page.locator('main a[href="/settings/revenue-groups"]').click();
     await expect(page).toHaveURL(/\/settings\/revenue-groups$/);
-    await expect(page.getByRole('cell', { name: 'Parts Revenue' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Parts Revenue', exact: true })).toBeVisible();
 
     // Verify Revenue Group Create dialog opens
     await page.getByRole('button', { name: DE_SETTINGS.revenueGroups.addDialog.trigger, exact: true }).click();

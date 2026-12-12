@@ -30,6 +30,7 @@ const mockAuditLogs: AuditLog[] = [
 ]
 
 const { useAuditLogsMock } = vi.hoisted(() => ({ useAuditLogsMock: vi.fn() }))
+const auditEntityTypes = ['Customer', 'Invoice', 'TenantApiKey']
 const defaultAuditResponse = () => ({
   data: { data: mockAuditLogs, meta: { total: 1, page: 1, limit: 20, totalPages: 1 } },
   isLoading: false,
@@ -39,6 +40,7 @@ const defaultAuditResponse = () => ({
 
 vi.mock('@/api/audit', () => ({
   useAuditLogs: useAuditLogsMock,
+  useAuditEntityTypes: () => ({ data: auditEntityTypes }),
 }))
 
 vi.mock('@/api/tenant-members', () => ({
@@ -129,8 +131,24 @@ describe('AuditLogsTab', () => {
   it('seeds the entity filters from a deep link', () => {
     renderAt('/settings/audit-logs?auditEntityType=Invoice&auditEntityId=RE-1')
 
-    expect(screen.getByLabelText(deSettings.auditLogs.filters.entityType)).toHaveValue('Invoice')
+    expect(screen.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType })).toHaveTextContent(
+      deSettings.auditLogs.entityTypes.Invoice,
+    )
     expect(screen.getByLabelText(deSettings.auditLogs.filters.entityId)).toHaveValue('RE-1')
+  })
+
+  it('offers the logged entity types with German names and filters the server by the raw type', async () => {
+    renderAt('/settings/audit-logs')
+
+    fireEvent.click(screen.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType }))
+    expect(await screen.findByRole('option', { name: deSettings.auditLogs.entityTypes.Customer })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: deSettings.auditLogs.entityTypes.TenantApiKey })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'TenantApiKey' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('option', { name: deSettings.auditLogs.entityTypes.Customer }))
+    await waitFor(() => {
+      expect(useAuditLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({ entityType: 'Customer' }))
+    })
   })
 
   it('offers the quick ranges and the team members as actors', async () => {

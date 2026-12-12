@@ -4,6 +4,7 @@ import {
 } from '../soap/contract-conformance.spec.support.js';
 import { serializeGroup, serializeResult } from '../soap/soap-response.js';
 import {
+  serializePickingLine,
   serializePickingList,
   serializePickingSummary,
   type PickingTexts,
@@ -106,5 +107,27 @@ describe('tyre hotel picking responses conform to the WSDL types (AUT-2441)', ()
     expect(one).toContain('<ActualQuantity>1.000</ActualQuantity>');
     expect(one).toContain('<IsPickingFinished>true</IsPickingFinished>');
     expect(one).toContain('<PickingRecord>');
+  });
+
+  it('PickLineItem returns the updated typed line as 1/1 and FinishPickingList is a bare acknowledgement (AUT-2443)', () => {
+    const picked = serializePickingLine(
+      line({ pickedAt: '2026-12-11T08:00:00.000Z' }),
+      'Set',
+    );
+    const pick = serializeResult('PickLineItem', base, [
+      picked,
+      serializeGroup('RelatedLineItems', []),
+    ]);
+    expectConforms(resultOf(pick, 'PickLineItem'), 'PickLineItemResponse');
+    expect(pick).toContain('<ActualQuantity>1.000</ActualQuantity>');
+    expect(pick).toContain('<TargetQuantity>1.000</TargetQuantity>');
+    expect(pick).toContain('<IsPickingFinished>true</IsPickingFinished>');
+    expect(pick).toContain('<RelatedLineItems></RelatedLineItems>');
+
+    const finish = serializeResult('FinishPickingList', base, []);
+    expectConforms(
+      resultOf(finish, 'FinishPickingList'),
+      'FinishPickingListResponse',
+    );
   });
 });

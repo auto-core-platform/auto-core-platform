@@ -97,14 +97,14 @@ describe('InventoryService', () => {
   describe('createItem revenue group (AUT-2170)', () => {
     const base = { sku: 'RG-1', name: 'Reifen', cost_price: 10, retail_price: 20 };
 
-    it('rejects a revenue group that is not in the tenant', async () => {
+    it('rejects a revenue group that is not in the tenant or is deactivated (AUT-2169)', async () => {
       mockPrismaService.revenueGroup.findFirst.mockResolvedValue(null);
 
       await expect(
         service.createItem({ ...base, revenue_group_id: 99 }),
       ).rejects.toThrow(/Revenue group with ID 99 not found/);
       expect(mockPrismaService.revenueGroup.findFirst).toHaveBeenCalledWith({
-        where: { id: 99, tenant_id: 'tenant-1' },
+        where: { id: 99, tenant_id: 'tenant-1', is_active: true },
       });
       expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
     });

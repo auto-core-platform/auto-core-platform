@@ -1185,6 +1185,15 @@
         "ArticleStoringContainers": "ArrayOfArticleStoringContainer"
       }
     },
+    "PickLineItemResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "PickingLineItem", "RelatedLineItems"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "PickingLineItem", "RelatedLineItems"],
+      "children": { "PickingLineItem": "PickingLineItem", "RelatedLineItems": "ArrayOfPickingLineItem" }
+    },
+    "FinishPickingListResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
     "PutArticleIntoStorageForLineItemResponse": {
       "sequence": [
         "StatusCode",

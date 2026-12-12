@@ -25,6 +25,7 @@ function auditRecord(overrides: Partial<AuditLog> = {}): AuditLog {
     tenant_id: 'tenant-a',
     entity_type: 'Customer',
     entity_id: ENTITY_ID,
+    entity_label: null,
     action: 'UPDATE',
     actor_user_id: USER_ID,
     actor_email: 'owner@example.com',
