@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
 import { canCreateVendor } from '@/features/actions/action-role-predicates'
@@ -10,9 +11,11 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { selectableVendors } from '@/lib/selectable-vendors'
+import { getErrorMessage } from '@/lib/error-utils'
+import { describePendingCreateError } from '@/features/interaction/use-list-pending-create'
 import { VendorDialog } from '@/pages/vendors/VendorDialog'
 import type { VendorCreateRequest } from '@/pages/vendors/useVendorPendingCreate'
+import { parseAccountNumberTaken } from '@/pages/vendors/vendor-duplicate'
 
 interface PurchaseVendorPickerProps {
   value: string
@@ -21,32 +24,47 @@ interface PurchaseVendorPickerProps {
 }
 
 /** Vendors matching the typed text (server-side), so a vendor beyond the first page is found by typing (AUT-1711). */
-function useVendorMatches(search: string, selectedId: string, enabled: boolean): Vendor[] {
-  const { data } = useVendors(
-    { page: 1, pageSize: 20, search: search || undefined, filters: [] },
-    { enabled, includeInactive: true },
-  )
-  return selectableVendors(data?.data ?? [], selectedId)
+function useVendorMatches(search: string, enabled: boolean): { matches: Vendor[]; loaded: boolean } {
+  const { data } = useVendors({ page: 1, pageSize: 20, search: search || undefined, filters: [] }, { enabled })
+  return { matches: data?.data ?? [], loaded: data !== undefined }
 }
 
 export function PurchaseVendorPicker({ value, onChange, disabled }: PurchaseVendorPickerProps) {
   const { t } = useTranslation('vehicleStock')
+  const { t: tf } = useTranslation('finance')
   const mayCreate = canCreateVendor(useAccess())
   const [open, setOpen] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), 250)
-  const matches = useVendorMatches(debouncedSearch, value, open)
+  const { matches, loaded } = useVendorMatches(debouncedSearch, open)
   const { data: selected } = useVendor(value)
   const createVendor = useCreateVendor()
 
   const handleCreate = (input: VendorCreateRequest) => {
-    void createVendor.mutateAsync(input).then((created) => onChange(created.id))
+    createVendor.mutateAsync(input).then(
+      (created) => {
+        onChange(created.id)
+        toast.success(tf('vendors.dialog.created'))
+      },
+      (error: unknown) => {
+        const fallback = describePendingCreateError(error, {
+          unconfirmed: tf('vendors.dialog.createUnconfirmed'),
+          failed: tf('vendors.dialog.createFailed'),
+        })
+        toast.error(parseAccountNumberTaken(error) ? getErrorMessage(error, tf('vendors.dialog.createFailed')) : fallback)
+      },
+    )
+  }
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next)
+    if (!next) setSearch('')
   }
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
@@ -64,7 +82,7 @@ export function PurchaseVendorPicker({ value, onChange, disabled }: PurchaseVend
           <Command shouldFilter={false}>
             <CommandInput placeholder={t('purchase.vendorSearch')} value={search} onValueChange={setSearch} />
             <CommandList>
-              {matches.length === 0 ? (
+              {loaded && matches.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted-foreground">{t('purchase.vendorEmpty')}</p>
               ) : null}
               <CommandGroup>
@@ -75,7 +93,7 @@ export function PurchaseVendorPicker({ value, onChange, disabled }: PurchaseVend
                     className="min-h-11 md:min-h-0"
                     onSelect={() => {
                       onChange(vendor.id)
-                      setOpen(false)
+                      handleOpenChange(false)
                     }}
                   >
                     <Check className={value === vendor.id ? 'mr-2 h-4 w-4 opacity-100' : 'mr-2 h-4 w-4 opacity-0'} />
@@ -89,7 +107,7 @@ export function PurchaseVendorPicker({ value, onChange, disabled }: PurchaseVend
                     value="__new-vendor__"
                     className="min-h-11 md:min-h-0"
                     onSelect={() => {
-                      setOpen(false)
+                      handleOpenChange(false)
                       setDialogOpen(true)
                     }}
                   >

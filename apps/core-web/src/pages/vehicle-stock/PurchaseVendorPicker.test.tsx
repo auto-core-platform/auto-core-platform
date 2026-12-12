@@ -6,19 +6,29 @@ import { PurchaseVendorPicker } from './PurchaseVendorPicker'
 
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
 const useVendors = vi.hoisted(() => vi.fn())
+const createVendor = vi.hoisted(() => vi.fn())
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/vendors', () => ({
   useVendors,
   useVendor: (id: string) => ({ data: id === 'v-1' ? { id: 'v-1', name: 'Aktiv Teile' } : undefined }),
-  useCreateVendor: () => ({ mutateAsync: vi.fn() }),
+  useCreateVendor: () => ({ mutateAsync: createVendor }),
 }))
-vi.mock('@/pages/vendors/VendorDialog', () => ({ VendorDialog: () => null }))
+vi.mock('sonner', () => ({ toast }))
+vi.mock('@/pages/vendors/VendorDialog', () => ({
+  VendorDialog: ({ onCreate }: { onCreate: (input: object) => void }) => (
+    <button onClick={() => onCreate({ name: 'Neu', email: null, account_number: null, brandIds: [] })}>dialog-save</button>
+  ),
+}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 afterEach(() => {
   cleanup()
   useVendors.mockReset()
+  createVendor.mockReset()
+  toast.success.mockReset()
+  toast.error.mockReset()
   roleMock.role = 'ADMIN'
 })
 
@@ -45,15 +55,34 @@ describe('PurchaseVendorPicker (AUT-1711)', () => {
     expect(onChange).toHaveBeenCalledWith('v-1')
   })
 
-  it('WHEN the role may create vendors THEN "new vendor" is offered, else not', () => {
+  it.each([
+    ['ADMIN', true],
+    ['DEMO', false],
+  ] as const)('WHEN the role is %s THEN "new vendor" offered is %s', (role, offered) => {
+    roleMock.role = role
     useVendors.mockReturnValue({ data: { data: [] } })
     render(<PurchaseVendorPicker value="" onChange={vi.fn()} />)
     fireEvent.click(screen.getByRole('combobox'))
-    expect(screen.getByText('purchase.newVendor')).toBeInTheDocument()
-    cleanup()
-    roleMock.role = 'DEMO'
-    render(<PurchaseVendorPicker value="" onChange={vi.fn()} />)
-    fireEvent.click(screen.getByRole('combobox'))
-    expect(screen.queryByText('purchase.newVendor')).toBeNull()
+    expect(screen.queryByText('purchase.newVendor') !== null).toBe(offered)
+  })
+
+  it('WHEN creating a vendor succeeds THEN it is selected and a toast shows', async () => {
+    const onChange = vi.fn()
+    createVendor.mockResolvedValue({ id: 'v-new' })
+    useVendors.mockReturnValue({ data: { data: [] } })
+    render(<PurchaseVendorPicker value="" onChange={onChange} />)
+    fireEvent.click(screen.getByText('dialog-save'))
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('v-new'))
+    expect(toast.success).toHaveBeenCalled()
+  })
+
+  it('WHEN creating a vendor fails THEN an error toast shows and nothing is selected', async () => {
+    const onChange = vi.fn()
+    createVendor.mockRejectedValue(new Error('refused'))
+    useVendors.mockReturnValue({ data: { data: [] } })
+    render(<PurchaseVendorPicker value="" onChange={onChange} />)
+    fireEvent.click(screen.getByText('dialog-save'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(onChange).not.toHaveBeenCalled()
   })
 })

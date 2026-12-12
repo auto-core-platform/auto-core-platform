@@ -7,17 +7,21 @@ import { deVehicleStock } from '../src/test/de-vehicleStock';
 
 /** AUT-1711: the vendor of a purchase is found by typing (server-side search) and can be created in place. */
 const copy = deVehicleStock.purchase;
-const vendors = Array.from({ length: 60 }, (_, index) => ({
+const buildVendors = () => Array.from({ length: 60 }, (_, index) => ({
   id: `vendor-${index + 1}`,
   name: index === 59 ? 'Zeta Fahrzeughandel' : `Teile Lieferant ${String(index + 1).padStart(2, '0')}`,
   is_active: true,
 }));
 
 /** Serves the vendor list like the API: filtered by `search`, capped by `pageSize`. */
-async function mockVendorSearch(page: Page) {
+async function mockVendorSearch(page: Page, options: { createStatus?: number } = {}) {
+  const vendors = buildVendors();
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), async (route) => {
     const request = route.request();
     if (request.method() === 'POST') {
+      if (options.createStatus) {
+        return route.fulfill({ status: options.createStatus, json: { statusCode: options.createStatus, message: 'refused' } });
+      }
       const created = { id: 'vendor-new', name: request.postDataJSON().name, is_active: true };
       vendors.push(created);
       return route.fulfill({ status: 201, json: { id: created.id } });
@@ -85,6 +89,29 @@ for (const viewport of [
       await page.getByRole('dialog').getByRole('button', { name: 'Lieferant speichern' }).click();
       await expect(page.getByRole('combobox', { name: copy.vendor, exact: true })).toHaveText('Autohaus Neu');
       await testInfo.attach(`purchase-vendor-created-selected-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+
+    test('WHEN creating the vendor is refused THEN an error toast shows and no vendor is selected', async ({ page }, testInfo) => {
+      await mockPurchaseBase(page);
+      await mockVendorSearch(page, { createStatus: 409 });
+      const errors = trackErrors(page, { status: 409, urlSuffix: '/api/vendors' });
+      await new AutoCorePage(page, copy.title).navigate('/vehicle-stock/purchases/new');
+
+      const picker = page.getByRole('combobox', { name: copy.vendor, exact: true });
+      await picker.click();
+      await page.getByPlaceholder(copy.vendorSearch).fill('Autohaus Neu');
+      await page.getByRole('option', { name: copy.newVendor }).click();
+      await page.getByRole('dialog').getByLabel('Name').fill('Autohaus Neu');
+      await page.getByRole('dialog').getByRole('button', { name: 'Lieferant speichern' }).click();
+
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant konnte nicht angelegt werden' });
+      await expect(toast).toBeVisible();
+      await expect(picker).toHaveText(copy.selectVendor);
+      await testInfo.attach(`purchase-vendor-create-failed-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
