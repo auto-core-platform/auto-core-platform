@@ -54,6 +54,15 @@ export class CatalogProviderOemConcernResponseDto {
   })
   hasLaborCredential!: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Minutes per AW for makes of this concern. Null falls back to the tenant default.',
+    nullable: true,
+    type: Number,
+    example: 5,
+  })
+  awMinutes!: number | null;
+
   @ApiProperty({
     type: [CatalogProviderMemberMakeDto],
     description: 'Vehicle-make brands assigned to this OEM concern.',
@@ -166,6 +175,18 @@ export class UpdateCatalogProviderOemConcernDto {
   @IsInt({ each: true })
   @Min(1, { each: true })
   memberBrandIds!: number[];
+
+  @ApiPropertyOptional({
+    description:
+      'Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.',
+    nullable: true,
+    type: Number,
+    example: 5,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  awMinutes?: number | null;
 }
 
 export class UpdateCatalogProviderSettingsDto {

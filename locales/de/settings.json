@@ -35,7 +35,7 @@
   "groups": {
     "company": "Unternehmen",
     "workshop": "Werkstatt",
-    "finance": "Finanzen",
+    "finance": "Buchhaltung",
     "system": "System"
   },
   "descriptions": {
@@ -114,7 +114,9 @@
     "webhooks": "Webhooks"
   },
   "employees": {
-    "createButton": "+ Mitarbeiter"
+    "movedHint": "Mitarbeiter pflegst du unter Personal.",
+    "movedHintNoAccess": "Mitarbeiter werden unter Personal gepflegt.",
+    "openHr": "Zu Personal"
   },
   "finance": {
     "subTabs": {
@@ -206,7 +208,11 @@
       "created": "Erlösgruppe angelegt",
       "createFailed": "Erlösgruppe konnte nicht angelegt werden",
       "createdHint": "Konto im Buchhaltungsprofil zuordnen.",
-      "assign": "Konto zuordnen"
+      "assign": "Konto zuordnen",
+      "updated": "Erlösgruppe gespeichert",
+      "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "deactivated": "Erlösgruppe deaktiviert",
+      "activated": "Erlösgruppe aktiviert"
     },
     "table": {
       "name": "Name",
@@ -217,11 +223,28 @@
       "invalidRate": "Ungültiger Satz",
       "assignment": "Zuordnung",
       "assigned": "Zugeordnet",
-      "missingAt": "Fehlt bei {{entity}}"
+      "missingAt": "Fehlt bei {{entity}}",
+      "actions": "Aktionen",
+      "editAria": "{{name}} bearbeiten",
+      "deactivateAria": "{{name}} deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
-    "introHintLabel": "Hinweis zur Zuordnung"
+    "introHintLabel": "Hinweis zur Zuordnung",
+    "editDialog": {
+      "title": "Erlösgruppe bearbeiten",
+      "save": "Speichern",
+      "taxRateHintLabel": "Hinweis zum Steuersatz",
+      "taxRateHint": "Der Steuersatz ist fest. Bei geändertem Satz eine neue Gruppe anlegen und diese Gruppe deaktivieren; bestehende Rechnungen behalten ihren Satz."
+    },
+    "deactivate": {
+      "title": "„{{name}}“ deaktivieren?",
+      "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
+      "cancel": "Abbrechen",
+      "confirm": "Deaktivieren"
+    }
   },
   "brands": {
     "addDialog": {
@@ -443,6 +466,23 @@
     "conflict": {
       "shadowed": "Überdeckt von „{{name}}“",
       "sharedPriority": "Gleiche Prio: Reihenfolge offen"
+    },
+    "preview": {
+      "title": "Probe-Rechnung",
+      "cost": "Einkaufspreis (€)",
+      "rrp": "UVP (optional)",
+      "brand": "Marke (optional)",
+      "revenueGroup": "Erlösgruppe (optional)",
+      "submit": "Berechnen",
+      "info": "Rechnet mit den aktiven Regeln wie der Preislistenimport. Die Probe speichert nichts.",
+      "infoAria": "Hinweis zur Probe anzeigen",
+      "costInvalid": "Bitte einen Einkaufspreis über 0 angeben.",
+      "failed": "Probe konnte nicht berechnet werden",
+      "resultLabel": "Ergebnis der Probe",
+      "resultNoRule": "Keine Regel greift.",
+      "resultNoPrice": "Regel „{{name}}“ greift – ohne UVP kein Preis.",
+      "resultMarkup": "Regel „{{name}}“ greift: {{cost}} × {{factor}} = {{raw}} → gerundet ({{rounding}}) {{retail}}",
+      "resultRrp": "Regel „{{name}}“ greift: UVP {{raw}} → gerundet ({{rounding}}) {{retail}}"
     }
   },
   "apiKeys": {
@@ -474,10 +514,8 @@
     },
     "createdDialog": {
       "title": "Neuen API-Schlüssel kopieren",
-      "description": "Der vollständige Schlüssel wird nur dieses eine Mal angezeigt. Speichern Sie ihn jetzt im Secret-Speicher Ihrer Integration.",
       "label": "API-Schlüssel",
-      "copy": "Kopieren",
-      "done": "Fertig"
+      "copy": "Kopieren"
     },
     "revokeDialog": {
       "title": "API-Schlüssel widerrufen?",
@@ -619,11 +657,10 @@
       "nameRequired": "Name eingeben."
     },
     "secretsDialog": {
-      "title": "Zugangsdaten (einmalig sichtbar)",
+      "title": "Zugangsdaten",
       "username": "Benutzername",
       "accessKey": "Zugangsschlüssel",
       "token": "Authentifizierungs-Token",
-      "done": "Fertig",
       "groupedKey": "Zugangsschlüssel in Blöcken",
       "nextStep": "Danach: Module wählen, Installation und Benutzer verknüpfen."
     },
@@ -717,7 +754,6 @@
       "delete": "Löschung",
       "create": "Anlage",
       "entityType": "Nach Objekttyp filtern",
-      "entityTypePlaceholder": "Objekttyp",
       "entityId": "Nach Objekt-ID filtern",
       "entityIdPlaceholder": "Objekt-ID",
       "actor": "Akteur",
@@ -730,9 +766,10 @@
         "week": "7 Tage",
         "month": "Monat"
       },
-      "clearRange": "Zeitraum löschen"
+      "clearRange": "Zeitraum löschen",
+      "allEntityTypes": "Alle Objekttypen"
     },
-    "searchPlaceholder": "Objekt, ID, Akteur, Request-ID",
+    "searchPlaceholder": "Name, Nr., Akteur, Request-ID",
     "entityDeleted": "gelöscht",
     "columns": {
       "timestamp": "Zeitstempel",
@@ -763,6 +800,92 @@
         "before": "Vorher",
         "after": "Nachher"
       }
+    },
+    "entityTypes": {
+      "AccountingExport": "Buchhaltungsexport",
+      "AgentPolicyRule": "Agent-Regel",
+      "BankTransaction": "Banktransaktion",
+      "Bay": "Arbeitsplatz",
+      "Brand": "Marke",
+      "CATALOG_ITEM": "Artikel",
+      "CUSTOMER": "Kunde",
+      "CatalogItem": "Artikel",
+      "CatalogOemConcern": "OEM-Hinweis",
+      "CatalogProviderSettings": "Katalog-Anbieter",
+      "CostBearerPayer": "Kostenträger",
+      "CustomFieldDefinition": "Zusatzfeld",
+      "Customer": "Kunde",
+      "CustomerConsent": "Kundeneinwilligung",
+      "CustomerNote": "Kundennotiz",
+      "DocumentBrandAsset": "Dokument-Branding",
+      "DunningLevel": "Mahnstufe",
+      "Employee": "Mitarbeiter",
+      "EmployeeLeaveBalance": "Urlaubskonto",
+      "EmployeeWorkSchedule": "Arbeitszeitmodell",
+      "FinanceSettings": "Finanzeinstellungen",
+      "FollowUpEntry": "Wiedervorlage",
+      "INVENTORY_COUNT": "Inventur",
+      "ImportJob": "Datenimport",
+      "Invoice": "Rechnung",
+      "InvoiceItem": "Rechnungsposition",
+      "LaborCategory": "Arbeitskategorie",
+      "LaborEntry": "Arbeitszeit",
+      "LaborPriceGroup": "Arbeitspreisgruppe",
+      "LaborRate": "Stundensatz",
+      "LeaveRequest": "Urlaubsantrag",
+      "LegacyDocument": "Altdokument",
+      "LegalEntity": "Gesellschaft",
+      "LoanerBooking": "Ersatzfahrzeug-Buchung",
+      "LoanerVehicle": "Ersatzfahrzeug",
+      "NotificationOutbox": "Benachrichtigung",
+      "PartsRequisition": "Teileanforderung",
+      "PartsRequisitionLine": "Teileanforderungszeile",
+      "PartsReservation": "Teilereservierung",
+      "PickerlContactLog": "Pickerl-Kontakt",
+      "PickerlHiddenVehicle": "Pickerl ausgeblendet",
+      "PurchaseInvoice": "Eingangsrechnung",
+      "PurchaseInvoiceItem": "Eingangsrechnungsposition",
+      "PurchaseInvoiceLine": "Eingangsrechnungszeile",
+      "PurchaseInvoicePayment": "Eingangsrechnungszahlung",
+      "PurchaseOrder": "Bestellung",
+      "PurchaseOrderItem": "Bestellposition",
+      "RevenueGroup": "Erlösgruppe",
+      "SUPPLIER_PRICE_LIST": "Lieferanten-Preisliste",
+      "SalesOrder": "Kundenauftrag",
+      "SalesOrderItem": "Kundenauftragsposition",
+      "ScannerIntegration": "Scanner-Anbindung",
+      "Site": "Standort",
+      "SiteMembership": "Standortzuordnung",
+      "StockTransfer": "Umlagerung",
+      "StorageLocation": "Lagerort",
+      "TYRE_SET": "Reifensatz",
+      "Tenant": "Mandant",
+      "TenantApiKey": "API-Schlüssel",
+      "TenantMember": "Benutzer",
+      "VEHICLE": "Fahrzeug",
+      "Vehicle": "Fahrzeug",
+      "VehicleInspectionRecord": "Fahrzeugprüfung",
+      "VehicleLedgerEntry": "Fahrzeugbuchung",
+      "VehicleMakeAlias": "Marken-Alias",
+      "VehicleMedia": "Fahrzeugmedien",
+      "VehicleNotice": "Fahrzeughinweis",
+      "VehiclePurchase": "Fahrzeugeinkauf",
+      "VehicleReservation": "Fahrzeugreservierung",
+      "VehicleSale": "Fahrzeugverkauf",
+      "Vendor": "Lieferant",
+      "WarrantyClaim": "Garantiefall",
+      "WebhookEndpoint": "Webhook",
+      "WorkshopCheckIn": "Werkstatt-Check-in",
+      "WorkshopEstimate": "Kostenvoranschlag",
+      "WorkshopEstimateApproval": "Kostenvoranschlag-Freigabe",
+      "WorkshopEstimateOverrun": "Kostenvoranschlag-Überschreitung",
+      "WorkshopEstimateVersion": "Kostenvoranschlag-Version",
+      "WorkshopHoliday": "Feiertag",
+      "WorkshopMedia": "Werkstatt-Medien",
+      "WorkshopOpeningHour": "Öffnungszeit",
+      "WorkshopOrder": "Werkstattauftrag",
+      "WorkshopTask": "Werkstattaufgabe",
+      "WorkshopTaskLineItem": "Aufgabenposition"
     }
   },
   "vehicleData": {
@@ -776,13 +899,15 @@
       "defaultLaborCategory": "Standard-Arbeitskategorie",
       "selectLaborCategory": "Arbeitskategorie wählen",
       "awMinutes": "AW-Minuten",
-      "awMinutesHint": "Minuten pro Arbeitswert bei der Umrechnung externer Arbeitskatalog-Treffer in Stunden.",
+      "awMinutesHint": "Minuten je Arbeitswert (AW) für Katalog-Arbeitspositionen ohne Stundenangabe. Gilt für Marken ohne eigenen Wert je OEM-Konzern.",
       "notConfigured": "Nicht konfiguriert",
       "badges": {
         "identity": "Identitäts-Zugangsdaten konfiguriert",
         "parts": "Aftermarket-Teile-Zugangsdaten konfiguriert",
         "labor": "Aftermarket-Arbeits-Zugangsdaten konfiguriert"
       },
+      "awMinutesInfoAria": "Info zu AW-Minuten",
+      "awExample": "1 AW = {{minutes}} Min. → {{aw}} AW = {{hours}} h",
       "dependentIdentity": "Ohne Identitäts-Adapter ist im Auftrag keine Katalogsuche möglich.",
       "adapterNames": {
         "sandbox-vehicle-identity": "Demo-Fahrzeugidentität (Testdaten)",
@@ -794,7 +919,9 @@
       "title": "OEM-Konzerne",
       "partsCredential": "OEM-Teile-Zugangsdaten",
       "laborCredential": "OEM-Arbeits-Zugangsdaten",
-      "memberMakesAria": "Zugehörige Marken von {{concern}}"
+      "memberMakesAria": "Zugehörige Marken von {{concern}}",
+      "awMinutes": "AW-Minuten",
+      "awMinutesPlaceholder": "Standard ({{minutes}})"
     },
     "toast": {
       "awMinutesInvalid": "AW-Minuten müssen eine positive ganze Zahl sein",
@@ -1190,6 +1317,7 @@
     }
   },
   "voiceTranslation": {
+    "loadFailed": "Einstellungen konnten nicht geladen werden.",
     "loading": "Einstellungen zur Sprachübersetzung werden geladen…",
     "targetLanguage": "Zielsprache",
     "projectId": "Google-Projekt-ID",
@@ -2352,12 +2480,25 @@
   "onlineBooking": {
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
+    "allSites": "Für alle Standorte",
+    "disableSites": "Gilt für alle Standorte: {{sites}}.",
+    "sites": {
+      "title": "Standorte",
+      "info": "Der Schalter gilt für alle Standorte. Jeder Standort braucht einen eigenen Buchungslink.",
+      "current": "Aktueller Standort",
+      "linkActive": "Link aktiv",
+      "notSetUp": "Nicht eingerichtet",
+      "createLink": "Link anlegen",
+      "created": "Link angelegt",
+      "switchToSetUp": "Standort wechseln zum Einrichten"
+    },
     "emailOff": "E-Mail-Versand aus – Kunden erhalten keinen Code",
     "emailOffHint": "Ohne E-Mail-Versand erhalten Kunden keinen Bestätigungscode. Online-Buchung funktioniert dann nicht.",
     "loadFailed": "Online-Buchung konnte nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen.",
     "link": {
       "title": "Buchungslink",
+      "titleSite": "Buchungslink: {{site}}",
       "info": "Diesen Link an Kunden weitergeben.",
       "copy": "Link kopieren",
       "copied": "Link kopiert",
@@ -2374,6 +2515,7 @@
     "types": {
       "title": "Terminarten",
       "add": "Terminart",
+      "info": "Terminarten gelten für alle Standorte.",
       "empty": "Keine Terminarten",
       "name": "Name",
       "duration": "Dauer (Min.)",
@@ -2411,7 +2553,8 @@
     "disableTitle": "Online-Buchung ausschalten?",
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",
     "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Bühnen werden frei.",
-    "disableConfirm": "Ausschalten und absagen"
+    "disableConfirm": "Ausschalten und absagen",
+    "disableConfirmPlain": "Ausschalten"
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",
@@ -2474,8 +2617,7 @@
       "createdTitle": "Neues Webhook-Secret",
       "rotatedTitle": "Secret erneuert",
       "label": "Secret",
-      "copy": "Kopieren",
-      "done": "Fertig"
+      "copy": "Kopieren"
     },
     "revokeDialog": {
       "title": "Webhook widerrufen?",
@@ -2621,6 +2763,16 @@
       "failed": "Übernahme fehlgeschlagen"
     },
     "hintLabel": "Hinweis zur Übernahme"
+  },
+  "oneTimeSecret": {
+    "onlyOnce": "Nur jetzt sichtbar. Danach nicht mehr abrufbar.",
+    "done": "Ich habe es gespeichert",
+    "confirm": {
+      "title": "Schon gespeichert?",
+      "body": "Ohne Speichern ist der Wert verloren.",
+      "back": "Zurück",
+      "discard": "Ohne Speichern schließen"
+    }
   },
   "integration": {
     "status": {

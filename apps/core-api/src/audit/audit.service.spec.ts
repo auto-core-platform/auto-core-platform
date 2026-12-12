@@ -23,6 +23,7 @@ describe('AuditService', () => {
     tenant_id: 'tenant-123',
     entity_type: 'Customer',
     entity_id: 'cust-1',
+    entity_label: 'Huber Hans',
     action: AuditLogAction.UPDATE,
     actor_user_id: 'user-1',
     actor_email: 'admin@example.com',
@@ -234,6 +235,7 @@ describe('AuditService', () => {
           OR: [
             { entity_type: { contains: 'search-term', mode: 'insensitive' } },
             { entity_id: { contains: 'search-term', mode: 'insensitive' } },
+          { entity_label: { contains: 'search-term', mode: 'insensitive' } },
             { actor_email: { contains: 'search-term', mode: 'insensitive' } },
             { request_id: { contains: 'search-term', mode: 'insensitive' } },
           ],
@@ -241,6 +243,24 @@ describe('AuditService', () => {
         skip: 10,
         take: 10,
         orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+      }),
+    );
+  });
+
+  it('lists the distinct entity types of the tenant only', async () => {
+    prisma.auditLog.findMany.mockResolvedValue([
+      { entity_type: 'CUSTOMER' },
+      { entity_type: 'Customer' },
+      { entity_type: 'Invoice' },
+    ]);
+
+    await expect(service.findEntityTypes()).resolves.toEqual({
+      data: ['Customer', 'Invoice'],
+    });
+    expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-123' },
+        distinct: ['entity_type'],
       }),
     );
   });

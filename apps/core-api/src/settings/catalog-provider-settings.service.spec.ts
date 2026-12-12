@@ -23,6 +23,7 @@ const mockPrisma = {
     update: jest.fn(),
   },
   catalogOemConcern: {
+    updateMany: jest.fn(),
     upsert: jest.fn(),
     findMany: jest.fn(),
     findFirst: jest.fn(),
@@ -88,6 +89,7 @@ describe('CatalogProviderSettingsService', () => {
         labor_adapter_id: SANDBOX_CATALOG_ADAPTER_IDS.OEM_STELLANTIS_LABOR,
         parts_credentials_secret_ref: null,
         labor_credentials_secret_ref: null,
+        aw_minutes: 5,
         memberMakes: [
           { brand: { id: 10, name: 'Peugeot' } },
           { brand: { id: 11, name: 'Citroën' } },
@@ -102,6 +104,7 @@ describe('CatalogProviderSettingsService', () => {
     expect(result.oemConcerns).toHaveLength(1);
     expect(result.oemConcerns[0]).toMatchObject({
       code: 'STELLANTIS',
+      awMinutes: 5,
     });
     expect(result.oemConcerns[0].memberMakes).toEqual([
       { id: 11, name: 'Citroën' },
@@ -246,6 +249,39 @@ describe('CatalogProviderSettingsService', () => {
       },
     });
     expect(mockPrisma.catalogOemConcernMake.upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['sets the concern AW minutes', 5],
+    ['resets the concern AW minutes to the tenant default', null],
+  ])('%s', async (_name, awMinutes) => {
+    mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
+      id: 'settings-1',
+      tenant_id: tenantId,
+      defaultLaborCategory: null,
+      aw_minutes: 6,
+    });
+    mockPrisma.catalogProviderSettings.findFirstOrThrow.mockResolvedValue({
+      id: 'settings-1',
+      tenant_id: tenantId,
+      defaultLaborCategory: null,
+      aw_minutes: 6,
+      updatedAt: new Date('2026-08-28T00:00:00.000Z'),
+    });
+    mockPrisma.catalogOemConcernMake.findMany.mockResolvedValue([]);
+    mockPrisma.catalogOemConcern.findFirst.mockResolvedValue({
+      id: 'concern-stellantis',
+    });
+    mockPrisma.catalogOemConcern.findMany.mockResolvedValue([]);
+
+    await service.updateSettings({
+      oemConcerns: [{ code: 'STELLANTIS', memberBrandIds: [], awMinutes }],
+    });
+
+    expect(mockPrisma.catalogOemConcern.updateMany).toHaveBeenCalledWith({
+      where: { id: 'concern-stellantis', tenant_id: tenantId },
+      data: { aw_minutes: awMinutes },
+    });
   });
 
   it('rejects assigning a make that belongs to another concern', async () => {

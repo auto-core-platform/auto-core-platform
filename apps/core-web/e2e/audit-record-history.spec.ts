@@ -50,6 +50,7 @@ async function installApi(page: Page, role: 'ADMIN' | 'ACCOUNTING', auditRequest
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
     route.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })),
   )
+  await page.route(/\/api\/audit-logs\/entity-types$/, (route) => route.fulfill(json({ data: ['Customer'] })))
   await page.route(/\/api\/audit-logs(\?.*)?$/, (route) => {
     const url = new URL(route.request().url())
     auditRequests.push(url)

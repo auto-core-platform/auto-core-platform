@@ -156,7 +156,7 @@ test.describe('Vehicle lookup in trade-in (AUT-1690)', () => {
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.make)).toHaveValue('Volkswagen');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.model)).toHaveValue('Golf VII');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.year)).toHaveValue('2018');
-    await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.firstRegistration)).toHaveValue('2018-05-04');
+    await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.firstRegistration)).toHaveValue('04.05.2018');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.plateOptional)).toHaveValue('W-12345AB');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.mileage)).toHaveValue('98000');
     await expect(tradeIn.getByRole('status').filter({ hasText: deVehicleStock.lookup.applied })).toBeVisible();

@@ -15,6 +15,7 @@ import {
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreditNoteLineQuantityInput } from '@/components/finance/credit-note-line-quantity-input'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -147,17 +148,16 @@ export function CreditNoteInfoCard({
         <div className="space-y-2">
           <Label htmlFor="credit-note-date">{t('columns.date')}</Label>
           {canEditDraft ? (
-            <Input
+            <DateField
               id="credit-note-date"
-              type="date"
-              min={invoiceDate}
-              max={latestDate}
+              minDate={invoiceDate}
+              maxDate={latestDate}
               value={draft.date}
               aria-invalid={dateInFuture || dateBeforeInvoice}
               aria-describedby={dateHintId}
-              onChange={(event) => {
-                draft.setDate(event.target.value)
-                draft.queueAutoSave({ date: event.target.value })
+              onChange={(date) => {
+                draft.setDate(date)
+                draft.queueAutoSave({ date })
               }}
             />
           ) : (

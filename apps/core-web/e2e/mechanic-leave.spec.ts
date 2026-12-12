@@ -96,8 +96,8 @@ for (const viewport of [
       await testInfo.attach(`mechanic-leave-overview-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.getByRole('button', { name: deHr.leave.mechanic.book }).click()
-      await page.getByLabel(deHr.leave.bookingSheet.start).fill(`${YEAR + 1}-04-06`)
-      await page.getByLabel(deHr.leave.bookingSheet.end).fill(`${YEAR + 1}-04-06`)
+      await page.getByRole('textbox', { name: deHr.leave.bookingSheet.start, exact: true }).fill(`${YEAR + 1}-04-06`)
+      await page.getByRole('textbox', { name: deHr.leave.bookingSheet.end, exact: true }).fill(`${YEAR + 1}-04-06`)
       await page.getByRole('button', { name: deHr.leave.bookLeave }).click()
       await expect(page.getByTestId('mechanic-leave-booking')).toHaveCount(2)
       expect(requests).toContain('POST /api/hr/me/leave')

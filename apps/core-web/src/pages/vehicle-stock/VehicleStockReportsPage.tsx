@@ -27,6 +27,7 @@ import {
   type VehicleStockReportsActionContext,
   type VehicleStockReportsActionRecord,
 } from '@/features/actions/vehicle-stock-reports-actions'
+import { DateField } from '@/components/ui/date-field'
 
 type ReportTab = VehicleStockReportTab
 
@@ -469,8 +470,8 @@ function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sor
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { if (event.target.value) update({ from: event.target.value, page: 1 }) }} /></label>
-        <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { if (event.target.value) update({ to: event.target.value, page: 1 }) }} /></label>
+        <label className="grid gap-1 text-sm">{t('reports.from')}<DateField aria-label={t('reports.from')} value={from} onChange={(next) => { if (next) update({ from: next, page: 1 }) }} /></label>
+        <label className="grid gap-1 text-sm">{t('reports.to')}<DateField aria-label={t('reports.to')} value={to} onChange={(next) => { if (next) update({ to: next, page: 1 }) }} /></label>
       </div>
       <MarginTotalsCard totals={marginReport.isError ? undefined : marginReport.data?.totals} formatMoney={formatMoney} />
       <GuardedReportTable

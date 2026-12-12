@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { todayInputValue } from '@/lib/date-utils'
 
@@ -46,12 +46,11 @@ export function ApiKeyExpiryPicker({
       {choice === 'custom' ? (
         <div className='space-y-2'>
           <Label htmlFor={`${idPrefix}-expires`}>{t('apiKeys.expiry.customDate')}</Label>
-          <Input
+          <DateField
             id={`${idPrefix}-expires`}
-            type='date'
-            min={todayInputValue()}
+            minDate={todayInputValue()}
             value={customDate}
-            onChange={(event) => onCustomDateChange(event.target.value)}
+            onChange={onCustomDateChange}
           />
         </div>
       ) : null}

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -164,10 +164,16 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   return { punchClock, punchEmployeeClock }
 }
 
-function renderPage() {
+function LocationProbe() {
+  const { search } = useLocation()
+  return <output data-testid='location-search'>{search}</output>
+}
+
+function renderPage(url = '/hr/clock') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <HrClockPage />
+      <LocationProbe />
     </MemoryRouter>,
   )
 }
@@ -219,7 +225,7 @@ describe('HrClockPage', () => {
 
     expect(screen.getAllByText('08:05')).toHaveLength(2)
     expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-24')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('24.08.2026')
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith(
       '2026-08-24',
       '2026-08-24',
@@ -234,7 +240,7 @@ describe('HrClockPage', () => {
     renderPage()
 
     const table = screen.getByTestId('attendance-table')
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
     expect(table).toHaveAttribute('data-csv-file-name', 'anwesenheit_ada-lovelace_2026-08-23.csv')
     const attendanceRow = within(table).getByText('08:05')
     expect(attendanceRow).toHaveAttribute('data-employee', 'Ada Lovelace')
@@ -248,7 +254,7 @@ describe('HrClockPage', () => {
     const pageHeader = screen.getByTestId('hr-clock-header')
     expect(within(pageHeader).getByLabelText(deHr.clock.employee)).toBeInTheDocument()
     expect(within(pageHeader).getByRole('button', { name: punch.clockIn })).toBeInTheDocument()
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
     expect(screen.getByPlaceholderText(deHr.clock.searchPlaceholder)).toBeInTheDocument()
     expect(screen.getByText(deHr.clock.teamAttendance)).toBeInTheDocument()
 
@@ -789,7 +795,7 @@ describe('HrClockPage page states and side effects', () => {
 
     renderPage()
 
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
   })
 
   it('falls back to the current day when there are no events today', () => {
@@ -803,7 +809,7 @@ describe('HrClockPage page states and side effects', () => {
 
       renderPage()
 
-      expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-09-01')
+      expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('01.09.2026')
     } finally {
       vi.useRealTimers()
     }
@@ -813,7 +819,7 @@ describe('HrClockPage page states and side effects', () => {
     setupMocks('ADMIN')
     renderPage()
 
-    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-08-20' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '20.08.2026' } })
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
     expect(apiMocks.useTeamLeave).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
   })
@@ -889,5 +895,68 @@ describe('HrClockPage page states and side effects', () => {
       renderPage()
       expect(screen.getByTestId('summary-unavailable')).toHaveTextContent(deHr.clock.summary.unavailable)
     })
+  })
+
+  it('AUT-1385: WHEN the URL carries employee and day THEN exactly that view opens', () => {
+    setupMocks('ADMIN')
+    renderPage(`/hr/clock?employee=${secondEmployee.id}&day=2026-12-05`)
+
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(secondEmployee.id)
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('05.12.2026')
+    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-12-05', '2026-12-05')
+  })
+
+  it.each([
+    ['an unknown employee or invalid day', '/hr/clock?employee=does-not-exist&day=2026-13-45', false],
+    ['an inactive employee', `/hr/clock?employee=${secondEmployee.id}`, true],
+  ])('AUT-1385: WHEN the URL carries %s THEN own name and today are used', (_label, url, inactive) => {
+    setupMocks('ADMIN')
+    if (inactive) {
+      apiMocks.useEmployees.mockReturnValue(
+        createQueryResult({ data: [linkedEmployee, { ...secondEmployee, isActive: false }], meta: { total: 2 } }),
+      )
+    }
+    renderPage(url)
+
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(linkedEmployee.id)
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
+  })
+
+  it('AUT-1385: WHEN employee and day are changed THEN both are written to the URL', () => {
+    setupMocks('ADMIN')
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '05.12.2026' } })
+
+    const search = new URLSearchParams(screen.getByTestId('location-search').textContent ?? '')
+    expect(search.get('employee')).toBe(secondEmployee.id)
+    expect(search.get('day')).toBe('2026-12-05')
+  })
+
+  it('AUT-1385: WHEN "Prüfen" is clicked on another employee\'s auto-closed shift THEN URL and select show that employee and day', () => {
+    setupMocks('ADMIN')
+    apiMocks.useHrAttendance.mockReturnValue(
+      createQueryResult([
+        {
+          id: 'auto-1',
+          employeeId: secondEmployee.id,
+          type: 'CLOCK_OUT' as const,
+          source: 'AUTO_SHIFT_CLOSE' as const,
+          occurredAt: '2026-08-20T23:59:00+02:00',
+          createdAt: '2026-08-20T23:59:00+02:00',
+          needsReview: true,
+        },
+      ]),
+    )
+    renderPage()
+
+    fireEvent.click(within(screen.getByTestId('auto-closed-review')).getByRole('button', { name: deHr.clock.review.open }))
+
+    const search = new URLSearchParams(screen.getByTestId('location-search').textContent ?? '')
+    expect(search.get('employee')).toBe(secondEmployee.id)
+    expect(search.get('day')).toBe('2026-08-20')
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(secondEmployee.id)
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('20.08.2026')
   })
 })

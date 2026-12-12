@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
@@ -120,7 +121,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
           </div>
           <div className='space-y-1 sm:col-span-2'>
             <label htmlFor='entry-date' className='text-sm font-medium'>{t('clock.entry.date')}</label>
-            <Input id='entry-date' type='date' className='min-h-11' value={draft.date} onChange={(event) => patch({ date: event.target.value })} />
+            <DateField id='entry-date' className='min-h-11' value={draft.date} onChange={(date) => patch({ date })} />
           </div>
           <div className='space-y-1'>
             <label htmlFor='entry-time' className='text-sm font-medium'>{t('clock.entry.time')}</label>

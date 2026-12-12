@@ -415,6 +415,7 @@
   "LIST_CURSOR_PARAM_FORBIDDEN": "Seitenparameter sind beim blockweisen Laden dieser Liste nicht erlaubt.",
   "LIST_PARAMS_UNSUPPORTED": "Diese Filter- oder Sortierparameter werden beim blockweisen Laden dieser Liste nicht unterstützt.",
   "LIST_STATUS_INVALID": "Der ausgewählte Statusfilter ist ungültig.",
+  "INVALID_INSPECTION_TIME": "Der Prüfzeitpunkt ist ungültig.",
   "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Für listenbasiertes Paging beim Fahrzeugbestand ist ein Bestandsstatus-Filter erforderlich (ohne Entwurfszeilen).",
   "KEYS_COMPLETE": "Schlüssel vollständig.",
   "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",

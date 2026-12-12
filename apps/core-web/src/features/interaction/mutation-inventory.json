@@ -745,6 +745,13 @@
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
+      "operationId": "finance.revenue-group.update",
+      "owningHook": "useUpdateRevenueGroup",
+      "sourceFile": "api/useFinance.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Editing or deactivating a revenue group enforces the tenant scope and update permission, rejects duplicate names and the default group's deactivation on the server."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",
@@ -1009,6 +1016,13 @@
       "sourceFile": "api/workshop-site-copy.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Copying holidays skips dates that collide with existing ones; the server checks admin role and source-site authorization and reports copied and skipped counts."
+    },
+    {
+      "operationId": "marginRule.preview",
+      "owningHook": "usePreviewMarginRule",
+      "sourceFile": "api/margin-rules.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Read-only sample calculation: the server evaluates the active rules and nothing is written, so there is nothing to apply optimistically."
     },
     {
       "operationId": "catalog-provider.test-connection",

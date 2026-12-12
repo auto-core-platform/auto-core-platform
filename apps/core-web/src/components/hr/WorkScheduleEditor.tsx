@@ -10,6 +10,7 @@ import {
 } from '@/api/hr'
 import { useMySites } from '@/api/sites'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
@@ -65,7 +66,10 @@ function ScheduleDayRow({
 
   return (
     <TableRow>
-      <TableCell className='text-sm'>{dayName}</TableCell>
+      <TableCell className='text-sm'>
+        <span aria-hidden className='sm:hidden'>{dayName.slice(0, 2)}</span>
+        <span className='max-sm:sr-only'>{dayName}</span>
+      </TableCell>
       <TableCell>
         <input
           type='checkbox'
@@ -90,7 +94,7 @@ function ScheduleDayRow({
           value={day.startTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { startTime: time })}
-          className='h-8 w-[120px]'
+          className='h-8 w-[58px] px-0.5 max-sm:text-sm max-sm:disabled:placeholder:text-transparent sm:w-[84px] sm:px-1.5'
         />
       </TableCell>
       <TableCell>
@@ -99,7 +103,7 @@ function ScheduleDayRow({
           value={day.endTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { endTime: time })}
-          className='h-8 w-[120px]'
+          className='h-8 w-[58px] px-0.5 max-sm:text-sm max-sm:disabled:placeholder:text-transparent sm:w-[84px] sm:px-1.5'
         />
       </TableCell>
       <TableCell>
@@ -112,7 +116,7 @@ function ScheduleDayRow({
           disabled={!day.isWorking}
           onChange={(event) =>
             onChange(day.weekday, { breakMinutes: Number(event.target.value) })}
-          className='h-8 w-[88px]'
+          className='h-8 w-[44px] px-0.5 sm:w-[64px] sm:px-1.5'
         />
       </TableCell>
     </TableRow>
@@ -138,15 +142,15 @@ function ScheduleDaysTable({
           {t('workSchedule.breakHint', { days: missingBreakDays.join(', ') })}
         </p>
       ) : null}
-      <div className='rounded-md border'>
-        <Table>
+      <div className='rounded-md border max-sm:-mx-2'>
+        <Table className='[&_td]:px-0.5 [&_th]:px-0.5 sm:[&_td]:px-1.5 sm:[&_th]:px-1.5'>
           <TableHeader>
             <TableRow>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.day')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.working')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.start')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.end')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.breakMin')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.day')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.working')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.start')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.end')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.breakMin')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -335,7 +339,6 @@ export function WorkScheduleEditor({
     <section className='space-y-4' data-testid='work-schedule-editor'>
       <div className='space-y-1'>
         <h4 className='text-sm font-semibold text-foreground'>{t('workSchedule.title')}</h4>
-        <p className='text-sm text-muted-foreground'>{t('workSchedule.description')}</p>
         {currentVersion ? (
           <p className='text-xs text-muted-foreground'>
             {t('workSchedule.currentFrom', { date: formatIsoDateOnly(currentVersion.effectiveFrom) })}
@@ -380,12 +383,7 @@ export function WorkScheduleEditor({
           </div>
           <div className='space-y-2'>
             <Label htmlFor='schedule-effective-from'>{t('workSchedule.effectiveFrom')}</Label>
-            <Input
-              id='schedule-effective-from'
-              type='date'
-              value={effectiveFrom}
-              onChange={(event) => setEffectiveFrom(event.target.value)}
-            />
+            <DateField id='schedule-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
           <Button
@@ -428,12 +426,7 @@ export function WorkScheduleEditor({
           </div>
           <div className='space-y-2'>
             <Label htmlFor='schedule-new-effective-from'>{t('workSchedule.effectiveFrom')}</Label>
-            <Input
-              id='schedule-new-effective-from'
-              type='date'
-              value={effectiveFrom}
-              onChange={(event) => setEffectiveFrom(event.target.value)}
-            />
+            <DateField id='schedule-new-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
           <div className='flex flex-wrap gap-2'>

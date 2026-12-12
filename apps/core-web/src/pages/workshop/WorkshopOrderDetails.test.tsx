@@ -1588,7 +1588,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       ).toBeInTheDocument();
       expect(
         (screen.getByLabelText("Begutachtet am") as HTMLInputElement).value,
-      ).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      ).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
     });
 
     it("offers the Pickerl recording dialog when an authorized user later opens a completed §57a order", async () => {

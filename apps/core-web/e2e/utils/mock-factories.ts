@@ -560,6 +560,9 @@ type MockRevenueGroup = {
   tax_rate: number;
   account_number: string;
   is_default: boolean;
+  is_active: boolean;
+  catalog_item_count: number;
+  margin_rule_count: number;
 };
 
 export const createMockRevenueGroup = (
@@ -571,6 +574,9 @@ export const createMockRevenueGroup = (
   tax_rate: 25,
   account_number: '4000',
   is_default: true,
+  is_active: true,
+  catalog_item_count: 0,
+  margin_rule_count: 0,
   ...overrides,
 });
 

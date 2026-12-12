@@ -106,8 +106,8 @@ test.describe('Leave over New Year (AUT-1419)', () => {
       await new AutoCorePage(page, '').navigate('/hr/leave')
       await page.getByRole('button', { name: '+ Urlaub' }).first().click()
       const dialog = page.getByRole('dialog')
-      await dialog.getByLabel('Beginn').fill('2026-12-28')
-      await dialog.getByLabel('Ende').fill('2027-01-08')
+      await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill('2026-12-28')
+      await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill('2027-01-08')
       await expect(dialog.getByTestId('leave-year-split')).toHaveText('Wird auf 2026 und 2027 aufgeteilt.')
       await testInfo.attach(`hr-leave-year-split-hint-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
@@ -67,25 +68,23 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
         </div>
         <div className="space-y-2">
           <Label htmlFor="invoiceDate">{t('purchaseBills.form.invoiceDate')}</Label>
-          <Input
+          <DateField
             id="invoiceDate"
-            type="date"
             value={form.invoiceDate}
-            onChange={(event) => {
-              form.setInvoiceDate(event.target.value)
-              form.queueSave({ invoiceDate: event.target.value }, true)
+            onChange={(invoiceDate) => {
+              form.setInvoiceDate(invoiceDate)
+              form.queueSave({ invoiceDate }, true)
             }}
           />
         </div>
         <div className="space-y-2">
           <Label htmlFor="dueDate">{t('purchaseBills.form.dueDate')}</Label>
-          <Input
+          <DateField
             id="dueDate"
-            type="date"
             value={form.dueDate}
-            onChange={(event) => {
-              form.setDueDate(event.target.value)
-              form.queueSave({ dueDate: event.target.value }, true)
+            onChange={(dueDate) => {
+              form.setDueDate(dueDate)
+              form.queueSave({ dueDate }, true)
             }}
             aria-invalid={dueBeforeInvoice ? true : undefined}
             aria-describedby={dueBeforeInvoice ? 'dueDate-error' : undefined}

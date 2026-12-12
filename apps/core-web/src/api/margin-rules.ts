@@ -3,6 +3,8 @@ import { throwHttpError } from '@/lib/error-utils'
 
 import type {
   CreateMarginRulePayload,
+  MarginRulePreview,
+  PreviewMarginRulePayload,
   MarginRule,
   PriceJumpThreshold,
   UpdateMarginRulePayload,
@@ -156,3 +158,20 @@ export function useUpdatePriceJumpThreshold() {
 }
 
 export { useVendorArticles } from './vendors'
+
+export function usePreviewMarginRule() {
+  return useMutation({
+    mutationKey: ['margin-rules', 'preview'],
+    mutationFn: async (payload: PreviewMarginRulePayload) => {
+      const response = await fetchWithAuth('/api/margin-rules/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) {
+        await throwHttpError(response)
+      }
+      return response.json() as Promise<MarginRulePreview>
+    },
+  })
+}

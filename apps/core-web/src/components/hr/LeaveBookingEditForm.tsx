@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next'
 import { type LeaveRequest, useUpdateLeave } from '@/api/hr'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -42,11 +42,11 @@ export function LeaveBookingEditForm({ booking, t, onCancel, onSaved }: LeaveBoo
       <div className='grid gap-4 sm:grid-cols-2'>
         <div className='space-y-2'>
           <Label htmlFor='leave-edit-start'>{t('leave.bookingSheet.start')}</Label>
-          <Input id='leave-edit-start' type='date' value={startOn} onChange={(e) => setStartOn(e.target.value)} required />
+          <DateField id='leave-edit-start' value={startOn} onChange={setStartOn} required />
         </div>
         <div className='space-y-2'>
           <Label htmlFor='leave-edit-end'>{t('leave.bookingSheet.end')}</Label>
-          <Input id='leave-edit-end' type='date' value={endOn} onChange={(e) => setEndOn(e.target.value)} required />
+          <DateField id='leave-edit-end' value={endOn} onChange={setEndOn} required />
         </div>
       </div>
       <MissingHolidaysHint startOn={startOn} endOn={endOn} />
