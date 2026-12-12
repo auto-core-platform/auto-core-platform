@@ -118,6 +118,7 @@ describe('addReceiptLines order price (AUT-1535)', () => {
         catalogItemName: 'Oil Filter',
         quantityPending: 4,
         lastUnitCost: 17,
+        unit: 'pcs',
       },
     ])
     expect(line).toMatchObject({ unitCost: 17, orderUnitCost: 17 })

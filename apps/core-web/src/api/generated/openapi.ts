@@ -10502,6 +10502,8 @@ export interface components {
             quantityInvoiced: number;
             quantityPending: number;
             lastUnitCost: number;
+            /** @description Catalog unit of the item (pcs, l, m, kg, set) */
+            unit: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */

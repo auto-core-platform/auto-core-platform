@@ -31,6 +31,7 @@ const receipt = {
   quantityInvoiced: 0,
   quantityPending: 2,
   lastUnitCost: 40,
+  unit: 'pcs',
 }
 
 for (const width of [375, 1280]) {
