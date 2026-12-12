@@ -563,6 +563,41 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         });
     });
 
+    it('rejects a correction with occurredAt in the future and writes no row', async () => {
+      const clock = () =>
+        request(app.getHttpServer())
+          .get(`/api/hr/attendance/${employeeId}/clock`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+      const before = {
+        clock: (await clock()).body,
+        dayOfOriginal: (await listDay(-2)).body,
+        dayOfFuture: (await listDay(1)).body,
+      };
+      await post(ownerAuthToken, `/api/hr/attendance/${clockInId}/correct`, {
+        occurredAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        type: 'CLOCK_IN',
+        reason: 'Tippfehler beim Datum',
+      })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE');
+        });
+      const after = {
+        clock: (await clock()).body,
+        dayOfOriginal: (await listDay(-2)).body,
+        dayOfFuture: (await listDay(1)).body,
+      };
+      expect(after).toEqual(before);
+      const original = after.dayOfOriginal.find(
+        (e: { id: string }) => e.id === clockInId,
+      );
+      expect(original.voided).toBe(false);
+      expect(
+        after.dayOfFuture.some((e: { source: string }) => e.source === 'CORRECTION'),
+      ).toBe(false);
+    });
+
     it('cancels an entry with a reason and rejects a second cancel', async () => {
       const list = await listDay(-1);
       const todayIn = list.body.find((e: { type: string }) => e.type === 'CLOCK_IN');

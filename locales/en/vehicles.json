@@ -375,7 +375,7 @@
     "dueLabel": "Due:",
     "unknownMonth": "Unknown",
     "noInspectionRecorded": "No inspection recorded — please record the last sticker.",
-    "missingFirstRegistration": "First registration missing — due date cannot be calculated.",
+    "missingFirstRegistration": "First registration missing",
     "columns": {
       "inspected": "Inspected",
       "sticker": "Sticker",
@@ -454,8 +454,6 @@
   "parties": {
     "title": "Parties",
     "subtitle": "Owner, driver, bill-to and other parties with their validity period.",
-    "mainContact": "Main contact",
-    "noOwnerHint": "No active owner recorded. The main contact comes from the vehicle.",
     "add": "Add party",
     "end": "End",
     "empty": "No active parties.",

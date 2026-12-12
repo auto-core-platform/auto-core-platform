@@ -25,6 +25,8 @@ export type EinlagernDraft = {
   binLabel: string
   workshopOrderId: string
   odometer: string
+  /** Storage fee position on the order; only sent while the fee is offered. */
+  billStorageFee: boolean
   /** The user accepted a second stored set of the same season for this vehicle. */
   duplicateConfirmed: boolean
 }
@@ -112,17 +114,18 @@ function isStorageStepValid(draft: EinlagernDraft): boolean {
   return Boolean(draft.locationId)
 }
 
-function storageFields(draft: EinlagernDraft) {
+function storageFields(draft: EinlagernDraft, billFee: boolean) {
   const odometer = draft.odometer.trim() === '' ? undefined : Number(draft.odometer)
   return {
     locationId: draft.locationId,
     binLabel: draft.binLabel.trim() || undefined,
     workshopOrderId: draft.workshopOrderId || undefined,
+    billStorageFee: billFee || undefined,
     odometer: odometer !== undefined && Number.isFinite(odometer) ? odometer : undefined,
   }
 }
 
-export function buildCreateBody(draft: EinlagernDraft, measurement: components['schemas']['CreateTyreMeasurementDto']): CreateBody {
+export function buildCreateBody(draft: EinlagernDraft, measurement: components['schemas']['CreateTyreMeasurementDto'], billFee = false): CreateBody {
   return {
     customerId: draft.customer?.id ?? '',
     vehicleId: draft.vehicleId,
@@ -130,15 +133,15 @@ export function buildCreateBody(draft: EinlagernDraft, measurement: components['
     season: draft.season as Season,
     tyreCount: 4,
     plannedSwapOn: draft.plannedSwapOn || undefined,
-    ...storageFields(draft),
+    ...storageFields(draft, billFee),
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
   }
 }
 
-export function buildCheckInBody(draft: EinlagernDraft, measurement: components['schemas']['CreateTyreMeasurementDto']): CheckInBody {
+export function buildCheckInBody(draft: EinlagernDraft, measurement: components['schemas']['CreateTyreMeasurementDto'], billFee = false): CheckInBody {
   return {
-    ...storageFields(draft),
+    ...storageFields(draft, billFee),
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
   }

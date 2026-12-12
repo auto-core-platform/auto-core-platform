@@ -1,4 +1,5 @@
 import {
+  InvoiceStatus,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
@@ -365,6 +366,7 @@ export async function seedUiAuditWorkshop(
 ): Promise<UiAuditWorkshopResult> {
   const orderIds: Record<string, string> = {};
   let created = 0;
+  let completed = 0;
   const specs = only
     ? ORDERS.filter((spec) => only.includes(spec.key))
     : ORDERS;
@@ -379,6 +381,15 @@ export async function seedUiAuditWorkshop(
     });
     if (existing) {
       orderIds[spec.key] = existing.id;
+      // Idempotent per record: an order whose run stopped before the invoice is finished now.
+      if (
+        spec.invoice &&
+        (await runAs(ctx, ctx.sites[spec.site], () =>
+          finishInvoice(ctx, existing.id),
+        ))
+      ) {
+        completed += 1;
+      }
       continue;
     }
     const siteId = ctx.sites[spec.site];
@@ -389,7 +400,7 @@ export async function seedUiAuditWorkshop(
     created += 1;
   }
   ctx.log(
-    `workshop: ${created} orders created, ${specs.length - created} already present`,
+    `workshop: ${created} orders created, ${completed} completed, ${specs.length - created - completed} already present`,
   );
   return { orderIds };
 }
@@ -461,14 +472,31 @@ export async function createOrder(
   }
 
   if (spec.invoice) {
-    const draft = await service(
-      ctx,
-      WorkshopInvoiceService,
-    ).createInvoiceFromOrder(order.id);
-    await service(ctx, InvoicesService).issueInvoice(draft.id);
-    return { orderId: order.id, taskIds, invoiceId: draft.id };
+    const invoiceId = await finishInvoice(ctx, order.id);
+    return { orderId: order.id, taskIds, invoiceId: invoiceId ?? undefined };
   }
   return { orderId: order.id, taskIds };
+}
+
+/**
+ * Creates the invoice of `orderId` and issues it, continuing from whatever a stopped run left:
+ * no invoice yet, or one still in DRAFT. Returns the invoice id, or null when it was already issued.
+ */
+async function finishInvoice(
+  ctx: UiAuditSeedContext,
+  orderId: string,
+): Promise<string | null> {
+  const existing = await ctx.prisma.invoice.findFirst({
+    where: { tenant_id: ctx.tenantId, workshop_order_id: orderId },
+    select: { id: true, status: true },
+  });
+  if (existing && existing.status !== InvoiceStatus.DRAFT) return null;
+  const invoiceId =
+    existing?.id ??
+    (await service(ctx, WorkshopInvoiceService).createInvoiceFromOrder(orderId))
+      .id;
+  await service(ctx, InvoicesService).issueInvoice(invoiceId);
+  return invoiceId;
 }
 
 /**

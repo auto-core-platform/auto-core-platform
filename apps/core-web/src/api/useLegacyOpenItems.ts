@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import type { components } from '@/api/generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -12,6 +13,7 @@ export type LegacyOpenItemCustomerSummary = components['schemas']['LegacyOpenIte
 
 export interface LegacyOpenItemFilter {
   overdue?: boolean
+  includeSettled?: boolean
   customerId?: string
   search?: string
 }
@@ -31,6 +33,7 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
     params.set('pageSize', String(LEGACY_OPEN_ITEMS_PAGE_SIZE))
   }
   if (filter.overdue) params.set('overdue', 'true')
+  if (filter.includeSettled) params.set('includeSettled', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
   if (filter.search) params.set('search', filter.search)
   return params.toString()
@@ -69,6 +72,7 @@ export function useLegacyOpenItemCustomerSummary(customerId: string, enabled: bo
 export async function fetchLegacyOpenItemsCsv(filter: LegacyOpenItemFilter): Promise<Blob> {
   const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/export?${buildLegacyOpenItemQuery(filter)}`, {
     headers: { Accept: 'text/csv', 'Accept-Language': i18n.language.startsWith('en') ? 'en' : 'de' },
+    timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
   })
   if (!response.ok) {
     await throwHttpError(response, i18n.t('finance:legacyOpenItems.exportFailed'))

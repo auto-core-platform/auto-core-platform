@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import type { components } from './generated/openapi'
 import { fetchJsonWithAuth, throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
@@ -109,6 +110,7 @@ export function useReorderCustomFieldDefinitions() {
 export async function downloadCustomFieldsCatalogueCsv(): Promise<Blob> {
   const response = await fetchWithAuth('/api/custom-fields/definitions/export', {
     headers: { Accept: 'text/csv' },
+    timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
   })
   if (!response.ok) {
     return throwApiResponseError(

@@ -49,7 +49,41 @@ export class AuditService {
       this.prisma.auditLog.count({ where }),
     ]);
 
-    return AuditQueryBuilder.buildPaginatedResponse(records, total, pagination);
+    const deleted = await this.findDeletedEntityKeys(tenantId, records);
+    return AuditQueryBuilder.buildPaginatedResponse(
+      records,
+      total,
+      pagination,
+      deleted,
+    );
+  }
+
+  /** Entities of this page that have a DELETE entry anywhere in the log (one batched query, no N+1). */
+  private async findDeletedEntityKeys(
+    tenantId: string,
+    records: { entity_type: string; entity_id: string }[],
+  ): Promise<Set<string>> {
+    if (records.length === 0) return new Set();
+    const pairs = new Map(
+      records.map((record) => [
+        AuditQueryBuilder.entityKey(record.entity_type, record.entity_id),
+        { entity_type: record.entity_type, entity_id: record.entity_id },
+      ]),
+    );
+    const deleted = await this.prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        action: AuditLogAction.DELETE,
+        OR: [...pairs.values()],
+      },
+      select: { entity_type: true, entity_id: true },
+      distinct: ['entity_type', 'entity_id'],
+    });
+    return new Set(
+      deleted.map((row) =>
+        AuditQueryBuilder.entityKey(row.entity_type, row.entity_id),
+      ),
+    );
   }
 
   async recordTenantMutation(

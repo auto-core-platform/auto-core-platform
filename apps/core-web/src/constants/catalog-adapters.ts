@@ -1,12 +1,12 @@
 export const CATALOG_ADAPTER_OPTIONS = {
   identity: [
-    { value: 'sandbox-vehicle-identity', label: 'Sandbox — Vehicle identity' },
+    { value: 'sandbox-vehicle-identity' },
   ],
   partsAftermarket: [
-    { value: 'sandbox-aftermarket-parts', label: 'Sandbox — Aftermarket parts' },
+    { value: 'sandbox-aftermarket-parts' },
   ],
   laborAftermarket: [
-    { value: 'sandbox-aftermarket-labor', label: 'Sandbox — Aftermarket labor' },
+    { value: 'sandbox-aftermarket-labor' },
   ],
 } as const
 

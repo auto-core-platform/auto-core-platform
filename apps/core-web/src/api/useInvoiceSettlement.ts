@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { getApiErrorBody } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
 import { generateId } from '@/lib/id'
@@ -118,11 +120,13 @@ function useStableSettlementIdempotencyKey(
   return keyRef
 }
 
+/** Loads the settlement only for members who may read it (`invoice.settlement.read`); others never hit the endpoint. */
 export function useInvoiceSettlement(invoiceId: string | undefined) {
+  const canRead = can(useAccess(), 'invoice.settlement.read')
   return useQuery({
     queryKey: invoiceId ? invoiceSettlementKeys.detail(invoiceId) : ['invoice-settlement', 'missing'],
     queryFn: () => fetchSettlement(invoiceId!),
-    enabled: Boolean(invoiceId),
+    enabled: Boolean(invoiceId) && canRead,
   })
 }
 
