@@ -322,8 +322,8 @@
       "UNKNOWN": "Unbekannt"
     },
     "taxMode": {
-      "margin": "Marge",
-      "standard": "Standard"
+      "margin": "Differenzbesteuert",
+      "standard": "Regelbesteuert"
     },
     "ageBuckets": {
       "0_30": "0–30 Tage",
@@ -428,7 +428,7 @@
       "grossMarginEur": "Rohertrag (EUR)",
       "grossMarginPercent": "Rohertrag (%)",
       "daysToSell": "Standzeit bis Verkauf (Tage)",
-      "marginTaxation": "Margenbesteuerung"
+      "marginTaxation": "Besteuerung"
     },
     "site": "Standort",
     "siteAll": "Alle meine Standorte",

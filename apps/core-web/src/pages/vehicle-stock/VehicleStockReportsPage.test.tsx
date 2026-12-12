@@ -289,7 +289,7 @@ describe('VehicleStockReportsPage', () => {
     expect(within(screen.getByRole('table')).getAllByText(/^-€\s500,00$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getAllByText(/^-5\s%$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getByText('Gebraucht')).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).getByText('Marge')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Differenzbesteuert')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
 
@@ -298,7 +298,7 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Rechnungsdatum;Verkaufsnummer;Marke')
-      expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Marge')
+      expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Differenzbesteuert')
     })
   })
 
