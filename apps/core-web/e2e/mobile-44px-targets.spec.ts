@@ -921,10 +921,26 @@ test.describe('Dashboard terminology (AUT-1263)', () => {
     await new AutoCorePage(page, '').navigate('/dashboard')
     await expect(page.getByRole('link', { name: deWorkshop.kpi.reportLink })).toBeVisible()
     const main = page.locator('main')
-    await expect(main.getByText('Werkstattaufträge', { exact: true }).first()).toBeVisible()
     await expect(main.getByText(/Positionen gesamt/i)).toHaveCount(0)
     await expect(main.getByText(/Workshop/)).toHaveCount(0)
-    await shot(page, testInfo, 'dashboard-terminology-de-1280')
+
+    const kpiTitle = main.getByRole('heading', { name: deWorkshop.kpi.title })
+    const neighbourTitle = main.locator('h2:has(a)').filter({ hasNotText: deWorkshop.kpi.title }).first()
+    const style = (title: Locator) =>
+      title.evaluate((element) => {
+        const computed = getComputedStyle(element)
+        return { fontSize: computed.fontSize, fontWeight: computed.fontWeight, color: computed.color }
+      })
+    await expect(neighbourTitle).toBeVisible()
+    expect(await style(kpiTitle)).toEqual(await style(neighbourTitle))
+    await kpiTitle.scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'dashboard-kpi-title-style-de-1280')
+
+    const metric = main.getByRole('button', { name: /Werkstattaufträge/ }).filter({ hasText: /^\d+\+?\s*Werkstattaufträge$/i })
+    await expect(metric).toBeVisible()
+    await metric.scrollIntoViewIfNeeded()
+    await expect(metric).toHaveAttribute('title', 'Liste öffnen')
+    await shot(page, testInfo, 'dashboard-count-metric-label-de-1280')
   })
 })
 

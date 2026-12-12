@@ -220,6 +220,8 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
 
     await waitFor(() => expect(screen.getByText('0')).toBeInTheDocument())
     expect(screen.getByText('Vehicles')).toBeInTheDocument()
+    expect(screen.getAllByTitle('Liste öffnen').length).toBeGreaterThan(0)
+    expect(document.body.textContent ?? '').not.toMatch(/Positionen|gespeicherte/i)
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
   })
 

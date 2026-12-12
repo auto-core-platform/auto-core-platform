@@ -153,7 +153,7 @@ export function WorkshopKpiDashboardWidget() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('kpi.title')}</CardTitle>
+        <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
         <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} />
