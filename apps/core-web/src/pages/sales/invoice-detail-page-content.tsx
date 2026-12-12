@@ -38,6 +38,7 @@ import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { invoiceDisplayTitle } from './invoice-display-title'
 
 const formatDate = (value: string) => formatDateShort(value)
 
@@ -69,8 +70,9 @@ function customerDisplayName(customer: Invoice['customer']) {
     : `${customer.first_name} ${customer.last_name}`.trim()
 }
 
-function useInvoicePageTitle(invoiceNumber: string | null | undefined) {
+function useInvoicePageTitle(invoice: Invoice | undefined) {
   const { t } = useTranslation('sales')
+  const invoiceNumber = invoiceDisplayTitle(t, invoice)
   useDocumentTitle(invoiceNumber)
   usePageBreadcrumbs({
     listPath: APP_ROUTE_PATHS.salesInvoices,
@@ -214,7 +216,7 @@ export default function InvoiceDetailPage() {
   const invoiceQuery = useInvoice(id)
   const invoice = invoiceQuery.data
   const { data: settlement } = useInvoiceSettlement(id || undefined)
-  useInvoicePageTitle(invoice?.invoice_number)
+  useInvoicePageTitle(invoice)
   const creditNotes = useInvoiceCreditNotes(id, invoice)
   const pdf = useInvoicePdfDownload(invoice)
 
