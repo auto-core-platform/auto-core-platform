@@ -211,16 +211,9 @@ export async function upsertBays(
 ): Promise<string[]> {
   const ids: string[] = [];
   for (const [index, name] of names.entries()) {
-    const where = {
-      tenant_id_site_id_name: {
-        tenant_id: ctx.tenantId,
-        site_id: siteId,
-        name,
-      },
-    };
     // Read first: an unconditional upsert-update writes an audit_logs row on every re-run.
-    const existing = await ctx.prisma.bay.findUnique({
-      where,
+    const existing = await ctx.prisma.bay.findFirst({
+      where: { tenant_id: ctx.tenantId, site_id: siteId, name },
       select: { id: true, is_active: true },
     });
     if (!existing) {

@@ -5,13 +5,12 @@ type BayRow = { id: string; name: string; is_active: boolean };
 
 function buildCtx(rows: BayRow[]) {
   const bay = {
-    findUnique: jest.fn(
+    findFirst: jest.fn(
       async ({
         where,
       }: {
         where: { tenant_id_site_id_name: { name: string } };
-      }) =>
-        rows.find((r) => r.name === where.tenant_id_site_id_name.name) ?? null,
+      }) => rows.find((r) => r.name === where.name) ?? null,
     ),
     create: jest.fn(async ({ data }: { data: { name: string } }) => {
       const row = { id: `new-${data.name}`, name: data.name, is_active: true };
