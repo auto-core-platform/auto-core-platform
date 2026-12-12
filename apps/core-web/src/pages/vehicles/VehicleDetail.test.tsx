@@ -676,7 +676,7 @@ describe('VehicleDetail', () => {
     ]
 
     function activeRows() {
-      return screen.getAllByRole('button').filter((el) => el.tagName === 'TR')
+      return screen.getAllByRole('row').filter((row) => within(row).queryByRole('link'))
     }
 
     it('shows the empty state without active orders', () => {
@@ -726,32 +726,16 @@ describe('VehicleDetail', () => {
       expect(scheduled[4]).toHaveTextContent(formatCurrency(0))
     })
 
-    it('navigates to the order from a row click, labelled per order type', () => {
+    it('links each order number to its detail page, labelled per order type', () => {
       renderVehicle({ sales_orders: salesOrders, workshop_orders: workshopOrders })
-      const salesRow = screen.getByRole('button', {
+      const salesLink = screen.getByRole('link', {
         name: d.aria.openSalesOrder.replace('{{number}}', 'SO-2026-0001'),
       })
-      const serviceRow = screen.getByRole('button', {
+      const serviceLink = screen.getByRole('link', {
         name: d.aria.openServiceOrder.replace('{{number}}', 'WO-2026-0001'),
       })
-      fireEvent.click(salesRow)
-      expect(navigateMock).toHaveBeenLastCalledWith('/sales-orders/so-aaaaaaaa-1')
-      fireEvent.click(serviceRow)
-      expect(navigateMock).toHaveBeenLastCalledWith('/workshop/orders/wo-cccccccc-1')
-    })
-
-    it('navigates on Enter and Space but not on other keys', () => {
-      renderVehicle({ sales_orders: [salesOrders[0]] })
-      const row = screen.getByRole('button', {
-        name: d.aria.openSalesOrder.replace('{{number}}', 'SO-2026-0001'),
-      })
-      fireEvent.keyDown(row, { key: 'a' })
-      expect(navigateMock).not.toHaveBeenCalled()
-      fireEvent.keyDown(row, { key: 'Enter' })
-      fireEvent.keyDown(row, { key: ' ' })
-      expect(navigateMock).toHaveBeenCalledTimes(2)
-      expect(navigateMock).toHaveBeenNthCalledWith(1, '/sales-orders/so-aaaaaaaa-1')
-      expect(navigateMock).toHaveBeenNthCalledWith(2, '/sales-orders/so-aaaaaaaa-1')
+      expect(salesLink).toHaveAttribute('href', '/sales-orders/so-aaaaaaaa-1')
+      expect(serviceLink).toHaveAttribute('href', '/workshop/orders/wo-cccccccc-1')
     })
 
     it('tolerates missing order lists', () => {
@@ -790,9 +774,9 @@ describe('VehicleDetail', () => {
     it('lists invoices with number, date and gross total', () => {
       renderVehicle({ invoices })
       openTab(d.tabs.invoiceHistory)
-      const row = screen.getByRole('button', {
+      const row = screen.getByRole('link', {
         name: d.aria.openInvoice.replace('{{number}}', 'RE-2026-0001'),
-      })
+      }).closest('tr') as HTMLElement
       const cells = within(row).getAllByRole('cell')
       expect(cells[0]).toHaveTextContent('RE-2026-0001')
       expect(cells[1]).toHaveTextContent(formatDate('2026-02-02T00:00:00.000Z'))
@@ -803,26 +787,21 @@ describe('VehicleDetail', () => {
     it('shows draft invoices without number as draft and labels them with the id', () => {
       renderVehicle({ invoices })
       openTab(d.tabs.invoiceHistory)
-      const row = screen.getByRole('button', {
+      const row = screen.getByRole('link', {
         name: d.aria.openInvoice.replace('{{number}}', 'inv-2'),
-      })
+      }).closest('tr') as HTMLElement
       const cells = within(row).getAllByRole('cell')
       expect(cells[0]).toHaveTextContent(deVehicles.shared.draft)
       expect(cells[3]).toHaveTextContent(formatCurrency(0))
     })
 
-    it('navigates to the invoice on click, Enter and Space', () => {
+    it('links the invoice number to the invoice', () => {
       renderVehicle({ invoices })
       openTab(d.tabs.invoiceHistory)
-      const row = screen.getByRole('button', {
+      const link = screen.getByRole('link', {
         name: d.aria.openInvoice.replace('{{number}}', 'RE-2026-0001'),
       })
-      fireEvent.click(row)
-      fireEvent.keyDown(row, { key: 'Enter' })
-      fireEvent.keyDown(row, { key: ' ' })
-      fireEvent.keyDown(row, { key: 'x' })
-      expect(navigateMock).toHaveBeenCalledTimes(3)
-      expect(navigateMock).toHaveBeenCalledWith('/sales/invoices/inv-1')
+      expect(link).toHaveAttribute('href', '/sales/invoices/inv-1')
     })
 
     it('tolerates a missing invoice list', () => {
@@ -860,12 +839,12 @@ describe('VehicleDetail', () => {
     it('lists all service orders including invoiced ones, in API order', () => {
       renderVehicle({ workshop_orders: workshopOrders })
       openTab(d.tabs.serviceOrders)
-      const first = screen.getByRole('button', {
+      const first = screen.getByRole('link', {
         name: d.aria.openServiceOrder.replace('{{number}}', 'WO-2026-0001'),
-      })
-      const second = screen.getByRole('button', {
+      }).closest('tr') as HTMLElement
+      const second = screen.getByRole('link', {
         name: d.aria.openServiceOrder.replace('{{number}}', 'wo-2'),
-      })
+      }).closest('tr') as HTMLElement
       const firstCells = within(first).getAllByRole('cell')
       expect(firstCells[0]).toHaveTextContent('WO-2026-0001')
       expect(firstCells[1]).toHaveTextContent(formatDate('2026-01-05T10:00:00.000Z'))
@@ -875,18 +854,13 @@ describe('VehicleDetail', () => {
       expect(secondCells[3]).toHaveTextContent(formatCurrency(0))
     })
 
-    it('navigates to the workshop order on click, Enter and Space', () => {
+    it('links the order number to the workshop order', () => {
       renderVehicle({ workshop_orders: workshopOrders })
       openTab(d.tabs.serviceOrders)
-      const row = screen.getByRole('button', {
+      const link = screen.getByRole('link', {
         name: d.aria.openServiceOrder.replace('{{number}}', 'WO-2026-0001'),
       })
-      fireEvent.click(row)
-      fireEvent.keyDown(row, { key: 'Enter' })
-      fireEvent.keyDown(row, { key: ' ' })
-      fireEvent.keyDown(row, { key: 'x' })
-      expect(navigateMock).toHaveBeenCalledTimes(3)
-      expect(navigateMock).toHaveBeenCalledWith('/workshop/orders/wo-1')
+      expect(link).toHaveAttribute('href', '/workshop/orders/wo-1')
     })
 
     it('tolerates a missing workshop order list', () => {
