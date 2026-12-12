@@ -133,6 +133,35 @@ test.describe('Clock confirmation on /hr/clock (AUT-1381)', () => {
   })
 })
 
+test.describe('Return button labels on /hr/clock (AUT-1386)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  for (const [state, lang, label, gehen, slug] of [
+    ['PAUSED', 'de', 'Pause beenden', 'Gehen', 'paused'],
+    ['AT_DOCTOR', 'de', 'Zurück vom Arzt', 'Gehen', 'doctor'],
+    ['PAUSED', 'en', 'End pause', 'Go home', 'paused'],
+    ['AT_DOCTOR', 'en', 'Back from doctor', 'Go home', 'doctor'],
+  ] as const) {
+    test(`WHEN the state is ${state} (${lang}) THEN the return button reads "${label}" and is primary`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), lang)
+      await mockHr(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill(json({ ...clock, state })),
+      )
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      const resume = page.getByRole('button', { name: label })
+      await expect(resume).toBeEnabled()
+      await expect(resume).toHaveClass(/bg-primary/)
+      await expect(page.getByRole('button', { name: gehen })).toBeEnabled()
+      await expect(page.getByRole('button', { name: /^(Kommen|Come to work)$/ })).toHaveCount(0)
+      await testInfo.attach(`hr-clock-${slug}-resume-label-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+})
+
 test.describe('Personal pages on a phone (AUT-769)', () => {
   for (const width of [375] as const) {
     test(`Zeiterfassung: employee select and clock-in are reachable at ${width}px`, async ({ page }) => {
@@ -337,7 +366,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/employees')
-    await expect(page.getByRole('heading', { name: 'Mitarbeiter', level: 2 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Mitarbeiter' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toHaveCount(0)
     await page.keyboard.press('Control+k')
     const palette = page.getByRole('dialog')

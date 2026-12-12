@@ -128,9 +128,6 @@
     "noSiteAvailable": "No site assigned.",
     "sitesLoadFailed": "Sites not loaded."
   },
-  "glossaryHints": {
-    "sectionLabel": "Terms"
-  },
   "globalSearch": {
     "title": "Global Search",
     "description": "Jump to a part, customer, vehicle, job, or command.",

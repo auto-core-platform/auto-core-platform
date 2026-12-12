@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { slugifyFileNamePart } from '@/components/data-table/data-table-csv'
 import { DataTable } from '@/components/data-table/DataTable'
 import { fetchAllAccountingExportReadinessRows } from '@/api/useAccountingExportReadiness'
@@ -42,9 +43,14 @@ export default function AccountingExportReadinessPage() {
     <>
       <div className={PAGE_HEADER_ROW}>
         <div className="min-w-0 max-sm:w-full">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t('accountingExportReadiness.title')}
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {t('accountingExportReadiness.title')}
+            </h1>
+            <InfoHint label={t('accountingExportReadiness.pageHintLabel')}>
+              {t('accountingExportReadiness.pageHint')}
+            </InfoHint>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />

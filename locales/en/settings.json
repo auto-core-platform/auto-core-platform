@@ -35,7 +35,7 @@
   "groups": {
     "company": "Company",
     "workshop": "Workshop",
-    "finance": "Finance",
+    "finance": "Accounting",
     "system": "System"
   },
   "descriptions": {
@@ -114,7 +114,9 @@
     "webhooks": "Webhooks"
   },
   "employees": {
-    "createButton": "+ Employee"
+    "movedHint": "Manage employees under HR.",
+    "movedHintNoAccess": "Employees are managed under HR.",
+    "openHr": "Go to HR"
   },
   "finance": {
     "subTabs": {
@@ -492,10 +494,8 @@
     },
     "createdDialog": {
       "title": "Copy your new API key",
-      "description": "This is the only time the full key is shown. Store it in your integration's secret store now.",
       "label": "API key",
-      "copy": "Copy",
-      "done": "Done"
+      "copy": "Copy"
     },
     "revokeDialog": {
       "title": "Revoke API key?",
@@ -608,11 +608,10 @@
       "nameRequired": "Enter a name."
     },
     "secretsDialog": {
-      "title": "Credentials (shown once)",
+      "title": "Credentials",
       "username": "Username",
       "accessKey": "Access key",
       "token": "Authentication token",
-      "done": "Done",
       "groupedKey": "Access key in blocks",
       "nextStep": "Next: choose modules, link installation and user."
     },
@@ -765,13 +764,15 @@
       "defaultLaborCategory": "Default labor category",
       "selectLaborCategory": "Select labor category",
       "awMinutes": "AW minutes",
-      "awMinutesHint": "Minutes per Arbeitswert when converting external labor catalog hits to hours.",
+      "awMinutesHint": "Minutes per AW (Arbeitswert) for catalog labor lines without an hours value. Applies to makes whose OEM concern has no value of its own.",
       "notConfigured": "Not configured",
       "badges": {
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
       },
+      "awMinutesInfoAria": "About AW minutes",
+      "awExample": "1 AW = {{minutes}} min → {{aw}} AW = {{hours}} h",
       "dependentIdentity": "Without an identity adapter, catalog search in orders is unavailable.",
       "adapterNames": {
         "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
@@ -783,7 +784,9 @@
       "title": "OEM concerns",
       "partsCredential": "OEM parts credentials",
       "laborCredential": "OEM labor credentials",
-      "memberMakesAria": "{{concern}} member makes"
+      "memberMakesAria": "{{concern}} member makes",
+      "awMinutes": "AW minutes",
+      "awMinutesPlaceholder": "Default ({{minutes}})"
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",
@@ -1179,6 +1182,7 @@
     }
   },
   "voiceTranslation": {
+    "loadFailed": "Settings could not be loaded.",
     "loading": "Loading voice translation settings...",
     "targetLanguage": "Target Language",
     "projectId": "Google Project ID",
@@ -2341,12 +2345,25 @@
   "onlineBooking": {
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
+    "allSites": "For all sites",
+    "disableSites": "Applies to all sites: {{sites}}.",
+    "sites": {
+      "title": "Sites",
+      "info": "The switch applies to all sites. Each site needs its own booking link.",
+      "current": "Current site",
+      "linkActive": "Link active",
+      "notSetUp": "Not set up",
+      "createLink": "Create link",
+      "created": "Link created",
+      "switchToSetUp": "Switch site to set up"
+    },
     "emailOff": "Email sending off – customers get no code",
     "emailOffHint": "Without email sending, customers get no confirmation code. Online booking cannot work then.",
     "loadFailed": "Could not load online booking.",
     "saveFailed": "Saving failed.",
     "link": {
       "title": "Booking link",
+      "titleSite": "Booking link: {{site}}",
       "info": "Share this link with customers.",
       "copy": "Copy link",
       "copied": "Link copied",
@@ -2363,6 +2380,7 @@
     "types": {
       "title": "Appointment types",
       "add": "Type",
+      "info": "Appointment types apply to all sites.",
       "empty": "No appointment types",
       "name": "Name",
       "duration": "Duration (min)",
@@ -2400,7 +2418,8 @@
     "disableTitle": "Turn off online booking?",
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
     "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
-    "disableConfirm": "Turn off and cancel"
+    "disableConfirm": "Turn off and cancel",
+    "disableConfirmPlain": "Turn off"
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",
@@ -2463,8 +2482,7 @@
       "createdTitle": "New webhook secret",
       "rotatedTitle": "Secret rotated",
       "label": "Secret",
-      "copy": "Copy",
-      "done": "Done"
+      "copy": "Copy"
     },
     "revokeDialog": {
       "title": "Revoke webhook?",
@@ -2610,6 +2628,16 @@
       "failed": "Copy failed"
     },
     "hintLabel": "About copying"
+  },
+  "oneTimeSecret": {
+    "onlyOnce": "Visible only now. Cannot be retrieved later.",
+    "done": "I have saved it",
+    "confirm": {
+      "title": "Already saved?",
+      "body": "If you have not saved it, the value is lost.",
+      "back": "Go back",
+      "discard": "Close without saving"
+    }
   },
   "integration": {
     "status": {

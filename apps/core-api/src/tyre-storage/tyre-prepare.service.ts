@@ -14,7 +14,10 @@ import type {
   TyrePreparationResponseDto,
   TyrePrepareListResponseDto,
 } from './dto/tyre-prepare.dto.js';
-import { resolvePrepareTargetDate } from './tyre-prepare-target-date.js';
+import {
+  loadSiteCalendar,
+  resolvePrepareTargetDate,
+} from './tyre-prepare-target-date.js';
 import { loadPrepareRows } from './tyre-prepare-list.read.js';
 import {
   assertTyreStorageInspect,
@@ -234,22 +237,8 @@ export class TyrePrepareService {
     return { ...DEFAULT_SWAP, ...settings };
   }
 
-  private async loadCalendar(tenantId: string, siteId: string) {
-    const [openingHours, holidays] = await Promise.all([
-      this.prisma.workshopOpeningHour.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
-        select: { weekday: true, is_closed: true },
-      }),
-      this.prisma.workshopHoliday.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
-        select: {
-          observed_on: true,
-          repeats_annually: true,
-          is_closed: true,
-        },
-      }),
-    ]);
-    return { openingHours, holidays };
+  private loadCalendar(tenantId: string, siteId: string) {
+    return loadSiteCalendar(this.prisma, tenantId, siteId);
   }
 }
 

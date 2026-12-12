@@ -62774,6 +62774,12 @@
             "type": "boolean",
             "description": "Whether OEM labor credentials are configured in tenant secrets."
           },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for makes of this concern. Null falls back to the tenant default.",
+            "nullable": true,
+            "example": 5
+          },
           "memberMakes": {
             "description": "Vehicle-make brands assigned to this OEM concern.",
             "type": "array",
@@ -62889,6 +62895,12 @@
             "items": {
               "type": "number"
             }
+          },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
+            "nullable": true,
+            "example": 5
           }
         },
         "required": [
@@ -67372,6 +67384,31 @@
           "displayType"
         ]
       },
+      "OnlineBookingSiteStatusDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicSlug": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "True for the site the user is working in"
+          }
+        },
+        "required": [
+          "siteId",
+          "name",
+          "publicSlug",
+          "isActive"
+        ]
+      },
       "OnlineBookingRulesDto": {
         "type": "object",
         "properties": {
@@ -67422,6 +67459,17 @@
             "type": "string",
             "nullable": true
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sites": {
+            "description": "Booking link state of every site of the tenant; empty while online booking is off",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnlineBookingSiteStatusDto"
+            }
+          },
           "emailDeliveryAvailable": {
             "type": "boolean",
             "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
@@ -67442,6 +67490,8 @@
           "openRequestCount",
           "publicSlug",
           "siteId",
+          "siteName",
+          "sites",
           "emailDeliveryAvailable",
           "rules"
         ]
@@ -67455,6 +67505,10 @@
           "publicSlug": {
             "type": "string",
             "example": "werkstatt-wien"
+          },
+          "createLink": {
+            "type": "boolean",
+            "description": "Creates the booking link of the active site if it has none"
           },
           "minLeadHours": {
             "type": "number",
