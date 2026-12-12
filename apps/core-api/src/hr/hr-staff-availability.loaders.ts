@@ -37,27 +37,41 @@ export async function loadPresentNowEmployeeIds(
   tenantId: string,
   employeeIds: string[],
 ): Promise<Set<string>> {
-  // One latest effective event per employee instead of the whole history.
-  const events = await prisma.attendanceEvent.findMany({
-    where: {
-      tenant_id: tenantId,
-      employee_id: { in: employeeIds },
-      ...EFFECTIVE_ATTENDANCE_WHERE,
-    },
-    distinct: ['employee_id'],
-    orderBy: [
-      { employee_id: 'asc' },
-      { occurred_at: 'desc' },
-      { createdAt: 'desc' },
-    ],
-    select: {
-      employee_id: true,
-      type: true,
-    },
+  const where = {
+    tenant_id: tenantId,
+    employee_id: { in: employeeIds },
+    ...EFFECTIVE_ATTENDANCE_WHERE,
+  };
+  // Step 1 (aggregated in the database): newest effective occurred_at per
+  // employee. Step 2: only the events at exactly that instant, so the
+  // history is never transferred.
+  const latest = await prisma.attendanceEvent.groupBy({
+    by: ['employee_id'],
+    where,
+    _max: { occurred_at: true },
   });
+  const pairs = latest.flatMap((row) =>
+    row._max.occurred_at
+      ? [{ employee_id: row.employee_id, occurred_at: row._max.occurred_at }]
+      : [],
+  );
+  if (pairs.length === 0) {
+    return new Set<string>();
+  }
+  const candidates = await prisma.attendanceEvent.findMany({
+    where: { ...where, OR: pairs },
+    orderBy: [{ createdAt: 'desc' }],
+    select: { employee_id: true, type: true },
+  });
+  const events = new Map<string, (typeof candidates)[number]>();
+  for (const event of candidates) {
+    if (!events.has(event.employee_id)) {
+      events.set(event.employee_id, event);
+    }
+  }
 
   const present = new Set<string>();
-  for (const event of events) {
+  for (const event of events.values()) {
     const state = deriveAttendanceState(event.type);
     if (state === 'CLOCKED_IN' || state === 'PAUSED' || state === 'AT_DOCTOR') {
       present.add(event.employee_id);
