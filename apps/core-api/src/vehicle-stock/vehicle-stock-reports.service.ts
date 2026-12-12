@@ -26,6 +26,7 @@ import {
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
+  stockDayStartAtOffset,
   pickAskingPrice,
   averageDaysInStock,
   stockAgeBucket,
@@ -105,10 +106,7 @@ function paginationMeta(total: number, page: number, limit: number) {
 }
 
 function dateAtDayOffset(days: number): Date {
-  const date = new Date();
-  date.setUTCHours(0, 0, 0, 0);
-  date.setUTCDate(date.getUTCDate() - days);
-  return date;
+  return stockDayStartAtOffset(days, new Date());
 }
 
 function stockDateFilter(bucket?: string): Prisma.VehicleWhereInput {
