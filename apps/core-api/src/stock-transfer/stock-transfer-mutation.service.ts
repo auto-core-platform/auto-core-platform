@@ -270,15 +270,16 @@ export class StockTransferMutationService {
           requireFrom: true,
           requireAdmin: true,
         });
+        if (transfer.status !== StockTransferStatus.REQUESTED) {
+          throw new ConflictException(
+            `Only REQUESTED transfers can be rejected (current: ${transfer.status}).`,
+          );
+        }
+
         if (!reason) {
           throw transferError(
             'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
             'A reason is required to reject a transfer request.',
-          );
-        }
-        if (transfer.status !== StockTransferStatus.REQUESTED) {
-          throw new ConflictException(
-            `Only REQUESTED transfers can be rejected (current: ${transfer.status}).`,
           );
         }
 

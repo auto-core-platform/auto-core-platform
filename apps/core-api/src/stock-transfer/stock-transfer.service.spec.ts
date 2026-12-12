@@ -1770,6 +1770,42 @@ describe('StockTransferService', () => {
       ]);
     });
 
+    it.each([
+      ['a non-admin from-site member', fromSiteId, 'SALES'],
+      ['a to-site-only member', toSiteId, 'OWNER'],
+    ])(
+      '%s gets 403, not the reason error, and nothing is written',
+      async (_label, siteId, role) => {
+        prisma.siteMembership.findMany.mockResolvedValue([
+          {
+            site_id: siteId,
+            tenantMember: { role },
+            user: { firebaseUid: 'firebase-1' },
+          },
+        ]);
+        tx.stockTransfer.findFirst.mockResolvedValue(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        );
+
+        for (const reason of [undefined, 'Falsches Teil']) {
+          await expect(
+            service.reject(transferId, { expectedVersion: 1, reason }),
+          ).rejects.toBeInstanceOf(ForbiddenException);
+        }
+        expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps answering 409 for a non-REQUESTED transfer without a reason', async () => {
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({ status: StockTransferStatus.SHIPPED }),
+      );
+
+      await expect(
+        service.reject(transferId, { expectedVersion: 1 }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
     it.each([undefined, '', '   '])(
       'requires a reason (%j) with the public code and does not write',
       async (reason) => {
@@ -1948,7 +1984,7 @@ describe('StockTransferService', () => {
       );
 
       await expect(
-        service.reject(transferId, { expectedVersion: 1 }),
+        service.reject(transferId, { expectedVersion: 1, reason: 'Kein Bedarf' }),
       ).rejects.toThrow();
 
       expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();

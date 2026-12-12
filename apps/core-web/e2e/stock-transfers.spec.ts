@@ -2546,10 +2546,36 @@ test.describe('Stock transfer reject needs a reason (AUT-1683)', () => {
     await dialog.getByLabel(rejectCopy.reason).fill('Nicht vorrätig')
     await dialog.getByRole('button', { name: DE_INVENTORY.actions.reject, exact: true }).click()
 
-    await expect(page.getByText(deErrors.codes.STOCK_TRANSFER_REJECT_REASON_REQUIRED).first()).toBeVisible()
+    const toast = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: deErrors.codes.STOCK_TRANSFER_REJECT_REASON_REQUIRED })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
     await testInfo.attach('transfer-reject-reason-required-error-de-1280', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
   })
+
+  for (const { width, height } of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`WHEN the requesting site opens a rejected transfer THEN the reject reason is shown (${width}px)`, async ({
+      page,
+    }, testInfo) => {
+      const reason = 'Falsches Teil, Nr. prüfen'
+      await page.setViewportSize({ width, height })
+      await routeTransferDetail(page, { ...shortStockRequest(), status: 'REJECTED', rejectReason: reason }, { activeSiteId: GRZ_SITE_ID })
+
+      const label = page.getByText(detailCopy.rejectReason, { exact: true })
+      await expect(label).toBeVisible()
+      await expect(page.getByText(reason, { exact: true })).toBeVisible()
+      await label.scrollIntoViewIfNeeded()
+      await testInfo.attach(`transfer-rejected-reason-shown-de-${width}`, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+    })
+  }
 })
