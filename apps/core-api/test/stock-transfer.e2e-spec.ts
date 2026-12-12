@@ -2,6 +2,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { countDbStatements } from './helpers/db-statement-counter.js';
 import { countStockTransferActionStatements } from './helpers/stock-transfer-statement-counter.js';
 import { INestApplication } from '@nestjs/common';
+import type { Browser } from 'playwright';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PlaywrightBrowserService } from '../src/common/index.js';
@@ -1020,9 +1021,12 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         pdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4 fake')),
         close: jest.fn().mockResolvedValue(undefined),
       };
+      const fakeBrowser: Browser = Object.assign(Object.create(null), {
+        newPage: () => Promise.resolve(page),
+      });
       getBrowser = jest
         .spyOn(browser, 'getBrowser')
-        .mockResolvedValue({ newPage: () => Promise.resolve(page) });
+        .mockResolvedValue(fakeBrowser);
     });
 
     afterEach(() => {
