@@ -317,6 +317,9 @@
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",
+      "lineRemoved": "Line removed",
+      "undoRemoveLine": "Undo",
+      "lastLineHint": "At least one line is required",
       "errors": {
         "description": "Description required",
         "quantity": "Quantity must be > 0",

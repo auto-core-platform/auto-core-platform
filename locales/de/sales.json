@@ -317,6 +317,9 @@
       "descriptionPlaceholder": "Leistung oder Artikel",
       "searchPartAria": "Teil für Position {{index}} suchen",
       "removeLineAria": "Position {{index}} entfernen",
+      "lineRemoved": "Position entfernt",
+      "undoRemoveLine": "Rückgängig",
+      "lastLineHint": "Mindestens eine Position nötig",
       "errors": {
         "description": "Beschreibung fehlt",
         "quantity": "Menge > 0",

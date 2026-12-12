@@ -744,16 +744,19 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(updateMutation).not.toHaveBeenCalled()
     })
 
-    it('does not autosave a draft whose last line was removed, and keeps finalize disabled', async () => {
+    it('does not let the last line be removed: delete is disabled with a hint, nothing is saved (AUT-1611)', async () => {
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
 
       renderPage()
-      fireEvent.click(screen.getByRole('button', { name: 'Position 1 entfernen' }))
+      const remove = screen.getByRole('button', { name: 'Position 1 entfernen' })
+      expect(remove).toBeDisabled()
+      fireEvent.click(remove)
       await waitForDebounce()
 
+      expect(screen.getByText(deSales.invoiceEditor.lineItemsTable.lastLineHint)).toBeInTheDocument()
+      expect(screen.getAllByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)).toHaveLength(1)
       expect(updateMutation).not.toHaveBeenCalled()
-      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
     })
 
     it('keeps finalize disabled after adding a line that has no description', () => {

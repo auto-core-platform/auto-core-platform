@@ -45,6 +45,7 @@ export function InvoiceLineItemsTable({
   onAddItem,
 }: InvoiceLineItemsTableProps) {
   const { t } = useTranslation('sales')
+  const isLastLine = items.length <= 1
 
   return (
     <div className="mb-12">
@@ -167,8 +168,15 @@ export function InvoiceLineItemsTable({
                 )}
               </div>
               <div role="cell" className="col-start-3 row-start-1 justify-self-end @2xl:col-start-auto @2xl:row-start-auto">
-                <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t('invoiceEditor.lineItemsTable.removeLineAria', { index: index + 1 })} onClick={() => onRemoveItem(index)}>
-                  <Trash2 className="h-4 w-4 text-destructive opacity-50 hover:opacity-100" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="min-h-11 min-w-11"
+                  aria-label={t('invoiceEditor.lineItemsTable.removeLineAria', { index: index + 1 })}
+                  disabled={isLastLine}
+                  onClick={() => onRemoveItem(index)}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               </div>
             </div>
@@ -179,6 +187,12 @@ export function InvoiceLineItemsTable({
       {invoiceTotalIsNegative(items) && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {t('invoiceEditor.lineItemsTable.errors.totalNegative')}
+        </p>
+      )}
+
+      {isLastLine && (
+        <p className="mt-3 text-sm text-muted-foreground" data-testid="invoice-last-line-hint">
+          {t('invoiceEditor.lineItemsTable.lastLineHint')}
         </p>
       )}
 

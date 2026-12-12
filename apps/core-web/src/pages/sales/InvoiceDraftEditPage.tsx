@@ -24,6 +24,7 @@ import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
 import { InvoiceInternalNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
+import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
@@ -93,6 +94,7 @@ export default function InvoiceDraftEditPage() {
     updateInvoiceMutation,
   })
   const partSearch = useInvoicePartSearch(editor.updateItem)
+  const removeItemWithUndo = useRemoveInvoiceLineWithUndo(editor)
 
   const draft = getInvoiceDraftView({
     invoiceId,
@@ -129,7 +131,7 @@ export default function InvoiceDraftEditPage() {
           items={editor.items}
           allowedTaxRates={editor.allowedTaxRates}
           onUpdateItem={editor.updateItem}
-          onRemoveItem={editor.removeItem}
+          onRemoveItem={removeItemWithUndo}
           onOpenPartSearch={partSearch.openPartSearch}
           onAddItem={editor.addItem}
         />
