@@ -1178,6 +1178,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CUSTOMER_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
