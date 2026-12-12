@@ -745,6 +745,13 @@
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
+      "operationId": "finance.revenue-group.update",
+      "owningHook": "useUpdateRevenueGroup",
+      "sourceFile": "api/useFinance.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Editing or deactivating a revenue group enforces the tenant scope and update permission, rejects duplicate names and the default group's deactivation on the server."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",
@@ -778,6 +785,13 @@
       "sourceFile": "api/custom-fields.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Reordering custom field definitions updates server sort_order atomically in a transaction and records an audit entry."
+    },
+    {
+      "operationId": "push.update-role-default",
+      "owningHook": "useUpdatePushRoleDefault",
+      "sourceFile": "api/push.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving a role default enforces OWNER/ADMIN on the server and decides who inherits push events; the checkboxes show the saved default only after the server confirms."
     },
     {
       "operationId": "onlineBooking.updateSettings",
@@ -1011,6 +1025,13 @@
       "serverConfirmedReason": "Copying holidays skips dates that collide with existing ones; the server checks admin role and source-site authorization and reports copied and skipped counts."
     },
     {
+      "operationId": "marginRule.preview",
+      "owningHook": "usePreviewMarginRule",
+      "sourceFile": "api/margin-rules.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Read-only sample calculation: the server evaluates the active rules and nothing is written, so there is nothing to apply optimistically."
+    },
+    {
       "operationId": "catalog-provider.test-connection",
       "owningHook": "useTestCatalogProviderConnection",
       "sourceFile": "api/useCatalogProviderSettings.ts",
@@ -1023,6 +1044,13 @@
       "sourceFile": "api/voice-translation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The connection test probes the saved Google credential on the server and changes no data; the result is shown after the server answers."
+    },
+    {
+      "operationId": "settings.apiKey.renew",
+      "owningHook": "useRenewTenantApiKey",
+      "sourceFile": "api/api-keys.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Renewal issues the new key and shortens the old key's expiry in one server transaction; the one-time token is only known after the server answers."
     }
   ]
 }

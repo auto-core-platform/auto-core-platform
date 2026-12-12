@@ -246,6 +246,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
+  'FinanceController.updateRevenueGroup': op(
+    'finance.revenue_group.update',
+    BACK_OFFICE_ACCOUNTING,
+    'tenant',
+  ),
   'FinanceController.getRevenueAnalytics': op(
     'finance.revenue_analytics.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -333,6 +338,11 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'MarginRuleController.getThreshold': op(
+    'margin_rule.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'MarginRuleController.preview': op(
     'margin_rule.read',
     BACK_OFFICE_DEMO,
     'tenant',

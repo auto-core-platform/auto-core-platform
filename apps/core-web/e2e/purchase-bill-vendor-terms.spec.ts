@@ -60,7 +60,7 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
       const yesterday = subDays(new Date(), 1)
       await startBill(page, yesterday)
 
-      await expect(page.getByLabel(deFinance.purchaseBills.form.dueDate)).toHaveValue(format(addDays(yesterday, 30), ISO))
+      await expect(page.getByLabel(deFinance.purchaseBills.form.dueDate)).toHaveValue(format(addDays(yesterday, 30), 'dd.MM.yyyy'))
       const hint = page.getByTestId('bill-skonto-hint')
       await expect(hint).toContainText(`Skonto bis ${format(addDays(yesterday, 14), DE_DATE)}: 2 %`)
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)

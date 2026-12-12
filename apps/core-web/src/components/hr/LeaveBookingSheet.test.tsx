@@ -125,8 +125,8 @@ describe('LeaveBookingSheet', () => {
     session.role = 'SALES'
     renderSheet({ initialStartOn: undefined, initialEndOn: undefined, timezone: 'Europe/Vienna' })
 
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).toHaveValue('2026-08-24')
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-08-24')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).toHaveValue('24.08.2026')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('24.08.2026')
   })
 
   it('moves the end to the new start when the start is set after the end', () => {
@@ -136,8 +136,7 @@ describe('LeaveBookingSheet', () => {
 
     fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
 
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-10')
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('min', '2026-12-10')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('10.12.2026')
   })
 
   it('keeps a later end when the start moves earlier', () => {
@@ -147,7 +146,7 @@ describe('LeaveBookingSheet', () => {
 
     fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
 
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-15')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('15.12.2026')
   })
 
   it('blocks submit and flags the end field when the end is before the start', () => {
@@ -172,9 +171,8 @@ describe('LeaveBookingSheet', () => {
     renderSheet({ initialStartOn: '2026-05-20', initialEndOn: '2026-05-21', timezone: 'Europe/Vienna' })
 
     const start = screen.getByLabelText(deHr.leave.bookingSheet.start)
-    expect(start).toHaveAttribute('min', '2026-06-01')
-    expect(start).toHaveValue('2026-06-01')
-    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-06-01')
+    expect(start).toHaveValue('01.06.2026')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('01.06.2026')
   })
 
   it('lets managers back-date: no minimum and the past range is kept', () => {
@@ -184,8 +182,7 @@ describe('LeaveBookingSheet', () => {
     renderSheet({ initialStartOn: '2026-05-20', initialEndOn: '2026-05-21', timezone: 'Europe/Vienna' })
 
     const start = screen.getByLabelText(deHr.leave.bookingSheet.start)
-    expect(start).not.toHaveAttribute('min')
-    expect(start).toHaveValue('2026-05-20')
+    expect(start).toHaveValue('20.05.2026')
   })
 
   it('announces the split per calendar year only for a range over New Year', () => {

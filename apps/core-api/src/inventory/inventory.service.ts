@@ -652,7 +652,11 @@ export class InventoryService {
 
     if (data.revenue_group_id) {
       const revenueGroup = await db.revenueGroup.findFirst({
-        where: { id: data.revenue_group_id, tenant_id: tenantId },
+        where: {
+          id: data.revenue_group_id,
+          tenant_id: tenantId,
+          is_active: true,
+        },
       });
       if (!revenueGroup) {
         throw new BadRequestException(

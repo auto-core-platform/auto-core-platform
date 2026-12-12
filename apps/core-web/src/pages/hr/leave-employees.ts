@@ -1,7 +1,7 @@
 import type { Employee } from '@/api/employees'
 import type { LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
 
-type ListedEmployee = Pick<Employee, 'id' | 'name' | 'role' | 'averageWorkdayMinutes'>
+type ListedEmployee = Pick<Employee, 'id' | 'name' | 'role' | 'averageWorkdayMinutes' | 'remainingLeaveMinutes' | 'leaveBalanceYear'>
 
 type HrMe = { employee: Pick<Employee, 'id' | 'name' | 'role'>; averageWorkdayMinutes: number }
 
@@ -15,10 +15,11 @@ export function ownAverageWorkday(me: HrMe | undefined): number {
  * which every role with an employee record may read; the others from the employee list.
  */
 export function toLeaveEmployees(listed: ListedEmployee[], me: HrMe | undefined): LeaveEmployee[] {
-  return listed.map(({ id, name, role, averageWorkdayMinutes }) => ({
+  return listed.map(({ id, name, role, averageWorkdayMinutes, remainingLeaveMinutes, leaveBalanceYear }) => ({
     id,
     name,
     role,
+    remainingLeave: { minutes: remainingLeaveMinutes, year: leaveBalanceYear },
     averageWorkdayMinutes: id === me?.employee.id ? ownAverageWorkday(me) : averageWorkdayMinutes,
   }))
 }

@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
 import type { LeaveRequest } from '@/api/hr'
+import type { LeaveEmployee } from './LeaveBookingSheet'
 import { cn } from '@/lib/utils'
 import { formatIsoDateLong } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { WorkshopHoliday } from '@/api/workshop'
+import { TeamLeaveRest } from './TeamLeaveRest'
 import { TeamLeaveCell, type TeamLeaveDay } from './TeamLeaveCell'
 import { TeamLeaveWeekView } from './TeamLeaveWeekView'
 
-type GridEmployee = Pick<Employee, 'id' | 'name' | 'role'>
+type GridEmployee = Pick<Employee, 'id' | 'name' | 'role'> & Pick<LeaveEmployee, 'averageWorkdayMinutes' | 'remainingLeave'>
 
 export type TeamLeaveMonthGridProps = {
   month: string
@@ -184,8 +186,13 @@ export function TeamLeaveMonthGrid({
 
         {employees.map((employee) => (
           <div key={employee.id} className='contents'>
-            <div className='sticky left-0 z-10 border-b border-r bg-background px-3 py-2 text-sm font-medium'>
+            <div className='sticky left-0 z-10 flex flex-col justify-center border-b border-r bg-background px-3 py-1 text-sm font-medium leading-tight'>
               {employee.name}
+              <TeamLeaveRest
+                employeeId={employee.id}
+                remaining={canBook ? employee.remainingLeave : undefined}
+                averageWorkdayMinutes={employee.averageWorkdayMinutes}
+              />
             </div>
             {dayInfos.map((day) => (
               <TeamLeaveCell

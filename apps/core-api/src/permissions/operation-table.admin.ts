@@ -309,6 +309,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'TenantApiKeyController.list': op('api_key.read', ADMINS, 'tenant'),
   'TenantApiKeyController.listRequests': op('api_key.read', ADMINS, 'tenant'),
   'TenantApiKeyController.create': op('api_key.create', ADMINS, 'tenant'),
+  'TenantApiKeyController.renew': op('api_key.create', ADMINS, 'tenant'),
   'TenantApiKeyController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'WebhookEndpointController.list': op('api_key.read', ADMINS, 'tenant'),
   'WebhookEventTypeController.list': op('api_key.read', ADMINS, 'tenant'),
@@ -467,6 +468,22 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'AuditController.findAll': op('audit.read', ADMINS, 'tenant'),
+  'AuditController.findEntityTypes': op('audit.read', ADMINS, 'tenant'),
+  'PushDefaultsController.getRoleDefaults': op(
+    'notification.defaults.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PushDefaultsController.updateRoleDefault': op(
+    'notification.defaults.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PushDefaultsController.getTeamOverview': op(
+    'notification.defaults.manage',
+    ADMINS,
+    'tenant',
+  ),
   'NotificationOutboxReplayController.replayFailed': op(
     'notification.outbox.replay',
     ADMINS,

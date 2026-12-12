@@ -44,7 +44,10 @@ const source = (line: PickingLineView, unit: string) =>
   ]);
 
 /** WSDL `PickingLineItem`: one whole set, identified by its set number and label code. */
-function serializePickingLine(line: PickingLineView, unit: string): string {
+export function serializePickingLine(
+  line: PickingLineView,
+  unit: string,
+): string {
   const done = line.pickedAt !== null;
   return serializeGroup('PickingLineItem', [
     serializeField('TargetQuantity', quantity(1)),

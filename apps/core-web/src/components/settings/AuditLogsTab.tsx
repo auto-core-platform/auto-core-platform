@@ -4,7 +4,7 @@ import { Eye, ShieldAlert, User, Server, Terminal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import type { AuditLog } from '@/api/audit'
-import { useAuditLogs } from '@/api/audit'
+import { useAuditEntityTypes, useAuditLogs } from '@/api/audit'
 import { useWorkshopSettings } from '@/api/workshop'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { useTenantMembers } from '@/api/tenant-members'
 import { AuditEntityCell } from './AuditEntityCell'
+import { AuditEntityTypeBadge } from './AuditEntityTypeBadge'
 import { AuditLogFilters } from './AuditLogFilters'
 import {
   auditPresetRange,
@@ -24,12 +25,41 @@ import {
   type AuditRangePreset,
 } from './audit-log-query'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { formatIsoDateTimeInZone } from '@/lib/format'
+import {
+  buildAuditDiffRows,
+  formatAuditTimestamp,
+  useAuditLabels,
+  visibleChangedFields,
+  type AuditDiffRow,
+} from './audit-log-display'
 
 const DEFAULT_TIMEZONE = 'Europe/Vienna'
 
-export function formatAuditTimestamp(timestamp: string, timezone: string): string {
-  return formatIsoDateTimeInZone(timestamp, timezone) ?? '—'
+function DiffTable({ rows, entityType }: { rows: AuditDiffRow[]; entityType: string }) {
+  const { t } = useTranslation('settings')
+  const labels = useAuditLabels()
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <table className="w-full text-xs">
+        <thead className="bg-muted/50 text-left text-muted-foreground">
+          <tr>
+            <th className="px-2 py-1.5 font-medium">{t('auditLogs.sheet.diffTable.field')}</th>
+            <th className="px-2 py-1.5 font-medium">{t('auditLogs.sheet.diffTable.before')}</th>
+            <th className="px-2 py-1.5 font-medium">{t('auditLogs.sheet.diffTable.after')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.field} className="border-t border-border align-top">
+              <td className="px-2 py-1.5 font-medium text-foreground">{labels.field(row.field, entityType)}</td>
+              <td className="px-2 py-1.5 break-words text-muted-foreground">{labels.value(row.before)}</td>
+              <td className="px-2 py-1.5 break-words text-foreground">{labels.value(row.after)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 function JsonViewer({ data }: { data: unknown }) {
@@ -47,8 +77,53 @@ function JsonViewer({ data }: { data: unknown }) {
   )
 }
 
+function SelectedLogChanges({ log }: { log: AuditLog }) {
+  const { t } = useTranslation('settings')
+  const { rows, technical } = buildAuditDiffRows(log)
+  return (
+    <div className="space-y-3">
+      <span className="text-xs font-semibold text-foreground">{t('auditLogs.sheet.modifiedFields')}</span>
+      {rows.length > 0 ? (
+        <DiffTable rows={rows} entityType={log.entityType} />
+      ) : (
+        <p className="text-xs text-muted-foreground">{t('auditLogs.sheet.noVisibleChanges')}</p>
+      )}
+      {technical.length > 0 && (
+        <details className="text-xs">
+          <summary className="cursor-pointer py-2 text-muted-foreground max-sm:min-h-11">
+            {t('auditLogs.sheet.technicalFields', { count: technical.length })}
+          </summary>
+          <DiffTable rows={technical} entityType={log.entityType} />
+        </details>
+      )}
+      <details className="text-xs">
+        <summary className="cursor-pointer py-2 text-muted-foreground max-sm:min-h-11">
+          {t('auditLogs.sheet.rawData')}
+        </summary>
+        <Tabs defaultValue="diff" className="w-full">
+          <TabsList className="grid grid-cols-3 w-full">
+            <TabsTrigger value="diff">{t('auditLogs.sheet.tabs.diff')}</TabsTrigger>
+            <TabsTrigger value="before">{t('auditLogs.sheet.tabs.before')}</TabsTrigger>
+            <TabsTrigger value="after">{t('auditLogs.sheet.tabs.after')}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="diff" className="pt-2">
+            <JsonViewer data={log.diff} />
+          </TabsContent>
+          <TabsContent value="before" className="pt-2">
+            <JsonViewer data={log.before} />
+          </TabsContent>
+          <TabsContent value="after" className="pt-2">
+            <JsonViewer data={log.after} />
+          </TabsContent>
+        </Tabs>
+      </details>
+    </div>
+  )
+}
+
 export function AuditLogsTab() {
   const { t } = useTranslation('settings')
+  const labels = useAuditLabels()
   const [searchParams] = useSearchParams()
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 20 })
   const [selectedLog, setSelectedLog] = React.useState<AuditLog | null>(null)
@@ -92,6 +167,7 @@ export function AuditLogsTab() {
   const { data: responseData, isLoading, isError, refetch } = useAuditLogs(
     buildAuditLogQuery(queryParams, filters, timezone),
   )
+  const { data: entityTypes } = useAuditEntityTypes()
   const { data: members } = useTenantMembers({ limit: 100, includeInactive: true })
 
   const logs = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
@@ -127,9 +203,7 @@ export function AuditLogsTab() {
         meta: { mobile: 'trailing' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityType')} />,
         cell: ({ row }) => (
-          <Badge variant="outline" className="font-semibold text-foreground bg-muted/50">
-            {row.original.entityType}
-          </Badge>
+          <AuditEntityTypeBadge entityType={row.original.entityType} className="font-semibold text-foreground bg-muted/50" />
         ),
       },
       {
@@ -154,8 +228,8 @@ export function AuditLogsTab() {
               ) : (
                 <Terminal className="h-3.5 w-3.5 text-warning shrink-0" />
               )}
-              <span className="truncate max-w-[160px]" title={email ?? userId ?? actorType}>
-                {email || userId || actorType}
+              <span className="truncate max-w-[160px]" title={email ?? userId ?? labels.actorType(actorType)}>
+                {email || userId || labels.actorType(actorType)}
               </span>
             </div>
           )
@@ -165,15 +239,15 @@ export function AuditLogsTab() {
         accessorKey: 'changedFields',
         header: t('auditLogs.columns.changedFields'),
         cell: ({ row }) => {
-          const fields = row.original.changedFields
-          if (!fields || fields.length === 0) {
+          const fields = visibleChangedFields(row.original.changedFields)
+          if (fields.length === 0) {
             return <span className="text-xs text-muted-foreground">—</span>
           }
           return (
             <div className="flex flex-wrap gap-1 max-w-[220px]">
               {fields.slice(0, 3).map((field) => (
                 <Badge key={field} variant="secondary" className="text-xs px-1.5 py-0">
-                  {field}
+                  {labels.field(field, row.original.entityType)}
                 </Badge>
               ))}
               {fields.length > 3 && (
@@ -197,7 +271,7 @@ export function AuditLogsTab() {
             }}
             aria-label={t('auditLogs.viewDetailsAria', {
               action: row.original.action,
-              entityType: row.original.entityType,
+              entityType: t(`auditLogs.entityTypes.${row.original.entityType}`, { defaultValue: row.original.entityType }),
               entityId: row.original.entityId,
               occurredAt: row.original.occurredAt,
             })}
@@ -208,7 +282,7 @@ export function AuditLogsTab() {
         ),
       },
     ],
-    [handleRowClick, t, timezone],
+    [handleRowClick, labels, t, timezone],
   )
 
   return (
@@ -216,6 +290,7 @@ export function AuditLogsTab() {
       <AuditLogFilters
         filters={filters}
         members={members?.data ?? []}
+        entityTypes={entityTypes}
         onChange={setFilter}
         onPreset={applyPreset}
       />
@@ -241,9 +316,7 @@ export function AuditLogsTab() {
               <SheetHeader>
                 <div className="flex items-center gap-2 mb-1">
                   <StatusBadge status={selectedLog.action} />
-                  <Badge variant="outline" className="font-semibold">
-                    {selectedLog.entityType}
-                  </Badge>
+                  <AuditEntityTypeBadge entityType={selectedLog.entityType} className="font-semibold" />
                 </div>
                 <SheetTitle className="text-xl">{t('auditLogs.sheet.title')}</SheetTitle>
                 <SheetDescription className="font-mono text-xs text-muted-foreground break-all">
@@ -261,7 +334,7 @@ export function AuditLogsTab() {
                 </div>
                 <div>
                   <span className="text-muted-foreground block mb-0.5">{t('auditLogs.sheet.actorType')}</span>
-                  <span className="font-medium text-foreground">{selectedLog.actorType}</span>
+                  <span className="font-medium text-foreground">{labels.actorType(selectedLog.actorType)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block mb-0.5">{t('auditLogs.sheet.actorEmail')}</span>
@@ -293,45 +366,12 @@ export function AuditLogsTab() {
                   <ShieldAlert className="h-4 w-4 shrink-0 text-warning mt-0.5" />
                   <div>
                     <span className="font-medium">{t('auditLogs.sheet.redactedTitle')}</span>{' '}
-                    {selectedLog.redactedFields.join(', ')}
+                    {selectedLog.redactedFields.map((field) => labels.field(field, selectedLog.entityType)).join(", ")}
                   </div>
                 </div>
               )}
 
-              {/* Changed Fields */}
-              {selectedLog.changedFields && selectedLog.changedFields.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-foreground">{t('auditLogs.sheet.modifiedFields')}</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedLog.changedFields.map((field) => (
-                      <Badge key={field} variant="secondary" className="text-xs">
-                        {field}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Data Diff Tabs */}
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-foreground">{t('auditLogs.sheet.statePayloads')}</span>
-                <Tabs defaultValue="diff" className="w-full">
-                  <TabsList className="grid grid-cols-3 w-full">
-                    <TabsTrigger value="diff">{t('auditLogs.sheet.tabs.diff')}</TabsTrigger>
-                    <TabsTrigger value="before">{t('auditLogs.sheet.tabs.before')}</TabsTrigger>
-                    <TabsTrigger value="after">{t('auditLogs.sheet.tabs.after')}</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="diff" className="pt-2">
-                    <JsonViewer data={selectedLog.diff} />
-                  </TabsContent>
-                  <TabsContent value="before" className="pt-2">
-                    <JsonViewer data={selectedLog.before} />
-                  </TabsContent>
-                  <TabsContent value="after" className="pt-2">
-                    <JsonViewer data={selectedLog.after} />
-                  </TabsContent>
-                </Tabs>
-              </div>
+              <SelectedLogChanges log={selectedLog} />
             </div>
           )}
         </SheetContent>

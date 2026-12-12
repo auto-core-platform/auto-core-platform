@@ -26,6 +26,8 @@ function sheetCancelFor(selected: ReturnType<typeof booking>, isManager: boolean
         showsTeamLeave: true,
         openCreateSheet: vi.fn(),
         shiftMonthBy: vi.fn(),
+        goToCurrentMonth: vi.fn(),
+        editMonthParams: vi.fn(),
         shiftYearBy: vi.fn(),
         access: accessForRole(isManager ? 'ADMIN' : 'SALES'),
         bookings: [],

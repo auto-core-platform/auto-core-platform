@@ -208,7 +208,11 @@
       "created": "Erlösgruppe angelegt",
       "createFailed": "Erlösgruppe konnte nicht angelegt werden",
       "createdHint": "Konto im Buchhaltungsprofil zuordnen.",
-      "assign": "Konto zuordnen"
+      "assign": "Konto zuordnen",
+      "updated": "Erlösgruppe gespeichert",
+      "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "deactivated": "Erlösgruppe deaktiviert",
+      "activated": "Erlösgruppe aktiviert"
     },
     "table": {
       "name": "Name",
@@ -219,11 +223,28 @@
       "invalidRate": "Ungültiger Satz",
       "assignment": "Zuordnung",
       "assigned": "Zugeordnet",
-      "missingAt": "Fehlt bei {{entity}}"
+      "missingAt": "Fehlt bei {{entity}}",
+      "actions": "Aktionen",
+      "editAria": "{{name}} bearbeiten",
+      "deactivateAria": "{{name}} deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
-    "introHintLabel": "Hinweis zur Zuordnung"
+    "introHintLabel": "Hinweis zur Zuordnung",
+    "editDialog": {
+      "title": "Erlösgruppe bearbeiten",
+      "save": "Speichern",
+      "taxRateHintLabel": "Hinweis zum Steuersatz",
+      "taxRateHint": "Der Steuersatz ist fest. Bei geändertem Satz eine neue Gruppe anlegen und diese Gruppe deaktivieren; bestehende Rechnungen behalten ihren Satz."
+    },
+    "deactivate": {
+      "title": "„{{name}}“ deaktivieren?",
+      "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
+      "cancel": "Abbrechen",
+      "confirm": "Deaktivieren"
+    }
   },
   "brands": {
     "addDialog": {
@@ -445,6 +466,23 @@
     "conflict": {
       "shadowed": "Überdeckt von „{{name}}“",
       "sharedPriority": "Gleiche Prio: Reihenfolge offen"
+    },
+    "preview": {
+      "title": "Probe-Rechnung",
+      "cost": "Einkaufspreis (€)",
+      "rrp": "UVP (optional)",
+      "brand": "Marke (optional)",
+      "revenueGroup": "Erlösgruppe (optional)",
+      "submit": "Berechnen",
+      "info": "Rechnet mit den aktiven Regeln wie der Preislistenimport. Die Probe speichert nichts.",
+      "infoAria": "Hinweis zur Probe anzeigen",
+      "costInvalid": "Bitte einen Einkaufspreis über 0 angeben.",
+      "failed": "Probe konnte nicht berechnet werden",
+      "resultLabel": "Ergebnis der Probe",
+      "resultNoRule": "Keine Regel greift.",
+      "resultNoPrice": "Regel „{{name}}“ greift – ohne UVP kein Preis.",
+      "resultMarkup": "Regel „{{name}}“ greift: {{cost}} × {{factor}} = {{raw}} → gerundet ({{rounding}}) {{retail}}",
+      "resultRrp": "Regel „{{name}}“ greift: UVP {{raw}} → gerundet ({{rounding}}) {{retail}}"
     }
   },
   "apiKeys": {
@@ -469,7 +507,6 @@
       "name": "Name",
       "namePlaceholder": "Lager-Dashboard",
       "scopesLegend": "Bereiche",
-      "expires": "Läuft ab am (optional)",
       "creating": "Wird angelegt…",
       "submit": "Schlüssel anlegen",
       "nameRequired": "Geben Sie einen Namen für den Schlüssel ein.",
@@ -516,7 +553,8 @@
       "copied": "API-Schlüssel kopiert",
       "copyFailed": "Kopieren fehlgeschlagen. Markieren Sie den Schlüssel und kopieren Sie ihn manuell.",
       "revoked": "API-Schlüssel widerrufen",
-      "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden"
+      "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden",
+      "renewFailed": "API-Schlüssel konnte nicht erneuert werden"
     },
     "retry": "Erneut versuchen",
     "requestsButton": "Zugriffe",
@@ -542,6 +580,34 @@
         "write_disabled": "Schreibzugriff aus",
         "missing_scope": "Bereich fehlt"
       }
+    },
+    "replaced": "Ersetzt",
+    "renew": "Erneuern",
+    "expiresInDays_one": "Läuft in {{count}} Tag ab",
+    "expiresInDays_other": "Läuft in {{count}} Tagen ab",
+    "expiryBanner_one": "{{count}} Schlüssel läuft in den nächsten 30 Tagen ab.",
+    "expiryBanner_other": "{{count}} Schlüssel laufen in den nächsten 30 Tagen ab.",
+    "expiry": {
+      "legend": "Läuft ab",
+      "choices": {
+        "3": "3 Monate",
+        "6": "6 Monate",
+        "12": "12 Monate",
+        "custom": "Datum",
+        "never": "Unbefristet"
+      },
+      "customDate": "Ablaufdatum",
+      "dateRequired": "Wählen Sie ein Ablaufdatum.",
+      "neverNote": "Bleibt gültig, bis Sie ihn widerrufen."
+    },
+    "renewDialog": {
+      "title": "API-Schlüssel erneuern",
+      "a11y": "„{{name}}“ bekommt einen neuen Schlüssel. Der alte gilt noch während der Übergangsfrist.",
+      "graceLegend": "Übergangsfrist (alter Schlüssel gilt weiter)",
+      "graceDays_one": "{{count}} Tag",
+      "graceDays_other": "{{count}} Tage",
+      "submit": "Erneuern",
+      "renewing": "Wird erneuert…"
     }
   },
   "scanner": {
@@ -688,7 +754,6 @@
       "delete": "Löschung",
       "create": "Anlage",
       "entityType": "Nach Objekttyp filtern",
-      "entityTypePlaceholder": "Objekttyp",
       "entityId": "Nach Objekt-ID filtern",
       "entityIdPlaceholder": "Objekt-ID",
       "actor": "Akteur",
@@ -701,9 +766,10 @@
         "week": "7 Tage",
         "month": "Monat"
       },
-      "clearRange": "Zeitraum löschen"
+      "clearRange": "Zeitraum löschen",
+      "allEntityTypes": "Alle Objekttypen"
     },
-    "searchPlaceholder": "Objekt, ID, Akteur, Request-ID",
+    "searchPlaceholder": "Name, Nr., Akteur, Request-ID",
     "entityDeleted": "gelöscht",
     "columns": {
       "timestamp": "Zeitstempel",
@@ -728,12 +794,105 @@
       "sourceApi": "API",
       "redactedTitle": "Geschwärzte Geheimnisfelder:",
       "modifiedFields": "Geänderte Felder:",
-      "statePayloads": "Zustandsdaten:",
       "tabs": {
         "diff": "Differenz",
         "before": "Vorher",
         "after": "Nachher"
-      }
+      },
+      "diffTable": {
+        "field": "Feld",
+        "before": "Vorher",
+        "after": "Nachher"
+      },
+      "noVisibleChanges": "Keine fachlichen Änderungen.",
+      "technicalFields": "Technisch ({{count}})",
+      "rawData": "Rohdaten"
+    },
+    "entityTypes": {
+      "AccountingExport": "Buchhaltungsexport",
+      "AgentPolicyRule": "Agent-Regel",
+      "BankTransaction": "Banktransaktion",
+      "Bay": "Arbeitsplatz",
+      "Brand": "Marke",
+      "CATALOG_ITEM": "Artikel",
+      "CUSTOMER": "Kunde",
+      "CatalogItem": "Artikel",
+      "CatalogOemConcern": "OEM-Hinweis",
+      "CatalogProviderSettings": "Katalog-Anbieter",
+      "CostBearerPayer": "Kostenträger",
+      "CustomFieldDefinition": "Zusatzfeld",
+      "Customer": "Kunde",
+      "CustomerConsent": "Kundeneinwilligung",
+      "CustomerNote": "Kundennotiz",
+      "DocumentBrandAsset": "Dokument-Branding",
+      "DunningLevel": "Mahnstufe",
+      "Employee": "Mitarbeiter",
+      "EmployeeLeaveBalance": "Urlaubskonto",
+      "EmployeeWorkSchedule": "Arbeitszeitmodell",
+      "FinanceSettings": "Finanzeinstellungen",
+      "FollowUpEntry": "Wiedervorlage",
+      "INVENTORY_COUNT": "Inventur",
+      "ImportJob": "Datenimport",
+      "Invoice": "Rechnung",
+      "InvoiceItem": "Rechnungsposition",
+      "LaborCategory": "Arbeitskategorie",
+      "LaborEntry": "Arbeitszeit",
+      "LaborPriceGroup": "Arbeitspreisgruppe",
+      "LaborRate": "Stundensatz",
+      "LeaveRequest": "Urlaubsantrag",
+      "LegacyDocument": "Altdokument",
+      "LegalEntity": "Gesellschaft",
+      "LoanerBooking": "Ersatzfahrzeug-Buchung",
+      "LoanerVehicle": "Ersatzfahrzeug",
+      "NotificationOutbox": "Benachrichtigung",
+      "PartsRequisition": "Teileanforderung",
+      "PartsRequisitionLine": "Teileanforderungszeile",
+      "PartsReservation": "Teilereservierung",
+      "PickerlContactLog": "Pickerl-Kontakt",
+      "PickerlHiddenVehicle": "Pickerl ausgeblendet",
+      "PurchaseInvoice": "Eingangsrechnung",
+      "PurchaseInvoiceItem": "Eingangsrechnungsposition",
+      "PurchaseInvoiceLine": "Eingangsrechnungszeile",
+      "PurchaseInvoicePayment": "Eingangsrechnungszahlung",
+      "PurchaseOrder": "Bestellung",
+      "PurchaseOrderItem": "Bestellposition",
+      "RevenueGroup": "Erlösgruppe",
+      "SUPPLIER_PRICE_LIST": "Lieferanten-Preisliste",
+      "SalesOrder": "Kundenauftrag",
+      "SalesOrderItem": "Kundenauftragsposition",
+      "ScannerIntegration": "Scanner-Anbindung",
+      "Site": "Standort",
+      "SiteMembership": "Standortzuordnung",
+      "StockTransfer": "Umlagerung",
+      "StorageLocation": "Lagerort",
+      "TYRE_SET": "Reifensatz",
+      "Tenant": "Mandant",
+      "TenantApiKey": "API-Schlüssel",
+      "TenantMember": "Benutzer",
+      "VEHICLE": "Fahrzeug",
+      "Vehicle": "Fahrzeug",
+      "VehicleInspectionRecord": "Fahrzeugprüfung",
+      "VehicleLedgerEntry": "Fahrzeugbuchung",
+      "VehicleMakeAlias": "Marken-Alias",
+      "VehicleMedia": "Fahrzeugmedien",
+      "VehicleNotice": "Fahrzeughinweis",
+      "VehiclePurchase": "Fahrzeugeinkauf",
+      "VehicleReservation": "Fahrzeugreservierung",
+      "VehicleSale": "Fahrzeugverkauf",
+      "Vendor": "Lieferant",
+      "WarrantyClaim": "Garantiefall",
+      "WebhookEndpoint": "Webhook",
+      "WorkshopCheckIn": "Werkstatt-Check-in",
+      "WorkshopEstimate": "Kostenvoranschlag",
+      "WorkshopEstimateApproval": "Kostenvoranschlag-Freigabe",
+      "WorkshopEstimateOverrun": "Kostenvoranschlag-Überschreitung",
+      "WorkshopEstimateVersion": "Kostenvoranschlag-Version",
+      "WorkshopHoliday": "Feiertag",
+      "WorkshopMedia": "Werkstatt-Medien",
+      "WorkshopOpeningHour": "Öffnungszeit",
+      "WorkshopOrder": "Werkstattauftrag",
+      "WorkshopTask": "Werkstattaufgabe",
+      "WorkshopTaskLineItem": "Aufgabenposition"
     }
   },
   "vehicleData": {
@@ -2216,7 +2375,7 @@
     },
     "events": {
       "title": "Ereignisse",
-      "info": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
+      "info": "Gesendet werden nur die gewählten Ereignisse. Ohne eigene Wahl gilt der Standard für Ihre Rolle.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2271,6 +2430,37 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
+    },
+    "defaults": {
+      "title": "Standard je Rolle",
+      "infoAria": "Hinweis zum Standard je Rolle",
+      "info": "Diese Ereignisse sind für alle in der Rolle vorgewählt, die ihre Benachrichtigungen nie selbst gespeichert haben, auch für neue Benutzer. Wer selbst wählt, behält die eigene Auswahl, auch wenn alles abgewählt ist.",
+      "saved": "Standard gespeichert.",
+      "saveFailed": "Standard konnte nicht gespeichert werden.",
+      "loadFailed": "Standards konnten nicht geladen werden."
+    },
+    "team": {
+      "title": "Team-Übersicht",
+      "infoAria": "Hinweis zur Team-Übersicht",
+      "info": "Zeigt je Person, ob ein Gerät für Push registriert ist und welche Ereignisse jetzt gelten. Ohne Gerät kommt nichts an, auch wenn Ereignisse aktiv sind.",
+      "deviceYes": "Gerät registriert",
+      "deviceNo": "Kein Gerät",
+      "noEvents": "Keine Ereignisse",
+      "personal": "eigene Wahl",
+      "roleDefault": "Standard der Rolle",
+      "empty": "Keine Mitarbeiter mit Zugang.",
+      "loadFailed": "Team-Übersicht konnte nicht geladen werden."
+    },
+    "roles": {
+      "SERVICE_ADVISOR": "Serviceberater",
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "MECHANIC": "Mechaniker",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "infoLabel": "Hinweis"
   },

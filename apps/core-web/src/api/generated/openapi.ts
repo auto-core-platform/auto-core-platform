@@ -543,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/entity-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audited entity types
+         * @description Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.
+         */
+        get: operations["AuditController_findEntityTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -1332,6 +1352,60 @@ export interface paths {
          * @description Limited to 5 per hour. 409 when no device is registered.
          */
         post: operations["PushController_sendTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/role-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Push events that are on by default per role */
+        get: operations["PushDefaultsController_getRoleDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/role-defaults/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the default push events of one role
+         * @description Applies to everyone in the role who never saved their own push settings.
+         */
+        put: operations["PushDefaultsController_updateRoleDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team overview: device registered and active events per person */
+        get: operations["PushDefaultsController_getTeamOverview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2241,6 +2315,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/finance/revenue-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
     "/api/finance/analytics/revenue-by-group": {
@@ -8159,6 +8249,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/margin-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate a sample retail price with the active rules (same logic as the price list import) */
+        post: operations["MarginRuleController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/margin-rules/{id}": {
         parameters: {
             query?: never;
@@ -8764,6 +8871,22 @@ export interface paths {
         get: operations["TenantApiKeyController_list"];
         put?: never;
         post: operations["TenantApiKeyController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-api-keys/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantApiKeyController_renew"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9878,6 +10001,8 @@ export interface components {
             entityType: string;
             /** @description Target entity record ID */
             entityId: string;
+            /** @description Human-readable record name stored with the entry (customer name, document number, plate) */
+            entityLabel?: string | null;
             /**
              * @description Mutation action type
              * @enum {string}
@@ -9953,6 +10078,10 @@ export interface components {
             data: components["schemas"]["AuditLogResponseDto"][];
             /** @description Pagination metadata */
             meta: components["schemas"]["AuditLogPaginationMetaDto"];
+        };
+        AuditEntityTypeListResponseDto: {
+            /** @description Entity types that have audit entries in this tenant */
+            data: string[];
         };
         PurchaseOrderItemDto: {
             /**
@@ -10920,6 +11049,33 @@ export interface components {
         PushTestResponseDto: {
             /** @description Outbox row that carries the test push. */
             id: string;
+        };
+        /** @enum {string} */
+        PushDefaultRole: "SERVICE_ADVISOR" | "PARTS_CLERK" | "MECHANIC";
+        PushRoleDefaultDto: {
+            /** @description Events that count as on for everyone in this role who never chose themselves. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+            role: components["schemas"]["PushDefaultRole"];
+        };
+        UpdatePushRoleDefaultDto: {
+            /** @description Events that count as on for everyone in this role who never chose themselves. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+        };
+        /** @enum {string} */
+        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
+        PushTeamMemberDto: {
+            employeeId: string;
+            name: string;
+            role: components["schemas"]["EmployeeRole"];
+            /** @description At least one active push device. */
+            deviceRegistered: boolean;
+            /** @description Events that apply to this person right now. */
+            activeEvents: components["schemas"]["PushUserEventType"][];
+            /**
+             * @description PERSONAL when the person chose themselves, else the role default applies.
+             * @enum {string}
+             */
+            source: "PERSONAL" | "ROLE_DEFAULT";
         };
         VendorContactDto: Record<string, never>;
         CreateVendorDto: {
@@ -12127,6 +12283,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default: boolean;
+            is_active: boolean;
+            /** @description Articles assigned to this group */
+            catalog_item_count: number;
+            /** @description Margin rules that use this group */
+            margin_rule_count: number;
         };
         CreateRevenueGroupDto: {
             name: string;
@@ -12134,6 +12295,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default?: boolean;
+        };
+        UpdateRevenueGroupDto: {
+            name?: string;
+            account_number?: string;
+            is_active?: boolean;
         };
         RevenueAnalyticsSliceDto: {
             name: string;
@@ -17780,8 +17946,6 @@ export interface components {
         VehicleListingExportValidationResponseDto: {
             channels: components["schemas"]["VehicleListingChannelValidationDto"][];
         };
-        /** @enum {string} */
-        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         EmployeeResponseDto: {
             /** Format: uuid */
             id: string;
@@ -20047,6 +20211,42 @@ export interface components {
              */
             threshold_percent?: number;
         };
+        PreviewMarginRuleDto: {
+            /**
+             * @description Sample cost price (EK)
+             * @example 12.35
+             */
+            cost: number;
+            /**
+             * @description Sample supplier RRP (UVP)
+             * @example 24.9
+             */
+            rrp?: number;
+            /** @description Sample brand ID */
+            brand_id?: number;
+            /** @description Sample revenue group ID */
+            revenue_group_id?: number;
+        };
+        MarginRulePreviewResponseDto: {
+            /** @description Whether a rule matches the sample */
+            matched: boolean;
+            /** @description Cost used for the calculation, rounded to cents */
+            cost: number;
+            rule_id?: string | null;
+            rule_name?: string | null;
+            /**
+             * @description COST = cost plus markup, RRP = supplier UVP
+             * @enum {string|null}
+             */
+            basis?: "COST" | "RRP" | null;
+            markup_percent?: number | null;
+            /** @description Price before rounding */
+            raw_price?: number | null;
+            /** @enum {string|null} */
+            rounding?: "NONE" | "ROUND_90" | "ROUND_99" | "WHOLE_EURO" | null;
+            /** @description Final retail price after rounding */
+            retail_price?: number | null;
+        };
         /**
          * @description Price rounding strategy
          * @enum {string}
@@ -20935,6 +21135,11 @@ export interface components {
             expiresAt?: string | null;
             /** Format: date-time */
             revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description Set when the key was renewed: the id of its successor.
+             */
+            replacedByKeyId?: string | null;
         };
         TenantApiKeyListResponseDto: {
             data: components["schemas"]["TenantApiKeyResponseDto"][];
@@ -20973,10 +21178,24 @@ export interface components {
             /** Format: date-time */
             revokedAt?: string | null;
             /**
+             * Format: uuid
+             * @description Set when the key was renewed: the id of its successor.
+             */
+            replacedByKeyId?: string | null;
+            /**
              * @description Full API key. Returned exactly once, at creation. Store it now; it cannot be retrieved again.
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        RenewTenantApiKeyDto: {
+            /** @description Days the old key keeps working next to the new one. It never lives longer than its own expiry. */
+            gracePeriodDays: number;
+            /**
+             * Format: date-time
+             * @description Optional expiry of the new key. Must be in the future.
+             */
+            expiresAt?: string;
         };
         TenantApiKeyRequestEntryResponseDto: {
             /** Format: uuid */
@@ -22538,7 +22757,7 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId */
                 search?: string;
                 /** @description Sort direction (default: desc) */
                 sortDirection?: "asc" | "desc";
@@ -22560,6 +22779,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLogListResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_findEntityTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entity types with audit entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntityTypeListResponseDto"];
                 };
             };
         };
@@ -24112,6 +24351,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PushTestResponseDto"];
+                };
+            };
+        };
+    };
+    PushDefaultsController_getRoleDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushRoleDefaultDto"][];
+                };
+            };
+        };
+    };
+    PushDefaultsController_updateRoleDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: "SERVICE_ADVISOR" | "PARTS_CLERK" | "MECHANIC";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePushRoleDefaultDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushRoleDefaultDto"];
+                };
+            };
+        };
+    };
+    PushDefaultsController_getTeamOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTeamMemberDto"][];
                 };
             };
         };
@@ -25797,6 +26099,31 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                };
+            };
+        };
+    };
+    FinanceController_updateRevenueGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRevenueGroupDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37316,6 +37643,29 @@ export interface operations {
             };
         };
     };
+    MarginRuleController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMarginRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarginRulePreviewResponseDto"];
+                };
+            };
+        };
+    };
     MarginRuleController_update: {
         parameters: {
             query?: never;
@@ -38574,6 +38924,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateTenantApiKeyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantApiKeyCreatedResponseDto"];
+                };
+            };
+        };
+    };
+    TenantApiKeyController_renew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenewTenantApiKeyDto"];
             };
         };
         responses: {

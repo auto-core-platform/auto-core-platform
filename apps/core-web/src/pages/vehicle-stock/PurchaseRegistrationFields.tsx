@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import type { CreateVehiclePurchaseInput, VehiclePurchase } from '@/api/vehicle-stock'
 
@@ -78,12 +79,10 @@ export function PurchaseRegistrationFields({
       </legend>
       <label className="space-y-1 text-sm">
         <span className="text-muted-foreground">{t('purchase.registration.firstRegistration')}</span>
-        <Input
+        <DateField
           disabled={disabled}
-          type="date"
-          className="max-sm:min-h-11"
           value={form.first_registration_date}
-          onChange={(event) => onChange({ first_registration_date: event.target.value })}
+          onChange={(first_registration_date) => onChange({ first_registration_date })}
         />
       </label>
       <label className="space-y-1 text-sm">

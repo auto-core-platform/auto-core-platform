@@ -149,3 +149,29 @@ test.describe('Bestandsbuch Referenz empty and unknown', () => {
     await testInfo.attach('ledger-reference-other-de-375', { body: await screenshotLedger(page, list), contentType: 'image/png' });
   });
 });
+
+for (const viewport of [
+  { name: '375', width: 375, height: 812, listId: 'inventory-ledger-mobile-list' },
+  { name: '1280', width: 1280, height: 900, listId: 'inventory-ledger-table' },
+]) {
+  test.describe(`Bestandsbuch Währungsformat at ${viewport.name}px`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test('WHEN a row has cost and a negative value THEN both use the same currency format', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      const row = {
+        ...tx('t12', 'SALE_ISSUE', 'RE-2026-0042', { kind: 'INVOICE', number: 'RE-2026-0042', document_id: 'inv-1' }, '2026-11-20T10:00:00.000Z'),
+        cost_basis: '17',
+        extended_value: '-51',
+      };
+      await open(page, [row]);
+      const list = page.getByTestId(viewport.listId);
+      await expect(list).toContainText('€ 17,00');
+      await expect(list).toContainText('-€ 51,00');
+      await expect(list).not.toContainText('17,00 €');
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach(`ledger-currency-format-de-${viewport.name}`, { body: await screenshotLedger(page, list), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+  });
+}

@@ -134,7 +134,7 @@ describe('TyreSetEinlagernFlow', () => {
     await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
     chooseSeason('WINTER')
     await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
-    expect((screen.getByLabelText(e.plannedSwapOn) as HTMLInputElement).value).toMatch(/^\d{4}-10-15$/)
+    expect((screen.getByLabelText(e.plannedSwapOn) as HTMLInputElement).value).toMatch(/^15\.10\.\d{4}$/)
     fillTreads('4,5')
     await chooseRack(/R2/)
     fireEvent.click(screen.getByRole('button', { name: e.submit }))

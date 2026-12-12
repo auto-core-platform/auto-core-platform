@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNovaCalculate } from '@/api/nova'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
@@ -143,12 +144,11 @@ export function NovaPreviewPanel({
           <>
             <label className="min-w-48 space-y-1 text-sm">
               <span className="text-muted-foreground">{t('novaPreview.taxableEventDate')}</span>
-              <Input
+              <DateField
                 aria-label={t('novaPreview.taxableEventAria')}
-                type="date"
                 value={taxableEventDate}
-                onChange={(event) => {
-                  setTaxableEventDate(event.target.value)
+                onChange={(next) => {
+                  setTaxableEventDate(next)
                   setHasCurrentCalculation(false)
                   reset()
                 }}

@@ -1,4 +1,4 @@
-import { NotificationEventType } from '@prisma/client';
+import { EmployeeRole, NotificationEventType } from '@prisma/client';
 
 /** A push older than this at send time is suppressed (STALE); it is also the FCM time to live (ADR-0033 §2). */
 export const PUSH_STALE_MS = 60 * 60 * 1000;
@@ -37,3 +37,10 @@ export const PUSH_MECHANIC_DEFAULT_EVENTS = [
 
 /** Tenant role of mechanic-mode sessions. */
 export const PUSH_MECHANIC_ROLE = 'TECH';
+
+/** Roles an admin can set tenant defaults for: those that can be push recipients of an order event (AUT-2214). */
+export const PUSH_DEFAULT_ROLES = [
+  EmployeeRole.SERVICE_ADVISOR,
+  EmployeeRole.PARTS_CLERK,
+  EmployeeRole.MECHANIC,
+] as const;

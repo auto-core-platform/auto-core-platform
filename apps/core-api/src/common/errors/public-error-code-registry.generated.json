@@ -45,6 +45,10 @@
       "public": true,
       "params": []
     },
+    "API_KEY_NOT_RENEWABLE": {
+      "public": true,
+      "params": []
+    },
     "API_KEY_SCOPE_EXCEEDS_CREATOR": {
       "public": true,
       "params": []
@@ -1622,6 +1626,10 @@
     },
     "INVALID_INSPECTION_PAYLOAD": {
       "public": false,
+      "params": []
+    },
+    "INVALID_INSPECTION_TIME": {
+      "public": true,
       "params": []
     },
     "INVALID_MEASUREMENT_PAYLOAD": {

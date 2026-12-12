@@ -468,7 +468,10 @@
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
     "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
-    "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
+    "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs.",
+    "previousDay": "Vortag",
+    "nextDay": "Folgetag",
+    "today": "Heute"
   },
   "pdf": {
     "preparing": "PDF wird erstellt …",

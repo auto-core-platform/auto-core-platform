@@ -68,7 +68,8 @@
       "leaveDays": "Leave (days)",
       "leaveDaysPlaceholder": "e.g. 25",
       "create": "Create",
-      "saving": "Saving..."
+      "saving": "Saving...",
+      "createAnyway": "Create anyway"
     },
     "detailSheet": {
       "title": "Employee Details",
@@ -81,6 +82,12 @@
       "allowanceHint": "Converts to minutes using the current schedule average ({{minutes}} min/day).",
       "carryover": "Carryover this year (days)",
       "carryoverAria": "Carryover this year",
+      "setup": {
+        "title": "Next steps",
+        "schedule": "Check work hours",
+        "site": "Set location",
+        "account": "Link account"
+      },
       "sections": {
         "master": "Details",
         "schedule": "Work schedule",
@@ -148,6 +155,12 @@
         "INTAKE": "Intake",
         "IN_PROGRESS": "In progress"
       }
+    },
+    "duplicate": {
+      "active": "An active employee “{{name}}” already exists.",
+      "inactive": "An inactive employee “{{name}}” already exists.",
+      "open": "Open",
+      "reactivate": "Reactivate"
     }
   },
   "clock": {
@@ -286,8 +299,9 @@
     "myLeaveHint": "Your leave bookings for the selected year.",
     "teamLeave": "Team leave",
     "teamLeaveHint": "Tenant-local month view of booked leave.",
-    "previous": "Previous",
-    "next": "Next",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "currentMonth": "Today",
     "searchPlaceholder": "Search leave...",
     "cancel": "Cancel",
     "cancelConfirmTitle": "Cancel leave",

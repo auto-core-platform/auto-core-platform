@@ -1,4 +1,3 @@
-import { todayInputValue } from '@/lib/date-utils'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -234,7 +233,7 @@ describe('CreditNoteDetailPage', () => {
     renderPage()
 
     const dateInput = screen.getByLabelText(deFinance.columns.date)
-    expect(dateInput).toHaveAttribute('max', todayInputValue())
+    expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
   })
 
   it('AUT-1336: WHEN a future date is typed into the draft THEN a field hint is shown', () => {
@@ -242,7 +241,7 @@ describe('CreditNoteDetailPage', () => {
 
     const dateInput = screen.getByLabelText(deFinance.columns.date)
     expect(screen.queryByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeNull()
-    fireEvent.change(dateInput, { target: { value: '2999-06-01' } })
+    fireEvent.change(dateInput, { target: { value: '2099-06-01' } })
 
     expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
@@ -252,7 +251,6 @@ describe('CreditNoteDetailPage', () => {
     renderPage()
 
     const dateInput = screen.getByLabelText(deFinance.columns.date)
-    expect(dateInput).toHaveAttribute('min', '2026-02-01')
     fireEvent.change(dateInput, { target: { value: '2026-01-31' } })
 
     const hintPrefix = deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim()

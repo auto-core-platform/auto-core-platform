@@ -468,7 +468,10 @@
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
     "invalid": "Please enter a valid date as DD.MM.YYYY.",
-    "outOfRange": "The date is outside the allowed range."
+    "outOfRange": "The date is outside the allowed range.",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today"
   },
   "pdf": {
     "preparing": "Preparing PDF, this may take a few seconds...",
