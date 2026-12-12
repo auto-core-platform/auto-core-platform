@@ -10,6 +10,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import type {
+  CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
@@ -33,6 +34,7 @@ import {
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
+  normalizeCancelReason,
   toLeaveRequestDto,
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
@@ -282,7 +284,10 @@ export class HrLeaveService {
     };
   }
 
-  async cancelLeave(id: string): Promise<LeaveRequestResponseDto> {
+  async cancelLeave(
+    id: string,
+    dto?: CancelLeaveDto,
+  ): Promise<LeaveRequestResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const booking = await this.prisma.leaveRequest.findFirst({
       where: { id, tenant_id: tenantId },
@@ -323,7 +328,10 @@ export class HrLeaveService {
           id: booking.id,
         },
       },
-      data: { status: LeaveRequestStatus.CANCELLED },
+      data: {
+        status: LeaveRequestStatus.CANCELLED,
+        cancel_reason: normalizeCancelReason(dto),
+      },
       include: { employee: true },
     });
 

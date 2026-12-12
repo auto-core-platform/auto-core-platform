@@ -92,6 +92,11 @@ export function InvoiceLineItemsTable({
                     <Search className="h-4 w-4" />
                   </Button>
                 </div>
+                {item.sku ? (
+                  <p className="mt-1 text-xs text-muted-foreground" data-testid={`invoice-line-sku-${index}`}>
+                    {item.sku}
+                  </p>
+                ) : null}
                 {errors.description && (
                   <p id={`${id}-description-error`} role="alert" className="mt-1 text-xs text-destructive">
                     {t('invoiceEditor.lineItemsTable.errors.description')}
@@ -154,7 +159,7 @@ export function InvoiceLineItemsTable({
                 <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">
                   {t('invoiceEditor.lineItemsTable.total')}
                 </span>
-                €{((item.quantity * item.unit_price - invoiceEditorLineDiscount(item)) * (1 + item.tax_rate / 100)).toFixed(2)}
+                {formatCurrency(item.quantity * item.unit_price - invoiceEditorLineDiscount(item))}
                 {invoiceEditorLineDiscount(item) > 0 && (
                   <div className="text-xs font-normal text-muted-foreground" data-testid={`invoice-line-discount-${index}`}>
                     {t('invoiceEditor.lineItemsTable.discountLine', {

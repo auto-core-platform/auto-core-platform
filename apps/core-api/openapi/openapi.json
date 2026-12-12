@@ -22018,6 +22018,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelLeaveDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -33959,6 +33969,10 @@
           },
           "lastUnitCost": {
             "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Catalog unit of the item (pcs, l, m, kg, set)"
           }
         },
         "required": [
@@ -33970,7 +33984,8 @@
           "quantityReceived",
           "quantityInvoiced",
           "quantityPending",
-          "lastUnitCost"
+          "lastUnitCost",
+          "unit"
         ]
       },
       "CreatePartsReservationDto": {
@@ -37530,6 +37545,10 @@
             "nullable": true
           },
           "workshop_task_line_item_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "sku": {
             "type": "string",
             "nullable": true
           },
@@ -60433,6 +60452,10 @@
             "type": "string",
             "nullable": true
           },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdByUserId": {
             "type": "string",
             "nullable": true
@@ -60552,6 +60575,16 @@
           "endOn",
           "employeeId"
         ]
+      },
+      "CancelLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional reason for the cancellation"
+          }
+        }
       },
       "LeavePreviewPartDto": {
         "type": "object",

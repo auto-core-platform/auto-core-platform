@@ -43,6 +43,7 @@
         "date": "Datum",
         "dueDate": "Fällig am",
         "customer": "Kunde",
+        "vehicle": "Fahrzeug",
         "status": "Status",
         "paid": "Bezahlt",
         "outstanding": "Offen",
@@ -314,7 +315,7 @@
       "qty": "Menge",
       "price": "Preis (€)",
       "tax": "USt. (%)",
-      "total": "Summe",
+      "total": "Summe netto",
       "descriptionPlaceholder": "Leistung oder Artikel",
       "searchPartAria": "Teil für Position {{index}} suchen",
       "removeLineAria": "Position {{index}} entfernen",
@@ -340,7 +341,8 @@
       "placeholder": "Lager durchsuchen…",
       "empty": "Keine Teile gefunden.",
       "group": "Lager",
-      "stockLine": "{{sku}} · Bestand: {{quantity}} · €{{price}}"
+      "stockLine": "{{sku}} · Bestand: {{quantity}} · {{price}} netto",
+      "outOfStock": "nicht auf Lager"
     }
   },
   "finalize": {

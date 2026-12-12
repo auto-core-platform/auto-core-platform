@@ -8,7 +8,7 @@ for (const locale of ['de', 'en'] as const) {
     await page.setViewportSize({ width: 375, height: 812 })
     const draft = createMockInvoiceDraft({ id: 'inv-draft-1610', draft_number: 'RE-D-14' })
 
-    const { copy, problems } = await openInvoiceDraft(page, locale, draft, 'SO-2026-3')
+    const { copy, problems } = await openInvoiceDraft(page, locale, draft, undefined, 'SO-2026-3')
 
     await expect(page.getByRole('heading', { name: draftTitlePattern(copy, 'RE-D-14') })).toBeVisible()
     const link = page.getByRole('link', { name: copy.invoices.draft.fromOrder.replace('{{orderNumber}}', 'SO-2026-3') })

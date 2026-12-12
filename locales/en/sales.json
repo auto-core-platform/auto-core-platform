@@ -43,6 +43,7 @@
         "date": "Date",
         "dueDate": "Due date",
         "customer": "Customer",
+        "vehicle": "Vehicle",
         "status": "Status",
         "paid": "Paid",
         "outstanding": "Outstanding",
@@ -314,7 +315,7 @@
       "qty": "Qty",
       "price": "Price (€)",
       "tax": "Tax (%)",
-      "total": "Total",
+      "total": "Total net",
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",
@@ -340,7 +341,8 @@
       "placeholder": "Search inventory…",
       "empty": "No parts found.",
       "group": "Inventory",
-      "stockLine": "{{sku}} · Stock: {{quantity}} · €{{price}}"
+      "stockLine": "{{sku}} · Stock: {{quantity}} · {{price}} net",
+      "outOfStock": "not in stock"
     }
   },
   "finalize": {

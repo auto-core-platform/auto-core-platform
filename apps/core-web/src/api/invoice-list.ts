@@ -73,7 +73,7 @@ function matchesOrderOrAmount(invoice: Invoice, search: string) {
 
 function matchesSearch(invoice: Invoice, search: string) {
   return (
-    [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice), invoice.status].join(' ').toLowerCase().includes(search) ||
+    [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice)].join(' ').toLowerCase().includes(search) ||
     matchesVehicle(invoice, search) || matchesOrderOrAmount(invoice, search)
   )
 }

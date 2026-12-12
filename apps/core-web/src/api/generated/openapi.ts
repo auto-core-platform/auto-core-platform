@@ -10502,6 +10502,8 @@ export interface components {
             quantityInvoiced: number;
             quantityPending: number;
             lastUnitCost: number;
+            /** @description Catalog unit of the item (pcs, l, m, kg, set) */
+            unit: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -11540,6 +11542,7 @@ export interface components {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
+            sku?: string | null;
             description: string;
             /** @example 1.00 */
             quantity: string;
@@ -18177,6 +18180,7 @@ export interface components {
             /** @example 2850 */
             minutesCharged: number;
             note?: string | null;
+            cancelReason?: string | null;
             createdByUserId?: string | null;
             employee?: components["schemas"]["LeaveRequestEmployeeDto"];
             /** Format: date-time */
@@ -18232,6 +18236,10 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+        };
+        CancelLeaveDto: {
+            /** @description Optional reason for the cancellation */
+            reason?: string;
         };
         LeavePreviewPartDto: {
             /** @example 2026 */
@@ -34587,7 +34595,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelLeaveDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

@@ -49,6 +49,14 @@ vi.mock('./usePlannerBookings', () => ({
   usePlannerBookings: plannerMocks.useWorkshopPlannerBookings,
 }))
 
+const CANCEL_SUMMARY = {
+  employeeName: 'Thomas Brunner',
+  startOn: '2026-12-14',
+  endOn: '2026-12-18',
+  minutesCharged: 2400,
+  avgMinutesPerWorkday: 480,
+}
+
 function LocationProbe() {
   const location = useLocation()
   return <span data-testid='location'>{location.pathname + location.search}</span>
@@ -145,7 +153,7 @@ describe('LeaveBookingSheet', () => {
       expect(onShowMonth).toHaveBeenCalledWith('2026-12')
       expect(options.cancel.label).toBe(deHr.leave.bookedToast.undo)
       options.cancel.onClick()
-      await waitFor(() => expect(cancelLeave).toHaveBeenCalledWith('leave-77'))
+      await waitFor(() => expect(cancelLeave).toHaveBeenCalledWith({ id: 'leave-77' }))
       await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledWith(deHr.leave.bookedToast.undone))
     })
 
@@ -516,6 +524,30 @@ describe('LeaveBookingSheet', () => {
     expect(details).not.toHaveTextContent(/5000(?! Min)/)
   })
 
+  it('shows the cancel reason in the detail of a cancelled booking and nothing without one (AUT-1430)', () => {
+    setupMutations()
+    session.role = 'SALES'
+    const { rerender } = render(
+      <MemoryRouter>
+        <LeaveBookingSheet
+          open
+          onOpenChange={vi.fn()}
+          employee={employees[0]}
+          employees={employees}
+          booking={{ ...foreignBooking, status: 'CANCELLED', cancelReason: 'Termin verschoben' }}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('leave-cancel-reason')).toHaveTextContent('Termin verschoben')
+
+    rerender(
+      <MemoryRouter>
+        <LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={{ ...foreignBooking, status: 'CANCELLED' }} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByTestId('leave-cancel-reason')).not.toBeInTheDocument()
+  })
+
   it('shows minutes when the workday of the booking employee is unknown', () => {
     setupMutations()
     session.role = 'ACCOUNTING'
@@ -538,7 +570,7 @@ describe('LeaveBookingSheet', () => {
           employee={employees[0]}
           employees={employees}
           booking={foreignBooking}
-          cancel={{ action, record: { id: foreignBooking.id, canCancel: true, canEdit: true }, context: { onCancel, onEdit: vi.fn() } }}
+          cancel={{ action, record: { id: foreignBooking.id, summary: CANCEL_SUMMARY, canCancel: true, canEdit: true }, context: { onCancel, onEdit: vi.fn() } }}
         />
         <EntityActionConfirmHost />
       </MemoryRouter>,
@@ -547,10 +579,10 @@ describe('LeaveBookingSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
     expect(onCancel).not.toHaveBeenCalled()
     const dialog = screen.getByRole('alertdialog')
-    expect(dialog).toHaveTextContent(deHr.leave.cancelConfirmDescription)
+    expect(dialog).toHaveTextContent('Urlaub von Thomas Brunner, 14.12.2026–18.12.2026 (5 Tage) stornieren?')
     fireEvent.click(within(dialog).getByRole('button', { name: deHr.leave.cancel }))
 
-    expect(onCancel).toHaveBeenCalledWith(foreignBooking.id)
+    expect(onCancel).toHaveBeenCalledWith(foreignBooking.id, undefined)
   })
 
   it.each([
@@ -589,11 +621,11 @@ describe('LeaveBookingSheet', () => {
           booking={foreignBooking}
           cancel={{
             action: createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
-            record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+            record: { id: foreignBooking.id, summary: CANCEL_SUMMARY, canCancel: true, canEdit: true },
             context: { onCancel: vi.fn(), onEdit: vi.fn() },
             edit: {
               action: createHrLeaveEditAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
-              record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+              record: { id: foreignBooking.id, summary: CANCEL_SUMMARY, canCancel: true, canEdit: true },
               context: { onCancel: vi.fn(), onEdit: vi.fn() },
               editing: true,
               onEditingChange,

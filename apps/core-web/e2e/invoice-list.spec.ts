@@ -109,8 +109,72 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await testInfo.attach(attachmentName, { body: await page.screenshot(), contentType: 'image/png' });
   }
 
+  const vehicleRows = [
+    { ...invoiceRows[0], id: 'inv-veh', status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-13', vehicle_id: 'veh-1', vehicle: { id: 'veh-1', plate: 'L-AB 123', make: 'VW', model: 'Crafter' } },
+    { ...invoiceRows[1], id: 'inv-noveh', invoice_number: 'RE-2026-0002' },
+  ];
+
+  async function expectVehicleShown(page: Page, testInfo: TestInfo, attachmentName: string) {
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: vehicleRows, unpaged: 'array' });
+    await openList(page, '');
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'RE-D-13' });
+    await expect(row).toContainText('L-AB 123');
+    await expect(row).toContainText('VW Crafter');
+    await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'RE-2026-0002' })).not.toContainText('VW');
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach(attachmentName, { body: await page.screenshot(), contentType: 'image/png' });
+  }
+
+  const regionFits = async (page: Page) => {
+    const region = (await scrollRegion(page).boundingBox())!;
+    const edges = await Promise.all([
+      page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.total }).boundingBox(),
+      page.locator('thead th').last().boundingBox(),
+    ]);
+    for (const box of edges) expect(box!.x + box!.width).toBeLessThanOrEqual(region.x + region.width + 1);
+  };
+
+  test('AUT-1599: WHEN a draft invoice has a vehicle THEN at 1280px the plate shows under the customer and Summe and the row actions still fit', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectVehicleShown(page, testInfo, 'aut-1599-invoice-list-vehicle-de-1280');
+    await expect(page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.vehicle })).toBeHidden();
+    await expect(page.getByTestId('invoice-customer-vehicle')).toHaveText('L-AB 123 · VW Crafter');
+    await regionFits(page);
+
+    await openList(page, '?cols=vehicle');
+    await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('invoice-customer-vehicle')).toHaveCount(0);
+    await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-1599: WHEN the viewport is 1600px THEN the Fahrzeug column shows plate and model, and cols=vehicle hides it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: vehicleRows, unpaged: 'array' });
+    await openList(page, '');
+    const header = page.getByRole('columnheader', { name: DE_SALES.invoices.list.columns.vehicle });
+    await expect(header).toBeVisible();
+    const row = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-D-13' });
+    await expect(row.locator('td[data-column-id="vehicle"]')).toHaveText('L-AB 123VW Crafter');
+    await expect(page.getByTestId('invoice-customer-vehicle')).toBeHidden();
+    await regionFits(page);
+    await testInfo.attach('aut-1599-invoice-list-vehicle-column-de-1600', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await openList(page, '?cols=vehicle');
+    await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+    await expect(header).toHaveCount(0);
+    await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-1600', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
+
+    test('AUT-1599: WHEN a draft invoice has a vehicle THEN the phone card shows plate and model (375px)', async ({ page }, testInfo) => {
+      await expectVehicleShown(page, testInfo, 'aut-1599-invoice-list-vehicle-de-375');
+      await openList(page, '?cols=vehicle');
+      await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('invoice-customer-vehicle')).toHaveCount(0);
+      await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    });
 
     test('keeps the complete product draft number readable at 375px without UUID fragments', async ({ page }, testInfo) => {
       await expectDraftNumberFits(page, testInfo, 'aut-1027-invoice-list-draft-de-375');
@@ -260,7 +324,12 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     const filterRows = (rows: typeof statusRows, params: URLSearchParams) => {
       // The derived filters answer like the API: OPEN and OVERDUE are issued rows (balance > 0 in these fixtures).
       const wanted = (params.get('status') ?? '').split(',').filter(Boolean).flatMap((value) => (value === 'OPEN' || value === 'OVERDUE' ? ['ISSUED'] : [value]));
-      return wanted.length > 0 ? rows.filter((row) => wanted.includes(row.status)) : rows;
+      const byStatus = wanted.length > 0 ? rows.filter((row) => wanted.includes(row.status)) : rows;
+      // The API searches number and customer name, never the raw status (AUT-1589).
+      const search = (params.get('search') ?? '').toLowerCase();
+      const searchable = (row: (typeof statusRows)[number]) =>
+        [row.invoice_number, row.draft_number, row.customer.company_name].join(' ').toLowerCase();
+      return search ? byStatus.filter((row) => searchable(row).includes(search)) : byStatus;
     };
     const mockStatusList = async (page: Page) => {
       // Shell calls the list page makes besides the invoices; unmocked they would answer 502 without a backend.
@@ -359,6 +428,32 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
         expect(problems).toEqual([]);
       });
     });
+
+    for (const sort of [
+      { mode: 'cursor', query: '' },
+      { mode: 'unpaged', query: '&sortField=status&sortDirection=asc' },
+    ]) {
+      test(`WHEN the list is searched for the raw status DRAFT (${sort.mode} mode) THEN the draft is not found and the empty state shows (desktop and 375px)`, async ({ page }, testInfo) => {
+        const problems = watchForErrors(page);
+        await page.setViewportSize({ width: 1280, height: 800 });
+        const requests = await mockStatusList(page);
+        await openList(page, `?search=DRAFT${sort.query}`);
+
+        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
+        if (sort.mode === 'cursor') await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer');
+        const isCursor = (url: URL) => url.searchParams.get('pagination') === 'cursor';
+        expect(requests.list.some(isCursor)).toBe(sort.mode === 'cursor');
+        expect(requests.list.every((url) => url.searchParams.get('search') === 'DRAFT' || !isCursor(url))).toBe(true);
+        await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        expect(await pageOverflow(page)).toBe(0);
+        await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
+        expect(problems).toEqual([]);
+      });
+    }
 
     test('WHEN a view is saved with Offen active and reopened THEN the chip is pressed again and the request carries OPEN', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
