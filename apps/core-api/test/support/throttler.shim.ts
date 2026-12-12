@@ -77,6 +77,11 @@ interface HitRecord {
 export class ThrottlerStorageService {
   private records = new Map<string, HitRecord>();
 
+  /** Test-only: forget all hits so a long spec stays under per-IP route limits. */
+  reset(): void {
+    this.records.clear();
+  }
+
   async increment(key: string, ttl: number, limit: number) {
     const now = Date.now();
     let record = this.records.get(key);
