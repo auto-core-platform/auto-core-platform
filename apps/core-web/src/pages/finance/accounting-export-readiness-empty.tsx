@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DataTableEmptyState } from '@/components/data-table/data-table-states'
 import { useAccess } from '@/access/use-access'
 import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
+import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { formatIsoDateOnly } from '@/lib/format/display'
 import { resolvePeriodPreset } from '@/lib/period-presets'
@@ -19,69 +21,71 @@ type EmptyStateSource = {
   resetToFirstPage: () => void
 }
 
-/** Empty-state props of the readiness table plus the reset action shown below it. */
+/** Empty-state props of the readiness table plus the reset action shown below it; also runs the Cmd+K `?action=` links. */
 export function useReadinessEmptyState(state: EmptyStateSource, isEmpty: boolean) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  const actions = createAccountingExportReadinessEmptyActions(t)
   const hasListFilter = Boolean(state.reason || state.documentKind || state.tableState.globalFilter)
-  const emptyPeriodState = useEmptyPeriodState(state.period, state.fiscalYearStartMonth, (next) => {
-    state.changePeriod(next)
+  const current = resolvePeriodPreset('currentMonth', new Date(), state.fiscalYearStartMonth)
+  const isCurrent = current.dateFrom === state.period.dateFrom && current.dateTo === state.period.dateTo
+  const showCurrentMonth = () => {
+    state.changePeriod(current)
     state.resetToFirstPage()
-  })
-  const resetListFilters = () => {
+  }
+  const resetFilters = () => {
     state.clearReasonAndKind()
     if (state.tableState.globalFilter) state.changeSearch('')
     state.resetToFirstPage()
   }
-  return {
-    emptyState: hasListFilter ? undefined : emptyPeriodState,
-    resetAction: <ResetFiltersAction visible={hasListFilter && isEmpty} onReset={resetListFilters} />,
-  }
-}
+  // The link's `?action=` leaves the URL first; the action runs after that render, so both URL updates keep their changes.
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  useActionParamDispatch((actionId) => {
+    if (actionId !== actions.currentMonth.id && actionId !== actions.resetFilters.id) return false
+    setPendingId(actionId)
+    return true
+  })
+  const handlers = useRef({ showCurrentMonth, resetFilters })
+  useEffect(() => {
+    handlers.current = { showCurrentMonth, resetFilters }
+  })
+  useEffect(() => {
+    if (!pendingId) return
+    setPendingId(null)
+    if (pendingId === actions.currentMonth.id) handlers.current.showCurrentMonth()
+    else handlers.current.resetFilters()
+  }, [pendingId, actions.currentMonth.id])
 
-/** Empty list without reason, kind or search: the period itself is empty, so offer the current month. */
-function useEmptyPeriodState(
-  period: ExportPeriod,
-  fiscalYearStartMonth: number | null | undefined,
-  onPeriodChange: (period: ExportPeriod) => void,
-): DataTableEmptyState {
-  const { t } = useTranslation('finance')
-  const access = useAccess()
-  const actions = createAccountingExportReadinessEmptyActions(t)
-  const current = resolvePeriodPreset('currentMonth', new Date(), fiscalYearStartMonth)
-  const isCurrent = current.dateFrom === period.dateFrom && current.dateTo === period.dateTo
-  return {
+  const emptyPeriodState: DataTableEmptyState = {
     message: t('accountingExportReadiness.emptyPeriod', {
-      from: formatIsoDateOnly(period.dateFrom),
-      to: formatIsoDateOnly(period.dateTo),
+      from: formatIsoDateOnly(state.period.dateFrom),
+      to: formatIsoDateOnly(state.period.dateTo),
     }),
     action: isCurrent ? undefined : (
       <RegistryActionButton
         className="min-h-11"
         action={actions.currentMonth}
-        record={null}
-        runContext={{ showCurrentMonth: () => onPeriodChange(current) }}
+        record={{}}
+        runContext={{ showCurrentMonth }}
         access={access}
         showIcon={false}
       />
     ),
   }
-}
-
-/** Empty list caused by reason, kind or search: one action clears all three. */
-function ResetFiltersAction({ visible, onReset }: { visible: boolean; onReset: () => void }) {
-  const { t } = useTranslation('finance')
-  const access = useAccess()
-  const actions = createAccountingExportReadinessEmptyActions(t)
-  if (!visible) return null
-  return (
-    <div className="mt-2 flex justify-center">
-      <RegistryActionButton
-        className="min-h-11"
-        action={actions.resetFilters}
-        record={null}
-        runContext={{ resetFilters: onReset }}
-        access={access}
-        showIcon={false}
-      />
-    </div>
-  )
+  return {
+    emptyState: hasListFilter ? undefined : emptyPeriodState,
+    resetAction:
+      hasListFilter && isEmpty ? (
+        <div className="mt-2 flex justify-center">
+          <RegistryActionButton
+            className="min-h-11"
+            action={actions.resetFilters}
+            record={{}}
+            runContext={{ resetFilters }}
+            access={access}
+            showIcon={false}
+          />
+        </div>
+      ) : null,
+  }
 }

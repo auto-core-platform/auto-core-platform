@@ -27,6 +27,8 @@ export type MockReadinessOptions = {
   onRequest?: (params: URLSearchParams) => void;
   /** Serves the documents filtered/sorted/paged like the API; default true. */
   applyQuery?: boolean;
+  /** Only serves documents inside the requested dateFrom/dateTo like the API; default false. */
+  filterByPeriod?: boolean;
   /** Signs in as this role (default: keep the harness default session) and sets the UI language. */
   session?: { role: string; locale?: string };
   /** Legal entity served by `/api/legal-entities`; default `le-1` "Werkstatt GmbH". */
@@ -63,6 +65,11 @@ async function mockSession(page: Page, { role, locale = 'de' }: { role: string; 
   await ensureDefaultScopeContextHandshake(page);
 }
 
+function toBlockers(doc: MockReadinessDocument, status: string) {
+  if (status !== 'BLOCKED') return [];
+  return (doc.blockerCodes ?? [doc.blockerCode ?? 'CANCELLED_DOCUMENT']).map((code) => ({ code, message: 'x' }));
+}
+
 function toRow(doc: MockReadinessDocument) {
   const status = doc.status ?? 'EXPORTABLE';
   return {
@@ -74,18 +81,19 @@ function toRow(doc: MockReadinessDocument) {
     partyName: doc.partyName ?? null,
     grossTotal: doc.grossTotal ?? null,
     status,
-    blockers:
-      status === 'BLOCKED'
-        ? (doc.blockerCodes ?? [doc.blockerCode ?? 'CANCELLED_DOCUMENT']).map((code) => ({ code, message: 'x' }))
-        : [],
+    blockers: toBlockers(doc, status),
     href: doc.href ?? `/sales/invoices/${doc.id}`,
   };
+}
+
+function isInPeriod(date: string, params: URLSearchParams) {
+  return date >= (params.get('dateFrom') ?? '') && date <= (params.get('dateTo') ?? '');
 }
 
 function applyQuery(rows: ReturnType<typeof toRow>[], params: URLSearchParams) {
   const term = (params.get('search') ?? '').toLowerCase();
   const direction = params.get('sortDirection') === 'desc' ? -1 : 1;
-  const filtered = rows.filter((row) => !term || (row.partyName ?? '').toLowerCase().includes(term));
+  const filtered = rows.filter((row) => !term || `${row.partyName ?? ''} ${row.number}`.toLowerCase().includes(term));
   if (params.get('sortField') !== 'gross') return filtered;
   return [...filtered].sort((a, b) => (Number(a.grossTotal ?? 0) - Number(b.grossTotal ?? 0)) * direction);
 }
@@ -105,7 +113,8 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
     options.onRequest?.(url.searchParams);
     const limit = Number(url.searchParams.get('limit') ?? 25);
     const current = Number(url.searchParams.get('page') ?? 1);
-    const matching = options.applyQuery === false ? rows : applyQuery(rows, url.searchParams);
+    const inPeriod = options.filterByPeriod ? rows.filter((row) => isInPeriod(row.date, url.searchParams)) : rows;
+    const matching = options.applyQuery === false ? inPeriod : applyQuery(inPeriod, url.searchParams);
     const blocked = rows.filter((row) => row.status === 'BLOCKED').length;
     return route.fulfill({
       status: 200,

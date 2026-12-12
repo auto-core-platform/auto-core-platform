@@ -4,8 +4,8 @@ import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-
 
 /** Page-only empty-state actions; the page itself is already gated, so any member who sees it may run them. */
 export function createAccountingExportReadinessEmptyActions(t: TFunction<'finance'>): {
-  currentMonth: EntityActionDefinition<null, { showCurrentMonth: () => void }>
-  resetFilters: EntityActionDefinition<null, { resetFilters: () => void }>
+  currentMonth: EntityActionDefinition<object, { showCurrentMonth: () => void }>
+  resetFilters: EntityActionDefinition<object, { resetFilters: () => void }>
 } {
   return {
     currentMonth: {

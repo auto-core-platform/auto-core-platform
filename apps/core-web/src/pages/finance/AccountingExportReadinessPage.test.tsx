@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { resolvePeriodPreset } from '@/lib/period-presets'
 import * as readinessApi from '@/api/useAccountingExportReadiness'
 import * as siteAdminApi from '@/api/site-admin'
 import deErrors from '../../../../../locales/de/errors.json'
@@ -402,9 +403,32 @@ describe('AccountingExportReadinessPage', () => {
     expect(screen.queryByRole('button', { name: deFinance.accountingExportReadiness.resetFilters })).toBeNull()
     fireEvent.click(empty.getByRole('button', { name: deFinance.accountingExportReadiness.currentMonth }))
 
-    const last = asMock(readinessApi.useAccountingExportReadiness).mock.lastCall?.[0] as { dateFrom: string; dateTo: string }
-    expect(last.dateFrom).not.toBe('2020-11-01')
-    expect(last.dateFrom.endsWith('-01')).toBe(true)
+    const current = resolvePeriodPreset('currentMonth', new Date())
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: current.dateFrom, dateTo: current.dateTo }),
+    )
+  })
+
+  it('WHEN the empty period is already the current month THEN no current-month action is offered (AUT-1306)', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { ...readinessResponse.meta, total: 0 } } })
+    const current = resolvePeriodPreset('currentMonth', new Date())
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=${current.dateFrom}&dateTo=${current.dateTo}`,
+    )
+
+    const empty = within(screen.getByText(/Im Zeitraum .* gibt es keine Belege\./).closest('td')!)
+    expect(empty.queryByRole('button')).toBeNull()
+  })
+
+  it('WHEN the URL carries ?action=accountingExportReadiness.currentMonth THEN the current month is queried (AUT-1306, Cmd+K)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2020-11-01&dateTo=2020-11-30&action=accountingExportReadiness.currentMonth`,
+    )
+
+    const current = resolvePeriodPreset('currentMonth', new Date())
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: current.dateFrom, dateTo: current.dateTo }),
+    )
   })
 
   it('WHEN a reason filter empties the list THEN Filter zurücksetzen clears it (AUT-1306)', () => {
