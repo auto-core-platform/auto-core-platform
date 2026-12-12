@@ -137,24 +137,15 @@ test.describe('AUT-663: global search palette', () => {
     await testInfo.attach('global-search-plus-phone-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  for (const [query, slug] of [['Neuer Kundenauftrag', 'neuer-kundenauftrag'], ['Auftrag anlegen', 'auftrag-anlegen'], ['neu Kundenauftrag', 'neu-kundenauftrag']]) {
-    test(`AUT-1637: WHEN "${query}" is typed THEN the create-sales-order action is offered without errors`, async ({ page }, testInfo) => {
-      const errors = collectErrors(page);
-      await mockSearch(page);
-      await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto('/dashboard');
-
-      const input = await openPalette(page);
-      await input.fill(query);
-
-      await expect(page.getByRole('option', { name: /Kundenauftrag anlegen/ })).toBeVisible();
-      expect(errors).toEqual([]);
-      await testInfo.attach(`palette-create-sales-order-${slug}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
-    });
-  }
-
-  for (const [query, slug, label] of [['Kunde anlegen', 'kunde-anlegen', /Kunde anlegen/], ['Fahrzeug anlegen', 'fahrzeug-anlegen', /Fahrzeug anlegen/], ['Bestellung erstellen', 'bestellung-erstellen', /Bestellung anlegen/]] as const) {
-    test(`AUT-1637: WHEN "${query}" is typed THEN the create action is offered at 375px`, async ({ page }, testInfo) => {
+  for (const [query, slug, label, selected = label] of [
+    ['Neuer Kundenauftrag', 'sales-order-neuer-kundenauftrag', /Kundenauftrag anlegen/],
+    ['Auftrag anlegen', 'sales-order-auftrag-anlegen', /Kundenauftrag anlegen/, /Werkstattauftrag anlegen/],
+    ['neu Kundenauftrag', 'sales-order-neu-kundenauftrag', /Kundenauftrag anlegen/],
+    ['Kunde anlegen', 'kunde-anlegen', /Kunde anlegen/],
+    ['Fahrzeug anlegen', 'fahrzeug-anlegen', /Fahrzeug anlegen/],
+    ['Bestellung erstellen', 'bestellung-erstellen', /Bestellung anlegen/],
+  ] as readonly (readonly [string, string, RegExp, RegExp?])[]) {
+    test(`AUT-1637: WHEN "${query}" is typed THEN the create action is offered and preselected at 375px`, async ({ page }, testInfo) => {
       const errors = collectErrors(page);
       await mockSearch(page);
       await page.setViewportSize({ width: 375, height: 812 });
@@ -164,6 +155,7 @@ test.describe('AUT-663: global search palette', () => {
       await input.fill(query);
 
       await expect(page.getByRole('option', { name: label })).toBeVisible();
+      await expect(page.getByRole('option', { selected: true })).toHaveAccessibleName(selected);
       expect(errors).toEqual([]);
       await testInfo.attach(`palette-create-${slug}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
     });

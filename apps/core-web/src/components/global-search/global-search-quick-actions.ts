@@ -17,15 +17,23 @@ export type QuickActionSection = {
   items: QuickAction[]
 }
 
+const includesAll = (text: string, words: string[]) => words.every((word) => text.toLowerCase().includes(word))
+
 /** True when every whitespace-separated word of the query appears in the action's text, in any order. */
 function matchesQuickAction(item: QuickAction, words: string[]): boolean {
-  const haystack = [item.label, item.description, item.keywords ?? ''].join(' ').toLowerCase()
-  return words.every((word) => haystack.includes(word))
+  return includesAll([item.label, item.description, item.keywords ?? ''].join(' '), words)
+}
+
+/** Actions whose label alone covers the query rank before those matching only via description or keywords. */
+function rankByLabelMatch(items: QuickAction[], words: string[]): QuickAction[] {
+  const labelMatches = items.filter((item) => includesAll(item.label, words))
+  return [...labelMatches, ...items.filter((item) => !labelMatches.includes(item))]
 }
 
 /**
  * Keeps the actions whose label, description or keywords contain every word of the query (word
- * order does not matter), dropping sections that end up empty. An empty query returns every section.
+ * order does not matter), label matches first, dropping sections that end up empty. An empty query
+ * returns every section.
  */
 export function filterQuickActionSections(
   sections: QuickActionSection[],
@@ -35,6 +43,6 @@ export function filterQuickActionSections(
   if (words.length === 0) return sections
 
   return sections
-    .map((section) => ({ ...section, items: section.items.filter((item) => matchesQuickAction(item, words)) }))
+    .map((section) => ({ ...section, items: rankByLabelMatch(section.items.filter((item) => matchesQuickAction(item, words)), words) }))
     .filter((section) => section.items.length > 0)
 }

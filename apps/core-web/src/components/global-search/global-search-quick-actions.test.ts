@@ -51,4 +51,18 @@ describe('filterQuickActionSections', () => {
     expect(labelsOf(filterQuickActionSections(withKeywords, 'new purchase'))).toEqual(['Create Purchase Order'])
     expect(filterQuickActionSections(withKeywords, 'new zzz')).toEqual([])
   })
+
+  it('ranks label matches before description-only matches', () => {
+    const ranked: QuickActionSection[] = [
+      {
+        heading: 'Create',
+        items: [
+          { href: '/estimate', icon: Truck, label: 'New estimate', description: 'Pick customer and vehicle.', keywords: 'create' },
+          { href: '/customer', icon: Truck, label: 'Create customer', description: 'Capture a customer.' },
+        ],
+      },
+    ]
+
+    expect(filterQuickActionSections(ranked, 'create customer').flatMap((section) => section.items.map((item) => item.href))).toEqual(['/customer', '/estimate'])
+  })
 })

@@ -173,6 +173,16 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(found).toContain(href)
   })
 
+  it.each([
+    ['Kunde anlegen', '/customers?action=customer.create'],
+    ['Fahrzeug anlegen', '/vehicles?action=vehicle.create'],
+    ['Neuer Kundenauftrag', '/sales-orders/new'],
+  ])('WHEN the user types "%s" THEN %s is the first create action (AUT-1637)', async (query, href) => {
+    await ensureNamespaceLoaded('nav')
+    const [first] = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+    expect(first).toBe(href)
+  })
+
   it('WHEN a create synonym is typed THEN non-create entries like Fehlteile bestellen stay out (AUT-1637)', async () => {
     await ensureNamespaceLoaded('nav')
     const found = getPaletteSections(context('OWNER'), 'neu anlegen').flatMap((section) => hrefs(section))
