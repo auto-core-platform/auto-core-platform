@@ -29,7 +29,12 @@ const HIT = {
   hitToken: 'hit-1',
 }
 
-async function openFitmentSearch(page: Page, language: 'de' | 'en', vehicle: Record<string, unknown>) {
+async function openFitmentSearch(
+  page: Page,
+  language: 'de' | 'en',
+  vehicle: Record<string, unknown>,
+  searchRequests: { count: number } = { count: 0 },
+) {
   await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
   const workshop = new WorkshopPOM(page)
   await workshop.mockOrderDetails('WS-COMPACT-001', { make: 'Skoda', model: 'Octavia' })
@@ -37,8 +42,9 @@ async function openFitmentSearch(page: Page, language: 'de' | 'en', vehicle: Rec
   await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/external/assembly-groups'), (route) =>
     route.fulfill(json({ groups: [] })),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/external/search'), (route) =>
-    route.fulfill(
+  await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/external/search'), (route) => {
+    searchRequests.count += 1
+    return route.fulfill(
       json({
         concern: 'PARTS',
         sourceUsed: 'AFTERMARKET',
@@ -48,8 +54,8 @@ async function openFitmentSearch(page: Page, language: 'de' | 'en', vehicle: Rec
         retryOemAvailable: false,
         items: [HIT],
       }),
-    ),
-  )
+    )
+  })
   await workshop.gotoOrder('WS-COMPACT-001')
   // WorkshopPOM.openTask waits for a German placeholder, so open the task row directly for EN.
   await page.locator('[data-workshop-task-row="true"]').filter({ hasText: 'General Inspection' }).first().click()
@@ -67,8 +73,9 @@ for (const { language, copy, width } of CASES) {
   test.describe(`Part search dialog is compact (${language}, ${width}px, AUT-2260)`, () => {
     test.use({ viewport: { width, height: 812 } })
 
-    test('WHEN Passende Teile suchen is opened THEN no subtitle or banner is shown and search shows a result', async ({ page }, testInfo) => {
-      const dialog = await openFitmentSearch(page, language, RESOLVED_VEHICLE)
+    test('WHEN Passende Teile suchen is opened THEN no subtitle or stale banner is shown and search shows a stable result', async ({ page }, testInfo) => {
+      const searchRequests = { count: 0 }
+      const dialog = await openFitmentSearch(page, language, RESOLVED_VEHICLE, searchRequests)
       const fm = copy.catalog.fitmentModal
       await expect(dialog.getByText(fm.title)).toBeVisible()
 
@@ -85,9 +92,13 @@ for (const { language, copy, width } of CASES) {
       await expect(result).toHaveCount(1)
       await expect(result).toContainText(HIT.name)
       await expect(result).toContainText(HIT.articleNumber)
+      // The result must stay: a re-created callback used to re-run the search in a loop (skeletons, repeated requests).
+      await page.waitForTimeout(1000)
+      await expect(result).toBeVisible()
+      expect(searchRequests.count).toBe(1)
 
       await testInfo.attach(`fitment-search-compact-${language}-${width}`, {
-        body: await page.screenshot(),
+        body: await dialog.screenshot(),
         contentType: 'image/png',
       })
     })
