@@ -8770,6 +8770,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-api-keys/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantApiKeyController_listRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-api-keys/{id}/revoke": {
         parameters: {
             query?: never;
@@ -20906,6 +20922,31 @@ export interface components {
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        TenantApiKeyRequestEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example GET */
+            method: string | null;
+            /**
+             * @description Route template, never the raw URL or query string.
+             * @example /api/public/v1/customers
+             */
+            route: string | null;
+            /** @example customers:read */
+            scope: string | null;
+            httpStatus: number | null;
+            /** @enum {string} */
+            outcome: "EXECUTED" | "REFUSED" | "FAILED";
+            reason: string | null;
+        };
+        TenantApiKeyRequestPageResponseDto: {
+            data: components["schemas"]["TenantApiKeyRequestEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         WebhookEndpointListItemDto: {
             /** Format: uuid */
@@ -38479,6 +38520,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantApiKeyCreatedResponseDto"];
+                };
+            };
+        };
+    };
+    TenantApiKeyController_listRequests: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantApiKeyRequestPageResponseDto"];
                 };
             };
         };

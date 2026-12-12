@@ -28599,6 +28599,57 @@
         ]
       }
     },
+    "/api/tenant-api-keys/{id}/requests": {
+      "get": {
+        "operationId": "TenantApiKeyController_listRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApiKeyRequestPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-api-keys"
+        ]
+      }
+    },
     "/api/tenant-api-keys/{id}/revoke": {
       "post": {
         "operationId": "TenantApiKeyController_revoke",
@@ -68967,6 +69018,87 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "TenantApiKeyRequestEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "example": "GET"
+          },
+          "route": {
+            "type": "string",
+            "nullable": true,
+            "example": "/api/public/v1/customers",
+            "description": "Route template, never the raw URL or query string."
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true,
+            "example": "customers:read"
+          },
+          "httpStatus": {
+            "type": "number",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "EXECUTED",
+              "REFUSED",
+              "FAILED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "method",
+          "route",
+          "scope",
+          "httpStatus",
+          "outcome",
+          "reason"
+        ]
+      },
+      "TenantApiKeyRequestPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantApiKeyRequestEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "WebhookEndpointListItemDto": {
