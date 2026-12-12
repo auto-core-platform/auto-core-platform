@@ -370,7 +370,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     deactivateDefinitions,
     deactivateContext,
     access,
-    t('employees.pageTitle'),
+    t('layout.tabs.employees'),
   )
 
   const handleSaveLeave = React.useCallback(async () => {
