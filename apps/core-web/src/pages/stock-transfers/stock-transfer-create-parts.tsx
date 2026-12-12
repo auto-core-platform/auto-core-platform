@@ -119,7 +119,9 @@ function PartResults({
     )
   }
 
-  return results.map((item, index) => (
+  return (
+    <div role="listbox" aria-label={t('inventory:stockTransfers.create.partResultsAria')}>
+      {results.map((item, index) => (
     <button
       key={item.id}
       type="button"
@@ -144,7 +146,9 @@ function PartResults({
         ) : null}
       </span>
     </button>
-  ))
+      ))}
+    </div>
+  )
 }
 
 /** Enter that arrived while results were still loading; taken over as soon as they are in. */
@@ -166,6 +170,10 @@ function usePartCombobox({
   useEffect(() => {
     setActiveIndex(-1)
   }, [query, resultKey])
+
+  useEffect(() => {
+    pendingEnter.current = false
+  }, [query])
 
   useEffect(() => {
     if (!pendingEnter.current || isSearching) return
@@ -236,8 +244,6 @@ export function PartSearch({
       {open ? (
         <div
           id="transfer-part-listbox"
-          role="listbox"
-          aria-label={t('inventory:stockTransfers.create.partResultsAria')}
           className="max-h-40 overflow-y-auto rounded-md border border-border"
         >
           <PartResults

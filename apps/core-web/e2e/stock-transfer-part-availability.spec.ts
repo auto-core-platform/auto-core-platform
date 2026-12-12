@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { trackErrors } from "./utils/track-errors";
 import { DE_INVENTORY } from "./helpers/de-inventory";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import {
@@ -42,7 +43,9 @@ type Mocks = {
 
 async function mockTransferDialog(
   page: Page,
-  options: Pick<Mocks, "stockStatus" | "parts"> = {},
+  options: Pick<Mocks, "stockStatus" | "parts"> & {
+    inventoryDelayMs?: number;
+  } = {},
 ): Promise<Mocks> {
   const mocks: Mocks = { ...options, stockRequests: [], created: [] };
   const json = (body: unknown, status = 200) => ({
@@ -51,14 +54,19 @@ async function mockTransferDialog(
     body: JSON.stringify(body),
   });
 
+  await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) =>
+    route.fulfill(json([])),
+  );
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) =>
     route.fulfill(json([GRZ])),
   );
   await page.route(AutoCorePage.apiRouteMatcher("/api/sites"), (route) =>
     route.fulfill(json([VIE, GRZ])),
   );
-  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) =>
-    route.fulfill(
+  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), async (route) => {
+    if (options.inventoryDelayMs)
+      await new Promise((resolve) => setTimeout(resolve, options.inventoryDelayMs));
+    await route.fulfill(
       json(
         createMockListResponse(
           (mocks.parts ?? PARTS).map((part) =>
@@ -70,8 +78,8 @@ async function mockTransferDialog(
           ),
         ),
       ),
-    ),
-  );
+    );
+  });
   await page.route(/\/api\/inventory\/stock-at-site\?/, (route) => {
     const url = new URL(route.request().url());
     mocks.stockRequests.push(url.searchParams.get("siteId") ?? "");
@@ -232,6 +240,7 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
       page,
     }, testInfo) => {
       await page.setViewportSize(size);
+      const errors = trackErrors(page);
       await mockTransferDialog(page, { parts: [PARTS[1]] });
       await openDialogFromVienna(page, "OF-1007");
       const search = page.locator("#transfer-part-search");
@@ -251,6 +260,7 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
       await qty.fill("3");
       await qty.press("Enter");
       await expect(search).toBeFocused();
+      expect(errors).toEqual([]);
     });
   }
 
@@ -302,5 +312,48 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
       body: await page.screenshot(),
       contentType: "image/png",
     });
+  });
+
+  test("WHEN Enter is pressed while results still load THEN the part is taken once they arrive", async ({
+    page,
+  }, testInfo) => {
+    await mockTransferDialog(page, { parts: [PARTS[1]], inventoryDelayMs: 800 });
+    await openDialogFromVienna(page, "OF-1007");
+    const search = page.locator("#transfer-part-search");
+    await expect(page.getByText(DE_INVENTORY.shared.searching)).toBeVisible();
+    await search.press("Enter");
+    await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(0);
+    await expect(page.getByLabel(/Angefragte Menge für OF-1007-MAH/)).toBeFocused();
+    await testInfo.attach("transfer-part-enter-while-loading-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+
+  test("WHEN Enter is pressed while loading and the query changes THEN the old Enter is dropped", async ({
+    page,
+  }) => {
+    await mockTransferDialog(page, { parts: [PARTS[1]], inventoryDelayMs: 500 });
+    await openDialogFromVienna(page, "OF-1007");
+    const search = page.locator("#transfer-part-search");
+    await search.press("Enter");
+    await search.pressSequentially("X");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(0);
+  });
+
+  test("WHEN a part already in the request is taken again THEN an error shows and the search is cleared", async ({
+    page,
+  }) => {
+    await mockTransferDialog(page, { parts: [PARTS[1]] });
+    await openDialogFromVienna(page, "OF-1007");
+    const search = page.locator("#transfer-part-search");
+    await search.press("Enter");
+    await search.focus();
+    await search.fill("OF-1007");
+    await search.press("Enter");
+    await expect(page.getByText(create.partAlreadyAdded)).toBeVisible();
+    await expect(search).toHaveValue("");
+    await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(1);
   });
 });
