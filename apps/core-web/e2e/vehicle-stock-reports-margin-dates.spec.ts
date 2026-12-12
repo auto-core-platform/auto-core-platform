@@ -31,6 +31,7 @@ for (const { slug, instant, expected } of [
     await expect(page.getByText('Keine abgerechneten Verkäufe im Zeitraum.')).toBeVisible();
     await expect(page.getByText(/Seite 1 von/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Filter zurücksetzen' })).toBeVisible();
-    await testInfo.attach(`vehicle-stock-margin-dates-${slug}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
+    await page.getByRole('button', { name: 'Filter zurücksetzen' }).scrollIntoViewIfNeeded();
+    await testInfo.attach(`vehicle-stock-margin-dates-${slug}-de-375`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 }
