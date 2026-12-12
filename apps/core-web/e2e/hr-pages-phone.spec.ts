@@ -215,7 +215,8 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
         const seen = new Set<string>()
         ;(window as unknown as { __chips: Set<string> }).__chips = seen
         new MutationObserver(() => {
-          for (const node of document.querySelectorAll('span')) {
+          // The chip only: the team calendar rows (leave-rest-*) show other employees' remaining leave.
+          for (const node of document.querySelectorAll('span:not([data-testid^="leave-rest-"])')) {
             if (node.textContent?.startsWith('Rest ')) seen.add(node.textContent)
           }
         }).observe(document, { childList: true, subtree: true, characterData: true })
