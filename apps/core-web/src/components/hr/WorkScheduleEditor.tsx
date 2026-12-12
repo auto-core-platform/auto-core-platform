@@ -10,6 +10,7 @@ import {
 } from '@/api/hr'
 import { useMySites } from '@/api/sites'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
@@ -379,12 +380,7 @@ export function WorkScheduleEditor({
           </div>
           <div className='space-y-2'>
             <Label htmlFor='schedule-effective-from'>{t('workSchedule.effectiveFrom')}</Label>
-            <Input
-              id='schedule-effective-from'
-              type='date'
-              value={effectiveFrom}
-              onChange={(event) => setEffectiveFrom(event.target.value)}
-            />
+            <DateField id='schedule-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
           <Button
@@ -427,12 +423,7 @@ export function WorkScheduleEditor({
           </div>
           <div className='space-y-2'>
             <Label htmlFor='schedule-new-effective-from'>{t('workSchedule.effectiveFrom')}</Label>
-            <Input
-              id='schedule-new-effective-from'
-              type='date'
-              value={effectiveFrom}
-              onChange={(event) => setEffectiveFrom(event.target.value)}
-            />
+            <DateField id='schedule-new-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
           <div className='flex flex-wrap gap-2'>

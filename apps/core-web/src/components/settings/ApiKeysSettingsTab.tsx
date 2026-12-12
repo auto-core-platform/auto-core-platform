@@ -39,6 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { OneTimeSecretDialog, OneTimeSecretField } from './OneTimeSecretDialog'
@@ -355,13 +356,7 @@ export function ApiKeysSettingsTab() {
 
             <div className='space-y-2'>
               <Label htmlFor='api-key-expires'>{t('apiKeys.createDialog.expires')}</Label>
-              <Input
-                id='api-key-expires'
-                type='date'
-                min={todayIso}
-                value={createExpiresOn}
-                onChange={(event) => setCreateExpiresOn(event.target.value)}
-              />
+              <DateField id='api-key-expires' minDate={todayIso} value={createExpiresOn} onChange={setCreateExpiresOn} />
             </div>
 
             {createError ? (

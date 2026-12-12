@@ -165,7 +165,7 @@ describe('VehicleSalePage new sale', () => {
     createSale.mockResolvedValue({ id: 'sale-new' })
     renderSalePage('/vehicle-stock/sales/new?vehicleId=vehicle-1')
 
-    expect(screen.getByLabelText(sale.contractDate)).toHaveValue('2026-10-20')
+    expect(screen.getByLabelText(sale.contractDate)).toHaveValue('20.10.2026')
     fireEvent.click(screen.getByRole('button', { name: 'pick private buyer' }))
     fireEvent.change(screen.getByLabelText(sale.salePriceGross), { target: { value: '15000' } })
     await advance(749)
@@ -357,8 +357,8 @@ describe('VehicleSalePage buyer and Gewährleistung fields', () => {
     renderSalePage()
 
     expect(screen.getByLabelText(sale.salePriceGross)).toHaveValue(12500)
-    expect(screen.getByLabelText(sale.contractDate)).toHaveValue('2026-09-30')
-    expect(screen.getByLabelText(sale.handoverDate)).toHaveValue('2026-10-02')
+    expect(screen.getByLabelText(sale.contractDate)).toHaveValue('30.09.2026')
+    expect(screen.getByLabelText(sale.handoverDate)).toHaveValue('02.10.2026')
     expect(screen.getByLabelText(sale.warranty.note)).toHaveValue('Ohne Batterie')
     expect(screen.getByLabelText(sale.warranty.monthsAria)).toHaveValue(24)
     expect(screen.getByLabelText(sale.warranty.terms)).toHaveValue('Nur Motor')
