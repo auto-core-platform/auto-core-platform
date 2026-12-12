@@ -47,6 +47,22 @@ function rowFor(page: Page, text: string) {
   return page.locator('[data-table-row="true"]').filter({ hasText: text }).first();
 }
 
+/** Console errors, uncaught page errors and failed API-key responses of the flow (failed loads of unmocked shell calls are not part of it). */
+function trackFlowErrors(page: Page): string[] {
+  const errors: string[] = [];
+  const isFlowUrl = (url: string) => /\/api\/tenant-api-keys/.test(url);
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const isResourceNoise = message.text().startsWith("Failed to load resource") && !isFlowUrl(message.location().url);
+    if (!isResourceNoise) errors.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("response", (response) => {
+    if (response.status() >= 400 && isFlowUrl(response.url())) errors.push(`${response.status()} ${response.url()}`);
+  });
+  return errors;
+}
+
 /** Stateful fake of the tenant API key endpoints. Keeps the calls so tests can assert on them. */
 async function mockApiKeys(page: Page, initial: MockKey[]) {
   const keys = [...initial];
@@ -299,6 +315,7 @@ test.describe("Blueprint: API keys settings", () => {
   ]) {
     test(`shows executed and refused requests of one key (${viewport.name}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const flowErrors = trackFlowErrors(page);
       await mockSettingsBootstrap(page);
       await mockApiKeys(page, [seededKey]);
       const requested: string[] = [];
@@ -351,6 +368,7 @@ test.describe("Blueprint: API keys settings", () => {
       await expect(entries.nth(1)).toContainText(`${DE_SETTINGS.apiKeys.requests.outcomes.EXECUTED} · HTTP 200`);
       expect(requested).toContain("/api/tenant-api-keys/key-warehouse-bi/requests");
       expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+      expect(flowErrors).toEqual([]);
 
       await testInfo.attach(`api-key-requests-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -360,6 +378,7 @@ test.describe("Blueprint: API keys settings", () => {
   }
 
   test("shows an empty state for a key without requests", async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
     await mockSettingsBootstrap(page);
     await mockApiKeys(page, [seededKey]);
     await page.route(/\/api\/tenant-api-keys\/[^/]+\/requests/, async (route) => {
@@ -374,6 +393,7 @@ test.describe("Blueprint: API keys settings", () => {
     await rowFor(page, "Warehouse BI").getByRole("button", { name: DE_SETTINGS.apiKeys.requestsButton }).click();
     const dialog = page.getByRole("dialog", { name: "Zugriffe: Warehouse BI" });
     await expect(dialog.getByText(DE_SETTINGS.apiKeys.requests.empty)).toBeVisible();
+    expect(flowErrors).toEqual([]);
     await testInfo.attach("api-key-requests-empty-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 
