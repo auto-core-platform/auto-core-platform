@@ -201,3 +201,10 @@ export function toLeaveRequestDto(
 export function minutesToHours(minutes: number): string {
   return String(Math.round((minutes / 60) * 10) / 10);
 }
+
+/** The optional cancel reason, trimmed; blank means none. */
+export function normalizeCancelReason(dto?: {
+  reason?: string;
+}): string | null {
+  return dto?.reason?.trim() || null;
+}

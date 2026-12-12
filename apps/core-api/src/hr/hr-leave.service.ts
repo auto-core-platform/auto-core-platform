@@ -34,6 +34,7 @@ import {
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
+  normalizeCancelReason,
   toLeaveRequestDto,
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
@@ -285,7 +286,7 @@ export class HrLeaveService {
 
   async cancelLeave(
     id: string,
-    dto: CancelLeaveDto = {},
+    dto?: CancelLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const booking = await this.prisma.leaveRequest.findFirst({
@@ -329,7 +330,7 @@ export class HrLeaveService {
       },
       data: {
         status: LeaveRequestStatus.CANCELLED,
-        cancel_reason: dto.reason?.trim() || null,
+        cancel_reason: normalizeCancelReason(dto),
       },
       include: { employee: true },
     });
