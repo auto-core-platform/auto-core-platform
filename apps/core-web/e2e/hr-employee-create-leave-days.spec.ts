@@ -186,7 +186,17 @@ for (const width of [1280, 375]) {
       await dialog.getByLabel(label).fill('-1')
       await dialog.getByRole('button', { name: 'Anlegen' }).click()
 
-      await expect(page.getByText(message)).toBeVisible()
+      const toast = page.locator('[data-sonner-toast][data-type="error"]')
+      await expect(toast).toHaveText(message)
+      await expect(toast).toHaveCSS('opacity', '1')
+      // The toast slides in from the bottom: wait until it rests fully inside the viewport.
+      await expect
+        .poll(async () => {
+          const box = await toast.boundingBox()
+          return box !== null && box.y + box.height <= 812 && box.x >= 0 && box.x + box.width <= width
+        })
+        .toBe(true)
+      await page.waitForTimeout(400)
       await expect(page.getByText('Mitarbeiter konnte nicht angelegt werden')).toHaveCount(0)
       expect(posted()).toBeNull()
       await testInfo.attach(`hr-employee-create-${slug}-invalid-de-${width}`, {
