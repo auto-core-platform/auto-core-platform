@@ -2231,7 +2231,10 @@
     "logo": {
       "label": "Logo",
       "hint": "{{types}} · max {{maxMiB}} MiB.",
-      "selected": "Selected logo asset: {{id}}",
+      "previewAlt": "Logo preview: {{name}}",
+      "fallbackName": "Logo",
+      "dimensions": "{{width}} × {{height}} px",
+      "replace": "Replace",
       "remove": "Remove logo",
       "uploading": "Uploading and validating logo…",
       "refreshStatus": "Refresh validation status"

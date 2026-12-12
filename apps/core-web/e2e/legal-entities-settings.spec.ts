@@ -626,6 +626,71 @@ test.describe('Legal entities seller settings', () => {
       expect(problems).toEqual([]);
     });
 
+    test('AUT-1657 WHEN a logo is stored THEN the branding section shows the image and filename and no asset id', async ({
+      page,
+    }, testInfo) => {
+      const problems = trackErrors(page);
+      const logoId = '86e42481-870e-4e47-b321-5ac6d9537fc2';
+      await mockEntities(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-a/document-branding'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...BRANDING, activeTheme: { ...BRANDING.activeTheme, logoAssetId: logoId } }),
+        }),
+      );
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/legal-entities/le-a/document-branding/assets/${logoId}`),
+        (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              id: logoId,
+              purpose: 'LOGO',
+              state: 'READY',
+              detectedMimeType: 'image/png',
+              byteLength: 70,
+              pixelWidth: 1,
+              pixelHeight: 1,
+              failureCode: null,
+              originalFilename: 'autohaus-logo.png',
+              pagePreviewAvailable: false,
+              createdAt: '2026-12-01T10:00:00.000Z',
+              expiresAt: null,
+            }),
+          }),
+      );
+      const onePixelPng = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/legal-entities/le-a/document-branding/assets/${logoId}/content`),
+        (route) => route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng }),
+      );
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/branding');
+      const preview = page.getByTestId('brand-logo-preview');
+      await expect(preview.getByText('autohaus-logo.png')).toBeVisible();
+      await expect(preview.getByRole('img')).toBeVisible();
+      await expect(preview.getByRole('button', { name: DE_SETTINGS.documentBranding.logo.replace })).toBeVisible();
+      await expect(preview.getByRole('button', { name: DE_SETTINGS.documentBranding.logo.remove })).toBeVisible();
+      await expect(page.locator('main')).not.toContainText(logoId);
+      await preview.scrollIntoViewIfNeeded();
+      await testInfo.attach('branding-logo-preview-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await page.setViewportSize({ width: 375, height: 812 });
+      await preview.scrollIntoViewIfNeeded();
+      await expect(preview.getByRole('img')).toBeVisible();
+      await testInfo.attach('branding-logo-preview-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+
     test('WHEN the Buchhaltung section opens THEN it shows status and a link to Finanzen with the entity', async ({
       page,
     }, testInfo) => {

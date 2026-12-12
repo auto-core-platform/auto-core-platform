@@ -13,6 +13,7 @@ import {
   type DocumentBrandProfile,
 } from "@/api/document-branding";
 import { fetchWithAuth } from "@/api/client";
+import { useLetterheadPreviewUrl } from "./use-letterhead-preview-url";
 import { getErrorCode, getErrorMessage } from "@/lib/error-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -316,35 +317,4 @@ export function LetterheadSourceAsset({
       )}
     </div>
   );
-}
-
-function useLetterheadPreviewUrl(previewPath: string | null): string | null {
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    let active = true;
-    let objectUrl: string | null = null;
-    setPreviewUrl(null);
-    if (!previewPath) return () => undefined;
-
-    void (async () => {
-      try {
-        const response = await fetchWithAuth(previewPath);
-        if (!active || !response.ok) return;
-        const blob = await response.blob();
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setPreviewUrl(objectUrl);
-      } catch {
-        if (active) setPreviewUrl(null);
-      }
-    })();
-
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [previewPath]);
-
-  return previewUrl;
 }
