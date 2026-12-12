@@ -35,7 +35,7 @@
   "groups": {
     "company": "Company",
     "workshop": "Workshop",
-    "finance": "Finance",
+    "finance": "Accounting",
     "system": "System"
   },
   "descriptions": {
@@ -1162,6 +1162,7 @@
     }
   },
   "voiceTranslation": {
+    "loadFailed": "Settings could not be loaded.",
     "loading": "Loading voice translation settings...",
     "targetLanguage": "Target Language",
     "projectId": "Google Project ID",

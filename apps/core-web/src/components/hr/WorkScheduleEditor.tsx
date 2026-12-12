@@ -335,7 +335,6 @@ export function WorkScheduleEditor({
     <section className='space-y-4' data-testid='work-schedule-editor'>
       <div className='space-y-1'>
         <h4 className='text-sm font-semibold text-foreground'>{t('workSchedule.title')}</h4>
-        <p className='text-sm text-muted-foreground'>{t('workSchedule.description')}</p>
         {currentVersion ? (
           <p className='text-xs text-muted-foreground'>
             {t('workSchedule.currentFrom', { date: formatIsoDateOnly(currentVersion.effectiveFrom) })}
