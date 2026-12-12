@@ -53,6 +53,17 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
   }
 }
 
+/** The finalize dialog may be opened by URL param only for a valid, unblocked editable draft. */
+function canOpenInvoiceFinalize(state: {
+  isEditable: boolean
+  isValid: boolean
+  salesOrderBlocksFinalize: boolean
+  isFinalizeBusy: boolean
+  canOpenDetail: boolean
+}): boolean {
+  return state.isEditable && state.isValid && !state.salesOrderBlocksFinalize && !state.isFinalizeBusy && state.canOpenDetail
+}
+
 export default function InvoiceDraftEditPage() {
   const { t } = useTranslation("sales")
   const activeRole = useAuthSession().data?.activeRole
@@ -108,8 +119,13 @@ export default function InvoiceDraftEditPage() {
   })
   const access = useAccess()
   const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
-  const canOpenFinalize = draft.view === "editable" && editor.isValid && !record.salesOrderBlocksFinalize
-    && !finalize.isFinalizeBusy && canOpenBackOfficeDetail(access)
+  const canOpenFinalize = canOpenInvoiceFinalize({
+    isEditable: draft.view === "editable",
+    isValid: editor.isValid,
+    salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
+    isFinalizeBusy: finalize.isFinalizeBusy,
+    canOpenDetail: canOpenBackOfficeDetail(access),
+  })
   useActionParamOpen(canOpenFinalize ? ENTITY_ACTION_IDS.invoiceFinalize : [], finalize.openDialog)
   if (draft.view !== "editable") {
     return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
