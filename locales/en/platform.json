@@ -15,6 +15,7 @@
     "columns": {
       "name": "Name",
       "members": "Members",
+      "slug": "Slug",
       "status": "Status",
       "onboarding": "Setup",
       "createdAt": "Created",

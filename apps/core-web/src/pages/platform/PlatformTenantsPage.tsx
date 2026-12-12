@@ -177,12 +177,20 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     () => [
       {
         accessorKey: 'name',
-        meta: { mobile: 'title' },
+        meta: {
+          mobile: 'title',
+          csv: {
+            parts: [
+              { id: 'name', header: t('tenants.columns.name') },
+              { id: 'slug', header: t('tenants.columns.slug') },
+            ],
+          },
+        },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.name')} />,
         cell: ({ row }) => (
           <div>
-            <div className='max-w-[70vw] truncate font-medium sm:max-w-md lg:max-w-xs' title={row.original.name}>{row.original.name}</div>
-            <div className='max-w-[70vw] truncate text-xs text-muted-foreground sm:max-w-md lg:max-w-xs' title={row.original.slug}>{row.original.slug}</div>
+            <div className='max-w-[70vw] truncate font-medium sm:max-w-md lg:max-w-xs' title={row.original.name} data-csv-part='name'>{row.original.name}</div>
+            <div className='max-w-[70vw] truncate text-xs text-muted-foreground sm:max-w-md lg:max-w-xs' title={row.original.slug} data-csv-part='slug'>{row.original.slug}</div>
           </div>
         ),
       },
