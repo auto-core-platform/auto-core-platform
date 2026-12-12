@@ -22,7 +22,7 @@
       "year": "Baujahr",
       "vin": "FIN",
       "plate": "Kennzeichen",
-      "customer": "Kunde"
+      "customer": "Halter"
     },
     "kind": {
       "label": "Fahrzeugart",
@@ -45,9 +45,9 @@
     "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
     "requiredText": "Wert darf nicht leer sein.",
     "invalidYear": "Baujahr muss zwischen 1900 und 2100 liegen.",
-    "customerUpdated": "Fahrzeugkunde aktualisiert",
-    "customerUpdateFailed": "Fahrzeugkunde konnte nicht aktualisiert werden",
-    "serviceOrderNeedsCustomer": "Weisen Sie diesem Fahrzeug einen Kunden zu, bevor Sie einen Werkstattauftrag anlegen.",
+    "customerUpdated": "Halter aktualisiert",
+    "customerUpdateFailed": "Halter konnte nicht aktualisiert werden",
+    "serviceOrderNeedsCustomer": "Weisen Sie diesem Fahrzeug einen Halter zu, bevor Sie einen Werkstattauftrag anlegen.",
     "editVehicle": "Fahrzeug bearbeiten",
     "serviceOrder": "Werkstattauftrag",
     "vehicleInfo": "Fahrzeugdaten",
@@ -83,8 +83,8 @@
       "openServiceOrder": "Werkstattauftrag {{number}} öffnen",
       "openInvoice": "Rechnung {{number}} öffnen"
     },
-    "customer": "Kunde",
-    "changeCustomer": "Kunde ändern",
+    "customer": "Halter",
+    "changeCustomer": "Halter wechseln",
     "tabs": {
       "activeOrders": "Aktive Aufträge",
       "invoiceHistory": "Rechnungsverlauf",
@@ -453,7 +453,7 @@
   },
   "parties": {
     "title": "Beteiligte",
-    "subtitle": "Halter, Fahrer, Rechnungsempfänger und weitere Beteiligte mit Gültigkeitszeitraum.",
+    "subtitle": "Weitere Beteiligte wie Fahrer, Rechnungsempfänger, Leasing. Den Halter ändern Sie oben.",
     "add": "Beteiligten hinzufügen",
     "end": "Beenden",
     "empty": "Keine aktiven Beteiligten.",

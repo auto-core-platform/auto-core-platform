@@ -22,7 +22,7 @@
       "year": "Year",
       "vin": "VIN",
       "plate": "Plate",
-      "customer": "Customer"
+      "customer": "Owner"
     },
     "kind": {
       "label": "Vehicle type",
@@ -45,9 +45,9 @@
     "updateFailed": "Failed to update vehicle",
     "requiredText": "Value must not be empty.",
     "invalidYear": "Year must be a valid number between 1900 and 2100.",
-    "customerUpdated": "Vehicle customer updated",
-    "customerUpdateFailed": "Failed to update vehicle customer",
-    "serviceOrderNeedsCustomer": "Assign a customer to this vehicle before creating a service order.",
+    "customerUpdated": "Owner updated",
+    "customerUpdateFailed": "Failed to update owner",
+    "serviceOrderNeedsCustomer": "Assign an owner to this vehicle before creating a service order.",
     "editVehicle": "Edit Vehicle",
     "serviceOrder": "Service Order",
     "vehicleInfo": "Vehicle Info",
@@ -83,8 +83,8 @@
       "openServiceOrder": "Open Service order {{number}}",
       "openInvoice": "Open invoice {{number}}"
     },
-    "customer": "Customer",
-    "changeCustomer": "Change Customer",
+    "customer": "Owner",
+    "changeCustomer": "Change owner",
     "tabs": {
       "activeOrders": "Active Orders",
       "invoiceHistory": "Invoice History",
@@ -453,7 +453,7 @@
   },
   "parties": {
     "title": "Parties",
-    "subtitle": "Owner, driver, bill-to and other parties with their validity period.",
+    "subtitle": "Other parties such as driver, bill-to, leasing. Change the owner above.",
     "add": "Add party",
     "end": "End",
     "empty": "No active parties.",
