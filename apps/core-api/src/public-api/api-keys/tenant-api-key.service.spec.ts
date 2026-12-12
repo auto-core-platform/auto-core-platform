@@ -230,6 +230,157 @@ describe('TenantApiKeyService', () => {
     });
   });
 
+  describe('renew (grace period)', () => {
+    function stubRenew(harness: ReturnType<typeof createHarness>) {
+      harness.transactionClient.tenantApiKey.updateMany.mockResolvedValue({
+        count: 1,
+      });
+      harness.transactionClient.tenantApiKey.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) =>
+          storedKey({
+            id: data.id,
+            name: data.name,
+            scopes: data.scopes,
+            expires_at: data.expires_at,
+            created_at: NOW,
+          }),
+      );
+    }
+
+    it('issues a new key with the same name and scopes and shortens the old key to the grace period', async () => {
+      const harness = createHarness(ownerUser());
+      harness.tenantApiKey.findFirst.mockResolvedValue(
+        storedKey({ scopes: ['customers:read', 'stock:read'] }),
+      );
+      stubRenew(harness);
+
+      const renewed = await harness.service.renew(
+        KEY_ID,
+        { gracePeriodDays: 7, expiresAt: '2027-10-09T10:00:00.000Z' },
+        NOW,
+      );
+
+      expect(harness.tenantApiKey.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: KEY_ID, tenant_id: TENANT_ID } }),
+      );
+      expect(harness.transactionClient.tenantApiKey.updateMany).toHaveBeenCalledWith({
+        where: { id: KEY_ID, tenant_id: TENANT_ID, revoked_at: null },
+        data: { expires_at: new Date('2026-10-16T10:00:00.000Z') },
+      });
+      expect(renewed).toEqual(
+        expect.objectContaining({
+          name: 'Warehouse dashboard',
+          scopes: ['customers:read', 'stock:read'],
+          status: 'ACTIVE',
+          token: expect.stringMatching(/^acp_live_/),
+        }),
+      );
+      expect(renewed.id).not.toBe(KEY_ID);
+      const created = harness.transactionClient.tenantApiKey.create.mock
+        .calls[0]?.[0] as { data: Record<string, unknown> };
+      expect(created.data.expires_at).toEqual(
+        new Date('2027-10-09T10:00:00.000Z'),
+      );
+      expect(created.data.tenant_id).toBe(TENANT_ID);
+    });
+
+    it('never extends an old key that expires before the grace period ends', async () => {
+      const harness = createHarness(ownerUser());
+      const soon = new Date('2026-10-10T10:00:00.000Z');
+      harness.tenantApiKey.findFirst.mockResolvedValue(
+        storedKey({ expires_at: soon }),
+      );
+      stubRenew(harness);
+
+      await harness.service.renew(KEY_ID, { gracePeriodDays: 30 }, NOW);
+
+      expect(harness.transactionClient.tenantApiKey.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { expires_at: soon } }),
+      );
+    });
+
+    it('writes an UPDATE audit entry for the old key and a CREATE entry for the new one', async () => {
+      const harness = createHarness(ownerUser());
+      harness.tenantApiKey.findFirst.mockResolvedValue(storedKey());
+      stubRenew(harness);
+
+      const renewed = await harness.service.renew(
+        KEY_ID,
+        { gracePeriodDays: 7 },
+        NOW,
+      );
+
+      expect(harness.audit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityId: KEY_ID,
+          action: AuditLogAction.UPDATE,
+          actorUserId: DB_USER_ID,
+          after: expect.objectContaining({ renewedByKeyId: renewed.id }),
+        }),
+        harness.transactionClient,
+      );
+      expect(harness.audit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityId: renewed.id,
+          action: AuditLogAction.CREATE,
+          after: expect.objectContaining({ renewsKeyId: KEY_ID }),
+        }),
+        harness.transactionClient,
+      );
+      expect(JSON.stringify(harness.audit.recordTenantMutation.mock.calls)).not.toContain(
+        renewed.token,
+      );
+    });
+
+    it('returns 404 for a key of another tenant or an unknown id', async () => {
+      const harness = createHarness(ownerUser());
+      harness.tenantApiKey.findFirst.mockResolvedValue(null);
+
+      await expect(
+        harness.service.renew(KEY_ID, { gracePeriodDays: 7 }, NOW),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(harness.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['revoked', { revoked_at: new Date('2026-10-05T00:00:00.000Z') }],
+      ['expired', { expires_at: new Date('2026-10-01T00:00:00.000Z') }],
+    ])('refuses to renew a %s key', async (_label, overrides) => {
+      const harness = createHarness(ownerUser());
+      harness.tenantApiKey.findFirst.mockResolvedValue(storedKey(overrides));
+
+      await expect(
+        harness.service.renew(KEY_ID, { gracePeriodDays: 7 }, NOW),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'API_KEY_NOT_RENEWABLE' }),
+      });
+      expect(harness.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a new expiry in the past', async () => {
+      const harness = createHarness(ownerUser());
+      harness.tenantApiKey.findFirst.mockResolvedValue(storedKey());
+
+      await expect(
+        harness.service.renew(
+          KEY_ID,
+          { gracePeriodDays: 7, expiresAt: '2026-10-01T00:00:00.000Z' },
+          NOW,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(harness.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each(['TECH', 'SALES'])('denies %s', async (role) => {
+      const harness = createHarness(ownerUser(role));
+
+      await expect(
+        harness.service.renew(KEY_ID, { gracePeriodDays: 7 }, NOW),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(harness.tenantApiKey.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
   describe('create', () => {
     it('returns the secret exactly once and persists only its keyed digest and display prefix', async () => {
       const { service, transactionClient, audit } = createHarness(ownerUser());

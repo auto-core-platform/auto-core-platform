@@ -218,6 +218,72 @@ describe('Public API keys (e2e, AUT-411)', () => {
         .expect(400);
     });
 
+    it('renews a key: the new token works and the old one keeps working only for the grace period', async () => {
+      const key = await createKey(['customers:read'], 'Renewable');
+
+      const res = await request(app.getHttpServer())
+        .post(`/tenant-api-keys/${key.id}/renew`)
+        .set('Authorization', adminA)
+        .send({ gracePeriodDays: 7 })
+        .expect(201);
+
+      expect(res.body.token).toMatch(/^acp_live_[0-9a-f-]{36}_[0-9a-f]{64}$/);
+      expect(res.body.id).not.toBe(key.id);
+      expect(res.body).toEqual(
+        expect.objectContaining({ name: 'Renewable', scopes: ['customers:read'] }),
+      );
+
+      const old = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      const graceMs = (old.expires_at?.getTime() ?? 0) - Date.now();
+      expect(graceMs).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);
+      expect(graceMs).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', `Bearer ${res.body.token}`)
+        .expect(200);
+
+      const entries = await tenantAPrisma.auditLog.findMany({
+        where: { tenant_id: tenantA.tenantId, entity_type: 'TenantApiKey', entity_id: key.id },
+      });
+      expect(entries.map((entry) => entry.action).sort()).toEqual(['CREATE', 'UPDATE']);
+    });
+
+    it.each([
+      ['TECH', () => techA],
+      ['SALES', () => salesA],
+    ])('answers %s with 403 on renew', async (_role, bearer) => {
+      const key = await createKey(['stock:read'], 'Renew guarded');
+
+      await request(app.getHttpServer())
+        .post(`/tenant-api-keys/${key.id}/renew`)
+        .set('Authorization', bearer())
+        .send({ gracePeriodDays: 7 })
+        .expect(403);
+
+      const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      expect(row.expires_at).toBeNull();
+    });
+
+    it('answers 404 when renewing a key of another tenant and 400 for an invalid grace period', async () => {
+      const bKey = await createKeyForTenant(tenantB);
+      await request(app.getHttpServer())
+        .post(`/tenant-api-keys/${bKey.id}/renew`)
+        .set('Authorization', adminA)
+        .send({ gracePeriodDays: 7 })
+        .expect(404);
+
+      const key = await createKey(['stock:read'], 'Bad grace');
+      await request(app.getHttpServer())
+        .post(`/tenant-api-keys/${key.id}/renew`)
+        .set('Authorization', adminA)
+        .send({ gracePeriodDays: 0 })
+        .expect(400);
+    });
+
     it('answers 404 when revoking a key that belongs to another tenant', async () => {
       const bKey = await createKeyForTenant(tenantB);
 

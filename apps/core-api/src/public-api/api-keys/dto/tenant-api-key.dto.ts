@@ -6,6 +6,9 @@ import {
   IsArray,
   IsDateString,
   IsIn,
+  IsInt,
+  Max,
+  Min,
   IsOptional,
   IsString,
   Length,
@@ -47,6 +50,29 @@ export class CreateTenantApiKeyDto {
   @ApiPropertyOptional({
     format: 'date-time',
     description: 'Optional expiry. Must be in the future.',
+  })
+  @IsOptional()
+  @IsDateString()
+  expiresAt?: string;
+}
+
+export const API_KEY_RENEW_MAX_GRACE_DAYS = 90;
+
+export class RenewTenantApiKeyDto {
+  @ApiProperty({
+    minimum: 1,
+    maximum: API_KEY_RENEW_MAX_GRACE_DAYS,
+    description:
+      'Days the old key keeps working next to the new one. It never lives longer than its own expiry.',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(API_KEY_RENEW_MAX_GRACE_DAYS)
+  gracePeriodDays!: number;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Optional expiry of the new key. Must be in the future.',
   })
   @IsOptional()
   @IsDateString()

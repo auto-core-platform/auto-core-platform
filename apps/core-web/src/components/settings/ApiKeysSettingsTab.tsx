@@ -41,8 +41,11 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ApiKeyExpiryBanner } from './ApiKeyExpiryBanner'
+import { ApiKeyExpiryPicker } from './ApiKeyExpiryPicker'
+import { RenewApiKeyDialog } from './RenewApiKeyDialog'
+import { DEFAULT_EXPIRY_CHOICE, expiryWarning, resolveExpiresAt, type ExpiryChoice } from './api-key-expiry'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
@@ -100,10 +103,12 @@ export function ApiKeysSettingsTab() {
   const [createOpen, setCreateOpen] = React.useState(false)
   const [createName, setCreateName] = React.useState('')
   const [createScopes, setCreateScopes] = React.useState<PublicApiScope[]>([])
+  const [createExpiryChoice, setCreateExpiryChoice] = React.useState<ExpiryChoice>(DEFAULT_EXPIRY_CHOICE)
   const [createExpiresOn, setCreateExpiresOn] = React.useState('')
   const [createError, setCreateError] = React.useState<string | null>(null)
   const [createdKey, setCreatedKey] = React.useState<TenantApiKeyCreated | null>(null)
   const [revokeTarget, setRevokeTarget] = React.useState<TenantApiKey | null>(null)
+  const [renewTarget, setRenewTarget] = React.useState<TenantApiKey | null>(null)
 
   const keys = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
@@ -186,17 +191,34 @@ export function ApiKeysSettingsTab() {
       {
         id: 'expiresAt',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.expires')} />,
-        cell: ({ row }) => formatDateTimeOrFallback(row.original.expiresAt, t('apiKeys.never')),
-        meta: { mobile: 'hidden' },
+        cell: ({ row }) => {
+          const warning = expiryWarning(row.original)
+          return (
+            <div className='space-y-1'>
+              <div>{formatDateTimeOrFallback(row.original.expiresAt, t('apiKeys.never'))}</div>
+              {warning ? (
+                <Badge variant={warning.level === 'urgent' ? 'destructive' : 'outline'}>
+                  {t('apiKeys.expiresInDays', { count: warning.days })}
+                </Badge>
+              ) : null}
+            </div>
+          )
+        },
+        meta: { mobile: 'additional' },
       },
       {
         id: 'actions',
         header: '',
         cell: ({ row }) =>
           row.original.status === 'ACTIVE' ? (
-            <Button variant='outline' size='sm' onClick={() => setRevokeTarget(row.original)}>
-              {t('apiKeys.revoke')}
-            </Button>
+            <div className='flex flex-wrap gap-2'>
+              <Button variant='outline' size='sm' onClick={() => setRenewTarget(row.original)}>
+                {t('apiKeys.renew')}
+              </Button>
+              <Button variant='outline' size='sm' onClick={() => setRevokeTarget(row.original)}>
+                {t('apiKeys.revoke')}
+              </Button>
+            </div>
           ) : null,
       },
     ],
@@ -206,6 +228,7 @@ export function ApiKeysSettingsTab() {
   const resetCreateForm = () => {
     setCreateName('')
     setCreateScopes([])
+    setCreateExpiryChoice(DEFAULT_EXPIRY_CHOICE)
     setCreateExpiresOn('')
     setCreateError(null)
   }
@@ -223,12 +246,18 @@ export function ApiKeysSettingsTab() {
       return
     }
 
+    const expiresAt = resolveExpiresAt(createExpiryChoice, createExpiresOn)
+    if (createExpiryChoice === 'custom' && !expiresAt) {
+      setCreateError(t('apiKeys.expiry.dateRequired'))
+      return
+    }
+
     setCreateError(null)
     try {
       const created = await createMutation.mutateAsync({
         name,
         scopes: createScopes,
-        ...(createExpiresOn ? { expiresAt: new Date(`${createExpiresOn}T23:59:59`).toISOString() } : {}),
+        ...(expiresAt ? { expiresAt } : {}),
       })
       setCreateOpen(false)
       setCreatedKey(created)
@@ -258,8 +287,6 @@ export function ApiKeysSettingsTab() {
     }
   }
 
-  const todayIso = todayInputValue()
-
   return (
     <div className='space-y-6'>
       <div className='flex justify-end'>
@@ -272,6 +299,8 @@ export function ApiKeysSettingsTab() {
           {t('apiKeys.createButton')}
         </Button>
       </div>
+
+      <ApiKeyExpiryBanner keys={keys} />
 
       {error ? (
         <div className='rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
@@ -341,16 +370,13 @@ export function ApiKeysSettingsTab() {
               })}
             </fieldset>
 
-            <div className='space-y-2'>
-              <Label htmlFor='api-key-expires'>{t('apiKeys.createDialog.expires')}</Label>
-              <Input
-                id='api-key-expires'
-                type='date'
-                min={todayIso}
-                value={createExpiresOn}
-                onChange={(event) => setCreateExpiresOn(event.target.value)}
-              />
-            </div>
+            <ApiKeyExpiryPicker
+              idPrefix='api-key-create'
+              choice={createExpiryChoice}
+              customDate={createExpiresOn}
+              onChoiceChange={setCreateExpiryChoice}
+              onCustomDateChange={setCreateExpiresOn}
+            />
 
             {createError ? (
               <p role='alert' className='text-sm text-destructive'>
@@ -402,6 +428,15 @@ export function ApiKeysSettingsTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <RenewApiKeyDialog
+        target={renewTarget}
+        onClose={() => setRenewTarget(null)}
+        onRenewed={(created) => {
+          setRenewTarget(null)
+          setCreatedKey(created)
+        }}
+      />
 
       <AlertDialog open={revokeTarget !== null} onOpenChange={(open) => { if (!open) setRevokeTarget(null) }}>
         <AlertDialogContent>

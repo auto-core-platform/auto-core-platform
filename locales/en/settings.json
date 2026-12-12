@@ -458,7 +458,6 @@
       "name": "Name",
       "namePlaceholder": "Warehouse dashboard",
       "scopesLegend": "Scopes",
-      "expires": "Expires on (optional)",
       "creating": "Creating…",
       "submit": "Create key",
       "nameRequired": "Enter a name for the key.",
@@ -507,9 +506,37 @@
       "copied": "API key copied",
       "copyFailed": "Copy failed. Select the key and copy it manually.",
       "revoked": "API key revoked",
-      "revokeFailed": "Failed to revoke API key"
+      "revokeFailed": "Failed to revoke API key",
+      "renewFailed": "Failed to renew API key"
     },
-    "retry": "Retry"
+    "retry": "Retry",
+    "renew": "Renew",
+    "expiresInDays_one": "Expires in {{count}} day",
+    "expiresInDays_other": "Expires in {{count}} days",
+    "expiryBanner_one": "{{count}} key expires within 30 days.",
+    "expiryBanner_other": "{{count}} keys expire within 30 days.",
+    "expiry": {
+      "legend": "Expires",
+      "choices": {
+        "3": "3 months",
+        "6": "6 months",
+        "12": "12 months",
+        "custom": "Date",
+        "never": "No expiry"
+      },
+      "customDate": "Expiry date",
+      "dateRequired": "Pick an expiry date.",
+      "neverNote": "Stays valid until you revoke it."
+    },
+    "renewDialog": {
+      "title": "Renew API key",
+      "description": "\"{{name}}\" gets a new key. The old one keeps working during the grace period.",
+      "graceLegend": "Grace period",
+      "graceDays_one": "{{count}} day",
+      "graceDays_other": "{{count}} days",
+      "submit": "Renew",
+      "renewing": "Renewing…"
+    }
   },
   "scanner": {
     "infoLabel": "Notes on autoscan",

@@ -45,6 +45,10 @@
       "public": true,
       "params": []
     },
+    "API_KEY_NOT_RENEWABLE": {
+      "public": true,
+      "params": []
+    },
     "API_KEY_SCOPE_EXCEEDS_CREATOR": {
       "public": true,
       "params": []

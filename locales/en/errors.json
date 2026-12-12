@@ -14,6 +14,7 @@
     "ALREADY_IMPORTED": "Saved views have already been imported for this user.",
     "ANNAHME_CHECK": "Annahme check.",
     "API_KEYS_NOT_CONFIGURED": "API keys are not configured for this environment.",
+    "API_KEY_NOT_RENEWABLE": "Only active API keys can be renewed.",
     "API_KEY_SCOPE_EXCEEDS_CREATOR": "You can only grant rights you hold yourself at every active site.",
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": "This time entry is already cancelled.",
     "ATTENDANCE_EVENT_NOT_FOUND": "Time entry not found.",

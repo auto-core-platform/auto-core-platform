@@ -8721,6 +8721,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-api-keys/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantApiKeyController_renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-api-keys/{id}/revoke": {
         parameters: {
             query?: never;
@@ -20820,6 +20836,15 @@ export interface components {
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        RenewTenantApiKeyDto: {
+            /** @description Days the old key keeps working next to the new one. It never lives longer than its own expiry. */
+            gracePeriodDays: number;
+            /**
+             * Format: date-time
+             * @description Optional expiry of the new key. Must be in the future.
+             */
+            expiresAt?: string;
         };
         WebhookEndpointListItemDto: {
             /** Format: uuid */
@@ -38320,6 +38345,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateTenantApiKeyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantApiKeyCreatedResponseDto"];
+                };
+            };
+        };
+    };
+    TenantApiKeyController_renew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenewTenantApiKeyDto"];
             };
         };
         responses: {
