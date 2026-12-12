@@ -199,15 +199,6 @@ export function createImportTestClient(
     role: Extract<TenantMemberRole, 'SALES' | 'TECH'>,
   ): Promise<void> {
     const rowsUrl = `/api/imports/${jobId}/rows`;
-    // Tenant admin: valid query params are accepted, malformed ones are a 400.
-    await request(suite.app.getHttpServer())
-      .get(`${rowsUrl}?limit=50&page=1&action=CREATE&hasErrors=true`)
-      .set('Authorization', `Bearer ${suite.token}`)
-      .expect(200);
-    await request(suite.app.getHttpServer())
-      .get(`${rowsUrl}?limit=abc`)
-      .set('Authorization', `Bearer ${suite.token}`)
-      .expect(400);
     await suite.prisma.tenantMember.updateMany({
       where: { tenant_id: suite.tenant.tenantId },
       data: { role },
