@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedPurchaseOrderListCount,
@@ -56,7 +57,7 @@ export class PurchaseOrderListService {
                 where: {
                   AND: [where, { tenant_id: tenantId, site_id: siteId }],
                 },
-                include: { vendor: true, items: true },
+                include: { vendor: true, items: PURCHASE_ORDER_ITEMS_ORDERED },
                 orderBy,
                 take,
               }),
