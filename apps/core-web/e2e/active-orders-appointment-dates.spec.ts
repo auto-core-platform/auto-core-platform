@@ -73,12 +73,49 @@ test.describe('AUT-1118 Aktive Aufträge appointment dates', () => {
     await openVehicleDetail(page)
 
     const panel = page.getByRole('tabpanel')
-    const scheduledRow = panel.getByRole('button', { name: new RegExp(scheduledWorkshopOrder.order_number) })
+    const scheduledRow = panel.getByRole('row', { name: new RegExp(scheduledWorkshopOrder.order_number) })
     await expect(scheduledRow.getByText('01.12.2026')).toBeVisible()
     await expect(scheduledRow.getByText('30.11.2026')).toHaveCount(0)
     await expect(panel.getByRole('columnheader', { name: deVehicles.detail.tables.date })).toBeVisible()
 
     await testInfo.attach('aut1118-vehicle-active-orders-scheduled-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1762 order number is a real link: href, Tab focus and Enter open the order', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openVehicleDetail(page)
+
+    const panel = page.getByRole('tabpanel')
+    const link = panel.locator('a[href^="/workshop/orders/"]', { hasText: scheduledWorkshopOrder.order_number })
+    await expect(link).toHaveAttribute('href', `/workshop/orders/${scheduledWorkshopOrder.id}`)
+    await expect(panel.locator('a[href="/sales-orders/so-1118"]')).toBeVisible()
+
+    await link.focus()
+    await expect(link).toBeFocused()
+    await testInfo.attach('aut1762-vehicle-order-link-focused-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${scheduledWorkshopOrder.id}$`))
+  })
+
+  test('AUT-1762 phone card list: order number is a link with a 44px target', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openVehicleDetail(page)
+
+    const link = page.getByRole('tabpanel').locator('a[href^="/workshop/orders/"]', {
+      hasText: scheduledWorkshopOrder.order_number,
+    })
+    await expect(link).toHaveAttribute('href', `/workshop/orders/${scheduledWorkshopOrder.id}`)
+    const box = await link.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+
+    await testInfo.attach('aut1762-vehicle-order-link-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
