@@ -27,7 +27,9 @@
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
-    "creditNoteTitle": "Gutschrift {{id}}",
+    "draftForInvoiceCustomer": "Entwurf zu {{invoice}} · {{customer}}",
+    "draftForInvoice": "Entwurf zu {{invoice}}",
+    "draftPlain": "Entwurf",
     "vendorLabel": "Lieferant: {{name}}",
     "itemsCount": "{{count}} Positionen",
     "itemsCount_one": "{{count}} Position",
@@ -137,7 +139,7 @@
     "blockers": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Älterer Beleg (nicht exportierbar)",
       "UNSUPPORTED_EXPORT_TAX_MODE": "Nicht unterstützter Steuermodus",
-      "UNSUPPORTED_EXPORT_COUNTRY": "Export außerhalb DE",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Land passt nicht zum Profil",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil ≠ Land",
       "ACCOUNTING_MAPPING_INCOMPLETE": "Kontenzuordnung unvollständig",
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
@@ -157,9 +159,9 @@
     "actionDocument": "Beleg öffnen",
     "whatToDo": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Wird nicht exportiert, keine Aktion nötig.",
-      "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht exportierbar. Manuell buchen. Differenzbesteuerung gibt es nur im DATEV-Profil.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
-      "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Exportprofil abgleichen.",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Land des Exportprofils abgleichen (DATEV: DE, RZL/BMD: AT).",
       "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",

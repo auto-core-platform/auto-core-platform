@@ -684,11 +684,30 @@ const DEFAULT_PART_ITEMS: PartLabelItem[] = [
   { id: 'catalog-2', sku: 'BRAKE-02', name: 'Brake Pad' },
 ]
 
+/** The article detail the receive form reads its default bins from (AUT-1283). */
+async function routeItemDefaultBins(page: Page, defaultBinIds: string[] = []) {
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}`), (route) =>
+    route.fulfill({
+      json: {
+        ...createMockInventoryItem({ id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' }),
+        default_locations: defaultBinIds.map((id) => ({ warehouse_root_id: null, location_id: id })),
+      },
+    }),
+  )
+}
+
 async function routeTransferDetail(
   page: Page,
   transfer: ReturnType<typeof createMockStockTransfer>,
-  options: { locations?: unknown[]; activeSiteId?: string; items?: unknown[]; history?: unknown[] | 'error' } = {},
+  options: {
+    locations?: unknown[]
+    activeSiteId?: string
+    items?: unknown[]
+    history?: unknown[] | 'error'
+    defaultBinIds?: string[]
+  } = {},
 ) {
+  await routeItemDefaultBins(page, options.defaultBinIds)
   if (options.activeSiteId) {
     await page.addInitScript(
       (siteId) => window.localStorage.setItem('e2e-active-site-id', siteId),
@@ -878,6 +897,62 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
         await expectRowControlsUsable(page, row)
       })
     }
+  })
+})
+
+/** AUT-1283: the receive form is pre-filled for the normal case and flags missing values at the field. */
+test.describe('Stock Transfer receive form (AUT-1283)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  const openLine = () => ({ destLocationId: null, toBinCode: null, toBinName: null })
+  const shippedWithoutBin = () => {
+    const transfer = binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '0.000' })
+    return { ...transfer, lines: transfer.lines.map((line) => ({ ...line, ...openLine() })) }
+  }
+
+  test('WHEN the receive form opens THEN quantity is pre-filled and the default bin is chosen, and one click receives everything', async ({
+    page,
+  }, testInfo) => {
+    const receiveBodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/receive`), async (route) => {
+      receiveBodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '4.000' }) })
+    })
+    await routeTransferDetail(page, shippedWithoutBin(), {
+      locations: QA_BINS,
+      activeSiteId: GRZ_SITE_ID,
+      defaultBinIds: [DEST_BIN_UUID],
+    })
+
+    const row = page.locator('[data-table-row="true"]')
+    await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toHaveValue('4')
+    await expect(row.getByRole('combobox')).toContainText(DEST_BIN.code)
+    await testInfo.attach('stock-transfer-receive-prefilled-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true }).click()
+    await expect.poll(() => receiveBodies.length).toBe(1)
+    expect(receiveBodies[0]).toMatchObject({ lines: [{ id: 'line-1', receiveQty: 4, destLocationId: DEST_BIN_UUID }] })
+  })
+
+  test('WHEN no default bin exists and receive is clicked THEN the bin field is flagged, not only a toast', async ({
+    page,
+  }, testInfo) => {
+    await routeTransferDetail(page, shippedWithoutBin(), { locations: QA_BINS, activeSiteId: GRZ_SITE_ID })
+
+    const row = page.locator('[data-table-row="true"]')
+    await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toHaveValue('4')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true }).click()
+
+    await expect(row.getByRole('combobox')).toHaveAttribute('aria-invalid', 'true')
+    await expect(row.getByRole('alert')).toHaveText(detailCopy.destinationBinRequired)
+    await row.getByRole('alert').scrollIntoViewIfNeeded()
+    await testInfo.attach('stock-transfer-receive-bin-missing-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 })
 
@@ -2209,6 +2284,7 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
         ),
       })
     })
+    await routeItemDefaultBins(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(QA_BINS) })
     })

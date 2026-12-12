@@ -266,6 +266,9 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
       route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
     );
+    await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) =>
+      route.fulfill({ json: { retail_price: null, rule_name: null } }),
+    );
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
     }
@@ -1345,6 +1348,9 @@ test.describe('Inventory — create item keeps entries on error (AUT-1460)', () 
     const flowErrors = trackFlowErrors(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
       route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) =>
+      route.fulfill({ json: { retail_price: null, rule_name: null } }),
     );
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));

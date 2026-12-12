@@ -30,6 +30,7 @@ import {
   MIN_TRANSCRIPT_BYTES,
   VoiceTranscriptResponseDto,
 } from './dto/voice-transcript.dto.js';
+import { IntegrationTestResultDto } from '../common/dto/integration-test-result.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { VoiceTranslationService } from './voice-translation.service.js';
 
@@ -53,6 +54,13 @@ export class VoiceTranslationController {
     @Body() dto: UpdateVoiceTranslationSettingsDto,
   ): Promise<VoiceTranslationSettingsResponseDto> {
     return this.voiceTranslationService.updateSettings(dto);
+  }
+
+  @Post('settings/test-connection')
+  @HttpCode(200)
+  @ApiOkResponse({ type: IntegrationTestResultDto })
+  testConnection(): Promise<IntegrationTestResultDto> {
+    return this.voiceTranslationService.testConnection();
   }
 
   @Post('transcribe')

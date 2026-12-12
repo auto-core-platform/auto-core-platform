@@ -30,8 +30,8 @@ describe('WorkshopKpiDashboardWidget', () => {
 
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
-    expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
-    expect(screen.getByText('Zum Workshop-Bericht')).toBeInTheDocument()
+    expect(screen.getByText('Noch keine Werkstattdaten für diesen Monat.')).toBeInTheDocument()
+    expect(screen.getByText('Zum Werkstatt-Bericht')).toBeInTheDocument()
   })
 
   it('does not request or show workshop KPIs for roles without report access', () => {
@@ -59,7 +59,7 @@ describe('WorkshopKpiDashboardWidget', () => {
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
     expect(await screen.findByText('Konnte nicht geladen werden')).toBeInTheDocument()
-    expect(screen.queryByText('Noch keine Workshop-Daten für diesen Monat.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Noch keine Werkstattdaten für diesen Monat.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(refetch).toHaveBeenCalledTimes(1)
     expect(previousRefetch).not.toHaveBeenCalled()
@@ -73,7 +73,7 @@ describe('WorkshopKpiDashboardWidget', () => {
 
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
-    expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
+    expect(screen.getByText('Noch keine Werkstattdaten für diesen Monat.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
   })
   describe('month ranges', () => {
