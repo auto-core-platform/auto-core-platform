@@ -22,7 +22,6 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createStockTransferDetailActions,
   type StockTransferDetailActionContext,
-  type StockTransferDetailActionDefinition,
   type StockTransferDetailActionRecord,
 } from '@/features/actions/stock-transfer-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
@@ -30,12 +29,11 @@ import { formatDateTime } from '@/lib/format'
 import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { StockTransferDocumentButtons } from './StockTransferDocumentButtons'
 import { TransferStatusBadge } from './stock-transfer-progress'
-import { useStockTransferDocumentPrint } from './use-stock-transfer-document-print'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 
 interface ReasonDialogProps {
-  enabled: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
@@ -55,7 +53,6 @@ interface ReasonDialogProps {
 }
 
 function ReasonDialog({
-  enabled,
   open,
   onOpenChange,
   title,
@@ -71,7 +68,6 @@ function ReasonDialog({
   quickReasons = [],
   quickLabel,
 }: ReasonDialogProps) {
-  if (!enabled) return null
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -116,34 +112,6 @@ function ReasonDialog({
   )
 }
 
-interface DocumentButtonsProps {
-  actions: StockTransferDetailActionDefinition[]
-  record: StockTransferDetailActionRecord
-  runContext: StockTransferDetailActionContext
-  access: ReturnType<typeof useAccess>
-  printPending: boolean
-}
-
-/** Packing slip and delivery note: each shows only in the states it is meant for (AUT-1684). */
-function StockTransferDocumentButtons({ actions, record, runContext, access, printPending }: DocumentButtonsProps) {
-  return (
-    <>
-      {actions.map((action) => (
-        <RegistryActionButton
-          key={action.id}
-          action={action}
-          record={record}
-          runContext={runContext}
-          access={access}
-          variant="outline"
-          className="max-lg:min-h-11"
-          aria-busy={printPending}
-        />
-      ))}
-    </>
-  )
-}
-
 interface TransferActionButtonsProps {
   transfer: StockTransfer
   access: TransferAccess
@@ -168,18 +136,7 @@ function TransferActionButtons({
   const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
 
-  const { printPending, printDocument } = useStockTransferDocumentPrint()
-
-  const [
-    approveAction,
-    rejectAction,
-    cancelAction,
-    shipAction,
-    receiveAction,
-    returnAction,
-    packingSlipAction,
-    deliveryNoteAction,
-  ] =
+  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
     useMemo(() => createStockTransferDetailActions(t), [t])
 
   const record: StockTransferDetailActionRecord = useMemo(
@@ -191,14 +148,12 @@ function TransferActionButtons({
       approvePending: requestActions.approvePending,
       receivePending: fulfilmentActions.receivePending,
       returnPending: fulfilmentActions.returnPending,
-      printPending,
     }),
     [
       access,
       fulfilmentActions.receivePending,
       fulfilmentActions.returnPending,
       fulfilmentActions.shipPending,
-      printPending,
       requestActions.approvePending,
       shipReady,
       transfer,
@@ -215,24 +170,14 @@ function TransferActionButtons({
       returnUnreceived: (target) => {
         if (fulfilmentActions.hasReturnLines(target)) setReturnOpen(true)
       },
-      printDocument,
     }),
-    [approveGuard.approve, fulfilmentActions, printDocument],
+    [approveGuard.approve, fulfilmentActions],
   )
 
   usePublishCurrentRecordActions(
     'stock_transfer',
     record,
-    [
-      approveAction,
-      rejectAction,
-      cancelAction,
-      shipAction,
-      receiveAction,
-      returnAction,
-      packingSlipAction,
-      deliveryNoteAction,
-    ],
+    [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction],
     runContext,
     actionAccess,
     transfer.transferNumber,
@@ -264,8 +209,8 @@ function TransferActionButtons({
         className="max-lg:min-h-11"
       />
 
-      <ReasonDialog
-          enabled={access.canApprove}
+      {access.canApprove ? (
+        <ReasonDialog
           open={rejectOpen}
           onOpenChange={setRejectOpen}
           title={t('inventory:stockTransfers.detail.rejectDialog.title')}
@@ -285,6 +230,7 @@ function TransferActionButtons({
           confirmLabel={t('inventory:actions.reject')}
           onConfirm={() => void requestActions.reject(transfer)}
         />
+      ) : null}
 
       <RegistryActionButton
         action={cancelAction}
@@ -296,8 +242,8 @@ function TransferActionButtons({
         className="max-lg:min-h-11"
       />
 
-      <ReasonDialog
-          enabled={access.canCancel}
+      {access.canCancel ? (
+        <ReasonDialog
           open={cancelOpen}
           onOpenChange={setCancelOpen}
           title={t('inventory:stockTransfers.detail.cancelDialog.title')}
@@ -310,14 +256,9 @@ function TransferActionButtons({
           confirmLabel={t('inventory:actions.cancelTransfer')}
           onConfirm={() => void requestActions.cancel(transfer)}
         />
+      ) : null}
 
-      <StockTransferDocumentButtons
-        actions={[packingSlipAction, deliveryNoteAction]}
-        record={record}
-        runContext={runContext}
-        access={actionAccess}
-        printPending={printPending}
-      />
+      <StockTransferDocumentButtons transfer={transfer} access={access} />
 
       <RegistryActionButton
         action={shipAction}

@@ -63,7 +63,6 @@ export type StockTransferDetailActionRecord = StockTransfer & {
   approvePending: boolean
   receivePending: boolean
   returnPending: boolean
-  printPending: boolean
 }
 
 export type StockTransferDetailActionContext = {
@@ -73,7 +72,6 @@ export type StockTransferDetailActionContext = {
   ship: (transfer: StockTransfer) => void | Promise<void>
   receive: (transfer: StockTransfer) => void | Promise<void>
   returnUnreceived: (transfer: StockTransfer) => void | Promise<void>
-  printDocument: (transfer: StockTransfer, kind: StockTransferDocumentKind) => void | Promise<void>
 }
 
 export type StockTransferDetailActionDefinition = EntityActionDefinition<
@@ -147,6 +145,28 @@ export function createStockTransferDetailActions(
       whenUnavailable: (record) => (record.access.canReturn ? 'disable' : 'hide'),
       run: (record, context) => context.returnUnreceived(record),
     },
+  ]
+}
+
+export type StockTransferDocumentActionRecord = StockTransfer & {
+  access: TransferAccess
+  printPending: boolean
+}
+
+export type StockTransferDocumentActionContext = {
+  printDocument: (transfer: StockTransfer, kind: StockTransferDocumentKind) => void | Promise<void>
+}
+
+export type StockTransferDocumentActionDefinition = EntityActionDefinition<
+  StockTransferDocumentActionRecord,
+  StockTransferDocumentActionContext
+>
+
+/** Packing slip and delivery note (AUT-1684): own definitions so the header action list stays small. */
+export function createStockTransferDocumentActions(
+  t: TFunction<['inventory', 'common']>,
+): StockTransferDocumentActionDefinition[] {
+  return [
     {
       id: ENTITY_ACTION_IDS.stockTransferPrintPackingSlip,
       kind: 'run',

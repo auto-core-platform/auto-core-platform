@@ -1592,7 +1592,7 @@ describe('StockTransferDetail', () => {
         const paletteIds = Array.from(
           screen.getByTestId('palette-probe').querySelectorAll('button'),
         ).map((b) => b.getAttribute('data-palette-id'))
-        expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.ship', 'stockTransfer.printPackingSlip'])
+        expect([...paletteIds].sort()).toEqual(['stockTransfer.cancel', 'stockTransfer.printPackingSlip', 'stockTransfer.ship'])
       })
       const shipButton = container.querySelector('[data-action-id="stockTransfer.ship"]')
       const paletteShip = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.ship"]')
