@@ -129,6 +129,7 @@ test.describe('Vehicle sale missing first registration (AUT-1707)', () => {
     test(`${width}px: neutral hint until the shortening is checked, then inline registration field`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       const errors = trackErrors(page);
+      await mockNoEmployees(page);
       for (const path of ['/api/me/sites', '/api/saved-views']) {
         await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
       }
@@ -159,6 +160,7 @@ test.describe('Vehicle sale missing first registration (AUT-1707)', () => {
 test.describe('Vehicle sale shortening with handover date and missing first registration (AUT-1707)', () => {
   test('saves the shortening once the first registration is entered', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
+    await mockNoEmployees(page);
     for (const path of ['/api/me/sites', '/api/saved-views']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
     }

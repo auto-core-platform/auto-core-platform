@@ -381,15 +381,49 @@ export default function VehicleStockReportsPage() {
         ? <AgeSection base={section} ageReport={ageReport} filters={{ urlState, update, searchTerm, changeSearch, reportActions }} />
         : <MarginSection {...section} marginReport={marginReport} range={marginRange} seller={seller} update={update} />}
 
-      {rangeInvalid ? null : <div className="flex items-center justify-between text-sm">
-        <span>{t('reports.pageSummary', { page, total: activeReport.isError ? emDash : totalPages })}</span>
+      <ReportFooter
+        rangeInvalid={rangeInvalid}
+        page={page}
+        pageCount={activeReport.isError ? emDash : totalPages}
+        isEmpty={activeRows.length === 0 && !isLoading && !activeReport.isError}
+        searching={searching}
+        t={t}
+        reportActions={reportActions}
+        actionRecord={actionRecord}
+        actionContext={actionContext}
+        access={access}
+      />
+    </div>
+  )
+}
+
+type ReportActionsProps = Pick<ReturnType<typeof useVehicleStockReportsActions>, 'access'> & {
+  reportActions: ReturnType<typeof useVehicleStockReportsActions>['actions']
+  actionRecord: { tab: ReportTab; page: number; pageCount: number; rangeInvalid: boolean }
+  actionContext: VehicleStockReportsActionContext
+}
+
+/** Page switcher and empty state below the report; both stay hidden while the margin date range is invalid. */
+function ReportFooter({ rangeInvalid, page, pageCount, isEmpty, searching, t, reportActions, actionRecord, actionContext, access }: ReportActionsProps & {
+  rangeInvalid: boolean
+  page: number
+  pageCount: number | string
+  isEmpty: boolean
+  searching: boolean
+  t: ReportsTranslate
+}) {
+  if (rangeInvalid) return null
+  return (
+    <>
+      <div className="flex items-center justify-between text-sm">
+        <span>{t('reports.pageSummary', { page, total: pageCount })}</span>
         <div className="flex gap-2">
           <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
           <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
         </div>
-      </div>}
-      {!rangeInvalid && activeRows.length === 0 && !isLoading && !activeReport.isError ? <ReportEmptyState searching={searching} /> : null}
-    </div>
+      </div>
+      {isEmpty ? <ReportEmptyState searching={searching} /> : null}
+    </>
   )
 }
 
@@ -493,35 +527,46 @@ function MarginSellerFilter({ seller, update }: { seller: string; update: Report
   )
 }
 
-function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport, range, seller, update }: SectionBase & {
+function MarginRangeField({ field, range, t }: { field: 'from' | 'to'; range: ReturnType<typeof useMarginRange>; t: ReportsTranslate }) {
+  const error: MarginRangeError | undefined = range.errors[field]
+  const errorId = `margin-range-${field}-error`
+  return (
+    <div className="grid gap-1">
+      <label className="grid gap-1 text-sm">{t(`reports.${field}`)}
+        <DateField aria-label={t(`reports.${field}`)} value={range.draft[field]} onChange={(next) => range.change(field, next)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} />
+      </label>
+      {error ? <span id={errorId} role="alert" className="text-sm text-destructive">{error === 'rangeEmpty' ? t('reports.rangeEmpty') : t('reports.rangeFromAfterTo')}</span> : null}
+    </div>
+  )
+}
+
+function MarginSection({ t, range, seller, update, marginReport, ...results }: SectionBase & {
   marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
   range: ReturnType<typeof useMarginRange>
   seller: string
   update: ReportUpdate
 }) {
-  const marginRows = marginReport.data?.data ?? []
-  const rangeField = (key: 'from' | 'to') => {
-    const error: MarginRangeError | undefined = range.errors[key]
-    const errorId = `margin-range-${key}-error`
-    return (
-      <div className="grid gap-1">
-        <label className="grid gap-1 text-sm">{t(`reports.${key}`)}
-          <DateField aria-label={t(`reports.${key}`)} value={range.draft[key]} onChange={(next) => range.change(key, next)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} />
-        </label>
-        {error ? <span id={errorId} role="alert" className="text-sm text-destructive">{error === 'rangeEmpty' ? t('reports.rangeEmpty') : t('reports.rangeFromAfterTo')}</span> : null}
-      </div>
-    )
-  }
   return (
     <>
       <div className="flex flex-wrap items-start gap-3">
-        {rangeField('from')}
-        {rangeField('to')}
+        <MarginRangeField field="from" range={range} t={t} />
+        <MarginRangeField field="to" range={range} t={t} />
         <MarginSellerFilter seller={seller} update={update} />
       </div>
-      {range.invalid ? null : <>
-      <MarginTotalsCard totals={marginReport.isError ? undefined : marginReport.data?.totals} formatMoney={formatMoney} />
-      <MarginSellerTotals sellers={marginReport.isError ? undefined : marginReport.data?.totals.by_seller} formatMoney={formatMoney} />
+      {range.invalid ? null : <MarginResults t={t} marginReport={marginReport} {...results} />}
+    </>
+  )
+}
+
+function MarginResults({ t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport }: SectionBase & {
+  marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
+}) {
+  const marginRows = marginReport.data?.data ?? []
+  const totals = marginReport.isError ? undefined : marginReport.data?.totals
+  return (
+    <>
+      <MarginTotalsCard totals={totals} formatMoney={formatMoney} />
+      <MarginSellerTotals sellers={totals?.by_seller} formatMoney={formatMoney} />
       <GuardedReportTable
         query={marginReport}
         loading={loading}
@@ -533,7 +578,6 @@ function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sor
         cards={marginRows.map((row) => marginCard(row, t, formatMoney, emDash, siteCell(row.site_id)))}
         onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
       />
-      </>}
     </>
   )
 }
