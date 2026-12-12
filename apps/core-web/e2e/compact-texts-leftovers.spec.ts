@@ -53,16 +53,16 @@ for (const width of [375, 1280] as const) {
       await mockEmployeesApi(page, { employee })
       await page.setViewportSize({ width, height: 900 })
       await new AutoCorePage(page, '').navigate('/hr/employees')
-      const row = page.getByRole('row', { name: /Lukas Hofer/ })
-      if (await row.count()) {
-        await row.first().click({ position: { x: 4, y: 4 } })
-      } else {
-        await page.getByRole('listitem').filter({ hasText: 'Lukas Hofer' }).getByRole('button').first().click({ position: { x: 4, y: 4 } })
-      }
+      const opener =
+        width === 375
+          ? page.getByRole('listitem').filter({ hasText: 'Lukas Hofer' }).getByRole('button').first()
+          : page.getByRole('row', { name: /Lukas Hofer/ }).first()
+      await opener.click({ position: { x: 4, y: 4 } })
       const sheet = page.getByTestId('employee-detail-sheet')
       await expect(sheet).toBeVisible()
       await page.getByRole('button', { name: DE_HR.employees.detailSheet.sections.schedule }).click()
       await expect(page.getByTestId('work-schedule-editor')).toBeVisible()
+      await page.getByTestId('work-schedule-editor').scrollIntoViewIfNeeded()
       for (const text of REMOVED_HR_TEXTS) {
         await expect(sheet.getByText(text)).toHaveCount(0)
       }
@@ -86,6 +86,9 @@ for (const width of [375, 1280] as const) {
       await openShell(page, width)
       await expect(page.getByText('Fachbegriffe')).toHaveCount(0)
       await expect(page.locator('[data-testid^="glossary-term-"]')).toHaveCount(0)
+      // The removed block sat after the last nav group: scroll there so the screenshot shows that spot.
+      await page.locator('[data-sidebar="content"]').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      await expect(page.locator('[data-sidebar="footer"]')).toBeVisible()
       await testInfo.attach(`sidebar-no-fachbegriffe-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
@@ -93,6 +96,8 @@ for (const width of [375, 1280] as const) {
 
 async function openShell(page: Page, width: number) {
   await page.goto('/dashboard')
+  // Wait for the page behind the sidebar first: an open mobile sheet hides it from the accessibility tree.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   if (width < 768) {
     await page.locator('[data-sidebar="trigger"]').click()
   }
