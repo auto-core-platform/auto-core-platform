@@ -7,11 +7,17 @@ import { pageOverflow } from './utils/phone-layout';
 
 /** AUT-1693: an oversized purchase price is explained at the price field (synthetic data). */
 const CASES = [
-  { lang: 'de', width: 375, label: deVehicleStock.purchase.purchasePrice, text: /Preis zu hoch \(max\. 9\.999\.999\.999,99\)/ },
-  { lang: 'en', width: 1280, label: 'Purchase price', text: /Price too high \(max\. 9,999,999,999\.99\)/ },
+  {
+    lang: 'de', width: 375, text: /Preis zu hoch \(max\. 9\.999\.999\.999,99\)/,
+    t: { vendor: 'Lieferant wählen…', vin: 'FIN', make: 'Marke', model: 'Modell', year: 'Baujahr', price: 'Einkaufspreis' },
+  },
+  {
+    lang: 'en', width: 1280, text: /Price too high \(max\. 9,999,999,999\.99\)/,
+    t: { vendor: 'Select vendor...', vin: 'VIN', make: 'Make', model: 'Model', year: 'Year', price: 'Purchase price' },
+  },
 ] as const;
 
-for (const { lang, width, label, text } of CASES) {
+for (const { lang, width, text, t } of CASES) {
   test(`WHEN the purchase price is 1e12 THEN the field shows the limit (${lang} ${width}px)`, async ({ page }, testInfo) => {
     await page.addInitScript(([k, v]) => window.localStorage.setItem(k, v), [UI_LANGUAGE_STORAGE_KEY, lang] as const);
     await page.setViewportSize({ width, height: 812 });
@@ -31,22 +37,23 @@ for (const { lang, width, label, text } of CASES) {
       });
     });
     await new AutoCorePage(page, deVehicleStock.purchase.title).navigate('/vehicle-stock/purchases/new');
-    await page.locator('select').filter({ hasText: deVehicleStock.purchase.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
-    await page.getByLabel(deVehicleStock.purchase.vin).fill('WVWZZZ1JZXW000001');
-    await page.getByLabel(deVehicleStock.purchase.make).fill('Volkswagen');
-    await page.getByLabel(deVehicleStock.purchase.model).fill('Golf VII');
-    await page.getByLabel(new RegExp(`^${deVehicleStock.purchase.year}`)).fill('2018');
-    await page.getByLabel(label).fill('1000000000000');
+    await page.locator('select').filter({ hasText: t.vendor }).selectOption({ label: 'Synthetic Vendor' });
+    await page.getByLabel(t.vin).fill('WVWZZZ1JZXW000001');
+    await page.getByLabel(t.make).fill('Volkswagen');
+    await page.getByLabel(t.model).fill('Golf VII');
+    await page.getByLabel(new RegExp(`^${t.year}`)).fill('2018');
+    await page.getByLabel(t.price).fill('1000000000000');
 
     const alert = page.getByRole('alert').filter({ hasText: text });
     await expect(alert).toBeVisible();
-    await expect(page.getByLabel(label)).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel(t.price)).toHaveAttribute('aria-invalid', 'true');
     await alert.scrollIntoViewIfNeeded();
     if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     await testInfo.attach(`aut1693-purchase-price-limit-${lang}-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    expect(problems).toEqual([]);
+    // The browser logs the provoked mocked 400 as a console error; anything else is a problem.
+    expect(problems.filter((problem) => !problem.includes('400 (Bad Request)'))).toEqual([]);
   });
 }
