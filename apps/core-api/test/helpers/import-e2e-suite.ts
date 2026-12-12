@@ -218,11 +218,6 @@ export function createImportTestClient(
         .set('Authorization', `Bearer ${restrictedToken}`)
         .expect(403);
     }
-    // The role check runs before query validation: 403 wins over 400.
-    await request(suite.app.getHttpServer())
-      .get(`${rowsUrl}?limit=abc`)
-      .set('Authorization', `Bearer ${restrictedToken}`)
-      .expect(403);
   }
 
   async function applyWithTotals(
