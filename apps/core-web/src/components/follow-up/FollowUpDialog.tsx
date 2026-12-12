@@ -19,6 +19,7 @@ import { isBeforeDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateTime, formatDateUtcMedium } from '@/lib/format'
 import { FollowUpHistory } from './FollowUpHistory'
 import { useFollowUpLabels } from './follow-up-labels'
+import { Textarea } from '@/components/ui/textarea'
 
 const NOTE_MAX_LENGTH = 500
 const TEXTAREA_CLASS =
@@ -93,7 +94,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
           </div>
           <div className="space-y-2">
             <Label htmlFor="follow-up-note">{t('vehicles:followUp.note')}</Label>
-            <textarea
+            <Textarea
               id="follow-up-note"
               rows={3}
               maxLength={NOTE_MAX_LENGTH}

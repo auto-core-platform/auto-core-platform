@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
 import { firebaseAuth } from '@/lib/firebase'
-import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
+import { getE2ETestToken, isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
+import { resolveE2ETestTokenIdentity } from '@/auth/e2e-test-token-user'
 import { isMechanicPath } from '@/lib/shell-paths'
 import { createHttpError } from '@/lib/error-utils'
 import { TENANT_INACTIVE_CODE } from '@/auth/tenant-inactive-session-error'
@@ -106,13 +107,15 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   }
 }
 
+let e2eTestTokenUid: string | undefined
+
 function getCurrentUserKey(explicitUserKey?: string | null) {
   if (explicitUserKey) {
     return explicitUserKey
   }
 
   if (isE2ETestTokenAuthEnabled()) {
-    return 'e2e-fullstack-user'
+    return (e2eTestTokenUid ??= resolveE2ETestTokenIdentity(getE2ETestToken()).uid)
   }
 
   if (isE2EAuthBypassEnabled()) {
