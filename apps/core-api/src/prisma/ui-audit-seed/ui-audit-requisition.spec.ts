@@ -153,7 +153,11 @@ describe('ui-audit-requisition', () => {
 
   it('reuses an unreserved line left by an interrupted run', async () => {
     const h = build(
-      [null, reservation(ORDERED, po(PurchaseOrderStatus.SENT))],
+      [
+        null,
+        reservation(OPEN, null),
+        reservation(ORDERED, po(PurchaseOrderStatus.SENT)),
+      ],
       { id: 'line-old' },
     );
     h.requisitions.createRequisitionSheet.mockImplementation(() =>

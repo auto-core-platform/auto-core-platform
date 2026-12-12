@@ -10,6 +10,7 @@ import { AtpService } from '../../inventory/atp.service.js';
 import { tryReserveLineQuantity } from '../../workshop/workshop-pick-auto-reserve.helpers.js';
 import { lockReservationRows } from '../../workshop/workshop-task.helpers.js';
 import { WorkshopPickPartsService } from '../../workshop/workshop-pick-parts.service.js';
+import { UI_AUDIT_REQUISITION_ORDER } from './ui-audit-requisition.js';
 import {
   retryExpiredTransaction as retry,
   runAs,
@@ -96,7 +97,7 @@ export async function seedUiAuditPicking(
 ): Promise<void> {
   const totes = await seedTotes(ctx);
   await ensureShortageLine(ctx, orderIds);
-  const reservations = await reserveOpenPickLines(ctx);
+  const reservations = await reserveOpenPickLines(ctx, orderIds);
   const staged = await stagePicks(ctx, orderIds, totes);
   const reconciled = await reconcileReservedOutsideBins(ctx);
   ctx.log(
@@ -180,8 +181,19 @@ async function ensureShortageLine(
 export function openPickLinesWhere(
   tenantId: string,
   siteId: string,
+  orderIds: Record<string, string>,
 ): Prisma.WorkshopTaskLineItemWhereInput {
+  // The requisition step owns this line, also before it has a reservation (an interrupted run leaves it so).
+  const requisitionOrderId = orderIds[UI_AUDIT_REQUISITION_ORDER.orderKey];
   return {
+    ...(requisitionOrderId
+      ? {
+          NOT: {
+            catalog_item: { sku: UI_AUDIT_REQUISITION_ORDER.sku },
+            workshop_task: { workshop_order_id: requisitionOrderId },
+          },
+        }
+      : {}),
     tenant_id: tenantId,
     part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
     catalog_item_id: { not: null },
@@ -190,10 +202,13 @@ export function openPickLinesWhere(
   };
 }
 
-async function reserveOpenPickLines(ctx: UiAuditSeedContext): Promise<number> {
+async function reserveOpenPickLines(
+  ctx: UiAuditSeedContext,
+  orderIds: Record<string, string>,
+): Promise<number> {
   const siteId = ctx.sites.main;
   const lines = await ctx.prisma.workshopTaskLineItem.findMany({
-    where: openPickLinesWhere(ctx.tenantId, siteId),
+    where: openPickLinesWhere(ctx.tenantId, siteId, orderIds),
     select: {
       id: true,
       quantity: true,
