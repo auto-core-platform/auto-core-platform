@@ -98,26 +98,70 @@ function EmptyTransactionList({
   )
 }
 
+function TransactionRow({
+  tx,
+  isSelected,
+  onSelect,
+}: {
+  tx: BankTransactionItem
+  isSelected: boolean
+  onSelect: (id: string) => void
+}) {
+  const { t } = useTranslation(['finance'])
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={isSelected}
+      data-row-id={tx.id}
+      onClick={() => onSelect(tx.id)}
+      className={cn(
+        'w-full rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        isSelected
+          ? 'border-foreground bg-muted/60'
+          : 'border-border bg-card hover:bg-muted/40',
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate font-medium text-foreground">
+          {tx.remitter_name ?? t('finance:bankReconciliation.unknownRemitter')}
+        </span>
+        <span className="shrink-0 font-medium tabular-nums text-foreground">
+          {formatCurrency(Number(tx.amount))}
+        </span>
+      </div>
+      <PartialSummary tx={tx} className="mt-1 text-xs" />
+      <IgnoredRowSummary tx={tx} />
+      <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          {tx.reference_text ? (
+            <span className="max-w-full truncate">{tx.reference_text}</span>
+          ) : null}
+          {tx.bank_ref ? (
+            <span className="max-w-full truncate rounded border border-border/70 px-1 tabular-nums">
+              {t('finance:bankReconciliation.bankRefChip', { value: tx.bank_ref })}
+            </span>
+          ) : null}
+        </div>
+        <span className="shrink-0">{formatDate(tx.booking_date)}</span>
+      </div>
+    </button>
+  )
+}
+
 /**
  * When an action removes the focused row, the browser drops focus to <body>.
  * Hand focus to the newly selected row (or the empty state) in that case only.
  */
-function useRestoreRowFocus(selectedTxId: string | null, rowCount: number) {
+function useRestoreRowFocus(selectedTxId: string | null, transactions: readonly BankTransactionItem[]) {
   const hadRowFocus = useRef(false)
 
   useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
       hadRowFocus.current = event.target instanceof Element && event.target.closest('[data-row-id]') !== null
     }
-    const onFocusOut = () => {
-      hadRowFocus.current = false
-    }
     document.addEventListener('focusin', onFocusIn)
-    document.addEventListener('focusout', onFocusOut)
-    return () => {
-      document.removeEventListener('focusin', onFocusIn)
-      document.removeEventListener('focusout', onFocusOut)
-    }
+    return () => document.removeEventListener('focusin', onFocusIn)
   }, [])
 
   useEffect(() => {
@@ -125,13 +169,13 @@ function useRestoreRowFocus(selectedTxId: string | null, rowCount: number) {
     const active = document.activeElement
     if (active && active !== document.body) return
     const target =
-      rowCount === 0
+      transactions.length === 0
         ? document.querySelector<HTMLElement>('[data-empty-list]')
         : Array.from(document.querySelectorAll<HTMLElement>('[data-row-id]')).find(
             (el) => el.dataset.rowId === selectedTxId,
           )
     target?.focus()
-  }, [selectedTxId, rowCount])
+  }, [selectedTxId, transactions])
 }
 
 export function TransactionListPane({
@@ -162,7 +206,7 @@ export function TransactionListPane({
   onUploadClick: () => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
-  useRestoreRowFocus(selectedTxId, transactions.length)
+  useRestoreRowFocus(selectedTxId, transactions)
 
   if (isLoading) {
     return (
@@ -198,49 +242,9 @@ export function TransactionListPane({
         aria-label={t('finance:bankReconciliation.aria.transactionsList')}
         className="space-y-2"
       >
-        {transactions.map((tx) => {
-          const isSelected = tx.id === selectedTxId
-          return (
-            <button
-              key={tx.id}
-              type="button"
-              role="option"
-              aria-selected={isSelected}
-              data-row-id={tx.id}
-              onClick={() => onSelect(tx.id)}
-              className={cn(
-                'w-full rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                isSelected
-                  ? 'border-foreground bg-muted/60'
-                  : 'border-border bg-card hover:bg-muted/40',
-              )}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-medium text-foreground">
-                  {tx.remitter_name ?? t('finance:bankReconciliation.unknownRemitter')}
-                </span>
-                <span className="shrink-0 font-medium tabular-nums text-foreground">
-                  {formatCurrency(Number(tx.amount))}
-                </span>
-              </div>
-              <PartialSummary tx={tx} className="mt-1 text-xs" />
-              <IgnoredRowSummary tx={tx} />
-              <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  {tx.reference_text ? (
-                    <span className="max-w-full truncate">{tx.reference_text}</span>
-                  ) : null}
-                  {tx.bank_ref ? (
-                    <span className="max-w-full truncate rounded border border-border/70 px-1 tabular-nums">
-                      {t('finance:bankReconciliation.bankRefChip', { value: tx.bank_ref })}
-                    </span>
-                  ) : null}
-                </div>
-                <span className="shrink-0">{formatDate(tx.booking_date)}</span>
-              </div>
-            </button>
-          )
-        })}
+        {transactions.map((tx) => (
+          <TransactionRow key={tx.id} tx={tx} isSelected={tx.id === selectedTxId} onSelect={onSelect} />
+        ))}
       </div>
       {hasNextPage ? (
         <Button
