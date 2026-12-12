@@ -791,9 +791,22 @@ function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | n
   }
 }
 
+/** The compact layout shows the detail in a sheet that a tap opens and Back closes. */
+function useDetailSheetState(selectedId: string | undefined, setSelectedTxId: (id: string | null) => void) {
+  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
+  const selectTx = useCallback(
+    (id: string | null) => {
+      setSelectedTxId(id)
+      setOpenedTxId(id)
+    },
+    [setSelectedTxId],
+  )
+  const closeDetail = useCallback(() => setOpenedTxId(null), [])
+  return { detailOpen: openedTxId !== null && openedTxId === selectedId, selectTx, closeDetail }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
-  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
   const { statusFilter, setStatusFilter } = useBankStatusFilter(resetSelection)
 
@@ -803,12 +816,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const { filterState, summary } = useBankFilteredSummary()
   const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
-  const detailOpen = openedTxId !== null && openedTxId === data.selectedTx?.id
-  const selectTx = useCallback((id: string | null) => {
-    setSelectedTxId(id)
-    setOpenedTxId(id)
-  }, [])
-  const closeDetail = useCallback(() => setOpenedTxId(null), [])
+  const { detailOpen, selectTx, closeDetail } = useDetailSheetState(data.selectedTx?.id, setSelectedTxId)
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
     useBankConfirmTarget(data)

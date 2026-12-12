@@ -11,13 +11,13 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 export function BankDetailSlot({
   compact,
   open,
-  title,
+  remitterName,
   onBack,
   children,
 }: {
   compact: boolean
   open: boolean
-  title: string
+  remitterName: string | null | undefined
   onBack: () => void
   children: ReactNode
 }) {
@@ -35,7 +35,9 @@ export function BankDetailSlot({
             <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
             {t('bankReconciliation.detail.back')}
           </Button>
-          <SheetTitle className="min-w-0 truncate text-base">{title}</SheetTitle>
+          <SheetTitle className="min-w-0 truncate text-base">
+            {remitterName ?? t('bankReconciliation.unknownRemitter')}
+          </SheetTitle>
         </div>
         <SheetDescription className="sr-only">{t('bankReconciliation.detail.a11y')}</SheetDescription>
         <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[env(safe-area-inset-bottom,0px)]">{children}</div>

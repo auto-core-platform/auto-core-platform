@@ -97,6 +97,11 @@ export default function BankReconciliationPage() {
   const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
   const review = useBankReconciliationReview(triggerUpload, compact)
 
+  const listLoading = review.transactionsQuery.isLoading || review.transactionsQuery.isPlaceholderData
+  const suggestionsLoading =
+    review.suggestionsQuery.isLoading || (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
+  const referencedInvoices = review.suggestionsQuery.data?.referencedInvoices ?? []
+
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
       <PageHeader
@@ -170,10 +175,7 @@ export default function BankReconciliationPage() {
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}
                     hasFilters={review.filterState.hasFilters}
-                    isLoading={
-                      review.transactionsQuery.isLoading ||
-                      review.transactionsQuery.isPlaceholderData
-                    }
+                    isLoading={listLoading}
                     isError={review.transactionsQuery.isError}
                     onRetry={() => void review.transactionsQuery.refetch()}
                     selectedTxId={review.selectedTx?.id ?? null}
@@ -189,17 +191,14 @@ export default function BankReconciliationPage() {
                   <BankDetailSlot
                     compact={compact}
                     open={review.detailOpen}
-                    title={review.selectedTx?.remitter_name ?? t('bankReconciliation.unknownRemitter')}
+                    remitterName={review.selectedTx?.remitter_name}
                     onBack={review.closeDetail}
                   >
                   <TransactionDetailPane
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
-                    referencedInvoices={review.suggestionsQuery.data?.referencedInvoices ?? []}
-                    isLoadingSuggestions={
-                      review.suggestionsQuery.isLoading ||
-                      (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
-                    }
+                    referencedInvoices={referencedInvoices}
+                    isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
                     selectedSuggestionIndex={review.selectedSuggestionIndex}
