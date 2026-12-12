@@ -72,7 +72,7 @@ async function openCreateDialog(page: Page) {
   await corePage.navigate('/stock-transfers')
   await corePage.createButton.click()
   await page.getByLabel(copy.create.addParts).fill('FILTER')
-  await page.getByRole('button', { name: 'FILTER-01' }).click()
+  await page.getByRole('option', { name: 'FILTER-01' }).click()
 }
 
 for (const width of [375, 1280]) {
