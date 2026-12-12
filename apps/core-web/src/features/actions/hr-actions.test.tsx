@@ -10,8 +10,10 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import deHr from '../../../../../locales/de/hr.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { executeEntityAction, filterEntityActions } from './entity-action'
+import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import {
   createHrEmployeeActions,
+  createHrEmployeeDeactivateAction,
   createHrLeaveCancelAction,
   createHrLeavePageActions,
 } from './hr-actions'
@@ -106,5 +108,31 @@ describe('HR registry actions (AUT-708)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
     expect(onCancel).toHaveBeenCalledWith('leave-1')
+  })
+})
+
+describe('HR employee deactivate action (AUT-2263)', () => {
+  it('offers Deaktivieren to active employees for roles that may update employees', () => {
+    const action = createHrEmployeeDeactivateAction(hrT)
+    const onDeactivate = vi.fn()
+    expect(action.label).toBe('employees.deactivate')
+    expect(action.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(action.isAllowed(accessForRole('TECH'))).toBe(false)
+    expect(action.isAllowed(accessForRole(null))).toBe(false)
+    expect(action.isEnabled({ id: 'e1', isActive: true })).toBe(true)
+    expect(action.isEnabled({ id: 'e1', isActive: false })).toBe(false)
+    action.run({ id: 'e1', isActive: true }, { onDeactivate })
+    expect(onDeactivate).toHaveBeenCalledWith('e1')
+  })
+
+  it('is listed in the Cmd+K context of the focused employee row', () => {
+    const items = mapRegistryActionsToPalette(
+      [createHrEmployeeDeactivateAction(hrT)],
+      accessForRole('ADMIN'),
+      { id: 'e1', isActive: true },
+      { onDeactivate: vi.fn() },
+      () => 'desc',
+    )
+    expect(items.map((item) => item.id)).toEqual(['hrEmployee.deactivate'])
   })
 })
