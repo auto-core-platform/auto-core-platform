@@ -14,7 +14,15 @@ const t = ((key: string) => key) as never
 const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
 
 function booking(overrides: Partial<{ status: string; employeeId: string; startOn: string }>) {
-  return { id: 'leave-1', status: 'BOOKED', employeeId: 'me', startOn: '2026-09-01', ...overrides }
+  return {
+    id: 'leave-1',
+    status: 'BOOKED',
+    employeeId: 'me',
+    startOn: '2026-09-01',
+    endOn: '2026-09-02',
+    minutesCharged: 960,
+    ...overrides,
+  }
 }
 
 function sheetCancelFor(selected: ReturnType<typeof booking>, isManager: boolean) {
@@ -29,6 +37,7 @@ function sheetCancelFor(selected: ReturnType<typeof booking>, isManager: boolean
         shiftYearBy: vi.fn(),
         access: accessForRole(isManager ? 'ADMIN' : 'SALES'),
         bookings: [],
+        employees: [{ id: 'me', name: 'Anna Beispiel', averageWorkdayMinutes: 480 }],
         selectedBooking: selected,
         isManager,
         employeeId: 'me',
@@ -52,6 +61,13 @@ describe('sheet cancel and edit for the open booking', () => {
   ])('%s', (_name, selected, isManager, canCancel) => {
     expect(sheetCancelFor(selected, isManager).sheetCancel?.record).toEqual({
       id: 'leave-1',
+      summary: {
+        employeeName: selected.employeeId === 'me' ? 'Anna Beispiel' : 'leave.bookingSheet.employeeFallback',
+        startOn: selected.startOn,
+        endOn: '2026-09-02',
+        minutesCharged: 960,
+        avgMinutesPerWorkday: selected.employeeId === 'me' ? 480 : 0,
+      },
       canCancel,
       canEdit: selected.status === 'BOOKED',
     })

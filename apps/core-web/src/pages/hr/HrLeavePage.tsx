@@ -154,6 +154,7 @@ export default function HrLeavePage() {
     shiftYearBy,
     access,
     bookings: pagedBookings,
+    employees: leaveEmployees,
     selectedBooking: sheetOpen ? selectedBooking : null,
     isManager,
     employeeId: hrMeQuery.data?.employee.id,

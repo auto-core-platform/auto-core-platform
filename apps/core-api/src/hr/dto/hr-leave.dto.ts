@@ -242,6 +242,18 @@ export class LeaveRequestEmployeeDto {
   role!: EmployeeRole;
 }
 
+export class CancelLeaveDto {
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: 500,
+    description: 'Optional reason for the cancellation',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
 export class LeaveRequestResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -264,6 +276,9 @@ export class LeaveRequestResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   note!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  cancelReason!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   createdByUserId!: string | null;

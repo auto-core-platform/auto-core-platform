@@ -7,6 +7,8 @@ import { toast } from 'sonner'
 import type { Access } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 import { canBookLeave, canCreateEmployee, canUpdateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
@@ -32,8 +34,19 @@ export type HrPageActionContext = RecordActionNavigation & {
   onNextYear?: () => void
 }
 
+/** What the cancel question names, so a right-click on a long list cannot hit the wrong booking. */
+export type HrLeaveCancelSummary = {
+  employeeName: string
+  startOn: string
+  endOn: string
+  minutesCharged: number
+  /** Unknown (0) keeps the charged minutes instead of days. */
+  avgMinutesPerWorkday: number
+}
+
 export type HrLeaveCancelRecord = {
   id: string
+  summary: HrLeaveCancelSummary
   canCancel: boolean
   /** BOOKED leave only (the backend rejects updates of cancelled leave). */
   canEdit: boolean
@@ -44,6 +57,40 @@ type CancelableLeaveBooking = {
   status: string
   employeeId: string
   startOn: string
+  endOn: string
+  minutesCharged: number
+  employee?: { name: string }
+}
+
+type LeaveCancelEmployee = { id: string; name: string; averageWorkdayMinutes?: number }
+
+function toCancelSummary(
+  booking: CancelableLeaveBooking,
+  employees: readonly LeaveCancelEmployee[],
+  fallbackName: string,
+): HrLeaveCancelSummary {
+  const owner = employees.find((employee) => employee.id === booking.employeeId)
+  return {
+    employeeName: booking.employee?.name ?? owner?.name ?? fallbackName,
+    startOn: booking.startOn,
+    endOn: booking.endOn,
+    minutesCharged: booking.minutesCharged,
+    avgMinutesPerWorkday: owner?.averageWorkdayMinutes ?? 0,
+  }
+}
+
+const NO_CANCEL_SUMMARY: HrLeaveCancelSummary = {
+  employeeName: '',
+  startOn: '',
+  endOn: '',
+  minutesCharged: 0,
+  avgMinutesPerWorkday: 0,
+}
+
+function cancelDaysText(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
+  const days = approxLeaveDays(summary.minutesCharged, summary.avgMinutesPerWorkday)
+  if (days === null) return t('leaveMinutes.min', { count: summary.minutesCharged })
+  return t('leaveMinutes.days', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })
 }
 
 function canCancelLeaveBooking(
@@ -65,7 +112,7 @@ function withSelectedBooking(
 }
 
 export type HrLeaveCancelContext = {
-  onCancel: (bookingId: string) => void | Promise<void>
+  onCancel: (bookingId: string, reason?: string) => void | Promise<void>
   onEdit: (bookingId: string) => void
 }
 
@@ -226,14 +273,20 @@ export function createHrLeaveCancelAction(
     kind: 'run',
     label: t('leave.cancel'),
     destructive: true,
-    confirm: {
+    confirm: ({ summary }) => ({
       title: t('leave.cancelConfirmTitle'),
-      description: t('leave.cancelConfirmDescription'),
+      description: t('leave.cancelConfirmDescription', {
+        employee: summary.employeeName,
+        from: formatIsoDateOnly(summary.startOn),
+        to: formatIsoDateOnly(summary.endOn),
+        days: cancelDaysText(t, summary),
+      }),
       confirmLabel: t('leave.cancel'),
-    },
+      reason: { label: t('leave.cancelReasonLabel'), placeholder: t('leave.cancelReasonPlaceholder'), maxLength: 500 },
+    }),
     isAllowed: canBookLeave,
     isEnabled: (record) => record.canCancel,
-    run: (record, { onCancel }) => onCancel(record.id),
+    run: (record, { onCancel }, input) => onCancel(record.id, input?.reason),
   }
 }
 
@@ -242,11 +295,13 @@ type LeaveRegistryParams = {
   isMissingEmployee: boolean
   access: Access
   bookings: readonly CancelableLeaveBooking[]
+  /** Names and workday lengths of the bookings' owners (the cancel question names them). */
+  employees: readonly LeaveCancelEmployee[]
   selectedBooking: CancelableLeaveBooking | null
   isManager: boolean
   employeeId: string | undefined
   today: string
-  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
+  cancelLeave: (variables: { id: string; reason?: string }, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
   onCancelled: () => void
 }
 
@@ -255,6 +310,7 @@ function useLeaveCancelActions({
   isMissingEmployee,
   access,
   bookings,
+  employees,
   selectedBooking,
   isManager,
   employeeId,
@@ -262,8 +318,8 @@ function useLeaveCancelActions({
   cancelLeave,
   onCancelled,
 }: LeaveRegistryParams) {
-  const onCancel = useCallback((bookingId: string) => {
-    cancelLeave(bookingId, {
+  const onCancel = useCallback((bookingId: string, reason?: string) => {
+    cancelLeave({ id: bookingId, reason }, {
       onSuccess: onCancelled,
       onError: (error) => {
         toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
@@ -283,14 +339,15 @@ function useLeaveCancelActions({
   const cancelRecords = useMemo(
     () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
       id: booking.id,
+      summary: toCancelSummary(booking, employees, t('leave.bookingSheet.employeeFallback')),
       canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
       canEdit: booking.status === 'BOOKED' && booking.id === selectedId,
     })),
-    [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, selectedId, today],
+    [bookings, employeeId, employees, isManager, isMissingEmployee, selectedBooking, selectedId, t, today],
   )
   usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.bookingSheet.viewTitle'))
   const leaveCancelActions = useCallback((row: { id: string }) => {
-    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false, canEdit: false }
+    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, summary: NO_CANCEL_SUMMARY, canCancel: false, canEdit: false }
     return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
       id: action.id,
       label: action.label,
@@ -323,6 +380,7 @@ export function useHrLeaveRegistryActions({
   shiftYearBy,
   access,
   bookings,
+  employees,
   selectedBooking,
   isManager,
   employeeId,
@@ -390,6 +448,7 @@ export function useHrLeaveRegistryActions({
     isMissingEmployee,
     access,
     bookings,
+    employees,
     selectedBooking,
     isManager,
     employeeId,

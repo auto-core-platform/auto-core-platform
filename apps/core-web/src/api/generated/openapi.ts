@@ -18009,6 +18009,7 @@ export interface components {
             /** @example 2850 */
             minutesCharged: number;
             note?: string | null;
+            cancelReason?: string | null;
             createdByUserId?: string | null;
             employee?: components["schemas"]["LeaveRequestEmployeeDto"];
             /** Format: date-time */
@@ -18064,6 +18065,10 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+        };
+        CancelLeaveDto: {
+            /** @description Optional reason for the cancellation */
+            reason?: string;
         };
         LeavePreviewPartDto: {
             /** @example 2026 */
@@ -34246,7 +34251,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelLeaveDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

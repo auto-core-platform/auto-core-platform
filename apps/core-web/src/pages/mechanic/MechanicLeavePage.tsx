@@ -160,7 +160,7 @@ function useMechanicLeave(t: TFunction<'hr'>) {
   const [toCancel, setToCancel] = useState<LeaveRequest | null>(null)
 
   const confirmCancel = (booking: LeaveRequest) =>
-    cancelLeave.mutate(booking.id, {
+    cancelLeave.mutate({ id: booking.id }, {
       onSuccess: () => {
         setToCancel(null)
         toast.success(t('leave.mechanic.cancelled'))

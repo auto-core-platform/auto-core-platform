@@ -291,7 +291,9 @@
     "searchPlaceholder": "Urlaub suchen…",
     "cancel": "Stornieren",
     "cancelConfirmTitle": "Urlaub stornieren",
-    "cancelConfirmDescription": "Diese Urlaubsbuchung wirklich stornieren?",
+    "cancelConfirmDescription": "Urlaub von {{employee}}, {{from}}–{{to}} ({{days}}) stornieren? Die Tage werden dem Resturlaub gutgeschrieben.",
+    "cancelReasonLabel": "Grund (optional)",
+    "cancelReasonPlaceholder": "z. B. Termin verschoben",
     "columns": {
       "dateRange": "Zeitraum",
       "chargedDays": "Verrechnet (Tage)",
@@ -320,6 +322,7 @@
       "chargedDays": "Verrechnet (Tage)",
       "note": "Notiz",
       "notePlaceholder": "Optionale Notiz",
+      "cancelReason": "Stornogrund",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
       "endBeforeStart": "Ende liegt vor Beginn.",

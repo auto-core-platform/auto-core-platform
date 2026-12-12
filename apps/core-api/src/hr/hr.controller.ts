@@ -28,6 +28,7 @@ import {
   PunchResponseDto,
 } from './dto/hr-clock.dto.js';
 import {
+  CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
@@ -208,8 +209,11 @@ export class HrController {
     summary: 'Cancel a leave booking (own future leave or OWNER/ADMIN)',
   })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
-  async cancelLeave(@Param('id') id: string): Promise<LeaveRequestResponseDto> {
-    return this.leave.cancelLeave(id);
+  async cancelLeave(
+    @Param('id') id: string,
+    @Body() dto: CancelLeaveDto,
+  ): Promise<LeaveRequestResponseDto> {
+    return this.leave.cancelLeave(id, dto);
   }
 
   @Get('leave/preview')

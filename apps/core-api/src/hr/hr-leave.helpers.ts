@@ -183,6 +183,7 @@ export function toLeaveRequestDto(
     status: booking.status,
     minutesCharged: booking.minutes_charged,
     note: booking.note,
+    cancelReason: booking.cancel_reason,
     createdByUserId: booking.created_by_user_id,
     ...(booking.employee && {
       employee: {

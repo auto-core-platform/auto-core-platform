@@ -291,7 +291,9 @@
     "searchPlaceholder": "Search leave...",
     "cancel": "Cancel",
     "cancelConfirmTitle": "Cancel leave",
-    "cancelConfirmDescription": "Cancel this leave booking?",
+    "cancelConfirmDescription": "Cancel leave of {{employee}}, {{from}}–{{to}} ({{days}})? The days are credited back to the remaining leave.",
+    "cancelReasonLabel": "Reason (optional)",
+    "cancelReasonPlaceholder": "e.g. appointment moved",
     "columns": {
       "dateRange": "Date range",
       "chargedDays": "Charged (days)",
@@ -320,6 +322,7 @@
       "chargedDays": "Charged (days)",
       "note": "Note",
       "notePlaceholder": "Optional note",
+      "cancelReason": "Cancellation reason",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",
       "endBeforeStart": "End is before start.",

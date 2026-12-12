@@ -223,7 +223,7 @@ describe('HrLeavePage', () => {
     expect(cancelLeave).not.toHaveBeenCalled()
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deHr.leave.cancel }))
 
-    expect(cancelLeave).toHaveBeenCalledWith('leave-1', expect.objectContaining({
+    expect(cancelLeave).toHaveBeenCalledWith({ id: 'leave-1', reason: undefined }, expect.objectContaining({
       onError: expect.any(Function),
     }))
   })
