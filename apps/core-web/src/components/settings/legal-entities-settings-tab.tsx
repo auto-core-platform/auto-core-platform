@@ -65,6 +65,7 @@ import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
 import { LegalEntitySectionNav } from './LegalEntitySectionNav'
 import type { LegalEntitySection } from './legal-entity-sections'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
+import { Textarea } from '@/components/ui/textarea'
 
 type SellerFormState = {
   name: string
@@ -1264,7 +1265,7 @@ function LegalEntitySellerForm({
 
         <div className="grid gap-2 md:col-span-2">
           <Label htmlFor="seller-representatives">{t('legalEntities.seller.fields.representatives')}</Label>
-          <textarea
+          <Textarea
             id="seller-representatives"
             className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={form.representatives}
@@ -1316,7 +1317,7 @@ function LegalEntitySellerForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="seller-payment-text">{t('legalEntities.seller.fields.paymentTermsText')}</Label>
-          <textarea
+          <Textarea
             id="seller-payment-text"
             className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={form.paymentTermsText}

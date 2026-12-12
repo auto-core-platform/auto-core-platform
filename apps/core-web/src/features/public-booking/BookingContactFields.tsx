@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { ContactValues } from './booking-validation'
+import { Textarea } from '@/components/ui/textarea'
 
 type BookingContactFieldsProps = {
   values: ContactValues
@@ -67,7 +68,7 @@ export function BookingContactFields({ values, onChange }: BookingContactFieldsP
       ))}
       <div className='space-y-1 sm:col-span-2'>
         <Label htmlFor='booking-message'>{t('publicBooking.fields.message')}</Label>
-        <textarea
+        <Textarea
           id='booking-message'
           rows={3}
           maxLength={MAX_LENGTH.message}
