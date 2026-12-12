@@ -121,6 +121,8 @@ function roundCents(
 }
 
 export interface RetailCalculation {
+  /** Cost used for matching and pricing, rounded to whole cents. */
+  cost: number | null;
   rule: MarginRuleItem | null;
   /** RRP: price taken from the supplier UVP; COST: cost plus markup; null: no price. */
   basis: 'RRP' | 'COST' | null;
@@ -148,6 +150,7 @@ export function calculateRetail(
   const cost = roundCents(rawCost);
   const rule = findMatchingMarginRule(cost, rules, context);
   const none: RetailCalculation = {
+    cost: cost ?? null,
     rule,
     basis: null,
     rawPrice: null,
@@ -163,6 +166,7 @@ export function calculateRetail(
   if (rule.use_supplier_rrp) {
     if (rrp != null && !Number.isNaN(rrp) && rrp > 0) {
       return {
+        cost: cost ?? null,
         rule,
         basis: 'RRP',
         rawPrice: rrp,
@@ -182,6 +186,7 @@ export function calculateRetail(
 
   const rawPrice = cost * (1 + (rule.markup_percent ?? 0) / 100);
   return {
+    cost,
     rule,
     basis: 'COST',
     rawPrice,

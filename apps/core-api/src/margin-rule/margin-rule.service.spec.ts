@@ -167,6 +167,33 @@ describe('MarginRuleService', () => {
       });
     });
 
+    it('names the rule whose price is shown for a cost just below a boundary', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([
+        {
+          ...rule,
+          id: 'a',
+          name: 'A',
+          priority: 0,
+          cost_max: new Prisma.Decimal('10.00'),
+          markup_percent: new Prisma.Decimal('50.00'),
+          rounding: MarginRoundingStrategy.NONE,
+        },
+        {
+          ...rule,
+          id: 'b',
+          name: 'B',
+          priority: 1,
+          cost_min: new Prisma.Decimal('10.00'),
+          cost_max: null,
+          markup_percent: new Prisma.Decimal('30.00'),
+          rounding: MarginRoundingStrategy.NONE,
+        },
+      ]);
+      // 9.996 rounds to 10.00 (cost_max is exclusive), so rule B applies to name and price.
+      const result = await service.suggestRetail({ cost_price: 9.996 });
+      expect(result).toEqual({ retail_price: 13, rule_name: 'B' });
+    });
+
     it('returns no suggestion when no rule matches the cost', async () => {
       mockPrisma.marginRule.findMany.mockResolvedValue([rule]);
       const result = await service.suggestRetail({ cost_price: 99 });

@@ -6,11 +6,7 @@ import {
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toMarginRuleItems } from './margin-rule-items.js';
-import {
-  calculateRetail,
-  findMatchingMarginRule,
-  retailFromCost,
-} from './retail-from-cost.util.js';
+import { calculateRetail } from './retail-from-cost.util.js';
 import {
   RetailSuggestionQueryDto,
   RetailSuggestionResponseDto,
@@ -89,7 +85,7 @@ export class MarginRuleService {
     const matched = rules.find((rule) => rule.id === calc.rule?.id) ?? null;
     return {
       matched: matched != null,
-      cost: Math.round(dto.cost * 100) / 100,
+      cost: calc.cost ?? dto.cost,
       rule_id: matched?.id ?? null,
       rule_name: matched?.name ?? null,
       basis: calc.basis,
@@ -112,13 +108,12 @@ export class MarginRuleService {
     });
     const items = toMarginRuleItems(rules);
     const context = await this.suggestionContext(query, tenantId);
-    const matched = findMatchingMarginRule(query.cost_price, items, context);
-    const retail = retailFromCost(query.cost_price, null, items, context);
+    const calc = calculateRetail(query.cost_price, null, items, context);
     const ruleName =
-      rules.find((rule) => rule.id === matched?.id)?.name ?? null;
+      rules.find((rule) => rule.id === calc.rule?.id)?.name ?? null;
     return {
-      retail_price: retail,
-      rule_name: retail === null ? null : ruleName,
+      retail_price: calc.retail,
+      rule_name: calc.retail === null ? null : ruleName,
     };
   }
 
