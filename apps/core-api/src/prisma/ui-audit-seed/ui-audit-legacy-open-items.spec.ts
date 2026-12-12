@@ -1,3 +1,5 @@
+import { normalizeOpenItemRow } from '../../import/legacy-open-item-import.logic.js';
+import type { ImportRowIssue } from '../../import/import.types.js';
 import {
   UI_AUDIT_OPEN_ITEM_SPECS,
   UI_AUDIT_PAGED_ITEM_COUNT,
@@ -46,9 +48,69 @@ describe('UI audit legacy open items (AUT-1370)', () => {
     expect(items.every((i) => i.doc_date <= '2026-12-09')).toBe(true);
   });
 
-  it('shifts all dates with today', () => {
-    const a = build('2026-12-12')[0];
-    const b = build('2026-12-13')[0];
-    expect(b.doc_date > a.doc_date).toBe(true);
+  it('shifts every document, due and instalment date with today', () => {
+    const first = build('2026-12-12');
+    const second = build('2026-12-13');
+    const days = (iso: string) =>
+      Date.parse(`${iso}T00:00:00.000Z`) / 86_400_000;
+    second.forEach((item, index) => {
+      const before = first[index];
+      expect(days(item.doc_date) - days(before.doc_date)).toBe(1);
+      if (before.due_date) {
+        expect(days(item.due_date!) - days(before.due_date)).toBe(1);
+      } else {
+        expect(item.due_date).toBeNull();
+      }
+      item.instalments.forEach((entry, at) => {
+        expect(
+          days(entry.due_date) - days(before.instalments[at].due_date),
+        ).toBe(1);
+      });
+    });
+  });
+
+  it('passes the real import row validation without issues', () => {
+    const mapping = Object.fromEntries(
+      [
+        'external_id',
+        'document_external_id',
+        'customer_external_id',
+        'legal_entity_code',
+        'doc_type',
+        'doc_no',
+        'doc_date',
+        'due_date',
+        'currency',
+        'original_amount',
+        'remaining_amount',
+        'balance_as_of',
+        'instalments',
+        'legal_hold',
+      ].map((field) => [field, field]),
+    );
+    const ctx = {
+      customerIdByExternalId: new Map(
+        Object.entries(customers).map(([key, id]) => [`UIA-${key}`, id]),
+      ),
+      legalEntities: [{ id: 'le-1', name: 'Demo GmbH' }],
+    };
+    for (const item of build('2026-12-12')) {
+      const issues: ImportRowIssue[] = [];
+      const record = {
+        ...item,
+        document_external_id: '',
+        due_date: item.due_date ?? '',
+        instalments: JSON.stringify(item.instalments),
+        legal_hold: 'false',
+        doc_type: item.item_type,
+        legal_entity_code: 'Demo GmbH',
+      } as unknown as Record<string, string>;
+      const row = normalizeOpenItemRow(record, mapping, ctx, issues);
+      expect({ key: item.doc_no, issues }).toEqual({
+        key: item.doc_no,
+        issues: [],
+      });
+      expect(row?.customer_id).toBe(item.customer_id);
+    }
   });
 });

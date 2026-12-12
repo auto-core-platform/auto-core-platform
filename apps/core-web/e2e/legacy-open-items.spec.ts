@@ -455,4 +455,30 @@ test.describe('Legacy open items (AUT-630)', () => {
       await attach(page, testInfo, badgeCase.shot)
     })
   }
+
+  test('AUT-1370: seed-shaped snapshot of 64 items shows the as-of date and a second page', async ({ page }, testInfo) => {
+    // Same shape as the UI audit seed snapshot: 9 mixed items plus one customer with 55 items.
+    const moser = { id: '33333333-3333-4333-8333-333333333333', name: 'Gerhard Moser' }
+    const paged = Array.from({ length: 55 }, (_, index) => ({
+      ...ITEMS[0],
+      id: `oi-p${index + 1}`,
+      customer_id: moser.id,
+      customer_name: moser.name,
+      doc_no: `OP-P${index + 1}`,
+      original_amount: `${100 + index}.00`,
+      remaining_amount: `${100 + index}.00`,
+    }))
+    const mixed = Array.from({ length: 9 }, (_, index) => ({ ...ITEMS[2], id: `oi-m${index + 1}`, doc_no: `OP-${index + 1}` }))
+    await mockOpenItems(page, [...mixed, ...paged])
+    await page.goto('/finance/legacy-open-items')
+
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(50)
+    await expect(page.getByText(deFinance.legacyOpenItems.asOf.split('{{')[0].trim()).first()).toBeVisible()
+    await expect(page.getByTestId('legacy-open-items-page')).toContainText('1')
+    await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page1-de-1280')
+
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }).click()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(14)
+    await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page2-de-1280')
+  })
 })

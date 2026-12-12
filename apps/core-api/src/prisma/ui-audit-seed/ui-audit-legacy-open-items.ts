@@ -220,7 +220,21 @@ export async function seedUiAuditLegacyOpenItems(
     asOf,
   );
   const audit = new ImportAuditWriter(service(ctx, TenantContextService));
-  const actorUserId = ctx.admin.firebaseUid;
+  const actor = await ctx.prisma.user.findFirstOrThrow({
+    where: {
+      email: ctx.admin.email,
+      memberships: { some: { tenant_id: ctx.tenantId } },
+    },
+    select: { id: true },
+  });
+  const actorUserId = actor.id;
+  const totals = {
+    rows: items.length,
+    create: items.length,
+    update: 0,
+    skip: 0,
+    error: 0,
+  };
   await ctx.prisma.$transaction(
     async (tx) => {
       const sha = createHash('sha256')
@@ -251,16 +265,19 @@ export async function seedUiAuditLegacyOpenItems(
           status: ImportJobStatus.APPLYING,
           mapping_json: {},
           options_json: { cutover_date: asOf },
-          totals_json: {
-            rows: items.length,
-            create: items.length,
-            update: 0,
-            skip: 0,
-            error: 0,
-          },
+          totals_json: totals,
           migration_run_id: run.id,
+          created_by: actorUserId,
         },
       });
+      await audit.writeImportJobAudit(
+        tx,
+        ctx.tenantId,
+        actorUserId,
+        job.id,
+        'created',
+        totals,
+      );
       await tx.importJobRow.createMany({
         data: items.map((item, index) => ({
           tenant_id: ctx.tenantId,
@@ -297,6 +314,14 @@ export async function seedUiAuditLegacyOpenItems(
         );
       }
       await publishOpenItemSnapshot(tx, ctx.tenantId, run.id);
+      await audit.writeImportJobAudit(
+        tx,
+        ctx.tenantId,
+        actorUserId,
+        job.id,
+        'applied',
+        totals,
+      );
       await tx.importJob.updateMany({
         where: { id: job.id, tenant_id: ctx.tenantId },
         data: { status: ImportJobStatus.APPLIED, appliedAt: new Date() },
