@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest'
 import i18n from 'i18next'
 import deFinance from '../../../../../locales/de/finance.json'
 import enFinance from '../../../../../locales/en/finance.json'
-import { bankImportToast } from './bankImportResultToast'
+import { bankImportToast, type BankImportResult } from './bankImportResultToast'
 
-const base = { creditEntries: 7, debitEntries: 1, duplicateCount: 0, importedCount: 8, deduplicated: false }
+const base: BankImportResult = {
+  importedCount: 8,
+  importedCreditCount: 7,
+  importedDebitCount: 1,
+  duplicateCount: 0,
+  deduplicated: false,
+}
 
 async function tFor(lng: 'de' | 'en') {
   const instance = i18n.createInstance()
@@ -14,38 +20,59 @@ async function tFor(lng: 'de' | 'en') {
     defaultNS: 'finance',
     resources: { de: { finance: deFinance }, en: { finance: enFinance } },
   })
-  return instance.t
+  return instance.getFixedT(lng, 'finance')
 }
 
+const CASES: ReadonlyArray<{
+  name: string
+  lng: 'de' | 'en'
+  result: BankImportResult
+  expected: ReturnType<typeof bankImportToast>
+}> = [
+  {
+    name: 'separates credits and skipped debits',
+    lng: 'de',
+    result: base,
+    expected: { kind: 'success', message: '7 Gutschriften zum Abgleich, 1 Abbuchung übersprungen.', showOpen: true },
+  },
+  {
+    name: 'uses singular forms and duplicates',
+    lng: 'en',
+    result: { ...base, importedCount: 3, importedCreditCount: 1, importedDebitCount: 2, duplicateCount: 1 },
+    expected: { kind: 'success', message: '1 credit to reconcile, 2 debits skipped, 1 duplicate skipped.', showOpen: true },
+  },
+  {
+    name: 'counts only new entries for a partial overlap (7 credits + 1 debit, 3 duplicates)',
+    lng: 'de',
+    result: { ...base, importedCount: 5, importedCreditCount: 4, importedDebitCount: 1, duplicateCount: 3 },
+    expected: {
+      kind: 'success',
+      message: '4 Gutschriften zum Abgleich, 1 Abbuchung übersprungen, 3 Duplikate übersprungen.',
+      showOpen: true,
+    },
+  },
+  {
+    name: 'hides the open action when no new credit landed',
+    lng: 'de',
+    result: { ...base, importedCount: 1, importedCreditCount: 0, importedDebitCount: 1, duplicateCount: 7 },
+    expected: { kind: 'success', message: '1 Abbuchung übersprungen, 7 Duplikate übersprungen.', showOpen: false },
+  },
+  {
+    name: 'reports a re-upload of the same file as info',
+    lng: 'de',
+    result: { ...base, importedCount: 0, importedCreditCount: 0, importedDebitCount: 0, duplicateCount: 8, deduplicated: true },
+    expected: { kind: 'info', message: 'Dieser Kontoauszug wurde bereits hochgeladen. Keine neuen Umsätze.' },
+  },
+  {
+    name: 'reports an overlapping file with nothing new as info',
+    lng: 'en',
+    result: { ...base, importedCount: 0, importedCreditCount: 0, importedDebitCount: 0, duplicateCount: 8 },
+    expected: { kind: 'info', message: 'No new transactions (all already present).' },
+  },
+]
+
 describe('bankImportToast (AUT-1325)', () => {
-  it('separates credits and skipped debits (DE)', async () => {
-    const t = await tFor('de')
-    expect(bankImportToast(t as never, base)).toEqual({
-      kind: 'success',
-      message: '7 Gutschriften zum Abgleich, 1 Abbuchung übersprungen.',
-      showOpen: true,
-    })
-  })
-
-  it('uses singular and duplicates (EN)', async () => {
-    const t = await tFor('en')
-    expect(bankImportToast(t as never, { ...base, creditEntries: 1, debitEntries: 2, duplicateCount: 1 })).toEqual({
-      kind: 'success',
-      message: '1 credit to reconcile, 2 debits skipped, 1 duplicate skipped.',
-      showOpen: true,
-    })
-  })
-
-  it('reports a re-upload as info (DE)', async () => {
-    const t = await tFor('de')
-    expect(bankImportToast(t as never, { ...base, importedCount: 0, duplicateCount: 8, deduplicated: true })).toEqual({
-      kind: 'info',
-      message: 'Dieser Kontoauszug wurde bereits hochgeladen. Keine neuen Umsätze.',
-    })
-  })
-
-  it('reports nothing new as info even when not flagged deduplicated', async () => {
-    const t = await tFor('en')
-    expect(bankImportToast(t as never, { ...base, importedCount: 0, duplicateCount: 8 }).kind).toBe('info')
+  it.each(CASES)('$name', async ({ lng, result, expected }) => {
+    expect(bankImportToast(await tFor(lng), result)).toEqual(expected)
   })
 })

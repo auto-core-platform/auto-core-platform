@@ -911,6 +911,7 @@
     "uploadDuplicatesSkipped_one": "{{count}} duplicate skipped",
     "uploadDuplicatesSkipped_other": "{{count}} duplicates skipped",
     "uploadAlreadyImported": "This statement was already uploaded. No new transactions.",
+    "uploadNothingNew": "No new transactions (all already present).",
     "showFirstOpen": "Show first open transaction",
     "openLegalEntitySettings": "Open settings",
     "uploadFailed": "Failed to upload bank statement.",

@@ -12,6 +12,8 @@ const RESULTS = [
     creditEntries: 7,
     debitEntries: 1,
     importedCount: 8,
+    importedCreditCount: 7,
+    importedDebitCount: 1,
     duplicateCount: 0,
     deduplicated: false,
   },
@@ -20,6 +22,8 @@ const RESULTS = [
     creditEntries: 7,
     debitEntries: 1,
     importedCount: 0,
+    importedCreditCount: 0,
+    importedDebitCount: 0,
     duplicateCount: 8,
     deduplicated: true,
   },
@@ -76,10 +80,15 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
       }),
     ).toBeVisible();
     await expect(success).toHaveAttribute("data-mounted", "true");
+    await expect(success).toHaveCSS("opacity", "1");
     await testInfo.attach("upload-result-credits-debits-de-375", {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+
+    await success.getByRole("button", { name: deFinance.bankReconciliation.showFirstOpen }).click();
+    await expect(page).toHaveURL(/finance\/bank-reconciliation(\?(?!.*status=).*)?$/);
+    await expect(success).toBeHidden();
 
     await input.setInputFiles(file);
     const info = page
@@ -88,6 +97,7 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
     await expect(info).toBeVisible();
     await expect(info).toHaveAttribute("data-type", "info");
     await expect(info).toHaveAttribute("data-mounted", "true");
+    await expect(info).toHaveCSS("opacity", "1");
     await testInfo.attach("upload-result-already-imported-de-375", {
       body: await page.screenshot(),
       contentType: "image/png",

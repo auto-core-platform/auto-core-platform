@@ -41533,6 +41533,12 @@
           "importedCount": {
             "type": "number"
           },
+          "importedCreditCount": {
+            "type": "number"
+          },
+          "importedDebitCount": {
+            "type": "number"
+          },
           "duplicateCount": {
             "type": "number"
           },
@@ -41550,6 +41556,8 @@
           "creditEntries",
           "debitEntries",
           "importedCount",
+          "importedCreditCount",
+          "importedDebitCount",
           "duplicateCount",
           "deduplicated"
         ]

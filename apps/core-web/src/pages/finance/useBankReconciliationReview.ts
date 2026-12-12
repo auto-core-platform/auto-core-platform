@@ -807,6 +807,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
     useBankConfirmTarget(data)
+  const showOpenTransactions = useCallback(() => setStatusFilter('UNMATCHED'), [setStatusFilter])
   const mutations = useBankReconciliationMutations({
     canManage: canManageReconciliation,
     canIgnore,
@@ -814,7 +815,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     selectedTx: data.selectedTx,
     confirmTarget,
     setSelectedTxId,
-    showOpenTransactions: () => setStatusFilter('UNMATCHED'),
+    showOpenTransactions,
     recordUndoAndNotify: undo.recordUndoAndNotify,
   })
 
