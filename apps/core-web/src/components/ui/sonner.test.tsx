@@ -430,3 +430,21 @@ describe('Toaster desktop undo above sticky checkout (AUT-948)', () => {
     await screen.findByRole('button', { name: 'Undo' })
   })
 })
+
+describe('Toaster motion (AUT-2270)', () => {
+  it('WHEN a toast is shown THEN it appears and its transitions are switched off under reduced motion', async () => {
+    render(
+      <AppThemeProvider>
+        <Toaster />
+      </AppThemeProvider>,
+    )
+    act(() => {
+      toast('Gespeichert')
+    })
+
+    const item = await screen.findByText('Gespeichert')
+    const toastEl = item.closest('[data-sonner-toast]') as HTMLElement
+    expect(toastEl.className).toContain('motion-reduce:!transition-none')
+    expect(toastEl.className).toContain('motion-reduce:!animate-none')
+  })
+})
