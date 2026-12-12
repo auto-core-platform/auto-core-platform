@@ -52,6 +52,8 @@ test.describe('Bank reconciliation debits (AUT-1322)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     const errors = await openPage(page, { remitter_name: null })
     await expect(page.getByText('Unbekannter Empfänger').first()).toBeVisible()
+    // Below lg the detail opens as a sheet after tapping the row (AUT-1330).
+    await page.getByRole('option').first().click()
     await expect(page.getByTestId('bank-debit-note')).toBeVisible()
     await testInfo.attach('debit-unknown-payee-de-375', {
       body: await page.screenshot(),
