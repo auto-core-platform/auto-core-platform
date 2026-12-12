@@ -212,6 +212,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SALES_ORDER_NO_ITEMS',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
+  'DRY_RUN_FLAG_INVALID',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
   'SCANNER_INSTALLATION_UNKNOWN',
   'SCANNER_USER_NOT_LINKED',

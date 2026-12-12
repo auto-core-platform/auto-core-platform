@@ -674,6 +674,10 @@
       "public": true,
       "params": []
     },
+    "DRY_RUN_FLAG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "DRY_RUN_NOT_SUPPORTED": {
       "public": true,
       "params": []
