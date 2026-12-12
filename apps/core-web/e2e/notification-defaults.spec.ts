@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 
@@ -49,9 +49,6 @@ async function mockNotifications(page: Page, options: { teamStatus?: number; tea
   return state
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-
 async function expectNoOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
@@ -76,7 +73,7 @@ test.describe('Notification defaults per role (AUT-2214)', () => {
       await expect(box).toBeChecked()
       expect(state.saves.at(-1)).toEqual({ role: 'SERVICE_ADVISOR', enabledEvents: ['CUSTOMER_ESTIMATE_DECIDED'] })
       await expectNoOverflow(page)
-      await attach(page, testInfo, `notification-defaults-saved-de-${width}`)
+      await testInfo.attach(`notification-defaults-saved-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     }
   })
 
@@ -92,7 +89,7 @@ test.describe('Notification defaults per role (AUT-2214)', () => {
     await expect(list.getByText(new RegExp(t.team.roleDefault))).toBeVisible()
     await expect(list.getByText(new RegExp(t.team.personal))).toBeVisible()
     await expectNoOverflow(page)
-    await attach(page, testInfo, 'notification-team-overview-de-375')
+    await testInfo.attach('notification-team-overview-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN the team overview fails THEN an error shows', async ({ page }, testInfo) => {
@@ -101,7 +98,7 @@ test.describe('Notification defaults per role (AUT-2214)', () => {
     await page.goto('/settings/notifications')
 
     await expect(page.getByRole('alert').filter({ hasText: t.team.loadFailed })).toBeVisible()
-    await attach(page, testInfo, 'notification-team-error-de-1280')
+    await testInfo.attach('notification-team-error-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN nobody has access yet THEN the team shows the empty state', async ({ page }, testInfo) => {
@@ -110,7 +107,7 @@ test.describe('Notification defaults per role (AUT-2214)', () => {
     await page.goto('/settings/notifications')
 
     await expect(page.getByText(t.team.empty)).toBeVisible()
-    await attach(page, testInfo, 'notification-team-empty-de-1280')
+    await testInfo.attach('notification-team-empty-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN a non-admin opens the page THEN defaults and team are not offered and not requested', async ({ page }, testInfo) => {
@@ -123,6 +120,6 @@ test.describe('Notification defaults per role (AUT-2214)', () => {
     await expect(page.getByText(t.defaults.title, { exact: true })).toHaveCount(0)
     await expect(page.getByText(t.team.title, { exact: true })).toHaveCount(0)
     expect(state.adminCalls).toBe(0)
-    await attach(page, testInfo, 'notification-defaults-hidden-sales-de-375')
+    await testInfo.attach('notification-defaults-hidden-sales-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })
