@@ -251,6 +251,32 @@ describe('CreditNoteDetailPage', () => {
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it.each([
+    {
+      name: 'a reason of only spaces',
+      field: () => screen.getByLabelText(deFinance.columns.reason),
+      value: '   ',
+      message: deFinance.creditNotes.detail.toast.reasonRequired,
+    },
+    {
+      name: 'a credited quantity above the remaining quantity',
+      field: () =>
+        screen.getByLabelText(deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription)),
+      value: '99',
+      message: deFinance.creditNotes.validation.exceedsRemaining.split('{{')[0].trim(),
+    },
+  ])('AUT-1346: WHEN the draft has $name THEN the field is aria-invalid, shows an alert and Finalize is disabled', ({ field, value, message }) => {
+    renderPage()
+    expect(screen.getByLabelText(deFinance.columns.reason)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeEnabled()
+
+    fireEvent.change(field(), { target: { value } })
+
+    expect(field()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeDisabled()
+  })
+
   it('AUT-1337: WHEN the reason is edited after an invalid date THEN no autosave PATCH is sent', () => {
     vi.useFakeTimers()
     try {
