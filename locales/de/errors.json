@@ -163,6 +163,7 @@
     "DASHBOARD_WIDGET_LIMIT": "Maximale Anzahl an Dashboard-Widgets erreicht.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
     "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
+    "DRY_RUN_FLAG_INVALID": "Ungültiger Probelauf-Parameter.",
     "DRY_RUN_NOT_SUPPORTED": "Probelauf wird nicht unterstützt.",
     "DUNNING_BLOCK_REASON_REQUIRED": "Für eine Mahnsperre ist ein Grund erforderlich.",
     "DUPLICATE_CUSTOMER": "Ein Kunde mit derselben E-Mail oder UID existiert bereits.",

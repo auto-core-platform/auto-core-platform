@@ -163,6 +163,7 @@
     "DASHBOARD_WIDGET_LIMIT": "Maximum number of dashboard widgets reached.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "The default bin still holds stock of this item.",
     "DEVICE_BINDING_MISMATCH": "Device binding mismatch.",
+    "DRY_RUN_FLAG_INVALID": "Dry run flag invalid.",
     "DRY_RUN_NOT_SUPPORTED": "Dry run not supported.",
     "DUNNING_BLOCK_REASON_REQUIRED": "A dunning block requires a reason.",
     "DUPLICATE_CUSTOMER": "Duplicate customer.",
