@@ -211,6 +211,9 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
 
     test('WHEN the vehicle sale page is opened THEN Inzahlungnahme and Gewährleistung show no explanatory paragraphs', async ({ page }, testInfo) => {
       const errors = trackErrors(page);
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
+      }
       await mockSalePage(page, createSale(), (route) => fulfillJson(route, createSale()));
       await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
 

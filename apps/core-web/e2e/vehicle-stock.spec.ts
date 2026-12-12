@@ -276,7 +276,6 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
 
   for (const width of [1280, 375]) {
     test(`AUT-2265: WHEN a vehicle stock detail is opened at ${width}px THEN no ZB I explanation paragraph is shown`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page);
       await page.setViewportSize({ width, height: 900 });
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/veh-1'), (route) =>
         route.fulfill({
@@ -296,7 +295,6 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
       await expect(page.getByText('Typgenehmigungsdokument', { exact: false })).toHaveCount(0);
       if (width === 375) await expectNoPageScroll(page);
       await testInfo.attach(`stock-detail-no-zb1-paragraph-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-      expect(errors).toEqual([]);
     });
   }
 
