@@ -305,6 +305,8 @@
   "IMPORT_EMPTY_FILE": "Die Datei enthält keine Datenzeilen. Bitte prüfen Sie die Datei.",
   "IMPORT_EVIDENCE_IMMUTABLE": "Der abgeschlossene Eintrag kann nicht geändert werden. Bitte prüfen Sie die bereits importierten Daten.",
   "IMPORT_EXISTING_NOT_UPDATED": "Der Datensatz wurde nicht aktualisiert. Bitte aktivieren Sie „Bestehende aktualisieren“, wenn Sie ihn ändern möchten.",
+  "IMPORT_CUSTOMER_NAME_REQUIRED": "Der Name fehlt. Bitte tragen Sie Vor-, Nachname oder Firma ein.",
+  "IMPORT_CUSTOMER_TYPE_UNKNOWN": "Der Kundentyp ist unbekannt. Verwenden Sie „Privat“ oder „Firma“; der Kunde wird als Privatkunde importiert.",
   "IMPORT_EXTERNAL_ID_REQUIRED": "Die externe Nummer fehlt. Bitte ergänzen Sie die Nummer in dieser Zeile.",
   "IMPORT_FILE_TOO_LARGE": "Die Datei ist zu groß. Bitte teilen Sie sie in kleinere Dateien auf.",
   "IMPORT_FIRST_REGISTRATION_DATE_FUTURE": "Das Erstzulassungsdatum darf nicht in der Zukunft liegen.",

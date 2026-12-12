@@ -284,6 +284,8 @@
     "IMPORT_CORE_PART_PENDING_TAX_REVIEW": "Core and deposit amounts are stored as an attribute only. Tax handling follows after review.",
     "IMPORT_CUSTOMER_ANONYMIZED": "Customer is anonymized and was skipped.",
     "IMPORT_CUSTOMER_GDPR_INACTIVE": "Customer was skipped due to inactivity without open matters.",
+    "IMPORT_CUSTOMER_NAME_REQUIRED": "The name is missing. Enter a first name, last name or company.",
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN": "The customer type is unknown. Use “Private” or “Company”; the customer is imported as a private customer.",
     "IMPORT_DESCRIPTION_REQUIRED": "The description is missing. Enter a description for this row.",
     "IMPORT_DIRECT_UPLOAD_CONTENT_TYPE": "This file type is not supported. Upload a CSV file.",
     "IMPORT_DIRECT_UPLOAD_INVALID": "The file could not be prepared for import. Upload it again.",

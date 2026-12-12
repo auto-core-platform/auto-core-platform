@@ -255,6 +255,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The completed record cannot be changed. Check the existing vehicle data.',
   IMPORT_EXISTING_NOT_UPDATED:
     'The record was not updated. Enable “Update existing” if you want to change it.',
+  IMPORT_CUSTOMER_NAME_REQUIRED:
+    'The name is missing. Enter a first name, last name or company.',
+  IMPORT_CUSTOMER_TYPE_UNKNOWN:
+    'The customer type is unknown. Use “Private” or “Company”; the customer is imported as a private customer.',
   IMPORT_EXTERNAL_ID_REQUIRED:
     'The external ID is missing. Enter an ID for this row.',
   IMPORT_FILE_TOO_LARGE:

@@ -68,16 +68,20 @@ function cellValue(
   return record[column]?.trim() ?? '';
 }
 
-function parseCustomerType(raw: string): 'PRIVATE' | 'COMPANY' {
+const COMPANY_TYPE_VALUES = new Set(['BUSINESS', 'COMPANY', 'FIRMA']);
+const PRIVATE_TYPE_VALUES = new Set(['PRIVATE', 'PRIVAT', 'PERSON']);
+
+/** Empty or known value maps cleanly; any other value is flagged, not guessed. */
+function parseCustomerType(raw: string): {
+  type: 'PRIVATE' | 'COMPANY';
+  unknown: boolean;
+} {
   const normalized = raw.trim().toUpperCase();
-  if (
-    normalized === 'BUSINESS' ||
-    normalized === 'COMPANY' ||
-    normalized === 'FIRMA'
-  ) {
-    return 'COMPANY';
+  if (COMPANY_TYPE_VALUES.has(normalized)) {
+    return { type: 'COMPANY', unknown: false };
   }
-  return 'PRIVATE';
+  const unknown = normalized !== '' && !PRIVATE_TYPE_VALUES.has(normalized);
+  return { type: 'PRIVATE', unknown };
 }
 
 function isEmpty(value: string | null | undefined): boolean {
@@ -302,10 +306,27 @@ export function normalizeCustomerRow(
     return { row: null, issues, warnings };
   }
 
-  const type = parseCustomerType(cellValue(record, mapping, 'type'));
+  const typeRaw = cellValue(record, mapping, 'type');
+  const { type, unknown: typeUnknown } = parseCustomerType(typeRaw);
+  if (typeUnknown) {
+    warnings.push({
+      code: 'IMPORT_CUSTOMER_TYPE_UNKNOWN',
+      message: `Customer type "${typeRaw}" is not recognized; imported as private customer`,
+      field: 'type',
+    });
+  }
   const companyName = cellValue(record, mapping, 'company_name') || null;
   let firstName = cellValue(record, mapping, 'first_name');
   let lastName = cellValue(record, mapping, 'last_name');
+
+  if (isEmpty(firstName) && isEmpty(lastName) && !companyName) {
+    issues.push({
+      code: 'IMPORT_CUSTOMER_NAME_REQUIRED',
+      message: 'first name, last name or company name is required',
+      field: 'last_name',
+    });
+    return { row: null, issues, warnings };
+  }
 
   if (type === 'COMPANY' && isEmpty(lastName) && companyName) {
     lastName = companyName;
