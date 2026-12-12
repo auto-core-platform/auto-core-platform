@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
 import { bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
 
 async function openPage(page: import('@playwright/test').Page, overrides: Record<string, unknown>) {
@@ -6,11 +7,31 @@ async function openPage(page: import('@playwright/test').Page, overrides: Record
   await page.addInitScript(() => {
     window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
   })
-  await mockBankReconciliationApis(page, {
-    transaction: bankTransaction({ id: 'tx-debit-1', amount: '120.00', is_credit: false, status: 'IGNORED', ...overrides }),
-    suggestions: [],
+  const transaction = bankTransaction({
+    id: 'tx-debit-1',
+    amount: '120.00',
+    is_credit: false,
+    status: 'IGNORED',
+    ...overrides,
+  })
+  await mockBankReconciliationApis(page, { transaction, suggestions: [] })
+  // Like the API: only rows of the requested direction (the page defaults to credits).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const direction = params.get('direction')
+    const matches = direction === null || (direction === 'CREDIT') === transaction.is_credit
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: matches ? [transaction] : [], meta: { nextCursor: null, hasNextPage: false } }),
+    })
   })
   await page.goto(overrides.status === 'UNMATCHED' ? '/finance/bank-reconciliation' : '/finance/bank-reconciliation?status=IGNORED')
+  if (overrides.status !== 'UNMATCHED') {
+    const debitsRequest = page.waitForRequest((req) => req.url().includes('direction=DEBIT'))
+    await page.getByRole('button', { name: 'Abbuchungen' }).click()
+    await debitsRequest
+  }
   return errors
 }
 
