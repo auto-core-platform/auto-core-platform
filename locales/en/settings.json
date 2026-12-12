@@ -561,8 +561,10 @@
       "title": "Credentials (shown once)",
       "username": "Username",
       "accessKey": "Access key",
-      "token": "AuthenticationToken",
-      "done": "Done"
+      "token": "Authentication token",
+      "done": "Done",
+      "groupedKey": "Access key in blocks",
+      "nextStep": "Next: choose modules, link installation and user."
     },
     "rotateDialog": {
       "title": "Rotate key?",
@@ -579,7 +581,9 @@
       "nameLabel": "Name",
       "add": "Add installation",
       "empty": "No installation.",
-      "idInvalid": "Enter a valid ID (GUID)."
+      "idInvalid": "Enter a valid ID (GUID).",
+      "idHintLabel": "Hint on installation ID",
+      "idHint": "autoscan shows the ID on the device. Enter the credentials on the device first and send a request."
     },
     "mappings": {
       "storageCode": "Storage code",
@@ -599,7 +603,9 @@
       "staffUser": "Staff member",
       "add": "Add link",
       "empty": "No link.",
-      "required": "Enter an ID and choose a staff member."
+      "required": "Enter an ID and choose a staff member.",
+      "idHintLabel": "Hint on user ID",
+      "idHint": "autoscan shows the user ID on the device for the signed-in user."
     },
     "requests": {
       "empty": "No requests yet.",
@@ -625,6 +631,20 @@
       "ledger": "Ledger",
       "operations": {
         "TransferArticle": "Transfer"
+      }
+    },
+    "setup": {
+      "title": "Setup",
+      "ready": "Ready",
+      "done": "done",
+      "open": "open",
+      "noModules": "No module active: the scanner cannot do anything. Choose modules.",
+      "steps": {
+        "credentials": "Credentials",
+        "modules": "Modules",
+        "installations": "Installation",
+        "users": "Users",
+        "connected": "Connected"
       }
     }
   },
