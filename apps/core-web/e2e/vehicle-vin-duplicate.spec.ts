@@ -1,11 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
 
-/** AUT-1747: a VIN that already exists names the vehicle and links it, on create and on the inline edit. */
+/**
+ * AUT-1747: a VIN that already exists names the vehicle and links it, on create and on the inline edit.
+ * AUT-2261: an invalid VIN answers VEHICLE_VIN_INVALID and the inline edit shows its text, not the generic one.
+ */
 
 const LABEL = 'VW Golf VII, W-12345AB (Max Mustermann)'
 const VIN_TAKEN = {
@@ -16,6 +20,10 @@ const VIN_TAKEN = {
     existingVehicleId: 'veh-existing',
     existingVehicleLabel: LABEL,
   },
+}
+const VIN_INVALID = {
+  status: 400,
+  body: { statusCode: 400, code: 'VEHICLE_VIN_INVALID', message: 'vin must be 17 characters of A-Z (without I, O, Q) and 0-9' },
 }
 const TAKEN_TEXT = `Diese FIN gehört zu ${LABEL}.`
 
@@ -34,12 +42,35 @@ async function mockJson(page: Page, path: string, body: unknown) {
   })
 }
 
-async function mockWrite(page: Page, path: string, method: 'POST' | 'PATCH', counter: { n: number }) {
+async function mockWrite(
+  page: Page,
+  path: string,
+  method: 'POST' | 'PATCH',
+  counter: { n: number },
+  response: { status: number; body: unknown } = VIN_TAKEN,
+) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
     if (route.request().method() !== method) return route.fallback()
     counter.n += 1
-    return route.fulfill({ status: VIN_TAKEN.status, contentType: 'application/json', body: JSON.stringify(VIN_TAKEN.body) })
+    return route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) })
   })
+}
+
+/** Opens the Audi detail page with the VIN PATCH answered by `response`. */
+async function openAudiDetail(page: Page, patches: { n: number }, response: { status: number; body: unknown }) {
+  await mockJson(page, `/api/vehicles/${detail.id}`, detail)
+  await mockJson(page, `/api/vehicles/${detail.id}/parties`, { data: [], suggested_bill_to: null })
+  await mockJson(page, `/api/vehicles/${detail.id}/inspection-records`, [])
+  await mockJson(page, `/api/vehicles/${detail.id}/pickerl-open-order`, null)
+  await mockJson(page, '/api/inspection-source-connections', { data: [] })
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', [])
+  await ensureDefaultScopeContextHandshake(page)
+  await mockJson(page, `/api/vehicles/${detail.id}/notices`, { data: [] })
+  await mockJson(page, `/api/tyre-sets/by-vehicle/${detail.id}`, [])
+  await mockJson(page, `/api/tyre-sets/by-customer/${detail.customer.id}`, [])
+  await mockWrite(page, `/api/vehicles/${detail.id}`, 'PATCH', patches, response)
+  await page.goto(`/vehicles/${detail.id}`)
 }
 
 /** Console and network errors of the flow; the expected 409 is not one of them. */
@@ -115,19 +146,7 @@ for (const viewport of [
     test('WHEN the VIN is changed inline to a taken one THEN one PATCH is sent and the field names the vehicle', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const patches = { n: 0 }
-      await mockJson(page, `/api/vehicles/${detail.id}`, detail)
-      await mockJson(page, `/api/vehicles/${detail.id}/parties`, { data: [], suggested_bill_to: null })
-      await mockJson(page, `/api/vehicles/${detail.id}/inspection-records`, [])
-      await mockJson(page, `/api/vehicles/${detail.id}/pickerl-open-order`, null)
-      await mockJson(page, '/api/inspection-source-connections', { data: [] })
-      await mockJson(page, '/api/me/sites', [])
-      await mockJson(page, '/api/saved-views', [])
-      await ensureDefaultScopeContextHandshake(page)
-      await mockJson(page, `/api/vehicles/${detail.id}/notices`, { data: [] })
-      await mockJson(page, `/api/tyre-sets/by-vehicle/${detail.id}`, [])
-      await mockJson(page, `/api/tyre-sets/by-customer/${detail.customer.id}`, [])
-      await mockWrite(page, `/api/vehicles/${detail.id}`, 'PATCH', patches)
-      await page.goto(`/vehicles/${detail.id}`)
+      await openAudiDetail(page, patches, VIN_TAKEN)
 
       await page.getByRole('button', { name: detail.vin }).click()
       const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
@@ -144,6 +163,24 @@ for (const viewport of [
       expect(patches.n).toBe(1)
       expect(problems).toEqual([])
       await testInfo.attach(`vehicle-vin-taken-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the VIN is changed inline to 123 THEN the VEHICLE_VIN_INVALID text is shown', async ({ page }, testInfo) => {
+      const patches = { n: 0 }
+      await openAudiDetail(page, patches, VIN_INVALID)
+
+      await page.getByRole('button', { name: detail.vin }).click()
+      const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
+      await input.fill('123')
+      await input.press('Enter')
+
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrors.codes.VEHICLE_VIN_INVALID })
+      await expect(toast).toBeVisible()
+      await expect(page.getByText(deErrors.codes.HTTP_400)).toHaveCount(0)
+      expect(patches.n).toBe(1)
+      // Let the toast finish its entrance animation before the picture is taken.
+      await expect(toast).toHaveCSS('opacity', '1')
+      await testInfo.attach(`vehicle-vin-invalid-inline-de-${viewport.width}`, { body: await toast.screenshot(), contentType: 'image/png' })
     })
   })
 }

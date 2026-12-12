@@ -143,3 +143,67 @@ for (const width of [1280, 375]) {
     expect(problems).toEqual([])
   })
 }
+
+for (const width of [1280, 375]) {
+  test(`AUT-1407: WHEN the name is only spaces THEN the field shows "Name des Mitarbeiters ist erforderlich" and nothing is sent (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+
+    await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('   ')
+    await dialog.getByRole('button', { name: 'Anlegen' }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText('Name des Mitarbeiters ist erforderlich')
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+    expect(posted()).toBeNull()
+    await testInfo.attach(`hr-employee-create-name-required-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByLabel('Name', { exact: true }).fill('Test Tage')
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    expect(problems).toEqual([])
+  })
+}
+
+const INVALID_CREATE_CASES = [
+  { slug: 'sort-order', label: 'Reihenfolge im Planer', message: 'Reihenfolge im Planer muss eine nicht negative Ganzzahl sein' },
+  { slug: 'leave-days', label: 'Urlaub (Tage)', message: 'Urlaubstage müssen eine nicht negative Zahl sein' },
+]
+for (const width of [1280, 375]) {
+  for (const { slug, label, message } of INVALID_CREATE_CASES) {
+    test(`AUT-1407: WHEN ${label} is -1 THEN the toast says "${message}" and nothing is sent (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+
+      await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Name', { exact: true }).fill('Test Tage')
+      await dialog.getByLabel(label).fill('-1')
+      await dialog.getByRole('button', { name: 'Anlegen' }).click()
+
+      const toast = page.locator('[data-sonner-toast][data-type="error"]')
+      await expect(toast).toHaveText(message)
+      await expect(toast).toHaveCSS('opacity', '1')
+      // The toast slides in from the bottom: wait until it rests fully inside the viewport.
+      await expect
+        .poll(async () => {
+          const box = await toast.boundingBox()
+          return box !== null && box.y + box.height <= 812 && box.x >= 0 && box.x + box.width <= width
+        })
+        .toBe(true)
+      await page.waitForTimeout(400)
+      await expect(page.getByText('Mitarbeiter konnte nicht angelegt werden')).toHaveCount(0)
+      expect(posted()).toBeNull()
+      await testInfo.attach(`hr-employee-create-${slug}-invalid-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+  }
+}

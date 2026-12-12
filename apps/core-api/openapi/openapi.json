@@ -26930,6 +26930,38 @@
         ]
       }
     },
+    "/api/margin-rules/preview": {
+      "post": {
+        "operationId": "MarginRuleController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMarginRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarginRulePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Calculate a sample retail price with the active rules (same logic as the price list import)",
+        "tags": [
+          "margin-rules"
+        ]
+      }
+    },
     "/api/margin-rules/{id}": {
       "put": {
         "operationId": "MarginRuleController_update",
@@ -62742,6 +62774,12 @@
             "type": "boolean",
             "description": "Whether OEM labor credentials are configured in tenant secrets."
           },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for makes of this concern. Null falls back to the tenant default.",
+            "nullable": true,
+            "example": 5
+          },
           "memberMakes": {
             "description": "Vehicle-make brands assigned to this OEM concern.",
             "type": "array",
@@ -62857,6 +62895,12 @@
             "items": {
               "type": "number"
             }
+          },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
+            "nullable": true,
+            "example": 5
           }
         },
         "required": [
@@ -66246,6 +66290,90 @@
           }
         }
       },
+      "PreviewMarginRuleDto": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number",
+            "description": "Sample cost price (EK)",
+            "example": 12.35
+          },
+          "rrp": {
+            "type": "number",
+            "description": "Sample supplier RRP (UVP)",
+            "example": 24.9
+          },
+          "brand_id": {
+            "type": "number",
+            "description": "Sample brand ID"
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "description": "Sample revenue group ID"
+          }
+        },
+        "required": [
+          "cost"
+        ]
+      },
+      "MarginRulePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "matched": {
+            "type": "boolean",
+            "description": "Whether a rule matches the sample"
+          },
+          "cost": {
+            "type": "number",
+            "description": "Cost used for the calculation, rounded to cents"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "COST",
+              "RRP"
+            ],
+            "nullable": true,
+            "description": "COST = cost plus markup, RRP = supplier UVP"
+          },
+          "markup_percent": {
+            "type": "number",
+            "nullable": true
+          },
+          "raw_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Price before rounding"
+          },
+          "rounding": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ROUND_90",
+              "ROUND_99",
+              "WHOLE_EURO"
+            ],
+            "nullable": true
+          },
+          "retail_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final retail price after rounding"
+          }
+        },
+        "required": [
+          "matched",
+          "cost"
+        ]
+      },
       "MarginRoundingStrategy": {
         "type": "string",
         "enum": [
@@ -67256,6 +67384,31 @@
           "displayType"
         ]
       },
+      "OnlineBookingSiteStatusDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicSlug": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "True for the site the user is working in"
+          }
+        },
+        "required": [
+          "siteId",
+          "name",
+          "publicSlug",
+          "isActive"
+        ]
+      },
       "OnlineBookingRulesDto": {
         "type": "object",
         "properties": {
@@ -67306,6 +67459,17 @@
             "type": "string",
             "nullable": true
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sites": {
+            "description": "Booking link state of every site of the tenant; empty while online booking is off",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnlineBookingSiteStatusDto"
+            }
+          },
           "emailDeliveryAvailable": {
             "type": "boolean",
             "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
@@ -67326,6 +67490,8 @@
           "openRequestCount",
           "publicSlug",
           "siteId",
+          "siteName",
+          "sites",
           "emailDeliveryAvailable",
           "rules"
         ]
@@ -67339,6 +67505,10 @@
           "publicSlug": {
             "type": "string",
             "example": "werkstatt-wien"
+          },
+          "createLink": {
+            "type": "boolean",
+            "description": "Creates the booking link of the active site if it has none"
           },
           "minLeadHours": {
             "type": "number",

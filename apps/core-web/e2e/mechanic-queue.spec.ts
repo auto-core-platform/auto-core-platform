@@ -248,6 +248,43 @@ test.describe('Mechanic queue card navigation', () => {
     expect(problems).toEqual([])
   })
 
+  for (const [state, label, slug] of [
+    ['PAUSED', 'Pause beenden', 'paused'],
+    ['AT_DOCTOR', 'Zurück vom Arzt', 'doctor'],
+  ] as const) {
+    test(`WHEN the mechanic is ${state} THEN queue and phone punch sheet show "${label}" as primary (AUT-1386)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const problems = watchForErrors(page)
+      await mockShellCalls(page)
+      const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill(json({ state, timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+      )
+
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+      const queueResume = page.getByRole('button', { name: label })
+      await expect(queueResume).toBeEnabled()
+      await expect(queueResume).toHaveClass(/bg-primary/)
+      await testInfo.attach(`mechanic-queue-${slug}-resume-label-de-1280`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.getByRole('navigation').getByRole('button', { name: 'Stempeln' }).click()
+      const resume = page.getByRole('dialog').getByRole('button', { name: label })
+      await expect(resume).toBeEnabled()
+      await expect(resume).toHaveClass(/bg-primary/)
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Kommen', exact: true })).toHaveCount(0)
+      await testInfo.attach(`phone-punch-sheet-${slug}-resume-label-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+  }
+
   test('Phone punch sheet confirms the punch with the time at 375px (AUT-1381)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const problems = watchForErrors(page)
