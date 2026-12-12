@@ -42,7 +42,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
       customer_id: string;
       bill_to_customer_id?: string | null;
     }) =>
-      persistDraftInvoice(tx as never, {
+      persistDraftInvoice(tx, {
         order: { id: 'wo-1', ...order },
         itemsData: [],
         totals,
@@ -80,7 +80,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
     it('loads the order customer inside the tenant when it differs from the payer', async () => {
       tx.customer.findFirst.mockResolvedValue({ id: 'cust-order' });
       await expect(
-        loadOrderingCustomer(tx as never, 'tenant-1', invoice('cust-order')),
+        loadOrderingCustomer(tx, 'tenant-1', invoice('cust-order')),
       ).resolves.toEqual({ id: 'cust-order' });
       expect(tx.customer.findFirst).toHaveBeenCalledWith({
         where: { id: 'cust-order', tenant_id: 'tenant-1' },
@@ -91,11 +91,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
       'returns null when the order customer is %p',
       async (orderCustomerId) => {
         await expect(
-          loadOrderingCustomer(
-            tx as never,
-            'tenant-1',
-            invoice(orderCustomerId),
-          ),
+          loadOrderingCustomer(tx, 'tenant-1', invoice(orderCustomerId)),
         ).resolves.toBeNull();
         expect(tx.customer.findFirst).not.toHaveBeenCalled();
       },
@@ -319,7 +315,8 @@ describe('invoice for a workshop order with a bill-to customer', () => {
         prepareV2Snapshot: jest.fn(),
       };
       await expect(
-        executeIssueInvoice(tx as never, {
+        executeIssueInvoice(tx, {
+          authorizedSiteIds: ['site-1'],
           tenantId: 'tenant-1',
           invoiceId: 'inv-1',
           snapshotCommit: snapshotCommit as never,

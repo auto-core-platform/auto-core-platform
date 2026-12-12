@@ -95,7 +95,10 @@ describe('InvoicesService', () => {
         },
         {
           provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+          useValue: {
+            getSiteId: jest.fn().mockResolvedValue('site-1'),
+            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+          },
         },
         {
           provide: InvoiceSnapshotCommitService,

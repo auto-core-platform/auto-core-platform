@@ -417,6 +417,8 @@
   "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
   "INVOICE_DRAFT_STALE": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
   "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
+  "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
+  "INVOICE_LINE_ORDER_MISMATCH": "Eine Rechnungsposition verweist auf eine Werkstattposition eines anderen Auftrags.",
   "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": "Der Rechnungsempfänger wurde nicht gefunden. Bitte prüfen Sie die Nummer; der Kunde wird ohne Rechnungsempfänger importiert.",
   "LABOR_FITMENT_KEY_CONFLICT": "Die externe ID gehört bereits zu einer Zuordnung mit anderer Marke, anderem Modell, Baujahr oder Motor. Bitte prüfen Sie die Zeile.",
   "LABOR_FITMENT_STANDARD_AW_INVALID": "Die Vorgabezeit muss größer als null sein (max. 2 Nachkommastellen).",

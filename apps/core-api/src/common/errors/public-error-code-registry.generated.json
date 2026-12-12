@@ -1719,6 +1719,10 @@
         "rates"
       ]
     },
+    "INVOICE_LINE_ORDER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_NEXT_NUMBER_TOO_LOW": {
       "public": true,
       "params": [
@@ -1742,6 +1746,10 @@
       "params": []
     },
     "INVOICE_TOTAL_NEGATIVE": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": {
       "public": true,
       "params": []
     },

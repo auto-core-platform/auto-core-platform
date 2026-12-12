@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { InvoiceStatus } from '@prisma/client';
+import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import {
@@ -34,6 +35,7 @@ export class SalesService {
     private financeService: FinanceService,
     private readonly tenantContext: TenantContextService,
     private readonly invoiceFinalization: InvoiceFinalizationService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   createDraft(createInvoiceDto: CreateInvoiceDto): never {
@@ -47,8 +49,9 @@ export class SalesService {
 
   async updateDraft(id: string, updateInvoiceDto: CreateInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const existing = await this.prisma.invoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
       include: {
         items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       },
@@ -58,6 +61,13 @@ export class SalesService {
     }
     if (existing.status !== InvoiceStatus.DRAFT) {
       throw new BadRequestException('Only DRAFT invoices can be updated');
+    }
+    if (existing.workshop_order_id) {
+      throw new BadRequestException({
+        code: 'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
+        message:
+          'Workshop invoice drafts are changed in the workshop invoice flow.',
+      });
     }
 
     const { items = [], ...invoiceData } = updateInvoiceDto;
@@ -89,6 +99,7 @@ export class SalesService {
         existingItems: existing.items,
         globalDiscountType: existing.global_discount_type,
         globalDiscountValue: existing.global_discount_value,
+        workshopOrderId: existing.workshop_order_id,
       });
     assertInvoiceTotalNotNegative(totalGross);
 
