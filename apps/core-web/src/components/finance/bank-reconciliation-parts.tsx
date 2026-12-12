@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
@@ -70,7 +71,7 @@ function EmptyTransactionList({
 
   if (hasFilters) {
     return (
-      <Empty>
+      <Empty tabIndex={-1} data-empty-list className="focus-visible:outline-none">
         <EmptyTitle>{t('finance:bankReconciliation.filter.noResultsTitle')}</EmptyTitle>
         <EmptyDescription>{t('finance:bankReconciliation.filter.noResultsDescription')}</EmptyDescription>
       </Empty>
@@ -78,7 +79,7 @@ function EmptyTransactionList({
   }
 
   return (
-    <Empty>
+    <Empty tabIndex={-1} data-empty-list className="focus-visible:outline-none">
       <EmptyTitle>{t(emptyKeys.title)}</EmptyTitle>
       <EmptyDescription>{t(emptyKeys.description)}</EmptyDescription>
       {statusFilter === 'UNMATCHED' ? (
@@ -95,6 +96,42 @@ function EmptyTransactionList({
       ) : null}
     </Empty>
   )
+}
+
+/**
+ * When an action removes the focused row, the browser drops focus to <body>.
+ * Hand focus to the newly selected row (or the empty state) in that case only.
+ */
+function useRestoreRowFocus(selectedTxId: string | null, rowCount: number) {
+  const hadRowFocus = useRef(false)
+
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      hadRowFocus.current = event.target instanceof Element && event.target.closest('[data-row-id]') !== null
+    }
+    const onFocusOut = () => {
+      hadRowFocus.current = false
+    }
+    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusout', onFocusOut)
+    return () => {
+      document.removeEventListener('focusin', onFocusIn)
+      document.removeEventListener('focusout', onFocusOut)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!hadRowFocus.current) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    const target =
+      rowCount === 0
+        ? document.querySelector<HTMLElement>('[data-empty-list]')
+        : Array.from(document.querySelectorAll<HTMLElement>('[data-row-id]')).find(
+            (el) => el.dataset.rowId === selectedTxId,
+          )
+    target?.focus()
+  }, [selectedTxId, rowCount])
 }
 
 export function TransactionListPane({
@@ -125,6 +162,7 @@ export function TransactionListPane({
   onUploadClick: () => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
+  useRestoreRowFocus(selectedTxId, transactions.length)
 
   if (isLoading) {
     return (

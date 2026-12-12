@@ -265,6 +265,45 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     })
   })
 
+  it('AUT-1332: Enter on a focused row moves focus to the next transaction, not <body>', async () => {
+    let confirmed = false
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/bank-reconciliation/transactions?') || url === '/api/bank-reconciliation/transactions') {
+        return jsonResponse({ data: confirmed ? [TX_2] : [TX_1, TX_2], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+        return jsonResponse(SUGGESTIONS_TX_1)
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') {
+        return jsonResponse({ data: [] })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+        confirmed = true
+        return jsonResponse({
+          id: 'tx-1',
+          status: 'MATCHED',
+          version: 2,
+          unallocatedAmount: '0.00',
+          allocations: [{ id: 'alloc-1', invoiceId: 'inv-1', amount: '1250.50' }],
+        })
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    })
+
+    const { getByRole } = renderPage()
+    expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
+    const firstRow = getByRole('option', { name: /Max Mustermann/i })
+    firstRow.focus()
+    expect(document.activeElement).toBe(firstRow)
+    fireEvent.keyDown(firstRow, { key: 'Enter' })
+
+    await waitFor(() => {
+      const next = getByRole('option', { name: /Erika Musterfrau/i })
+      expect(next).toHaveAttribute('aria-selected', 'true')
+      expect(document.activeElement).toBe(next)
+    })
+  })
+
   it('Scenario 4: ArrowDown and ArrowUp move selection without confirming anything', async () => {
     renderPage()
 
