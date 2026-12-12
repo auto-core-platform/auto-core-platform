@@ -56,11 +56,13 @@ export async function issueTenantInvoice(
 ) {
   assertRequiredStringId(targetInvoiceId, 'Invoice ID');
   const authUser = deps.tenantContext.getAuthenticatedUser?.();
+  const authorizedSiteIds = await deps.siteContext.listAuthorizedSiteIds();
   return runInvoiceTenantTransaction(
     deps.prisma,
     deps.tenantContext,
     (transactionClient, scopedTenantId) =>
       executeIssueInvoice(transactionClient, {
+        authorizedSiteIds,
         tenantId: scopedTenantId,
         invoiceId: targetInvoiceId,
         snapshotCommit: deps.snapshotCommitService,

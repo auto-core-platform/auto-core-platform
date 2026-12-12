@@ -40,6 +40,14 @@ const VALID_CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
         <Sts>BOOK</Sts>
         <BookgDt><Dt>2026-11-11</Dt></BookgDt>
         <AcctSvcrRef>BANK-REF-DEBIT-1</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <RltdPties>
+              <Dbtr><Nm>Eigene Firma GmbH</Nm></Dbtr>
+              <Cdtr><Nm>Stadtwerke</Nm></Cdtr>
+            </RltdPties>
+          </TxDtls>
+        </NtryDtls>
       </Ntry>
       <Ntry>
         <Amt Ccy="CHF">500.00</Amt>
@@ -107,6 +115,7 @@ describe('parseCamt053', () => {
       currency: 'EUR',
       nonEur: false,
       bankRef: 'BANK-REF-DEBIT-1',
+      remitterName: 'Stadtwerke',
     });
 
     expect(stmt.entries[2]).toMatchObject({
@@ -117,6 +126,20 @@ describe('parseCamt053', () => {
       bankRef: 'TX-CHF-002',
       referenceText: 'RF18539007547034',
     });
+  });
+
+  it('reads the ultimate creditor for debits without Cdtr and ignores Dbtr', () => {
+    const xml = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+      <BkToCstmrStmt><Stmt><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+        <Ntry><Amt Ccy="EUR">120.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2026-11-10</Dt></BookgDt>
+          <NtryDtls><TxDtls><RltdPties>
+            <Dbtr><Nm>Eigene Firma GmbH</Nm></Dbtr>
+            <UltmtCdtr><Nm>Wasserwerk</Nm></UltmtCdtr>
+          </RltdPties></TxDtls></NtryDtls>
+        </Ntry></Stmt></BkToCstmrStmt></Document>`;
+    expect(parseCamt053(xml).statements[0].entries[0].remitterName).toBe(
+      'Wasserwerk',
+    );
   });
 
   it('rejects a credit entry that lacks a stable bank reference', () => {
