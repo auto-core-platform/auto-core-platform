@@ -11,6 +11,36 @@ import {
   createMockLegalEntity,
 } from './utils/mock-factories';
 
+const BRANDING = {
+  revision: 1,
+  activeRevision: 1,
+  activeTheme: {
+    schemaVersion: 1,
+    presetId: 'standard-v1',
+    logoAssetId: null,
+    primaryColor: '#111827',
+    secondaryColor: '#E5E7EB',
+    fontId: 'acp-sans-v1',
+    headerBand: 'none',
+    footerBand: 'none',
+    headerText: '',
+    footerText: '',
+  },
+  draftTheme: null,
+  confirmedAt: null,
+  confirmedByUserId: null,
+  capabilities: {
+    extractionAvailable: false,
+    theme: { decorativeTextMaxCodePoints: 120 },
+    uploads: {
+      logo: { maxBytes: 2097152, mimeTypes: ['image/png'], accept: 'image/png', requirementLabel: 'PNG' },
+      source: { maxBytes: 10485760, mimeTypes: ['application/pdf'], accept: 'application/pdf', requirementLabel: 'PDF' },
+    },
+  },
+  draftSourceAssetId: null,
+  draftSourceAsset: null,
+};
+
 test.describe('Legal entities seller settings', () => {
   test('shows seller identity form, readiness, and autosaves updates', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Legal Entity');
@@ -527,35 +557,6 @@ test.describe('Legal entities seller settings', () => {
     const first = createMockLegalEntity({ id: 'le-a', name: 'Autohaus Alpha GmbH' });
     const second = createMockLegalEntity({ id: 'le-b', name: 'Autohaus Zweig GmbH' });
 
-    const BRANDING = {
-      revision: 1,
-      activeRevision: 1,
-      activeTheme: {
-        schemaVersion: 1,
-        presetId: 'standard-v1',
-        logoAssetId: null,
-        primaryColor: '#111827',
-        secondaryColor: '#E5E7EB',
-        fontId: 'acp-sans-v1',
-        headerBand: 'none',
-        footerBand: 'none',
-        headerText: '',
-        footerText: '',
-      },
-      draftTheme: null,
-      confirmedAt: null,
-      confirmedByUserId: null,
-      capabilities: {
-        extractionAvailable: false,
-        theme: { decorativeTextMaxCodePoints: 120 },
-        uploads: {
-          logo: { maxBytes: 2097152, mimeTypes: ['image/png'], accept: 'image/png', requirementLabel: 'PNG' },
-          source: { maxBytes: 10485760, mimeTypes: ['application/pdf'], accept: 'application/pdf', requirementLabel: 'PDF' },
-        },
-      },
-      draftSourceAssetId: null,
-      draftSourceAsset: null,
-    };
 
     async function mockEntities(page: import('@playwright/test').Page, profileStatus = 200) {
       await mockCommonSettingsApi(page);
@@ -688,6 +689,9 @@ test.describe('Legal entity list readiness vs status', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(entities) }),
     );
     for (const entity of entities) {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/document-branding`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }),
+      );
       await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/accounting-profile`), (route) =>
         route.fulfill({
           status: 200,
