@@ -105,7 +105,7 @@ describe('VehicleStockReportsPage', () => {
           over_90_count: 1,
           over_90_cost_basis: '12345.60',
           page_calculated_profit_total: '181.07',
-          bucket_counts: { '0_30': 3, '31_60': 2, '61_90': 1, '91_180': 4, over_180: 5 },
+          bucket_counts: { '0_30': 3, '31_60': 2, '61_90': 1, '91_180': 4, over_180: 5, missing_date: 2 },
         },
       },
       isLoading: false,
@@ -425,6 +425,16 @@ describe('VehicleStockReportsPage', () => {
     expect(totals).toHaveTextContent('Ø Standzeit bis Verkauf—')
   })
 
+  it('AUT-1738: quick filter before disjoint classes, classes plus "Datum fehlt" sum to "Alle"', () => {
+    renderPage()
+    const labels = screen.getAllByRole('button').map((button) => button.textContent ?? '')
+    const start = labels.findIndex((label) => label.startsWith('Alle ('))
+    expect(labels.slice(start, start + 8)).toEqual([
+      'Alle (17)', 'Langsteher > 90 Tage (1)', '0–30 Tage (3)', '31–60 Tage (2)', '61–90 Tage (1)',
+      '91–180 Tage (4)', 'Über 180 Tage (5)', 'Datum fehlt (2)',
+    ])
+  })
+
   it('AUT-1716: age tab shows an error with retry and dashes instead of zeros when loading fails', () => {
     const refetch = vi.fn()
     vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
@@ -433,7 +443,7 @@ describe('VehicleStockReportsPage', () => {
     renderPage()
 
     expect(screen.getByRole('alert')).toHaveTextContent('Bericht konnte nicht geladen werden')
-    expect(screen.getByRole('button', { name: /Über 90 Tage \(—\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Langsteher > 90 Tage \(—\)/ })).toBeInTheDocument()
     expect(within(screen.getByRole('group', { name: 'Kennzahlen Standzeit' })).getAllByText('—').length).toBeGreaterThanOrEqual(4)
     expect(screen.getByText('Seite 1 von —')).toBeInTheDocument()
     expect(screen.queryByText('Keine Fahrzeuge für diese Auswahl.')).not.toBeInTheDocument()
