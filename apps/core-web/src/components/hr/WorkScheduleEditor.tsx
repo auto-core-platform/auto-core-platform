@@ -93,7 +93,7 @@ function ScheduleDayRow({
           value={day.startTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { startTime: time })}
-          className='h-8 w-[52px] px-1 max-sm:text-sm sm:w-[84px] sm:px-1.5'
+          className='h-8 w-[58px] px-0.5 max-sm:text-sm max-sm:disabled:placeholder:text-transparent sm:w-[84px] sm:px-1.5'
         />
       </TableCell>
       <TableCell>
@@ -102,7 +102,7 @@ function ScheduleDayRow({
           value={day.endTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { endTime: time })}
-          className='h-8 w-[52px] px-1 max-sm:text-sm sm:w-[84px] sm:px-1.5'
+          className='h-8 w-[58px] px-0.5 max-sm:text-sm max-sm:disabled:placeholder:text-transparent sm:w-[84px] sm:px-1.5'
         />
       </TableCell>
       <TableCell>
