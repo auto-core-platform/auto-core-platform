@@ -125,11 +125,13 @@ export default function InvoiceListPage() {
     },
     {
       id: 'vehicle',
-      // AUT-1599: plate with model below; on the phone card it is an extra field and stays empty without a vehicle.
-      meta: { mobile: 'additional' },
+      // AUT-1599: hidden by CSS below 2xl like Bezahlt; there the vehicle shows under the customer (also the phone subtitle).
+      meta: { mobile: 'hidden', hideBelow2xl: true },
       enableSorting: false,
       accessorFn: (row) => Object.values(invoiceVehicleLabel(row)).filter(Boolean).join(' '),
-      header: t('invoices.list.columns.vehicle'),
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.vehicle')} />
+      ),
       cell: ({ row }) => <InvoiceVehicleCell invoice={row.original} />,
     },
     {

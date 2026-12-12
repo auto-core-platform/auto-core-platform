@@ -642,27 +642,6 @@ describe('InvoiceListPage', () => {
     expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.paid })).toBeInTheDocument()
   })
 
-  it('AUT-1599: WHEN an invoice has a vehicle THEN the row shows plate and model; without one the cell stays empty', async () => {
-    serveInvoices(() => [
-      makeInvoice({ id: 'inv-v', invoice_number: 'RE-2026-0005', vehicle: { id: 'veh-1', plate: 'L-AB 123', make: 'VW', model: 'Crafter' } as Invoice['vehicle'] }),
-      makeInvoice({ id: 'inv-n', invoice_number: 'RE-2026-0006', vehicle: null }),
-    ])
-    renderPage('/sales/invoices')
-    await screen.findByText('RE-2026-0005')
-    expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.vehicle })).toBeInTheDocument()
-    expect(within(rowOf('RE-2026-0005')).getByText('L-AB 123')).toBeVisible()
-    expect(within(rowOf('RE-2026-0005')).getByText('VW Crafter')).toBeVisible()
-    expect(rowOf('RE-2026-0006').textContent).not.toContain('VW')
-  })
-
-  it('AUT-1599: WHEN the column picker link carries cols=vehicle THEN the Fahrzeug column is hidden', async () => {
-    serveInvoices(() => [makeInvoice({ vehicle: { id: 'veh-1', plate: 'L-AB 123', make: 'VW', model: 'Crafter' } as Invoice['vehicle'] })])
-    renderPage('/sales/invoices?cols=vehicle')
-    await screen.findByText('RE-2026-0001')
-    expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.vehicle })).not.toBeInTheDocument()
-    expect(screen.queryByText('L-AB 123')).not.toBeInTheDocument()
-  })
-
   it('does not allow sorting by paid_amount or outstanding_amount on the cursor endpoint', async () => {
     renderPage('/sales/invoices')
     await screen.findByText('RE-2026-0001')
