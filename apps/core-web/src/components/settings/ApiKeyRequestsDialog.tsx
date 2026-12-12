@@ -17,7 +17,7 @@ export function ApiKeyRequestsDialog({ apiKey, onClose }: ApiKeyRequestsDialogPr
       <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>{t('apiKeys.requests.title', { name: apiKey?.name ?? '' })}</DialogTitle>
-          <DialogDescription>{t('apiKeys.requests.description')}</DialogDescription>
+          <DialogDescription className='sr-only'>{t('apiKeys.requests.a11y')}</DialogDescription>
         </DialogHeader>
         {apiKey ? <ApiKeyRequestsList key={apiKey.id} keyId={apiKey.id} /> : null}
       </DialogContent>

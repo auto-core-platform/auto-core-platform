@@ -513,7 +513,7 @@
     "requestsButton": "Access",
     "requests": {
       "title": "Access: {{name}}",
-      "description": "All requests made with this key, including refused ones.",
+      "a11y": "All requests made with this key, including refused ones.",
       "empty": "No access yet.",
       "loadFailed": "Failed to load access log",
       "retry": "Retry",

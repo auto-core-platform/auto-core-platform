@@ -513,7 +513,7 @@
     "requestsButton": "Zugriffe",
     "requests": {
       "title": "Zugriffe: {{name}}",
-      "description": "Alle Anfragen mit diesem Schlüssel, auch abgewiesene.",
+      "a11y": "Alle Anfragen mit diesem Schlüssel, auch abgewiesene.",
       "empty": "Noch keine Zugriffe.",
       "loadFailed": "Zugriffe konnten nicht geladen werden",
       "retry": "Erneut versuchen",
