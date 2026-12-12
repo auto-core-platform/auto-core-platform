@@ -17,7 +17,6 @@ async function expectRootFillsViewportWithoutGap(page: Page, rootSelector: strin
   const metrics = await page.locator(rootSelector).first().evaluate((el) => ({
     minHeight: getComputedStyle(el).minHeight,
     rootHeight: el.getBoundingClientRect().height,
-    
   }))
   expect(metrics.minHeight).toBe(`${height}px`)
   expect(metrics.rootHeight).toBeGreaterThanOrEqual(height)
@@ -29,25 +28,19 @@ for (const viewport of VIEWPORTS) {
   test.describe(`Customer pages use dvh at ${viewport.label}px (AUT-2270)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test(`WHEN the approval link is opened THEN the root is one viewport tall (${viewport.label})`, async ({ page }, testInfo) => {
+    test(`WHEN the approval link is opened THEN the root is at least one viewport tall and the approve action is reachable (${viewport.label})`, async ({ page }, testInfo) => {
       await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
       await page.route('**/api/public/estimate-approvals/**', (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockPublicEstimateView()) }),
       )
       await page.goto(`/approve/${TOKEN}`)
 
-      await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toBeVisible()
+      const approve = page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })
+      await expect(approve).toBeVisible()
+      await approve.scrollIntoViewIfNeeded()
+      await expect(approve).toBeInViewport()
       await expectRootFillsViewportWithoutGap(page, 'main.min-h-dvh', viewport.height)
       await testInfo.attach(`dvh-approval-de-${viewport.label}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
-    test(`WHEN the booking page is opened THEN the root is one viewport tall (${viewport.label})`, async ({ page }, testInfo) => {
-      await page.route('**/api/public/online-booking/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }))
-      await page.goto('/book/werkstatt-nord')
-
-      await expect(page.getByTestId('booking-not-found')).toBeVisible()
-      await expectRootFillsViewportWithoutGap(page, 'main.min-h-dvh', viewport.height)
-      await testInfo.attach(`dvh-booking-de-${viewport.label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

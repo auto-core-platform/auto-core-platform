@@ -17,7 +17,6 @@ describe('Select motion (AUT-2270)', () => {
       </Select>,
     )
 
-
     expect(await screen.findByRole('option', { name: 'Option A' })).toBeInTheDocument()
     const content = screen.getByRole('listbox').closest('[data-state]') as HTMLElement
     expect(content.className).toContain('data-[state=open]:animate-in')
