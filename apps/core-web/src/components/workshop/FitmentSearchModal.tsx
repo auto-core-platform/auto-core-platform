@@ -276,7 +276,7 @@ export function FitmentSearchModal({
             <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
               <div className='space-y-1 pr-8'>
                 <DialogTitle>{t('catalog.fitmentModal.title')}</DialogTitle>
-                <DialogDescription>{t('catalog.fitmentModal.description')}</DialogDescription>
+                <DialogDescription className='sr-only'>{t('catalog.fitmentModal.description')}</DialogDescription>
               </div>
               <div className='flex shrink-0 items-center gap-2'>
                 {canSearchOtherSource && (

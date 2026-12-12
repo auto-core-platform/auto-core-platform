@@ -73,6 +73,7 @@ export function useReadinessUrlFilters() {
   const setReason = (next: AccountingExportBlockerCode | '') => setFilterParams({ reason: next })
   const documentKind: AccountingExportDocumentKind | '' = oneOf(DOCUMENT_KINDS, searchParams.get('documentKind')) ?? ''
   const setDocumentKind = (next: AccountingExportDocumentKind | '') => setFilterParams({ documentKind: next })
+  const clearReasonAndKind = () => setFilterParams({ reason: '', documentKind: '' })
 
   return {
     legalEntitiesQuery,
@@ -83,6 +84,7 @@ export function useReadinessUrlFilters() {
     setPeriod,
     reason,
     setReason,
+    clearReasonAndKind,
     documentKind,
     setDocumentKind,
   }

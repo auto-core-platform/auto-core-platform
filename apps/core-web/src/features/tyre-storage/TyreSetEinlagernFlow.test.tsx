@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   action: vi.fn(),
   vehicleSets: { data: [] as unknown[] },
+  fee: { cents: null as number | null },
+  orders: [] as unknown[],
   occupancy: { occupants: [] as Array<{ id: string; number: string; customerName: string }>, suggestedBinLabel: 'R-02' },
   locations: [] as Array<{ id: string; code: string; name?: string; type: string }>,
   customer: {
@@ -35,7 +37,9 @@ vi.mock('@/api/tyre-storage', () => ({
   useTyreSetAction: () => ({ mutateAsync: mocks.action, isPending: false }),
   useTyreSetsByVehicle: () => ({ data: mocks.vehicleSets }),
   useTyreBinOccupancy: () => ({ data: mocks.occupancy }),
-  useTyreStorageSettings: () => ({ data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15 } }),
+  useTyreStorageSettings: () => ({
+    data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15, storageFeeCents: mocks.fee.cents, storageFeeCurrentPeriod: '2026-W' },
+  }),
   tyreStorageKeys: { all: ['tyre-sets'] },
 }))
 vi.mock('@/api/tyre-measurements', async (importOriginal) => ({
@@ -50,7 +54,7 @@ vi.mock('@/api/locations', () => ({
 }))
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
-  useWorkshopOrders: () => ({ data: { data: [] }, isLoading: false }),
+  useWorkshopOrders: () => ({ data: { data: mocks.orders }, isLoading: false }),
 }))
 vi.mock('@/api/bays', () => ({ useBays: () => ({ data: { data: [] } }) }))
 vi.mock('@/components/sales/CustomerSearch', () => ({ CustomerSearch: () => <div data-testid="customer-search" /> }))
@@ -99,6 +103,8 @@ beforeEach(() => {
   mocks.upload.mockReset().mockResolvedValue({ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' })
   mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
   mocks.vehicleSets = { data: [] }
+  mocks.fee.cents = null
+  mocks.orders = []
   mocks.occupancy = { occupants: [], suggestedBinLabel: 'R-02' }
   mocks.locations = [
     { id: 'rack-1', code: 'R1', name: 'Halle A/B & "x"', type: 'customer_storage' },
@@ -314,6 +320,52 @@ describe('TyreSetEinlagernFlow', () => {
       id: 'set-1', action: 'check-in', body: expect.objectContaining({ locationId: 'rack-1', wheels: expect.any(Array) }),
     })
     expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  describe('storage fee (AUT-2099)', () => {
+    const order = { id: 'order-1', order_number: 'WO-2026-0074', status: 'INTAKE', scheduledStartAt: '2026-06-14T08:00:00.000Z', createdAt: '2026-06-01T08:00:00.000Z' }
+
+    async function pickOrderAndSave() {
+      fireEvent.click(await screen.findByRole('combobox', { name: e.order }))
+      fireEvent.click(await screen.findByRole('option', { name: /WO-2026-0074/ }))
+    }
+
+    it('asks via a pre-ticked box and sends the fee with the check-in of an order', async () => {
+      mocks.fee.cents = 4500
+      mocks.orders = [order]
+      renderFlow({ existing: storedSet })
+      await pickOrderAndSave()
+      expect(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr.*45,00/ })).toBeChecked()
+      fillTreads('5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+      expect(mocks.action.mock.calls[0][0].body).toMatchObject({ workshopOrderId: 'order-1', billStorageFee: true })
+    })
+
+    it('leaves the order without the fee when the box is unticked', async () => {
+      mocks.fee.cents = 4500
+      mocks.orders = [order]
+      renderFlow({ existing: storedSet })
+      await pickOrderAndSave()
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr/ }))
+      fillTreads('5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+      expect(mocks.action.mock.calls[0][0].body.billStorageFee).toBeUndefined()
+    })
+
+    it('does not offer the fee without a configured fee or when the season is billed', async () => {
+      mocks.orders = [order]
+      const first = renderFlow({ existing: storedSet })
+      await pickOrderAndSave()
+      expect(screen.queryByTestId('storage-fee-option')).not.toBeInTheDocument()
+      first.onOpenChange.mockClear()
+      cleanup()
+      mocks.fee.cents = 4500
+      renderFlow({ existing: { ...storedSet, storageFeePeriod: '2026-W' } })
+      await pickOrderAndSave()
+      expect(screen.queryByTestId('storage-fee-option')).not.toBeInTheDocument()
+    })
   })
 
   it('refetches and shows the stored result when a double tap hits 409 TYRE_SET_STATE_CHANGED', async () => {

@@ -85,6 +85,10 @@ describe('mapScannerFailure', () => {
     'scanner.orders.awaitingTitle',
     'scanner.orders.awaitingDetails',
     'scanner.orders.awaitingSummary',
+    'scanner.picking.type',
+    'scanner.picking.unit',
+    'scanner.picking.listToday',
+    'scanner.picking.listNext',
   ])('has a German and an English text for %s', (key) => {
     for (const language of ['de', 'en'] as const) {
       expect(createIntegrationsTranslator(language)(key)).not.toBe(key);

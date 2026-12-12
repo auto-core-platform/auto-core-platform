@@ -1,6 +1,5 @@
 import * as React from 'react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -43,6 +42,7 @@ import {
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { OneTimeSecretDialog, OneTimeSecretField } from './OneTimeSecretDialog'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -250,8 +250,10 @@ export function ApiKeysSettingsTab() {
     try {
       await navigator.clipboard.writeText(token)
       toast.success(t('apiKeys.toast.copied'))
+      return true
     } catch {
       toast.error(t('apiKeys.toast.copyFailed'))
+      return false
     }
   }
 
@@ -372,41 +374,15 @@ export function ApiKeysSettingsTab() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={createdKey !== null} onOpenChange={(open) => { if (!open) setCreatedKey(null) }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('apiKeys.createdDialog.title')}</DialogTitle>
-            <DialogDescription>
-              {t('apiKeys.createdDialog.description')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className='space-y-2'>
-            <Label htmlFor='api-key-token'>{t('apiKeys.createdDialog.label')}</Label>
-            <div className='flex gap-2'>
-              <Input
-                id='api-key-token'
-                readOnly
-                value={createdKey?.token ?? ''}
-                className='font-mono text-xs'
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => {
-                  if (createdKey) void copyToken(createdKey.token)
-                }}
-              >
-                <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
-                {t('apiKeys.createdDialog.copy')}
-              </Button>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setCreatedKey(null)}>{t('apiKeys.createdDialog.done')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <OneTimeSecretDialog open={createdKey !== null} title={t('apiKeys.createdDialog.title')} onClose={() => setCreatedKey(null)}>
+        <OneTimeSecretField
+          id='api-key-token'
+          label={t('apiKeys.createdDialog.label')}
+          copyLabel={t('apiKeys.createdDialog.copy')}
+          value={createdKey?.token ?? ''}
+          onCopy={copyToken}
+        />
+      </OneTimeSecretDialog>
 
       <AlertDialog open={revokeTarget !== null} onOpenChange={(open) => { if (!open) setRevokeTarget(null) }}>
         <AlertDialogContent>

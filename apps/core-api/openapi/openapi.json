@@ -24653,7 +24653,9 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 200,
+              "type": "number"
             }
           },
           {
@@ -24661,7 +24663,8 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "type": "number"
             }
           }
         ],
@@ -25281,6 +25284,15 @@
             }
           },
           {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -25454,6 +25466,15 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -64221,6 +64242,20 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "storageFeeCurrentPeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season a fee billed today belongs to; null while no fee is configured."
           }
         },
         "required": [
@@ -64233,7 +64268,10 @@
           "tyreQrScanEnabled",
           "tyrePrepareListEnabled",
           "tyreStorageReceiptEnabled",
-          "prepareLeadWorkingDays"
+          "prepareLeadWorkingDays",
+          "storageFeeCents",
+          "storageFeeDescription",
+          "storageFeeCurrentPeriod"
         ]
       },
       "UpdateTyreStorageSettingsDto": {
@@ -64296,6 +64334,19 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Net storage fee per season in cents; null removes the fee. Omission keeps the saved value."
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Text of the fee position on the order."
           }
         },
         "required": [
@@ -64905,6 +64956,12 @@
             "type": "string",
             "nullable": true
           },
+          "storageFeePeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season the fee was put on an order for."
+          },
           "events": {
             "type": "array",
             "items": {
@@ -65504,6 +65561,10 @@
           },
           "odometer": {
             "type": "number"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         },
         "required": [
@@ -65611,6 +65672,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         }
       },
@@ -67191,6 +67256,31 @@
           "displayType"
         ]
       },
+      "OnlineBookingSiteStatusDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicSlug": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "True for the site the user is working in"
+          }
+        },
+        "required": [
+          "siteId",
+          "name",
+          "publicSlug",
+          "isActive"
+        ]
+      },
       "OnlineBookingRulesDto": {
         "type": "object",
         "properties": {
@@ -67241,6 +67331,17 @@
             "type": "string",
             "nullable": true
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sites": {
+            "description": "Booking link state of every site of the tenant; empty while online booking is off",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnlineBookingSiteStatusDto"
+            }
+          },
           "emailDeliveryAvailable": {
             "type": "boolean",
             "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
@@ -67261,6 +67362,8 @@
           "openRequestCount",
           "publicSlug",
           "siteId",
+          "siteName",
+          "sites",
           "emailDeliveryAvailable",
           "rules"
         ]
@@ -67274,6 +67377,10 @@
           "publicSlug": {
             "type": "string",
             "example": "werkstatt-wien"
+          },
+          "createLink": {
+            "type": "boolean",
+            "description": "Creates the booking link of the active site if it has none"
           },
           "minLeadHours": {
             "type": "number",

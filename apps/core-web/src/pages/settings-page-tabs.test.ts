@@ -71,3 +71,15 @@ describe('read and write permission of workshop settings tabs (AUT-2142)', () =>
     expect(isTabReadOnly(accessForRole('ACCOUNTING'), 'finance')).toBe(false)
   })
 })
+
+describe('voice translation tab permission (AUT-2189)', () => {
+  it('SALES and ACCOUNTING get no tab and no read access, OWNER and ADMIN do', () => {
+    for (const role of ['SALES', 'ACCOUNTING'] as const) {
+      expect(getVisibleTabsForSession({}, accessForRole(role), false)).not.toContain('voice-translation')
+      expect(canReadTab(accessForRole(role), 'voice-translation')).toBe(false)
+    }
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(getVisibleTabsForSession({}, accessForRole(role), true)).toContain('voice-translation')
+    }
+  })
+})

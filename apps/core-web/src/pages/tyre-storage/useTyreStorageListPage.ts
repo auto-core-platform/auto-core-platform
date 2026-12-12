@@ -16,6 +16,7 @@ function toFilterState(
     customerId: state.customerId,
     dueFrom: state.dueFrom,
     dueTo: state.dueTo,
+    fee: state.fee,
     viewMode: state.viewMode,
   }
 }

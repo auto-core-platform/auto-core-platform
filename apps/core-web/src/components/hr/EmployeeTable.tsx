@@ -1,5 +1,4 @@
 import * as React from 'react'
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Pencil } from 'lucide-react'
@@ -17,7 +16,8 @@ import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell } from '@/components/hr/EmployeeAccountField'
-import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
+import { useEmployeeAccounts } from '@/components/hr/employee-account'
+import { matchesEmployeeSearch } from '@/components/hr/employee-search'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
@@ -74,33 +74,6 @@ type EmployeeTableProps = {
 
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
-}
-
-function matchesEmployeeSearch(
-  employee: Employee,
-  term: string,
-  t: TFunction<'hr'>,
-  accountLabels: Map<string, string>,
-) {
-  if (!term) return true
-
-  const haystack = [
-    employee.name,
-    employee.role,
-    formatRoleLabel(employee.role, t),
-    employee.isActive ? t('employees.yes') : t('employees.no'),
-    String(employee.sortOrder),
-    employee.motherLanguageCode ?? '',
-    getLanguageLabel(employee.motherLanguageCode, t),
-    employee.hiredOn ?? t('employees.notSet'),
-    ...[employee.annualLeaveMinutes, employee.remainingLeaveMinutes].flatMap((minutes) => {
-      const days = leaveDaysInputValue(minutes, employee.averageWorkdayMinutes)
-      return [days, days.replace('.', ',')]
-    }),
-    employee.userId ? (employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')) : t('employees.notLinked'),
-  ]
-
-  return haystack.some((entry) => entry.toLowerCase().includes(term))
 }
 
 function leaveDaysOf(employee: Employee, field: 'annualLeaveMinutes' | 'remainingLeaveMinutes') {
@@ -371,7 +344,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     deactivateDefinitions,
     deactivateContext,
     access,
-    t('employees.pageTitle'),
+    t('layout.tabs.employees'),
   )
 
   const handleSaveLeave = React.useCallback(async () => {

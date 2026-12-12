@@ -14,6 +14,8 @@ type Settings = {
   tyrePrepareListEnabled: boolean
   tyreStorageReceiptEnabled: boolean
   prepareLeadWorkingDays: number
+  storageFeeCents?: number | null
+  storageFeeDescription?: string | null
 }
 
 const initial: Settings = {
@@ -105,6 +107,43 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
       await attach(page, testInfo, `tyre-settings-saved-reloaded-de-${width}`)
     })
   }
+
+  for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+    test(`AUT-2099: admin sets the storage fee and its position text at ${width}px`, async ({ page }, testInfo) => {
+      await setRole(page, 'ADMIN')
+      await mockBootstrap(page)
+      const state = await mockSettings(page)
+      await page.setViewportSize({ width, height })
+      await page.goto('/settings/tyre-storage')
+
+      const amount = page.getByLabel('Betrag netto (€)')
+      await expect(amount).toHaveValue('')
+      await amount.fill('45,50')
+      await page.getByLabel('Text der Position').fill('Einlagerung Winterräder')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `tyre-settings-fee-filled-de-${width}`)
+
+      await page.getByRole('button', { name: 'Speichern' }).click()
+      await expect.poll(() => state.puts.length).toBe(1)
+      expect(state.puts[0]).toMatchObject({ storageFeeCents: 4550, storageFeeDescription: 'Einlagerung Winterräder' })
+      await expect(page.getByText('Gespeichert')).toBeVisible()
+      await expect(amount).toHaveValue('45,50')
+      await attach(page, testInfo, `tyre-settings-fee-saved-de-${width}`)
+    })
+  }
+
+  test('AUT-2099: an invalid fee blocks saving with an inline error', async ({ page }, testInfo) => {
+    await setRole(page, 'ADMIN')
+    await mockBootstrap(page)
+    const state = await mockSettings(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/tyre-storage')
+    await page.getByLabel('Betrag netto (€)').fill('abc')
+    await expect(page.getByRole('alert')).toContainText('Ungültiger Wert')
+    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    expect(state.puts).toHaveLength(0)
+    await attach(page, testInfo, 'tyre-settings-fee-invalid-de-375')
+  })
 
   test('Scenario 4: WHEN a mechanic opens the page THEN it is not offered', async ({ page }, testInfo) => {
     await setRole(page, 'TECH')

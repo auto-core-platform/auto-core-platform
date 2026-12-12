@@ -35,7 +35,7 @@
   "groups": {
     "company": "Unternehmen",
     "workshop": "Werkstatt",
-    "finance": "Finanzen",
+    "finance": "Buchhaltung",
     "system": "System"
   },
   "descriptions": {
@@ -475,10 +475,8 @@
     },
     "createdDialog": {
       "title": "Neuen API-Schlüssel kopieren",
-      "description": "Der vollständige Schlüssel wird nur dieses eine Mal angezeigt. Speichern Sie ihn jetzt im Secret-Speicher Ihrer Integration.",
       "label": "API-Schlüssel",
-      "copy": "Kopieren",
-      "done": "Fertig"
+      "copy": "Kopieren"
     },
     "revokeDialog": {
       "title": "API-Schlüssel widerrufen?",
@@ -591,11 +589,10 @@
       "nameRequired": "Name eingeben."
     },
     "secretsDialog": {
-      "title": "Zugangsdaten (einmalig sichtbar)",
+      "title": "Zugangsdaten",
       "username": "Benutzername",
       "accessKey": "Zugangsschlüssel",
       "token": "Authentifizierungs-Token",
-      "done": "Fertig",
       "groupedKey": "Zugangsschlüssel in Blöcken",
       "nextStep": "Danach: Module wählen, Installation und Benutzer verknüpfen."
     },
@@ -1162,6 +1159,7 @@
     }
   },
   "voiceTranslation": {
+    "loadFailed": "Einstellungen konnten nicht geladen werden.",
     "loading": "Einstellungen zur Sprachübersetzung werden geladen…",
     "targetLanguage": "Zielsprache",
     "projectId": "Google-Projekt-ID",
@@ -1795,6 +1793,7 @@
       "fileLabel": "CSV-Datei",
       "fileSummary": "{{name}} ({{columns}} Spalten)",
       "directUploadHint": "Dateien über 30 MiB werden beim Probelauf direkt in den Speicher übertragen; der Fortschritt wird dort angezeigt.",
+      "encodingConverted": "Datei war Windows-1252, Umlaute wurden umgewandelt.",
       "tooLarge": "Die Datei ist zu groß. Maximal {{max}} MiB sind möglich.",
       "back": "Zurück",
       "continue": "Weiter"
@@ -2323,12 +2322,25 @@
   "onlineBooking": {
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
+    "allSites": "Für alle Standorte",
+    "disableSites": "Gilt für alle Standorte: {{sites}}.",
+    "sites": {
+      "title": "Standorte",
+      "info": "Der Schalter gilt für alle Standorte. Jeder Standort braucht einen eigenen Buchungslink.",
+      "current": "Aktueller Standort",
+      "linkActive": "Link aktiv",
+      "notSetUp": "Nicht eingerichtet",
+      "createLink": "Link anlegen",
+      "created": "Link angelegt",
+      "switchToSetUp": "Standort wechseln zum Einrichten"
+    },
     "emailOff": "E-Mail-Versand aus – Kunden erhalten keinen Code",
     "emailOffHint": "Ohne E-Mail-Versand erhalten Kunden keinen Bestätigungscode. Online-Buchung funktioniert dann nicht.",
     "loadFailed": "Online-Buchung konnte nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen.",
     "link": {
       "title": "Buchungslink",
+      "titleSite": "Buchungslink: {{site}}",
       "info": "Diesen Link an Kunden weitergeben.",
       "copy": "Link kopieren",
       "copied": "Link kopiert",
@@ -2345,6 +2357,7 @@
     "types": {
       "title": "Terminarten",
       "add": "Terminart",
+      "info": "Terminarten gelten für alle Standorte.",
       "empty": "Keine Terminarten",
       "name": "Name",
       "duration": "Dauer (Min.)",
@@ -2382,7 +2395,8 @@
     "disableTitle": "Online-Buchung ausschalten?",
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",
     "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Bühnen werden frei.",
-    "disableConfirm": "Ausschalten und absagen"
+    "disableConfirm": "Ausschalten und absagen",
+    "disableConfirmPlain": "Ausschalten"
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",
@@ -2400,7 +2414,13 @@
     "summerDay": "Sommer: Tag",
     "summerMonth": "Sommer: Monat",
     "winterDay": "Winter: Tag",
-    "winterMonth": "Winter: Monat"
+    "winterMonth": "Winter: Monat",
+    "fee": {
+      "title": "Einlagerungsgebühr",
+      "info": "Netto je Saison. Leer = keine Gebühr. Mit dem Einlagern wird die Gebühr als Position auf den gewählten Auftrag gesetzt, abwählbar.",
+      "amount": "Betrag netto (€)",
+      "text": "Text der Position"
+    }
   },
   "webhooks": {
     "createButton": "+ Webhook",
@@ -2439,8 +2459,7 @@
       "createdTitle": "Neues Webhook-Secret",
       "rotatedTitle": "Secret erneuert",
       "label": "Secret",
-      "copy": "Kopieren",
-      "done": "Fertig"
+      "copy": "Kopieren"
     },
     "revokeDialog": {
       "title": "Webhook widerrufen?",
@@ -2586,6 +2605,16 @@
       "failed": "Übernahme fehlgeschlagen"
     },
     "hintLabel": "Hinweis zur Übernahme"
+  },
+  "oneTimeSecret": {
+    "onlyOnce": "Nur jetzt sichtbar. Danach nicht mehr abrufbar.",
+    "done": "Ich habe es gespeichert",
+    "confirm": {
+      "title": "Schon gespeichert?",
+      "body": "Ohne Speichern ist der Wert verloren.",
+      "back": "Zurück",
+      "discard": "Ohne Speichern schließen"
+    }
   },
   "integration": {
     "status": {

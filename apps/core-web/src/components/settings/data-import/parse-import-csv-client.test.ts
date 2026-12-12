@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseImportCsvFile } from './parse-import-csv-client'
+import { convertImportCsvFileToUtf8, parseImportCsvFile } from './parse-import-csv-client'
 import {
   constrainMappingToCsvHeaders,
   validateRequiredMappings,
@@ -117,5 +117,45 @@ describe('parseImportCsvFile', () => {
     expect(parsed.delimiter).toBe(delimiter)
     expect(parsed.headers).toEqual(headers)
     expect(parsed.rows).toEqual([['Sample', 'FIXED-1']])
+  })
+})
+
+function cp1252File(bytes: number[]): File {
+  const buffer = new Uint8Array(bytes).buffer
+  const file = new File([buffer], 'kunden-cp1252.csv', { type: 'text/csv' })
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => buffer })
+  return file
+}
+
+// "Kunden-Nr;Straße\n1;Größinger" in Windows-1252 (ß = 0xDF, ö = 0xF6)
+const CP1252_BYTES = [
+  ...Buffer.from('Kunden-Nr;Stra'),
+  0xdf,
+  ...Buffer.from('e\n1;Gr'),
+  0xf6,
+  0xdf,
+  ...Buffer.from('inger\n'),
+]
+
+describe('Windows-1252 CSV files', () => {
+  it('decodes umlauts correctly and flags the conversion', async () => {
+    const parsed = await parseImportCsvFile(cp1252File(CP1252_BYTES))
+    expect(parsed.convertedFromWindows1252).toBe(true)
+    expect(parsed.headers).toEqual(['Kunden-Nr', 'Straße'])
+    expect(parsed.rows[0]).toEqual(['1', 'Größinger'])
+  })
+
+  it('does not flag valid UTF-8 files', async () => {
+    const parsed = await parseImportCsvFile(csvFile('Straße;Ort\nGröße;Wien\n'))
+    expect(parsed.convertedFromWindows1252).toBe(false)
+    expect(parsed.headers).toEqual(['Straße', 'Ort'])
+  })
+
+  it('re-encodes the file as UTF-8', async () => {
+    const converted = await convertImportCsvFileToUtf8(cp1252File(CP1252_BYTES))
+    expect(converted.name).toBe('kunden-cp1252.csv')
+    expect(new TextDecoder('utf-8', { fatal: true }).decode(await converted.arrayBuffer())).toBe(
+      'Kunden-Nr;Straße\n1;Größinger\n',
+    )
   })
 })
