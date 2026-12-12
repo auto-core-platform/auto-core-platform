@@ -14,6 +14,14 @@ export class AuditLogResponseDto {
   @ApiProperty({ description: 'Target entity record ID' })
   entityId!: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Human-readable record name stored with the entry (customer name, document number, plate)',
+  })
+  entityLabel?: string | null;
+
   @ApiProperty({ enum: AuditLogAction, description: 'Mutation action type' })
   action!: AuditLogAction;
 
@@ -154,4 +162,12 @@ export class AuditLogListResponseDto {
     description: 'Pagination metadata',
   })
   meta!: AuditLogPaginationMetaDto;
+}
+
+export class AuditEntityTypeListResponseDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Entity types that have audit entries in this tenant',
+  })
+  data!: string[];
 }

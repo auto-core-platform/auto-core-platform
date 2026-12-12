@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  auditEntityTypeOptions,
   auditPresetRange,
   auditRangeToIso,
   buildAuditLogQuery,
@@ -75,5 +76,11 @@ describe('audit log query helpers', () => {
     )
     expect(query.sortField).toBeUndefined()
     expect(query.sortDirection).toBeUndefined()
+  })
+
+  it('keeps a deep-linked entity type selectable although nothing was logged for it yet', () => {
+    expect(auditEntityTypeOptions(['Customer'], 'ImportJob')).toEqual(['Customer', 'ImportJob'])
+    expect(auditEntityTypeOptions(['Customer'], 'Customer')).toEqual(['Customer'])
+    expect(auditEntityTypeOptions(['Customer'], '')).toEqual(['Customer'])
   })
 })

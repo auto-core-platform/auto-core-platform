@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, type AuditLog } from '@prisma/client';
+import { auditEntityTypeSpellings } from './audit-entity-type.util.js';
 import { redactAuditSecrets } from './audit-redaction.util.js';
 import type { AuditJsonValue } from './audit.types.js';
 import type {
@@ -63,6 +64,7 @@ export function mapAuditLogRecordToDto(record: AuditLog): AuditLogResponseDto {
     tenantId: record.tenant_id,
     entityType: record.entity_type,
     entityId: record.entity_id,
+    entityLabel: record.entity_label,
     action: record.action,
     actorUserId: record.actor_user_id,
     actorEmail: record.actor_email,
@@ -119,7 +121,9 @@ export class AuditQueryBuilder {
     };
 
     if (query.entityType) {
-      where.entity_type = query.entityType;
+      const spellings = auditEntityTypeSpellings(query.entityType);
+      where.entity_type =
+        spellings.length === 1 ? spellings[0] : { in: spellings };
     }
 
     if (query.entityId) {
@@ -183,6 +187,7 @@ export class AuditQueryBuilder {
     return [
       { entity_type: { contains: trimmed, mode: 'insensitive' } },
       { entity_id: { contains: trimmed, mode: 'insensitive' } },
+      { entity_label: { contains: trimmed, mode: 'insensitive' } },
       { actor_email: { contains: trimmed, mode: 'insensitive' } },
       { request_id: { contains: trimmed, mode: 'insensitive' } },
     ];
