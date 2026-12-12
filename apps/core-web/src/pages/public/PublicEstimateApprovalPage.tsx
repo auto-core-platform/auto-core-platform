@@ -392,7 +392,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
   }
 
   return (
-    <main className='min-h-screen bg-slate-50 px-4 py-6'>
+    <main className='min-h-dvh bg-slate-50 px-4 py-6'>
       <div className='mx-auto w-full max-w-2xl min-w-0'>
         {state.kind === 'loading' && (
           <p className='flex items-center gap-2 text-sm text-slate-600' role='status'>
