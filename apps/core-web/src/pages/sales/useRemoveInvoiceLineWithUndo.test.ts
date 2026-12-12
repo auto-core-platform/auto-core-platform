@@ -21,7 +21,7 @@ describe('useRemoveInvoiceLineWithUndo', () => {
     const removeItem = vi.fn()
     const restoreItem = vi.fn()
     const { result } = renderHook(() => useRemoveInvoiceLineWithUndo({ items, removeItem, restoreItem }))
-    act(() => result.current(1))
+    act(() => result.current.removeItemWithUndo(1))
     expect(removeItem).toHaveBeenCalledWith(1)
     expect(toastSuccessWithUndo.mock.calls[0][0]).toBe('invoiceEditor.lineItemsTable.lineRemoved')
     toastSuccessWithUndo.mock.calls[0][2]()
@@ -31,8 +31,26 @@ describe('useRemoveInvoiceLineWithUndo', () => {
   it('never removes the last line', () => {
     const removeItem = vi.fn()
     const { result } = renderHook(() => useRemoveInvoiceLineWithUndo({ items: [line('a')], removeItem, restoreItem: vi.fn() }))
-    act(() => result.current(0))
+    act(() => result.current.removeItemWithUndo(0))
     expect(removeItem).not.toHaveBeenCalled()
     expect(toastSuccessWithUndo).not.toHaveBeenCalled()
+  })
+
+  it('reports a pending undo until the toast closes, and counts a close only once', () => {
+    const { result } = renderHook(() =>
+      useRemoveInvoiceLineWithUndo({ items: [line('a'), line('b'), line('c')], removeItem: vi.fn(), restoreItem: vi.fn() }),
+    )
+    expect(result.current.hasPendingUndo).toBe(false)
+    act(() => result.current.removeItemWithUndo(1))
+    act(() => result.current.removeItemWithUndo(2))
+    expect(result.current.hasPendingUndo).toBe(true)
+    const [firstClose, secondClose] = toastSuccessWithUndo.mock.calls.map((call) => call[4] as () => void)
+    act(() => {
+      firstClose()
+      firstClose()
+    })
+    expect(result.current.hasPendingUndo).toBe(true)
+    act(() => secondClose())
+    expect(result.current.hasPendingUndo).toBe(false)
   })
 })

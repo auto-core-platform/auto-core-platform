@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InvoiceLineItemsTable } from './InvoiceLineItemsTable'
 import type { InvoiceEditorItem } from '@/hooks/useInvoiceEditor'
 import { deSales } from '@/test/de-sales'
+import { formatCurrency } from '@/lib/utils'
 
 const labels = deSales.invoiceEditor.lineItemsTable
 
@@ -65,18 +66,30 @@ describe('InvoiceLineItemsTable', () => {
     fireEvent.click(screen.getByRole('button', { name: labels.searchPartAria.replace('{{index}}', '1') }))
     expect(props.onOpenPartSearch).toHaveBeenCalledWith(0)
     fireEvent.click(screen.getByRole('button', { name: new RegExp(labels.addLine) }))
-    expect(props.onAddItem).toHaveBeenCalled()
+    expect(props.onAddItem).toHaveBeenCalledTimes(1)
   })
 
-  it('shows validation errors, percentage and fixed discounts and a negative total', () => {
+  it.each([
+    { name: 'empty description', overrides: { description: '' }, text: labels.errors.description },
+    { name: 'zero quantity', overrides: { quantity: 0 }, text: labels.errors.quantity },
+    { name: 'tax rate that is not allowed', overrides: { tax_rate: 7 }, text: labels.errors.taxRate },
+  ])('flags a line with $name', ({ overrides, text }) => {
+    renderTable([line(overrides), line({ tempId: 't2' })])
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([text])
+  })
+
+  it('shows a percentage and a flat discount with their amounts', () => {
     renderTable([
-      line({ description: '', quantity: 0, tax_rate: 7 }),
-      line({ tempId: 't2', line_discount_type: 'PERCENTAGE', line_discount_value: 10 }),
-      line({ tempId: 't3', line_discount_type: 'FLAT_AMOUNT', line_discount_value: 5 }),
-      line({ tempId: 't4', unit_price: -1000 }),
+      line({ line_discount_type: 'PERCENTAGE', line_discount_value: 10 }),
+      line({ tempId: 't2', line_discount_type: 'FLAT_AMOUNT', line_discount_value: 5 }),
     ])
-    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(3)
-    expect(screen.getByTestId('invoice-line-discount-1')).toHaveTextContent('10 %')
-    expect(screen.getByTestId('invoice-line-discount-2')).toBeInTheDocument()
+    expect(screen.getByTestId('invoice-line-discount-0')).toHaveTextContent(labels.discountLine.replace('{{value}}', '10 %'))
+    const flat = screen.getByTestId('invoice-line-discount-1').textContent ?? ''
+    expect(flat.replace(/\s/g, ' ')).toBe(labels.discountLine.replace('{{value}}', formatCurrency(5)).replace(/\s/g, ' '))
+  })
+
+  it('warns when the total of the lines is negative', () => {
+    renderTable([line({ tempId: 't1', unit_price: -1000 }), line({ tempId: 't2' })])
+    expect(screen.getByText(labels.errors.totalNegative)).toBeInTheDocument()
   })
 })

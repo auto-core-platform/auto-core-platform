@@ -36,6 +36,8 @@ interface UseInvoiceDraftAutosaveOptions {
   updateInvoiceMutation: UpdateInvoiceMutation
   buildPayload: () => CreateInvoicePayload | null
   draftNotesRef: { current: string | undefined }
+  /** Holds autosave back (e.g. while a removed line can still be undone); it resumes when this turns false. */
+  paused?: boolean
 }
 
 /**
@@ -49,6 +51,7 @@ export function useInvoiceDraftAutosave({
   updateInvoiceMutation,
   buildPayload,
   draftNotesRef,
+  paused = false,
 }: UseInvoiceDraftAutosaveOptions) {
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
@@ -135,9 +138,9 @@ export function useInvoiceDraftAutosave({
 
   React.useEffect(() => {
     const payload = buildPayload()
-    if (!payload || !hydratedRef.current) return
+    if (!payload || !hydratedRef.current || paused) return
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave])
+  }, [buildPayload, triggerAutoSave, paused])
 
   return { saveStatus, clearPendingSave, abortInFlightSave }
 }

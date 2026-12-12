@@ -93,6 +93,7 @@ export default function InvoiceDraftEditPage() {
       ...(internalNotesRef.current ? { internalNotes: internalNotesRef.current } : {}),
     }
   }, [editor.customer, editor.items, editor.supplyDate, editor.supplyDateTo])
+  const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
     invoice: record.invoice,
@@ -100,6 +101,7 @@ export default function InvoiceDraftEditPage() {
     updateInvoiceMutation,
     buildPayload,
     draftNotesRef,
+    paused: hasPendingUndo,
   })
   const finalize = useInvoiceFinalize({
     invoiceId,
@@ -109,8 +111,7 @@ export default function InvoiceDraftEditPage() {
     updateInvoiceMutation,
   })
   const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
-  const removeItemWithUndo = useRemoveInvoiceLineWithUndo(editor)
-
+  
   const draft = getInvoiceDraftView({
     invoiceId,
     invoice: record.invoice,
