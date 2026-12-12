@@ -143,6 +143,9 @@ npm run db:seed:ui-audit --workspace=core-api
   stock adjustments (`UIA-AEX stock adjustment`) lie in the export scope, one this month and one on the
   last day of last month. The lock date is set to the end of last month (only if empty), so preview and
   create work for last month, while this month shows the period lock. `ui-audit:up` sets the RZL release flag.
+- Order from a parts requisition (AUT-1578): workshop order `UIA-WO-11` gets a missing part line (`AF-1006-BOS`, 2 pcs)
+  with a requisition and a SENT purchase order whose item is linked to that reservation (status ORDERED), so
+  `parts_reservations` is not empty and receiving into the job tote and the locks on reserved items can be tried.
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
 - Workshop KPIs (`/workshop/reports/kpis`, dashboard card): every active mechanic (Vienna, and
   Stefan Wallner in Graz) gets invoiced `UIA-KPI-` orders from the first day of the previous month
