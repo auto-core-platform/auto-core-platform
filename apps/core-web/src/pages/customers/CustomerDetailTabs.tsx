@@ -20,8 +20,8 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useAccess } from '@/access/use-access'
+import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
-import { ValueOrDash } from '@/components/ui/empty-value'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import {
@@ -147,7 +147,7 @@ function InvoicesTable({ invoices }: { invoices: InvoiceSummary[] }) {
 function PartyValidity({ row }: { row: CustomerVehicleRow }) {
   const { t } = useTranslation('customers')
   if (!row.valid_from) {
-    return <>{t('detail.notAvailable')}</>
+    return <EmptyValue />
   }
   if (row.valid_to) {
     return <>{t('detail.validity.closed', { from: formatIsoDateOnly(row.valid_from), to: formatIsoDateOnly(row.valid_to) })}</>

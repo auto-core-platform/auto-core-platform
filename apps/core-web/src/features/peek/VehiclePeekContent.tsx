@@ -11,8 +11,8 @@ export function vehicleToListRow(vehicle: Vehicle): VehicleListRow {
   }
 }
 
-function getCustomerLabel(t: TFunction<'vehicles'>, customer: Vehicle['customer']) {
-  if (!customer) return t('shared.unassigned')
+function getCustomerLabel(customer: Vehicle['customer']) {
+  if (!customer) return ''
   if (customer.type === 'COMPANY' && customer.company_name) return customer.company_name
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
@@ -40,7 +40,7 @@ export function VehiclePeekContent({
       </div>
       <div className="sm:col-span-2">
         <dt className="text-muted-foreground">{t('list.columns.customer')}</dt>
-        <dd>{getCustomerLabel(t, vehicle.customer)}</dd>
+        <dd><ValueOrDash value={getCustomerLabel(vehicle.customer)} /></dd>
       </div>
     </dl>
   )
