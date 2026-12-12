@@ -15,20 +15,23 @@ export function useSupervisionTab() {
   const tab = parseSupervisionTab(params.get('tab'))
   // Radix reports mousedown and focus before the next render; the ref stops a repeat from adding a second entry.
   const latestTab = useRef(tab)
+  const latestParams = useRef(params)
   useEffect(() => {
     latestTab.current = tab
-  }, [tab])
+    latestParams.current = params
+  }, [tab, params])
   const setTab = useCallback(
     (value: string) => {
       const target = parseSupervisionTab(value)
       if (target === latestTab.current) return
       latestTab.current = target
-      const next = new URLSearchParams(params)
+      const next = new URLSearchParams(latestParams.current)
       if (target === 'approvals') next.delete('tab')
       else next.set('tab', target)
+      latestParams.current = next
       setParams(next)
     },
-    [params, setParams],
+    [setParams],
   )
   return { tab, setTab }
 }
