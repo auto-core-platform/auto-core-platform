@@ -65,6 +65,9 @@ function buildContext(existing: {
             : (existing.invoice ?? null),
         ),
       ),
+      findFirstOrThrow: jest
+        .fn()
+        .mockResolvedValue(existing.invoice ?? { id: 'invoice-new' }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     creditNote: {

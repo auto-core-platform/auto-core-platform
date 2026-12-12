@@ -198,36 +198,60 @@ async function createOrContinueSalesOrder(
   spec: SalesOrderSpec,
   existingOrderId?: string,
 ): Promise<boolean> {
-  const orders = service(ctx, SalesOrderService);
-  let advanced = false;
-  let orderId = existingOrderId;
-  if (!orderId) {
-    const items: CreateSalesOrderItemDto[] = [];
-    for (const item of spec.items) {
-      const catalogItem = item.sku
-        ? await ctx.prisma.catalogItem.findFirst({
-            where: { tenant_id: ctx.tenantId, sku: item.sku },
-            select: { id: true },
-          })
-        : null;
-      items.push({
-        catalog_item_id: catalogItem?.id,
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: 20,
-      });
-    }
-    const order = await retry(() =>
-      orders.create({
-        customer_id: master.customers[spec.customer],
-        notes: `${spec.key} · UI-Audit-Demo`,
-        items,
-      }),
-    );
-    orderId = order.id;
+  const orderId =
+    existingOrderId ?? (await createSalesOrder(ctx, master, spec));
+  let advanced = await advanceOrderStatus(ctx, orderId, spec);
+  if (!spec.outcome.startsWith('INVOICE') && spec.outcome !== 'CREDITED') {
+    return advanced;
   }
+  advanced = (await ensureInvoice(ctx, orderId, spec)) || advanced;
+  if (spec.outcome === 'CREDITED') {
+    const invoice = await ctx.prisma.invoice.findFirstOrThrow({
+      where: { tenant_id: ctx.tenantId, sales_order_id: orderId },
+      select: { id: true },
+    });
+    advanced = (await ensureCreditNote(ctx, spec.key, invoice.id)) || advanced;
+  }
+  return advanced;
+}
 
+async function createSalesOrder(
+  ctx: UiAuditSeedContext,
+  master: UiAuditMasterData,
+  spec: SalesOrderSpec,
+): Promise<string> {
+  const items: CreateSalesOrderItemDto[] = [];
+  for (const item of spec.items) {
+    const catalogItem = item.sku
+      ? await ctx.prisma.catalogItem.findFirst({
+          where: { tenant_id: ctx.tenantId, sku: item.sku },
+          select: { id: true },
+        })
+      : null;
+    items.push({
+      catalog_item_id: catalogItem?.id,
+      description: item.description,
+      quantity: item.quantity,
+      unit_price: item.unit_price,
+      tax_rate: 20,
+    });
+  }
+  const order = await retry(() =>
+    service(ctx, SalesOrderService).create({
+      customer_id: master.customers[spec.customer],
+      notes: `${spec.key} · UI-Audit-Demo`,
+      items,
+    }),
+  );
+  return order.id;
+}
+
+/** Moves the order along its status path, skipping statuses it already reached. */
+async function advanceOrderStatus(
+  ctx: UiAuditSeedContext,
+  orderId: string,
+  spec: SalesOrderSpec,
+): Promise<boolean> {
   const current = await ctx.prisma.salesOrder.findFirstOrThrow({
     where: { id: orderId, tenant_id: ctx.tenantId },
     select: { status: true },
@@ -235,36 +259,46 @@ async function createOrContinueSalesOrder(
   const path =
     STATUS_PATH[spec.outcome] ??
     (spec.outcome === 'DRAFT' ? [] : COMPLETED_PATH);
-  for (const status of path) {
-    if (ORDER_STATUS_RANK[status] <= ORDER_STATUS_RANK[current.status])
-      continue;
-    await retry(() => orders.update(orderId, { status }));
-    advanced = true;
+  const missing = path.filter(
+    (status) => ORDER_STATUS_RANK[status] > ORDER_STATUS_RANK[current.status],
+  );
+  for (const status of missing) {
+    await retry(() =>
+      service(ctx, SalesOrderService).update(orderId, { status }),
+    );
   }
-  if (!spec.outcome.startsWith('INVOICE') && spec.outcome !== 'CREDITED')
-    return advanced;
+  return missing.length > 0;
+}
 
+/** Creates the invoice draft if missing and finalizes it unless the outcome keeps it a draft. */
+async function ensureInvoice(
+  ctx: UiAuditSeedContext,
+  orderId: string,
+  spec: SalesOrderSpec,
+): Promise<boolean> {
+  let advanced = false;
   let invoice = await ctx.prisma.invoice.findFirst({
     where: { tenant_id: ctx.tenantId, sales_order_id: orderId },
     select: { id: true, status: true },
   });
   if (!invoice) {
-    const draft = await retry(() => orders.createInvoiceFromOrder(orderId));
+    const draft = await retry(() =>
+      service(ctx, SalesOrderService).createInvoiceFromOrder(orderId),
+    );
     invoice = { id: draft.id, status: InvoiceStatus.DRAFT };
     advanced = true;
   }
-  if (spec.outcome === 'INVOICE_DRAFT') return advanced;
-  if (invoice.status === InvoiceStatus.DRAFT) {
-    if (spec.outcome === 'INVOICE_OVERDUE') {
-      await backdateDraftInvoice(ctx, invoice.id);
-    }
-    await service(ctx, SalesService).finalize(invoice.id);
-    advanced = true;
+  if (
+    spec.outcome === 'INVOICE_DRAFT' ||
+    invoice.status !== InvoiceStatus.DRAFT
+  ) {
+    return advanced;
   }
-  if (spec.outcome === 'CREDITED') {
-    advanced = (await ensureCreditNote(ctx, spec.key, invoice.id)) || advanced;
+  if (spec.outcome === 'INVOICE_OVERDUE') {
+    await backdateDraftInvoice(ctx, invoice.id);
   }
-  return advanced;
+  await service(ctx, SalesService).finalize(invoice.id);
+  return true;
 }
 
 /** Creates and finalizes the credit note for `invoiceId`; continues a note left in DRAFT. */
