@@ -315,6 +315,45 @@ test.describe('Data import settings wizard', () => {
     expect(getApplyCount()).toBe(1)
   })
 
+  test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+
+    const header = Buffer.from('Kunden-Nr;Nachname;Stra')
+    const cp1252 = Buffer.concat([
+      header,
+      Buffer.from([0xdf]),
+      Buffer.from('e\n100;Gr'),
+      Buffer.from([0xf6, 0xdf]),
+      Buffer.from('inger;Hauptstr.\n'),
+    ])
+    await page.setInputFiles('#import-file', {
+      name: 'kunden-cp1252.csv',
+      mimeType: 'text/csv',
+      buffer: cp1252,
+    })
+
+    await expect(page.getByRole('status').filter({ hasText: DE_SETTINGS.dataImport.upload.encodingConverted })).toBeVisible()
+    await testInfo.attach('data-import-cp1252-converted-hint-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await expect(page.getByText('Größinger')).toBeVisible()
+    await expect(page.getByText('Straße').first()).toBeVisible()
+    await expect(page.locator('body')).not.toContainText('\uFFFD')
+    await testInfo.attach('data-import-cp1252-preview-umlauts-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('error-rows path: filter and download errors CSV', async ({ page }) => {
     await installSettingsShellMocks(page)
     await installImportMocks(page, {
