@@ -8,6 +8,7 @@ import { createMockEmployee } from './utils/mock-factories'
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
+const emptyPage = { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } }
 const AVG_MINUTES = 515
 const created = {
   id: EMPLOYEE_ID,
@@ -47,6 +48,8 @@ async function setupEmployeeCreateRoutes(page: Page, createdEmployee: unknown) {
     }
     await route.fulfill(json({ data: employees, meta: { total: employees.length, page: 1, limit: 100, totalPages: 1 } }))
   })
+  await page.route(/\/api\/hr\/employees\/[^/]+\/work-schedule/, (route) => route.fulfill(json(schedule)))
+  await page.route(/\/api\/employees\/[^/]+\/inspection-evidence/, (route) => route.fulfill(json(emptyPage)))
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
@@ -76,10 +79,6 @@ for (const width of [1280, 375]) {
   test(`AUT-1393: WHEN 25 days are entered THEN only days are sent and the detail shows about 25 days (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
     const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
-    await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
-    await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
-      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
-    )
     await new AutoCorePage(page, '').navigate('/hr/employees')
 
     await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
