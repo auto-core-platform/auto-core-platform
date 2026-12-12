@@ -87,6 +87,9 @@ for (const width of [375, 1280]) {
       await mockJson(page, /\/api\/tyre-sets\/by-customer\/.*/, [])
       await mockJson(page, new RegExp(`/api/customers/${CUSTOMER_ID}/activity`), { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })
       await mockJson(page, `/api/customers/${CUSTOMER_ID}`, detail)
+      await mockJson(page, `/api/customers/${CUSTOMER_ID}/notes`, { data: [] })
+      await mockJson(page, `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, {})
+      await mockJson(page, '/api/finance/receivables/summary', {})
       await ensureDefaultScopeContextHandshake(page)
       await page.goto(`/customers/${CUSTOMER_ID}`)
 
