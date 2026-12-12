@@ -33,6 +33,13 @@ async function installAccountingExportMocks(
     profileCode?: string;
     profileFiscalMonth?: number | null;
     tenantFiscalMonth?: number;
+    requiredSourceCategories?: Array<{
+      key: string;
+      label: string;
+      taxMode: 'STANDARD' | 'MARGIN_SCHEME';
+      taxRate: string;
+      suggestedRevenueAccount: string | null;
+    }>;
   } = {},
 ): Promise<ExportMocks> {
   const mockEntity = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH' });
@@ -42,6 +49,9 @@ async function installAccountingExportMocks(
     profile_code: options.profileCode ?? 'ACP-DATEV-DE-EUR-1',
     fiscal_year_start_month: options.profileFiscalMonth === undefined ? 1 : options.profileFiscalMonth,
     version: 2,
+    ...(options.requiredSourceCategories
+      ? { required_source_categories: options.requiredSourceCategories }
+      : {}),
     mapping_readiness: {
       is_ready: true,
       missing_fields: [],
@@ -318,6 +328,48 @@ test.describe('Accounting export settings', () => {
         expect(consoleErrors).toEqual([]);
       });
     }
+  }
+
+  for (const language of ['de', 'en'] as const) {
+    test(`AUT-1654: fixed source categories are translated by key, revenue groups stay as delivered (${language})`, async ({ page }, testInfo) => {
+      const mappings = (language === 'de' ? DE_SETTINGS : enSettings).legalEntities.profile.mappings;
+      const fixed = mappings.fixedCategories;
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript(
+        ({ key, value }) => window.localStorage.setItem(key, value),
+        { key: UI_LANGUAGE_STORAGE_KEY, value: language },
+      );
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, {
+        requiredSourceCategories: [
+          { key: 'labor', label: 'Labor / workshop services', taxMode: 'STANDARD', taxRate: '20', suggestedRevenueAccount: null },
+          { key: 'manual_line', label: 'Manual invoice lines', taxMode: 'STANDARD', taxRate: '20', suggestedRevenueAccount: null },
+          { key: 'vehicle_margin', label: 'Vehicle margin scheme', taxMode: 'MARGIN_SCHEME', taxRate: '0', suggestedRevenueAccount: null },
+          { key: 'revenue_group:1', label: 'Parts / Goods 20%', taxMode: 'STANDARD', taxRate: '20', suggestedRevenueAccount: null },
+        ],
+      });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      for (const label of [fixed.labor, fixed.manual_line, fixed.vehicle_margin, 'Parts / Goods 20%']) {
+        await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+      }
+      await expect(page.getByText(/legalEntities\.profile\.mappings/)).toHaveCount(0);
+      if (language === 'de') {
+        await expect(page.getByText('Labor / workshop services')).toHaveCount(0);
+        await expect(page.getByText('Manual invoice lines')).toHaveCount(0);
+        await expect(page.getByText('Vehicle margin scheme')).toHaveCount(0);
+      }
+      await page.getByText(fixed.labor, { exact: true }).first().scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-1654-fixed-source-categories-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
   }
 
   test('403 preview shows scope message without leaking totals', async ({ page }) => {

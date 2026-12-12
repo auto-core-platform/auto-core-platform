@@ -1704,7 +1704,12 @@
         "applySuggested": "Vorgeschlagene Konten übernehmen",
         "suggestion": "Vorschlag: {{account}}",
         "rowMissing": "Fehlt",
-        "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}"
+        "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}",
+        "fixedCategories": {
+          "labor": "Arbeitswerte / Werkstattleistungen",
+          "manual_line": "Freie Rechnungspositionen",
+          "vehicle_margin": "Differenzbesteuerung Fahrzeuge"
+        }
       },
       "version": "Profilversion: {{version}}",
       "system": {
