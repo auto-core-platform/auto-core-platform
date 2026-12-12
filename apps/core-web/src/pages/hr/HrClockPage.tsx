@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { resolveEmployeeParam, useSearchParamValue, useSelectedDay } from './clock-url-state'
+import { resolveEmployeeParam, useSearchParamValue, useDaySelection } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -198,7 +198,7 @@ function ManagerAttendanceSection({
   employeeNames,
   onSelectEmployee,
 }: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
-  const [selectedDay, setSelectedDay] = useSelectedDay(today)
+  const { selectedDay, setSelectedDay, selectEmployeeAndDay } = useDaySelection(today)
   const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
@@ -331,10 +331,7 @@ function ManagerAttendanceSection({
         today={today}
         timezone={timezone}
         employeeNames={employeeNames}
-        onReview={(employeeId, day) => {
-          onSelectEmployee(employeeId)
-          setSelectedDay(day)
-        }}
+        onReview={selectEmployeeAndDay}
       />
 
       {employeeNames.get(selectedEmployeeId) ? (

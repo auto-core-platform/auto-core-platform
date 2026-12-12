@@ -11,8 +11,8 @@ export function parseDayParam(value: string | null): string | null {
 }
 
 /**
- * Resolves the employee from `?employee=`. While the options are still loading the URL value is trusted;
- * an unknown or inactive id (not in the loaded options) falls back to the own employee.
+ * Resolves the employee from `?employee=`. Until the employee options are loaded (and for an unknown or inactive id)
+ * it falls back to the own employee.
  */
 export function resolveEmployeeParam(
   param: string | null,
@@ -41,8 +41,21 @@ export function useSearchParamValue(name: string) {
   return [value, setValue] as const
 }
 
-/** Selected day from `?day=`, falling back to `today` when missing or invalid. */
-export function useSelectedDay(today: string) {
-  const [dayParam, setDay] = useSearchParamValue('day')
-  return [parseDayParam(dayParam) ?? today, setDay] as const
+/** Selected day (`?day=`, else today) plus a setter for employee and day in ONE navigation (two functional updates in one handler would drop the first). */
+export function useDaySelection(today: string) {
+  const [, setSearchParams] = useSearchParams()
+  const [dayParam, setSelectedDay] = useSearchParamValue('day')
+  const selectedDay = parseDayParam(dayParam) ?? today
+  const selectEmployeeAndDay = useCallback(
+    (employeeId: string, day: string) => {
+      setSearchParams((prev) => {
+        const params = new URLSearchParams(prev)
+        params.set('employee', employeeId)
+        params.set('day', day)
+        return params
+      })
+    },
+    [setSearchParams],
+  )
+  return { selectedDay, setSelectedDay, selectEmployeeAndDay }
 }

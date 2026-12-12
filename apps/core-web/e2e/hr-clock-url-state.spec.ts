@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { watchForErrors } from './utils/hr-employee-mocks'
 
 /**
  * AUT-1385: /hr/clock keeps the chosen employee and day in the URL (?employee=<id>&day=YYYY-MM-DD),
@@ -38,6 +39,7 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
   test('WHEN employee and day are chosen THEN they are in the URL and survive reload and Back', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/clock')
 
@@ -52,9 +54,11 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
 
     await page.goBack()
     await expect(page.getByLabel('Anwesenheitstag')).not.toHaveValue('2025-12-05')
+    expect(problems).toEqual([])
   })
 
   test('WHEN a link with parameters is opened THEN exactly that view shows', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     await mockHr(page)
     await new AutoCorePage(page, '').navigate(`/hr/clock?employee=${SABINE_ID}&day=2025-12-05`)
 
@@ -62,13 +66,16 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
     await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('2025-12-05')
     await expect(page.getByTestId('attendance-employee-heading')).toContainText('Sabine Kern')
     await testInfo.attach('hr-clock-url-state-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 
   test('WHEN the URL has an unknown employee THEN the own name is shown', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/clock?employee=33333333-3333-4333-8333-333333333333&day=nonsense')
 
     await expect(page.getByLabel('Mitarbeiter')).toHaveValue(ME_ID)
     await testInfo.attach('hr-clock-url-state-invalid-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 })
