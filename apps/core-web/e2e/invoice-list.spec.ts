@@ -260,7 +260,12 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     const filterRows = (rows: typeof statusRows, params: URLSearchParams) => {
       // The derived filters answer like the API: OPEN and OVERDUE are issued rows (balance > 0 in these fixtures).
       const wanted = (params.get('status') ?? '').split(',').filter(Boolean).flatMap((value) => (value === 'OPEN' || value === 'OVERDUE' ? ['ISSUED'] : [value]));
-      return wanted.length > 0 ? rows.filter((row) => wanted.includes(row.status)) : rows;
+      const byStatus = wanted.length > 0 ? rows.filter((row) => wanted.includes(row.status)) : rows;
+      // The API searches number and customer name, never the raw status (AUT-1589).
+      const search = (params.get('search') ?? '').toLowerCase();
+      const searchable = (row: (typeof statusRows)[number]) =>
+        [row.invoice_number, row.draft_number, row.customer.company_name].join(' ').toLowerCase();
+      return search ? byStatus.filter((row) => searchable(row).includes(search)) : byStatus;
     };
     const mockStatusList = async (page: Page) => {
       // Shell calls the list page makes besides the invoices; unmocked they would answer 502 without a backend.
@@ -359,6 +364,32 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
         expect(problems).toEqual([]);
       });
     });
+
+    for (const sort of [
+      { mode: 'cursor', query: '' },
+      { mode: 'unpaged', query: '&sortField=status&sortDirection=asc' },
+    ]) {
+      test(`WHEN the list is searched for the raw status DRAFT (${sort.mode} mode) THEN the draft is not found and the empty state shows (desktop and 375px)`, async ({ page }, testInfo) => {
+        const problems = watchForErrors(page);
+        await page.setViewportSize({ width: 1280, height: 800 });
+        const requests = await mockStatusList(page);
+        await openList(page, `?search=DRAFT${sort.query}`);
+
+        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
+        await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer');
+        const isCursor = (url: URL) => url.searchParams.get('pagination') === 'cursor';
+        expect(requests.list.some(isCursor)).toBe(sort.mode === 'cursor');
+        expect(requests.list.every((url) => url.searchParams.get('search') === 'DRAFT' || !isCursor(url))).toBe(true);
+        await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
+        expect(await pageOverflow(page)).toBe(0);
+        await testInfo.attach(`aut-1589-search-raw-status-${sort.mode}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
+        expect(problems).toEqual([]);
+      });
+    }
 
     test('WHEN a view is saved with Offen active and reopened THEN the chip is pressed again and the request carries OPEN', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);

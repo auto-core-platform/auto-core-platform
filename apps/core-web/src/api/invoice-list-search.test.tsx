@@ -30,11 +30,16 @@ describe('invoice list search (AUT-1589)', () => {
   })
   afterEach(() => vi.clearAllMocks())
 
-  it.each(['DRAFT', 'paid'])('WHEN the search is the raw status value %s THEN no invoice matches', async (search) => {
-    const { result } = renderHook(() => useInvoiceListState(query(search)), { wrapper: wrapper() })
-    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
-    await waitFor(() => expect(result.current.tableProps.isLoading).toBeFalsy())
-    expect(result.current.rows).toEqual([])
+  it.each(['DRAFT', 'paid'])('WHEN the search is the raw status value %s THEN no invoice matches while the unfiltered list has both', async (search) => {
+    const { result, rerender } = renderHook(({ term }) => useInvoiceListState(query(term)), {
+      wrapper: wrapper(),
+      initialProps: { term: '' },
+    })
+    await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual(['i-1', 'i-2']))
+    expect(vi.mocked(fetchWithAuth).mock.calls.map((call) => String(call[0]))).toContainEqual(expect.stringMatching(/\/api\/sales\/invoices(\?|$)/))
+
+    rerender({ term: search })
+    await waitFor(() => expect(result.current.rows).toEqual([]))
   })
 
   it('WHEN the search is a customer name THEN that invoice matches', async () => {
