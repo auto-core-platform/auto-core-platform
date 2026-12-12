@@ -2126,7 +2126,7 @@
     },
     "events": {
       "title": "Events",
-      "description": "Only the selected events are sent. None is active by default.",
+      "description": "Only the chosen events are sent. Without your own choice, the default for your role applies.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2173,6 +2173,37 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
+    },
+    "defaults": {
+      "title": "Default per role",
+      "infoAria": "About the default per role",
+      "info": "These events are preselected for everyone in the role who never saved their own notification settings, including new users. Anyone who chooses keeps their own selection, even with everything off.",
+      "saved": "Default saved.",
+      "saveFailed": "Could not save the default.",
+      "loadFailed": "Could not load the defaults."
+    },
+    "team": {
+      "title": "Team overview",
+      "infoAria": "About the team overview",
+      "info": "Shows per person whether a device is registered for push and which events apply now. Without a device nothing arrives, even with events on.",
+      "deviceYes": "Device registered",
+      "deviceNo": "No device",
+      "noEvents": "No events",
+      "personal": "own choice",
+      "roleDefault": "role default",
+      "empty": "No employees with access.",
+      "loadFailed": "Could not load the team overview."
+    },
+    "roles": {
+      "SERVICE_ADVISOR": "Service advisor",
+      "PARTS_CLERK": "Parts clerk / warehouse",
+      "MECHANIC": "Mechanic",
+      "WORKSHOP_MANAGER": "Workshop manager",
+      "SALES": "Sales",
+      "ACCOUNTING": "Accounting / office",
+      "APPRENTICE": "Apprentice",
+      "DETAILER": "Detailer",
+      "OTHER": "Other"
     }
   },
   "customFields": {

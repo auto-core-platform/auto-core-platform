@@ -110,6 +110,7 @@ export class PushService {
               tenant_id: tenantId,
               user_id: userId,
               enabled_events: [...PUSH_MECHANIC_DEFAULT_EVENTS],
+              customized: true,
             },
           ],
           skipDuplicates: true,
@@ -145,10 +146,29 @@ export class PushService {
       where: { tenant_id: tenantId, user_id: userId },
     });
     return {
-      enabledEvents: preference?.enabled_events ?? [],
+      enabledEvents: preference?.customized
+        ? preference.enabled_events
+        : await this.roleDefaultEvents(tenantId, userId),
       quietStartMin: preference?.quiet_start_min ?? null,
       quietEndMin: preference?.quiet_end_min ?? null,
     };
+  }
+
+  /** What the tenant switched on for this user's role, for someone who never chose (AUT-2214). */
+  private async roleDefaultEvents(
+    tenantId: string,
+    userId: string,
+  ): Promise<NotificationEventType[]> {
+    const employee = await this.prisma.employee.findFirst({
+      where: { tenant_id: tenantId, user_id: userId, is_active: true },
+      select: { role: true },
+    });
+    if (!employee) return [];
+    const row = await this.prisma.pushRoleDefault.findFirst({
+      where: { tenant_id: tenantId, role: employee.role },
+      select: { enabled_events: true },
+    });
+    return row?.enabled_events ?? [];
   }
 
   async updatePreferences(
@@ -163,6 +183,7 @@ export class PushService {
     }
     const { tenantId, userId } = await this.requireCaller();
     const data = {
+      customized: true,
       enabled_events: dto.enabledEvents,
       quiet_start_min: quietStartMin,
       quiet_end_min: quietEndMin,

@@ -2126,7 +2126,7 @@
     },
     "events": {
       "title": "Ereignisse",
-      "description": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
+      "description": "Gesendet werden nur die gewählten Ereignisse. Ohne eigene Wahl gilt der Standard für Ihre Rolle.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2173,6 +2173,37 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
+    },
+    "defaults": {
+      "title": "Standard je Rolle",
+      "infoAria": "Hinweis zum Standard je Rolle",
+      "info": "Diese Ereignisse sind für alle in der Rolle vorgewählt, die ihre Benachrichtigungen nie selbst gespeichert haben, auch für neue Benutzer. Wer selbst wählt, behält die eigene Auswahl, auch wenn alles abgewählt ist.",
+      "saved": "Standard gespeichert.",
+      "saveFailed": "Standard konnte nicht gespeichert werden.",
+      "loadFailed": "Standards konnten nicht geladen werden."
+    },
+    "team": {
+      "title": "Team-Übersicht",
+      "infoAria": "Hinweis zur Team-Übersicht",
+      "info": "Zeigt je Person, ob ein Gerät für Push registriert ist und welche Ereignisse jetzt gelten. Ohne Gerät kommt nichts an, auch wenn Ereignisse aktiv sind.",
+      "deviceYes": "Gerät registriert",
+      "deviceNo": "Kein Gerät",
+      "noEvents": "Keine Ereignisse",
+      "personal": "eigene Wahl",
+      "roleDefault": "Standard der Rolle",
+      "empty": "Keine Mitarbeiter mit Zugang.",
+      "loadFailed": "Team-Übersicht konnte nicht geladen werden."
+    },
+    "roles": {
+      "SERVICE_ADVISOR": "Serviceberater",
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "MECHANIC": "Mechaniker",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     }
   },
   "customFields": {

@@ -1,0 +1,128 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
+
+/** AUT-2214: OWNER/ADMIN set the push events per role and see per person who has a device and which events apply. */
+const t = deSettings.notifications
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+type RoleDefault = { role: string; enabledEvents: string[] }
+
+async function mockNotifications(page: Page, options: { teamStatus?: number; team?: unknown[] } = {}) {
+  const state = {
+    defaults: [
+      { role: 'SERVICE_ADVISOR', enabledEvents: [] },
+      { role: 'PARTS_CLERK', enabledEvents: [] },
+      { role: 'MECHANIC', enabledEvents: [] },
+    ] as RoleDefault[],
+    saves: [] as RoleDefault[],
+    adminCalls: 0,
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/devices'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), (route) =>
+    route.fulfill(json({ enabledEvents: [], quietStartMin: null, quietEndMin: null })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/push/role-defaults'), (route) => {
+    state.adminCalls += 1
+    return route.fulfill(json(state.defaults))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/v1\/push\/role-defaults\/[A-Z_]+$/), async (route) => {
+    const role = route.request().url().split('/').pop() as string
+    const body = route.request().postDataJSON() as { enabledEvents: string[] }
+    const saved = { role, enabledEvents: body.enabledEvents }
+    state.saves.push(saved)
+    state.defaults = state.defaults.map((entry) => (entry.role === role ? saved : entry))
+    await route.fulfill(json(saved))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/push/team'), (route) => {
+    state.adminCalls += 1
+    if (options.teamStatus && options.teamStatus >= 400) return route.fulfill(json({ message: 'Server error' }, options.teamStatus))
+    return route.fulfill(
+      json(
+        options.team ?? [
+          { employeeId: 'e1', name: 'Anna Berger', role: 'SERVICE_ADVISOR', deviceRegistered: true, activeEvents: ['CUSTOMER_ESTIMATE_DECIDED'], source: 'ROLE_DEFAULT' },
+          { employeeId: 'e2', name: 'Bernd Huber', role: 'PARTS_CLERK', deviceRegistered: false, activeEvents: [], source: 'PERSONAL' },
+        ],
+      ),
+    )
+  })
+  return state
+}
+
+const attach = async (page: Page, testInfo: TestInfo, name: string) =>
+  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+async function expectNoOverflow(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+}
+
+test.describe('Notification defaults per role (AUT-2214)', () => {
+  test('WHEN an admin sets a default for advisors THEN it is saved and the checkbox stays on', async ({ page }, testInfo) => {
+    const state = await mockNotifications(page)
+    for (const [width, height] of [[1280, 900], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/settings/notifications')
+      const heading = page.getByText(t.defaults.title, { exact: true })
+      await expect(heading).toBeVisible()
+
+      const group = page.getByRole('group', { name: 'Serviceberater' })
+      const box = group.getByRole('checkbox', { name: t.events.CUSTOMER_ESTIMATE_DECIDED.label })
+      if (await box.isChecked()) {
+        await box.click()
+        await expect(box).not.toBeChecked()
+      }
+      await box.click()
+      await expect(box).toBeChecked()
+      expect(state.saves.at(-1)).toEqual({ role: 'SERVICE_ADVISOR', enabledEvents: ['CUSTOMER_ESTIMATE_DECIDED'] })
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `notification-defaults-saved-de-${width}`)
+    }
+  })
+
+  test('WHEN an admin opens the page THEN the team shows device status and active events per person', async ({ page }, testInfo) => {
+    await mockNotifications(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/notifications')
+
+    const list = page.getByRole('list', { name: t.team.title })
+    await expect(list.getByText('Anna Berger')).toBeVisible()
+    await expect(list.getByText(t.team.deviceYes)).toBeVisible()
+    await expect(list.getByText(t.team.deviceNo)).toBeVisible()
+    await expect(list.getByText(new RegExp(t.team.roleDefault))).toBeVisible()
+    await expect(list.getByText(new RegExp(t.team.personal))).toBeVisible()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'notification-team-overview-de-375')
+  })
+
+  test('WHEN the team overview fails THEN an error shows', async ({ page }, testInfo) => {
+    await mockNotifications(page, { teamStatus: 500 })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/settings/notifications')
+
+    await expect(page.getByRole('alert').filter({ hasText: t.team.loadFailed })).toBeVisible()
+    await attach(page, testInfo, 'notification-team-error-de-1280')
+  })
+
+  test('WHEN nobody has access yet THEN the team shows the empty state', async ({ page }, testInfo) => {
+    await mockNotifications(page, { team: [] })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/settings/notifications')
+
+    await expect(page.getByText(t.team.empty)).toBeVisible()
+    await attach(page, testInfo, 'notification-team-empty-de-1280')
+  })
+
+  test('WHEN a non-admin opens the page THEN defaults and team are not offered and not requested', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    const state = await mockNotifications(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/notifications')
+
+    await expect(page.getByText(t.events.title, { exact: true })).toBeVisible()
+    await expect(page.getByText(t.defaults.title, { exact: true })).toHaveCount(0)
+    await expect(page.getByText(t.team.title, { exact: true })).toHaveCount(0)
+    expect(state.adminCalls).toBe(0)
+    await attach(page, testInfo, 'notification-defaults-hidden-sales-de-375')
+  })
+})

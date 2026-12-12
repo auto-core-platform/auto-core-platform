@@ -6,6 +6,8 @@ import type { components } from './generated/openapi'
 export type PushDevice = components['schemas']['PushDeviceDto']
 export type PushPreferences = components['schemas']['PushPreferencesDto']
 export type PushUserEventType = components['schemas']['PushUserEventType']
+export type PushRoleDefault = components['schemas']['PushRoleDefaultDto']
+export type PushTeamMember = components['schemas']['PushTeamMemberDto']
 export type RegisterPushDevicePayload = components['schemas']['RegisterPushDeviceDto']
 
 /** The events the server sends today. WORKSHOP_ORDER_READY is accepted by the API but not emitted yet, so it is not offered. */
@@ -20,6 +22,8 @@ export const pushKeys = {
   all: ['push'] as const,
   devices: () => [...pushKeys.all, 'devices'] as const,
   preferences: () => [...pushKeys.all, 'preferences'] as const,
+  roleDefaults: () => [...pushKeys.all, 'role-defaults'] as const,
+  team: () => [...pushKeys.all, 'team'] as const,
 }
 
 const PUSH_BASE = '/api/v1/me/push'
@@ -84,5 +88,36 @@ export function useSendTestPush() {
   return useMutation({
     mutationFn: () =>
       fetchJsonWithAuth<{ id: string }>(`${PUSH_BASE}/test`, 'Failed to send the test push', { method: 'POST' }),
+  })
+}
+
+/** Admin side (AUT-2214): defaults per role and the team overview. Only call these for members who may manage them. */
+export function usePushRoleDefaults() {
+  return useQuery<PushRoleDefault[]>({
+    queryKey: pushKeys.roleDefaults(),
+    queryFn: () => fetchJsonWithAuth<PushRoleDefault[]>('/api/v1/push/role-defaults', 'Failed to load push defaults'),
+  })
+}
+
+export function usePushTeam() {
+  return useQuery<PushTeamMember[]>({
+    queryKey: pushKeys.team(),
+    queryFn: () => fetchJsonWithAuth<PushTeamMember[]>('/api/v1/push/team', 'Failed to load the team overview'),
+  })
+}
+
+export function useUpdatePushRoleDefault() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: PushRoleDefault) =>
+      fetchJsonWithAuth<PushRoleDefault>(`/api/v1/push/role-defaults/${payload.role}`, 'Failed to save the push default', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabledEvents: payload.enabledEvents }),
+      }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: pushKeys.roleDefaults() }),
+      queryClient.invalidateQueries({ queryKey: pushKeys.team() }),
+    ]),
   })
 }

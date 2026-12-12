@@ -1338,6 +1338,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/push/role-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Push events that are on by default per role */
+        get: operations["PushDefaultsController_getRoleDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/role-defaults/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the default push events of one role
+         * @description Applies to everyone in the role who never saved their own push settings.
+         */
+        put: operations["PushDefaultsController_updateRoleDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team overview: device registered and active events per person */
+        get: operations["PushDefaultsController_getTeamOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors": {
         parameters: {
             query?: never;
@@ -10845,6 +10899,33 @@ export interface components {
             /** @description Outbox row that carries the test push. */
             id: string;
         };
+        /** @enum {string} */
+        PushDefaultRole: "SERVICE_ADVISOR" | "PARTS_CLERK" | "MECHANIC";
+        PushRoleDefaultDto: {
+            /** @description Events that count as on for everyone in this role who never chose themselves. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+            role: components["schemas"]["PushDefaultRole"];
+        };
+        UpdatePushRoleDefaultDto: {
+            /** @description Events that count as on for everyone in this role who never chose themselves. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+        };
+        /** @enum {string} */
+        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
+        PushTeamMemberDto: {
+            employeeId: string;
+            name: string;
+            role: components["schemas"]["EmployeeRole"];
+            /** @description At least one active push device. */
+            deviceRegistered: boolean;
+            /** @description Events that apply to this person right now. */
+            activeEvents: components["schemas"]["PushUserEventType"][];
+            /**
+             * @description PERSONAL when the person chose themselves, else the role default applies.
+             * @enum {string}
+             */
+            source: "PERSONAL" | "ROLE_DEFAULT";
+        };
         VendorContactDto: Record<string, never>;
         CreateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
@@ -17691,8 +17772,6 @@ export interface components {
         VehicleListingExportValidationResponseDto: {
             channels: components["schemas"]["VehicleListingChannelValidationDto"][];
         };
-        /** @enum {string} */
-        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         EmployeeResponseDto: {
             /** Format: uuid */
             id: string;
@@ -23930,6 +24009,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PushTestResponseDto"];
+                };
+            };
+        };
+    };
+    PushDefaultsController_getRoleDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushRoleDefaultDto"][];
+                };
+            };
+        };
+    };
+    PushDefaultsController_updateRoleDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: "SERVICE_ADVISOR" | "PARTS_CLERK" | "MECHANIC";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePushRoleDefaultDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushRoleDefaultDto"];
+                };
+            };
+        };
+    };
+    PushDefaultsController_getTeamOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTeamMemberDto"][];
                 };
             };
         };
