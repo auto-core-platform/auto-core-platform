@@ -29,9 +29,12 @@ interface VendorComboboxProps {
     /** Filter use: adds an entry that resets the vendor, shown with this label. */
     clearLabel?: string
     onClear?: () => void
+    id?: string
+    invalid?: boolean
+    describedBy?: string
 }
 
-export function VendorCombobox({ value, onChange, clearLabel, onClear }: VendorComboboxProps) {
+export function VendorCombobox({ value, onChange, clearLabel, onClear, id, invalid, describedBy }: VendorComboboxProps) {
   const { t } = useTranslation('finance')
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
@@ -53,10 +56,14 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear }: VendorC
       <PopoverTrigger asChild>
         <Button
           variant="outline"
+          id={id}
           role="combobox"
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={describedBy}
+          aria-required={id ? true : undefined}
           aria-expanded={open}
           aria-label={onClear ? clearLabel : undefined}
-          className={onClear ? "h-11 w-full justify-between md:h-8 md:w-56" : "w-full justify-between"}
+          className={cn(onClear ? "h-11 w-full justify-between md:h-8 md:w-56" : "w-full justify-between", invalid && "border-destructive")}
         >
           {selectedVendor ? selectedVendor.name : (onClear ? clearLabel : t('purchaseInvoices.vendorCombobox.placeholder'))}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />

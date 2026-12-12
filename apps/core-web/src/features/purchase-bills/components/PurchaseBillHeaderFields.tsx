@@ -11,6 +11,8 @@ import type { PurchaseBillFormModel } from '../form-model'
 import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
 
+const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
+
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   useEffect(() => {
@@ -28,14 +30,27 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
   return (
     <>
       <div className="space-y-2 max-w-md">
-        <Label htmlFor="vendor-combobox">{t('columns.vendor')}</Label>
-        <div id="vendor-combobox">
-          <VendorCombobox value={form.vendorId} onChange={form.handleVendorChange} />
-        </div>
+        <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL}>
+          {t('columns.vendor')}
+        </Label>
+        <VendorCombobox
+          id="vendor-combobox"
+          value={form.vendorId}
+          onChange={form.handleVendorChange}
+          invalid={Boolean(form.requiredErrors.vendor)}
+          describedBy={form.requiredErrors.vendor ? 'vendor-combobox-error' : undefined}
+        />
+        {form.requiredErrors.vendor && (
+          <p id="vendor-combobox-error" role="alert" className="text-sm text-destructive">
+            {t(form.requiredErrors.vendor)}
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="vendorInvoiceNumber">{t('purchaseBills.form.vendorBillNumber')}</Label>
+          <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL}>
+            {t('purchaseBills.form.vendorBillNumber')}
+          </Label>
           <Input
             id="vendorInvoiceNumber"
             value={form.vendorInvoiceNumber}
@@ -45,10 +60,23 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
               form.queueSave({ vendorInvoiceNumber: event.target.value })
             }}
             onBlur={(event) => setCheckedNumber(event.target.value)}
-            aria-invalid={duplicate ? true : undefined}
-            aria-describedby={duplicate ? 'vendorInvoiceNumber-duplicate' : undefined}
+            required
+            aria-invalid={duplicate || form.requiredErrors.number ? true : undefined}
+            aria-describedby={
+              form.requiredErrors.number
+                ? 'vendorInvoiceNumber-error'
+                : duplicate
+                  ? 'vendorInvoiceNumber-duplicate'
+                  : undefined
+            }
+            className="aria-[invalid=true]:border-destructive"
             placeholder={t('purchaseBills.form.vendorBillPlaceholder')}
           />
+          {form.requiredErrors.number && (
+            <p id="vendorInvoiceNumber-error" role="alert" className="text-sm text-destructive">
+              {t(form.requiredErrors.number)}
+            </p>
+          )}
           {duplicate && (
             <p
               id="vendorInvoiceNumber-duplicate"
