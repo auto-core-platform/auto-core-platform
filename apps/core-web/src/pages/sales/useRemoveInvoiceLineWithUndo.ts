@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 
 import type { InvoiceEditorItem } from '@/hooks/useInvoiceEditor'
@@ -19,6 +20,15 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
   const { t } = useTranslation('sales')
   const { items, removeItem, restoreItem } = editor
   const [pendingUndos, setPendingUndos] = useState(0)
+  const toastIdsRef = useRef<Array<string | number>>([])
+
+  // Leaving the editor ends the undo option: the toast would restore into a page that is gone.
+  useEffect(
+    () => () => {
+      for (const id of toastIdsRef.current) toast.dismiss(id)
+    },
+    [],
+  )
 
   const removeItemWithUndo = useCallback(
     (index: number) => {
@@ -33,7 +43,7 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
         closed = true
         setPendingUndos((count) => Math.max(0, count - 1))
       }
-      toastSuccessWithUndo(
+      const toastId = toastSuccessWithUndo(
         t('invoiceEditor.lineItemsTable.lineRemoved'),
         t('invoiceEditor.lineItemsTable.undoRemoveLine'),
         () => {
@@ -43,6 +53,7 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
         undefined,
         close,
       )
+      toastIdsRef.current.push(toastId)
     },
     [items, removeItem, restoreItem, t],
   )

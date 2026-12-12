@@ -5,6 +5,8 @@ import type { InvoiceEditorItem } from '@/hooks/useInvoiceEditor'
 import { useRemoveInvoiceLineWithUndo } from './useRemoveInvoiceLineWithUndo'
 
 const toastSuccessWithUndo = vi.fn()
+const toastDismiss = vi.fn()
+vi.mock('sonner', () => ({ toast: { dismiss: (...args: unknown[]) => toastDismiss(...args) } }))
 vi.mock('@/lib/toast-actions', () => ({
   toastSuccessWithUndo: (...args: unknown[]) => toastSuccessWithUndo(...args),
 }))
@@ -14,7 +16,10 @@ const line = (tempId: string): InvoiceEditorItem =>
   ({ tempId, description: tempId, quantity: 1, unit_price: 1, tax_rate: 20, catalog_item_id: `cat-${tempId}` }) as InvoiceEditorItem
 
 describe('useRemoveInvoiceLineWithUndo', () => {
-  beforeEach(() => toastSuccessWithUndo.mockReset())
+  beforeEach(() => {
+    toastSuccessWithUndo.mockReset()
+    toastDismiss.mockReset()
+  })
 
   it('removes the line and the toast action restores it at the same index', () => {
     const items = [line('a'), line('b')]
@@ -63,5 +68,15 @@ describe('useRemoveInvoiceLineWithUndo', () => {
     act(() => toastSuccessWithUndo.mock.calls[0][2]())
     expect(restoreItem).toHaveBeenCalledWith(items[1], 1)
     expect(result.current.hasPendingUndo).toBe(false)
+  })
+
+  it('dismisses its open undo toasts when the page is left', () => {
+    toastSuccessWithUndo.mockReturnValueOnce('toast-1')
+    const { result, unmount } = renderHook(() =>
+      useRemoveInvoiceLineWithUndo({ items: [line('a'), line('b')], removeItem: vi.fn(), restoreItem: vi.fn() }),
+    )
+    act(() => result.current.removeItemWithUndo(1))
+    unmount()
+    expect(toastDismiss).toHaveBeenCalledWith('toast-1')
   })
 })

@@ -25,6 +25,7 @@ import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
 import { InvoiceInternalNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
+import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
@@ -111,7 +112,7 @@ export default function InvoiceDraftEditPage() {
     updateInvoiceMutation,
   })
   const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
-  
+  useBeforeUnloadGuard(hasPendingUndo)
   const draft = getInvoiceDraftView({
     invoiceId,
     invoice: record.invoice,
