@@ -35,6 +35,7 @@ import {
   setBankUndoRunner,
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
+import { bankImportToast } from './bankImportResultToast'
 import { useBankFilteredSummary } from './useBankTransactionFilters'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
@@ -467,6 +468,7 @@ function useBankReconciliationMutations(params: {
   selectedTx: BankTransactionItem | null
   confirmTarget: ConfirmTarget | null
   setSelectedTxId: (id: string | null) => void
+  showOpenTransactions: () => void
   recordUndoAndNotify: (
     entry: {
       transactionId: string
@@ -482,7 +484,7 @@ function useBankReconciliationMutations(params: {
   ) => void
 }) {
   const { t } = useTranslation('finance')
-  const { transactions, selectedTx, confirmTarget, setSelectedTxId, recordUndoAndNotify } = params
+  const { transactions, selectedTx, confirmTarget, setSelectedTxId, showOpenTransactions, recordUndoAndNotify } = params
   const navigate = useNavigate()
   const importMutation = useImportBankStatement()
   const confirmMutation = useConfirmBankTransaction()
@@ -540,12 +542,17 @@ function useBankReconciliationMutations(params: {
     async (file: File) => {
       try {
         const result = await importMutation.mutateAsync(file)
-        toast.success(
-          t('bankReconciliation.uploadSuccess', {
-            imported: result.importedCount,
-            duplicates: result.duplicateCount,
-          }),
-        )
+        const outcome = bankImportToast(t, result)
+        if (outcome.kind === 'info') {
+          toast.info(outcome.message)
+        } else {
+          toast.success(
+            outcome.message,
+            outcome.showOpen
+              ? { action: { label: t('bankReconciliation.showFirstOpen'), onClick: showOpenTransactions } }
+              : undefined,
+          )
+        }
       } catch (error: unknown) {
         const message = getErrorMessage(error, t('bankReconciliation.uploadFailed'))
         if (getErrorCode(error) === 'BANK_STATEMENT_UNKNOWN_ACCOUNT') {
@@ -560,7 +567,7 @@ function useBankReconciliationMutations(params: {
         }
       }
     },
-    [importMutation, navigate, t],
+    [importMutation, navigate, showOpenTransactions, t],
   )
 
   const ignoreDialog = useBankIgnoreDialog(params.canManage, params.canIgnore, handleIgnore)
@@ -800,6 +807,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
     useBankConfirmTarget(data)
+  const showOpenTransactions = useCallback(() => setStatusFilter('UNMATCHED'), [setStatusFilter])
   const mutations = useBankReconciliationMutations({
     canManage: canManageReconciliation,
     canIgnore,
@@ -807,6 +815,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     selectedTx: data.selectedTx,
     confirmTarget,
     setSelectedTxId,
+    showOpenTransactions,
     recordUndoAndNotify: undo.recordUndoAndNotify,
   })
 

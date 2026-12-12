@@ -705,11 +705,12 @@
       "clearRange": "Zeitraum löschen"
     },
     "searchPlaceholder": "Objekt, ID, Akteur, Request-ID",
+    "entityDeleted": "gelöscht",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",
       "entityType": "Objekttyp",
-      "entityId": "Objekt-ID",
+      "entityId": "Objekt",
       "actor": "Akteur",
       "changedFields": "Geänderte Felder"
     },
@@ -2210,7 +2211,7 @@
     },
     "events": {
       "title": "Ereignisse",
-      "description": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
+      "info": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2223,11 +2224,19 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Teile bereit"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater und zugewiesener Mechaniker",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater",
+        "WORKSHOP_PART_REQUESTED": "Serviceberater und Teiledienst",
+        "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker"
+      },
+      "recipientsLine": "An: {{who}} am Auftragsstandort",
+      "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht."
     },
     "quietHours": {
       "title": "Ruhezeiten",
-      "description": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
+      "info": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
       "enabled": "Ruhezeiten verwenden",
       "from": "Von",
       "to": "Bis",
@@ -2257,7 +2266,8 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
-    }
+    },
+    "infoLabel": "Hinweis"
   },
   "customFields": {
     "legalNotice": "Hinweis zur DSGVO: Ihre Werkstatt ist Verantwortlicher für diese Felder, benötigt eine gültige Rechtsgrundlage, muss das Verzeichnis von Verarbeitungstätigkeiten aktuell halten und darf keine Daten auf Vorrat erheben.",

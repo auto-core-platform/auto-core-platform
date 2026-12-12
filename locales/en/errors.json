@@ -1,6 +1,7 @@
 {
   "generic": {
-    "unexpected": "An unexpected error occurred."
+    "unexpected": "An unexpected error occurred.",
+    "requestTimeout": "The server is not responding. Please try again."
   },
   "codes": {
     "ACCOUNTING_MAPPING_INCOMPLETE": "Accounting mapping is incomplete.",

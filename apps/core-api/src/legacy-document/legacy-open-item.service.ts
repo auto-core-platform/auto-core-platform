@@ -22,6 +22,8 @@ import {
 
 export type LegacyOpenItemFilter = {
   overdue?: boolean;
+  /** Show items with remaining 0.00 as well; hidden by default. */
+  includeSettled?: boolean;
   customerId?: string;
   search?: string;
 };
@@ -126,6 +128,9 @@ export class LegacyOpenItemService {
       migration_run: { status: MigrationRunStatus.APPLIED },
       ...(filter.customerId ? { customer_id: filter.customerId } : {}),
       ...legacyOpenItemSearchWhere(tenantId, filter.search),
+      ...(filter.includeSettled
+        ? {}
+        : { remaining_amount: { not: new Prisma.Decimal(0) } }),
       ...(filter.overdue ? overdueWhere(today) : {}),
     };
   }
@@ -188,7 +193,7 @@ export class LegacyOpenItemService {
 
   async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
     const { tenantId, today, where } = await this.scope(filter);
-    const all = this.currentWhere(tenantId, {}, today);
+    const all = this.currentWhere(tenantId, { includeSettled: true }, today);
     const [rows, total, sum, byCustomer, options, asOf] = await Promise.all([
       this.prisma.legacyDocument.findMany({
         where,
@@ -270,10 +275,13 @@ export class LegacyOpenItemService {
 
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */
   async customerSummary(customerId: string) {
-    const { tenantId, today, where } = await this.scope({ customerId });
+    const { tenantId, today, where } = await this.scope({
+      customerId,
+      includeSettled: true,
+    });
     const overdueWhere = this.currentWhere(
       tenantId,
-      { customerId, overdue: true },
+      { customerId, overdue: true, includeSettled: true },
       today,
     );
     const [count, overdueCount, sum, asOf] = await Promise.all([

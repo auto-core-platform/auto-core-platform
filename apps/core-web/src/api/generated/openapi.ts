@@ -9923,6 +9923,8 @@ export interface components {
              * @description Timestamp when mutation occurred
              */
             occurredAt: string;
+            /** @description True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page */
+            entityDeleted?: boolean;
         };
         AuditLogPaginationMetaDto: {
             /**
@@ -10899,6 +10901,15 @@ export interface components {
          * @enum {string}
          */
         PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
+        PushPreferencesResponseDto: {
+            /** @description Events this user wants as push. Empty by default. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+            /** @description Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none. */
+            quietStartMin: number | null;
+            quietEndMin: number | null;
+            /** @description Events a push can reach this user for, from their employee role. Empty without an active employee record. */
+            receivableEvents: components["schemas"]["PushUserEventType"][];
+        };
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -12673,6 +12684,8 @@ export interface components {
             creditEntries: number;
             debitEntries: number;
             importedCount: number;
+            importedCreditCount: number;
+            importedDebitCount: number;
             duplicateCount: number;
             deduplicated: boolean;
         };
@@ -24014,7 +24027,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PushPreferencesDto"];
+                    "application/json": components["schemas"]["PushPreferencesResponseDto"];
                 };
             };
         };
@@ -26110,6 +26123,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Also show settled items (remaining 0.00); hidden by default */
+                includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -26137,6 +26152,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Also show settled items (remaining 0.00); hidden by default */
+                includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */

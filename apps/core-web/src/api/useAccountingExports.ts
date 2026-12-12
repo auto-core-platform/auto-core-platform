@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import type { components } from '@/api/generated/openapi'
 import { createHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -144,6 +145,7 @@ export async function downloadAccountingExportCsv(
     `${ACCOUNTING_EXPORTS_API}/${exportId}/download`,
     {
       headers: { Accept: 'text/csv' },
+      timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
     },
   )
 

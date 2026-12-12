@@ -38,7 +38,10 @@ type LegacyOpenItemRow = {
   id: string;
   doc_no: string;
   currency: string;
-  remaining_amount: { toFixed(digits: number): string } | null;
+  remaining_amount: {
+    toFixed(digits: number): string;
+    isZero(): boolean;
+  } | null;
   customer: {
     first_name: string;
     last_name: string;
@@ -57,7 +60,10 @@ function toResult({ row, score }: ScoredRow<LegacyOpenItemRow>): SearchResult {
         ? `${row.remaining_amount.toFixed(2)} ${row.currency}`
         : null,
     ]),
-    href: `/finance/legacy-open-items?search=${encodeURIComponent(row.doc_no)}`,
+    // The list hides settled items (remaining 0.00) unless the switch is on.
+    href: `/finance/legacy-open-items?search=${encodeURIComponent(row.doc_no)}${
+      row.remaining_amount?.isZero() ? '&settled=true' : ''
+    }`,
     score,
   };
 }
