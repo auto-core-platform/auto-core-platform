@@ -24,15 +24,32 @@ import { formatDateShort, formatPercent, formatQuantity, formatQuantityInput } f
 import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { formatCurrency } from '@/lib/utils'
+import { creditNoteDisplayTitle } from './credit-note-title'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
-/** Heading text: the credit number, or a short id while the draft has none, plus the status badge. */
-export function CreditNoteTitle({ creditNote }: { creditNote: CreditNoteResponseDto }) {
+export function useCreditNoteTitleText(creditNote: CreditNoteResponseDto | undefined, originalInvoice: Invoice | undefined) {
   const { t } = useTranslation('finance')
+  if (!creditNote) return undefined
+  return creditNoteDisplayTitle(t, {
+    creditNumber: creditNote.creditNumber,
+    invoiceNumber: originalInvoice?.invoice_number ?? creditNote.originalInvoiceNumber,
+    customerName: originalInvoice?.customer ? formatInvoiceCustomerName(originalInvoice) : creditNote.customerName,
+  })
+}
+
+/** Heading text: the credit number, or a draft name from invoice and customer, plus the status badge. */
+export function CreditNoteTitle({
+  creditNote,
+  originalInvoice,
+}: {
+  creditNote: CreditNoteResponseDto
+  originalInvoice?: Invoice
+}) {
+  const title = useCreditNoteTitleText(creditNote, originalInvoice)
 
   return (
     <span className="flex items-center gap-3">
-      {creditNote.creditNumber ?? t('shared.creditNoteTitle', { id: creditNote.id.slice(0, 8) })}
+      {title}
       <StatusBadge status={creditNote.status} />
     </span>
   )

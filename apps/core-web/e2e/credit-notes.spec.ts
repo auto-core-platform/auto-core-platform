@@ -153,6 +153,28 @@ test.describe('Credit notes UI', () => {
     });
   }
 
+  test('AUT-1343 WHEN a draft detail opens THEN heading and browser title name invoice and customer', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({
+        json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT', creditNumber: null }),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const expected = 'Entwurf zu RE-2026-0042 · Jane Doe';
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(expected);
+    await expect(page).toHaveTitle(new RegExp(expected));
+    await expect(page.getByRole('main')).not.toContainText(CREDIT_NOTE_ID.slice(0, 8));
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-draft-title-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('AUT-1347 dialog: a partial quantity shows the expected gross credit before creating', async ({ page }, testInfo) => {
     await mockShellApis(page);
     const problems = watchForErrors(page);
@@ -1297,7 +1319,7 @@ test.describe('Credit notes UI', () => {
       const errors = trackErrors(page);
       await mockList(page, [
         createMockCreditNote({ id: 'cn-final', status: 'FINALIZED', creditNumber: 'CN-2026-0002', totalGross: '60.00', reason: 'Falsche Menge verrechnet' }),
-        createMockCreditNote({ id: 'cn-draft', status: 'DRAFT', creditNumber: null, totalGross: '120.00', reason: 'Kulanz' }),
+        createMockCreditNote({ id: 'cn-draft', status: 'DRAFT', creditNumber: null, totalGross: '120.00', reason: 'Kulanz', originalInvoiceNumber: 'RE-2026-0007', customerName: 'Leitner Bau GmbH' }),
       ]);
       await page.goto('/finance/credit-notes');
 
@@ -1309,6 +1331,7 @@ test.describe('Credit notes UI', () => {
 
       const draft = page.locator('[data-table-row="true"]').filter({ hasText: 'Kulanz' });
       await expect(draft).toContainText('120,00');
+      await expect(draft).toContainText('Entwurf zu RE-2026-0007 · Leitner Bau GmbH');
       await expect(draft.getByText(DE_STATUS.DRAFT, { exact: true })).toBeVisible();
 
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);

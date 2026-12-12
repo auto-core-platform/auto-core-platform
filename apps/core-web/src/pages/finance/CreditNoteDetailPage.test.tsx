@@ -166,6 +166,15 @@ describe('CreditNoteDetailPage', () => {
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
   })
 
+  it('AUT-1343: WHEN a draft is open THEN heading and browser title name the invoice and customer, not an id', async () => {
+    renderPage()
+
+    const expected = 'Entwurf zu RE-2026-0001 · Test Customer'
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(expected)
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveTextContent('cn-1')
+    await waitFor(() => expect(document.title).toContain(expected))
+  })
+
   it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
     renderPage(makeCreditNote(), undefined, { ...makeInvoice(), customer: undefined } as unknown as Invoice)
 
