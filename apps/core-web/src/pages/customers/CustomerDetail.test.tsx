@@ -727,8 +727,8 @@ describe('CustomerDetail characterization', () => {
       expect(within(rows[1]).getByText('Altbesitzer')).toBeInTheDocument()
       expect(within(rows[1]).getByText(/31\.12\.2023/)).toBeInTheDocument()
       expect(within(rows[1]).getByText('Beendet')).toBeInTheDocument()
-      expect(within(rows[0]).getAllByText(detail.notAvailable)).toHaveLength(1)
-      expect(within(rows[1]).getAllByText(detail.notAvailable)).toHaveLength(2)
+      expect(within(rows[0]).getAllByText('—')).toHaveLength(1)
+      expect(within(rows[1]).getAllByText('—')).toHaveLength(2)
     })
 
     it('lists a vehicle linked only through customer_id as owner, without a party row', () => {
