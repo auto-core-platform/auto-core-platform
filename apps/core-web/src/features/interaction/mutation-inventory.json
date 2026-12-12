@@ -745,6 +745,13 @@
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
+      "operationId": "finance.revenue-group.update",
+      "owningHook": "useUpdateRevenueGroup",
+      "sourceFile": "api/useFinance.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Editing or deactivating a revenue group enforces the tenant scope and update permission, rejects duplicate names and the default group's deactivation on the server."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",

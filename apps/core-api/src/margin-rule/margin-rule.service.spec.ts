@@ -330,7 +330,7 @@ describe('MarginRuleService', () => {
         select: { id: true },
       });
       expect(mockPrisma.revenueGroup.findFirst).toHaveBeenCalledWith({
-        where: { id: 20, tenant_id: 'tenant-1' },
+        where: { id: 20, tenant_id: 'tenant-1', is_active: true },
         select: { id: true },
       });
       expect(mockPrisma.marginRule.create).toHaveBeenCalledWith({
@@ -454,6 +454,50 @@ describe('MarginRuleService', () => {
   });
 
   describe('update', () => {
+    const existingRule = {
+      id: 'rule-1',
+      tenant_id: 'tenant-1',
+      revenue_group_id: 20,
+      markup_percent: new Prisma.Decimal('35.00'),
+      use_supplier_rrp: false,
+    };
+
+    it('rejects switching to a deactivated revenue group (AUT-2169)', async () => {
+      mockPrisma.marginRule.findFirst.mockResolvedValue(existingRule);
+      mockPrisma.revenueGroup.findFirst.mockResolvedValue(null);
+      await expect(
+        service.update('rule-1', { revenue_group_id: 21 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.revenueGroup.findFirst).toHaveBeenCalledWith({
+        where: { id: 21, tenant_id: 'tenant-1', is_active: true },
+        select: { id: true },
+      });
+    });
+
+    it('keeps the group a rule already uses even once it is deactivated (AUT-2169)', async () => {
+      mockPrisma.marginRule.findFirst.mockResolvedValue(existingRule);
+      mockPrisma.revenueGroup.findFirst.mockResolvedValue({ id: 20 });
+      mockPrisma.marginRule.update.mockResolvedValue({
+        ...existingRule,
+        name: 'Rule',
+        priority: 1,
+        brand_id: null,
+        brand: null,
+        revenue_group: { id: 20, name: 'Old' },
+        cost_min: null,
+        cost_max: null,
+        rounding: MarginRoundingStrategy.NONE,
+        is_active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await service.update('rule-1', { revenue_group_id: 20 });
+      expect(mockPrisma.revenueGroup.findFirst).toHaveBeenCalledWith({
+        where: { id: 20, tenant_id: 'tenant-1' },
+        select: { id: true },
+      });
+    });
+
     it.each([
       [100, 50],
       [10, 10],

@@ -749,7 +749,10 @@ describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
     const tx = {
       revenueGroup: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        create: jest.fn().mockResolvedValue({ id: 6 }),
+        create: jest.fn().mockResolvedValue({
+          id: 6,
+          _count: { catalog_items: 0, marginRules: 0 },
+        }),
       },
     };
     const { service, prisma } = createService();
@@ -800,7 +803,10 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   }
 
   it('creates the group when the name is free in the tenant', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 1 });
+    const create = jest.fn().mockResolvedValue({
+      id: 1,
+      _count: { catalog_items: 0, marginRules: 0 },
+    });
     const findFirst = jest.fn().mockResolvedValue(null);
     await build({ findFirst, create }).createRevenueGroup(dto);
     expect(findFirst).toHaveBeenCalledWith(

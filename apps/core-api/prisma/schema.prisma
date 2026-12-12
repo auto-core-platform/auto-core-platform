@@ -1220,6 +1220,7 @@ model RevenueGroup {
   tax_rate       Decimal @db.Decimal(5, 2)
   account_number String
   is_default     Boolean @default(false)
+  is_active      Boolean @default(true)
 
   catalog_items CatalogItem[]
   marginRules   MarginRule[]
@@ -1884,6 +1885,8 @@ model AuditLog {
   tenant          Tenant         @relation(fields: [tenant_id], references: [id])
   entity_type     String
   entity_id       String
+  /// AUT-2194 human-readable record name (customer name, document number, plate) for search.
+  entity_label    String?
   action          AuditLogAction
   actor_user_id   String?
   actor_email     String?

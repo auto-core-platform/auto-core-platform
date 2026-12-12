@@ -195,6 +195,11 @@ const DEFINITIONS = [
   ],
   ['finance.revenue_group.read', 'Erlösgruppen ansehen', 'View revenue groups'],
   [
+    'finance.revenue_group.update',
+    'Erlösgruppe bearbeiten',
+    'Edit revenue group',
+  ],
+  [
     'finance.settings.read',
     'Finanzeinstellungen ansehen',
     'View finance settings',
