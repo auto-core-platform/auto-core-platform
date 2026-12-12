@@ -92,7 +92,7 @@ export default function InvoiceDraftEditPage() {
     buildPayload,
     updateInvoiceMutation,
   })
-  const partSearch = useInvoicePartSearch(editor.updateItem)
+  const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
 
   const draft = getInvoiceDraftView({
     invoiceId,
