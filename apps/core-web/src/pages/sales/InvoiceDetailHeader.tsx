@@ -14,6 +14,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { isInvoicePartiallyPaid } from './invoice-balance-display'
+import { invoiceDisplayTitle } from './invoice-display-title'
 
 type CoverageStatus = InvoiceCreditContextResponseDto['coverageStatus']
 
@@ -47,8 +48,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
   return (
     <div className="flex flex-wrap items-center gap-3 max-sm:gap-y-2">
       <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight">
-        {invoice.invoice_number ??
-          t('shared.invoiceFallback', { id: invoice.id.slice(0, 8) })}
+        {invoiceDisplayTitle(t, invoice) ?? t('shared.breadcrumbInvoice')}
       </h1>
       <InvoiceStatusBadge invoice={invoice} />
       {partiallyPaid ? (

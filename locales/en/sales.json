@@ -5,7 +5,7 @@
     "delete": "Delete",
     "cancel": "Cancel",
     "draftLabel": "Draft {{id}}",
-    "invoiceFallback": "Invoice {{id}}",
+    "invoiceDraftTitle": "Draft {{number}}",
     "creditDraftLabel": "Draft {{id}}",
     "breadcrumbInvoice": "Invoice",
     "breadcrumbSalesOrder": "Sales order"
