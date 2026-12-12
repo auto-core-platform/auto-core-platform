@@ -130,7 +130,7 @@ describe('PushService', () => {
           tenant_id: 'tenant-1',
           user_id: 'user-1',
           enabled_events: ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY'],
-          customized: true,
+          customized: false,
         },
       ],
     ],
@@ -160,6 +160,24 @@ describe('PushService', () => {
       }
     },
   );
+
+  it('a mechanic registering a device inherits the tenant MECHANIC default instead of getting a personal row (AUT-2214)', async () => {
+    const { service, prisma, tenantContext } = setup();
+    tenantContext.getAuthenticatedUser.mockReturnValue({
+      userId: 'uid-1',
+      role: 'TECH',
+    });
+    prisma.pushDevice.upsert.mockResolvedValue(device);
+    prisma.pushRoleDefault.findFirst.mockResolvedValue({ id: 'default-1' });
+
+    await service.registerDevice({ token: 't', platform: 'DESKTOP' } as never);
+
+    expect(prisma.pushPreference.createMany).not.toHaveBeenCalled();
+    expect(prisma.pushRoleDefault.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', role: 'MECHANIC' },
+      select: { id: true },
+    });
+  });
 
   it("revokes only the caller's own device, and answers 404 for anything else", async () => {
     const { service, prisma } = setup();

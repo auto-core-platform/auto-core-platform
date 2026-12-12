@@ -214,6 +214,56 @@ describe('Push role defaults (e2e)', () => {
     );
   });
 
+  it('lets a mechanic who registers a device in mechanic mode inherit the MECHANIC default', async () => {
+    const firebaseUid = `e2e-push-def-mech-${randomUUID()}`;
+    const email = `${firebaseUid}@example.com`;
+    const user = await basePrisma.user.create({ data: { firebaseUid, email } });
+    await seedTestTenantMember(basePrisma, {
+      tenantId: tenantA.tenantId,
+      userId: user.id,
+      role: 'TECH',
+    });
+    await seedTestEmployee(db(tenantA.tenantId), {
+      tenantId: tenantA.tenantId,
+      name: 'Mechanic new',
+      role: 'MECHANIC',
+      userId: user.id,
+    });
+    const mechanicHeader = `Bearer ${createTestAuthToken(authService, tenantA, {
+      sub: firebaseUid,
+      email,
+      role: 'TECH',
+    })}`;
+    await api()
+      .put('/api/v1/push/role-defaults/MECHANIC')
+      .set('Authorization', adminHeader)
+      .send({ enabledEvents: ['WORKSHOP_PARTS_READY'] })
+      .expect(200);
+
+    await api()
+      .post('/api/v1/me/push/devices')
+      .set('Authorization', mechanicHeader)
+      .send({ token: `t-${randomUUID()}`, platform: 'DESKTOP' })
+      .expect(201);
+
+    const preferences = await api()
+      .get('/api/v1/me/push/preferences')
+      .set('Authorization', mechanicHeader)
+      .expect(200);
+    expect(preferences.body.enabledEvents).toEqual(['WORKSHOP_PARTS_READY']);
+    const team = await adminTeam();
+    expect(team.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Mechanic new',
+          deviceRegistered: true,
+          activeEvents: ['WORKSHOP_PARTS_READY'],
+          source: 'ROLE_DEFAULT',
+        }),
+      ]),
+    );
+  });
+
   it('keeps defaults and the team overview inside the tenant', async () => {
     const other = await api()
       .get('/api/v1/push/role-defaults')

@@ -96,7 +96,9 @@ export class PushDefaultsService {
         activeEvents: pickUserEvents(
           personal
             ? preference.enabled_events
-            : (defaultByRole.get(employee.role) ?? []),
+            : (defaultByRole.get(employee.role) ??
+                preference?.enabled_events ??
+                []),
         ),
         source: personal ? 'PERSONAL' : 'ROLE_DEFAULT',
       };
