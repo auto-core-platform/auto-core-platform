@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/format'
 import { ScannerInstallationsSection } from './ScannerInstallationsSection'
 import { ScannerModulesSection } from './ScannerModulesSection'
 import { ScannerRequestLogSection } from './ScannerRequestLogSection'
+import { ScannerSetupChecklist } from './ScannerSetupChecklist'
 import { ScannerUserLinksSection } from './ScannerUserLinksSection'
 
 const SECTIONS = ['modules', 'installations', 'users', 'requests'] as const
@@ -48,6 +49,7 @@ export function ScannerIntegrationCard({ integration, options, onRotate, onRevok
           ) : null}
         </div>
       </div>
+      <ScannerSetupChecklist integration={integration} />
       <Tabs value={section} onValueChange={(value) => setSection(value as Section)}>
         <TabsList className='grid h-auto w-full grid-cols-2 sm:grid-cols-4'>
           {SECTIONS.map((id) => (
