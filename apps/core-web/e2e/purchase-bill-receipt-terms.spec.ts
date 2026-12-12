@@ -41,7 +41,7 @@ for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 812 })
     })
 
-    test(`WHEN Lieferant mit gelieferter Ware THEN Bestellung, Menge mit Einheit, Kachel Netto, Untertitel (${width})`, async ({ page }, testInfo) => {
+    test(`WHEN Lieferant mit gelieferter Ware THEN Bestellung, Menge mit Einheit, Kachel Netto (${width})`, async ({ page }, testInfo) => {
       const errors = trackFlowErrors(page)
       await mockVendor(page, [receipt])
       await open(page)
@@ -50,7 +50,6 @@ for (const width of [375, 1280]) {
       await expect(page.getByText('Bestellung PO-2026-0002')).toBeVisible()
       await expect(page.getByText('1 Position · 6 Stk. offen')).toBeVisible()
       await expect(page.getByPlaceholder('Nach Bestell-Nr. filtern')).toBeVisible()
-      await expect(page.getByText('Lieferantenrechnung erfassen und mit gelieferter Ware abgleichen')).toBeVisible()
       await expect(page.getByText('Netto', { exact: true })).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`bill-receipt-terms-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })

@@ -537,7 +537,6 @@
     },
     "form": {
       "logNewTitle": "Log new bill",
-      "subtitle": "Record the supplier invoice and match it with delivered goods",
       "editTitle": "Edit bill: {{number}}",
       "summaryItems": "Net",
       "summaryTax": "Tax",

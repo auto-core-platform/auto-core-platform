@@ -537,7 +537,6 @@
     },
     "form": {
       "logNewTitle": "Neue Eingangsrechnung erfassen",
-      "subtitle": "Lieferantenrechnung erfassen und mit gelieferter Ware abgleichen",
       "editTitle": "Rechnung bearbeiten: {{number}}",
       "summaryItems": "Netto",
       "summaryTax": "USt",
