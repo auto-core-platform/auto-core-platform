@@ -35,7 +35,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
-import { TruncatedValueTooltip } from '@/components/ui/tooltip'
+import { Link } from 'react-router-dom'
 
 type SiteMember = {
   email: string
@@ -48,18 +48,9 @@ function memberLabel(member: SiteMember) {
   return fullName ? `${fullName} (${member.email})` : member.email
 }
 
-/** max-w-px holds the column at the leftover width, so the label truncates instead of breaking inside the address. */
+/** The label wraps instead of truncating, so name and address stay readable at tablet width. */
 function SiteMemberCell({ user }: { user: SiteMember }) {
-  const label = memberLabel(user)
-  return (
-    <TableCell className="max-w-px">
-      <TruncatedValueTooltip value={label}>
-        <span className="block truncate" title={label}>
-          {label}
-        </span>
-      </TruncatedValueTooltip>
-    </TableCell>
-  )
+  return <TableCell className="min-w-40 break-words">{memberLabel(user)}</TableCell>
 }
 
 export function SitesSettingsTab() {
@@ -86,6 +77,8 @@ export function SitesSettingsTab() {
   const availableMembers = (tenantMembers?.data ?? []).filter(
     (member) => member.isActive && !memberIdsOnSite.has(member.userId),
   )
+
+  const noMembersLeft = Boolean(tenantMembers) && availableMembers.length === 0
 
   const handleAddMembership = async () => {
     if (!selectedSiteId || !userToAdd) return
@@ -144,9 +137,11 @@ export function SitesSettingsTab() {
           <div className="flex flex-col gap-3 md:flex-row md:items-end">
             <div className="grid flex-1 gap-2">
               <Label htmlFor="site-member-add">{t('sites.memberships.addLabel')}</Label>
-              <Select value={userToAdd} onValueChange={setUserToAdd}>
+              <Select value={userToAdd} onValueChange={setUserToAdd} disabled={noMembersLeft}>
                 <SelectTrigger id="site-member-add">
-                  <SelectValue placeholder={t('sites.memberships.addPlaceholder')} />
+                  <SelectValue
+                    placeholder={noMembersLeft ? t('sites.memberships.allAssigned') : t('sites.memberships.addPlaceholder')}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {availableMembers.map((member) => (
@@ -156,6 +151,14 @@ export function SitesSettingsTab() {
                   ))}
                 </SelectContent>
               </Select>
+              {noMembersLeft ? (
+                <p className="text-sm text-muted-foreground" data-testid="site-members-all-assigned">
+                  {t('sites.memberships.allAssignedHint')}{' '}
+                  <Link to="/settings/team" className="inline-flex min-h-11 items-center font-medium text-primary underline">
+                    {t('sites.memberships.invite')}
+                  </Link>
+                </p>
+              ) : null}
             </div>
             <Button
               type="button"

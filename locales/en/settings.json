@@ -1357,6 +1357,9 @@
       "title": "Memberships for {{name}}",
       "addLabel": "Add tenant member",
       "addPlaceholder": "Select team member",
+      "allAssigned": "All team members assigned",
+      "allAssignedHint": "All team members are already assigned to this site.",
+      "invite": "+ Invite member",
       "addButton": "Add Membership",
       "loading": "Loading memberships...",
       "columns": {

@@ -1357,6 +1357,9 @@
       "title": "Zuordnungen für {{name}}",
       "addLabel": "Mandantenmitglied hinzufügen",
       "addPlaceholder": "Teammitglied wählen",
+      "allAssigned": "Alle Teammitglieder zugeordnet",
+      "allAssignedHint": "Alle Teammitglieder sind diesem Standort bereits zugeordnet.",
+      "invite": "+ Mitglied einladen",
       "addButton": "Zuordnung hinzufügen",
       "loading": "Zuordnungen werden geladen…",
       "columns": {
