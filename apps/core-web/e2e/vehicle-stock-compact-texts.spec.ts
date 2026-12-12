@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -45,9 +45,6 @@ async function mockApi(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), (route) => json(route, sale))
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-
 for (const width of [375, 1280]) {
   test.describe(`Kompakte Texte vehicle stock (AUT-2265) ${width}`, () => {
     test.use({ viewport: { width, height: 900 } })
@@ -61,7 +58,7 @@ for (const width of [375, 1280]) {
       await expect(page.getByText(/Fahrzeugschein\) ist die Zulassungsbescheinigung/)).toHaveCount(0)
       await expect(page.getByText(/Typgenehmigungsdokument/)).toHaveCount(0)
       if (width === 375) await expectNoPageScroll(page)
-      await attach(page, testInfo, `stock-detail-no-zb1-paragraph-de-${width}`)
+      await testInfo.attach(`stock-detail-no-zb1-paragraph-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
@@ -78,7 +75,7 @@ for (const width of [375, 1280]) {
       await expect(warranty.getByText(/Ohne Dauer erscheint im Kaufvertrag/)).toHaveCount(0)
       await expect(warranty.getByText(/zusätzlich zur gesetzlichen Gewährleistung/)).toHaveCount(0)
       if (width === 375) await expectNoPageScroll(page)
-      await attach(page, testInfo, `sale-no-explanations-de-${width}`)
+      await testInfo.attach(`sale-no-explanations-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
   })
