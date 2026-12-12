@@ -103,7 +103,7 @@ test.describe('Stock detail value formats (AUT-1698)', () => {
   test('WHEN mileage and first registration are shown THEN they read "21.800 km" and "15.03.2021" and edit stays raw', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockApi(page, {
-      listing: 'none',
+      listing: 'price',
       vehicle: { ...stockVehicle, mileage: 21800, first_registration_date: '2021-03-15T00:00:00.000Z' },
     })
     await page.goto(`/vehicle-stock/${VEHICLE_ID}`)

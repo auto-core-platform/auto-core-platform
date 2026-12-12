@@ -395,6 +395,7 @@ interface InlineEditDisplayProps {
   className?: string
   displayClassName?: string
   title?: string
+  formatDisplay?: (value: string) => string
   onBeginEdit: () => void
 }
 
@@ -441,9 +442,11 @@ function InlineEditDisplay({
   className,
   displayClassName,
   title,
+  formatDisplay,
   onBeginEdit,
 }: InlineEditDisplayProps) {
   const hasValue = normalizedValue.trim().length > 0
+  const shownValue = hasValue && formatDisplay ? formatDisplay(normalizedValue) : normalizedValue
 
   const displayContent = (
     <div
@@ -454,7 +457,7 @@ function InlineEditDisplay({
       )}
     >
       <InlineEditDisplayValue
-        value={hasValue ? normalizedValue : emptyText}
+        value={hasValue ? shownValue : emptyText}
         isPlaceholder={!hasValue}
         mode={mode}
         isSaving={isSaving}
@@ -480,6 +483,27 @@ function InlineEditDisplay({
       {displayContent}
     </button>
   )
+}
+
+function InlineEditActiveEditor({
+  mode,
+  editorProps,
+  textareaRef,
+  inputRef,
+  rows,
+  phone,
+}: {
+  mode: InlineEditMode
+  editorProps: InlineEditorBaseProps & { onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void }
+  textareaRef: TextareaRef
+  inputRef: InputRef
+  rows: number
+  phone?: boolean
+}) {
+  if (mode === 'textarea') {
+    return <InlineTextareaInput {...editorProps} textareaRef={textareaRef} rows={rows} />
+  }
+  return <InlineTextInput {...editorProps} inputRef={inputRef} phone={phone} />
 }
 
 export function InlineEdit({
@@ -526,9 +550,8 @@ export function InlineEdit({
   if (!session.isEditing) {
     return (
       <InlineEditDisplay
-        normalizedValue={
-          formatDisplay && session.normalizedValue.trim() ? formatDisplay(session.normalizedValue) : session.normalizedValue
-        }
+        normalizedValue={session.normalizedValue}
+        formatDisplay={formatDisplay}
         emptyText={session.resolvedEmptyText}
         mode={mode}
         readOnly={readOnly}
@@ -541,15 +564,14 @@ export function InlineEdit({
     )
   }
 
-  if (mode === 'textarea') {
-    return (
-      <InlineTextareaInput
-        {...editorProps}
-        textareaRef={session.textareaRef}
-        rows={rows}
-      />
-    )
-  }
-
-  return <InlineTextInput {...editorProps} inputRef={session.inputRef} phone={phone} />
+  return (
+    <InlineEditActiveEditor
+      mode={mode}
+      editorProps={editorProps}
+      textareaRef={session.textareaRef}
+      inputRef={session.inputRef}
+      rows={rows}
+      phone={phone}
+    />
+  )
 }
