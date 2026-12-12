@@ -30,19 +30,11 @@ function useVendorMatches(search: string, enabled: boolean): { matches: Vendor[]
   return { matches: data?.data ?? [], loaded: data !== undefined }
 }
 
-export function PurchaseVendorPicker({ value, onChange, disabled, required }: PurchaseVendorPickerProps) {
-  const { t } = useTranslation('vehicleStock')
+/** Creates the vendor, selects it and reports the outcome; a refusal leaves the selection unchanged. */
+function useCreateVendorAndSelect(onChange: (vendorId: string) => void) {
   const { t: tf } = useTranslation('finance')
-  const mayCreate = canCreateVendor(useAccess())
-  const [open, setOpen] = useState(false)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebouncedValue(search.trim(), 250)
-  const { matches, loaded } = useVendorMatches(debouncedSearch, open)
-  const { data: selected } = useVendor(value)
   const createVendor = useCreateVendor()
-
-  const handleCreate = (input: VendorCreateRequest) => {
+  return (input: VendorCreateRequest) => {
     createVendor.mutateAsync(input).then(
       (created) => {
         onChange(created.id)
@@ -57,6 +49,59 @@ export function PurchaseVendorPicker({ value, onChange, disabled, required }: Pu
       },
     )
   }
+}
+
+function VendorOptions({
+  matches,
+  loaded,
+  value,
+  onPick,
+}: {
+  matches: Vendor[]
+  loaded: boolean
+  value: string
+  onPick: (vendorId: string) => void
+}) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <>
+      {loaded && matches.length === 0 ? (
+        <p className="py-4 text-center text-sm text-muted-foreground">{t('purchase.vendorEmpty')}</p>
+      ) : null}
+      <CommandGroup>
+        {matches.map((vendor) => (
+          <CommandItem key={vendor.id} value={vendor.id} className="min-h-11 md:min-h-0" onSelect={() => onPick(vendor.id)}>
+            <Check className={value === vendor.id ? 'mr-2 h-4 w-4 opacity-100' : 'mr-2 h-4 w-4 opacity-0'} />
+            {vendor.name}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    </>
+  )
+}
+
+function NewVendorOption({ onSelect }: { onSelect: () => void }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <CommandGroup>
+      <CommandItem value="__new-vendor__" className="min-h-11 md:min-h-0" onSelect={onSelect}>
+        <Plus className="mr-2 h-4 w-4" />
+        {t('purchase.newVendor')}
+      </CommandItem>
+    </CommandGroup>
+  )
+}
+
+export function PurchaseVendorPicker({ value, onChange, disabled, required }: PurchaseVendorPickerProps) {
+  const { t } = useTranslation('vehicleStock')
+  const mayCreate = canCreateVendor(useAccess())
+  const [open, setOpen] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim(), 250)
+  const { matches, loaded } = useVendorMatches(debouncedSearch, open)
+  const { data: selected } = useVendor(value)
+  const handleCreate = useCreateVendorAndSelect(onChange)
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
@@ -84,39 +129,22 @@ export function PurchaseVendorPicker({ value, onChange, disabled, required }: Pu
           <Command shouldFilter={false}>
             <CommandInput placeholder={t('purchase.vendorSearch')} value={search} onValueChange={setSearch} />
             <CommandList>
-              {loaded && matches.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">{t('purchase.vendorEmpty')}</p>
-              ) : null}
-              <CommandGroup>
-                {matches.map((vendor) => (
-                  <CommandItem
-                    key={vendor.id}
-                    value={vendor.id}
-                    className="min-h-11 md:min-h-0"
-                    onSelect={() => {
-                      onChange(vendor.id)
-                      handleOpenChange(false)
-                    }}
-                  >
-                    <Check className={value === vendor.id ? 'mr-2 h-4 w-4 opacity-100' : 'mr-2 h-4 w-4 opacity-0'} />
-                    {vendor.name}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+              <VendorOptions
+                matches={matches}
+                loaded={loaded}
+                value={value}
+                onPick={(vendorId) => {
+                  onChange(vendorId)
+                  handleOpenChange(false)
+                }}
+              />
               {mayCreate ? (
-                <CommandGroup>
-                  <CommandItem
-                    value="__new-vendor__"
-                    className="min-h-11 md:min-h-0"
-                    onSelect={() => {
-                      handleOpenChange(false)
-                      setDialogOpen(true)
-                    }}
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    {t('purchase.newVendor')}
-                  </CommandItem>
-                </CommandGroup>
+                <NewVendorOption
+                  onSelect={() => {
+                    handleOpenChange(false)
+                    setDialogOpen(true)
+                  }}
+                />
               ) : null}
             </CommandList>
           </Command>
