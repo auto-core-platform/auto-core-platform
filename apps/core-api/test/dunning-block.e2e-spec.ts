@@ -185,6 +185,28 @@ describe('Dunning block (e2e)', () => {
       await setDunning(prisma, tenantId, true);
     }
     expect(await blocks(second.id)).toBe(0);
+    expect(await prisma.customer.count({ where: { id: second.id } })).toBe(0);
+  });
+
+  it('keeps a blocked customer with invoices undeletable', async () => {
+    const invoice = await fixture.invoice('DUN-DEL-INV');
+    const id = invoice.customer_id;
+    await customerBlock(id).send({ reason: 'OTHER' }).expect(200);
+    try {
+      const res = await request(app.getHttpServer())
+        .delete(`/api/customers/${id}`)
+        .set('Authorization', admin)
+        .expect(400);
+      expect(res.body).toMatchObject({
+        code: 'CUSTOMER_HAS_ACTIVE_REFERENCES',
+      });
+      expect(await prisma.customer.count({ where: { id } })).toBe(1);
+      expect(
+        await prisma.customerDunningBlock.count({ where: { customer_id: id } }),
+      ).toBe(1);
+    } finally {
+      await customerClear(id).expect(200);
+    }
   });
 
   it('audits setting and clearing a customer block with before/after', async () => {

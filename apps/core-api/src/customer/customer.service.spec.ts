@@ -388,7 +388,7 @@ describe('CustomerService', () => {
     await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
   });
 
-  it('deletes communication state rows created by viewing preferences', async () => {
+  it('deletes dependent customer rows, including the dunning block, before the customer', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.salesOrder.count.mockResolvedValue(0);
     mockPrisma.invoice.count.mockResolvedValue(0);
@@ -406,23 +406,12 @@ describe('CustomerService', () => {
     expect(customerConsentUnsubscribeToken.deleteMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
     });
-  });
-
-  it('deletes the dunning block row before the customer', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
-    mockPrisma.salesOrder.count.mockResolvedValue(0);
-    mockPrisma.invoice.count.mockResolvedValue(0);
-    mockPrisma.workshopOrder.count.mockResolvedValue(0);
-    mockPrisma.vehicle.count.mockResolvedValue(0);
-    mockPrisma.vehiclePurchase.count.mockResolvedValue(0);
-    mockPrisma.vehicleSale.count.mockResolvedValue(0);
-    mockPrisma.customer.deleteMany.mockResolvedValue({ count: 1 });
-
-    await service.remove('c-1');
-
     expect(customerDunningBlock.deleteMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
     });
+    expect(
+      customerDunningBlock.deleteMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(customer.deleteMany.mock.invocationCallOrder[0]);
   });
 
   it('deletes customer when no linked business records exist', async () => {
@@ -1304,6 +1293,7 @@ describe('CustomerService', () => {
 
     it.each([
       ['salesOrder'],
+      ['invoice'],
       ['workshopOrder'],
       ['vehiclePurchase'],
       ['vehicleSale'],
