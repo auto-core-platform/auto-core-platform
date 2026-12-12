@@ -32,7 +32,7 @@ import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-def
 import { useRemoveWidgetWithUndo } from '@/features/dashboard-widgets/use-remove-widget-with-undo'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
-import { isPartialResult, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
+import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
@@ -94,7 +94,7 @@ function WidgetCardBody({
   if (error) {
     return <DashboardCardError showPlaceholder={false} message={t('dashboard.loadWidgetFailed')} onRetry={() => void refetch()} />
   }
-  if (!data || rows.length === 0) return <WidgetEmptyMessage data={data} />
+  if (!data || (rows.length === 0 && !isZeroMetric(widget, data))) return <WidgetEmptyMessage data={data} />
   return (
     <>
       <WidgetBody widget={widget} source={source} data={data} />
