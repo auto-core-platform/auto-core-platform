@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { BookOpen, Check, ExternalLink, Keyboard, Monitor, Moon, Sun, UserRound } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme/useTheme'
 import { useTranslation } from 'react-i18next'
 import {
   DropdownMenu,
