@@ -39,14 +39,16 @@ async function openVehicle(page: Page, patches: Array<Record<string, unknown>>) 
   await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [], open_count: 0 })
   await mockJson(page, '/api/inspection-source-connections', { data: [] })
   await ensureDefaultScopeContextHandshake(page)
+  let current: Record<string, unknown> = vehicle
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}`), (route) => {
     const request = route.request()
     if (request.method() === 'PATCH') {
       const body = request.postDataJSON() as Record<string, unknown>
       patches.push(body)
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...vehicle, ...body }) })
+      current = { ...current, ...body }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(vehicle) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
   })
   await page.goto(`/vehicles/${vehicle.id}`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 })
