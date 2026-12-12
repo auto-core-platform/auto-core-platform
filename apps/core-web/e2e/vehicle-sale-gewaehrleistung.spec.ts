@@ -137,13 +137,13 @@ test.describe('Vehicle sale missing first registration (AUT-1707)', () => {
       const checkbox = page.getByRole('checkbox', { name: SHORTENING_CHECKBOX });
       await expect(checkbox).toBeVisible();
       await expect(page.getByText(SHORTENING_MESSAGE)).not.toHaveClass(/text-destructive/);
-      await expect(page.getByLabel(deVehicleStock.sale.warranty.firstRegistrationLabel)).toHaveCount(0);
+      await expect(page.getByRole('textbox', { name: deVehicleStock.sale.warranty.firstRegistrationLabel })).toHaveCount(0);
       await checkbox.scrollIntoViewIfNeeded();
       await testInfo.attach(`sale-shortening-unchecked-neutral-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
 
       await checkbox.click();
       await expect(page.getByText(SHORTENING_MESSAGE).first()).toHaveClass(/text-destructive/);
-      const field = page.getByLabel(deVehicleStock.sale.warranty.firstRegistrationLabel);
+      const field = page.getByRole('textbox', { name: deVehicleStock.sale.warranty.firstRegistrationLabel });
       await expect(field).toBeVisible();
       await field.scrollIntoViewIfNeeded();
       await testInfo.attach(`sale-shortening-checked-registration-field-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
