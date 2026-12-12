@@ -26,6 +26,7 @@ export function useTyreStorageListData(filters: ListDataInput, queryParams: Data
       filters.customerId,
       filters.dueFrom,
       filters.dueTo,
+      filters.fee,
       filters.locationId,
       filters.search,
       filters.season,

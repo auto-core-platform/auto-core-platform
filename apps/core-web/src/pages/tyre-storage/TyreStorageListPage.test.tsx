@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -164,6 +165,7 @@ describe('TyreStorageListPage', () => {
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith('/api/tyre-sets/due-for-swap/export', {
         headers: { 'Accept-Language': language },
+        timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
       })
     })
   })

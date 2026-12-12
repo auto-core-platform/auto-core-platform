@@ -107,6 +107,57 @@ describe('customer-import.logic', () => {
     ).toBe(true);
   });
 
+  it('rejects a row without first name, last name and company', () => {
+    const result = normalizeCustomerRow(
+      { 'Kunden-Nr': 'ALT-1006', Typ: 'COMPANY', Land: 'AT' },
+      mapping,
+      {},
+    );
+    expect(result.row).toBeNull();
+    expect(result.issues.map((i) => i.code)).toEqual([
+      'IMPORT_CUSTOMER_NAME_REQUIRED',
+    ]);
+  });
+
+  it('keeps a company-only row valid without placeholder names', () => {
+    const result = normalizeCustomerRow(
+      { 'Kunden-Nr': '1', Typ: 'Firma', Firma: 'Muster GmbH' },
+      { ...mapping, company_name: 'Firma' },
+      {},
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.row?.type).toBe('COMPANY');
+    expect(result.row?.last_name).toBe('Muster GmbH');
+  });
+
+  it.each(['Gewerbe', 'GmbH', 'K'])(
+    'warns on unknown customer type %p instead of silently using private',
+    (typ) => {
+      const result = normalizeCustomerRow(
+        { 'Kunden-Nr': '1', Typ: typ, Vorname: 'Max', Nachname: 'Muster' },
+        mapping,
+        {},
+      );
+      expect(result.warnings.map((w) => w.code)).toContain(
+        'IMPORT_CUSTOMER_TYPE_UNKNOWN',
+      );
+    },
+  );
+
+  it.each(['', 'Privat', 'PRIVATE'])(
+    'does not warn on empty or known private type %p',
+    (typ) => {
+      const result = normalizeCustomerRow(
+        { 'Kunden-Nr': '1', Typ: typ, Vorname: 'Max', Nachname: 'Muster' },
+        mapping,
+        {},
+      );
+      expect(result.warnings.map((w) => w.code)).not.toContain(
+        'IMPORT_CUSTOMER_TYPE_UNKNOWN',
+      );
+    },
+  );
+
   it('plans CREATE when no mapping or email match exists', () => {
     const row = normalizeCustomerRow(
       {

@@ -459,6 +459,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       data: {
         tenant_id: tenant.tenantId,
         customer_id: customerId,
+        site_id: siteId,
         status: 'DRAFT',
         date: new Date(),
         due_date: new Date(),

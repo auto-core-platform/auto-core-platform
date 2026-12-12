@@ -19,6 +19,7 @@ async function mockInventory(page: Page) {
   await mockInventoryPageChrome(page);
   await mockCursorList(page, { path: '/api/inventory', rows: [item] });
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
     route.fulfill({

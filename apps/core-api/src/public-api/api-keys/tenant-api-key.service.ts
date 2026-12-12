@@ -22,8 +22,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   TenantApiKeyCreatedResponseDto,
   TenantApiKeyListResponseDto,
+  TenantApiKeyRequestPageResponseDto,
   TenantApiKeyResponseDto,
   type CreateTenantApiKeyDto,
+  type ListTenantApiKeyRequestsQueryDto,
   type TenantApiKeyStatus,
 } from './dto/tenant-api-key.dto.js';
 import { resolveApiKeyPepper } from './api-key-pepper.js';
@@ -79,6 +81,48 @@ export class TenantApiKeyService {
     });
 
     return { data: rows.map((row) => toResponse(row, now)) };
+  }
+
+  /**
+   * Request log of one key, read from the agent action log (ApiKeyRequestAuditService writes one row per
+   * request, refused ones included). Newest first, scoped to the tenant and the key.
+   */
+  async listRequests(
+    id: string,
+    query: ListTenantApiKeyRequestsQueryDto,
+  ): Promise<TenantApiKeyRequestPageResponseDto> {
+    const { tenantId } = await this.assertKeyManager('api_key.read');
+    const key = await this.prisma.tenantApiKey.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!key) {
+      throw new NotFoundException('API key not found.');
+    }
+
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 10;
+    const where = {
+      tenant_id: tenantId,
+      actor_type: 'API_KEY' as const,
+      api_key_id: id,
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.agentActionLog.findMany({
+        where,
+        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.agentActionLog.count({ where }),
+    ]);
+
+    return {
+      data: rows.map(toRequestEntry),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   /** Returns the full token once. Only its keyed digest and display prefix are persisted. */
@@ -294,6 +338,36 @@ function parseExpiry(value: string | undefined, now: Date): Date | null {
     throw new BadRequestException('expiresAt must be a date in the future.');
   }
   return expiresAt;
+}
+
+function readSummaryField(summary: unknown, field: string): unknown {
+  return summary && typeof summary === 'object'
+    ? (summary as Record<string, unknown>)[field]
+    : undefined;
+}
+
+function stringOrNull(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function toRequestEntry(row: {
+  id: string;
+  created_at: Date;
+  status: string;
+  input_summary_json: unknown;
+  result_summary_json: unknown;
+}) {
+  const httpStatus = readSummaryField(row.result_summary_json, 'httpStatus');
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    method: stringOrNull(readSummaryField(row.input_summary_json, 'method')),
+    route: stringOrNull(readSummaryField(row.input_summary_json, 'route')),
+    scope: stringOrNull(readSummaryField(row.input_summary_json, 'scope')),
+    httpStatus: typeof httpStatus === 'number' ? httpStatus : null,
+    outcome: row.status,
+    reason: stringOrNull(readSummaryField(row.result_summary_json, 'reason')),
+  };
 }
 
 function statusOf(row: TenantApiKeyRow, now: Date): TenantApiKeyStatus {

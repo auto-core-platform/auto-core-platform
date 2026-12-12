@@ -375,7 +375,7 @@
     "dueLabel": "Fällig:",
     "unknownMonth": "Unbekannt",
     "noInspectionRecorded": "Keine Begutachtung erfasst — bitte letzte Plakette erfassen.",
-    "missingFirstRegistration": "Erstzulassung fehlt — Fälligkeit kann nicht berechnet werden.",
+    "missingFirstRegistration": "Erstzulassung fehlt",
     "columns": {
       "inspected": "Begutachtet",
       "sticker": "Plakette",
@@ -454,8 +454,6 @@
   "parties": {
     "title": "Beteiligte",
     "subtitle": "Halter, Fahrer, Rechnungsempfänger und weitere Beteiligte mit Gültigkeitszeitraum.",
-    "mainContact": "Hauptkontakt",
-    "noOwnerHint": "Kein aktiver Halter hinterlegt. Der Hauptkontakt stammt aus dem Fahrzeug.",
     "add": "Beteiligten hinzufügen",
     "end": "Beenden",
     "empty": "Keine aktiven Beteiligten.",

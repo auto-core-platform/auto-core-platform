@@ -20,6 +20,7 @@ import {
 } from '@/components/settings/settings-tab-shared'
 import { SettingsSubsectionHeading } from '@/components/settings/SettingsSectionHeading'
 import { AwMinutesExample, ConcernAwMinutesField, parseConcernAwMinutes } from '@/components/settings/aw-minutes-fields'
+import { CatalogIntegrationStatus } from '@/components/settings/catalog-integration-status'
 import { VehicleDataAdapterSelect } from '@/components/settings/vehicle-data-adapter-select'
 import { Badge } from '@/components/ui/badge'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -110,6 +111,10 @@ export function VehicleDataSettingsPanel() {
     const map = new Map(settings?.oemConcerns.map((concern) => [concern.code, concern]))
     return map
   }, [settings?.oemConcerns])
+
+  const hasUnsavedChanges = Boolean(
+    settings && formState && JSON.stringify(formState) !== JSON.stringify(settingsToFormState(settings)),
+  )
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -280,6 +285,11 @@ export function VehicleDataSettingsPanel() {
             <AwMinutesExample minutes={formState.awMinutes} testId='vehicle-aw-minutes-example' />
           </div>
         </div>
+
+        <CatalogIntegrationStatus
+          identityConfigured={Boolean(settings?.defaultIdentityAdapterId)}
+          hasUnsavedChanges={hasUnsavedChanges}
+        />
 
         <div className='flex flex-wrap gap-2'>
           {settings?.hasIdentityCredential ? (

@@ -301,6 +301,8 @@ export class BankReconciliationService {
           creditEntries: existingImport.credit_entries,
           debitEntries: existingImport.debit_entries,
           importedCount: 0,
+          importedCreditCount: 0,
+          importedDebitCount: 0,
           duplicateCount: existingImport.total_entries,
           deduplicated: true,
         };
@@ -379,6 +381,8 @@ export class BankReconciliationService {
         creditEntries,
         debitEntries,
         importedCount: newEntries.length,
+        importedCreditCount: newEntries.filter((e) => e.isCredit).length,
+        importedDebitCount: newEntries.filter((e) => !e.isCredit).length,
         duplicateCount: allEntries.length - newEntries.length,
         deduplicated: false,
       };

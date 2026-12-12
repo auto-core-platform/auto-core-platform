@@ -7,6 +7,7 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -101,6 +102,7 @@ function InvoiceDetailActions({
             access={access}
           />
         ) : null}
+        <AuditHistoryLink record="invoice" id={invoice.id} />
         <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
         <RegistryActionButton
           action={downloadPdf}

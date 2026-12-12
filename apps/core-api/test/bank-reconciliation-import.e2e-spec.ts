@@ -302,6 +302,8 @@ describe('Bank Reconciliation Import (e2e)', () => {
       creditEntries: 2,
       debitEntries: 1,
       importedCount: 3,
+      importedCreditCount: 2,
+      importedDebitCount: 1,
       duplicateCount: 0,
       deduplicated: false,
     });
@@ -417,6 +419,8 @@ describe('Bank Reconciliation Import (e2e)', () => {
 
     expect(reuploadRes.body).toMatchObject({
       importedCount: 0,
+      importedCreditCount: 0,
+      importedDebitCount: 0,
       duplicateCount: 3,
       deduplicated: true,
     });
@@ -451,6 +455,8 @@ describe('Bank Reconciliation Import (e2e)', () => {
 
     expect(overlapRes.body).toMatchObject({
       importedCount: 1,
+      importedCreditCount: 1,
+      importedDebitCount: 0,
       duplicateCount: 1,
       deduplicated: false,
     });
