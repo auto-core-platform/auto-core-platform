@@ -7,6 +7,10 @@ describe('booking slug', () => {
     expect(slugifyBookingSlug('Straße Öl & Äpfel')).toBe('strasse-oel-aepfel')
   })
 
+  it('handles decomposed umlauts (NFD)', () => {
+    expect(slugifyBookingSlug('Mu\u0308ller')).toBe('mueller')
+  })
+
   it('keeps a trailing hyphen while typing but trims it when finalized', () => {
     expect(slugifyBookingSlug('auto ')).toBe('auto-')
     expect(finalizeBookingSlug('  -Auto  Haus- ')).toBe('auto-haus')

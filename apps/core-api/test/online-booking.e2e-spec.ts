@@ -335,6 +335,19 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .expect(400);
     expect(invalid.body.code).toBe('ONLINE_BOOKING_SLUG_INVALID');
 
+    // An invalid slug must not let a combined enabled change through.
+    const combined = await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asAdmin())
+      .send({ enabled: false, publicSlug: 'Not Valid!' })
+      .expect(400);
+    expect(combined.body.code).toBe('ONLINE_BOOKING_SLUG_INVALID');
+    const after = await request(app.getHttpServer())
+      .get('/api/online-booking/settings')
+      .set(asAdmin())
+      .expect(200);
+    expect(after.body.enabled).toBe(true);
+
     const bAuth = auth(adminBToken, tenantBId, siteBId);
     await request(app.getHttpServer())
       .patch('/api/online-booking/settings')

@@ -176,6 +176,15 @@ export class OnlineBookingService {
 
   async updateSettings(dto: UpdateOnlineBookingSettingsDto) {
     this.assertRole(ADMIN_ROLES);
+    if (
+      dto.publicSlug !== undefined &&
+      !PUBLIC_SLUG_PATTERN.test(dto.publicSlug)
+    ) {
+      throw new BadRequestException({
+        code: ONLINE_BOOKING_SLUG_INVALID_CODE,
+        message: 'The booking link must be 3-48 characters: a-z, 0-9, hyphen.',
+      });
+    }
     const tenantId = await this.tenantContext.getTenantId();
     if (dto.enabled !== undefined) {
       await this.setEnabled(tenantId, dto.enabled);
@@ -333,12 +342,6 @@ export class OnlineBookingService {
   }
 
   private async setPublicSlug(tenantId: string, publicSlug: string) {
-    if (!PUBLIC_SLUG_PATTERN.test(publicSlug)) {
-      throw new BadRequestException({
-        code: ONLINE_BOOKING_SLUG_INVALID_CODE,
-        message: 'The booking link must be 3-48 characters: a-z, 0-9, hyphen.',
-      });
-    }
     await this.assertEnabled(tenantId);
     const siteId = await this.siteContext.getSiteId();
     try {
