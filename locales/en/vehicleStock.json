@@ -319,6 +319,8 @@
     "stockStatusAll": "All statuses",
     "from": "From",
     "to": "To",
+    "rangeFromAfterTo": "“From” is after “To”",
+    "rangeEmpty": "Pick a date",
     "page": "Page",
     "of": "of",
     "roles": {

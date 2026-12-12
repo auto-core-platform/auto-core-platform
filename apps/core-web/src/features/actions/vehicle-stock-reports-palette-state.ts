@@ -17,10 +17,10 @@ function subscribe(listener: () => void) {
 }
 
 /** The mounted reports page publishes its live state so Cmd+K shows the same enabled state as the page buttons. */
-export function usePublishVehicleStockReportsRecord(tab: VehicleStockReportsActionRecord['tab'], page: number, pageCount: number) {
+export function usePublishVehicleStockReportsRecord(tab: VehicleStockReportsActionRecord['tab'], page: number, pageCount: number, rangeInvalid = false) {
   useEffect(() => {
-    set({ tab, page, pageCount })
-  }, [tab, page, pageCount])
+    set({ tab, page, pageCount, rangeInvalid })
+  }, [tab, page, pageCount, rangeInvalid])
   useEffect(() => () => set(DEFAULT_RECORD), [])
 }
 

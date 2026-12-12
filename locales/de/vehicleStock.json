@@ -319,6 +319,8 @@
     "stockStatusAll": "Alle Status",
     "from": "Von",
     "to": "Bis",
+    "rangeFromAfterTo": "„Von“ liegt nach „Bis“",
+    "rangeEmpty": "Zeitraum wählen",
     "page": "Seite",
     "of": "von",
     "roles": {
