@@ -134,7 +134,7 @@ function thrownCustomFieldCodes(): string[] {
   return [...codes].sort();
 }
 
-/** Codes passed to a Nest HTTP exception as `code:` (literal or the shared *_ERROR_CODES constant objects). */
+/** Codes passed to a Nest HTTP exception as a `code: '…'` string literal. Codes thrown through constant objects are not scanned. */
 function thrownDomainCodes(): string[] {
   const codes = new Set<string>();
   const walk = (dir: string) => {
