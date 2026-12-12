@@ -5,6 +5,7 @@ import type { PurchaseOrderItem } from "@/api/types";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { motionDurationMs } from "@/lib/motion-tokens";
 import { JobReservationLink } from "./JobReservationLink";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
@@ -33,7 +34,7 @@ export function QuantityCell({
   return (
     <motion.div
       animate={popped ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-      transition={{ duration: 0.24, ease: "easeOut" }}
+      transition={{ duration: motionDurationMs.ui / 1000, ease: "easeOut" }}
       className="origin-center"
     >
       {!editable ? (

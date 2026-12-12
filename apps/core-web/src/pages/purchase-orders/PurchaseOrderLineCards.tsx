@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
+import { motionDurationClass } from "@/lib/motion-tokens";
 import { formatCurrency } from "@/lib/utils";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { purchaseOrderLineTotal } from "./purchase-order-total";
@@ -37,7 +38,7 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
   return (
     <li
       data-testid="po-line-card"
-      className={`space-y-2 p-3 transition-colors duration-500 ${highlighted ? "bg-info/10" : ""}`}
+      className={`space-y-2 p-3 transition-colors ${motionDurationClass.ui} ${highlighted ? "bg-muted" : ""}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 text-sm">
