@@ -9,6 +9,7 @@
     "columns": {
       "name": "Name",
       "members": "Mitglieder",
+      "slug": "Slug",
       "status": "Status",
       "onboarding": "Einrichtung",
       "createdAt": "Angelegt am",
