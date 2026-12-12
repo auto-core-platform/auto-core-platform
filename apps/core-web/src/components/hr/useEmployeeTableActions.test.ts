@@ -306,16 +306,19 @@ describe('useEmployeeTableActions hook', () => {
     expect(result.current.nameError).toBeNull()
   })
 
-  it('AUT-1407: other create validations toast their own text, not the generic failure', async () => {
+  it.each([
+    ['sortOrder', { sortOrder: '-1' }, deHr.employees.validation.sortOrderNonNegative],
+    ['annualLeaveDays', { annualLeaveDays: '-1' }, deHr.employees.validation.leaveDaysNonNegative],
+  ])('AUT-1407: a bad %s toasts its own text, not the generic failure', async (_field, formState, message) => {
     const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
     errorSpy.mockClear()
-    const { result } = renderCreateHook({ sortOrder: '-1' })
+    const { result } = renderCreateHook(formState)
 
     await act(async () => {
       await result.current.handleCreate()
     })
 
-    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.validation.sortOrderNonNegative)
+    expect(errorSpy).toHaveBeenCalledWith(message)
   })
 
   function renderDeleteHook(deleteMutateAsync: ReturnType<typeof vi.fn>, updateMutateAsync = vi.fn()) {

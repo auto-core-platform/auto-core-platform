@@ -582,7 +582,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                   if (nameError) clearNameError()
                 }}
                 placeholder={t('employees.createDialog.namePlaceholder')}
+                aria-required='true'
                 aria-invalid={nameError ? true : undefined}
+                className={nameError ? 'border-destructive' : undefined}
                 aria-describedby={nameError ? 'employee-name-error' : undefined}
               />
               {nameError ? (
