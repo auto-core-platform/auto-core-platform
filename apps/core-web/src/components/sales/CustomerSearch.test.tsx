@@ -37,6 +37,29 @@ describe('CustomerSearch', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent(deCustomers.search.selectPlaceholder)
   })
 
+  it('focuses the combobox on mount and marks it as dialog autofocus target when initialFocus is set', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CustomerSearch value={null} onChange={vi.fn()} initialFocus />
+      </QueryClientProvider>,
+    )
+
+    const combobox = screen.getByRole('combobox')
+    expect(combobox).toHaveFocus()
+    expect(combobox).toHaveAttribute('data-dialog-autofocus')
+  })
+
+  it('does not take the focus by default', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CustomerSearch value={null} onChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('combobox')).not.toHaveFocus()
+    expect(screen.getByRole('combobox')).not.toHaveAttribute('data-dialog-autofocus')
+  })
+
   it('names the combobox "<label> <button text>" when labelledBy points at a visible label', () => {
     render(
       <QueryClientProvider client={queryClient}>

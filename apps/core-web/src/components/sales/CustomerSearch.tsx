@@ -29,6 +29,8 @@ interface CustomerSearchProps {
     pending?: boolean
     /** Id of a visible label element; names the combobox "<label> <visible button text>". */
     labelledBy?: string
+    /** Takes the focus when it mounts and marks itself as the dialog's initial focus target (AUT-1163). */
+    initialFocus?: boolean
 }
 
 const getCustomerName = (customer: Customer) => {
@@ -44,9 +46,14 @@ export function CustomerSearch(props: CustomerSearchProps) {
   )
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy }: CustomerSearchProps) {
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
   const { t } = useTranslation('customers')
   const buttonId = React.useId()
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  // The namespace gate can mount this after the dialog took its initial focus, so claim it on mount.
+  React.useEffect(() => {
+    if (initialFocus) triggerRef.current?.focus()
+  }, [initialFocus])
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const { data: customersResponse } = useCustomers({
@@ -67,8 +74,10 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy }: 
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          ref={triggerRef}
           variant="outline"
           role="combobox"
+          data-dialog-autofocus={initialFocus ? true : undefined}
           id={labelledBy ? buttonId : undefined}
           aria-labelledby={labelledBy ? `${labelledBy} ${buttonId}` : undefined}
           aria-expanded={open}

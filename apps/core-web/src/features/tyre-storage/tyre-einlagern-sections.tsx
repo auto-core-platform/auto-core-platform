@@ -84,7 +84,7 @@ function CustomerField({ draft, update, invalid }: { draft: EinlagernDraft; upda
   return (
     <div className="space-y-2" data-invalid={invalid ? 'true' : undefined}>
       <Label id="einlagern-customer-label">{t('tyreStorage.einlagern.customer')}</Label>
-      <CustomerSearch value={draft.customer} labelledBy="einlagern-customer-label"
+      <CustomerSearch value={draft.customer} labelledBy="einlagern-customer-label" initialFocus
         onChange={(customer: Customer | null) => update({ customer, vehicleId: '' })} />
       {invalid && <p className="text-sm text-destructive">{t('tyreStorage.einlagern.required')}</p>}
     </div>
