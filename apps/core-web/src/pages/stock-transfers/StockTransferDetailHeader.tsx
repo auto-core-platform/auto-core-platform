@@ -238,7 +238,7 @@ function TransferActionButtons({
         access={actionAccess}
         variant="outline"
         showIcon={false}
-        className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11"
+        className="max-lg:min-h-11"
       />
 
       {access.canCancel ? (
