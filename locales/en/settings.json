@@ -530,8 +530,8 @@
     },
     "renewDialog": {
       "title": "Renew API key",
-      "description": "\"{{name}}\" gets a new key. The old one keeps working during the grace period.",
-      "graceLegend": "Grace period",
+      "a11y": "\"{{name}}\" gets a new key. The old one keeps working during the grace period.",
+      "graceLegend": "Grace period (old key keeps working)",
       "graceDays_one": "{{count}} day",
       "graceDays_other": "{{count}} days",
       "submit": "Renew",

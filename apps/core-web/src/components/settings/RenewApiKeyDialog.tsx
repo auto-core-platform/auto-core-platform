@@ -74,7 +74,7 @@ export function RenewApiKeyDialog({ target, onClose, onRenewed }: RenewApiKeyDia
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('apiKeys.renewDialog.title')}</DialogTitle>
-          <DialogDescription>{t('apiKeys.renewDialog.description', { name: target?.name ?? '' })}</DialogDescription>
+          <DialogDescription className='sr-only'>{t('apiKeys.renewDialog.a11y', { name: target?.name ?? '' })}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className='space-y-4'>
           <fieldset className='space-y-2'>

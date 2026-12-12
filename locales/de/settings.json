@@ -530,8 +530,8 @@
     },
     "renewDialog": {
       "title": "API-Schlüssel erneuern",
-      "description": "„{{name}}“ bekommt einen neuen Schlüssel. Der alte gilt noch während der Übergangsfrist.",
-      "graceLegend": "Übergangsfrist",
+      "a11y": "„{{name}}“ bekommt einen neuen Schlüssel. Der alte gilt noch während der Übergangsfrist.",
+      "graceLegend": "Übergangsfrist (alter Schlüssel gilt weiter)",
       "graceDays_one": "{{count}} Tag",
       "graceDays_other": "{{count}} Tage",
       "submit": "Erneuern",

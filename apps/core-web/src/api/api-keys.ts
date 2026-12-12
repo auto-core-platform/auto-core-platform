@@ -110,6 +110,7 @@ export function useRenewTenantApiKey() {
   const queryClient = useQueryClient()
 
   return useMutation({
+    mutationKey: ['tenant-api-keys', 'renew'],
     mutationFn: async ({ id, payload }: { id: string; payload: RenewTenantApiKeyPayload }) => {
       const response = await fetchWithAuth(`/api/tenant-api-keys/${id}/renew`, {
         method: 'POST',
