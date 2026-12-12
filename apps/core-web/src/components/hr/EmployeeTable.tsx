@@ -325,6 +325,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const {
     runUpdate,
     handleCreate,
+    nameError,
+    clearNameError,
     handleDelete,
     handleSaveAllowanceDays,
     handleSaveCarryover,
@@ -569,7 +571,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
             <DialogDescription>{t('employees.createDialog.description')}</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className='space-y-4'>
+          <form onSubmit={handleCreate} noValidate className='space-y-4'>
             <div className='space-y-2'>
               <Label htmlFor='employee-name'>{t('employees.createDialog.name')}</Label>
               <Input
@@ -577,10 +579,17 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 value={formState.name}
                 onChange={(event) => {
                   setFormState((previous) => ({ ...previous, name: event.target.value }))
+                  if (nameError) clearNameError()
                 }}
                 placeholder={t('employees.createDialog.namePlaceholder')}
-                required
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? 'employee-name-error' : undefined}
               />
+              {nameError ? (
+                <p id='employee-name-error' role='alert' className='text-sm text-destructive'>
+                  {nameError}
+                </p>
+              ) : null}
             </div>
 
             <div className='space-y-2'>

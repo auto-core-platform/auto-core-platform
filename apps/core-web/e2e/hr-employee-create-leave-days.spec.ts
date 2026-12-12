@@ -143,3 +143,28 @@ for (const width of [1280, 375]) {
     expect(problems).toEqual([])
   })
 }
+
+for (const width of [1280, 375]) {
+  test(`AUT-1407: WHEN the name is only spaces THEN the field shows "Name des Mitarbeiters ist erforderlich" and nothing is sent (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+
+    await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('   ')
+    await dialog.getByRole('button', { name: 'Anlegen' }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText('Name des Mitarbeiters ist erforderlich')
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+    expect(posted()).toBeNull()
+    await testInfo.attach(`hr-employee-create-name-required-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByLabel('Name', { exact: true }).fill('Test Tage')
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    expect(problems).toEqual([])
+  })
+}
