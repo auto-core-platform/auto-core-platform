@@ -151,6 +151,25 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByRole('button', { name: /bearbeiten|löschen/i })).not.toBeInTheDocument()
   })
 
+  it('WHEN a record was inspected on 2025-11-06 THEN the table shows 06.11.2025', () => {
+    mockRecords.push({
+      id: 'record-2',
+      inspected_on: '2025-11-06',
+      plaketten_valid_until_month: 11,
+      plaketten_valid_until_year: 2026,
+      station_name: null,
+      source: 'LEGACY_IMPORT',
+    })
+    render(
+      <MemoryRouter>
+        <VehiclePickerlSection vehicleId='vehicle-1' pickerlDue={null} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('06.11.2025')).toBeInTheDocument()
+    expect(screen.queryByText('2025-11-06')).not.toBeInTheDocument()
+  })
+
   // Regression: the records table showed a text row while loading instead of skeleton rows.
   it('WHEN the inspection records are loading THEN skeleton rows are shown instead of the text row', async () => {
     mockQuery.isLoading = true

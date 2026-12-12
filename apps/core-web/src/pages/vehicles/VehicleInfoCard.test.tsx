@@ -33,6 +33,7 @@ vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({
     <div>
       <div>Regulatory section</div>
       {renderInlineField?.('co2_wltp_g_km', 'CO₂ WLTP (g/km)', '', async () => undefined)}
+      {renderInlineField?.('first_registration_date', 'Erstzulassung-Feld', '2021-04-10', async () => undefined)}
     </div>
   ),
 }))
@@ -99,6 +100,18 @@ describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
     const labelEl = screen.getByText('CO₂ WLTP (g/km)')
     expect(labelEl.parentElement?.querySelector('button')).toHaveTextContent(deCommon.placeholders.missing)
     expect(screen.queryByText(deCommon.inlineEdit.emptyText)).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleInfoCard first registration date (AUT-1759)', () => {
+  it('WHEN the first registration is 2021-04-10 THEN it is shown as 10.04.2021', () => {
+    mocks.capabilities = null
+
+    renderCard()
+
+    const field = screen.getByText('Erstzulassung-Feld').parentElement
+    expect(field?.querySelector('button')).toHaveTextContent('10.04.2021')
+    expect(screen.queryByText('2021-04-10')).not.toBeInTheDocument()
   })
 })
 

@@ -1,3 +1,4 @@
+import { formatIsoDateOnly } from '@/lib/format/display'
 import { useTranslation } from 'react-i18next'
 import type { VehicleInspectionRecord } from '@/api/vehicle-inspection-records'
 import {
@@ -48,7 +49,7 @@ export function PickerlRecordsTable({
         ) : (
           records.map((record) => (
             <TableRow key={record.id}>
-              <TableCell>{String(record.inspected_on).slice(0, 10)}</TableCell>
+              <TableCell>{formatIsoDateOnly(String(record.inspected_on))}</TableCell>
               <TableCell>
                 {String(record.plaketten_valid_until_month).padStart(2, '0')}/
                 {record.plaketten_valid_until_year}
