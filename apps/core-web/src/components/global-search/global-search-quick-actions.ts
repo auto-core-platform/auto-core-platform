@@ -24,15 +24,15 @@ function matchesQuickAction(item: QuickAction, words: string[]): boolean {
   return includesAll([item.label, item.description, item.keywords ?? ''].join(' '), words)
 }
 
-/** Actions whose label alone covers the query rank before those matching only via description or keywords. */
+/** Actions whose label and keywords cover the query rank before those that need the description. */
 function rankByLabelMatch(items: QuickAction[], words: string[]): QuickAction[] {
-  const labelMatches = items.filter((item) => includesAll(item.label, words))
+  const labelMatches = items.filter((item) => includesAll(`${item.label} ${item.keywords ?? ''}`, words))
   return [...labelMatches, ...items.filter((item) => !labelMatches.includes(item))]
 }
 
 /**
  * Keeps the actions whose label, description or keywords contain every word of the query (word
- * order does not matter), label matches first, dropping sections that end up empty. An empty query
+ * order does not matter), label/keyword matches first, dropping sections that end up empty. An empty query
  * returns every section.
  */
 export function filterQuickActionSections(

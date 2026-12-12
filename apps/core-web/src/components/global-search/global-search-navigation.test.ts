@@ -176,11 +176,28 @@ describe('palette create entries (shared with the phone Create button)', () => {
   it.each([
     ['Kunde anlegen', '/customers?action=customer.create'],
     ['Fahrzeug anlegen', '/vehicles?action=vehicle.create'],
+    ['neuer Kunde', '/customers?action=customer.create'],
+    ['Kunde erstellen', '/customers?action=customer.create'],
+    ['neues Fahrzeug', '/vehicles?action=vehicle.create'],
+    ['Fahrzeug hinzufügen', '/vehicles?action=vehicle.create'],
     ['Neuer Kundenauftrag', '/sales-orders/new'],
   ])('WHEN the user types "%s" THEN %s is the first create action (AUT-1637)', async (query, href) => {
     await ensureNamespaceLoaded('nav')
     const [first] = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
     expect(first).toBe(href)
+  })
+
+  it.each([
+    ['new customer', '/customers?action=customer.create'],
+    ['new vehicle', '/vehicles?action=vehicle.create'],
+  ])('WHEN the user types "%s" in the English UI THEN %s is the first create action (AUT-1637)', async (query, href) => {
+    await changeUiLanguage('en')
+    try {
+      const [first] = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+      expect(first).toBe(href)
+    } finally {
+      await changeUiLanguage('de')
+    }
   })
 
   it('WHEN a create synonym is typed THEN non-create entries like Fehlteile bestellen stay out (AUT-1637)', async () => {
