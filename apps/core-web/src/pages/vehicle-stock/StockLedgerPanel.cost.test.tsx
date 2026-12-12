@@ -38,6 +38,47 @@ function renderPanel(v = vehicle()) {
   )
 }
 
+describe('StockLedgerPanel journal (AUT-1699)', () => {
+  afterEach(cleanup)
+  beforeEach(() => {
+    vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    vi.mocked(vehicleStockApi.useReverseVehicleCost).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+  })
+  const journal = (entries: unknown[]) =>
+    vehicle({
+      cost_basis: '9648.00',
+      ledger_entries: entries,
+      purchases: [{ id: 'pu1', purchase_number: 'VP-2026-0001', status: 'DONE' }],
+      workshop_orders: [{ id: 'wo1', order_number: 'WA-2026-0007', status: 'DONE', purpose: 'STOCK_PREP' }],
+    })
+
+  it('WHEN the journal has purchase, workshop cost and sale THEN types are translated, dated, linked and the sum is the cost basis', () => {
+    renderPanel(
+      journal([
+        { id: 'a', entry_type: 'PURCHASE', amount: '9348.00', posting_date: '2026-12-01', notes: null, vehicle_purchase_id: 'pu1' },
+        { id: 'b', entry_type: 'WORKSHOP_COST', amount: '300.00', posting_date: '2026-12-02', notes: null, workshop_order_id: 'wo1' },
+        { id: 'c', entry_type: 'SALE', amount: '12000.00', posting_date: '2026-12-03', notes: null },
+      ]),
+    )
+    const t = deVehicleStock.stockDetail.ledgerTypes
+    expect(screen.getByText(t.PURCHASE)).toBeInTheDocument()
+    expect(screen.getByText(t.WORKSHOP_COST)).toBeInTheDocument()
+    expect(screen.getByText(t.SALE)).toBeInTheDocument()
+    expect(screen.queryByText('PURCHASE')).toBeNull()
+    expect(screen.getByRole('link', { name: 'VP-2026-0001' })).toHaveAttribute('href', '/vehicle-stock/purchases/pu1')
+    expect(screen.getByRole('link', { name: 'WA-2026-0007' })).toHaveAttribute('href', '/workshop/orders/wo1')
+    expect(screen.getByText('01.12.2026')).toBeInTheDocument()
+    expect(screen.getByTestId('ledger-total')).toHaveTextContent(deVehicleStock.stockDetail.ledgerTotal)
+    expect(screen.getByTestId('ledger-total')).toHaveTextContent('9.648,00')
+  })
+
+  it('WHEN the journal is empty THEN the empty hint shows and no sum row', () => {
+    renderPanel(journal([]))
+    expect(screen.getByText(deVehicleStock.stockDetail.noLedger)).toBeInTheDocument()
+    expect(screen.queryByTestId('ledger-total')).toBeNull()
+  })
+})
+
 describe('StockLedgerPanel external cost (AUT-1706)', () => {
   const createMutate = vi.fn()
   const reverseMutate = vi.fn()
