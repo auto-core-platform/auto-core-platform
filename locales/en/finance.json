@@ -1020,7 +1020,7 @@
     },
     "detail": {
       "back": "Back",
-      "description": "Match or ignore the transaction"
+      "a11y": "Match or ignore the transaction"
     },
     "shortcuts": {
       "navigate": "↑/↓ Select transaction",

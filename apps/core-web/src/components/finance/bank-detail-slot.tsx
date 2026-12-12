@@ -37,7 +37,7 @@ export function BankDetailSlot({
           </Button>
           <SheetTitle className="min-w-0 truncate text-base">{title}</SheetTitle>
         </div>
-        <SheetDescription className="sr-only">{t('bankReconciliation.detail.description')}</SheetDescription>
+        <SheetDescription className="sr-only">{t('bankReconciliation.detail.a11y')}</SheetDescription>
         <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[env(safe-area-inset-bottom,0px)]">{children}</div>
       </SheetContent>
     </Sheet>

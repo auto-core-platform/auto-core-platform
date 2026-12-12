@@ -1020,7 +1020,7 @@
     },
     "detail": {
       "back": "Zurück",
-      "description": "Umsatz zuordnen oder ignorieren"
+      "a11y": "Umsatz zuordnen oder ignorieren"
     },
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
