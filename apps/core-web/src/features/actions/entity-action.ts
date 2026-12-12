@@ -48,6 +48,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleOpenCampaignsAddSelected: 'vehicle.openCampaignsAddSelected',
   vehicleEndParty: 'vehicle.endParty',
   vehicleBack: 'vehicle.back',
+  vehicleCopyVin: 'vehicle.copyVin',
   vehicleRecordInspection: 'vehicle.recordInspection',
   vehicleImportInspection: 'vehicle.importInspection',
   vehicleOpenInspectionOrder: 'vehicle.openInspectionOrder',
