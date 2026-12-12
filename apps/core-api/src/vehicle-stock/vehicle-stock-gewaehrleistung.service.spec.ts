@@ -12,7 +12,10 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-a'),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-a') };
+  const siteContext = {
+    getSiteId: jest.fn().mockResolvedValue('site-a'),
+    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-a', 'site-b']),
+  };
   let service: VehicleStockQueryService;
 
   beforeEach(() => {
@@ -45,8 +48,8 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
         expect.objectContaining({
           where: {
             tenant_id: 'tenant-a',
-            site_id: 'site-a',
-            vehicle: { is: { tenant_id: 'tenant-a', site_id: 'site-a' } },
+            site_id: { in: ['site-a'] },
+            vehicle: { is: { tenant_id: 'tenant-a' } },
             customer: { is: { tenant_id: 'tenant-a' } },
             status: 'INVOICED',
             buyer_is_consumer: true,
@@ -60,6 +63,37 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
       );
     },
   );
+
+  it('WHEN siteId is ALL THEN the sales of every authorized site are listed, by the site of the sale only', async () => {
+    await service.listGewaehrleistungDue({ endsWithinDays: 30, siteId: 'ALL' });
+    expect(prisma.vehicleSale.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          site_id: { in: ['site-a', 'site-b'] },
+          vehicle: { is: { tenant_id: 'tenant-a' } },
+        }),
+      }),
+    );
+  });
+
+  it('WHEN siteId is one authorized site THEN only that site is listed', async () => {
+    await service.listGewaehrleistungDue({
+      endsWithinDays: 30,
+      siteId: 'site-b',
+    });
+    expect(prisma.vehicleSale.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ site_id: { in: ['site-b'] } }),
+      }),
+    );
+  });
+
+  it('WHEN siteId is a site the user may not use THEN 403 and nothing is read', async () => {
+    await expect(
+      service.listGewaehrleistungDue({ endsWithinDays: 30, siteId: 'site-x' }),
+    ).rejects.toThrow('No access to this site.');
+    expect(prisma.vehicleSale.findMany).not.toHaveBeenCalled();
+  });
 
   it('windows on the Vienna day once Vienna midnight has passed while UTC is still the day before', async () => {
     jest.setSystemTime(new Date('2026-10-14T22:30:00.000Z'));

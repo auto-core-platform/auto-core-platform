@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { GewaehrleistungDueWindow } from '@/api/vehicle-stock'
+import type { MeSite } from '@/api/sites'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import type { DueRow } from './gewaehrleistung-due-rows'
 
@@ -54,5 +55,51 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
         if (!open) onClose()
       }}
     />
+  )
+}
+
+/** Value of the site filter for "all sites the user may use" (the API value `ALL`). */
+export const ALL_SITES = 'ALL'
+
+/** Name of the shown scope: the chosen site, or "all sites". Empty while the site list is not loaded. */
+export function dueScopeName(t: TFunction<'vehicles'>, sites: MeSite[], siteFilter: string, activeSiteId: string | undefined) {
+  if (siteFilter === ALL_SITES) return t('gewaehrleistungDue.allSites')
+  return sites.find((site) => site.id === (siteFilter || activeSiteId))?.name ?? ''
+}
+
+/**
+ * Site filter of the list: each site the user may use, plus "all sites" when there is more than one.
+ * `value` is empty for the active site (the API default).
+ */
+export function SiteFilter({
+  sites,
+  activeSiteId,
+  value,
+  onChange,
+}: {
+  sites: MeSite[]
+  activeSiteId: string | undefined
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('vehicles')
+  if (sites.length < 2) return null
+  return (
+    <label className="block max-w-xs space-y-1 text-sm">
+      <span>{t('gewaehrleistungDue.siteLabel')}</span>
+      <select
+        aria-label={t('gewaehrleistungDue.siteAria')}
+        className="h-10 w-full rounded-md border bg-background px-3 text-base max-sm:min-h-11 md:text-sm"
+        value={value || activeSiteId || ''}
+        onChange={(event) => onChange(event.target.value === activeSiteId ? '' : event.target.value)}
+      >
+        {sites.map((site) => (
+          <option key={site.id} value={site.id}>
+            {site.name}
+          </option>
+        ))}
+        <option value={ALL_SITES}>{t('gewaehrleistungDue.allSites')}</option>
+      </select>
+    </label>
   )
 }

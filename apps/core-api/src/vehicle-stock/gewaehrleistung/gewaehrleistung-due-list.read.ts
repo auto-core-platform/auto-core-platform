@@ -35,7 +35,7 @@ export class GewaehrleistungDueListReadService {
 
     const data = await this.prisma.vehicleSale.findMany({
       where: {
-        ...gewaehrleistungDueWhere(tenantId, siteId, {
+        ...gewaehrleistungDueWhere(tenantId, [siteId], {
           windowStart,
           windowEnd,
         }),

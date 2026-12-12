@@ -15660,6 +15660,10 @@ export interface components {
             cost_basis_average: string | null;
             days_to_sell_average: string | null;
         };
+        GewaehrleistungDueSiteDto: {
+            id: string;
+            name: string;
+        };
         GewaehrleistungDueVehicleDto: {
             id: string;
             make: string;
@@ -15685,6 +15689,7 @@ export interface components {
         };
         GewaehrleistungDueListItemDto: {
             id: string;
+            site: components["schemas"]["GewaehrleistungDueSiteDto"] | null;
             sale_number: string;
             vehicle_id: string;
             customer_id: string;
@@ -30471,6 +30476,8 @@ export interface operations {
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "gewaehrleistung_ends_on";
             };
@@ -30511,6 +30518,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "gewaehrleistung_ends_on";
             };

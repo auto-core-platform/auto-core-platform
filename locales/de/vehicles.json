@@ -286,8 +286,13 @@
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
       "presumptionEnds": "Vermutungsfrist bis",
-      "remaining": "Restlaufzeit"
-    }
+      "remaining": "Restlaufzeit",
+      "site": "Standort"
+    },
+    "scope": "Standort: {{site}}",
+    "siteLabel": "Standort",
+    "siteAria": "Standort",
+    "allSites": "Alle Standorte"
   },
   "novaPreview": {
     "title": "NoVA-Vorschau",

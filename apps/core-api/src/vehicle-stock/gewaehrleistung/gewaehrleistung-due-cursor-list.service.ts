@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { SiteContextService } from '../../site/site-context.service.js';
 import { ScopeContextSnapshotService } from '../../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedGewaehrleistungDueListCount,
@@ -15,6 +16,7 @@ import {
 } from './gewaehrleistung-due-cursor.js';
 import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
+import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung-due-sites.js';
 import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
 
 /**
@@ -26,7 +28,21 @@ export class GewaehrleistungDueCursorListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
     private readonly contact: GewaehrleistungDueContactService,
+    private readonly siteContext: SiteContextService,
   ) {}
+
+  private async resolveSiteIds(
+    requested: string | undefined,
+    activeSiteId: string,
+  ) {
+    return resolveGewaehrleistungDueSiteIds(
+      requested,
+      activeSiteId,
+      requested === undefined
+        ? []
+        : await this.siteContext.listAuthorizedSiteIds(),
+    );
+  }
 
   findAllWithCursor(
     query: GewaehrleistungDueCursorQuery,
@@ -37,6 +53,7 @@ export class GewaehrleistungDueCursorListService {
       { id: 'VehicleStockController.gewaehrleistungDue' },
       async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         assertNoGewaehrleistungDueOffsetParams(query);
+        const siteIds = await this.resolveSiteIds(query.siteId, siteId);
         const { field, direction, config } =
           resolveGewaehrleistungDueCursorSort(
             query.sortField,
@@ -48,7 +65,7 @@ export class GewaehrleistungDueCursorListService {
             tenantId,
             siteId,
             scopeContextDigest,
-            filterHashInput: gewaehrleistungDueFilterContext(query),
+            filterHashInput: gewaehrleistungDueFilterContext(query, siteIds),
             sortField: field,
             sortDirection: direction,
             sortConfig: config,
@@ -56,7 +73,7 @@ export class GewaehrleistungDueCursorListService {
             limit: resolveGewaehrleistungDueCursorLimit(query.limit),
             baseWhere: buildGewaehrleistungDueCursorWhere(
               tenantId,
-              siteId,
+              siteIds,
               query,
               new Date(),
               query.followUpStand,
@@ -66,7 +83,10 @@ export class GewaehrleistungDueCursorListService {
             findMany: (where, orderBy, take) =>
               tx.vehicleSale.findMany({
                 where: {
-                  AND: [where, { tenant_id: tenantId, site_id: siteId }],
+                  AND: [
+                    where,
+                    { tenant_id: tenantId, site_id: { in: siteIds } },
+                  ],
                 },
                 select: gewaehrleistungDueRowSelect,
                 orderBy,
@@ -81,7 +101,7 @@ export class GewaehrleistungDueCursorListService {
           ...page,
           data: await attachFollowUpState(
             tx,
-            { tenantId, siteId },
+            { tenantId, siteIds },
             await this.contact.withPhoneConsent(tenantId, page.data),
           ),
         };
@@ -96,6 +116,7 @@ export class GewaehrleistungDueCursorListService {
       | 'endsWithinDays'
       | 'expiredWithinDays'
       | 'followUpStand'
+      | 'siteId'
       | 'page'
       | 'pageSize'
     >,
@@ -104,14 +125,15 @@ export class GewaehrleistungDueCursorListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'VehicleStockController.gewaehrleistungDueCappedCount' },
-      ({ tx, tenantId, siteId }) => {
+      async ({ tx, tenantId, siteId }) => {
         assertNoGewaehrleistungDueOffsetParams(query);
+        const siteIds = await this.resolveSiteIds(query.siteId, siteId);
         return cappedGewaehrleistungDueListCount(
           tx,
           { tenantId, siteId },
           buildGewaehrleistungDueCursorWhere(
             tenantId,
-            siteId,
+            siteIds,
             query,
             new Date(),
             query.followUpStand,

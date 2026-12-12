@@ -86,6 +86,31 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
     });
   });
 
+  it('WHEN siteId is ALL THEN only sales of sites the user is a member of are listed, with the sale site', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30&siteId=ALL')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body.data.map((sale: { id: string }) => sale.id)).toEqual([
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+    ]);
+    expect(response.body.data[0].site).toEqual({
+      id: siteId,
+      name: expect.any(String),
+    });
+  });
+
+  it('WHEN siteId is a site without membership THEN 403 instead of its sales', async () => {
+    await request(app.getHttpServer())
+      .get(
+        `/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30&siteId=${unauthorizedSiteId}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+  });
+
   it('returns buyer phone and email and flags missing phone consent', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30')

@@ -64,6 +64,7 @@ import {
   viennaIsoDay,
 } from './gewaehrleistung/gewaehrleistung-status.js';
 import { attachFollowUpState } from './gewaehrleistung/gewaehrleistung-due-follow-up.js';
+import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung/gewaehrleistung-due-sites.js';
 import {
   GEWAEHRLEISTUNG_DUE_ORDER_BY,
   gewaehrleistungDueRowSelect,
@@ -627,24 +628,27 @@ export class VehicleStockQueryService {
       viennaIsoDay(new Date()),
       query,
     );
+    const siteIds = resolveGewaehrleistungDueSiteIds(
+      query.siteId,
+      siteId,
+      query.siteId === undefined
+        ? []
+        : await this.siteContext.listAuthorizedSiteIds(),
+    );
 
     const data = await this.prisma.vehicleSale.findMany({
-      where: {
-        ...gewaehrleistungDueWhere(
-          tenantId,
-          siteId,
-          { windowStart, windowEnd },
-          query.followUpStand,
-        ),
-        tenant_id: tenantId,
-        site_id: siteId,
-      },
+      where: gewaehrleistungDueWhere(
+        tenantId,
+        siteIds,
+        { windowStart, windowEnd },
+        query.followUpStand,
+      ),
       select: gewaehrleistungDueRowSelect,
       orderBy: GEWAEHRLEISTUNG_DUE_ORDER_BY,
     });
 
     return {
-      data: await attachFollowUpState(this.prisma, { tenantId, siteId }, data),
+      data: await attachFollowUpState(this.prisma, { tenantId, siteIds }, data),
       meta: gewaehrleistungDueUnpagedMeta(data.length),
     };
   }

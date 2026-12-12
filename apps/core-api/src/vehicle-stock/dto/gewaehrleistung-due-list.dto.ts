@@ -10,6 +10,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -49,6 +50,16 @@ export class GewaehrleistungDueListQueryDto {
   @IsOptional()
   @IsIn(FOLLOW_UP_STAND_FILTERS)
   followUpStand?: FollowUpStandFilter;
+
+  @ApiPropertyOptional({
+    description:
+      'Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site.',
+  })
+  @IsOptional()
+  @Matches(
+    /^(ALL|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i,
+  )
+  siteId?: string;
 
   @ApiPropertyOptional({ enum: ['gewaehrleistung_ends_on'] })
   @IsOptional()
@@ -155,9 +166,20 @@ export class GewaehrleistungDueWorkOrderDto {
   scheduled_start_at!: string | null;
 }
 
+export class GewaehrleistungDueSiteDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class GewaehrleistungDueListItemDto {
   @ApiProperty()
   id!: string;
+
+  @ApiProperty({ type: () => GewaehrleistungDueSiteDto, nullable: true })
+  site!: GewaehrleistungDueSiteDto | null;
 
   @ApiProperty()
   sale_number!: string;
