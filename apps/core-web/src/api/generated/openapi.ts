@@ -6888,6 +6888,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-transfers/{id}/document/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Packing slip (pick list by bin, APPROVED/SHIPPED, from-site membership) or delivery note (SHIPPED/COMPLETED) as PDF with Code 128 of the transfer number */
+        get: operations["StockTransferController_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers/{id}/approve": {
         parameters: {
             query?: never;
@@ -35133,6 +35150,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferHistoryEventDto"][];
+                };
+            };
+        };
+    };
+    StockTransferController_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
