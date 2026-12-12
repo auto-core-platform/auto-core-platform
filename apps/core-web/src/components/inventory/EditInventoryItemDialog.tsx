@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { InventoryItemDetail } from '@/api/inventory'
 import { useUpdateInventoryItem } from '@/api/inventory'
 import { RetailSuggestion } from '@/components/inventory/RetailSuggestion'
+import { PriceMarginHint } from '@/components/inventory/PriceMarginHint'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
@@ -161,6 +162,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                 />
               </div>
             </div>
+            <PriceMarginHint costText={costText} retailText={retailText} />
             <RetailSuggestion
               costText={costText === String(item.cost_price) ? '' : costText}
               brandId={brandId}
