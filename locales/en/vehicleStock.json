@@ -414,6 +414,7 @@
       "plate": "Plate",
       "role": "Inventory role",
       "status": "Status",
+      "stockInDate": "Stocked on",
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
