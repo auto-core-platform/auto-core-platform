@@ -552,6 +552,23 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 
+  test('AUT-1475: WHEN Cmd+K finds nothing on /inventory THEN the empty hint names part number and description', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = [];
+    await mockSearch(page, requests, async () => [{ type: 'customer', results: [] }]);
+    await page.goto('/inventory');
+
+    const input = await openPalette(page);
+    await page.keyboard.type('Ölfilter');
+
+    await expect(page.getByText(/Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „Ölfilter“/)).toBeVisible();
+    await expect(page.getByText('Teilenummer, Bezeichnung, vollständigen Namen, Kennzeichen, FIN oder Auftragsnummer versuchen.')).toBeVisible();
+    await expect(input).toBeInViewport();
+    await testInfo.attach('aut-1475-search-empty-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByText(/^Teilenummer, Bezeichnung/)).toBeVisible();
+    await testInfo.attach('aut-1475-search-empty-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   // AUT-1163: Escape then Ctrl+K reopened only on the third press; one press must always be enough.
   for (const route of ['/dashboard', '/customers', '/workshop/board', '/inventory', '/settings']) {
     test(`reopens on the first Ctrl+K after Escape from ${route}`, async ({ page }, testInfo) => {
