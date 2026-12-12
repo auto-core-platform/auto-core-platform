@@ -328,8 +328,8 @@
       "UNKNOWN": "Unknown"
     },
     "taxMode": {
-      "margin": "Margin",
-      "standard": "Standard"
+      "margin": "Margin scheme",
+      "standard": "Standard rate"
     },
     "ageBuckets": {
       "0_30": "0–30 days",
@@ -435,7 +435,7 @@
       "grossMarginEur": "Gross margin (EUR)",
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
-      "marginTaxation": "Margin taxation"
+      "marginTaxation": "Taxation"
     },
     "site": "Site",
     "siteAll": "All my sites",
