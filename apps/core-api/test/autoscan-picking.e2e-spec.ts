@@ -24,7 +24,8 @@ const asList = <T>(value: T | T[] | undefined): T[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
 
 // A Friday in the site's zone (Europe/Vienna, UTC+1); the next Monday is a closed holiday.
-const NOW = new Date('2026-12-11T09:00:00.000Z');
+const fixtureClock = new Date('2026-12-11T09:00:00.000Z');
+const NOW = fixtureClock;
 const FRIDAY = '2026-12-11';
 const MONDAY = '2026-12-14';
 const TUESDAY = '2026-12-15';
