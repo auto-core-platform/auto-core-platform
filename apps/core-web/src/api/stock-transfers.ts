@@ -251,3 +251,18 @@ export function useReturnStockTransfer(transferId: string) {
     onSuccess: (transfer) => settleStockTransferMutation(queryClient, transfer),
   });
 }
+
+export type StockTransferDocumentKind = "packing-slip" | "delivery-note";
+
+/** On-demand PDF (no storage): packing slip from APPROVED, delivery note from SHIPPED. */
+export async function downloadStockTransferDocument(
+  transferId: string,
+  kind: StockTransferDocumentKind,
+): Promise<Blob> {
+  const response = await fetchWithAuth(`${STOCK_TRANSFER_API}/${transferId}/document/${kind}`, {
+    headers: { Accept: "application/pdf" },
+    cache: "no-store",
+  });
+  if (!response.ok) await throwHttpError(response);
+  return response.blob();
+}

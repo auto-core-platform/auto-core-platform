@@ -29,6 +29,7 @@ import { formatDateTime } from '@/lib/format'
 import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { StockTransferDocumentButtons } from './StockTransferDocumentButtons'
 import { TransferStatusBadge } from './stock-transfer-progress'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 
@@ -256,6 +257,8 @@ function TransferActionButtons({
           onConfirm={() => void requestActions.cancel(transfer)}
         />
       ) : null}
+
+      <StockTransferDocumentButtons transfer={transfer} access={access} />
 
       <RegistryActionButton
         action={shipAction}
