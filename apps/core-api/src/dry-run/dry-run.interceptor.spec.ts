@@ -119,41 +119,43 @@ describe('DryRunInterceptor', () => {
     const run = () =>
       firstValueFrom(interceptor.intercept(mockExecutionContext, mockCallHandler));
 
+    /** Wires the mocks so the test can tell whether next.handle() ran inside the rollback transaction. */
+    const trackHandlerInsideTransaction = () => {
+      const state = { insideTransaction: false, handledInside: false };
+      mockDryRunService.executeInRollbackTransaction.mockImplementation(async (work) => {
+        state.insideTransaction = true;
+        const result = await work();
+        state.insideTransaction = false;
+        return { result, wouldChange: [] };
+      });
+      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockImplementation(() => {
+        state.handledInside = state.insideTransaction;
+        return of({ ok: true });
+      });
+      return state;
+    };
+
     it.each(['True', 'TRUE', '1', ' true '])('runs query dry_run=%s inside the rollback transaction', async (val) => {
       mockRequest.query.dry_run = val;
       supported();
-      let insideTransaction = false;
-      mockDryRunService.executeInRollbackTransaction.mockImplementation(async (work) => {
-        insideTransaction = true;
-        const result = await work();
-        insideTransaction = false;
-        return { result, wouldChange: [] };
-      });
-      let handledInside = false;
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockImplementation(() => {
-        handledInside = insideTransaction;
-        return of({ ok: true });
-      });
+      const state = trackHandlerInsideTransaction();
 
       const res = await run();
 
-      expect(handledInside).toBe(true);
+      expect(state.handledInside).toBe(true);
       expect(res).toEqual({ ok: true, dry_run: true, would_change: [] });
     });
 
-    it.each(['1', 'TRUE'])('runs header X-Dry-Run: %s as dry run', async (val) => {
+    it.each(['1', 'TRUE'])('runs header X-Dry-Run: %s inside the rollback transaction', async (val) => {
       mockRequest.headers['x-dry-run'] = val;
       supported();
-      mockDryRunService.executeInRollbackTransaction.mockImplementation(async (work) => ({
-        result: await work(),
-        wouldChange: [],
-      }));
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
+      const state = trackHandlerInsideTransaction();
 
       const res = await run();
 
-      expect(mockDryRunService.executeInRollbackTransaction).toHaveBeenCalled();
-      expect(res).toMatchObject({ dry_run: true });
+      expect(mockDryRunService.executeInRollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(state.handledInside).toBe(true);
+      expect(res).toEqual({ ok: true, dry_run: true, would_change: [] });
     });
 
     it.each([
@@ -187,7 +189,13 @@ describe('DryRunInterceptor', () => {
       );
       mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
 
-      await expect(run()).rejects.toThrow(BadRequestException);
+      const err = await run().catch((e: unknown) => e);
+
+      expect(err).toBeInstanceOf(BadRequestException);
+      expect((err as BadRequestException).getResponse()).toEqual({
+        message: 'DRY_RUN_FLAG_INVALID',
+        code: 'DRY_RUN_FLAG_INVALID',
+      });
       expect(mockCallHandler.handle).not.toHaveBeenCalled();
     });
 
