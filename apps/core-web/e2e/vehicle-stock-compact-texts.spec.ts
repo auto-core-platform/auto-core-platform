@@ -55,7 +55,7 @@ for (const width of [375, 1280]) {
       await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
 
       await expect(page.getByText('Zulassungsbescheinigung Teil I (ZB I)')).toBeVisible()
-      await expect(page.getByText(/Fahrzeugschein\) ist die Zulassungsbescheinigung/)).toHaveCount(0)
+      await expect(page.getByText('ist die Zulassungsbescheinigung Teil I', { exact: false })).toHaveCount(0)
       await expect(page.getByText(/Typgenehmigungsdokument/)).toHaveCount(0)
       if (width === 375) await expectNoPageScroll(page)
       await testInfo.attach(`stock-detail-no-zb1-paragraph-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
