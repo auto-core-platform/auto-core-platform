@@ -205,9 +205,18 @@
     "quickActions": {
       "navigate": "Navigation",
       "create": "Anlegen",
+      "createKeywords": "neu neue neuer neues neuen anlegen erstellen erfassen hinzufügen",
       "createWorkOrder": {
         "label": "Werkstattauftrag anlegen",
         "description": "Annahme für einen neuen Werkstattauftrag öffnen."
+      },
+      "createCustomer": {
+        "label": "Kunde anlegen",
+        "description": "Neuen Kunden erfassen."
+      },
+      "createVehicle": {
+        "label": "Fahrzeug anlegen",
+        "description": "Neues Fahrzeug erfassen."
       },
       "createAppointment": {
         "label": "Termin anlegen",
