@@ -29,6 +29,7 @@ test.describe('margin percent column', () => {
       await expect(cell).toBeVisible();
       await expect(cell).toHaveCSS('text-align', 'right');
     }
+    await page.getByRole('cell', { name: /^15,5\s%$/ }).scrollIntoViewIfNeeded();
     await testInfo.attach('vehicle-stock-margin-percent-fixed-decimal-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
@@ -43,6 +44,7 @@ test.describe('margin percent column on a phone', () => {
 
     await expect(page.locator('[data-report-cards] li').first()).toContainText('15,5');
     await expect(page.locator('[data-report-cards] li').nth(1)).toContainText('21,5');
+    await page.locator('[data-report-cards] li').first().scrollIntoViewIfNeeded();
     await testInfo.attach('vehicle-stock-margin-percent-cards-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
