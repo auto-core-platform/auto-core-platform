@@ -21,11 +21,6 @@ export function isTechnicalAuditField(field: string): boolean {
 }
 
 /** Unmapped names are shown as-is (language-neutral) instead of invented English words. */
-export function auditEntityTypeLabel(t: AuditT, entityType: string): string {
-  const key = entityType.replace(/[^A-Za-z0-9]/g, '').toLowerCase()
-  return t(`auditEntityType.${key}`, { defaultValue: entityType })
-}
-
 /** Entity-specific labels (`auditFieldByEntity`) win over the generic `auditField` ones. */
 export function auditFieldLabel(t: AuditT, field: string, entityType?: string): string {
   const key = toSnake(field)
@@ -90,7 +85,6 @@ export function useAuditLabels() {
   const { t } = useTranslation('enums')
   return React.useMemo(
     () => ({
-      entityType: (entityType: string) => auditEntityTypeLabel(t, entityType),
       field: (field: string, entityType?: string) => auditFieldLabel(t, field, entityType),
       actorType: (actorType: string) => auditActorTypeLabel(t, actorType),
       value: (value: unknown) => formatAuditValue(t, value),

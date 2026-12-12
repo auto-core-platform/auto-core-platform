@@ -12,6 +12,7 @@ import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
 import { NoRackHint } from './NoRackHint'
+import { StorageFeeOption, useStorageFeeChoice } from './StorageFeeOption'
 import { TyreBinField } from './TyreBinField'
 import type { BinOccupancyGate } from './use-bin-occupancy-gate'
 import { SameSeasonSets } from './SameSeasonSets'
@@ -164,6 +165,8 @@ type StorageSectionProps = {
   vehicleId?: string | null
   customerId?: string | null
   showErrors: boolean
+  /** Season the set was last billed for: the fee is offered while it differs from the current one. */
+  billedPeriod?: string | null
   bin: BinOccupancyGate
 }
 
@@ -171,8 +174,9 @@ function locationLabel(location: StorageLocation): string {
   return location.name && location.name !== location.code ? `${location.name} · ${location.code}` : location.code
 }
 
-export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, bin }: StorageSectionProps) {
+export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, billedPeriod, bin }: StorageSectionProps) {
   const { t } = useTranslation('inventory')
+  const { feeCents } = useStorageFeeChoice(true, draft.workshopOrderId, billedPeriod, draft.billStorageFee)
   const noRack = showErrors && !draft.locationId
   return (
     <>
@@ -194,6 +198,9 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
           customerId={customerId} value={draft.workshopOrderId} preselectToday
           onChange={(workshopOrderId) => hydrate({ workshopOrderId })} />
       </Field>
+      {feeCents != null && (
+        <StorageFeeOption id="einlagern-fee" cents={feeCents} checked={draft.billStorageFee} onChange={(billStorageFee) => update({ billStorageFee })} />
+      )}
       <Field id="einlagern-odometer" label={t('tyreStorage.einlagern.odometer')} invalid={false}>
         <Input id="einlagern-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="done" value={draft.odometer}
           onChange={(event) => update({ odometer: event.target.value.replace(/\D/g, '') })} />
@@ -241,7 +248,7 @@ export function EinlagernSections(props: SectionsProps) {
       </EinlagernSection>
       <EinlagernSection id="storage" active={step === 'storage'}>
         <StorageSectionFields draft={draft} update={update} hydrate={hydrate} locations={props.locations}
-          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} bin={props.bin} />
+          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} billedPeriod={existing?.storageFeePeriod} bin={props.bin} />
       </EinlagernSection>
     </>
   )

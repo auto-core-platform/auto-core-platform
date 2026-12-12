@@ -14,6 +14,11 @@ import {
   withNormalizedInvoicePrefix,
 } from './finance-invoice-prefix.helpers.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
+import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
+import {
+  REVENUE_GROUP_COUNTS,
+  toRevenueGroupResponse,
+} from './revenue-group.mapper.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -331,10 +336,12 @@ export class FinanceService {
 
   async getRevenueGroups() {
     const tenantId = await this.tenantContext.getTenantId();
-    return this.prisma.revenueGroup.findMany({
+    const groups = await this.prisma.revenueGroup.findMany({
       where: { tenant_id: tenantId },
       orderBy: { id: 'asc' },
+      include: REVENUE_GROUP_COUNTS,
     });
+    return groups.map(toRevenueGroupResponse);
   }
 
   async createRevenueGroup(data: CreateRevenueGroupDto) {
@@ -347,7 +354,7 @@ export class FinanceService {
     });
     if (existing) throw taken();
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const created = await this.prisma.$transaction(async (tx) => {
         if (data.is_default) {
           await tx.revenueGroup.updateMany({
             where: { tenant_id: tenantId, is_default: true },
@@ -360,14 +367,56 @@ export class FinanceService {
             ...data,
             tax_rate: new Prisma.Decimal(data.tax_rate),
           },
+          include: REVENUE_GROUP_COUNTS,
         });
       });
+      return toRevenueGroupResponse(created);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         throw taken();
+      }
+      throw error;
+    }
+  }
+
+  async updateRevenueGroup(id: number, data: UpdateRevenueGroupDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const existing = await this.prisma.revenueGroup.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true, is_default: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Revenue group with ID ${id} not found`);
+    }
+    if (data.is_active === false && existing.is_default) {
+      throw new ConflictException(
+        'The default revenue group cannot be deactivated',
+      );
+    }
+    try {
+      const updated = await this.prisma.revenueGroup.update({
+        where: { id: existing.id, tenant_id: tenantId },
+        data: {
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.account_number !== undefined
+            ? { account_number: data.account_number }
+            : {}),
+          ...(data.is_active !== undefined
+            ? { is_active: data.is_active }
+            : {}),
+        },
+        include: REVENUE_GROUP_COUNTS,
+      });
+      return toRevenueGroupResponse(updated);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException({ code: 'REVENUE_GROUP_NAME_TAKEN' });
       }
       throw error;
     }

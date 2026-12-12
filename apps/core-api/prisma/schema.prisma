@@ -1219,6 +1219,7 @@ model RevenueGroup {
   tax_rate       Decimal @db.Decimal(5, 2)
   account_number String
   is_default     Boolean @default(false)
+  is_active      Boolean @default(true)
 
   catalog_items CatalogItem[]
   marginRules   MarginRule[]
@@ -1418,6 +1419,7 @@ model CatalogOemConcern {
   labor_adapter_id             String?                 @map("labor_adapter_id")
   parts_credentials_secret_ref String?                 @map("parts_credentials_secret_ref")
   labor_credentials_secret_ref String?                 @map("labor_credentials_secret_ref")
+  aw_minutes                   Int?                    @map("aw_minutes")
   memberMakes                  CatalogOemConcernMake[]
   createdAt                    DateTime                @default(now())
   updatedAt                    DateTime                @updatedAt
@@ -1882,6 +1884,8 @@ model AuditLog {
   tenant          Tenant         @relation(fields: [tenant_id], references: [id])
   entity_type     String
   entity_id       String
+  /// AUT-2194 human-readable record name (customer name, document number, plate) for search.
+  entity_label    String?
   action          AuditLogAction
   actor_user_id   String?
   actor_email     String?
@@ -5819,6 +5823,10 @@ model TyreStorageSettings {
   tyre_prepare_list_enabled    Boolean  @default(false)
   tyre_storage_receipt_enabled Boolean  @default(false)
   prepare_lead_working_days    Int      @default(1)
+  /// AUT-2099: net fee per storage season in cents; null = no fee configured.
+  storage_fee_cents            Int?
+  /// AUT-2099: text of the FEE position put on the workshop order.
+  storage_fee_description      String?
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
 
@@ -5861,6 +5869,8 @@ model TyreSet {
   created_by_user_id  String?
   idempotency_key     String?              @db.VarChar(128)
   request_hash        String?              @db.Char(64)
+  /// AUT-2099: storage season ("2026-W" winter period from the swap date, "2026-S" summer) the fee was put on an order for.
+  storage_fee_period  String?              @db.VarChar(8)
   events              TyreSetEvent[]
   preparations        TyreSetPreparation[]
   outbound_assignments TyreSetOutboundAssignment[]

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import i18n from 'i18next'
 import {
   auditActorTypeLabel,
-  auditEntityTypeLabel,
   auditFieldLabel,
   buildAuditDiffRows,
   formatAuditTimestamp,
@@ -17,12 +16,6 @@ await instance.init({ lng: 'de', ns: ['enums'], defaultNS: 'enums', resources: {
 const t = instance.getFixedT('de', 'enums')
 
 describe('audit log display helpers', () => {
-  it('translates entity types and falls back to a readable name', () => {
-    expect(auditEntityTypeLabel(t, 'VehicleSale')).toBe('Fahrzeugverkauf')
-    expect(auditEntityTypeLabel(t, 'CATALOG_ITEM')).toBe('Katalogartikel')
-    expect(auditEntityTypeLabel(t, 'SomeNewModel')).toBe('SomeNewModel')
-  })
-
   it('translates fields (snake and camel case) and falls back for unknown ones', () => {
     expect(auditFieldLabel(t, 'phone')).toBe('Telefon')
     expect(auditFieldLabel(t, 'customer_id')).toBe('Kunde')
@@ -36,7 +29,6 @@ describe('audit log display helpers', () => {
     const tEn = instance.getFixedT('en', 'enums')
     expect(auditFieldLabel(tEn, 'phone')).toBe('Phone')
     expect(auditFieldLabel(tEn, 'address_city')).toBe('City')
-    expect(auditEntityTypeLabel(tEn, 'VehicleSale')).toBe('Vehicle sale')
   })
 
   it('labels the generic `type` field per entity without leaking the Customer label', () => {

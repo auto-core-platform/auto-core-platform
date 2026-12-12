@@ -5,6 +5,8 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { feeOpenPeriod } from './tyre-storage-fee.helpers.js';
+import { TyreStorageClock } from './tyre-storage.clock.js';
 import {
   TYRE_SET_CURSOR_ENDPOINT,
   assertNoTyreSetOffsetParams,
@@ -30,6 +32,7 @@ export class TyreSetCursorListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
     private readonly prisma: PrismaService,
+    private readonly clock: TyreStorageClock,
   ) {}
 
   async findAllWithCursor(
@@ -57,7 +60,12 @@ export class TyreSetCursorListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolveTyreSetCursorLimit(query.limit),
-            baseWhere: buildTyreSetCursorWhere(tenantId, siteId, query),
+            baseWhere: buildTyreSetCursorWhere(
+              tenantId,
+              siteId,
+              query,
+              await this.feeOpenPeriodFor(tenantId, query.feeOpen),
+            ),
           },
           {
             findMany: (where, orderBy, take) =>
@@ -101,14 +109,30 @@ export class TyreSetCursorListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'TyreStorageController.cappedCount' },
-      ({ tx, tenantId, siteId }) => {
+      async ({ tx, tenantId, siteId }) => {
         assertNoTyreSetOffsetParams(query);
         return cappedTyreSetListCount(
           tx,
           { tenantId, siteId },
-          buildTyreSetCursorWhere(tenantId, siteId, query),
+          buildTyreSetCursorWhere(
+            tenantId,
+            siteId,
+            query,
+            await this.feeOpenPeriodFor(tenantId, query.feeOpen),
+          ),
         );
       },
     );
+  }
+
+  private async feeOpenPeriodFor(
+    tenantId: string,
+    feeOpen: boolean | undefined,
+  ): Promise<string | null> {
+    if (!feeOpen) return null;
+    const settings = await this.prisma.tyreStorageSettings.findUnique({
+      where: { tenant_id: tenantId },
+    });
+    return settings ? feeOpenPeriod(settings, this.clock.now()) : null;
   }
 }

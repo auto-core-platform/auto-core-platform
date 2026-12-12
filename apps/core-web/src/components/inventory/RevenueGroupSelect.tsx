@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRevenueGroups } from '@/api/useFinance'
+import { selectableRevenueGroups } from '@/components/settings/selectable-revenue-groups'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -31,7 +32,7 @@ type RevenueGroupSelectProps = {
 
 export function RevenueGroupSelect({ id, value, onChange, groups }: RevenueGroupSelectProps) {
   const { t } = useTranslation('inventory')
-  const list = groups.data ?? []
+  const list = selectableRevenueGroups(groups.data ?? [], value)
   return (
     <div className="grid min-w-0 gap-2">
       <Label htmlFor={id}>{t('revenueGroup.label')}</Label>

@@ -34,6 +34,7 @@ async function mockOnlineBooking(
     types?: MockType[]
     emailDeliveryAvailable?: boolean
     openRequestCount?: number
+    grazLink?: boolean
     slugTaken?: boolean
   },
 ) {
@@ -43,6 +44,7 @@ async function mockOnlineBooking(
     types: [...(options.types ?? [])],
     openRequestCount: options.openRequestCount ?? 0,
     rules: { minLeadHours: 24, maxDaysAhead: 42, dailyOnlineCap: 4, onlineSharePercent: 50, holdTtlHours: 24 },
+    grazLink: options.grazLink ?? true,
     patches: [] as Record<string, unknown>[],
   }
   // The menu counter (AUT-1885) asks for the open-request summary on every page.
@@ -55,8 +57,9 @@ async function mockOnlineBooking(
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
-      const body = route.request().postDataJSON() as { enabled?: boolean; publicSlug?: string }
+      const body = route.request().postDataJSON() as { enabled?: boolean; publicSlug?: string; createLink?: boolean }
       state.patches.push(body)
+      if (body.createLink) state.grazLink = true
       if (body.publicSlug !== undefined) {
         if (options.slugTaken) {
           await route.fulfill({
@@ -79,7 +82,14 @@ async function mockOnlineBooking(
         enabled: state.enabled,
         openRequestCount: state.enabled ? state.openRequestCount : 0,
         siteId: state.enabled ? 'e2e-site-id' : null,
-        publicSlug: state.enabled ? state.slug : null,
+        siteName: state.enabled ? 'Graz' : null,
+        publicSlug: state.enabled && state.grazLink ? state.slug : null,
+        sites: state.enabled
+          ? [
+              { siteId: 'e2e-site-id', name: 'Graz', publicSlug: state.grazLink ? state.slug : null, isActive: true },
+              { siteId: 'e2e-site-wien', name: 'Wien', publicSlug: 'wien-ab12cd', isActive: false },
+            ]
+          : [],
         emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
         rules: state.enabled ? state.rules : null,
       }),
@@ -162,6 +172,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await expect(toggle).toBeVisible()
       if (await toggle.isChecked()) {
         await toggle.click()
+        await page.getByRole('button', { name: 'Ausschalten', exact: true }).click()
         await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       }
 
@@ -177,6 +188,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await attach(page, testInfo, `online-booking-on-de-${width}`)
 
       await toggle.click()
+      await page.getByRole('button', { name: 'Ausschalten', exact: true }).click()
       await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
       await attach(page, testInfo, `online-booking-toggled-off-de-${width}`)
@@ -333,6 +345,44 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(list.getByText('60 Min.')).toBeVisible()
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-advisor-created-type-de-375')
+  })
+
+  test('AUT-2182: WHEN the active site has no link THEN every site is listed and the link can be created', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true, types: [type57a], grazLink: false })
+    const errors = watchBrowserErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const sites = page.getByTestId('online-booking-sites')
+    await expect(sites.getByTestId('online-booking-site-e2e-site-id')).toContainText('Nicht eingerichtet')
+    await expect(sites.getByTestId('online-booking-site-e2e-site-wien')).toContainText('/book/wien-ab12cd')
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-site-without-link-de-375')
+
+    const create = sites.getByRole('button', { name: 'Link anlegen' })
+    await expectTapTarget(create)
+    await create.click()
+    await expect(page.getByTestId('online-booking-link-value')).toContainText(`/book/${SLUG}`)
+    await expect(page.getByText('Buchungslink: Graz')).toBeVisible()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'online-booking-site-link-created-de-375')
+  })
+
+  test('AUT-2182: WHEN online booking is switched off with several sites THEN the affected sites are named', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await page.getByRole('checkbox', { name: 'Online-Buchung aktiv' }).click()
+    await expect(page.getByTestId('online-booking-disable-dialog')).toContainText('Graz, Wien')
+    await expect(page.getByRole('button', { name: 'Ausschalten', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ausschalten und absagen' })).toHaveCount(0)
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-disable-sites-de-375')
   })
 
   test('AUT-2153: WHEN a type requires an alignment rig THEN the choice is saved with the type', async ({ page }, testInfo) => {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuditLogsTab } from './AuditLogsTab'
 
 vi.mock('@/api/audit', () => ({
+  useAuditEntityTypes: () => ({ data: [] }),
   useAuditLogs: () => ({
     data: {
       data: [

@@ -543,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/entity-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audited entity types
+         * @description Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.
+         */
+        get: operations["AuditController_findEntityTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -2241,6 +2261,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/finance/revenue-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
     "/api/finance/analytics/revenue-by-group": {
@@ -8159,6 +8195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/margin-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate a sample retail price with the active rules (same logic as the price list import) */
+        post: operations["MarginRuleController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/margin-rules/{id}": {
         parameters: {
             query?: never;
@@ -9878,6 +9931,8 @@ export interface components {
             entityType: string;
             /** @description Target entity record ID */
             entityId: string;
+            /** @description Human-readable record name stored with the entry (customer name, document number, plate) */
+            entityLabel?: string | null;
             /**
              * @description Mutation action type
              * @enum {string}
@@ -9953,6 +10008,10 @@ export interface components {
             data: components["schemas"]["AuditLogResponseDto"][];
             /** @description Pagination metadata */
             meta: components["schemas"]["AuditLogPaginationMetaDto"];
+        };
+        AuditEntityTypeListResponseDto: {
+            /** @description Entity types that have audit entries in this tenant */
+            data: string[];
         };
         PurchaseOrderItemDto: {
             /**
@@ -12127,6 +12186,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default: boolean;
+            is_active: boolean;
+            /** @description Articles assigned to this group */
+            catalog_item_count: number;
+            /** @description Margin rules that use this group */
+            margin_rule_count: number;
         };
         CreateRevenueGroupDto: {
             name: string;
@@ -12134,6 +12198,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default?: boolean;
+        };
+        UpdateRevenueGroupDto: {
+            name?: string;
+            account_number?: string;
+            is_active?: boolean;
         };
         RevenueAnalyticsSliceDto: {
             name: string;
@@ -18879,6 +18948,11 @@ export interface components {
             hasPartsCredential: boolean;
             /** @description Whether OEM labor credentials are configured in tenant secrets. */
             hasLaborCredential: boolean;
+            /**
+             * @description Minutes per AW for makes of this concern. Null falls back to the tenant default.
+             * @example 5
+             */
+            awMinutes?: number | null;
             /** @description Vehicle-make brands assigned to this OEM concern. */
             memberMakes: components["schemas"]["CatalogProviderMemberMakeDto"][];
         };
@@ -18929,6 +19003,11 @@ export interface components {
              *     ]
              */
             memberBrandIds: number[];
+            /**
+             * @description Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.
+             * @example 5
+             */
+            awMinutes?: number | null;
         };
         UpdateCatalogProviderSettingsDto: {
             /** @description Default vehicle identity adapter id. */
@@ -19453,6 +19532,13 @@ export interface components {
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
             prepareLeadWorkingDays: number;
+            storageFeeCents: number | null;
+            storageFeeDescription: string | null;
+            /**
+             * @description Storage season a fee billed today belongs to; null while no fee is configured.
+             * @example 2026-W
+             */
+            storageFeeCurrentPeriod: string | null;
         };
         UpdateTyreStorageSettingsDto: {
             /** @description Profile-keyed amber overrides; may only raise defaults. Omission preserves saved values; {} resets them. Legal minima cannot change. */
@@ -19471,6 +19557,10 @@ export interface components {
             tyrePrepareListEnabled?: boolean;
             tyreStorageReceiptEnabled?: boolean;
             prepareLeadWorkingDays?: number;
+            /** @description Net storage fee per season in cents; null removes the fee. Omission keeps the saved value. */
+            storageFeeCents?: number | null;
+            /** @description Text of the fee position on the order. */
+            storageFeeDescription?: string | null;
         };
         /** @enum {string} */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";
@@ -19621,6 +19711,11 @@ export interface components {
              */
             swapRemindedAt?: string | null;
             binLabel?: string | null;
+            /**
+             * @description Storage season the fee was put on an order for.
+             * @example 2026-W
+             */
+            storageFeePeriod?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
@@ -19783,6 +19878,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             workshopOrderId?: string;
             odometer?: number;
+            /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
+            billStorageFee?: boolean;
         };
         UpdateTyreSetDto: {
             vehicleId?: Record<string, never>;
@@ -19817,6 +19914,8 @@ export interface components {
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;
+            /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
+            billStorageFee?: boolean;
         };
         TyrePrepareTickDto: {
             workshopOrderId: string;
@@ -20016,6 +20115,42 @@ export interface components {
              * @example 20
              */
             threshold_percent?: number;
+        };
+        PreviewMarginRuleDto: {
+            /**
+             * @description Sample cost price (EK)
+             * @example 12.35
+             */
+            cost: number;
+            /**
+             * @description Sample supplier RRP (UVP)
+             * @example 24.9
+             */
+            rrp?: number;
+            /** @description Sample brand ID */
+            brand_id?: number;
+            /** @description Sample revenue group ID */
+            revenue_group_id?: number;
+        };
+        MarginRulePreviewResponseDto: {
+            /** @description Whether a rule matches the sample */
+            matched: boolean;
+            /** @description Cost used for the calculation, rounded to cents */
+            cost: number;
+            rule_id?: string | null;
+            rule_name?: string | null;
+            /**
+             * @description COST = cost plus markup, RRP = supplier UVP
+             * @enum {string|null}
+             */
+            basis?: "COST" | "RRP" | null;
+            markup_percent?: number | null;
+            /** @description Price before rounding */
+            raw_price?: number | null;
+            /** @enum {string|null} */
+            rounding?: "NONE" | "ROUND_90" | "ROUND_99" | "WHOLE_EURO" | null;
+            /** @description Final retail price after rounding */
+            retail_price?: number | null;
         };
         /**
          * @description Price rounding strategy
@@ -20380,6 +20515,13 @@ export interface components {
             metricCalculation?: "count" | "sum";
             metricField?: string;
         };
+        OnlineBookingSiteStatusDto: {
+            siteId: string;
+            name: string;
+            publicSlug: string | null;
+            /** @description True for the site the user is working in */
+            isActive: boolean;
+        };
         OnlineBookingRulesDto: {
             /** @description Earliest bookable slot, hours from now */
             minLeadHours: number;
@@ -20398,6 +20540,9 @@ export interface components {
             openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
+            siteName: string | null;
+            /** @description Booking link state of every site of the tenant; empty while online booking is off */
+            sites: components["schemas"]["OnlineBookingSiteStatusDto"][];
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
             emailDeliveryAvailable: boolean;
             /** @description Booking rules of the site; null while online booking is off or the site has no settings row */
@@ -20407,6 +20552,8 @@ export interface components {
             enabled?: boolean;
             /** @example werkstatt-wien */
             publicSlug?: string;
+            /** @description Creates the booking link of the active site if it has none */
+            createLink?: boolean;
             minLeadHours?: number;
             maxDaysAhead?: number;
             dailyOnlineCap?: number;
@@ -22496,7 +22643,7 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId */
                 search?: string;
                 /** @description Sort direction (default: desc) */
                 sortDirection?: "asc" | "desc";
@@ -22518,6 +22665,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLogListResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_findEntityTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entity types with audit entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntityTypeListResponseDto"];
                 };
             };
         };
@@ -25755,6 +25922,31 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                };
+            };
+        };
+    };
+    FinanceController_updateRevenueGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRevenueGroupDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35975,8 +36167,8 @@ export interface operations {
             query?: {
                 action?: "CREATE" | "UPDATE" | "SKIP" | "ERROR";
                 hasErrors?: boolean;
-                limit?: string;
-                page?: string;
+                limit?: number;
+                page?: number;
             };
             header?: never;
             path: {
@@ -36375,6 +36567,8 @@ export interface operations {
                 customerId?: string;
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Stored sets whose storage fee is not billed for the current season (needs a configured fee). */
+                feeOpen?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 locationId?: string;
@@ -36415,6 +36609,8 @@ export interface operations {
                 customerId?: string;
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Stored sets whose storage fee is not billed for the current season (needs a configured fee). */
+                feeOpen?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 locationId?: string;
@@ -37266,6 +37462,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceJumpThresholdResponseDto"];
+                };
+            };
+        };
+    };
+    MarginRuleController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMarginRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarginRulePreviewResponseDto"];
                 };
             };
         };

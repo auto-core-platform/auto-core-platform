@@ -96,9 +96,8 @@ for (const viewport of [{ width: 375, height: 900 }, { width: 1280, height: 900 
       await open(page, SEARCH, viewport)
       // The shared intake dialog loads the picked vehicle by id.
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf'), (route) => route.fulfill({ json: HITS[1] }))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cus-huber'), (route) =>
-        route.fulfill({ json: createMockCustomer({ id: OWNER.id, first_name: OWNER.first_name, last_name: OWNER.last_name }) }),
-      )
+      // ...and its owner, otherwise the request reaches the missing backend (502).
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${OWNER.id}`), (route) => route.fulfill({ json: OWNER }))
       await page.getByRole('button', { name: 'Termin annehmen' }).first().click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toContainText('Golf 8')

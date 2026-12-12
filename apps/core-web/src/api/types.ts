@@ -166,6 +166,8 @@ export type MarginRule = OpenApiSchemas['MarginRuleResponseDto']
 export type MarginRoundingStrategy = MarginRule['rounding']
 export type CreateMarginRulePayload = OpenApiSchemas['CreateMarginRuleDto']
 export type UpdateMarginRulePayload = OpenApiSchemas['UpdateMarginRuleDto']
+export type PreviewMarginRulePayload = OpenApiSchemas['PreviewMarginRuleDto']
+export type MarginRulePreview = OpenApiSchemas['MarginRulePreviewResponseDto']
 export type PriceJumpThreshold = OpenApiSchemas['PriceJumpThresholdResponseDto']
 export type UpdatePriceJumpThresholdPayload =
   OpenApiSchemas['UpdatePriceJumpThresholdDto']
