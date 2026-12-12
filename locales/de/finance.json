@@ -99,7 +99,7 @@
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
-    "subtitle": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
+    "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
     "chooseLegalEntity": "Rechtsträger wählen",
     "noAccessTitle": "Kein Zugriff",
@@ -191,7 +191,8 @@
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
     "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Das Sperrdatum legen Sie in den Finanz-Einstellungen fest.",
-    "lockSettingsLink": "Sperrdatum einstellen"
+    "lockSettingsLink": "Sperrdatum einstellen",
+    "pageHintLabel": "Hinweis zur Seite"
   },
   "creditNotes": {
     "list": {

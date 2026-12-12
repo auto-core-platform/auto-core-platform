@@ -15,8 +15,9 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
       await page.goto('/finance/accounting-export-readiness');
       await page.waitForLoadState('networkidle');
 
+      await page.getByRole('button', { name: 'Hinweis zur Seite' }).click();
       await expect(
-        page.getByText('Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.'),
+        page.getByText('Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.').first(),
       ).toBeVisible();
       const summary = page.getByRole('region', { name: 'Zusammenfassung Bereitschaft' });
       await expect(summary.getByText('Periodensperre')).toBeVisible();

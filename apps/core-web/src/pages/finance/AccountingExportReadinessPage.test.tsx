@@ -159,10 +159,12 @@ describe('AccountingExportReadinessPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('AUT-1307: shows the page subtitle under the heading', () => {
+  it('AUT-1307: the page hint next to the heading explains the page', async () => {
     renderPage()
 
-    expect(screen.getByText(deFinance.accountingExportReadiness.subtitle)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.pageHintLabel }))
+
+    expect((await screen.findAllByText(deFinance.accountingExportReadiness.pageHint)).length).toBeGreaterThan(0)
   })
 
   it('AUT-1307: WHEN a lock date is set THEN the card says "Gesperrt" with the date and links to the settings', () => {

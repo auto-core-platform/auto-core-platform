@@ -99,7 +99,7 @@
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
-    "subtitle": "Which documents in a period can be exported, and why the rest are blocked.",
+    "pageHint": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
     "chooseLegalEntity": "Choose a legal entity",
     "noAccessTitle": "No access",
@@ -191,7 +191,8 @@
     "lockExportRule": "Export only for a locked period",
     "lockHintLabel": "Period lock info",
     "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
-    "lockSettingsLink": "Set lock date"
+    "lockSettingsLink": "Set lock date",
+    "pageHintLabel": "Page info"
   },
   "creditNotes": {
     "list": {
