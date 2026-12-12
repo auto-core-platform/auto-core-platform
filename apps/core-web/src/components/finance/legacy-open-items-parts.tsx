@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { CardSkeleton, TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { LegacyOpenItem } from '@/api/useLegacyOpenItems'
 import { formatDateShort } from '@/lib/format'
@@ -50,6 +51,26 @@ function CustomerName({ item }: { item: LegacyOpenItem }) {
 function OverdueBadge({ item }: { item: LegacyOpenItem }) {
   const { t } = useTranslation('finance')
   return item.overdue ? <Badge variant='destructive'>{t('legacyOpenItems.overdue')}</Badge> : null
+}
+
+/** Loading placeholder shaped like the list: table rows on desktop, cards on mobile. */
+export function LegacyOpenItemsSkeleton() {
+  return (
+    <div data-testid='legacy-open-items-skeleton' aria-busy='true'>
+      <div className='hidden lg:block'>
+        <Table>
+          <TableBody>
+            <TableSkeleton cols={5} delayMs={0} />
+          </TableBody>
+        </Table>
+      </div>
+      <div className='space-y-2 lg:hidden'>
+        <CardSkeleton lines={2} />
+        <CardSkeleton lines={2} />
+        <CardSkeleton lines={2} />
+      </div>
+    </div>
+  )
 }
 
 export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {

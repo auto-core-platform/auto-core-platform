@@ -359,6 +359,40 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-error-de-375')
   })
 
+  test('WHEN the list API fails THEN "Erneut versuchen" reloads with the same filter without a page reload', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    let fail = true
+    let releaseLoad: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      releaseLoad = resolve
+    })
+    const urls: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), async (route) => {
+      const url = new URL(route.request().url())
+      urls.push(url.search)
+      if (fail) {
+        await route.fulfill({ status: 400, contentType: 'application/json', body: '{}' })
+        return
+      }
+      await gate
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list(ITEMS, url.searchParams)) })
+    })
+    await page.goto('/finance/legacy-open-items?overdue=true')
+    await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeVisible()
+    await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+    await attach(page, testInfo, 'legacy-open-items-error-retry-de-375')
+
+    fail = false
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.retry }).click()
+    await expect(page.getByTestId('legacy-open-items-skeleton')).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-skeleton-de-375')
+    releaseLoad()
+    await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(1)
+    await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeHidden()
+    expect(urls.at(-1)).toContain('overdue=true')
+    await attach(page, testInfo, 'legacy-open-items-retry-loaded-de-375')
+  })
+
   test('opens from Cmd+K', async ({ page }, testInfo) => {
     await mockOpenItems(page)
     await page.goto('/dashboard')

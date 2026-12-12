@@ -1108,10 +1108,10 @@
     "customerEmpty": "No customer found.",
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
-    "loading": "Loading…",
     "empty": "No open items.",
     "total": "Total open: {{amount}}",
     "loadFailed": "Could not load open items.",
+    "retry": "Try again",
     "exportFailed": "Export failed.",
     "forbidden": "No access to open items.",
     "columns": {

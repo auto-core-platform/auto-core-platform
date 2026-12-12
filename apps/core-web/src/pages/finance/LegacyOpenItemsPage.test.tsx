@@ -315,4 +315,25 @@ describe('LegacyOpenItemsPage', () => {
     expect(await screen.findAllByText('Ohne Kunde')).toHaveLength(2)
     expect(screen.queryByRole('link', { name: 'Ohne Kunde' })).toBeNull()
   })
+
+  it('shows a skeleton while loading', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(() => new Promise(() => {}))
+    renderPage()
+    expect(await screen.findByTestId('legacy-open-items-skeleton')).toBeInTheDocument()
+  })
+
+  it('shows a retry button on a load error and reloads with the same filter', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response('{}', { status: 400 }))
+    renderPage('/finance/legacy-open-items?overdue=true')
+    expect(await screen.findByText(deFinance.legacyOpenItems.loadFailed)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.retry }))
+    expect(await screen.findByTestId('legacy-open-item-row')).toBeInTheDocument()
+    expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true')
+    expect(screen.queryByText(deFinance.legacyOpenItems.loadFailed)).not.toBeInTheDocument()
+  })
 })

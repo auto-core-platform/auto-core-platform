@@ -1108,10 +1108,10 @@
     "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
-    "loading": "Wird geladen…",
     "empty": "Keine offenen Posten.",
     "total": "Summe offen: {{amount}}",
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
     "columns": {

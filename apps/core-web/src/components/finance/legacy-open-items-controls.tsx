@@ -15,7 +15,11 @@ import {
   LegacyOpenItemCustomerCombobox,
   LegacyOpenItemSearchInput,
 } from '@/components/finance/legacy-open-items-inputs'
-import { LegacyOpenItemsCards, LegacyOpenItemsTable } from '@/components/finance/legacy-open-items-parts'
+import {
+  LegacyOpenItemsCards,
+  LegacyOpenItemsSkeleton,
+  LegacyOpenItemsTable,
+} from '@/components/finance/legacy-open-items-parts'
 import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
@@ -237,30 +241,31 @@ export function LegacyOpenItemsBody({
   data,
   isPending,
   isError,
+  isRetrying,
+  onRetry,
   page,
   onPageChange,
 }: {
   data: LegacyOpenItemList | undefined
   isPending: boolean
   isError: boolean
+  isRetrying: boolean
+  onRetry: () => void
   page: number
   onPageChange: (page: number) => void
 }) {
   const { t } = useTranslation('finance')
   if (isError) {
     return (
-      <Alert variant='destructive'>
+      <Alert variant='destructive' className='flex flex-wrap items-center justify-between gap-2'>
         <AlertDescription>{t('legacyOpenItems.loadFailed')}</AlertDescription>
+        <Button variant='outline' className='min-h-11' disabled={isRetrying} onClick={onRetry}>
+          {t('legacyOpenItems.retry')}
+        </Button>
       </Alert>
     )
   }
-  if (isPending) {
-    return (
-      <p role='status' className='text-sm text-muted-foreground'>
-        {t('legacyOpenItems.loading')}
-      </p>
-    )
-  }
+  if (isPending) return <LegacyOpenItemsSkeleton />
   const items = data?.items ?? []
   if (items.length === 0) {
     return <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
