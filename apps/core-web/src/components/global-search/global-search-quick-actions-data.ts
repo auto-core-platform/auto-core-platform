@@ -21,6 +21,7 @@ export function getGlobalSearchQuickActionSections(
   intakePrefill?: WorkshopIntakePrefill | null,
   access?: Access | null,
 ): QuickActionSection[] {
+  const createKeywords = i18n.t('nav:globalSearch.quickActions.createKeywords')
   const createItems = [
     {
       href: buildWorkshopIntakePrefillHref(intakePrefill ?? {}),
@@ -98,7 +99,9 @@ export function getGlobalSearchQuickActionSections(
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseBill.label'),
       description: i18n.t('nav:globalSearch.quickActions.createPurchaseBill.description'),
     },
-  ].filter((item) => item.isAllowed?.(access) ?? true)
+  ]
+    .filter((item) => item.isAllowed?.(access) ?? true)
+    .map((item) => ({ ...item, keywords: createKeywords }))
 
   return [
     {

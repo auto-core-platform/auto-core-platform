@@ -17,23 +17,24 @@ export type QuickActionSection = {
   items: QuickAction[]
 }
 
+/** True when every whitespace-separated word of the query appears in the action's text, in any order. */
+function matchesQuickAction(item: QuickAction, words: string[]): boolean {
+  const haystack = [item.label, item.description, item.keywords ?? ''].join(' ').toLowerCase()
+  return words.every((word) => haystack.includes(word))
+}
+
 /**
- * Keeps the actions whose label or description contain the query, dropping sections that end up
- * empty. An empty query returns every section.
+ * Keeps the actions whose label, description or keywords contain every word of the query (word
+ * order does not matter), dropping sections that end up empty. An empty query returns every section.
  */
 export function filterQuickActionSections(
   sections: QuickActionSection[],
   query: string,
 ): QuickActionSection[] {
-  if (!query) return sections
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return sections
 
-  const lower = query.toLowerCase()
   return sections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) =>
-        [item.label, item.description, item.keywords ?? ''].some((text) => text.toLowerCase().includes(lower)),
-      ),
-    }))
+    .map((section) => ({ ...section, items: section.items.filter((item) => matchesQuickAction(item, words)) }))
     .filter((section) => section.items.length > 0)
 }

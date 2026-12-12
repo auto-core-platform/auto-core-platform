@@ -205,6 +205,7 @@
     "quickActions": {
       "navigate": "Navigate",
       "create": "Create",
+      "createKeywords": "new create add make",
       "createWorkOrder": {
         "label": "Create workshop order",
         "description": "Open intake for a new workshop order."

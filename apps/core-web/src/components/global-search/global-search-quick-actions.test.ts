@@ -38,4 +38,17 @@ describe('filterQuickActionSections', () => {
   it('returns no sections when nothing matches', () => {
     expect(filterQuickActionSections(sections, 'zzz')).toEqual([])
   })
+
+  it('matches words independent of their order', () => {
+    expect(labelsOf(filterQuickActionSections(sections, 'order purchase'))).toEqual(['Create Purchase Order'])
+  })
+
+  it('matches keywords such as synonyms', () => {
+    const withKeywords: QuickActionSection[] = [
+      { heading: 'Create', items: [{ ...sections[1].items[0], keywords: 'new add' }] },
+    ]
+
+    expect(labelsOf(filterQuickActionSections(withKeywords, 'new purchase'))).toEqual(['Create Purchase Order'])
+    expect(filterQuickActionSections(withKeywords, 'new zzz')).toEqual([])
+  })
 })

@@ -137,6 +137,22 @@ test.describe('AUT-663: global search palette', () => {
     await testInfo.attach('global-search-plus-phone-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  for (const [query, slug] of [['Neuer Kundenauftrag', 'neuer-kundenauftrag'], ['Auftrag anlegen', 'auftrag-anlegen'], ['neu Kundenauftrag', 'neu-kundenauftrag']]) {
+    test(`AUT-1637: WHEN "${query}" is typed THEN the create-sales-order action is offered without errors`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page);
+      await mockSearch(page);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill(query);
+
+      await expect(page.getByRole('option', { name: /Kundenauftrag anlegen/ })).toBeVisible();
+      expect(errors).toEqual([]);
+      await testInfo.attach(`palette-create-sales-order-${slug}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+
   test.describe('AUT-2257: type-ahead on the first open after a page load', () => {
     const orderId = 'f0000000-0000-4000-8000-000000000003';
     const ROUTES = [

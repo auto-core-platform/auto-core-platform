@@ -324,4 +324,18 @@ describe('palette planner entries keep the shown date (AUT-2081)', () => {
     }).flatMap((section) => hrefs(section))
     expect(found).toContain('/workshop/planner?action=planner.next')
   })
+
+  it.each(['Neuer Kundenauftrag', 'Auftrag anlegen', 'neu Kundenauftrag', 'Kundenauftrag erstellen'])(
+    'WHEN the user types "%s" THEN the create-sales-order action is offered',
+    async (query) => {
+      await ensureNamespaceLoaded('nav')
+      const found = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+      expect(found).toContain('/sales-orders/new')
+    },
+  )
+
+  it('WHEN the user types words that match no action THEN no create action is offered', () => {
+    const found = getPaletteSections(context('OWNER'), 'neuer zzzxyz').flatMap((section) => hrefs(section))
+    expect(found).not.toContain('/sales-orders/new')
+  })
 })
