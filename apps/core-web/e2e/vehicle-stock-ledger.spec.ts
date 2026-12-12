@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import { createMockVehicleStockRow } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
@@ -54,6 +55,11 @@ for (const width of [1280, 375]) {
     await expect(page.getByRole('link', { name: 'WA-2026-0007' })).toHaveAttribute('href', '/workshop/orders/wo1')
     await expect(total).toContainText('9.648,00')
     await total.scrollIntoViewIfNeeded()
+    const region = page.getByRole('region', { name: deCommon.dataTable.scrollRegion })
+    const regionBox = (await region.boundingBox())!
+    const amountBox = (await total.locator('td').nth(1).boundingBox())!
+    // On desktop the amounts are readable without scrolling; the phone scrolls inside the card.
+    if (width >= 1280) expect(amountBox.x + amountBox.width, 'total amount is cut off by the scroll region').toBeLessThanOrEqual(regionBox.x + regionBox.width + 1)
     expect(errors, 'no console or network errors in the flow').toEqual([])
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
     await testInfo.attach(`vehicle-ledger-journal-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

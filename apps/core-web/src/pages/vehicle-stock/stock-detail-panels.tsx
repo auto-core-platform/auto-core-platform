@@ -206,8 +206,8 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
             <TableRow>
               <TableHead>{t('stockDetail.ledgerDate')}</TableHead>
               <TableHead>{t('stockDetail.ledgerType')}</TableHead>
-              <TableHead>{t('stockDetail.ledgerReceipt')}</TableHead>
               <TableHead className="text-right">{t('stockDetail.ledgerAmount')}</TableHead>
+              <TableHead>{t('stockDetail.ledgerReceipt')}</TableHead>
               {canReverse ? <TableHead className="w-0" /> : null}
             </TableRow>
           </TableHeader>
@@ -218,10 +218,10 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
                 <TableCell>
                   <LedgerEntryLabel entry={entry} />
                 </TableCell>
+                <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
                 <TableCell>
                   <LedgerReceiptCell entry={entry} vehicle={vehicle} />
                 </TableCell>
-                <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
                 {canReverse ? (
                   <TableCell className="text-right">
                     {isReversibleCost(entry, entries) ? (
@@ -243,11 +243,11 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
           </TableBody>
           <TableFooter>
             <TableRow data-testid="ledger-total">
-              <TableCell colSpan={3} className="font-medium">
+              <TableCell colSpan={2} className="font-medium">
                 {t('stockDetail.ledgerTotal')}
               </TableCell>
               <TableCell className="text-right font-medium">{formatCurrency(vehicle.cost_basis)}</TableCell>
-              {canReverse ? <TableCell /> : null}
+              <TableCell colSpan={canReverse ? 2 : 1} />
             </TableRow>
           </TableFooter>
         </Table>
