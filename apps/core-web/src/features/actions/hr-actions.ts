@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import type { Access } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
-import { canBookLeave, canCreateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
+import { canBookLeave, canCreateEmployee, canUpdateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
 import { usePublishMountedRecordActions } from './use-current-record-actions'
@@ -87,6 +87,23 @@ export function createHrEmployeeActions(t: TFunction<'hr'>) {
   }
 
   return { create }
+}
+
+export type HrEmployeeDeactivateRecord = { id: string; isActive: boolean }
+export type HrEmployeeDeactivateContext = { onDeactivate: (employeeId: string) => void }
+
+/** Cmd+K and row menu: opens the same deactivate dialog, whose confirmation shows the Rückgängig toast. */
+export function createHrEmployeeDeactivateAction(
+  t: TFunction<'hr'>,
+): EntityActionDefinition<HrEmployeeDeactivateRecord, HrEmployeeDeactivateContext> {
+  return {
+    id: ENTITY_ACTION_IDS.hrEmployeeDeactivate,
+    kind: 'run',
+    label: t('employees.deactivate'),
+    isAllowed: canUpdateEmployee,
+    isEnabled: (record) => record.isActive,
+    run: (record, { onDeactivate }) => onDeactivate(record.id),
+  }
 }
 
 export function createHrLeavePageActions(t: TFunction<'hr'>) {

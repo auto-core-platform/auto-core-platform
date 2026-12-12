@@ -63,6 +63,8 @@ import {
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import {
+  createTyreOutboundAssignAction,
+  createTyreOutboundRemoveAction,
   createTyreSendReminderAction,
   createTyreSetDetailActions,
   createTyreSetTyreMeasurementAction,
@@ -96,6 +98,7 @@ import {
 } from './loaner-actions'
 import {
   createHrEmployeeActions,
+  createHrEmployeeDeactivateAction,
   createHrLeaveCancelAction,
   createHrLeaveEditAction,
   createHrLeavePageActions,
@@ -225,6 +228,8 @@ describe('entity action registry helpers', () => {
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSendReminderAction(passthroughT as TFunction<'inventory'>),
       createTyreSwapAction(passthroughT as TFunction<'inventory'>),
+      createTyreOutboundAssignAction('Assign'),
+      createTyreOutboundRemoveAction('Remove'),
       createInventoryCountCreateAction(passthroughT as TFunction<'inventory'>),
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),
@@ -257,6 +262,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      createHrEmployeeDeactivateAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),

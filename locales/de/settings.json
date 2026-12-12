@@ -2275,6 +2275,18 @@
         "OTHER": "Sonstiges"
       }
     },
+    "rules": {
+      "title": "Regeln",
+      "info": "Gelten sofort für Terminliste und Buchung. Bei Limit bitten wir Kunden, die Werkstatt anzurufen.",
+      "minLeadHours": "Vorlauf (Std.)",
+      "maxDaysAhead": "Horizont (Tage)",
+      "dailyOnlineCap": "Max. Online-Termine/Tag",
+      "onlineSharePercent": "Kapazitätsanteil (%)",
+      "holdTtlHours": "Reservierung (Std.)",
+      "range": "{{min}}–{{max}}",
+      "save": "Regeln speichern",
+      "saved": "Regeln gespeichert"
+    },
     "disableTitle": "Online-Buchung ausschalten?",
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",
     "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Bühnen werden frei.",

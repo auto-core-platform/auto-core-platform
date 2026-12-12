@@ -11,6 +11,8 @@ import { TyreReceiptService } from './receipt/tyre-receipt.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { TyreSetListReadService } from './tyre-set-list-read.service.js';
+import { TyreOutboundAssignmentController } from './tyre-outbound-assignment.controller.js';
+import { TyreOutboundAssignmentService } from './tyre-outbound-assignment.service.js';
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
@@ -31,11 +33,16 @@ import { TyreStorageService } from './tyre-storage.service.js';
     DashboardRealtimeModule,
     NotificationsModule,
   ],
-  controllers: [TyreStorageController, TyreReceiptController],
+  controllers: [
+    TyreStorageController,
+    TyreReceiptController,
+    TyreOutboundAssignmentController,
+  ],
   providers: [
     TyreStorageService,
     TyreSwapReminderService,
     TyrePrepareService,
+    TyreOutboundAssignmentService,
     TyreSetResolveService,
     TyreSetResolveThrottlerGuard,
     TyreSetListReadService,
