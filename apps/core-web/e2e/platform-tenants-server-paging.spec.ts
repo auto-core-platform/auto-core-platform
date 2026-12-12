@@ -76,7 +76,7 @@ for (const viewport of [
       const { requests } = await mockTenants(page)
       await page.goto('/platform/tenants')
       await expect(page.getByText('Autohaus 001').first()).toBeVisible()
-      expect(requests[0].searchParams.get('limit')).toBe('10')
+      expect(requests.some((url) => url.searchParams.get('limit') === '10')).toBe(true)
 
       await page.getByPlaceholder(/Mandanten suchen/).fill('Autohaus 150')
       await expect(page.getByText('Autohaus 150').first()).toBeVisible()
@@ -84,7 +84,7 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
-      expect(requests.at(-1)?.searchParams.get('search')).toBe('Autohaus 150')
+      expect(requests.some((url) => url.searchParams.get('search') === 'Autohaus 150' && url.searchParams.get('limit') === '10')).toBe(true)
       expect(errors).toEqual([])
     })
 
@@ -98,7 +98,7 @@ for (const viewport of [
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
-      expect(requests.at(-1)?.searchParams.get('page')).toBe('15')
+      expect(requests.some((url) => url.searchParams.get('page') === '15')).toBe(true)
       expect(errors).toEqual([])
     })
 

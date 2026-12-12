@@ -349,7 +349,11 @@ export class PlatformAdminService {
     const search = query.search?.trim();
 
     return {
-      ...(query.includeInactive ? {} : { is_active: true }),
+      ...(query.onlyInactive
+        ? { is_active: false }
+        : query.includeInactive
+          ? {}
+          : { is_active: true }),
       ...(search
         ? {
             OR: [

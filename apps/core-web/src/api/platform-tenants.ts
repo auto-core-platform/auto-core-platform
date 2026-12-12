@@ -18,6 +18,7 @@ export type PlatformSession = components['schemas']['PlatformSessionResponseDto'
 export type ListPlatformTenantsOptions = {
   search?: string
   includeInactive?: boolean
+  onlyInactive?: boolean
   page?: number
   limit?: number
   sortField?: 'name' | 'slug' | 'memberCount' | 'isActive' | 'createdAt'

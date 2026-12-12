@@ -3,6 +3,12 @@
     "pageTitle": "Tenants",
     "pageDescription": "Manage platform tenants and onboarding state.",
     "createButton": "+ Tenant",
+    "statusFilter": {
+      "label": "Status",
+      "all": "All",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
     "searchPlaceholder": "Search tenants…",
     "loadFailed": "Failed to load tenants.",
     "retry": "Retry",

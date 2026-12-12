@@ -35550,6 +35550,8 @@ export interface operations {
                 /** @description Include inactive tenants when true */
                 includeInactive?: boolean;
                 limit?: number;
+                /** @description Only inactive tenants when true (takes precedence over includeInactive) */
+                onlyInactive?: boolean;
                 page?: number;
                 /** @description Search by tenant name or slug */
                 search?: string;
