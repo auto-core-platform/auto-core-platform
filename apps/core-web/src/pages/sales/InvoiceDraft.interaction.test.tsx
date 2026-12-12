@@ -119,7 +119,7 @@ describe('Invoice draft interaction (AUT-896)', () => {
     const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: /Rechnung ausstellen/ })
     expect(confirm).toHaveAttribute('aria-busy', 'true')
     expect(confirm).toBeDisabled()
-    expect(screen.getByRole('heading', { name: deSales.invoices.draft.title, hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: new RegExp(deSales.invoices.draft.title.replace('{{number}}', '.+')), hidden: true })).toBeInTheDocument()
     expect(screen.queryByText('issued-invoice')).not.toBeInTheDocument()
     expect(held.filter((request) => request.method === 'PUT')).toHaveLength(1)
   })

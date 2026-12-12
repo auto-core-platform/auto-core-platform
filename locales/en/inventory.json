@@ -538,7 +538,9 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines",
+        "lines": "Parts",
+        "linesMore": "+{{count}} more",
+        "linesAll": "All parts",
         "receiptProgress": "Receipt",
         "neededBy": "Needed by",
         "workshopOrder": "Order"
@@ -679,6 +681,7 @@
       "addParts": "Add parts",
       "searchPartsPlaceholder": "Search by SKU or name…",
       "noMatchingParts": "No matching parts.",
+      "partResultsAria": "Matching parts",
       "partAlreadyAdded": "Part already added to this transfer request",
       "swapSites": "Swap sites",
       "selectBothSites": "Select both from and to sites",

@@ -69,8 +69,8 @@ export function SitesTable({ sites, selectedSiteId, onSelect }: SitesTableProps)
               onClick={() => onSelect(site.id)}
             >
               <TableCell className="font-mono text-sm">{site.code}</TableCell>
-              <TableCell className="font-medium">{site.name}</TableCell>
-              <TableCell>{site.legal_entity?.name ?? '—'}</TableCell>
+              <TableCell className="min-w-32 break-words font-medium">{site.name}</TableCell>
+              <TableCell className="min-w-32 break-words">{site.legal_entity?.name ?? '—'}</TableCell>
               <TableCell>
                 {!site.is_active ? <StatusBadge status="INACTIVE" /> : null}
               </TableCell>

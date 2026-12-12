@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { expectNoPageScroll } from './utils/phone-layout'
-import { openInvoiceDraft } from './utils/invoice-draft'
+import { draftTitlePattern, openInvoiceDraft } from './utils/invoice-draft'
 import { createMockInvoiceDraft } from './utils/mock-factories'
 
 /** AUT-1606: the invoice draft editor fits tablet and phone widths without horizontal scroll. */
@@ -17,7 +17,7 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
           // Fresh layout at the new width: reload the idle draft.
           await page.waitForLoadState('networkidle')
           await page.reload()
-          await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+          await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
         }
 
         await expect(page.getByRole('row')).toHaveCount(2)

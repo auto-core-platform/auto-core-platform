@@ -1357,6 +1357,8 @@
       "title": "Memberships for {{name}}",
       "addLabel": "Add tenant member",
       "addPlaceholder": "Select team member",
+      "allAssignedHint": "All team members are already assigned to this site.",
+      "invite": "+ Invite member",
       "addButton": "Add Membership",
       "loading": "Loading memberships...",
       "columns": {
@@ -1704,7 +1706,12 @@
         "applySuggested": "Apply suggested accounts",
         "suggestion": "Suggestion: {{account}}",
         "rowMissing": "Missing",
-        "missingNamed": "No revenue account ({{count}}): {{names}}"
+        "missingNamed": "No revenue account ({{count}}): {{names}}",
+        "fixedCategories": {
+          "labor": "Labor / workshop services",
+          "manual_line": "Manual invoice lines",
+          "vehicle_margin": "Vehicle margin scheme"
+        }
       },
       "version": "Profile version: {{version}}",
       "system": {

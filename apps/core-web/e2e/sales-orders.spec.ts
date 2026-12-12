@@ -4,6 +4,7 @@ import { createMockCustomer, createMockInventoryItem, createMockListResponse, cr
 import { mockCursorList } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
+import { draftTitlePattern } from './utils/invoice-draft'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
@@ -901,6 +902,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     // What createInvoiceFromOrder stores: list value on the line, the discount in its own fields.
     const draft = {
       id: 'inv-disc-1',
+      draft_number: 'RE-D-7',
       status: 'DRAFT',
       sales_order_id: order.id,
       customer_id: customer.id,
@@ -952,7 +954,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
 
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-disc-1\/edit/)
-    await expect(page.getByRole('heading', { name: deSales.invoices.draft.title })).toBeVisible()
+    await expect(page.getByRole('heading', { name: draftTitlePattern(deSales) })).toBeVisible()
     await expect(page.getByTestId('invoice-line-discount-0')).toContainText('10 %')
     await expect(page.getByText('90,00').first()).toBeVisible()
     expect(errors, 'console, page and API errors').toEqual([])
