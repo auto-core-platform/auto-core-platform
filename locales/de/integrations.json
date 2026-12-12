@@ -45,6 +45,12 @@
       "shortDetails": "{{quantity}} {{unit}} fehlen noch.",
       "shortSummary": "Teile fehlen noch"
     },
+    "picking": {
+      "type": "Greiferschein Reifenhotel",
+      "unit": "Satz",
+      "listToday": "Heute, {{date}} – {{warehouse}}",
+      "listNext": "Nächster Arbeitstag, {{date}} – {{warehouse}}"
+    },
     "accepting": {
       "reservedTitle": "Für Werkstattauftrag {{order}} reserviert: {{article}}",
       "reservedDetails": "Geht direkt in die Auftragskiste.",

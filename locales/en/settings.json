@@ -204,7 +204,9 @@
     },
     "toast": {
       "created": "Revenue group created",
-      "createFailed": "Failed to create revenue group"
+      "createFailed": "Failed to create revenue group",
+      "createdHint": "Assign an account in the accounting profile.",
+      "assign": "Assign account"
     },
     "table": {
       "name": "Name",
@@ -212,8 +214,14 @@
       "accountNumber": "Account Number",
       "default": "Default",
       "defaultBadge": "Default",
-      "invalidRate": "Invalid rate"
-    }
+      "invalidRate": "Invalid rate",
+      "assignment": "Assignment",
+      "assigned": "Assigned",
+      "missingAt": "Missing at {{entity}}"
+    },
+    "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
+    "introHint": "Each new group needs an account in every legal entity's accounting profile.",
+    "introHintLabel": "Assignment hint"
   },
   "brands": {
     "addDialog": {
@@ -344,7 +352,8 @@
     "activeRules": {
       "title": "Active rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
-      "infoAria": "Show evaluation rule"
+      "infoAria": "Show evaluation rule",
+      "appliesTo": "Applies to: price list import, creating/editing items, stock receipt."
     },
     "columns": {
       "sortPriorityAria": "Sort by priority",
@@ -509,7 +518,31 @@
       "revoked": "API key revoked",
       "revokeFailed": "Failed to revoke API key"
     },
-    "retry": "Retry"
+    "retry": "Retry",
+    "requestsButton": "Access",
+    "requests": {
+      "title": "Access: {{name}}",
+      "a11y": "All requests made with this key, including refused ones.",
+      "empty": "No access yet.",
+      "loadFailed": "Failed to load access log",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{count}}",
+      "noScope": "No scope",
+      "outcomes": {
+        "EXECUTED": "Executed",
+        "REFUSED": "Refused",
+        "FAILED": "Failed"
+      },
+      "reasons": {
+        "revoked_or_expired": "Revoked or expired",
+        "unmapped_endpoint": "Route not enabled",
+        "rate_limited": "Too many requests",
+        "write_disabled": "Write access off",
+        "missing_scope": "Scope missing"
+      }
+    }
   },
   "scanner": {
     "infoLabel": "Notes on autoscan",
@@ -561,8 +594,10 @@
       "title": "Credentials (shown once)",
       "username": "Username",
       "accessKey": "Access key",
-      "token": "AuthenticationToken",
-      "done": "Done"
+      "token": "Authentication token",
+      "done": "Done",
+      "groupedKey": "Access key in blocks",
+      "nextStep": "Next: choose modules, link installation and user."
     },
     "rotateDialog": {
       "title": "Rotate key?",
@@ -579,7 +614,9 @@
       "nameLabel": "Name",
       "add": "Add installation",
       "empty": "No installation.",
-      "idInvalid": "Enter a valid ID (GUID)."
+      "idInvalid": "Enter a valid ID (GUID).",
+      "idHintLabel": "Hint on installation ID",
+      "idHint": "autoscan shows the ID on the device. Enter the credentials on the device first and send a request."
     },
     "mappings": {
       "storageCode": "Storage code",
@@ -599,7 +636,9 @@
       "staffUser": "Staff member",
       "add": "Add link",
       "empty": "No link.",
-      "required": "Enter an ID and choose a staff member."
+      "required": "Enter an ID and choose a staff member.",
+      "idHintLabel": "Hint on user ID",
+      "idHint": "autoscan shows the user ID on the device for the signed-in user."
     },
     "requests": {
       "empty": "No requests yet.",
@@ -625,6 +664,20 @@
       "ledger": "Ledger",
       "operations": {
         "TransferArticle": "Transfer"
+      }
+    },
+    "setup": {
+      "title": "Setup",
+      "ready": "Ready",
+      "done": "done",
+      "open": "open",
+      "noModules": "No module active: the scanner cannot do anything. Choose modules.",
+      "steps": {
+        "credentials": "Credentials",
+        "modules": "Modules",
+        "installations": "Installation",
+        "users": "Users",
+        "connected": "Connected"
       }
     }
   },
@@ -652,11 +705,12 @@
       "clearRange": "Clear period"
     },
     "searchPlaceholder": "Entity, ID, actor, request ID",
+    "entityDeleted": "deleted",
     "columns": {
       "timestamp": "Timestamp",
       "action": "Action",
       "entityType": "Entity Type",
-      "entityId": "Entity ID",
+      "entityId": "Entity",
       "actor": "Actor",
       "changedFields": "Changed Fields"
     },
@@ -700,6 +754,12 @@
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
+      },
+      "dependentIdentity": "Without an identity adapter, catalog search in orders is unavailable.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
+        "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
+        "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
       }
     },
     "oemConcerns": {
@@ -1112,7 +1172,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leave empty to keep current value. Credentials are stored encrypted and never returned.",
     "credentialInfoAria": "Show credential info",
-    "credentialNotConfigured": "Not configured",
     "showCredential": "Show credential",
     "overwriteConfirm": "Overwrite the currently configured Google credential?",
     "saving": "Saving...",
@@ -1120,7 +1179,8 @@
     "toast": {
       "saved": "Voice translation settings saved",
       "saveFailed": "Failed to save voice translation settings"
-    }
+    },
+    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable."
   },
   "sites": {
     "columns": {
@@ -1243,6 +1303,11 @@
       "openOrders_other": "{{count}} open orders on {{name}}. Reschedule first?",
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
+    },
+    "deleteConfirm": {
+      "title": "Delete bay?",
+      "question": "“{{name}}” will be deleted permanently.",
+      "confirm": "Delete"
     },
     "kinds": {
       "LIFT": "Lift",
@@ -1442,11 +1507,12 @@
         "fiscalYearStartMonth": "Fiscal year start month",
         "chart": "Chart",
         "profileCode": "Profile code",
-        "formatVersion": "Format version"
+        "formatVersion": "Format version",
+        "system": "Accounting system"
       },
       "datev": {
         "title": "DATEV export enabled",
-        "description": "Gates CSV export only (AUT-307). Does not block invoice issuance."
+        "description": "Gates CSV export only. Does not block invoice issuance."
       },
       "rzl": {
         "title": "RZL export configuration",
@@ -1458,9 +1524,8 @@
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
         "released": "Released in this environment. Gates CSV export only; does not block invoice issuance.",
-        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is validated (AUT-368)."
+        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is checked."
       },
-      "unsupportedSerializer": "Export profile activation is available only for supported serializer profiles.",
       "mappings": {
         "title": "Source category mappings",
         "description": "Map each billable source category to a revenue account. Suggested accounts from revenue groups are prefilled only in the editor.",
@@ -1478,7 +1543,27 @@
         "rowMissing": "Missing",
         "missingNamed": "No revenue account ({{count}}): {{names}}"
       },
-      "version": "Profile version: {{version}}"
+      "version": "Profile version: {{version}}",
+      "system": {
+        "placeholder": "Select system",
+        "options": {
+          "datev": "DATEV (Germany)",
+          "rzl": "RZL (Austria)",
+          "bmd": "BMD (Austria)"
+        },
+        "other": "Other profile (not supported)"
+      },
+      "technical": {
+        "title": "Technical details"
+      },
+      "unsupported": {
+        "lead": "This profile cannot export yet because {{reason}}.",
+        "none": "no accounting system is selected",
+        "bmd": "BMD export is not released in this environment yet",
+        "countryDatev": "DATEV is only available for legal entities in Germany",
+        "countryRzl": "RZL is only available for legal entities in Austria",
+        "unknown": "this accounting system is not supported. Choose DATEV, RZL or BMD"
+      }
     },
     "shopSupplies": {
       "title": "Shop supplies surcharge",
@@ -1710,6 +1795,7 @@
       "fileLabel": "CSV file",
       "fileSummary": "{{name}} ({{columns}} columns)",
       "directUploadHint": "Files over 30 MiB are uploaded directly to storage when the dry-run starts; progress is shown there.",
+      "encodingConverted": "File was Windows-1252; characters were converted.",
       "tooLarge": "The file is too large. The maximum is {{max}} MiB.",
       "back": "Back",
       "continue": "Continue"
@@ -2126,7 +2212,7 @@
     },
     "events": {
       "title": "Events",
-      "description": "Only the selected events are sent. None is active by default.",
+      "info": "Only the selected events are sent. None is active by default.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2139,11 +2225,19 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Parts ready"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Service advisors and the assigned mechanic",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Service advisors",
+        "WORKSHOP_PART_REQUESTED": "Service advisors and parts clerks",
+        "WORKSHOP_PARTS_READY": "Service advisors and the assigned mechanic"
+      },
+      "recipientsLine": "To: {{who}} at the order site",
+      "notRecipient": "Greyed-out events do not reach your employee role."
     },
     "quietHours": {
       "title": "Quiet hours",
-      "description": "No push messages are sent during this time (local time of the site).",
+      "info": "No push messages are sent during this time (local time of the site).",
       "enabled": "Use quiet hours",
       "from": "From",
       "to": "To",
@@ -2173,7 +2267,8 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
-    }
+    },
+    "infoLabel": "Hint"
   },
   "customFields": {
     "legalNotice": "GDPR notice: Your workshop is the data controller for these fields, requires a lawful basis, must keep its record of processing activities up to date, and must not collect data just in case.",
@@ -2241,7 +2336,12 @@
       "copyFailed": "Copy failed",
       "slug": "Slug",
       "save": "Save",
-      "saved": "Link saved"
+      "saved": "Link saved",
+      "slugHelp": "Allowed: a–z, 0–9, hyphen (3–48 characters).",
+      "preview": "New link:",
+      "changeTitle": "Change slug?",
+      "changeBody": "The current link will stop working. Links already sent or published must be replaced.",
+      "changeConfirm": "Change slug"
     },
     "types": {
       "title": "Appointment types",
@@ -2301,7 +2401,13 @@
     "summerDay": "Summer: day",
     "summerMonth": "Summer: month",
     "winterDay": "Winter: day",
-    "winterMonth": "Winter: month"
+    "winterMonth": "Winter: month",
+    "fee": {
+      "title": "Storage fee",
+      "info": "Net per season. Empty = no fee. On check-in the fee is added to the chosen order as a line; you can untick it.",
+      "amount": "Net amount (€)",
+      "text": "Line text"
+    }
   },
   "webhooks": {
     "createButton": "+ Webhook",
@@ -2442,6 +2548,23 @@
         "PERMANENT_FAILURE": "Permanent failure",
         "RETRY_BUDGET_EXHAUSTED": "All attempts used"
       }
+    },
+    "ping": {
+      "label": "Last test result",
+      "outcome": {
+        "DELIVERED": "Delivered (HTTP {{status}})",
+        "DELIVERED_NOSTATUS": "Delivered",
+        "NETWORK_ERROR": "Unreachable (network/DNS/certificate) – check address.",
+        "TIMEOUT": "No response (timeout) – check the partner server.",
+        "BLOCKED_TARGET": "Target not public – use an HTTPS address.",
+        "REDIRECT_NOT_FOLLOWED": "Redirect ({{status}}) – enter the final URL.",
+        "PAYLOAD_TOO_LARGE": "Message too large – contact support.",
+        "HTTP_ERROR": "Partner responds {{status}} – check the response.",
+        "HTTP_401": "Partner responds 401 – check signature/secret.",
+        "HTTP_403": "Partner responds 403 – check access.",
+        "HTTP_404": "Partner responds 404 – check the URL.",
+        "HTTP_5XX": "Partner responds {{status}} – test again later."
+      }
     }
   },
   "scopeNote": {
@@ -2470,5 +2593,23 @@
       "failed": "Copy failed"
     },
     "hintLabel": "About copying"
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Not configured",
+      "configured": "Set up, not tested",
+      "connected": "Connected",
+      "error": "Error"
+    },
+    "test": "Test connection",
+    "testing": "Testing…",
+    "saveFirst": "Save first, then test.",
+    "result": {
+      "adapter_unknown": "Adapter unavailable. Please choose again.",
+      "credential_invalid": "Credentials unreadable. Please enter again.",
+      "project_id_missing": "Google project ID missing.",
+      "provider_rejected": "Google rejects the credentials.",
+      "test_request_failed": "Test failed. Please try again."
+    }
   }
 }

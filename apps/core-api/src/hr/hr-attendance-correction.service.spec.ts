@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { Prisma } from '@prisma/client';
 import {
   AttendanceEventSource,
   AttendanceEventType as T,
@@ -144,6 +145,21 @@ describe('HrAttendanceCorrectionService', () => {
     expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
   });
 
+  it('rejects a correction in the future with HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE', async () => {
+    stubOriginal();
+
+    await expect(
+      service.correct('evt-auto', {
+        occurredAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        reason: 'Tippfehler',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+    });
+    expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a missing reason with ATTENDANCE_NOTE_REQUIRED', async () => {
     await expect(
       service.cancel('evt-auto', { reason: '  ' }),
@@ -177,6 +193,57 @@ describe('HrAttendanceCorrectionService', () => {
     ).rejects.toMatchObject({
       status: 409,
       response: { code: 'ATTENDANCE_EVENT_ALREADY_CANCELLED' },
+    });
+  });
+
+  describe('serializable retry (AUT-2237)', () => {
+    const p2034 = () =>
+      new Prisma.PrismaClientKnownRequestError('write conflict', {
+        code: 'P2034',
+        clientVersion: '7.0.0',
+      });
+
+    function failTransaction(failures: number) {
+      let calls = 0;
+      prisma.$transaction.mockImplementation(
+        async (cb: (tx: unknown) => Promise<unknown>) => {
+          calls++;
+          if (calls <= failures) {
+            throw p2034();
+          }
+          return cb(prisma);
+        },
+      );
+    }
+
+    it('cancel retries after P2034 and succeeds', async () => {
+      stubOriginal();
+      failTransaction(1);
+
+      await service.cancel('evt-auto', { reason: 'Falsch' });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(prisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancel answers 409 after three P2034 attempts', async () => {
+      stubOriginal();
+      failTransaction(3);
+
+      await expect(
+        service.cancel('evt-auto', { reason: 'Falsch' }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(3);
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('does not retry a business error', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        service.cancel('evt-x', { reason: 'Falsch' }),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     });
   });
 });

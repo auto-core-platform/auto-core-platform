@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import type { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
@@ -52,6 +53,41 @@ describe('Inspection catalogue (e2e)', () => {
         fingerprint: previewBody.fingerprint,
         version: previewBody.version,
       });
+  }
+
+  async function createSiteAndSwitch(code: string, name: string) {
+    let newSiteId = '';
+    await runWithTenantContext(tenantId, async () => {
+      const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+        where: { tenant_id: tenantId },
+      });
+      const site = await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntity.id,
+          code,
+          name,
+          timezone: 'Europe/Vienna',
+          slot_minutes: 30,
+          holiday_country_iso: 'AT',
+          is_active: true,
+        },
+      });
+      newSiteId = site.id;
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: actorUserId,
+          site_id: newSiteId,
+          is_active: true,
+        },
+      });
+      await basePrisma.user.update({
+        where: { id: actorUserId },
+        data: { active_site_id: newSiteId },
+      });
+    });
+    return newSiteId;
   }
 
   async function ensureActivatedCatalogue() {
@@ -252,37 +288,10 @@ describe('Inspection catalogue (e2e)', () => {
   it('creates a separate activation row for a second site', async () => {
     await ensureActivatedCatalogue();
 
-    let secondSiteId = '';
-    await runWithTenantContext(tenantId, async () => {
-      const legalEntity = await prisma.legalEntity.findFirstOrThrow({
-        where: { tenant_id: tenantId },
-      });
-      const secondSite = await prisma.site.create({
-        data: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntity.id,
-          code: `CAT-B-${Date.now()}`,
-          name: 'Catalogue site B',
-          timezone: 'Europe/Vienna',
-          slot_minutes: 30,
-          holiday_country_iso: 'AT',
-          is_active: true,
-        },
-      });
-      secondSiteId = secondSite.id;
-      await prisma.siteMembership.create({
-        data: {
-          tenant_id: tenantId,
-          user_id: actorUserId,
-          site_id: secondSiteId,
-          is_active: true,
-        },
-      });
-      await basePrisma.user.update({
-        where: { id: actorUserId },
-        data: { active_site_id: secondSiteId },
-      });
-    });
+    const secondSiteId = await createSiteAndSwitch(
+      `CAT-B-${Date.now()}`,
+      'Catalogue site B',
+    );
 
     const preview = await previewCatalogue().expect(201);
     const activate = await activateCatalogue(preview.body).expect(200);
@@ -614,5 +623,139 @@ describe('Inspection catalogue (e2e)', () => {
       .set('Authorization', `Bearer ${techToken}`)
       .send({ manifest_reference: STATUTORY_MANIFEST_REFERENCE })
       .expect(403);
+  });
+
+  describe('parallel activation (AUT-2244)', () => {
+    function switchToFreshSite(): Promise<string> {
+      return createSiteAndSwitch(
+        `CAT-P-${Date.now()}-${Math.round(Math.random() * 1e6)}`,
+        'Catalogue parallel site',
+      );
+    }
+
+    afterEach(async () => {
+      await basePrisma.user.update({
+        where: { id: actorUserId },
+        data: { active_site_id: siteId },
+      });
+    });
+
+    function countActiveActivations(site: string) {
+      return prisma.tenantInspectionCatalogueActivation.count({
+        where: {
+          tenant_id: tenantId,
+          site_id: site,
+          source_kind: 'STATUTORY_REFERENCE',
+          deactivated_at: null,
+        },
+      });
+    }
+
+    it('rolls back when the import update matches no row', async () => {
+      const freshSiteId = await switchToFreshSite();
+      const preview = await previewCatalogue(
+        STATUTORY_MANIFEST_REFERENCE_ALT,
+      ).expect(201);
+      const versionCount = () =>
+        prisma.inspectionCatalogueVersion.count({
+          where: {
+            tenant_id: tenantId,
+            source_version: STATUTORY_MANIFEST_REFERENCE_ALT,
+          },
+        });
+      expect(await versionCount()).toBe(0);
+
+      type TxFn = (tx: Prisma.TransactionClient) => Promise<unknown>;
+      const original = basePrisma.client.$transaction.bind(
+        basePrisma.client,
+      ) as (fn: TxFn, ...rest: unknown[]) => Promise<unknown>;
+      const zeroRowImportUpdate = (tx: Prisma.TransactionClient) =>
+        new Proxy(tx, {
+          get: (target, prop) => {
+            const value = Reflect.get(target, prop) as unknown;
+            if (prop !== 'inspectionCatalogueImport') {
+              return value;
+            }
+            return new Proxy(value as object, {
+              get: (delegate, key) =>
+                key === 'updateMany'
+                  ? () => Promise.resolve({ count: 0 })
+                  : Reflect.get(delegate, key),
+            });
+          },
+        });
+      const spy = jest
+        .spyOn(basePrisma.client, '$transaction')
+        .mockImplementation((fn, ...rest) =>
+          original((tx) => fn(zeroRowImportUpdate(tx)), ...rest),
+        );
+
+      let response;
+      try {
+        response = await activateCatalogue(preview.body);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(response.status).toBe(409);
+      expect(response.body.code).toBe('REVIEW_REQUIRED');
+      expect(await countActiveActivations(freshSiteId)).toBe(0);
+      expect(await versionCount()).toBe(0);
+      expect(
+        await prisma.inspectionSupportEvent.count({
+          where: {
+            tenant_id: tenantId,
+            site_id: freshSiteId,
+            reason: 'ACTIVATED',
+          },
+        }),
+      ).toBe(0);
+    });
+
+    it('lets exactly one of two different imports activate at the same site', async () => {
+      const freshSiteId = await switchToFreshSite();
+      const first = await previewCatalogue(STATUTORY_MANIFEST_REFERENCE).expect(
+        201,
+      );
+      const second = await previewCatalogue(
+        STATUTORY_MANIFEST_REFERENCE_ALT,
+      ).expect(201);
+      expect(first.body.state).not.toBe('CONFLICT');
+      expect(second.body.state).not.toBe('CONFLICT');
+
+      const results = await Promise.all([
+        activateCatalogue(first.body),
+        activateCatalogue(second.body),
+      ]);
+
+      const statuses = results.map((res) => res.status).sort();
+      expect(statuses).toEqual([200, 409]);
+      const loser = results.find((res) => res.status === 409);
+      expect(loser?.body.code).toBe('SOURCE_CONFLICT');
+      expect(await countActiveActivations(freshSiteId)).toBe(1);
+    });
+
+    it('creates a single activation for a double-sent identical import', async () => {
+      const freshSiteId = await switchToFreshSite();
+      const preview = await previewCatalogue().expect(201);
+
+      const results = await Promise.all([
+        activateCatalogue(preview.body),
+        activateCatalogue(preview.body),
+      ]);
+
+      expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+      const loser = results.find((res) => res.status === 409);
+      expect(loser?.body.code).toBe('REVIEW_REQUIRED');
+      expect(await countActiveActivations(freshSiteId)).toBe(1);
+
+      const importRow = await prisma.inspectionCatalogueImport.findFirstOrThrow(
+        {
+          where: { id: preview.body.id, tenant_id: tenantId },
+        },
+      );
+      expect(importRow.version).toBe(preview.body.version + 1);
+      expect(importRow.state).toBe('ACTIVATED');
+    });
   });
 });

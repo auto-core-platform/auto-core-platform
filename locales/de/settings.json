@@ -204,7 +204,9 @@
     },
     "toast": {
       "created": "Erlösgruppe angelegt",
-      "createFailed": "Erlösgruppe konnte nicht angelegt werden"
+      "createFailed": "Erlösgruppe konnte nicht angelegt werden",
+      "createdHint": "Konto im Buchhaltungsprofil zuordnen.",
+      "assign": "Konto zuordnen"
     },
     "table": {
       "name": "Name",
@@ -212,8 +214,14 @@
       "accountNumber": "Kontonummer",
       "default": "Standard",
       "defaultBadge": "Standard",
-      "invalidRate": "Ungültiger Satz"
-    }
+      "invalidRate": "Ungültiger Satz",
+      "assignment": "Zuordnung",
+      "assigned": "Zugeordnet",
+      "missingAt": "Fehlt bei {{entity}}"
+    },
+    "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
+    "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
+    "introHintLabel": "Hinweis zur Zuordnung"
   },
   "brands": {
     "addDialog": {
@@ -344,7 +352,8 @@
     "activeRules": {
       "title": "Aktive Regeln",
       "description": "Regeln werden von oben nach unten (niedrigste Priorität zuerst) ausgewertet. Die erste passende Regel greift.",
-      "infoAria": "Auswertungsregel anzeigen"
+      "infoAria": "Auswertungsregel anzeigen",
+      "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Lager-Wareneingang."
     },
     "columns": {
       "sortPriorityAria": "Priorität sortieren",
@@ -509,7 +518,31 @@
       "revoked": "API-Schlüssel widerrufen",
       "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden"
     },
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "requestsButton": "Zugriffe",
+    "requests": {
+      "title": "Zugriffe: {{name}}",
+      "a11y": "Alle Anfragen mit diesem Schlüssel, auch abgewiesene.",
+      "empty": "Noch keine Zugriffe.",
+      "loadFailed": "Zugriffe konnten nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}} von {{count}}",
+      "noScope": "Kein Bereich",
+      "outcomes": {
+        "EXECUTED": "Ausgeführt",
+        "REFUSED": "Abgewiesen",
+        "FAILED": "Fehlgeschlagen"
+      },
+      "reasons": {
+        "revoked_or_expired": "Widerrufen oder abgelaufen",
+        "unmapped_endpoint": "Route nicht freigegeben",
+        "rate_limited": "Zu viele Anfragen",
+        "write_disabled": "Schreibzugriff aus",
+        "missing_scope": "Bereich fehlt"
+      }
+    }
   },
   "scanner": {
     "infoLabel": "Hinweise zu autoscan",
@@ -561,8 +594,10 @@
       "title": "Zugangsdaten (einmalig sichtbar)",
       "username": "Benutzername",
       "accessKey": "Zugangsschlüssel",
-      "token": "AuthenticationToken",
-      "done": "Fertig"
+      "token": "Authentifizierungs-Token",
+      "done": "Fertig",
+      "groupedKey": "Zugangsschlüssel in Blöcken",
+      "nextStep": "Danach: Module wählen, Installation und Benutzer verknüpfen."
     },
     "rotateDialog": {
       "title": "Schlüssel erneuern?",
@@ -579,7 +614,9 @@
       "nameLabel": "Name",
       "add": "Installation hinzufügen",
       "empty": "Keine Installation.",
-      "idInvalid": "Gültige ID (GUID) eingeben."
+      "idInvalid": "Gültige ID (GUID) eingeben.",
+      "idHintLabel": "Hinweis zur Installations-ID",
+      "idHint": "Die ID zeigt autoscan am Gerät. Erst die Zugangsdaten am Gerät eintragen und eine Anfrage senden."
     },
     "mappings": {
       "storageCode": "Lagercode",
@@ -599,7 +636,9 @@
       "staffUser": "Mitarbeiter",
       "add": "Verknüpfung hinzufügen",
       "empty": "Keine Verknüpfung.",
-      "required": "ID und Mitarbeiter wählen."
+      "required": "ID und Mitarbeiter wählen.",
+      "idHintLabel": "Hinweis zur Benutzer-ID",
+      "idHint": "Die Benutzer-ID zeigt autoscan am Gerät beim angemeldeten Benutzer."
     },
     "requests": {
       "empty": "Noch keine Anfragen.",
@@ -625,6 +664,20 @@
       "ledger": "Lagerbuch",
       "operations": {
         "TransferArticle": "Umlagern"
+      }
+    },
+    "setup": {
+      "title": "Einrichtung",
+      "ready": "Bereit",
+      "done": "erledigt",
+      "open": "offen",
+      "noModules": "Kein Modul aktiv: Der Scanner kann nichts. Module wählen.",
+      "steps": {
+        "credentials": "Zugangsdaten",
+        "modules": "Module",
+        "installations": "Installation",
+        "users": "Benutzer",
+        "connected": "Gekoppelt"
       }
     }
   },
@@ -652,11 +705,12 @@
       "clearRange": "Zeitraum löschen"
     },
     "searchPlaceholder": "Objekt, ID, Akteur, Request-ID",
+    "entityDeleted": "gelöscht",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",
       "entityType": "Objekttyp",
-      "entityId": "Objekt-ID",
+      "entityId": "Objekt",
       "actor": "Akteur",
       "changedFields": "Geänderte Felder"
     },
@@ -700,6 +754,12 @@
         "identity": "Identitäts-Zugangsdaten konfiguriert",
         "parts": "Aftermarket-Teile-Zugangsdaten konfiguriert",
         "labor": "Aftermarket-Arbeits-Zugangsdaten konfiguriert"
+      },
+      "dependentIdentity": "Ohne Identitäts-Adapter ist im Auftrag keine Katalogsuche möglich.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo-Fahrzeugidentität (Testdaten)",
+        "sandbox-aftermarket-parts": "Demo-Teilekatalog (Testdaten)",
+        "sandbox-aftermarket-labor": "Demo-Arbeitskatalog (Testdaten)"
       }
     },
     "oemConcerns": {
@@ -1112,7 +1172,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leer lassen, um aktuellen Wert zu behalten. Zugangsdaten werden verschlüsselt gespeichert und nie zurückgegeben.",
     "credentialInfoAria": "Hinweis zu Zugangsdaten anzeigen",
-    "credentialNotConfigured": "Nicht konfiguriert",
     "showCredential": "Zugangsdaten anzeigen",
     "overwriteConfirm": "Die aktuell konfigurierten Google-Zugangsdaten überschreiben?",
     "saving": "Wird gespeichert…",
@@ -1120,7 +1179,8 @@
     "toast": {
       "saved": "Einstellungen zur Sprachübersetzung gespeichert",
       "saveFailed": "Einstellungen zur Sprachübersetzung konnten nicht gespeichert werden"
-    }
+    },
+    "dependentFeatures": "Ohne Google-Zugang sind keine Sprachnotizen der Mechaniker möglich."
   },
   "sites": {
     "columns": {
@@ -1243,6 +1303,11 @@
       "openOrders_other": "{{count}} offene Aufträge auf {{name}}. Erst umplanen?",
       "plannerLink": "Zum Planer",
       "confirm": "Trotzdem deaktivieren"
+    },
+    "deleteConfirm": {
+      "title": "Arbeitsplatz löschen?",
+      "question": "„{{name}}“ wird endgültig gelöscht.",
+      "confirm": "Löschen"
     },
     "kinds": {
       "LIFT": "Hebebühne",
@@ -1442,11 +1507,12 @@
         "fiscalYearStartMonth": "Beginn des Geschäftsjahres (Monat)",
         "chart": "Kontenplan",
         "profileCode": "Profilcode",
-        "formatVersion": "Formatversion"
+        "formatVersion": "Formatversion",
+        "system": "Buchhaltungssystem"
       },
       "datev": {
         "title": "DATEV-Export aktiviert",
-        "description": "Steuert nur den CSV-Export (AUT-307). Blockiert die Rechnungsausstellung nicht."
+        "description": "Steuert nur den CSV-Export. Blockiert die Rechnungsausstellung nicht."
       },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
@@ -1458,9 +1524,8 @@
         "steuercode10": "Steuercode 10 %",
         "enabledTitle": "RZL-Export aktiviert",
         "released": "In dieser Umgebung freigegeben. Steuert nur den CSV-Export; blockiert die Rechnungsausstellung nicht.",
-        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import validiert ist (AUT-368)."
+        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import geprüft ist."
       },
-      "unsupportedSerializer": "Die Aktivierung des Exportprofils ist nur für unterstützte Serializer-Profile verfügbar.",
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
         "description": "Ordnen Sie jeder verrechenbaren Quellkategorie ein Erlöskonto zu. Vorgeschlagene Konten aus den Erlösgruppen werden nur im Editor vorbefüllt.",
@@ -1478,7 +1543,27 @@
         "rowMissing": "Fehlt",
         "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}"
       },
-      "version": "Profilversion: {{version}}"
+      "version": "Profilversion: {{version}}",
+      "system": {
+        "placeholder": "System wählen",
+        "options": {
+          "datev": "DATEV (Deutschland)",
+          "rzl": "RZL (Österreich)",
+          "bmd": "BMD (Österreich)"
+        },
+        "other": "Anderes Profil (nicht unterstützt)"
+      },
+      "technical": {
+        "title": "Technische Details"
+      },
+      "unsupported": {
+        "lead": "Dieses Profil kann noch nicht exportieren, weil {{reason}}.",
+        "none": "noch kein Buchhaltungssystem gewählt ist",
+        "bmd": "der BMD-Export in dieser Umgebung noch nicht freigegeben ist",
+        "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
+        "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
+        "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      }
     },
     "shopSupplies": {
       "title": "Kleinmaterial-Pauschale",
@@ -1710,6 +1795,7 @@
       "fileLabel": "CSV-Datei",
       "fileSummary": "{{name}} ({{columns}} Spalten)",
       "directUploadHint": "Dateien über 30 MiB werden beim Probelauf direkt in den Speicher übertragen; der Fortschritt wird dort angezeigt.",
+      "encodingConverted": "Datei war Windows-1252, Umlaute wurden umgewandelt.",
       "tooLarge": "Die Datei ist zu groß. Maximal {{max}} MiB sind möglich.",
       "back": "Zurück",
       "continue": "Weiter"
@@ -2126,7 +2212,7 @@
     },
     "events": {
       "title": "Ereignisse",
-      "description": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
+      "info": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2139,11 +2225,19 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Teile bereit"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater und zugewiesener Mechaniker",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater",
+        "WORKSHOP_PART_REQUESTED": "Serviceberater und Teiledienst",
+        "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker"
+      },
+      "recipientsLine": "An: {{who}} am Auftragsstandort",
+      "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht."
     },
     "quietHours": {
       "title": "Ruhezeiten",
-      "description": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
+      "info": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
       "enabled": "Ruhezeiten verwenden",
       "from": "Von",
       "to": "Bis",
@@ -2173,7 +2267,8 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
-    }
+    },
+    "infoLabel": "Hinweis"
   },
   "customFields": {
     "legalNotice": "Hinweis zur DSGVO: Ihre Werkstatt ist Verantwortlicher für diese Felder, benötigt eine gültige Rechtsgrundlage, muss das Verzeichnis von Verarbeitungstätigkeiten aktuell halten und darf keine Daten auf Vorrat erheben.",
@@ -2241,7 +2336,12 @@
       "copyFailed": "Kopieren fehlgeschlagen",
       "slug": "Kennung",
       "save": "Speichern",
-      "saved": "Link gespeichert"
+      "saved": "Link gespeichert",
+      "slugHelp": "Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).",
+      "preview": "Neuer Link:",
+      "changeTitle": "Kennung ändern?",
+      "changeBody": "Der bisherige Link funktioniert dann nicht mehr. Bereits verschickte oder veröffentlichte Links müssen ersetzt werden.",
+      "changeConfirm": "Kennung ändern"
     },
     "types": {
       "title": "Terminarten",
@@ -2301,7 +2401,13 @@
     "summerDay": "Sommer: Tag",
     "summerMonth": "Sommer: Monat",
     "winterDay": "Winter: Tag",
-    "winterMonth": "Winter: Monat"
+    "winterMonth": "Winter: Monat",
+    "fee": {
+      "title": "Einlagerungsgebühr",
+      "info": "Netto je Saison. Leer = keine Gebühr. Mit dem Einlagern wird die Gebühr als Position auf den gewählten Auftrag gesetzt, abwählbar.",
+      "amount": "Betrag netto (€)",
+      "text": "Text der Position"
+    }
   },
   "webhooks": {
     "createButton": "+ Webhook",
@@ -2442,6 +2548,23 @@
         "PERMANENT_FAILURE": "Dauerhafter Fehler",
         "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
       }
+    },
+    "ping": {
+      "label": "Letztes Testergebnis",
+      "outcome": {
+        "DELIVERED": "Zugestellt (HTTP {{status}})",
+        "DELIVERED_NOSTATUS": "Zugestellt",
+        "NETWORK_ERROR": "Nicht erreichbar (Netz/DNS/Zertifikat) – Adresse prüfen.",
+        "TIMEOUT": "Keine Antwort (Zeitüberschreitung) – Partner prüfen.",
+        "BLOCKED_TARGET": "Ziel nicht öffentlich – HTTPS-Adresse verwenden.",
+        "REDIRECT_NOT_FOLLOWED": "Weiterleitung ({{status}}) – endgültige URL eintragen.",
+        "PAYLOAD_TOO_LARGE": "Nachricht zu groß – Support kontaktieren.",
+        "HTTP_ERROR": "Partner antwortet {{status}} – Antwort prüfen.",
+        "HTTP_401": "Partner antwortet 401 – Signatur/Secret prüfen.",
+        "HTTP_403": "Partner antwortet 403 – Zugriff prüfen.",
+        "HTTP_404": "Partner antwortet 404 – URL prüfen.",
+        "HTTP_5XX": "Partner antwortet {{status}} – später erneut testen."
+      }
     }
   },
   "scopeNote": {
@@ -2470,5 +2593,23 @@
       "failed": "Übernahme fehlgeschlagen"
     },
     "hintLabel": "Hinweis zur Übernahme"
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Nicht konfiguriert",
+      "configured": "Eingerichtet, nicht getestet",
+      "connected": "Verbunden",
+      "error": "Fehler"
+    },
+    "test": "Verbindung testen",
+    "testing": "Teste …",
+    "saveFirst": "Erst speichern, dann testen.",
+    "result": {
+      "adapter_unknown": "Adapter nicht verfügbar. Bitte neu wählen.",
+      "credential_invalid": "Zugangsdaten unlesbar. Bitte neu eintragen.",
+      "project_id_missing": "Google-Projekt-ID fehlt.",
+      "provider_rejected": "Google lehnt die Zugangsdaten ab.",
+      "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
+    }
   }
 }

@@ -36,6 +36,7 @@ export function useLegacyOpenItemFilter() {
   const rawCustomer = searchParams.get('customerId')
   const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
   const overdueOnly = searchParams.get('overdue') === 'true'
+  const includeSettled = searchParams.get('settled') === 'true'
   const page = readPage(searchParams.get('page'))
   const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(searchParams)
@@ -75,6 +76,7 @@ export function useLegacyOpenItemFilter() {
   }, [searchInput, search, setSearchParams])
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
+    includeSettled: includeSettled || undefined,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
     search: search || undefined,
   }
@@ -85,6 +87,8 @@ export function useLegacyOpenItemFilter() {
     overdueOnly,
     setOverdueOnly: (toggle: (value: boolean) => boolean) =>
       update({ overdue: toggle(overdueOnly) ? 'true' : null, page: null }),
+    includeSettled,
+    setIncludeSettled: () => update({ settled: includeSettled ? null : 'true', page: null }),
     searchInput,
     setSearchInput,
     customerId,
@@ -199,6 +203,14 @@ export function LegacyOpenItemFilters({
         onClick={() => state.setOverdueOnly((value) => !value)}
       >
         {t('legacyOpenItems.overdueOnly')}
+      </Button>
+      <Button
+        variant={state.includeSettled ? 'default' : 'outline'}
+        className='min-h-11'
+        aria-pressed={state.includeSettled}
+        onClick={state.setIncludeSettled}
+      >
+        {t('legacyOpenItems.showSettled')}
       </Button>
       <LegacyOpenItemSearchInput value={state.searchInput} onChange={state.setSearchInput} />
       <LegacyOpenItemCustomerCombobox value={state.customerId} onChange={state.setCustomerId} customers={customers} />

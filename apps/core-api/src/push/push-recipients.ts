@@ -65,3 +65,32 @@ export async function resolvePushRecipients(
   });
   return [...new Set(memberships.map((membership) => membership.user_id))];
 }
+
+const ASSIGNED_EMPLOYEE_EVENTS: NotificationEventType[] = [
+  NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
+  NotificationEventType.WORKSHOP_PARTS_READY,
+];
+
+/**
+ * The events a push can reach one employee for, mirroring `resolvePushRecipients`: service advisors get all of them,
+ * parts clerks the part request, any other active employee only what is addressed to the assigned mechanic.
+ */
+export function receivableEventsForRole(
+  role: EmployeeRole,
+): NotificationEventType[] {
+  if (role === EmployeeRole.SERVICE_ADVISOR) {
+    return [
+      NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
+      NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER,
+      NotificationEventType.WORKSHOP_PART_REQUESTED,
+      NotificationEventType.WORKSHOP_PARTS_READY,
+    ];
+  }
+  if (role === EmployeeRole.PARTS_CLERK) {
+    return [
+      NotificationEventType.WORKSHOP_PART_REQUESTED,
+      ...ASSIGNED_EMPLOYEE_EVENTS,
+    ];
+  }
+  return ASSIGNED_EMPLOYEE_EVENTS;
+}

@@ -7,12 +7,13 @@ import { DASHBOARD_WIDGET_SOURCE_CUSTOMERS } from '@/features/dashboard-widgets/
 import { AddToDashboardButton } from './AddToDashboardButton'
 
 const TRIGGER_NAME = 'Zum Dashboard hinzufügen'
+const DUPLICATE_HINT = 'Dieses Widget ist schon auf dem Dashboard'
 const TOOLTIP = 'Dieses Ergebnis als Widget auf Ihrem Dashboard anzeigen'
 
-function renderAddButton() {
+function renderAddButton(entry = '/customers?search=klaus') {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/customers?search=klaus']}>
+      <MemoryRouter initialEntries={[entry]}>
         <DashboardWidgetsProvider userKey="test-user">
           <AddToDashboardButton source={DASHBOARD_WIDGET_SOURCE_CUSTOMERS} />
         </DashboardWidgetsProvider>
@@ -70,13 +71,78 @@ describe('AddToDashboardButton', () => {
     expect(within(dialog).getByRole('heading', { name: 'Widget zum Dashboard hinzufügen' })).toBeInTheDocument()
   })
 
-  it('names the default widget after the German source label', async () => {
+  it('names the default widget after the German source label and the active search', async () => {
     renderAddButton()
 
     fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
 
     const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Widget-Name')).toHaveValue('Kunden · Suche „klaus“')
+  })
+
+  it('names a widget without filters after the source and its display type', async () => {
+    renderAddButton('/customers')
+
+    fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
+
+    const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByLabelText('Widget-Name')).toHaveValue('Kunden Liste')
+  })
+
+  it('warns about an identical widget in the dialog, with a link to the dashboard, and still adds it', async () => {
+    renderAddButton()
+    const addFromDialog = async () => {
+      fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
+      const dialog = await screen.findByRole('dialog')
+      return dialog
+    }
+
+    const first = await addFromDialog()
+    expect(within(first).queryByText(DUPLICATE_HINT)).not.toBeInTheDocument()
+    fireEvent.click(within(first).getByRole('button', { name: TRIGGER_NAME }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    const second = await addFromDialog()
+    expect(within(second).getByText(DUPLICATE_HINT)).toBeInTheDocument()
+    expect(within(second).getByRole('link', { name: 'Zum Dashboard' })).toHaveAttribute('href', '/dashboard')
+    fireEvent.click(within(second).getByRole('button', { name: TRIGGER_NAME }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(JSON.parse(window.localStorage.getItem('acp:dashboard-widgets:test-user') ?? '[]')).toHaveLength(2)
+  })
+
+  it('shows no duplicate hint once the display type differs', async () => {
+    renderAddButton()
+    fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
+    const first = await screen.findByRole('dialog')
+    fireEvent.click(within(first).getByRole('button', { name: TRIGGER_NAME }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
+    const second = await screen.findByRole('dialog')
+    expect(within(second).getByText(DUPLICATE_HINT)).toBeInTheDocument()
+    fireEvent.click(within(second).getByLabelText('Anzeigeart'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Donut-Diagramm' }))
+    expect(within(second).queryByText(DUPLICATE_HINT)).not.toBeInTheDocument()
+  })
+
+  it('marks an empty name at the field, keeps the dialog open and clears the error on typing', async () => {
+    renderAddButton()
+    fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
+    const dialog = await screen.findByRole('dialog')
+    const nameInput = within(dialog).getByLabelText('Widget-Name')
+    expect(nameInput).not.toHaveAttribute('aria-invalid')
+
+    fireEvent.change(nameInput, { target: { value: '   ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: TRIGGER_NAME }))
+
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Bitte geben Sie einen Widget-Namen ein.')
+    expect(nameInput).toHaveAccessibleDescription('Bitte geben Sie einen Widget-Namen ein.')
+    expect(nameInput).toHaveFocus()
+
+    fireEvent.change(nameInput, { target: { value: 'Kunden' } })
+    expect(nameInput).not.toHaveAttribute('aria-invalid')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('keeps a customised widget name when display type and calculation change', async () => {

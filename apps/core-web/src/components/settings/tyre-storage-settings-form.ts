@@ -9,6 +9,9 @@ export type TyreSettingsDraft = {
   winterSwapMonth: string
   winterSwapDay: string
   dueForSwapDays: string
+  /** Net fee per season in euros as typed; empty = no fee. */
+  storageFee: string
+  storageFeeDescription: string
 }
 
 export type TyreSettingsNumberField =
@@ -38,7 +41,29 @@ export function toTyreSettingsDraft(settings: TyreStorageSettings): TyreSettings
     winterSwapMonth: String(settings.winterSwapMonth),
     winterSwapDay: String(settings.winterSwapDay),
     dueForSwapDays: String(settings.dueForSwapDays),
+    storageFee: settings.storageFeeCents == null ? '' : formatFeeInput(settings.storageFeeCents),
+    storageFeeDescription: settings.storageFeeDescription ?? '',
   }
+}
+
+function formatFeeInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace('.', ',')
+}
+
+const FEE_PATTERN = /^\d{1,4}(?:[.,]\d{1,2})?$/
+const MAX_FEE_CENTS = 1_000_000
+
+/** Euro text to cents: `null` for empty (no fee), `undefined` for an invalid text. */
+export function parseStorageFeeCents(raw: string): number | null | undefined {
+  const text = raw.trim()
+  if (text === '') return null
+  if (!FEE_PATTERN.test(text)) return undefined
+  const cents = Math.round(Number(text.replace(',', '.')) * 100)
+  return cents >= 1 && cents <= MAX_FEE_CENTS ? cents : undefined
+}
+
+export function isStorageFeeInvalid(draft: TyreSettingsDraft): boolean {
+  return parseStorageFeeCents(draft.storageFee) === undefined
 }
 
 function parseInRange(raw: string, field: TyreSettingsNumberField): number | null {
@@ -57,7 +82,7 @@ export function getTyreSettingsErrors(draft: TyreSettingsDraft): TyreSettingsNum
 
 /** Null while any number is invalid. The receipt flag is left out so the stored value is kept. */
 export function buildTyreSettingsPayload(draft: TyreSettingsDraft): UpdateTyreStorageSettingsPayload | null {
-  if (getTyreSettingsErrors(draft).length > 0) return null
+  if (getTyreSettingsErrors(draft).length > 0 || isStorageFeeInvalid(draft)) return null
   return {
     tyreQrScanEnabled: draft.tyreQrScanEnabled,
     tyrePrepareListEnabled: draft.tyrePrepareListEnabled,
@@ -67,5 +92,7 @@ export function buildTyreSettingsPayload(draft: TyreSettingsDraft): UpdateTyreSt
     winterSwapMonth: Number(draft.winterSwapMonth),
     winterSwapDay: Number(draft.winterSwapDay),
     dueForSwapDays: Number(draft.dueForSwapDays),
+    storageFeeCents: parseStorageFeeCents(draft.storageFee) ?? null,
+    storageFeeDescription: draft.storageFeeDescription.trim() || null,
   }
 }

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { resolvePeriodPreset } from '@/lib/period-presets'
 import * as readinessApi from '@/api/useAccountingExportReadiness'
 import * as siteAdminApi from '@/api/site-admin'
 import deErrors from '../../../../../locales/de/errors.json'
@@ -394,6 +395,67 @@ describe('AccountingExportReadinessPage', () => {
     expect((screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement).value).toBe('01.12.2026')
   })
 
+  it('WHEN an old period is empty without filters THEN it names the period and offers the current month (AUT-1306)', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { ...readinessResponse.meta, total: 0 } } })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2020-11-01&dateTo=2020-11-30`)
+
+    const empty = within(screen.getByText('Im Zeitraum 01.11.2020–30.11.2020 gibt es keine Belege.').closest('td')!)
+    expect(screen.queryByRole('button', { name: deFinance.accountingExportReadiness.resetFilters })).toBeNull()
+    fireEvent.click(empty.getByRole('button', { name: deFinance.accountingExportReadiness.currentMonth }))
+
+    const current = resolvePeriodPreset('currentMonth', new Date())
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: current.dateFrom, dateTo: current.dateTo }),
+    )
+  })
+
+  it('WHEN the empty period is already the current month THEN no current-month action is offered (AUT-1306)', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { ...readinessResponse.meta, total: 0 } } })
+    const current = resolvePeriodPreset('currentMonth', new Date())
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=${current.dateFrom}&dateTo=${current.dateTo}`,
+    )
+
+    const empty = within(screen.getByText(/Im Zeitraum .* gibt es keine Belege\./).closest('td')!)
+    expect(empty.queryByRole('button')).toBeNull()
+  })
+
+  it('WHEN the URL carries ?action=accountingExportReadiness.resetFilters THEN reason, kind and search are cleared (AUT-1306, Cmd+K)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-03-01&dateTo=2026-03-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&action=accountingExportReadiness.resetFilters`,
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: undefined, documentKind: undefined, dateFrom: '2026-03-01' }),
+    )
+  })
+
+  it('WHEN the URL carries ?action=accountingExportReadiness.currentMonth THEN the current month is queried (AUT-1306, Cmd+K)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2020-11-01&dateTo=2020-11-30&action=accountingExportReadiness.currentMonth`,
+    )
+
+    const current = resolvePeriodPreset('currentMonth', new Date())
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: current.dateFrom, dateTo: current.dateTo }),
+    )
+  })
+
+  it('WHEN a reason filter empties the list THEN Filter zurücksetzen clears it (AUT-1306)', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { ...readinessResponse.meta, total: 0 } } })
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-03-01&dateTo=2026-03-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&search=XYZ`,
+    )
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.emptyState)).toBeTruthy()
+    expect(within(screen.getByText(deFinance.accountingExportReadiness.emptyState).closest('td')!).queryByRole('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.resetFilters }))
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: undefined, documentKind: undefined, search: undefined, dateFrom: '2026-03-01' }),
+    )
+  })
+
   it('WHEN the URL carries an invalid date, reason, kind or entity THEN the defaults apply without an error (AUT-1291)', () => {
     renderPage(
       `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=unknown&dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE`,
@@ -642,6 +704,14 @@ describe('AccountingExportReadinessPage', () => {
       })
       fireEvent.click(hint)
       expect(screen.getAllByText(texts.UNSUPPORTED_EXPORT_COUNTRY).length).toBeGreaterThan(0)
+    })
+
+    it('WHEN the country reason is shown for any profile THEN chip text names no fixed country', () => {
+      renderPage()
+
+      const label = deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY
+      expect(screen.getByRole('button', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d`) })).toBeInTheDocument()
+      expect(label).not.toMatch(/\bDE\b|Deutschland/)
     })
 
     it('has a DE text for every blocker code', () => {

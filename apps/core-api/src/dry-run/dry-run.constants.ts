@@ -8,6 +8,7 @@ export const DRY_RUN_SELF_HANDLED = 'DRY_RUN_SELF_HANDLED';
 export const DRY_RUN_SELF_HANDLED_KEY = DRY_RUN_SELF_HANDLED;
 
 export const DRY_RUN_NOT_SUPPORTED = 'DRY_RUN_NOT_SUPPORTED';
+export const DRY_RUN_FLAG_INVALID = 'DRY_RUN_FLAG_INVALID';
 
 export const DRY_RUN_HEADER = 'X-Dry-Run';
 export const DRY_RUN_QUERY_PARAM = 'dry_run';
