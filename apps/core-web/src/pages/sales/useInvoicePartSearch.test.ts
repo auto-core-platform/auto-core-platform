@@ -25,7 +25,7 @@ describe('useInvoicePartSearch', () => {
   })
 
   it('offers the parts the inventory returned', () => {
-    const { result } = renderHook(() => useInvoicePartSearch(vi.fn()))
+    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), []))
 
     expect(result.current.inventoryItems).toEqual([part])
   })
@@ -33,13 +33,13 @@ describe('useInvoicePartSearch', () => {
   it('offers no parts while the inventory has no data', () => {
     mockInventory(undefined)
 
-    const { result } = renderHook(() => useInvoicePartSearch(vi.fn()))
+    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), []))
 
     expect(result.current.inventoryItems).toEqual([])
   })
 
   it('searches the inventory with the text the user typed', () => {
-    const { result } = renderHook(() => useInvoicePartSearch(vi.fn()))
+    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), []))
 
     act(() => {
       result.current.setInventorySearch('brake')
@@ -72,7 +72,7 @@ describe('useInvoicePartSearch', () => {
 
   it('closes the dialog and touches no line when a part is picked with no line opened', () => {
     const updateItem = vi.fn()
-    const { result } = renderHook(() => useInvoicePartSearch(updateItem))
+    const { result } = renderHook(() => useInvoicePartSearch(updateItem, []))
 
     act(() => {
       result.current.setPartSearchOpen(true)

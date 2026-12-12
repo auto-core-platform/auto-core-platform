@@ -14,7 +14,7 @@ function hasValidQuantity(quantity: number | undefined): boolean {
 /** The part search for an invoice line: which line it fills and what the user typed. */
 export function useInvoicePartSearch(
   updateItem: ReturnType<typeof useInvoiceEditor>["updateItem"],
-  items: readonly Pick<InvoiceEditorItem, "quantity">[] = [],
+  items: readonly Pick<InvoiceEditorItem, "quantity">[],
 ) {
   const [partSearchOpen, setPartSearchOpen] = React.useState(false)
   const [activeRowIndex, setActiveRowIndex] = React.useState<number | null>(null)
