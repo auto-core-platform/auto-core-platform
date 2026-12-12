@@ -194,17 +194,17 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
   test('375px: "Offene Aktionen" names the filter in the empty state and resets it', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
-    await mockPageChrome(page)
     await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
       const hasCode = new URL(route.request().url()).searchParams.has('external_ref')
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ data: hasCode ? [] : [campaign], total: hasCode ? 0 : 1, page: 1, limit: 25 }),
+        body: JSON.stringify({ data: hasCode ? [] : [{ ...campaign, vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }], total: hasCode ? 0 : 1, page: 1, limit: 25 }),
       })
     })
     await page.goto('/vehicles/open-campaigns')
+    await expect(page.getByText(campaign.title)).toBeVisible()
     await page.getByLabel(deVehicles.openCampaigns.filters.code).fill('NOPE-1')
 
     await expect(page.getByText('Code ‚NOPE-1‘', { exact: false })).toBeVisible()
@@ -433,7 +433,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-bulk-reason-de-375')
     await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
 
-    await expect(page.getByText(deVehicles.openCampaigns.emptyState)).toBeVisible()
+    await expect(page.getByText('Code ‚SYN-CAMP‘', { exact: false })).toBeVisible()
     expect(resolved.map((entry) => entry.id).sort()).toEqual([campaign.id, second.id, third.id, fourth.id].sort())
     await attach(page, testInfo, 'open-campaigns-bulk-resolved-de-375')
   })

@@ -318,21 +318,19 @@ function CampaignsStatus({
   isError,
   isLoading,
   isEmpty,
-  filtered,
-  scope,
-  onReset,
+  f,
   onRetry,
 }: {
   isError: boolean
   isLoading: boolean
   isEmpty: boolean
-  filtered: boolean
-  scope: string
-  onReset: () => void
+  f: CampaignFilterState
   onRetry: () => void
 }) {
   const { t } = useTranslation('vehicles')
   const { t: tCommon } = useTranslation('common')
+  const scope = useEmptyScope(f)
+  const filtered = isFiltered(f)
   if (isError) return <DataTableFetchError message={t('openCampaigns.loadFailed')} onRetry={onRetry} />
   if (isLoading) {
     return (
@@ -352,7 +350,7 @@ function CampaignsStatus({
   return (
     <Empty>
       <EmptyDescription>{scope ? t('openCampaigns.emptyFor', { scope }) : t('openCampaigns.emptyState')}</EmptyDescription>
-      <Button variant='outline' className='min-h-11' onClick={onReset}>
+      <Button variant='outline' className='min-h-11' onClick={f.onReset}>
         {t('openCampaigns.resetFilters')}
       </Button>
     </Empty>
@@ -408,7 +406,6 @@ export default function OpenCampaignsList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const f = useCampaignFilters()
-  const emptyScope = useEmptyScope(f)
   const query = useOpenVehicleNotices(f.filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
@@ -433,9 +430,7 @@ export default function OpenCampaignsList() {
         isError={query.isError}
         isLoading={query.isPending}
         isEmpty={query.isSuccess && rows.length === 0}
-        filtered={isFiltered(f)}
-        scope={emptyScope}
-        onReset={f.onReset}
+        f={f}
         onRetry={() => void query.refetch()}
       />
       <BulkPlanningBar planning={planning} state={state} />
