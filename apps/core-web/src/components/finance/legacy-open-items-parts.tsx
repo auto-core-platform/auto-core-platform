@@ -55,8 +55,12 @@ function OverdueBadge({ item }: { item: LegacyOpenItem }) {
 
 /** Loading placeholder shaped like the list: table rows on desktop, cards on mobile. */
 export function LegacyOpenItemsSkeleton() {
+  const { t } = useTranslation('common')
   return (
     <div data-testid='legacy-open-items-skeleton' aria-busy='true'>
+      <span role='status' className='sr-only'>
+        {t('shell.loading')}
+      </span>
       <div className='hidden lg:block'>
         <Table>
           <TableBody>

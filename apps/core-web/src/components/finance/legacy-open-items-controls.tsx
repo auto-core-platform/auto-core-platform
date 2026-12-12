@@ -254,13 +254,13 @@ export function LegacyOpenItemsBody({
   page: number
   onPageChange: (page: number) => void
 }) {
-  const { t } = useTranslation('finance')
+  const { t } = useTranslation(['finance', 'common'])
   if (isError) {
     return (
       <Alert variant='destructive' className='flex flex-wrap items-center justify-between gap-2'>
         <AlertDescription>{t('legacyOpenItems.loadFailed')}</AlertDescription>
         <Button variant='outline' className='min-h-11' disabled={isRetrying} onClick={onRetry}>
-          {t('legacyOpenItems.retry')}
+          {t('common:actions.retry')}
         </Button>
       </Alert>
     )
