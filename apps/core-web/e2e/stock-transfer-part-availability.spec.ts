@@ -132,7 +132,7 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
 
       const results = page
         .getByRole("dialog")
-        .getByRole("button", { name: /WB-|OF-/ });
+        .getByRole("option", { name: /WB-|OF-/ });
       await expect(results).toHaveCount(3);
       await expect(results.nth(0)).toContainText("OF-1007-MAH");
       await expect(results.nth(1)).toContainText("WB-1034-BOS");
@@ -168,7 +168,7 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
       await page.setViewportSize(size);
       const mocks = await mockTransferDialog(page);
       await openDialogFromVienna(page, "OF-1007");
-      await page.getByRole("button", { name: /OF-1007-MAH/ }).click();
+      await page.getByRole("option", { name: /OF-1007-MAH/ }).click();
 
       const qty = page.getByLabel(/Angefragte Menge für OF-1007-MAH/);
       await qty.fill("100");
@@ -213,17 +213,90 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
     await mockTransferDialog(page, { stockStatus: 500 });
     await openDialogFromVienna(page, "Wiper");
     await expect(
-      page.getByRole("button", { name: /WB-1034-BOS/ }),
+      page.getByRole("option", { name: /WB-1034-BOS/ }),
     ).toBeVisible();
     await expect(page.getByTestId("part-source-stock-WB-1034-BOS")).toHaveCount(
       0,
     );
-    await page.getByRole("button", { name: /WB-1034-BOS/ }).click();
+    await page.getByRole("option", { name: /WB-1034-BOS/ }).click();
     await page.getByLabel(/Angefragte Menge für WB-1034-BOS/).fill("100");
     await expect(page.getByTestId("qty-warning-WB-1034-BOS")).toHaveCount(0);
     await testInfo.attach("transfer-stock-lookup-failed-de-1280", {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+  });
+
+  for (const size of sizes) {
+    test(`WHEN a part number is typed and Enter pressed THEN the single hit becomes line 1 and focus is in its quantity (${size.width}px)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(size);
+      await mockTransferDialog(page, { parts: [PARTS[1]] });
+      await openDialogFromVienna(page, "OF-1007");
+      const search = page.locator("#transfer-part-search");
+      await expect(search).toHaveAttribute("role", "combobox");
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await search.press("Enter");
+
+      const qty = page.getByLabel(/Angefragte Menge für OF-1007-MAH/);
+      await expect(qty).toBeFocused();
+      await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(1);
+      await expect(search).toHaveValue("");
+      await testInfo.attach(`transfer-part-enter-single-hit-de-${size.width}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await qty.fill("3");
+      await qty.press("Enter");
+      await expect(search).toBeFocused();
+    });
+  }
+
+  test("WHEN arrow keys move through several hits and Enter is pressed THEN the highlighted part is taken", async ({
+    page,
+  }, testInfo) => {
+    await mockTransferDialog(page);
+    await openDialogFromVienna(page, "Wischer");
+    const search = page.locator("#transfer-part-search");
+    const options = page.getByRole("option", { name: /WB-|OF-/ });
+    await expect(options).toHaveCount(3);
+    await search.press("Enter");
+    await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(0);
+
+    await search.press("ArrowDown");
+    await search.press("ArrowDown");
+    await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "false");
+    await testInfo.attach("transfer-part-arrow-highlight-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await search.press("Enter");
+    await expect(page.getByLabel(/Angefragte Menge für WB-1034-BOS/)).toBeFocused();
+  });
+
+  test("WHEN the exact part number is typed among several hits and Enter is pressed THEN that part is taken", async ({
+    page,
+  }, testInfo) => {
+    await mockTransferDialog(page);
+    await openDialogFromVienna(page, "wb-1022-man");
+    await page.locator("#transfer-part-search").press("Enter");
+    await expect(page.getByLabel(/Angefragte Menge für WB-1022-MAN/)).toBeFocused();
+    await testInfo.attach("transfer-part-enter-exact-sku-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+
+  test("WHEN Enter is pressed and nothing matches THEN no line is added", async ({
+    page,
+  }) => {
+    await mockTransferDialog(page, { parts: [] });
+    await openDialogFromVienna(page, "ZZZ");
+    await page.locator("#transfer-part-search").press("Enter");
+    await expect(page.getByText(create.noMatchingParts)).toBeVisible();
+    await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(0);
   });
 });

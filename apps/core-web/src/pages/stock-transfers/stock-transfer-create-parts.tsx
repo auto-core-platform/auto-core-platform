@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { exceedsAvailable } from './stock-transfer-availability'
+import { nextActiveIndex, resolveEnterPick, transferQtyInputId } from './stock-transfer-part-combobox'
 
 export type DraftLine = {
   catalogItemId: string
@@ -94,12 +96,14 @@ function PartResults({
   results,
   sourceAvailable,
   destAvailable,
+  activeIndex,
   onPick,
 }: {
   isSearching: boolean
   results: PartResult[]
   sourceAvailable: AvailabilityMap
   destAvailable: AvailabilityMap
+  activeIndex: number
   onPick: (item: PartResult) => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
@@ -115,11 +119,16 @@ function PartResults({
     )
   }
 
-  return results.map((item) => (
+  return results.map((item, index) => (
     <button
       key={item.id}
       type="button"
-      className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 px-3 py-2 text-left text-sm hover:bg-muted/50"
+      tabIndex={-1}
+      id={`transfer-part-option-${item.id}`}
+      role="option"
+      aria-selected={index === activeIndex}
+      className={`flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 px-3 py-2 text-left text-sm hover:bg-muted/50 ${index === activeIndex ? 'bg-muted' : ''}`}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={() => onPick(item)}
     >
       <span className="font-medium">{item.sku}</span>
@@ -136,6 +145,53 @@ function PartResults({
       </span>
     </button>
   ))
+}
+
+/** Enter that arrived while results were still loading; taken over as soon as they are in. */
+function usePartCombobox({
+  query,
+  isSearching,
+  results,
+  onPick,
+}: {
+  query: string
+  isSearching: boolean
+  results: PartResult[]
+  onPick: (item: PartResult) => void
+}) {
+  const [activeIndex, setActiveIndex] = useState(-1)
+  const pendingEnter = useRef(false)
+
+  const resultKey = results.map((item) => item.id).join(',')
+  useEffect(() => {
+    setActiveIndex(-1)
+  }, [query, resultKey])
+
+  useEffect(() => {
+    if (!pendingEnter.current || isSearching) return
+    pendingEnter.current = false
+    const item = resolveEnterPick(results, -1, query)
+    if (item) onPick(item)
+  }, [isSearching, results, query, onPick])
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (query.trim().length === 0) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActiveIndex((current) => nextActiveIndex(current, event.key as 'ArrowDown' | 'ArrowUp', results.length))
+      return
+    }
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    if (isSearching) {
+      pendingEnter.current = true
+      return
+    }
+    const item = resolveEnterPick(results, activeIndex, query)
+    if (item) onPick(item)
+  }
+
+  return { activeIndex, onKeyDown }
 }
 
 export function PartSearch({
@@ -156,23 +212,40 @@ export function PartSearch({
   onPick: (item: PartResult) => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
+  const { activeIndex, onKeyDown } = usePartCombobox({ query, isSearching, results, onPick })
+  const open = query.trim().length > 0
+  const activeItem = !isSearching ? results[activeIndex] : undefined
 
   return (
     <div className="mt-4 space-y-2">
       <Label htmlFor="transfer-part-search">{t('inventory:stockTransfers.create.addParts')}</Label>
       <Input
         id="transfer-part-search"
+        role="combobox"
+        aria-label={t('inventory:stockTransfers.create.addParts')}
+        aria-expanded={open}
+        aria-autocomplete="list"
+        aria-controls="transfer-part-listbox"
+        aria-activedescendant={activeItem ? `transfer-part-option-${activeItem.id}` : undefined}
+        autoComplete="off"
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
+        onKeyDown={onKeyDown}
         placeholder={t('inventory:stockTransfers.create.searchPartsPlaceholder')}
       />
-      {query.trim().length > 0 ? (
-        <div className="max-h-40 overflow-y-auto rounded-md border border-border">
+      {open ? (
+        <div
+          id="transfer-part-listbox"
+          role="listbox"
+          aria-label={t('inventory:stockTransfers.create.partResultsAria')}
+          className="max-h-40 overflow-y-auto rounded-md border border-border"
+        >
           <PartResults
             isSearching={isSearching}
             results={results}
             sourceAvailable={sourceAvailable}
             destAvailable={destAvailable}
+            activeIndex={activeIndex}
             onPick={onPick}
           />
         </div>
@@ -187,6 +260,7 @@ export function DraftLineRow({
   sourceBins,
   available,
   onChange,
+  onEnter,
 }: {
   line: DraftLine
   /** Available stock at the source site; undefined while unknown. */
@@ -194,6 +268,8 @@ export function DraftLineRow({
   showSourceBin: boolean
   sourceBins: SourceBin[]
   onChange: (patch: Partial<DraftLine>) => void
+  /** Enter in the quantity field, e.g. to return to the part search. */
+  onEnter?: () => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
 
@@ -205,11 +281,17 @@ export function DraftLineRow({
       </div>
       <div className="space-y-2">
         <Input
+          id={transferQtyInputId(line.catalogItemId)}
           type="number"
           min="0.001"
           step="0.001"
           value={line.requestedQty}
           onChange={(event) => onChange({ requestedQty: event.target.value })}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !onEnter) return
+            event.preventDefault()
+            onEnter()
+          }}
           aria-label={t('inventory:stockTransfers.create.requestedQtyAria', { sku: line.sku })}
         />
         {exceedsAvailable(line.requestedQty, available) ? (

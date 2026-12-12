@@ -68,6 +68,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     siteDirectory.map((site) => site.id),
   )
   const [searchQuery, setSearchQuery] = useState('')
+  const [focusLineId, setFocusLineId] = useState<string | null>(null)
   const [lines, setLines] = useState<DraftLine[]>(() => initialDraft(prefill).lines)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
@@ -90,6 +91,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   const addLine = (item: { id: string; sku: string; name: string }) => {
     if (lines.some((line) => line.catalogItemId === item.id)) {
       toast.error(t('inventory:stockTransfers.create.partAlreadyAdded'))
+      setSearchQuery('')
       return
     }
     setLines((current) => [
@@ -97,6 +99,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
       { catalogItemId: item.id, sku: item.sku, name: item.name, requestedQty: '1' },
     ])
     setSearchQuery('')
+    setFocusLineId(item.id)
   }
 
   const updateLine = (catalogItemId: string, patch: Partial<DraftLine>) =>
@@ -110,6 +113,8 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     searchQuery,
     setSearchQuery,
     lines,
+    focusLineId,
+    clearFocusLine: () => setFocusLineId(null),
     addLine,
     updateLine,
     reset,
