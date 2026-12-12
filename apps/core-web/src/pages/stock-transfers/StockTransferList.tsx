@@ -20,6 +20,7 @@ import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { StockTransferLinesSummary } from './StockTransferLinesSummary'
 import { StockTransferListFilters } from './StockTransferListFilters'
 import { useStockTransferListView } from './useStockTransferListView'
 
@@ -141,7 +142,9 @@ export default function StockTransferList() {
         accessorKey: 'lines',
         header: t('stockTransfers.list.columns.lines'),
         enableSorting: false,
-        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : row.original.lines.length),
+        meta: { mobile: 'details' as const },
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : <StockTransferLinesSummary lines={row.original.lines} />,
       },
     ],
     [pending.dismiss, t],

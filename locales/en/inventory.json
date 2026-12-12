@@ -538,7 +538,9 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines",
+        "lines": "Parts",
+        "linesMore": "+{{count}} more",
+        "linesAll": "All parts",
         "receiptProgress": "Receipt"
       },
       "partialApproval": "Partial"

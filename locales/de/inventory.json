@@ -538,7 +538,9 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen",
+        "lines": "Teile",
+        "linesMore": "+{{count}} weitere",
+        "linesAll": "Alle Teile",
         "receiptProgress": "Empfang"
       },
       "partialApproval": "Teilmenge"
