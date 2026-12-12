@@ -10,9 +10,10 @@ import {
   type PushUserEventType,
 } from '@/api/push'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { PushEventRow } from './PushEventRow'
 import { TimeField } from '@/components/ui/time-field'
 import { minutesToTime, timeToMinutes } from '@/features/push/quiet-hours'
 
@@ -70,27 +71,25 @@ export function PushPreferencesCard() {
       <Card>
         <CardHeader>
           <CardTitle>{t('notifications.events.title')}</CardTitle>
+          <CardDescription>{t('notifications.events.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {PUSH_USER_EVENT_TYPES.map((event) => (
-            <Label
+            <PushEventRow
               key={event}
-              className="flex min-h-11 cursor-pointer items-center gap-3"
-            >
-              <Checkbox
-                id={`push-event-${event}`}
-                checked={data?.enabledEvents.includes(event) ?? false}
-                disabled={!data || update.isPending}
-                onCheckedChange={(checked) => void toggleEvent(event, checked === true)}
-              />
-              {t(`notifications.events.${event}.label`)}
-            </Label>
+              event={event}
+              checked={data?.enabledEvents.includes(event) ?? false}
+              receivable={data?.receivableEvents?.includes(event) ?? true}
+              disabled={!data || update.isPending}
+              onChange={(checked) => void toggleEvent(event, checked)}
+            />
           ))}
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
           <CardTitle>{t('notifications.quietHours.title')}</CardTitle>
+          <CardDescription>{t('notifications.quietHours.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <Label className="flex min-h-11 cursor-pointer items-center gap-3 font-normal">

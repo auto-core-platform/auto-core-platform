@@ -10834,6 +10834,15 @@ export interface components {
          * @enum {string}
          */
         PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
+        PushPreferencesResponseDto: {
+            /** @description Events this user wants as push. Empty by default. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+            /** @description Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none. */
+            quietStartMin: number | null;
+            quietEndMin: number | null;
+            /** @description Events a push can reach this user for, from their employee role. Empty without an active employee record. */
+            receivableEvents: components["schemas"]["PushUserEventType"][];
+        };
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -23887,7 +23896,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PushPreferencesDto"];
+                    "application/json": components["schemas"]["PushPreferencesResponseDto"];
                 };
             };
         };

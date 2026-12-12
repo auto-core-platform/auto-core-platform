@@ -2139,7 +2139,15 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Parts ready"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Service advisors and the assigned mechanic",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Service advisors",
+        "WORKSHOP_PART_REQUESTED": "Service advisors and parts clerks",
+        "WORKSHOP_PARTS_READY": "Service advisors and the assigned mechanic"
+      },
+      "recipientsLine": "To: {{who}} at the order site",
+      "notRecipient": "Not for you: your employee role does not match."
     },
     "quietHours": {
       "title": "Quiet hours",

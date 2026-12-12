@@ -2139,7 +2139,15 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Teile bereit"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater und zugewiesener Mechaniker",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater",
+        "WORKSHOP_PART_REQUESTED": "Serviceberater und Teiledienst",
+        "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker"
+      },
+      "recipientsLine": "An: {{who}} am Auftragsstandort",
+      "notRecipient": "Nicht für Sie: Rolle im Mitarbeiter-Eintrag fehlt."
     },
     "quietHours": {
       "title": "Ruhezeiten",

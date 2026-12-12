@@ -10,6 +10,7 @@ function setup() {
         active_site_id: null,
       }),
     },
+    employee: { findFirst: jest.fn().mockResolvedValue(null) },
     tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
     pushDevice: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -180,6 +181,7 @@ describe('PushService', () => {
   it('returns empty preferences by default and stores the quiet hours', async () => {
     const { service, prisma } = setup();
     await expect(service.getPreferences()).resolves.toEqual({
+      receivableEvents: [],
       enabledEvents: [],
       quietStartMin: null,
       quietEndMin: null,
@@ -207,6 +209,17 @@ describe('PushService', () => {
         quiet_end_min: 360,
       },
     });
+  });
+
+  it.each([
+    ['SERVICE_ADVISOR', 4],
+    ['PARTS_CLERK', 3],
+    ['MECHANIC', 2],
+  ])('lists the receivable events for an employee with role %s', async (role, count) => {
+    const { service, prisma } = setup();
+    prisma.employee.findFirst.mockResolvedValue({ role });
+    const result = await service.getPreferences();
+    expect(result.receivableEvents).toHaveLength(count);
   });
 
   it('refuses quiet hours with only one end', async () => {
