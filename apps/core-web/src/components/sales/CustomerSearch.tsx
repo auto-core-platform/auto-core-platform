@@ -20,7 +20,9 @@ import {
 import { useCustomers } from "@/api/customers"
 import type { Customer } from "@/api/types"
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
-import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
+import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
+
+const CUSTOMER_NAMESPACES = ['customers'] as const
 
 interface CustomerSearchProps {
     value?: Customer | null
@@ -39,20 +41,43 @@ const getCustomerName = (customer: Customer) => {
 }
 
 export function CustomerSearch(props: CustomerSearchProps) {
-  return (
-    <LazyNamespaceContentGate namespaces={['customers']}>
-      <CustomerSearchLoaded {...props} />
-    </LazyNamespaceContentGate>
-  )
+  const { t } = useTranslation('common')
+  const { status, retry } = useLazyNamespaceBundleReady(CUSTOMER_NAMESPACES)
+
+  if (status === 'loading') {
+    return (
+      <p
+        className="text-sm text-muted-foreground outline-none"
+        data-dialog-autofocus={props.initialFocus ? true : undefined}
+        tabIndex={props.initialFocus ? -1 : undefined}
+      >
+        {t('shell.loading')}
+      </p>
+    )
+  }
+  if (status === 'failed') {
+    return <LocaleBundleLoadFailed onRetry={retry} />
+  }
+  if (status !== 'ready') {
+    return null
+  }
+
+  return <CustomerSearchLoaded {...props} />
 }
 
 function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
   const { t } = useTranslation('customers')
   const buttonId = React.useId()
   const triggerRef = React.useRef<HTMLButtonElement>(null)
-  // The namespace gate can mount this after the dialog took its initial focus, so claim it on mount.
+  // The namespace gate can mount this after the dialog took its initial focus; claim it only if the user hasn't moved focus elsewhere.
   React.useEffect(() => {
-    if (initialFocus) triggerRef.current?.focus()
+    if (!initialFocus) return
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const active = document.activeElement
+    const dialog = trigger.closest('[role="dialog"]')
+    if (active && active !== document.body && active !== dialog) return
+    trigger.focus()
   }, [initialFocus])
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
