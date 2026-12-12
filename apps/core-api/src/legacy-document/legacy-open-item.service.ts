@@ -29,6 +29,13 @@ export type LegacyOpenItemPage = { page: number; pageSize: number };
 
 const EXPORT_CHUNK = 1000;
 
+/** Same order for the list and the CSV export (NULLS LAST for due_date on PostgreSQL ascending). */
+const LIST_ORDER_BY: Prisma.LegacyDocumentOrderByWithRelationInput[] = [
+  { due_date: 'asc' },
+  { doc_no: 'asc' },
+  { id: 'asc' },
+];
+
 const CUSTOMER_SELECT = {
   select: { id: true, company_name: true, first_name: true, last_name: true },
 } as const;
@@ -185,7 +192,7 @@ export class LegacyOpenItemService {
     const [rows, total, sum, byCustomer, options, asOf] = await Promise.all([
       this.prisma.legacyDocument.findMany({
         where,
-        orderBy: [{ due_date: 'asc' }, { doc_no: 'asc' }, { id: 'asc' }],
+        orderBy: LIST_ORDER_BY,
         skip: (paging.page - 1) * paging.pageSize,
         take: paging.pageSize,
         include: { customer: CUSTOMER_SELECT },
@@ -224,7 +231,7 @@ export class LegacyOpenItemService {
     };
   }
 
-  /** CSV of the whole filtered snapshot, read in id-ordered chunks. */
+  /** CSV of the whole filtered snapshot, read in chunks in list order. */
   async *exportCsv(
     filter: LegacyOpenItemFilter,
     locale?: DisplayLanguage,
@@ -234,13 +241,12 @@ export class LegacyOpenItemService {
       locale ?? (await this.exportLocale()),
     );
     yield legacyOpenItemsCsvHeader(labels);
-    let cursor: string | undefined;
-    for (;;) {
+    for (let offset = 0; ; offset += EXPORT_CHUNK) {
       const rows = await this.prisma.legacyDocument.findMany({
         where,
-        orderBy: { id: 'asc' },
+        orderBy: LIST_ORDER_BY,
+        skip: offset,
         take: EXPORT_CHUNK,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         include: { customer: CUSTOMER_SELECT },
       });
       for (const row of rows) {
@@ -249,7 +255,6 @@ export class LegacyOpenItemService {
       if (rows.length < EXPORT_CHUNK) {
         return;
       }
-      cursor = rows[rows.length - 1].id;
     }
   }
 
