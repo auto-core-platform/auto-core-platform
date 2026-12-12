@@ -562,7 +562,9 @@ test.describe("Blueprint: webhook settings", () => {
         await testInfo.attach(`webhooks-ping-${pingCase.key}-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
       }
       // The last result stays on the row after the toast is gone.
+      await expect(page.getByText(W.toast.pingFailed, { exact: true })).toHaveCount(0, { timeout: 15000 });
       await expect(row.getByTestId("webhook-ping-result")).toContainText(W.ping.outcome.HTTP_404);
+      await testInfo.attach(`webhooks-ping-persisted-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
       expect(errors).toEqual([]);
     });
   }

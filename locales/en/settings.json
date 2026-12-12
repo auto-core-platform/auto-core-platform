@@ -2448,16 +2448,16 @@
       "outcome": {
         "DELIVERED": "Delivered (HTTP {{status}})",
         "DELIVERED_NOSTATUS": "Delivered",
-        "NETWORK_ERROR": "Unreachable (network/DNS/certificate). Check the partner address and certificate.",
-        "TIMEOUT": "No response within 10 seconds. Check the partner server.",
-        "BLOCKED_TARGET": "Target not allowed (not publicly reachable). Use a public HTTPS address.",
-        "REDIRECT_NOT_FOLLOWED": "Partner redirects (HTTP {{status}}). Enter the final URL.",
-        "PAYLOAD_TOO_LARGE": "Message too large. Ask the partner for smaller messages or contact support.",
-        "HTTP_ERROR": "Partner responds HTTP {{status}}. Check the partner response.",
+        "NETWORK_ERROR": "Unreachable (network/DNS/certificate) – check address.",
+        "TIMEOUT": "No response (timeout) – check the partner server.",
+        "BLOCKED_TARGET": "Target not public – use an HTTPS address.",
+        "REDIRECT_NOT_FOLLOWED": "Redirect ({{status}}) – enter the final URL.",
+        "PAYLOAD_TOO_LARGE": "Message too large – contact support.",
+        "HTTP_ERROR": "Partner responds {{status}} – check the response.",
         "HTTP_401": "Partner responds 401 – check signature/secret.",
-        "HTTP_403": "Partner responds 403 – check access and signature on the partner side.",
+        "HTTP_403": "Partner responds 403 – check access.",
         "HTTP_404": "Partner responds 404 – check the URL.",
-        "HTTP_5XX": "Partner responds {{status}} – partner-side error, test again later."
+        "HTTP_5XX": "Partner responds {{status}} – test again later."
       }
     }
   },

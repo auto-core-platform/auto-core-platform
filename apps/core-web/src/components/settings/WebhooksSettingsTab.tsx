@@ -112,6 +112,7 @@ export function WebhooksSettingsTab() {
       if (result.delivered) toast.success(t('webhooks.toast.pingDelivered'))
       else toast.error(t('webhooks.toast.pingFailed'))
     } catch (mutationError) {
+      setPings((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== endpoint.id)))
       toast.error(getErrorMessage(mutationError, t('webhooks.toast.pingFailed')))
     }
   }

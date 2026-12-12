@@ -84,7 +84,7 @@ export function WebhookRow(props: {
       </p>
       <WebhookDeliverySummary stats={endpoint} />
       <WebhookDeliveriesPanel endpointId={endpoint.id} canReplay={state !== 'revoked'} deadCount={endpoint.deadCount} />
-      <WebhookPingResult entry={props.lastPing} />
+      <WebhookPingResult entry={state === 'revoked' ? undefined : props.lastPing} />
       {state === 'revoked' ? null : (
         <div className='flex flex-wrap gap-2'>
           {state === 'disabled' ? (
@@ -109,15 +109,17 @@ export function WebhookRow(props: {
 
 function WebhookPingResult({ entry }: { entry?: WebhookPingEntry }) {
   const { t } = useTranslation('settings')
-  if (!entry) return null
   return (
-    <p
-      data-testid='webhook-ping-result'
-      role='status'
-      className={`text-xs ${entry.result.delivered ? 'text-muted-foreground' : 'text-destructive'}`}
-    >
-      {t('webhooks.ping.label')}: {pingResultText(entry.result, t)} · {formatDateTime(entry.at)}
-    </p>
+    <div role='status'>
+      {entry ? (
+        <p
+          data-testid='webhook-ping-result'
+          className={`text-xs ${entry.result.delivered ? 'text-muted-foreground' : 'text-destructive'}`}
+        >
+          {t('webhooks.ping.label')}: {pingResultText(entry.result, t)} · {formatDateTime(entry.at)}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
