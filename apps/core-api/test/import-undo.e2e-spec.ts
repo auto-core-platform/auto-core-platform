@@ -584,7 +584,7 @@ describe('Import Undo (e2e)', () => {
   it('restriction undo: an import that sets legacy_restricted_at on an existing customer is lifted again by the undo, and a customer restricted before the import keeps its restriction', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     const stamp = Date.now();
-    const priorRestrictedAt = new Date('2024-01-02T03:04:05.000Z');
+    const priorRestrictedAt = new Date(stamp - 86_400_000);
     const open = await tenantPrisma.customer.create({
       data: {
         tenant_id: tenant.tenantId,
