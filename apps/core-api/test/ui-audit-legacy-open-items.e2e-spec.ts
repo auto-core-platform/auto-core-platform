@@ -3,7 +3,10 @@ import { LegacyDocumentType, MigrationRunStatus } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import type { UiAuditSeedContext } from '../src/prisma/ui-audit-seed/ui-audit-context.js';
+import {
+  runAs,
+  type UiAuditSeedContext,
+} from '../src/prisma/ui-audit-seed/ui-audit-context.js';
 import { viennaDate } from '../src/prisma/ui-audit-seed/ui-audit-dates.js';
 import {
   UI_AUDIT_OPEN_ITEM_SPECS,
@@ -85,6 +88,11 @@ describe('UI audit seed legacy open items (AUT-1370, e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  const seed = () =>
+    runAs(ctx, ctx.sites.main, () =>
+      seedUiAuditLegacyOpenItems(ctx, master as UiAuditMasterData),
+    );
+
   const get = (query = '') =>
     request(app.getHttpServer())
       .get(`/api/finance/legacy-open-items${query}`)
@@ -106,7 +114,7 @@ describe('UI audit seed legacy open items (AUT-1370, e2e)', () => {
   };
 
   it('lists the seeded snapshot with its as-of date and a second page for one customer', async () => {
-    await seedUiAuditLegacyOpenItems(ctx, master as UiAuditMasterData);
+    await seed();
 
     const first = await get().expect(200);
     expect(first.body.total).toBe(UI_AUDIT_OPEN_ITEM_SPECS.length);
@@ -125,7 +133,7 @@ describe('UI audit seed legacy open items (AUT-1370, e2e)', () => {
   });
 
   it('applies the snapshot through the import path: run and job APPLIED, current, tenant set', async () => {
-    await seedUiAuditLegacyOpenItems(ctx, master as UiAuditMasterData);
+    await seed();
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
 
     const runs = await tenantPrisma.migrationRun.findMany({
@@ -169,9 +177,9 @@ describe('UI audit seed legacy open items (AUT-1370, e2e)', () => {
   });
 
   it('adds nothing on a second run', async () => {
-    await seedUiAuditLegacyOpenItems(ctx, master as UiAuditMasterData);
+    await seed();
     const first = await counts();
-    await seedUiAuditLegacyOpenItems(ctx, master as UiAuditMasterData);
+    await seed();
 
     expect(first).toEqual({ jobs: 1, runs: 1, documents: 64 });
     expect(await counts()).toEqual(first);
