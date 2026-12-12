@@ -64,7 +64,7 @@ export function toPartiesResponse(
 }
 
 export type PartyRowWithVehicle = VehicleParty & {
-  vehicle: Pick<Vehicle, 'id' | 'make' | 'model' | 'plate'>;
+  vehicle: Pick<Vehicle, 'id' | 'make' | 'model' | 'plate' | 'vin'>;
 };
 
 /** Customer detail view: one party row seen from the customer, with a vehicle summary. */

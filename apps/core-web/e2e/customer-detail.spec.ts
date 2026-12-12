@@ -700,7 +700,17 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
             valid_to: null,
             source: 'MANUAL',
             is_active: true,
-            vehicle: { id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate },
+            vehicle: { id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate, vin: 'WVWZZZ1JZXW000001' },
+          },
+          {
+            id: 'party-aut1756-ended',
+            vehicle_id: 'veh-aut1756-ended',
+            role: 'OWNER',
+            valid_from: '2020-05-01',
+            valid_to: '2026-12-06',
+            source: 'MANUAL',
+            is_active: false,
+            vehicle: { id: 'veh-aut1756-ended', make: 'Audi', model: 'A4 Avant', plate: 'W-7741UA', vin: 'WAUZZZF40JUA00003' },
           },
         ],
       }),
@@ -875,9 +885,11 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
         await expectWithinWidth(vinValue, width);
         await expectWithinWidth(panel.getByText('W-12345AB'), width);
+        // AUT-1756: the VIN of an ended party (vehicle no longer linked) is shown, not "k. A.".
+        await expect(panel.getByText('WAUZZZF40JUA00003')).toBeVisible();
 
         await vinValue.scrollIntoViewIfNeeded();
-        await testInfo.attach(`customer-vehicles-phone-de-${width}`, {
+        await testInfo.attach(`customer-vehicles-ended-party-vin-phone-de-${width}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         });
