@@ -49,6 +49,8 @@ import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-l
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
+import { EmployeeDuplicateHint } from '@/components/hr/EmployeeDuplicateHint'
+import { useEmployeeDuplicate } from '@/components/hr/useEmployeeDuplicate'
 import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
 import {
   defaultFormState,
@@ -362,6 +364,15 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     [setCarryoverDays, setSelectedEmployee],
   )
 
+  const { duplicate, openDuplicate, reactivateDuplicate } = useEmployeeDuplicate({
+    createOpen,
+    name: formState.name,
+    onCreateOpenChange,
+    openDetails,
+    runUpdate,
+    resetForm: () => setFormState(defaultFormState),
+  })
+
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
       {
@@ -649,12 +660,25 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               />
             </div>
 
+            {duplicate && (
+              <EmployeeDuplicateHint
+                duplicate={duplicate}
+                busy={updateMutation.isPending}
+                onOpen={openDuplicate}
+                onReactivate={reactivateDuplicate}
+              />
+            )}
+
             <DialogFooter>
               <Button type='button' variant='outline' onClick={() => onCreateOpenChange(false)}>
                 {t('common:actions.cancel')}
               </Button>
-              <Button type='submit' disabled={createMutation.isPending}>
-                {createMutation.isPending ? t('employees.createDialog.saving') : t('employees.createDialog.create')}
+              <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
+                {createMutation.isPending
+                  ? t('employees.createDialog.saving')
+                  : duplicate
+                    ? t('employees.createDialog.createAnyway')
+                    : t('employees.createDialog.create')}
               </Button>
             </DialogFooter>
           </form>
