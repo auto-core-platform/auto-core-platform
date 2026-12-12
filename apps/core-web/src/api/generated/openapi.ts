@@ -5023,6 +5023,22 @@ export interface paths {
         patch: operations["VoiceTranslationController_updateSettings"];
         trace?: never;
     };
+    "/api/voice-translation/settings/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VoiceTranslationController_testConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/voice-translation/transcribe": {
         parameters: {
             query?: never;
@@ -7298,6 +7314,22 @@ export interface paths {
         patch: operations["CatalogProviderSettingsController_updateSettings"];
         trace?: never;
     };
+    "/api/settings/catalog-providers/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CatalogProviderSettingsController_testConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -8092,6 +8124,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/margin-rules/retail-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest a retail price for a cost price from the matching rule */
+        get: operations["MarginRuleController_suggestRetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/margin-rules/threshold": {
         parameters: {
             query?: never;
@@ -8715,6 +8764,22 @@ export interface paths {
         get: operations["TenantApiKeyController_list"];
         put?: never;
         post: operations["TenantApiKeyController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-api-keys/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantApiKeyController_listRequests"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10834,6 +10899,15 @@ export interface components {
          * @enum {string}
          */
         PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
+        PushPreferencesResponseDto: {
+            /** @description Events this user wants as push. Empty by default. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+            /** @description Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none. */
+            quietStartMin: number | null;
+            quietEndMin: number | null;
+            /** @description Events a push can reach this user for, from their employee role. Empty without an active employee record. */
+            receivableEvents: components["schemas"]["PushUserEventType"][];
+        };
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -12608,6 +12682,8 @@ export interface components {
             creditEntries: number;
             debitEntries: number;
             importedCount: number;
+            importedCreditCount: number;
+            importedDebitCount: number;
             duplicateCount: number;
             deduplicated: boolean;
         };
@@ -16131,6 +16207,17 @@ export interface components {
             /** @description Google service account JSON credentials. The API stores this encrypted and never returns the raw value. */
             googleServiceAccountJson?: string | null;
         };
+        IntegrationTestResultDto: {
+            /** @enum {string} */
+            status: "ok" | "not_configured" | "error";
+            /**
+             * @description Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).
+             * @example ok
+             */
+            code: string;
+            /** Format: date-time */
+            checkedAt: string;
+        };
         VoiceTranscriptResponseDto: {
             /** @description Recognized speech, ready to be edited before interpret. */
             transcript: string;
@@ -18247,8 +18334,8 @@ export interface components {
         BayDeleteResponseDto: {
             /** Format: uuid */
             id: string;
-            isActive?: boolean;
-            deleted?: boolean;
+            /** @example true */
+            deleted: boolean;
         };
         /**
          * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
@@ -18860,6 +18947,20 @@ export interface components {
             awMinutes?: number;
             /** @description OEM concern member-make assignments to upsert. */
             oemConcerns?: components["schemas"]["UpdateCatalogProviderOemConcernDto"][];
+        };
+        CatalogAdapterTestCheckDto: {
+            /** @enum {string} */
+            slot: "identity" | "partsAftermarket" | "laborAftermarket";
+            adapterId: string | null;
+            /** @enum {string} */
+            status: "ok" | "not_configured" | "error";
+            /** @example ok */
+            code: string;
+        };
+        CatalogProviderTestResponseDto: {
+            checks: components["schemas"]["CatalogAdapterTestCheckDto"][];
+            /** Format: date-time */
+            checkedAt: string;
         };
         /** @enum {string} */
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
@@ -19878,6 +19979,18 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        RetailSuggestionResponseDto: {
+            /**
+             * @description Retail price from the matching rule; null when none applies
+             * @example 13.9
+             */
+            retail_price: number | null;
+            /**
+             * @description Name of the matching margin rule
+             * @example Kleinteile
+             */
+            rule_name: string | null;
+        };
         PriceJumpThresholdResponseDto: {
             /**
              * @description Price jump threshold percentage
@@ -20820,6 +20933,31 @@ export interface components {
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        TenantApiKeyRequestEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example GET */
+            method: string | null;
+            /**
+             * @description Route template, never the raw URL or query string.
+             * @example /api/public/v1/customers
+             */
+            route: string | null;
+            /** @example customers:read */
+            scope: string | null;
+            httpStatus: number | null;
+            /** @enum {string} */
+            outcome: "EXECUTED" | "REFUSED" | "FAILED";
+            reason: string | null;
+        };
+        TenantApiKeyRequestPageResponseDto: {
+            data: components["schemas"]["TenantApiKeyRequestEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         WebhookEndpointListItemDto: {
             /** Format: uuid */
@@ -23887,7 +24025,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PushPreferencesDto"];
+                    "application/json": components["schemas"]["PushPreferencesResponseDto"];
                 };
             };
         };
@@ -30996,6 +31134,25 @@ export interface operations {
             };
         };
     };
+    VoiceTranslationController_testConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationTestResultDto"];
+                };
+            };
+        };
+    };
     VoiceTranslationController_transcribe: {
         parameters: {
             query?: never;
@@ -34403,7 +34560,7 @@ export interface operations {
                     "application/json": components["schemas"]["BayDeleteResponseDto"];
                 };
             };
-            /** @description Bay is referenced by workshop orders, tasks or booking requests */
+            /** @description Bay is still active (deactivate it first) or referenced by workshop orders, tasks or booking requests */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -35486,6 +35643,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogProviderSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    CatalogProviderSettingsController_testConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProviderTestResponseDto"];
                 };
             };
         };
@@ -37020,6 +37196,32 @@ export interface operations {
             };
         };
     };
+    MarginRuleController_suggestRetail: {
+        parameters: {
+            query: {
+                brand_id?: number;
+                /** @description Purchase (cost) price */
+                cost_price: number;
+                /** @description Existing item: brand and revenue group are taken from it, like in the price list import */
+                item_id?: string;
+                revenue_group_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailSuggestionResponseDto"];
+                };
+            };
+        };
+    };
     MarginRuleController_getThreshold: {
         parameters: {
             query?: never;
@@ -38329,6 +38531,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantApiKeyCreatedResponseDto"];
+                };
+            };
+        };
+    };
+    TenantApiKeyController_listRequests: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantApiKeyRequestPageResponseDto"];
                 };
             };
         };

@@ -674,6 +674,10 @@
       "public": true,
       "params": []
     },
+    "DRY_RUN_FLAG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "DRY_RUN_NOT_SUPPORTED": {
       "public": true,
       "params": []
@@ -1175,6 +1179,14 @@
       "params": []
     },
     "IMPORT_CUSTOMER_GDPR_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN": {
       "public": true,
       "params": []
     },
@@ -2375,6 +2387,10 @@
       "params": []
     },
     "ONLINE_BOOKING_SLOT_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_SLUG_INVALID": {
       "public": true,
       "params": []
     },
