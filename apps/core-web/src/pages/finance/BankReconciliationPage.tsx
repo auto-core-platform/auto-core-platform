@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
 import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
@@ -94,17 +94,8 @@ export default function BankReconciliationPage() {
     fileInputRef.current?.click()
   }, [])
 
-  const review = useBankReconciliationReview(triggerUpload)
   const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
-  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
-  const detailOpen = openedTxId !== null && openedTxId === review.selectedTx?.id
-  const selectTx = useCallback(
-    (id: string | null) => {
-      review.setSelectedTxId(id)
-      setOpenedTxId(id)
-    },
-    [review],
-  )
+  const review = useBankReconciliationReview(triggerUpload, compact)
 
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
@@ -186,7 +177,7 @@ export default function BankReconciliationPage() {
                     isError={review.transactionsQuery.isError}
                     onRetry={() => void review.transactionsQuery.refetch()}
                     selectedTxId={review.selectedTx?.id ?? null}
-                    onSelect={selectTx}
+                    onSelect={review.selectTx}
                     hasNextPage={review.transactionsQuery.hasNextPage}
                     isFetchingNextPage={review.transactionsQuery.isFetchingNextPage}
                     onLoadMore={() => void review.transactionsQuery.fetchNextPage()}
@@ -197,9 +188,9 @@ export default function BankReconciliationPage() {
                 <div className="min-w-0 lg:col-span-7">
                   <BankDetailSlot
                     compact={compact}
-                    open={detailOpen}
+                    open={review.detailOpen}
                     title={review.selectedTx?.remitter_name ?? t('bankReconciliation.unknownRemitter')}
-                    onBack={() => setOpenedTxId(null)}
+                    onBack={review.closeDetail}
                   >
                   <TransactionDetailPane
                     transaction={review.selectedTx}

@@ -45,6 +45,7 @@ test.describe("Bank reconciliation phone detail (AUT-1330)", () => {
     page,
   }, testInfo) => {
     const problems = await open(page);
+    await expect(page.getByRole("option", { name: /Moser Karosserie/i })).toBeVisible();
     const confirm = page.locator('[data-action-id="bankTransaction.confirm"]');
     await expect(confirm).toHaveCount(0);
     await testInfo.attach("bank-reconciliation-mobile-list-de-390", {
@@ -67,6 +68,33 @@ test.describe("Bank reconciliation phone detail (AUT-1330)", () => {
     await page.getByTestId("bank-detail-back").tap();
     await expect(page.getByTestId("bank-detail-sheet")).toBeHidden();
     await expect(page.getByRole("option", { name: /Moser Karosserie/i })).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+    await testInfo.attach("bank-reconciliation-mobile-back-de-390", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test("390px: Enter on a focused row opens the detail and sends no confirm request", async ({
+    page,
+  }, testInfo) => {
+    const problems = await open(page);
+    const confirms: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST" && req.url().includes("/confirm")) confirms.push(req.url());
+    });
+    const row = page.getByRole("option", { name: /Moser Karosserie/i });
+    await expect(row).toBeVisible();
+    await row.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("bank-detail-sheet")).toBeVisible();
+    await expect(page.locator('[data-action-id="bankTransaction.confirm"]')).toBeVisible();
+    expect(confirms).toEqual([]);
+    await testInfo.attach("bank-reconciliation-mobile-enter-opens-de-390", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
     expect(problems).toEqual([]);
   });
 });

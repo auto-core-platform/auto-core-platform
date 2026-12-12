@@ -541,7 +541,7 @@ function SuggestionsSection({
 function ShortcutHints({ canIgnore }: { canIgnore: boolean }) {
   const { t } = useTranslation('finance')
   return (
-    <div className="hidden flex-wrap gap-3 text-xs text-muted-foreground [@media(pointer:fine)]:flex">
+    <div className="hidden flex-wrap gap-3 text-xs text-muted-foreground lg:[@media(pointer:fine)]:flex">
       <span>{t('bankReconciliation.shortcuts.navigate')}</span>
       <span>{t('bankReconciliation.shortcuts.select')}</span>
       <span>{t('bankReconciliation.shortcuts.toggle')}</span>

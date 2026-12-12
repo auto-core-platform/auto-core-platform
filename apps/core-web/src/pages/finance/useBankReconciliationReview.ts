@@ -611,6 +611,8 @@ function useBankRowShortcuts(params: {
   canIgnore: boolean
   canEnterConfirm: boolean
   canManageReconciliation: boolean
+  /** Compact layout with the detail sheet closed: the user cannot see what a key would act on. */
+  detailHidden: boolean
   setSelectedTxId: (id: string | null) => void
   setSelectedSuggestionIndex: (index: number) => void
   onConfirm: () => Promise<void>
@@ -625,6 +627,7 @@ function useBankRowShortcuts(params: {
     canIgnore,
     canEnterConfirm,
     canManageReconciliation,
+    detailHidden,
     setSelectedTxId,
     setSelectedSuggestionIndex,
     onConfirm,
@@ -642,8 +645,10 @@ function useBankRowShortcuts(params: {
     [selectedTx, setSelectedTxId, transactions],
   )
 
-  useShortcutHandler('row', (key, event) =>
-    dispatchBankShortcut(key, event, {
+  useShortcutHandler('row', (key, event) => {
+    // Enter stays native so a focused row opens the sheet instead of confirming blind.
+    if (detailHidden && key !== 'arrowdown' && key !== 'arrowup') return false
+    return dispatchBankShortcut(key, event, {
       moveSelection,
       pickSuggestion: (index) => {
         if (!isOpenTx || index >= suggestionsCount) return false
@@ -670,8 +675,8 @@ function useBankRowShortcuts(params: {
         input?.focus()
         return Boolean(input)
       },
-    }),
-  )
+    })
+  })
 }
 
 function useIgnoredKind(onResetSelection: () => void) {
@@ -786,8 +791,9 @@ function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | n
   }
 }
 
-export function useBankReconciliationReview(onTriggerUpload: () => void) {
+export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
+  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
   const { statusFilter, setStatusFilter } = useBankStatusFilter(resetSelection)
 
@@ -797,6 +803,12 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const { filterState, summary } = useBankFilteredSummary()
   const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
+  const detailOpen = openedTxId !== null && openedTxId === data.selectedTx?.id
+  const selectTx = useCallback((id: string | null) => {
+    setSelectedTxId(id)
+    setOpenedTxId(id)
+  }, [])
+  const closeDetail = useCallback(() => setOpenedTxId(null), [])
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
     useBankConfirmTarget(data)
@@ -819,6 +831,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     canIgnore,
     canEnterConfirm,
     canManageReconciliation,
+    detailHidden: compact && !detailOpen,
     setSelectedTxId,
     setSelectedSuggestionIndex: selectSuggestion,
     onConfirm: mutations.handleConfirm,
@@ -867,6 +880,9 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     filterState,
     summary,
     setSelectedTxId,
+    detailOpen,
+    selectTx,
+    closeDetail,
     ...data,
     selectSuggestion,
     toggleSuggestion,
