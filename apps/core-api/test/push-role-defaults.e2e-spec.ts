@@ -74,13 +74,14 @@ describe('Push role defaults (e2e)', () => {
       .set('Authorization', adminHeader)
       .expect(200);
 
-  const recipients = () =>
+  const recipients = (extraEmployeeIds: string[] = []) =>
     runWithTenantContext(tenantA.tenantId, () =>
       basePrisma.$transaction((tx) =>
         resolvePushRecipients(tx, {
           tenantId: tenantA.tenantId,
           siteId,
           eventType: 'CUSTOMER_ESTIMATE_DECIDED',
+          extraEmployeeIds,
         }),
       ),
     );
@@ -257,6 +258,70 @@ describe('Push role defaults (e2e)', () => {
         expect.objectContaining({
           name: 'Mechanic new',
           deviceRegistered: true,
+          activeEvents: ['WORKSHOP_PARTS_READY'],
+          source: 'ROLE_DEFAULT',
+        }),
+      ]),
+    );
+  });
+
+  it('lets a MECHANIC default set after the device registration override the built-in seed', async () => {
+    const firebaseUid = `e2e-push-def-mech2-${randomUUID()}`;
+    const email = `${firebaseUid}@example.com`;
+    const user = await basePrisma.user.create({ data: { firebaseUid, email } });
+    await seedTestTenantMember(basePrisma, {
+      tenantId: tenantA.tenantId,
+      userId: user.id,
+      role: 'TECH',
+    });
+    await db(tenantA.tenantId).siteMembership.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        user_id: user.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    const employee = await seedTestEmployee(db(tenantA.tenantId), {
+      tenantId: tenantA.tenantId,
+      name: 'Mechanic late',
+      role: 'MECHANIC',
+      userId: user.id,
+    });
+    const mechanicHeader = `Bearer ${createTestAuthToken(authService, tenantA, {
+      sub: firebaseUid,
+      email,
+      role: 'TECH',
+    })}`;
+    // No tenant default yet: the registration seeds the built-in mechanic events.
+    await db(tenantA.tenantId).pushRoleDefault.deleteMany({
+      where: { role: 'MECHANIC' },
+    });
+    await api()
+      .post('/api/v1/me/push/devices')
+      .set('Authorization', mechanicHeader)
+      .send({ token: `t-${randomUUID()}`, platform: 'DESKTOP' })
+      .expect(201);
+    await expect(recipients([employee.id])).resolves.toContain(user.id);
+
+    // Later the admin turns the estimate event off for mechanics: it applies to delivery, page and team alike.
+    await api()
+      .put('/api/v1/push/role-defaults/MECHANIC')
+      .set('Authorization', adminHeader)
+      .send({ enabledEvents: ['WORKSHOP_PARTS_READY'] })
+      .expect(200);
+
+    await expect(recipients([employee.id])).resolves.not.toContain(user.id);
+    const preferences = await api()
+      .get('/api/v1/me/push/preferences')
+      .set('Authorization', mechanicHeader)
+      .expect(200);
+    expect(preferences.body.enabledEvents).toEqual(['WORKSHOP_PARTS_READY']);
+    const team = await adminTeam();
+    expect(team.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Mechanic late',
           activeEvents: ['WORKSHOP_PARTS_READY'],
           source: 'ROLE_DEFAULT',
         }),

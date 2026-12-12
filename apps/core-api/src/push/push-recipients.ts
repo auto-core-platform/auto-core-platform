@@ -26,22 +26,32 @@ export async function resolvePushRecipients(
   const [optedIn, roleDefaults] = await Promise.all([
     tx.pushPreference.findMany({
       where: { tenant_id: tenantId, enabled_events: { has: eventType } },
-      select: { user_id: true },
+      select: { user_id: true, customized: true },
     }),
     tx.pushRoleDefault.findMany({
-      where: { tenant_id: tenantId, enabled_events: { has: eventType } },
-      select: { role: true },
+      where: { tenant_id: tenantId },
+      select: { role: true, enabled_events: true },
     }),
   ]);
-  if (optedIn.length === 0 && roleDefaults.length === 0) return [];
+  const defaultRoles = roleDefaults
+    .filter((entry) => entry.enabled_events.includes(eventType))
+    .map((entry) => entry.role);
+  if (optedIn.length === 0 && defaultRoles.length === 0) return [];
 
   const eligibleRoles =
     eventType === NotificationEventType.WORKSHOP_PART_REQUESTED
       ? [EmployeeRole.SERVICE_ADVISOR, EmployeeRole.PARTS_CLERK]
       : [EmployeeRole.SERVICE_ADVISOR];
   const extraEmployeeIds = query.extraEmployeeIds ?? [];
-  const optedInIds = optedIn.map((preference) => preference.user_id);
-  const defaultRoles = roleDefaults.map((entry) => entry.role);
+  // A stored row that is not a personal choice (the built-in mechanic seed) only counts where the tenant set no
+  // default for the role; otherwise the role default alone decides (AUT-2214).
+  const rolesWithDefault = roleDefaults.map((entry) => entry.role);
+  const personalIds = optedIn
+    .filter((preference) => preference.customized)
+    .map((preference) => preference.user_id);
+  const inheritedIds = optedIn
+    .filter((preference) => !preference.customized)
+    .map((preference) => preference.user_id);
 
   // A role default only counts for people who never chose themselves; a personal choice (also "off") wins.
   const customized =
@@ -59,7 +69,15 @@ export async function resolvePushRecipients(
       user_id: { not: null },
       OR: [
         {
-          user_id: { in: optedInIds },
+          user_id: { in: personalIds },
+          OR: [
+            { role: { in: eligibleRoles } },
+            { id: { in: extraEmployeeIds } },
+          ],
+        },
+        {
+          user_id: { in: inheritedIds },
+          role: { notIn: rolesWithDefault },
           OR: [
             { role: { in: eligibleRoles } },
             { id: { in: extraEmployeeIds } },

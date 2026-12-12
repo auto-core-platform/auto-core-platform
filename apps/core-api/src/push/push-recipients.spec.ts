@@ -3,6 +3,9 @@ import { resolvePushRecipients } from './push-recipients.js';
 
 function setup(options: {
   optedIn?: string[];
+  /** Opted-in rows that are not a personal choice (the built-in mechanic seed). */
+  inherited?: string[];
+  roleDefaultRows?: Array<{ role: string; enabled_events: string[] }>;
   employees?: Array<string | null>;
   members?: string[];
   roleDefaults?: string[];
@@ -13,7 +16,16 @@ function setup(options: {
       findMany: jest
         .fn()
         .mockResolvedValueOnce(
-          (options.optedIn ?? []).map((user_id) => ({ user_id })),
+          [
+            ...(options.optedIn ?? []).map((user_id) => ({
+              user_id,
+              customized: true,
+            })),
+            ...(options.inherited ?? []).map((user_id) => ({
+              user_id,
+              customized: false,
+            })),
+          ],
         )
         .mockResolvedValue(
           (options.customized ?? []).map((user_id) => ({ user_id })),
@@ -22,9 +34,13 @@ function setup(options: {
     pushRoleDefault: {
       findMany: jest
         .fn()
-        .mockResolvedValue(
-          (options.roleDefaults ?? []).map((role) => ({ role })),
-        ),
+        .mockResolvedValue([
+          ...(options.roleDefaults ?? []).map((role) => ({
+            role,
+            enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
+          })),
+          ...(options.roleDefaultRows ?? []),
+        ]),
     },
     employee: {
       findMany: jest
@@ -65,7 +81,7 @@ describe('resolvePushRecipients', () => {
           has: NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
         },
       },
-      select: { user_id: true },
+      select: { user_id: true, customized: true },
     });
     expect(tx.employee.findMany).not.toHaveBeenCalled();
     expect(tx.siteMembership.findMany).not.toHaveBeenCalled();
@@ -94,6 +110,36 @@ describe('resolvePushRecipients', () => {
             role: { in: ['SERVICE_ADVISOR'] },
             user_id: { notIn: ['u-off'] },
             OR: [{ role: { in: ['SERVICE_ADVISOR'] } }, { id: { in: [] } }],
+          },
+        ]),
+      }),
+      select: { user_id: true },
+    });
+  });
+
+  it('lets a role default without the event override a stored non-personal row, such as the mechanic seed (AUT-2214)', async () => {
+    const tx = setup({
+      inherited: ['u-mech'],
+      roleDefaultRows: [{ role: 'MECHANIC', enabled_events: [] }],
+    });
+
+    await expect(
+      resolvePushRecipients(tx as never, {
+        ...query,
+        extraEmployeeIds: ['mechanic-1'],
+      }),
+    ).resolves.toEqual([]);
+
+    expect(tx.employee.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          {
+            user_id: { in: ['u-mech'] },
+            role: { notIn: ['MECHANIC'] },
+            OR: [
+              { role: { in: ['SERVICE_ADVISOR'] } },
+              { id: { in: ['mechanic-1'] } },
+            ],
           },
         ]),
       }),
