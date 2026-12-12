@@ -275,6 +275,19 @@ describe('VehicleStockReportsPage', () => {
     })
   })
 
+  it('shows every margin percent with one fixed decimal, right-aligned, and names the base in the header', () => {
+    mockMarginReport([
+      { ...marginSale, id: 's-a', sale_number: 'VS-A', gross_margin_percent: '15.46' },
+      { ...marginSale, id: 's-b', sale_number: 'VS-B', gross_margin_percent: '21.50' },
+    ])
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText(/^15,5\s%$/)).toHaveClass('text-right')
+    expect(table.getByText(/^21,5\s%$/)).toHaveClass('text-right')
+    expect(table.getByRole('button', { name: 'Sortieren nach Rohertrag % v. Umsatz' })).toBeInTheDocument()
+  })
+
   it('exports the exact visible invoiced margin rows as German semicolon CSV', async () => {
     mockMarginReport([marginSale], {
       gross_margin_total: '-500.00', gross_margin_average: '-500.00', gross_margin_known_count: 1,
@@ -288,7 +301,7 @@ describe('VehicleStockReportsPage', () => {
     expect(within(screen.getByRole('table')).getByText('Käufer')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('Max Muster')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getAllByText(/^-€\s500,00$/).length).toBeGreaterThanOrEqual(1)
-    expect(within(screen.getByRole('table')).getAllByText(/^-5\s%$/).length).toBeGreaterThanOrEqual(1)
+    expect(within(screen.getByRole('table')).getAllByText(/^-5,0\s%$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getByText('Gebraucht')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('Differenzbesteuert')).toBeInTheDocument()
 
