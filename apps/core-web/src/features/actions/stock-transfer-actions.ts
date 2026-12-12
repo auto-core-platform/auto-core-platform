@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, PackageCheck, Plus, RotateCcw, Truck, X, ArrowRightLeft } from 'lucide-react'
+import { Ban, Check, PackageCheck, Plus, Printer, RotateCcw, Truck, X, ArrowRightLeft } from 'lucide-react'
 
 import { can } from '@/access/access'
-import type { StockTransfer } from '@/api/stock-transfers'
+import type { StockTransfer, StockTransferDocumentKind } from '@/api/stock-transfers'
 import type { TransferAccess } from '@/pages/stock-transfers/stock-transfer-detail-logic'
 import {
   canApproveOrRejectStockTransferRole,
@@ -63,6 +63,7 @@ export type StockTransferDetailActionRecord = StockTransfer & {
   approvePending: boolean
   receivePending: boolean
   returnPending: boolean
+  printPending: boolean
 }
 
 export type StockTransferDetailActionContext = {
@@ -72,6 +73,7 @@ export type StockTransferDetailActionContext = {
   ship: (transfer: StockTransfer) => void | Promise<void>
   receive: (transfer: StockTransfer) => void | Promise<void>
   returnUnreceived: (transfer: StockTransfer) => void | Promise<void>
+  printDocument: (transfer: StockTransfer, kind: StockTransferDocumentKind) => void | Promise<void>
 }
 
 export type StockTransferDetailActionDefinition = EntityActionDefinition<
@@ -144,6 +146,26 @@ export function createStockTransferDetailActions(
       isEnabled: (record) => record.access.canReturn && !record.returnPending,
       whenUnavailable: (record) => (record.access.canReturn ? 'disable' : 'hide'),
       run: (record, context) => context.returnUnreceived(record),
+    },
+    {
+      id: ENTITY_ACTION_IDS.stockTransferPrintPackingSlip,
+      kind: 'run',
+      label: t('inventory:actions.printPackingSlip'),
+      icon: Printer,
+      isAllowed: (access) => can(access, 'stock.transfer.read'),
+      isEnabled: (record) => record.access.canPrintPackingSlip && !record.printPending,
+      whenUnavailable: () => 'hide',
+      run: (record, context) => context.printDocument(record, 'packing-slip'),
+    },
+    {
+      id: ENTITY_ACTION_IDS.stockTransferPrintDeliveryNote,
+      kind: 'run',
+      label: t('inventory:actions.printDeliveryNote'),
+      icon: Printer,
+      isAllowed: (access) => can(access, 'stock.transfer.read'),
+      isEnabled: (record) => record.access.canPrintDeliveryNote && !record.printPending,
+      whenUnavailable: () => 'hide',
+      run: (record, context) => context.printDocument(record, 'delivery-note'),
     },
   ]
 }

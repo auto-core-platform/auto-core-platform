@@ -4,14 +4,19 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Header,
   Param,
+  ParseEnumPipe,
+  ParseUUIDPipe,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import {
@@ -29,6 +34,11 @@ import {
   StockTransferOpenStepsResponseDto,
   StockTransferResponseDto,
 } from './dto/stock-transfer-response.dto.js';
+import {
+  StockTransferDocumentKindEnum,
+  type StockTransferDocumentKind,
+} from './stock-transfer-document.html.js';
+import { StockTransferDocumentService } from './stock-transfer-document.service.js';
 import { StockTransferHistoryService } from './stock-transfer-history.service.js';
 import { StockTransferService } from './stock-transfer.service.js';
 
@@ -38,6 +48,7 @@ export class StockTransferController {
   constructor(
     private readonly stockTransferService: StockTransferService,
     private readonly historyService: StockTransferHistoryService,
+    private readonly documentService: StockTransferDocumentService,
   ) {}
 
   @Get()
@@ -78,6 +89,27 @@ export class StockTransferController {
   @ApiOkResponse({ type: [StockTransferHistoryEventDto] })
   history(@Param('id') id: string) {
     return this.historyService.history(id);
+  }
+
+  @Get(':id/document/:kind')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Packing slip (pick list by bin, APPROVED/SHIPPED, from-site membership) or delivery note (SHIPPED/COMPLETED) as PDF with Code 128 of the transfer number',
+  })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async document(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('kind', new ParseEnumPipe(StockTransferDocumentKindEnum))
+    kind: StockTransferDocumentKind,
+  ) {
+    const { filename, pdf } = await this.documentService.render(id, kind);
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${filename}"`,
+      length: pdf.length,
+    });
   }
 
   @Post()
