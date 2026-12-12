@@ -31,11 +31,20 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
+import { OnlineBookingSitesOverview } from './OnlineBookingSitesOverview'
 import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
 
-function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: boolean }) {
+function BookingLinkCard({
+  slug,
+  siteName,
+  canManage,
+}: {
+  slug: string | null
+  siteName: string | null
+  canManage: boolean
+}) {
   const { t } = useTranslation(['settings', 'common'])
   const updateMutation = useUpdateOnlineBookingSettings()
   const [draft, setDraft] = React.useState(slug ?? '')
@@ -80,7 +89,11 @@ function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: 
   return (
     <section className="space-y-3" data-testid="online-booking-link">
       <div className="flex items-center gap-1">
-        <h3 className="text-sm font-semibold">{t('settings:onlineBooking.link.title')}</h3>
+        <h3 className="text-sm font-semibold">
+          {siteName
+            ? t('settings:onlineBooking.link.titleSite', { site: siteName })
+            : t('settings:onlineBooking.link.title')}
+        </h3>
         <InfoHint label={t('settings:onlineBooking.link.info')}>{t('settings:onlineBooking.link.info')}</InfoHint>
       </div>
       {link && (
@@ -173,7 +186,10 @@ function AppointmentTypesCard() {
   return (
     <section className="space-y-3" data-testid="online-booking-types">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{t('settings:onlineBooking.types.title')}</h3>
+        <div className="flex items-center gap-1">
+          <h3 className="text-sm font-semibold">{t('settings:onlineBooking.types.title')}</h3>
+          <InfoHint label={t('settings:onlineBooking.types.info')}>{t('settings:onlineBooking.types.info')}</InfoHint>
+        </div>
         <Button
           type="button"
           className="max-sm:min-h-11"
@@ -261,7 +277,7 @@ export function OnlineBookingSettingsTab() {
   const [confirmOffOpen, setConfirmOffOpen] = React.useState(false)
 
   const handleToggle = async (enabled: boolean) => {
-    if (!enabled && (settings?.openRequestCount ?? 0) > 0) {
+    if (!enabled && ((settings?.openRequestCount ?? 0) > 0 || (settings?.sites.length ?? 0) > 1)) {
       setConfirmOffOpen(true)
       return
     }
@@ -294,6 +310,7 @@ export function OnlineBookingSettingsTab() {
           className="h-5 w-5"
         />
         <Label htmlFor="online-booking-enabled">{t('settings:onlineBooking.enabled')}</Label>
+        <span className="text-xs text-muted-foreground">{t('settings:onlineBooking.allSites')}</span>
         <InfoHint label={t('settings:onlineBooking.enabledHint')}>{t('settings:onlineBooking.enabledHint')}</InfoHint>
       </div>
       {!settings.emailDeliveryAvailable && (
@@ -311,20 +328,33 @@ export function OnlineBookingSettingsTab() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('settings:onlineBooking.disableTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('settings:onlineBooking.disableBody', { count: settings.openRequestCount })}
+              {t('settings:onlineBooking.disableSites', {
+                sites: settings.sites.map((site) => site.name).join(', '),
+              })}
+              {settings.openRequestCount > 0 && (
+                <>
+                  {' '}
+                  {t('settings:onlineBooking.disableBody', { count: settings.openRequestCount })}
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction className="max-sm:min-h-11" onClick={() => void saveEnabled(false)}>
-              {t('settings:onlineBooking.disableConfirm')}
+              {settings.openRequestCount > 0
+                ? t('settings:onlineBooking.disableConfirm')
+                : t('settings:onlineBooking.disableConfirmPlain')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       {settings.enabled && (
         <>
-          {(settings.publicSlug || canManage) && <BookingLinkCard slug={settings.publicSlug} canManage={canManage} />}
+          <OnlineBookingSitesOverview settings={settings} canManage={canManage} />
+          {(settings.publicSlug || canManage) && (
+            <BookingLinkCard slug={settings.publicSlug} siteName={settings.siteName} canManage={canManage} />
+          )}
           {settings.rules && <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />}
           <AppointmentTypesCard />
         </>

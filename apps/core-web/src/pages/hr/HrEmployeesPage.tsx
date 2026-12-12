@@ -29,11 +29,7 @@ export default function HrEmployeesPage() {
 
   return (
     <div className='space-y-4'>
-      <div className='flex items-center justify-between'>
-        <div>
-          <h2 className='text-2xl font-semibold tracking-tight'>{t('employees.pageTitle')}</h2>
-          <p className='text-muted-foreground'>{t('employees.pageDescription')}</p>
-        </div>
+      <div className='flex items-center justify-end'>
         <RegistryActionButton
           action={actions.create}
           record={{}}

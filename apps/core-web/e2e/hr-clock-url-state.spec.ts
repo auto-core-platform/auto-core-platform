@@ -1,0 +1,81 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { watchForErrors } from './utils/hr-employee-mocks'
+
+/**
+ * AUT-1385: /hr/clock keeps the chosen employee and day in the URL (?employee=<id>&day=YYYY-MM-DD),
+ * so reload, Back and shared links open the same view.
+ */
+const ZONE = 'Europe/Vienna'
+const ME_ID = '11111111-1111-4111-8111-111111111111'
+const SABINE_ID = '22222222-2222-4222-8222-222222222222'
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const emptyDay = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false }
+const clock = { timezone: ZONE, state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: emptyDay }
+
+async function mockHr(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+    route.fulfill(json({ employee: { id: ME_ID, name: 'Thomas Brunner', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 }, clockState: 'CLOCKED_OUT', remainingLeaveMinutes: 12875, timezone: ZONE })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) => route.fulfill(json(clock)))
+  await page.route(new RegExp(`/api/hr/attendance/${SABINE_ID}/clock`), (route) => route.fulfill(json(clock)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(emptyDay)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+    route.fulfill(json({
+      data: [
+        { id: ME_ID, name: 'Thomas Brunner', role: 'MECHANIC', isActive: true },
+        { id: SABINE_ID, name: 'Sabine Kern', role: 'MECHANIC', isActive: true },
+      ],
+      meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
+    })),
+  )
+}
+
+test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('WHEN employee and day are chosen THEN they are in the URL and survive reload and Back', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await new AutoCorePage(page, '').navigate('/hr/clock')
+
+    await page.getByLabel('Mitarbeiter').selectOption(SABINE_ID)
+    await page.getByLabel('Anwesenheitstag').fill('2025-12-05')
+    await expect(page).toHaveURL(new RegExp(`employee=${SABINE_ID}.*day=2025-12-05|day=2025-12-05.*employee=${SABINE_ID}`))
+
+    await page.reload()
+    await expect(page.getByLabel('Mitarbeiter')).toHaveValue(SABINE_ID)
+    await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('2025-12-05')
+    await testInfo.attach('hr-clock-url-state-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.goBack()
+    await expect(page.getByLabel('Anwesenheitstag')).not.toHaveValue('2025-12-05')
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN a link with parameters is opened THEN exactly that view shows', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await new AutoCorePage(page, '').navigate(`/hr/clock?employee=${SABINE_ID}&day=2025-12-05`)
+
+    await expect(page.getByLabel('Mitarbeiter')).toHaveValue(SABINE_ID)
+    await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('2025-12-05')
+    await expect(page.getByTestId('attendance-employee-heading')).toContainText('Sabine Kern')
+    await testInfo.attach('hr-clock-url-state-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN the URL has an unknown employee THEN the own name is shown', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await new AutoCorePage(page, '').navigate('/hr/clock?employee=33333333-3333-4333-8333-333333333333&day=nonsense')
+
+    await expect(page.getByLabel('Mitarbeiter')).toHaveValue(ME_ID)
+    await testInfo.attach('hr-clock-url-state-invalid-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+})
