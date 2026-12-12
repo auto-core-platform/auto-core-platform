@@ -152,7 +152,11 @@ export class ScannerPickingWriteService {
       // A same-value write is the row lock (no raw SQL): it waits for a concurrent pick or release of this
       // assignment and finds nothing to update once the assignment is released.
       const locked = await tx.tyreSetOutboundAssignment.updateMany({
-        where: { id: seen.id, released_at: null },
+        where: {
+          id: seen.id,
+          tenant_id: state.tenantId,
+          released_at: null,
+        },
         data: { assigned_at: seen.assigned_at },
       });
       if (locked.count === 0) {

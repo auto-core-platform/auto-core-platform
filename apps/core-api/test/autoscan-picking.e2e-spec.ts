@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { TyreStorageClock } from '../src/tyre-storage/tyre-storage.clock.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
@@ -13,6 +15,7 @@ import {
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
+  createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
   type TestTenantResult,
@@ -625,13 +628,39 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441, AUT-2443)', () => {
       },
       storage,
     );
+  /** The linked ACP user's id as the tyre event records it. */
+  const linkedFirebaseUid = async (scanner: Scanner) => {
+    const link = await tp().scannerUserLink.findFirstOrThrow({
+      where: { scanner_user_id: scanner.userId },
+      select: { user_id: true },
+    });
+    const user = await prisma.user.findFirstOrThrow({
+      where: { id: link.user_id },
+      select: { firebaseUid: true },
+    });
+    return user.firebaseUid;
+  };
   const checkOutsOf = (booked: Awaited<ReturnType<typeof book>>) =>
     tp().tyreSetEvent.findMany({
       where: { tyre_set_id: booked.set.id, event_type: 'CHECK_OUT' },
     });
 
+  /** Parts stock, reservations, order lines and invoices: a scan must leave all of them untouched. */
+  const bookingsOf = async () => ({
+    stockTransactions: await tp().inventoryTransaction.count(),
+    stockOnHand: (await tp().inventoryStock.findMany()).map(
+      (row) =>
+        `${row.id}:${row.quantity_on_hand.toString()}:${row.quantity_reserved.toString()}`,
+    ),
+    reservations: await tp().partsReservation.count(),
+    orderLines: await tp().workshopTaskLineItem.count(),
+    invoices: await tp().invoice.count(),
+    invoiceItems: await tp().invoiceItem.count(),
+  });
+
   it('12: the scan of the assigned label checks the set out once and returns the line as 1/1', async () => {
     const booked = await book({ day: FRIDAY, rack: 'RACK-A', bin: 'B9' });
+    const before = await bookingsOf();
 
     const result = await pick(booked);
 
@@ -648,7 +677,10 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441, AUT-2443)', () => {
       workshop_order_id: booked.order.id,
       from_location_id: loc['RACK-A'],
       bin_label: 'B9',
+      created_by_user_id: await linkedFirebaseUid(admin),
     });
+    // No parts-stock, order-line or invoice event comes with the tyre checkout.
+    expect(await bookingsOf()).toEqual(before);
     const stored = await tp().tyreSet.findFirstOrThrow({
       where: { id: booked.set.id },
     });
@@ -751,7 +783,27 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441, AUT-2443)', () => {
     expect(await checkOutsOf(booked)).toHaveLength(1);
   });
 
-  it('17: without tyre.set.check_out, outside the warehouse scope or in another site nothing is booked', async () => {
+  it('17: a truly concurrent ACP checkout and scan leave exactly one order-linked checkout', async () => {
+    const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
+
+    await Promise.all([
+      request(app.getHttpServer())
+        .post(`/api/tyre-sets/${booked.set.id}/check-out`)
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`,
+        )
+        .send({ workshopOrderId: booked.order.id }),
+      pick(booked),
+    ]);
+
+    expect(await checkOutsOf(booked)).toHaveLength(1);
+    const after = await pick(booked);
+    expect(after['StatusCode']).toBe('0');
+    expect(after['PickingLineItem']['ActualQuantity']).toBe('1.000');
+  });
+
+  it('18: without tyre.set.check_out, outside the warehouse scope or in another site nothing is booked', async () => {
     const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
 
     const asMechanic = await pick(booked, {}, mechanic);
@@ -764,7 +816,7 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441, AUT-2443)', () => {
     expect(await checkOutsOf(booked)).toHaveLength(0);
   });
 
-  it('18: FinishPickingList acknowledges, books nothing and leaves open lines available', async () => {
+  it('19: FinishPickingList acknowledges, books nothing and leaves open lines available', async () => {
     const booked = await book({ day: FRIDAY, rack: 'RACK-A' });
     const number = numberOf(FRIDAY, 'WH-1');
 
@@ -784,7 +836,7 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441, AUT-2443)', () => {
     expect(open['IsPickingFinished']).toBe('false');
   });
 
-  it("11: tenant scope: another tenant's assigned sets never appear and its list number opens nothing", async () => {
+  it("20: tenant scope: another tenant's assigned sets never appear and its list number opens nothing", async () => {
     const mine = await book({ day: FRIDAY, rack: 'RACK-A' });
 
     // A second tenant with the same warehouse code and a booking on the same day.
