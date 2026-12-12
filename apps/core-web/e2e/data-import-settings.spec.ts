@@ -4,7 +4,7 @@ import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
-import { collectFlowErrors } from './helpers/flow-errors'
+import { trackFlowErrors } from './helpers/flow-errors'
 
 type ImportJobMock = {
   id: string
@@ -320,7 +320,14 @@ test.describe('Data import settings wizard', () => {
 
   test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
-    const flowErrors = collectFlowErrors(page)
+    // Unmocked shell endpoints (sites, saved views) answer 502 without a backend; only app errors and failing import calls count.
+    const flowErrors = trackFlowErrors(page)
+    const failedImportCalls: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports') && res.status() >= 400 && !res.url().includes('mapping-profiles')) {
+        failedImportCalls.push(`${res.status()} ${res.url()}`)
+      }
+    })
     await installSettingsShellMocks(page)
     const { getUploadBody } = await installImportMocks(page, {})
 
@@ -363,7 +370,9 @@ test.describe('Data import settings wizard', () => {
     expect(body).not.toBeNull()
     expect(body!.includes(Buffer.from('Größinger', 'utf8'))).toBe(true)
     expect(body!.includes(Buffer.from([0xf6, 0xdf]))).toBe(false)
-    expect(flowErrors).toEqual([])
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 
   test('error-rows path: filter and download errors CSV', async ({ page }) => {
