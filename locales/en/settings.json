@@ -509,7 +509,31 @@
       "revoked": "API key revoked",
       "revokeFailed": "Failed to revoke API key"
     },
-    "retry": "Retry"
+    "retry": "Retry",
+    "requestsButton": "Access",
+    "requests": {
+      "title": "Access: {{name}}",
+      "description": "All requests made with this key, including refused ones.",
+      "empty": "No access yet.",
+      "loadFailed": "Failed to load access log",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{count}}",
+      "noScope": "No scope",
+      "outcomes": {
+        "EXECUTED": "Executed",
+        "REFUSED": "Refused",
+        "FAILED": "Failed"
+      },
+      "reasons": {
+        "revoked_or_expired": "Revoked or expired",
+        "unmapped_endpoint": "Route not enabled",
+        "rate_limited": "Too many requests",
+        "write_disabled": "Write access off",
+        "missing_scope": "Scope missing"
+      }
+    }
   },
   "scanner": {
     "infoLabel": "Notes on autoscan",

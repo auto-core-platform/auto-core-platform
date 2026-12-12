@@ -292,4 +292,107 @@ test.describe("Blueprint: API keys settings", () => {
     await expect(page.getByText(deErrorCode("HTTP_403"), { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: DE_SETTINGS.apiKeys.retry })).toBeVisible();
   });
+
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`shows executed and refused requests of one key (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockSettingsBootstrap(page);
+      await mockApiKeys(page, [seededKey]);
+      const requested: string[] = [];
+      await page.route(/\/api\/tenant-api-keys\/[^/]+\/requests/, async (route) => {
+        requested.push(new URL(route.request().url()).pathname);
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            total: 2,
+            page: 1,
+            pageSize: 10,
+            data: [
+              {
+                id: "req-2",
+                createdAt: "2026-12-06T10:36:00.000Z",
+                method: "GET",
+                route: "/api/public/v1/vehicles",
+                scope: "vehicles:read",
+                httpStatus: 403,
+                outcome: "REFUSED",
+                reason: "missing_scope",
+              },
+              {
+                id: "req-1",
+                createdAt: "2026-12-06T10:35:00.000Z",
+                method: "GET",
+                route: "/api/public/v1/customers",
+                scope: "customers:read",
+                httpStatus: 200,
+                outcome: "EXECUTED",
+                reason: null,
+              },
+            ],
+          }),
+        });
+      });
+
+      await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+      await rowFor(page, "Warehouse BI").getByRole("button", { name: DE_SETTINGS.apiKeys.requestsButton }).click();
+
+      const dialog = page.getByRole("dialog", { name: "Zugriffe: Warehouse BI" });
+      await expect(dialog).toBeVisible();
+      const entries = dialog.getByTestId("api-key-request");
+      await expect(entries).toHaveCount(2);
+      await expect(entries.nth(0)).toContainText("/api/public/v1/vehicles");
+      await expect(entries.nth(0)).toContainText("vehicles:read");
+      await expect(entries.nth(0)).toContainText(`${DE_SETTINGS.apiKeys.requests.outcomes.REFUSED} · HTTP 403`);
+      await expect(entries.nth(0)).toContainText(DE_SETTINGS.apiKeys.requests.reasons.missing_scope);
+      await expect(entries.nth(1)).toContainText(`${DE_SETTINGS.apiKeys.requests.outcomes.EXECUTED} · HTTP 200`);
+      expect(requested).toContain("/api/tenant-api-keys/key-warehouse-bi/requests");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+
+      await testInfo.attach(`api-key-requests-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
+
+  test("shows an empty state for a key without requests", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockApiKeys(page, [seededKey]);
+    await page.route(/\/api\/tenant-api-keys\/[^/]+\/requests/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [], total: 0, page: 1, pageSize: 10 }),
+      });
+    });
+
+    await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+    await rowFor(page, "Warehouse BI").getByRole("button", { name: DE_SETTINGS.apiKeys.requestsButton }).click();
+    const dialog = page.getByRole("dialog", { name: "Zugriffe: Warehouse BI" });
+    await expect(dialog.getByText(DE_SETTINGS.apiKeys.requests.empty)).toBeVisible();
+    await testInfo.attach("api-key-requests-empty-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("shows an error with retry when the request log cannot be loaded", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockApiKeys(page, [seededKey]);
+    await page.route(/\/api\/tenant-api-keys\/[^/]+\/requests/, async (route) => {
+      await route.fulfill({
+        status: 403,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Only tenant owners and admins can manage API keys." }),
+      });
+    });
+
+    await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+    await rowFor(page, "Warehouse BI").getByRole("button", { name: DE_SETTINGS.apiKeys.requestsButton }).click();
+    const dialog = page.getByRole("dialog", { name: "Zugriffe: Warehouse BI" });
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: DE_SETTINGS.apiKeys.requests.retry })).toBeVisible();
+    await testInfo.attach("api-key-requests-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
 });
