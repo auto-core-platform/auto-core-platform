@@ -1,3 +1,4 @@
+import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
 import type { ComponentProps } from 'react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -62,7 +63,7 @@ function getCustomerLabel(
     company_name?: string
   } | null,
 ) {
-  if (!customer) return '—'
+  if (!customer) return ''
   if (customer.type === 'COMPANY' && customer.company_name) return customer.company_name
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
@@ -131,7 +132,7 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.vin')} />
         ),
-        cell: ({ row }) => <span className="text-xs">{row.original.vin}</span>,
+        cell: ({ row }) => (row.original.vin ? <span className="text-xs">{row.original.vin}</span> : <EmptyValue />),
       },
       {
         accessorKey: 'plate',
@@ -139,6 +140,7 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.plate')} />
         ),
+        cell: ({ row }) => <ValueOrDash value={row.original.plate} />,
       },
       {
         accessorKey: 'customer',
@@ -151,7 +153,7 @@ function useVehicleListColumns(
           row.original.isStock ? (
             <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
           ) : (
-            row.original.customer
+            <ValueOrDash value={row.original.customer} />
           ),
       },
       ...customColumns,
@@ -200,13 +202,13 @@ export default function VehicleList() {
       id: vehicle.id,
       vehicle: `${vehicle.make} ${vehicle.model}`,
       year: vehicle.year,
-      vin: vehicle.vin || t('shared.notAvailable'),
-      plate: vehicle.plate || t('shared.notAvailable'),
+      vin: vehicle.vin ?? '',
+      plate: vehicle.plate ?? '',
       customer: getCustomerLabel(vehicle.customer),
       isStock: isStockRole(vehicle.inventory_role),
       custom_fields: vehicle.custom_fields,
     }))
-  }, [list.vehicles, t])
+  }, [list.vehicles])
 
   const pending = useVehiclePendingCreate(list, rows)
 

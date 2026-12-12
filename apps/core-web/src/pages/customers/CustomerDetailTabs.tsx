@@ -21,6 +21,7 @@ import { createCustomerPageActions } from '@/features/actions/customer-vehicle-p
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useAccess } from '@/access/use-access'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
+import { ValueOrDash } from '@/components/ui/empty-value'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import {
@@ -156,7 +157,6 @@ function PartyValidity({ row }: { row: CustomerVehicleRow }) {
 
 function VehiclesMobileList({ rows }: { rows: CustomerVehicleRow[] }) {
   const { t } = useTranslation('customers')
-  const notAvailable = t('detail.notAvailable')
 
   return (
     <ul data-testid='customer-vehicles-mobile-list' className='divide-y divide-border'>
@@ -181,11 +181,11 @@ function VehiclesMobileList({ rows }: { rows: CustomerVehicleRow[] }) {
             <div className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
               <span>
                 {t('detail.tables.plate')}:{' '}
-                <span className='text-foreground'>{row.vehicle.plate || notAvailable}</span>
+                <span className='text-foreground'><ValueOrDash value={row.vehicle.plate} /></span>
               </span>
               <span className='break-all'>
                 {t('detail.tables.vin')}:{' '}
-                <span className='text-foreground'>{row.vin || notAvailable}</span>
+                <span className='text-foreground'><ValueOrDash value={row.vin} /></span>
               </span>
               <span>
                 {t('detail.tables.role')}:{' '}
@@ -233,7 +233,6 @@ function VehiclesTab({ customerId, rows }: { customerId: string; rows: CustomerV
 function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
   const { t } = useTranslation('customers')
   const isMobile = useIsMobile()
-  const notAvailable = t('detail.notAvailable')
 
   if (isMobile) {
     return (
@@ -276,8 +275,8 @@ function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
                 })}
               >
                 <TableCell className='font-medium'>{row.vehicle.make} {row.vehicle.model}</TableCell>
-                <TableCell>{row.vehicle.plate || notAvailable}</TableCell>
-                <TableCell>{row.vin || notAvailable}</TableCell>
+                <TableCell><ValueOrDash value={row.vehicle.plate} /></TableCell>
+                <TableCell><ValueOrDash value={row.vin} /></TableCell>
                 <TableCell>{formatVehiclePartyRole(row.role)}</TableCell>
                 <TableCell><PartyValidity row={row} /></TableCell>
                 <TableCell>{row.is_active ? t('detail.partyStatus.active') : t('detail.partyStatus.ended')}</TableCell>
