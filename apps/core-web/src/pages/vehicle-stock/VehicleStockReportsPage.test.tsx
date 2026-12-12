@@ -269,8 +269,9 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Marke;Modell;Baujahr')
+      expect(csv).toContain('Status;Eingelagert am;Standzeit (Tage)')
       expect(csv).toContain('Angebotspreis (EUR);Kalk. Rohertrag (EUR);Stellplatz')
-      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;IN_STOCK;95;12345,60;15000,00;181,07;Halle 1')
+      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;Auf Lager;01.07.2026;95;12345,60;15000,00;181,07;Halle 1')
     })
   })
 

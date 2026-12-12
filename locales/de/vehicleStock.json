@@ -416,6 +416,7 @@
       "plate": "Kennzeichen",
       "role": "Bestandsrolle",
       "status": "Status",
+      "stockInDate": "Eingelagert am",
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",

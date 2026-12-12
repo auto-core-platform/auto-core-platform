@@ -45,6 +45,11 @@ function inventoryRoleLabel(role: string | null, t: ReportsTranslate) {
   return role
 }
 
+function stockStatusLabel(status: string | null, t: ReportsTranslate) {
+  if (!status) return ''
+  return t(`reports.stockStatus.${status}` as 'reports.stockStatus.IN_STOCK', { defaultValue: status })
+}
+
 function marginTaxLabel(marginTaxed: boolean, t: ReportsTranslate) {
   return marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
 }
@@ -58,6 +63,7 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
     t('reports.csvAge.plate'),
     t('reports.csvAge.role'),
     t('reports.csvAge.status'),
+    t('reports.csvAge.stockInDate'),
     t('reports.csvAge.daysInStock'),
     t('reports.csvAge.costBasisEur'),
     t('reports.csvAge.askingPriceEur'),
@@ -66,7 +72,7 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
   ]
   const body = rows.map((row) => [
     row.make, row.model, String(row.year), row.vin ?? '', row.plate ?? '', inventoryRoleLabel(row.inventory_role, t),
-    row.stock_status ?? '', row.days_in_stock === null ? '' : String(row.days_in_stock),
+    stockStatusLabel(row.stock_status, t), row.stock_in_date ? formatDate(row.stock_in_date) : '', row.days_in_stock === null ? '' : String(row.days_in_stock),
     csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '',
   ])
   return serializeCsv([header, ...body])
@@ -202,7 +208,7 @@ function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatM
   return [
     <ReportLink key="vehicle" to={`/vehicle-stock/${row.id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
     ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
-    roleLabel(row.inventory_role, t), row.stock_status ? t(`reports.stockStatus.${row.stock_status}` as 'reports.stockStatus.IN_STOCK', { defaultValue: row.stock_status }) : emDash,
+    roleLabel(row.inventory_role, t), stockStatusLabel(row.stock_status, t) || emDash,
     row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
     formatMoney(row.cost_basis),
     askingPriceCell(row, t, formatMoney),
