@@ -94,6 +94,26 @@ describe('Legal entity seller identity (e2e)', () => {
     expect(response.body.seller_readiness.missing_fields).toContain('vat_id');
   });
 
+  it('stores UID compact and uppercase like the IBAN', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
+    const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantA.tenantId },
+    });
+
+    const response = await request(app.getHttpServer())
+      .patch(`/legal-entities/${entity.id}`)
+      .set('Authorization', authHeader(tenantA))
+      .send({ vatId: 'atu 1234 5678', iban: 'at61 1904 3002 3457 3201' })
+      .expect(200);
+
+    expect(response.body).toEqual(
+      expect.objectContaining({
+        vatId: 'ATU12345678',
+        iban: 'AT611904300234573201',
+      }),
+    );
+  });
+
   it('rejects malformed supplied bank and tax identifiers', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
     const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
