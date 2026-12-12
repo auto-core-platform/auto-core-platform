@@ -110,11 +110,8 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
     state.period,
   )
   const response = readiness.data
-  const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
-  const { emptyState, resetAction } = useReadinessEmptyState(
-    state,
-    !readiness.isLoading && (response?.data.length ?? 0) === 0,
-  )
+  const exportAllRows = exportAllRowsFor(filters)
+  const { emptyState, resetAction } = useReadinessEmptyState(state, isLoadedEmpty(readiness))
 
   if (readiness.error) return <ReadinessLoadError error={readiness.error} />
 
@@ -164,4 +161,12 @@ function ReadinessLoadError({ error }: { error: unknown }) {
       </AlertDescription>
     </Alert>
   )
+}
+
+function exportAllRowsFor(filters: ReturnType<typeof useAccountingExportReadinessState>['filters']) {
+  return filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
+}
+
+function isLoadedEmpty(readiness: ReturnType<typeof useAccountingExportReadinessState>['readiness']) {
+  return !readiness.isLoading && (readiness.data?.data.length ?? 0) === 0
 }
