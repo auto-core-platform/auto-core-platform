@@ -42,9 +42,9 @@ test.describe('margin percent column on a phone', () => {
     await page.goto('/vehicle-stock/reports');
     await page.getByRole('tab', { name: 'Rohertrag' }).click();
 
-    await expect(page.locator('[data-report-cards] li').first()).toContainText('15,5');
-    await expect(page.locator('[data-report-cards] li').nth(1)).toContainText('21,5');
-    await page.locator('[data-report-cards] li').first().scrollIntoViewIfNeeded();
+    await expect(page.locator('[data-report-cards] li').first()).toContainText(/15,5\s%/);
+    await expect(page.locator('[data-report-cards] li').nth(1)).toContainText(/21,5\s%/);
+    await page.locator('[data-report-cards]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await testInfo.attach('vehicle-stock-margin-percent-cards-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
