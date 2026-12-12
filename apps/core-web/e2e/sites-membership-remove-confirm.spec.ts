@@ -29,7 +29,7 @@ const membership = {
   tenantMember: { role: 'ADMIN' },
 }
 
-async function openSites(page: Page, deleteStatus = 204, opts: { width?: number; tenantMembers?: unknown[] } = {}) {
+async function openSites(page: Page, deleteStatus = 204, opts: { width?: number; tenantMembers?: unknown[]; siteOverrides?: Partial<typeof site> } = {}) {
   const deletes: string[] = []
   await page.setViewportSize({ width: opts.width ?? 375, height: opts.width ? 1024 : 812 })
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) => route.fulfill(json([])))
@@ -38,7 +38,7 @@ async function openSites(page: Page, deleteStatus = 204, opts: { width?: number;
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([site])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([{ ...site, ...opts.siteOverrides }])))
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/sites\/[^/]+\/memberships(\/.*)?$/), (route) => {
     if (route.request().method() === 'DELETE') {
       deletes.push(route.request().url())
@@ -108,11 +108,24 @@ test.describe('Site membership removal confirmation (AUT-1645)', () => {
     await testInfo.attach('site-members-all-assigned-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('AUT-1663: site table at 768px shows name and legal entity in full', async ({ page }, testInfo) => {
-    await openSites(page, 204, { width: 768, tenantMembers: [tenantMember] })
-    for (const text of ['Wien', 'Example GmbH']) {
-      const cell = page.getByRole('cell', { name: text, exact: true }).first()
+  test('AUT-1663: site table at 768px wraps long name and legal entity in full', async ({ page }, testInfo) => {
+    const name = 'Autohaus Graz Zentrum Süd Werkstatt und Service'
+    const entity = 'Beispiel Fahrzeughandel und Service GmbH'
+    await openSites(page, 204, {
+      width: 768,
+      tenantMembers: [tenantMember],
+      siteOverrides: { name, legal_entity: { id: 'le-1', name: entity, country_iso: 'AT' } },
+    })
+    for (const text of [name, entity]) {
+      const cell = page.getByRole('cell', { name: text, exact: true })
       await expect(cell).toBeVisible()
+      expect((await cell.boundingBox())?.width).toBeGreaterThanOrEqual(128)
+      const lines = await cell.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size
+      })
+      expect(lines).toBeGreaterThan(1)
       expect(await cell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
     }
     await testInfo.attach('sites-table-names-de-768', { body: await page.screenshot(), contentType: 'image/png' })
