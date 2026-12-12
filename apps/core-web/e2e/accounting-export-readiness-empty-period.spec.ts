@@ -33,6 +33,7 @@ test.describe('Accounting export readiness empty states (AUT-1306)', () => {
       const empty = page.getByRole('cell', { name: /Im Zeitraum \d{2}\.\d{2}\.\d{4}–\d{2}\.\d{2}\.\d{4} gibt es keine Belege\./ });
       await expect(empty).toBeVisible();
       await expect(page.getByText('Keine Belege entsprechen diesen Filtern.')).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Zusammenfassung Bereitschaft' })).toHaveText(/Belege\s*0\s*Exportierbar\s*0\s*.*Blockiert\s*0/);
       await testInfo.attach(`accounting-export-readiness-empty-period-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',

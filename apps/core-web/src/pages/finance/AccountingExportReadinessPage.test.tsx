@@ -420,6 +420,16 @@ describe('AccountingExportReadinessPage', () => {
     expect(empty.queryByRole('button')).toBeNull()
   })
 
+  it('WHEN the URL carries ?action=accountingExportReadiness.resetFilters THEN reason, kind and search are cleared (AUT-1306, Cmd+K)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-03-01&dateTo=2026-03-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&action=accountingExportReadiness.resetFilters`,
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: undefined, documentKind: undefined, dateFrom: '2026-03-01' }),
+    )
+  })
+
   it('WHEN the URL carries ?action=accountingExportReadiness.currentMonth THEN the current month is queried (AUT-1306, Cmd+K)', () => {
     renderPage(
       `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2020-11-01&dateTo=2020-11-30&action=accountingExportReadiness.currentMonth`,

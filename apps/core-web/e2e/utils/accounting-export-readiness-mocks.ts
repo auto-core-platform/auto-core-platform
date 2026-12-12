@@ -86,6 +86,22 @@ function toRow(doc: MockReadinessDocument) {
   };
 }
 
+/** Counts and gross sums of the given rows, like the API's summary of the requested period. */
+function summaryOf(rows: ReturnType<typeof toRow>[]) {
+  const sum = (status: string) =>
+    rows.filter((row) => row.status === status).reduce((total, row) => total + Number(row.grossTotal ?? 0), 0).toFixed(2);
+  const blocked = rows.filter((row) => row.status === 'BLOCKED').length;
+  return {
+    documentCount: rows.length,
+    exportableCount: rows.length - blocked,
+    blockedCount: blocked,
+    exportableGross: sum('EXPORTABLE'),
+    blockedGross: sum('BLOCKED'),
+    documentKinds: [],
+    reasons: [],
+  };
+}
+
 function isInPeriod(date: string, params: URLSearchParams) {
   return date >= (params.get('dateFrom') ?? '') && date <= (params.get('dateTo') ?? '');
 }
@@ -103,8 +119,6 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
   if (options.session) await mockSession(page, options.session);
   const entity = options.entity ?? createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });
   const rows = options.documents.map(toRow);
-  const sum = (status: string) =>
-    rows.filter((row) => row.status === status).reduce((total, row) => total + Number(row.grossTotal ?? 0), 0).toFixed(2);
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([entity]) }),
   );
@@ -115,7 +129,6 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
     const current = Number(url.searchParams.get('page') ?? 1);
     const inPeriod = options.filterByPeriod ? rows.filter((row) => isInPeriod(row.date, url.searchParams)) : rows;
     const matching = options.applyQuery === false ? inPeriod : applyQuery(inPeriod, url.searchParams);
-    const blocked = rows.filter((row) => row.status === 'BLOCKED').length;
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -126,16 +139,7 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
         periodClosed: true,
         lockDate: null,
         exportProfile: { configured: true, canGenerate: true, gaps: [] },
-        summary: {
-          documentCount: rows.length,
-          exportableCount: rows.length - blocked,
-          blockedCount: blocked,
-          exportableGross: sum('EXPORTABLE'),
-          blockedGross: sum('BLOCKED'),
-          documentKinds: [],
-          reasons: [],
-          ...options.summary,
-        },
+        summary: { ...summaryOf(inPeriod), ...options.summary },
         tenantWideBlockers: [],
         data: matching.slice((current - 1) * limit, current * limit),
         meta: { total: matching.length, page: current, limit, pageCount: Math.max(1, Math.ceil(matching.length / limit)) },
