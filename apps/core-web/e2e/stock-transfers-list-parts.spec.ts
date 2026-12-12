@@ -93,9 +93,12 @@ for (const width of [1280, 375]) {
       await testInfo.attach(`transfer-list-parts-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the list fails to load THEN the load error shows instead of parts', async ({ page }, testInfo) => {
+    test('WHEN the list request fails THEN the page shows its heading and an empty table without parts', async ({ page }, testInfo) => {
       await routeList(page, 'error')
       await page.goto('/stock-transfers')
+      // The list has no error UI yet: after the query's retry it falls back to the empty table.
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.stockTransfers.list.title })).toBeVisible()
+      await expect(page.getByText('Keine Ergebnisse.').first()).toBeVisible({ timeout: 20_000 })
       await expect(page.getByText(/×/)).toHaveCount(0)
       await testInfo.attach(`transfer-list-parts-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

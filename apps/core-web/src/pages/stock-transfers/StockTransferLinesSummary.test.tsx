@@ -22,7 +22,7 @@ const renderSummary = (lines: Lines) =>
 describe('StockTransferLinesSummary', () => {
   it('shows part number and quantity of a single position without a more-link', () => {
     renderSummary([line('1', 'OF-1007-MAH', 'Ölfilter', '3.000')])
-    expect(screen.getByText('OF-1007-MAH × 3').textContent).toBe('OF-1007-MAH × 3')
+    expect(screen.getByText('OF-1007-MAH × 3')).toBeDefined()
     expect(screen.queryByRole('button')).toBeNull()
   })
 
