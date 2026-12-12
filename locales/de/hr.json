@@ -323,6 +323,13 @@
       "cancelFailed": "Urlaubsbuchung konnte nicht storniert werden"
     },
     "holidaysMissingOpenDays": "Für {{year}} sind keine Feiertage hinterlegt – Feiertage zählen als Öffnungstage.",
+    "bookedToast": {
+      "message": "Urlaub gebucht: {{name}}, {{range}} ({{charged}})",
+      "show": "Anzeigen",
+      "undo": "Rückgängig",
+      "undone": "Buchung storniert",
+      "undoFailed": "Stornieren fehlgeschlagen"
+    },
     "bookingSheet": {
       "viewTitle": "Urlaubsbuchung",
       "bookTitle": "Urlaub buchen",
