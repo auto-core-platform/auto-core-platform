@@ -152,10 +152,9 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     <Input
                       type="number"
                       aria-label={t('columns.qty')}
-                      className="@max-3xl:min-h-11"
                       value={line.quantity}
                       aria-invalid={overDelivery !== null}
-                      className="aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
+                      className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>
                         form.updateLine(line.tempId, { quantity: parseNumber(event.target.value) })
                       }
