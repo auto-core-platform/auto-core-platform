@@ -21,6 +21,7 @@ const site = {
   legal_entity: { id: 'le-1', name: 'Example GmbH', country_iso: 'AT' },
   _count: { memberships: 1, bays: 0, storageLocations: 0 },
 }
+const tenantMember = { userId: 'user-1', email: 'testauto@auto.core.at', firstName: 'Selma', lastName: 'Test', role: 'ADMIN', isActive: true }
 const membership = {
   id: 'ms-1',
   user_id: 'user-1',
@@ -28,12 +29,12 @@ const membership = {
   tenantMember: { role: 'ADMIN' },
 }
 
-async function openSites(page: Page, deleteStatus = 204) {
+async function openSites(page: Page, deleteStatus = 204, opts: { width?: number; tenantMembers?: unknown[] } = {}) {
   const deletes: string[] = []
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.setViewportSize({ width: opts.width ?? 375, height: opts.width ? 1024 : 812 })
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })),
+    route.fulfill(json({ data: opts.tenantMembers ?? [], meta: { total: opts.tenantMembers?.length ?? 0, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
@@ -80,5 +81,40 @@ test.describe('Site membership removal confirmation (AUT-1645)', () => {
     await expect.poll(() => deletes.length).toBe(1)
     await expect(page.locator('[data-sonner-toast]')).toBeVisible()
     await testInfo.attach('site-membership-remove-failed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-1663: all members assigned explains the empty picker and links to the invite', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await openSites(page, 204, { width: 1440, tenantMembers: [tenantMember] })
+    const hint = page.getByTestId('site-members-all-assigned')
+    await expect(hint).toContainText('Alle Teammitglieder sind diesem Standort bereits zugeordnet')
+    await expect(hint.getByRole('link', { name: '+ Mitglied einladen' })).toHaveAttribute('href', '/settings/team')
+    await expect(page.locator('#site-member-add')).toBeDisabled()
+    await testInfo.attach('site-members-all-assigned-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-1663: no hint while members are still available', async ({ page }) => {
+    await openSites(page, 204, { width: 1440, tenantMembers: [tenantMember, { ...tenantMember, userId: 'user-2', email: 'max@example.com' }] })
+    await expect(page.locator('#site-member-add')).toBeEnabled()
+    await expect(page.getByTestId('site-members-all-assigned')).toHaveCount(0)
+  })
+
+  test('AUT-1663: all-assigned hint is usable at 375px', async ({ page }, testInfo) => {
+    await openSites(page, 204, { tenantMembers: [tenantMember] })
+    const link = page.getByRole('link', { name: '+ Mitglied einladen' })
+    await expect(link).toBeVisible()
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('site-members-all-assigned-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-1663: site table at 768px shows name and legal entity in full', async ({ page }, testInfo) => {
+    await openSites(page, 204, { width: 768, tenantMembers: [tenantMember] })
+    for (const text of ['Wien', 'Example GmbH']) {
+      const cell = page.getByRole('cell', { name: text, exact: true }).first()
+      await expect(cell).toBeVisible()
+      expect(await cell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    }
+    await testInfo.attach('sites-table-names-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

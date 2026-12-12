@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -35,7 +36,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
-import { Link } from 'react-router-dom'
+import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 
 type SiteMember = {
   email: string
@@ -48,9 +49,18 @@ function memberLabel(member: SiteMember) {
   return fullName ? `${fullName} (${member.email})` : member.email
 }
 
-/** The label wraps instead of truncating, so name and address stay readable at tablet width. */
+/** max-w-px holds the column at the leftover width, so the label truncates instead of breaking inside the address. */
 function SiteMemberCell({ user }: { user: SiteMember }) {
-  return <TableCell className="min-w-40 break-words">{memberLabel(user)}</TableCell>
+  const label = memberLabel(user)
+  return (
+    <TableCell className="max-w-px">
+      <TruncatedValueTooltip value={label}>
+        <span className="block truncate" title={label}>
+          {label}
+        </span>
+      </TruncatedValueTooltip>
+    </TableCell>
+  )
 }
 
 export function SitesSettingsTab() {
@@ -139,9 +149,7 @@ export function SitesSettingsTab() {
               <Label htmlFor="site-member-add">{t('sites.memberships.addLabel')}</Label>
               <Select value={userToAdd} onValueChange={setUserToAdd} disabled={noMembersLeft}>
                 <SelectTrigger id="site-member-add">
-                  <SelectValue
-                    placeholder={noMembersLeft ? t('sites.memberships.allAssigned') : t('sites.memberships.addPlaceholder')}
-                  />
+                  <SelectValue placeholder={t('sites.memberships.addPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
                   {availableMembers.map((member) => (
