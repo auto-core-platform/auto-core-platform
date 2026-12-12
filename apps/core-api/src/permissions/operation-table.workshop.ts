@@ -709,6 +709,28 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_TECH,
     'site',
   ),
+  'TyreOutboundAssignmentController.listPickable': op(
+    'tyre.set.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'TyreOutboundAssignmentController.getForOrder': op(
+    'tyre.set.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'TyreOutboundAssignmentController.assign': op(
+    'tyre.set.check_out',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreOutboundAssignmentController.release': op(
+    'tyre.set.check_out',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.byCustomer': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.byVehicle': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.list': op('tyre.set.read', BACK_OFFICE, 'site'),

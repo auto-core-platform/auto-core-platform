@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type BayKind } from '@prisma/client';
 import type {
   WorkshopCapacityBayDto,
   WorkshopCapacityCellDto,
@@ -48,6 +48,7 @@ export type CapacityOrderRow = {
 export type CapacityBayInput = {
   id: string;
   name: string;
+  kind: BayKind;
   sortOrder: number;
   isActive: boolean;
 };
@@ -192,6 +193,7 @@ export function buildCapacityBays(input: {
   return input.bays.map((bay) => ({
     id: bay.id,
     name: bay.name,
+    kind: bay.kind,
     sortOrder: bay.sortOrder,
     isActive: bay.isActive,
     days: input.days.map(({ date }) => {

@@ -5,7 +5,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from '
 import { CapacityCell } from './CapacityCell'
 import { CapacityGridHeader } from './CapacityGridHeader'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
-import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
+import { bayKindLabel, plannerBayLabel, useBayKindLabels } from '@/features/workshop/planner/planner-bay-label'
 import { useCapacityCellActions } from './use-capacity-cell-actions'
 import { CapacityTotalsRow } from './CapacityTotalsRow'
 
@@ -15,6 +15,7 @@ type CapacityWeekGridProps = {
 
 export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
   const { t } = useTranslation('workshop')
+  const bayKindLabels = useBayKindLabels()
   const cellActions = useCapacityCellActions(week)
   const hasUnassigned = week.unassigned.some((cell) => cell.orders.length > 0)
 
@@ -44,7 +45,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
             </TableRow>
           ) : null}
           {week.bays.map((bay) => {
-            const bayLabel = plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'))
+            const bayLabel = plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'), bayKindLabel(bay, bayKindLabels))
             return (
             <TableRow key={bay.id} className="border-0 hover:bg-transparent">
               <TableHead

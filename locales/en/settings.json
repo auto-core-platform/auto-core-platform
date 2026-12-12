@@ -364,8 +364,8 @@
     "costRange": {
       "all": "All",
       "from": "from {{amount}}",
-      "to": "up to {{amount}}",
-      "between": "{{min}} – {{max}}"
+      "to": "below {{amount}}",
+      "between": "{{min}} to below {{max}}"
     },
     "yes": "Yes",
     "no": "No",
@@ -391,13 +391,14 @@
       "allBrands": "All brands",
       "revenueGroup": "Revenue group (optional)",
       "allRevenueGroups": "All revenue groups",
-      "costMin": "Min. purchase price (€)",
-      "costMax": "Max. purchase price (€)",
+      "costMin": "From (€)",
+      "costMax": "Below (€)",
       "rounding": "Rounding strategy",
       "useSupplierRrp": "Prefer supplier RRP when available",
       "active": "Margin rule active",
       "saveChanges": "Save changes",
-      "create": "Create rule"
+      "create": "Create rule",
+      "priorityTaken": "Priority {{priority}} is already taken. Choose a free priority."
     },
     "rounding": {
       "NONE": "No rounding",
@@ -417,7 +418,7 @@
     },
     "toast": {
       "nameRequired": "Please enter a name",
-      "costRangeInvalid": "Minimum purchase price cannot exceed maximum purchase price",
+      "costRangeInvalid": "Minimum purchase price must be below “Below”",
       "markupNegative": "Markup cannot be negative",
       "updated": "Margin rule updated",
       "created": "Margin rule created",
@@ -429,6 +430,10 @@
       "title": "Delete margin rule?",
       "description": "Delete margin rule \"{{name}}\"? This cannot be undone.",
       "confirm": "Confirm delete"
+    },
+    "conflict": {
+      "shadowed": "Covered by \"{{name}}\"",
+      "sharedPriority": "Same priority: order unclear"
     }
   },
   "apiKeys": {
@@ -1202,7 +1207,8 @@
     "columns": {
       "name": "Name",
       "active": "Active",
-      "sortOrder": "Sort Order"
+      "sortOrder": "Sort Order",
+      "kind": "Type"
     },
     "active": "Active",
     "inactive": "Inactive",
@@ -1212,9 +1218,9 @@
       "description": "Add a physical workshop bay.",
       "name": "Name",
       "namePlaceholder": "Bay name",
-      "sortOrder": "Sort Order",
       "saving": "Saving...",
-      "create": "Create"
+      "create": "Create",
+      "kind": "Type"
     },
     "search": {
       "active": "active",
@@ -1234,7 +1240,9 @@
       "updateStatusFailed": "Failed to update bay status",
       "sortOrderUpdated": "Bay sort order updated",
       "updateSortOrderFailed": "Failed to update bay sort order",
-      "impactFailed": "Could not check bookings"
+      "impactFailed": "Could not check bookings",
+      "kindUpdated": "Bay type updated",
+      "updateKindFailed": "Bay type could not be updated"
     },
     "deactivate": {
       "title": "Deactivate bay?",
@@ -1242,6 +1250,12 @@
       "openOrders_other": "{{count}} open orders on {{name}}. Reschedule first?",
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
+    },
+    "kinds": {
+      "LIFT": "Lift",
+      "ALIGNMENT": "Alignment rig",
+      "WASH": "Wash bay",
+      "OTHER": "Other"
     }
   },
   "team": {
@@ -2251,7 +2265,27 @@
       "deactivate": "Deactivate",
       "createTitle": "New appointment type",
       "editTitle": "Edit appointment type",
-      "saved": "Appointment type saved"
+      "saved": "Appointment type saved",
+      "requiredBay": "Required bay",
+      "anyBay": "Any bay",
+      "bayKinds": {
+        "LIFT": "Lift",
+        "ALIGNMENT": "Alignment rig",
+        "WASH": "Wash bay",
+        "OTHER": "Other"
+      }
+    },
+    "rules": {
+      "title": "Rules",
+      "info": "Apply at once to the slot list and booking. At a limit customers are asked to call the workshop.",
+      "minLeadHours": "Lead time (h)",
+      "maxDaysAhead": "Horizon (days)",
+      "dailyOnlineCap": "Max online bookings/day",
+      "onlineSharePercent": "Capacity share (%)",
+      "holdTtlHours": "Reservation (h)",
+      "range": "{{min}}–{{max}}",
+      "save": "Save rules",
+      "saved": "Rules saved"
     },
     "disableTitle": "Turn off online booking?",
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",

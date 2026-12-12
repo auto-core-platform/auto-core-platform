@@ -19,6 +19,15 @@ export const MAX_APPOINTMENT_TYPE_NAME_LENGTH = 80;
 export const MIN_APPOINTMENT_TYPE_DURATION_MINUTES = 1;
 export const MAX_APPOINTMENT_TYPE_DURATION_MINUTES = 600;
 
+/** Bounds of the per-site booking rules (hold 2-72 h from the schema contract, AUT-2181). */
+export const ONLINE_BOOKING_RULE_LIMITS = {
+  minLeadHours: { min: 0, max: 720 },
+  maxDaysAhead: { min: 1, max: 365 },
+  dailyOnlineCap: { min: 1, max: 100 },
+  onlineSharePercent: { min: 1, max: 100 },
+  holdTtlHours: { min: 2, max: 72 },
+} as const;
+
 export const MAX_PUBLIC_SLUG_LENGTH = 48;
 export const PUBLIC_SLUG_PATTERN = /^[a-z0-9-]{3,48}$/;
 

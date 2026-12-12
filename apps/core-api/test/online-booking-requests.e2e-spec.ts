@@ -22,6 +22,7 @@ import {
   runWithTenantContext,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { ThrottlerStorageService } from './support/throttler.shim.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const CODE = '123456';
@@ -114,14 +115,18 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
   }
 
   /** A request that passed submit: pending, code known. Written directly so the per-IP submit limit never matters. */
-  async function pendingRequest(email: string, plate: string): Promise<string> {
+  async function pendingRequest(
+    email: string,
+    plate: string,
+    appointmentTypeId = typeId,
+  ): Promise<string> {
     const id = randomUUID();
     await prisma.workshopBookingRequest.create({
       data: {
         id,
         tenant_id: tenantId,
         site_id: siteId,
-        appointment_type_id: typeId,
+        appointment_type_id: appointmentTypeId,
         customer_name: 'Max Muster',
         email,
         email_normalized: email.trim().toLowerCase(),
@@ -214,6 +219,11 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       })
     ).id;
     adminToken = createTestAuthToken(app.get(AuthService), tenant);
+  });
+
+  beforeEach(() => {
+    // The public verify route allows 20 calls per hour and IP; this spec makes more across its scenarios.
+    app.get(ThrottlerStorageService).reset();
   });
 
   afterAll(async () => {
@@ -384,6 +394,39 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     expect(staff.body.message).toMatch(/online booking request/);
   });
 
+  it('AUT-2181: WHEN staff change the rules THEN the public profile and the booking check use them at once', async () => {
+    const patchRules = (data: Record<string, number>) =>
+      request(app.getHttpServer())
+        .patch('/api/online-booking/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(data)
+        .expect(200);
+    const slot = slotAt(15, 10);
+    const before = await holdCount();
+
+    await patchRules({ minLeadHours: 720, holdTtlHours: 12 });
+    try {
+      const profile = await request(app.getHttpServer())
+        .get(api(''))
+        .expect(200);
+      expect(profile.body).toMatchObject({
+        minLeadHours: 720,
+        holdTtlHours: 12,
+      });
+      const tooSoon = await pendingRequest('lead1@example.com', 'W 701 AA');
+      const rejected = await verify(tooSoon, slot).expect(409);
+      expect(rejected.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+      expect(await holdCount()).toBe(before);
+    } finally {
+      await patchRules({ minLeadHours: 24, holdTtlHours: 24 });
+    }
+
+    const profile = await request(app.getHttpServer()).get(api('')).expect(200);
+    expect(profile.body).toMatchObject({ minLeadHours: 24, holdTtlHours: 24 });
+    const allowed = await pendingRequest('lead2@example.com', 'W 702 AA');
+    await verify(allowed, slot).expect(200);
+  });
+
   it('Scenario 6 / anti-criterion: WHEN ALTCHA or the code is missing or wrong THEN no hold is written and the slot stays free', async () => {
     const slot = slotAt(10, 10);
     const before = await holdCount();
@@ -477,5 +520,48 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       where: { id },
     });
     expect(row.status).toBe('PENDING_VERIFICATION');
+  });
+
+  it('AUT-2153: WHEN the type requires an alignment rig THEN a hold fails while only another bay is free and lands on the rig once it exists', async () => {
+    const rigType = await prisma.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Alignment',
+        default_duration_minutes: 60,
+        is_online_bookable: true,
+        required_bay_kind: 'ALIGNMENT',
+      },
+    });
+    const slot = slotAt(14, 10);
+    const rejected = await pendingRequest(
+      'rig1@example.com',
+      'W 601 AA',
+      rigType.id,
+    );
+
+    const res = await verify(rejected, slot).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+
+    const rig = await prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        name: 'Rig 1',
+        kind: 'ALIGNMENT',
+        sort_order: 2,
+      },
+    });
+    const accepted = await pendingRequest(
+      'rig2@example.com',
+      'W 602 AA',
+      rigType.id,
+    );
+    await verify(accepted, slot).expect(200);
+
+    const held = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id: accepted, tenant_id: tenantId },
+    });
+    expect(held.bay_id).toBe(rig.id);
+    expect(held.bay_id).not.toBe(bayId);
   });
 });
