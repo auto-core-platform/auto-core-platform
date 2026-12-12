@@ -16,7 +16,7 @@ const seedGroups = () => [
 ]
 
 async function open(page: import('@playwright/test').Page, groups: ReturnType<typeof seedGroups>, patched: unknown[], failPatch = false) {
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/legal-entities']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
   await page.route(AutoCorePage.apiRouteMatcher(ROUTE), (route) => route.fulfill(json(groups)))
