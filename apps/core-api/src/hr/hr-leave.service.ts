@@ -81,14 +81,8 @@ export class HrLeaveService {
       Number(formatLocalDate(new Date(), calendar.timezone).slice(0, 4));
 
     // Read-only: a missing balance is derived from the employee, never persisted.
-    const balance = (await this.prisma.employeeLeaveBalance.findUnique({
-      where: {
-        tenant_id_employee_id_year: {
-          tenant_id: tenantId,
-          employee_id: me.id,
-          year,
-        },
-      },
+    const balance = (await this.prisma.employeeLeaveBalance.findFirst({
+      where: { tenant_id: tenantId, employee_id: me.id, year },
     })) ?? {
       allowance_minutes: me.annual_leave_minutes,
       carryover_minutes: 0,

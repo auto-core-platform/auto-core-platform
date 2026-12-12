@@ -16,7 +16,6 @@ describe('HrLeaveService', () => {
     },
     employeeLeaveBalance: {
       findFirst: jest.fn(),
-      findUnique: jest.fn(),
       create: jest.fn(),
       upsert: jest.fn(),
       updateMany: jest.fn(),
@@ -688,7 +687,7 @@ describe('HrLeaveService', () => {
         id: 'emp-1',
         annual_leave_minutes: 12875,
       });
-      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue({
+      mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue({
         id: 'bal-1',
         employee_id: 'emp-1',
         year: 2026,
@@ -739,7 +738,7 @@ describe('HrLeaveService', () => {
         annual_leave_minutes: 12875,
         hired_on: null,
       });
-      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue(null);
+      mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
       mockPrisma.leaveRequest.findMany.mockResolvedValue([]);
 
       const result = await service.getMyLeave(2045);
