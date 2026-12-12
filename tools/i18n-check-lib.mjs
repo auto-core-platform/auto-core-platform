@@ -304,17 +304,6 @@ export function extractTranslationKeysFromSource(source, defaultNamespace, fileP
     }
   }
 
-  if (source.includes('SHELL_GLOSSARY_KEYS')) {
-    const arrayMatch = source.match(/SHELL_GLOSSARY_KEYS\s*=\s*\[([^\]]+)\]/)
-    if (arrayMatch) {
-      for (const term of arrayMatch[1].matchAll(/['"]([a-zA-Z]+)['"]/g)) {
-        for (const suffix of ['term', 'short', 'description']) {
-          keys.add(`glossary:${term[1]}.${suffix}`)
-        }
-      }
-    }
-  }
-
   return keys
 }
 

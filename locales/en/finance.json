@@ -538,8 +538,6 @@
     "form": {
       "logNewTitle": "Log new bill",
       "editTitle": "Edit bill: {{number}}",
-      "logNewSubtitle": "Import receipt lines and reconcile final vendor costs",
-      "editSubtitle": "Modify bill details and reconcile final costs",
       "summaryItems": "Items",
       "summaryTax": "Tax",
       "summaryTotal": "Total",

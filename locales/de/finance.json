@@ -538,8 +538,6 @@
     "form": {
       "logNewTitle": "Neue Eingangsrechnung erfassen",
       "editTitle": "Rechnung bearbeiten: {{number}}",
-      "logNewSubtitle": "Wareneingangszeilen importieren und Lieferantenkosten abstimmen",
-      "editSubtitle": "Rechnungsdetails anpassen und Endkosten abstimmen",
       "summaryItems": "Positionen",
       "summaryTax": "USt",
       "summaryTotal": "Gesamt",

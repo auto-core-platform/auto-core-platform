@@ -337,7 +337,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/employees')
-    await expect(page.getByRole('heading', { name: 'Mitarbeiter', level: 2 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Mitarbeiter' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toHaveCount(0)
     await page.keyboard.press('Control+k')
     const palette = page.getByRole('dialog')
