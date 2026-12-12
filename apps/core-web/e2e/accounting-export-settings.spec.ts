@@ -364,9 +364,9 @@ test.describe('Accounting export settings', () => {
         await expect(page.getByText('Manual invoice lines')).toHaveCount(0);
         await expect(page.getByText('Vehicle margin scheme')).toHaveCount(0);
       }
-      await page.getByText(fixed.labor, { exact: true }).first().scrollIntoViewIfNeeded();
+      await page.getByText('Parts / Goods 20%', { exact: true }).first().scrollIntoViewIfNeeded();
       await testInfo.attach(`aut-1654-fixed-source-categories-${language}-375`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       });
     });
