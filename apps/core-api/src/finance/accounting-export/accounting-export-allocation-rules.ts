@@ -48,6 +48,8 @@ export type AccountingExportAllocationRules = {
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
   taxRateIssue(taxRate: string): AccountingExportRuleIssue | null;
+  /** Whether the profile's file can carry this booking-row text (document number, booking text). */
+  textRule(value: string): boolean;
   /** Optional per-allocation check for text the export file cannot carry. */
   allocationIssue?(
     allocation: ResolvedAccountingAllocation,
@@ -71,6 +73,8 @@ export function buildDatevAllocationRules(
       vatAccount: marginScheme?.vatAccount ?? null,
     },
     taxRateIssue: () => null,
+    // DATEV: quoteDatevField + assertDatevEncodable accept what RZL accepts.
+    textRule: isRzlSafeText,
   };
 }
 
@@ -115,6 +119,7 @@ function buildAtStandardVatRules(
     countryIso: 'AT',
     unsupportedCountryMessage: `Only AT STANDARD VAT allocations can be exported with the ${name} profile.`,
     allowManualBu: profile.manualBuPerAllocation,
+    textRule: profile.textRule,
     // No approved RZL or BMD posting for margin-scheme documents: the switch never lifts them.
     marginScheme: { enabled: false, vatAccount: null },
     allocationIssue(allocation) {
