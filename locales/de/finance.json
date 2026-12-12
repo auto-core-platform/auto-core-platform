@@ -577,6 +577,9 @@
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "ofDelivered": "von {{max}}",
+      "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",
+      "overDelivery": "Mehr als geliefert ({{max}}). {{excess}} Stk. noch nicht eingegangen – Reklamation oder Wareneingang nachbuchen?",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",

@@ -163,9 +163,6 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
 
 export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>): BillLine {
   const nextLine = { ...line, ...updates }
-  if (typeof nextLine.maxQuantity === 'number' && nextLine.quantity > nextLine.maxQuantity) {
-    nextLine.quantity = nextLine.maxQuantity
-  }
   if (nextLine.quantity < 0) nextLine.quantity = 0
   if (nextLine.unitCost < 0) nextLine.unitCost = 0
   if (nextLine.taxRate < 0) nextLine.taxRate = 0
@@ -195,6 +192,16 @@ export function appendFreeTextLine(
 /** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
 export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
   return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
+}
+
+/** Quantity above the delivered quantity of a receipt line (AUT-1547); null when within it. */
+export function getOverDelivery(line: BillLine): { max: number; excess: number } | null {
+  if (typeof line.maxQuantity !== 'number' || line.quantity <= line.maxQuantity) return null
+  return { max: line.maxQuantity, excess: line.quantity - line.maxQuantity }
+}
+
+export function hasOverDelivery(lines: BillLine[]): boolean {
+  return lines.some((line) => getOverDelivery(line) !== null)
 }
 
 /** A manually added line without a purchase cost must be filled in before saving. */

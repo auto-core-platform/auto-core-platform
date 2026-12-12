@@ -577,6 +577,9 @@
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
+      "ofDelivered": "of {{max}}",
+      "overDeliveryBlocked": "Quantity exceeds delivery: fix lines, then post",
+      "overDelivery": "More than delivered ({{max}}). {{excess}} pcs not received yet – claim it or book the goods receipt?",
       "lineLimit": {
         "qty": "Quantity too large (max. {{max}})",
         "unitCost": "Price too high (max. {{max}})",
