@@ -396,6 +396,7 @@
     "INVALID_DOCUMENT_REFERENCE": "Invalid document reference.",
     "INVALID_EVIDENCE_PAYLOAD": "Invalid evidence payload.",
     "INVALID_INSPECTION_PAYLOAD": "Invalid inspection payload.",
+    "INVALID_INSPECTION_TIME": "Invalid inspection time.",
     "INVALID_MEASUREMENT_PAYLOAD": "Invalid measurement payload.",
     "INVALID_PAGINATION": "Invalid pagination.",
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Cannot post: a second person must post a count completed by you.",
