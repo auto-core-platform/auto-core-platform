@@ -203,7 +203,7 @@ export type MockCustomerVehicleParty = {
   valid_to: string | null;
   source: string;
   is_active: boolean;
-  vehicle: { id: string; make: string; model: string; plate: string | null };
+  vehicle: { id: string; make: string; model: string; plate: string | null; vin?: string | null };
 };
 
 type MockCustomerDetailResponse = MockCustomer & {

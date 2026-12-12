@@ -1,5 +1,5 @@
 import type { Access } from '@/access/access'
-import { useEffect, type ComponentProps, type MouseEvent } from 'react'
+import { useEffect, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -16,6 +16,7 @@ import type { ReportSort, ReportSortDirection } from './vehicle-stock-report-sor
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
+import { yearToDateInputRange } from '@/lib/date-utils'
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
 import { useVehicleStockReportsUrlState } from './use-vehicle-stock-reports-url-state'
@@ -135,6 +136,10 @@ async function exportReportCsv(
 
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
+function allCount(counts: Record<string, number> | undefined): number {
+  return Object.values(counts ?? {}).reduce((sum, value) => sum + value, 0)
+}
+
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary, failed, emDash }: {
   actions: ReportActions['buckets']
   record: VehicleStockReportsActionRecord
@@ -148,8 +153,9 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
   return actions.map((action, index) => {
     const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
     const count = failed ? emDash : value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
+    const quickFilter = value === 'over_90' && bucket !== value ? 'border-warning text-warning' : undefined
     return (
-      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
+      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} className={quickFilter} label={`${action.label} (${count})`} />
     )
   })
 }
@@ -334,6 +340,7 @@ export default function VehicleStockReportsPage() {
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
+  const hasNoRows = activeRows.length === 0 && !isLoading && !activeReport.isError
 
   const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1, sort: '' })
 
@@ -345,6 +352,9 @@ export default function VehicleStockReportsPage() {
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
+    resetFilters: () => update(tab === 'age'
+      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
+      : { ...yearToDateInputRange(), page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages, rangeInvalid)
@@ -354,7 +364,9 @@ export default function VehicleStockReportsPage() {
   const headerFor = tab === 'age' ? buildAgeHeaders : buildMarginHeaders
   const headers = headerFor(t, siteHeader)
 
-  const section: SectionBase = { headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
+  const emptyState = <ReportEmptyState tab={tab} searching={searching} action={<RegistryActionButton action={reportActions.resetFilters} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />} />
+
+  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
 
   return (
     <div className="space-y-6">
@@ -382,11 +394,9 @@ export default function VehicleStockReportsPage() {
         : <MarginSection {...section} marginReport={marginReport} range={marginRange} seller={seller} update={update} />}
 
       <ReportFooter
-        rangeInvalid={rangeInvalid}
+        hidden={rangeInvalid || hasNoRows}
         page={page}
         pageCount={activeReport.isError ? emDash : totalPages}
-        isEmpty={activeRows.length === 0 && !isLoading && !activeReport.isError}
-        searching={searching}
         t={t}
         reportActions={reportActions}
         actionRecord={actionRecord}
@@ -403,31 +413,27 @@ type ReportActionsProps = Pick<ReturnType<typeof useVehicleStockReportsActions>,
   actionContext: VehicleStockReportsActionContext
 }
 
-/** Page switcher and empty state below the report; both stay hidden while the margin date range is invalid. */
-function ReportFooter({ rangeInvalid, page, pageCount, isEmpty, searching, t, reportActions, actionRecord, actionContext, access }: ReportActionsProps & {
-  rangeInvalid: boolean
+/** Page switcher below the report; hidden while the margin date range is invalid or there are no rows. */
+function ReportFooter({ hidden, page, pageCount, t, reportActions, actionRecord, actionContext, access }: ReportActionsProps & {
+  hidden: boolean
   page: number
   pageCount: number | string
-  isEmpty: boolean
-  searching: boolean
   t: ReportsTranslate
 }) {
-  if (rangeInvalid) return null
+  if (hidden) return null
   return (
-    <>
-      <div className="flex items-center justify-between text-sm">
-        <span>{t('reports.pageSummary', { page, total: pageCount })}</span>
-        <div className="flex gap-2">
-          <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
-          <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
-        </div>
+    <div className="flex items-center justify-between text-sm">
+      <span>{t('reports.pageSummary', { page, total: pageCount })}</span>
+      <div className="flex gap-2">
+        <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
+        <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
       </div>
-      {isEmpty ? <ReportEmptyState searching={searching} /> : null}
-    </>
+    </div>
   )
 }
 
 type SectionBase = {
+  emptyState: ReactNode
   t: ReportsTranslate
   headers: ReportHeader[]
   formatMoney: (value: string | null) => string
@@ -470,7 +476,7 @@ function AgeFilterBar({ base, ageReport, filters }: {
   const { bucket, inventoryRole, stockStatus } = urlState
   return (
       <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
-        <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
+        <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} label={`${reportActions.bucketAll.label} (${ageReport.isError ? emDash : allCount(ageReport.data?.summary.bucket_counts)})`} />
         <ReportSearchField value={searchTerm} onChange={changeSearch} />
         <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} failed={ageReport.isError} emDash={emDash} />
         <AgeSelects t={t} inventoryRole={inventoryRole} stockStatus={stockStatus} update={update} />
@@ -483,7 +489,7 @@ function AgeSection({ base, ageReport, filters }: {
   ageReport: ReturnType<typeof useVehicleStockReportQueries>['ageReport']
   filters: AgeFilterState
 }) {
-  const { t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate } = base
+  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate } = base
   const ageRows = ageReport.data?.data ?? []
   const table = ageTable(ageRows, t, formatMoney, emDash, siteCell)
   return (
@@ -492,6 +498,7 @@ function AgeSection({ base, ageReport, filters }: {
       <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} />
       <GuardedReportTable
         query={ageReport}
+        emptyState={emptyState}
         loading={loading}
         headers={headers}
         sort={sort}
@@ -558,7 +565,7 @@ function MarginSection({ t, range, seller, update, marginReport, ...results }: S
   )
 }
 
-function MarginResults({ t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport }: SectionBase & {
+function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport }: SectionBase & {
   marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
 }) {
   const marginRows = marginReport.data?.data ?? []
@@ -569,6 +576,7 @@ function MarginResults({ t, headers, formatMoney, emDash, siteCell, loading, sor
       <MarginSellerTotals sellers={totals?.by_seller} formatMoney={formatMoney} />
       <GuardedReportTable
         query={marginReport}
+        emptyState={emptyState}
         loading={loading}
         headers={headers}
         sort={sort}
@@ -585,8 +593,9 @@ function MarginResults({ t, headers, formatMoney, emDash, siteCell, loading, sor
 type ReportQuery = { isError: boolean; error: unknown; refetch: () => unknown }
 
 /** A failed load shows the error with retry instead of an empty table. */
-function GuardedReportTable({ query, ...props }: ComponentProps<typeof ReportTable> & { query: ReportQuery }) {
+function GuardedReportTable({ query, emptyState, ...props }: ComponentProps<typeof ReportTable> & { query: ReportQuery; emptyState: ReactNode }) {
   if (query.isError) return <ReportLoadError error={query.error} onRetry={() => void query.refetch()} />
+  if (!props.loading && props.rows.length === 0) return <>{emptyState}</>
   return <ReportTable {...props} />
 }
 

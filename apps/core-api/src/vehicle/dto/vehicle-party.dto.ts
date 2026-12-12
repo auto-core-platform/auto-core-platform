@@ -157,6 +157,9 @@ export class CustomerVehiclePartyVehicleDto {
 
   @ApiProperty({ type: String, nullable: true })
   plate!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vin!: string | null;
 }
 
 /** A vehicle party seen from the customer detail ("vehicles by role"). */

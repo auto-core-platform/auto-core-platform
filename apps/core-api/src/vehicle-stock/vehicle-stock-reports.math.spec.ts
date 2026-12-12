@@ -5,6 +5,7 @@ import {
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
+  stockDayStartAtOffset,
   pickAskingPrice,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
@@ -30,13 +31,52 @@ describe('vehicle stock report calculations', () => {
     expect(stockAgeBucket(null)).toBeNull();
   });
 
-  it('counts completed calendar days from the stock-in date', () => {
+  it('counts calendar days in Vienna time from the stock-in date', () => {
+    // 2026-10-01T23:00Z is 02.10. 01:00 Vienna (CEST); asOf is 06.10. 03:00 Vienna.
     expect(
       daysInStock(
         new Date('2026-10-01T23:00:00Z'),
         new Date('2026-10-06T01:00:00Z'),
       ),
-    ).toBe(5);
+    ).toBe(4);
+  });
+
+  it('counts a stock-in at 00:30 Vienna as 0 days on the same Vienna day (class 0-30)', () => {
+    // 06.12. 00:30 Vienna (CET) = 05.12. 23:30 UTC; query 06.12. 10:00 Vienna.
+    const days = daysInStock(
+      new Date('2026-12-05T23:30:00Z'),
+      new Date('2026-12-06T09:00:00Z'),
+    );
+    expect(days).toBe(0);
+    expect(stockAgeBucket(days)).toBe('0_30');
+  });
+
+  it('rolls the day over at Vienna midnight for the query instant', () => {
+    const stockIn = new Date('2026-12-05T10:00:00Z');
+    expect(daysInStock(stockIn, new Date('2026-12-05T22:59:00Z'))).toBe(0);
+    expect(daysInStock(stockIn, new Date('2026-12-05T23:00:00Z'))).toBe(1);
+  });
+
+  it.each([30, 60, 90, 180])(
+    'keeps filter boundary %i and the row value consistent at Vienna midnight',
+    (limit) => {
+      const asOf = new Date('2026-12-06T09:00:00Z');
+      const start = stockDayStartAtOffset(limit, asOf);
+      const lastMomentBefore = new Date(start.getTime() - 1);
+      // Filter `gte start` means "at most `limit` days" for the row value.
+      expect(daysInStock(start, asOf)).toBe(limit);
+      expect(daysInStock(lastMomentBefore, asOf)).toBe(limit + 1);
+    },
+  );
+
+  it('places the day start across the DST change in Vienna time', () => {
+    // 90 days before 06.12. (CET) is 07.09. (CEST): midnight = 06.09. 22:00Z.
+    expect(
+      stockDayStartAtOffset(90, new Date('2026-12-06T09:00:00Z')).toISOString(),
+    ).toBe('2026-09-06T22:00:00.000Z');
+    expect(
+      stockDayStartAtOffset(0, new Date('2026-12-05T23:30:00Z')).toISOString(),
+    ).toBe('2026-12-05T23:00:00.000Z');
   });
 
   it('includes workshop cost and adjustments in current cost basis', () => {
@@ -78,7 +118,11 @@ describe('vehicle stock report calculations', () => {
     it.each([
       ['mixed dates', ['2026-12-09', '2026-12-04'], 2.5],
       ['ignores missing dates', ['2026-12-04', null, null], 5],
-      ['rounds to one decimal', ['2026-12-09', '2026-12-09', '2026-12-08'], 0.3],
+      [
+        'rounds to one decimal',
+        ['2026-12-09', '2026-12-09', '2026-12-08'],
+        0.3,
+      ],
       ['empty list', [], null],
       ['only missing dates', [null], null],
     ] as const)('%s', (_name, dates, expected) => {

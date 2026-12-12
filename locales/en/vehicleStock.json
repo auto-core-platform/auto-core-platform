@@ -35,7 +35,7 @@
       "mileage": "km",
       "kind": "Type",
       "reservedFor": "Reserved for",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "openRecallBadge": "Recall open",
     "standingDaysUnit": "{{count}} d",
@@ -63,8 +63,8 @@
     "since": "since {{date}}",
     "noReceivedAt": "Not received",
     "margin": "Margin",
-    "location": "Location",
-    "noLocation": "No location",
+    "location": "Parking spot",
+    "noLocation": "No parking spot",
     "plate": "Plate",
     "noPlate": "No plate",
     "kind": "Type",
@@ -173,6 +173,9 @@
     "receiveFailed": "Receive failed",
     "saveFailed": "Failed to save",
     "selectVendor": "Select vendor...",
+    "vendorSearch": "Search vendor...",
+    "vendorEmpty": "No vendor found",
+    "newVendor": "New vendor",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
     "missingHint": "Required to save: {{fields}}",
@@ -355,7 +358,8 @@
       "61_90": "61–90 days",
       "91_180": "91–180 days",
       "over_180": "Over 180 days",
-      "over_90": "Over 90 days"
+      "over_90": "Slow movers > 90 days",
+      "missing_date": "Date missing"
     },
     "stockStatus": {
       "IN_STOCK": "In stock",
@@ -370,6 +374,8 @@
       "retry": "Try again"
     },
     "empty": "No vehicles for this selection.",
+    "emptyMargin": "No invoiced sales in this period.",
+    "resetFilters": "Reset filters",
     "paginationPrev": "Previous",
     "paginationNext": "Next",
     "pageSummary": "Page {{page}} of {{total}}",
@@ -406,7 +412,7 @@
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
       "calcProfit": "Calc. gross profit",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "marginTable": {
       "invoiceDate": "Invoice date",
@@ -440,7 +446,7 @@
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
       "calcProfitEur": "Calc. gross profit (EUR)",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "csvMargin": {
       "invoiceDate": "Invoice date",

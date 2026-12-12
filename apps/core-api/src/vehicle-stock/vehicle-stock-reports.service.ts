@@ -26,6 +26,7 @@ import {
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
+  stockDayStartAtOffset,
   pickAskingPrice,
   averageDaysInStock,
   stockAgeBucket,
@@ -106,14 +107,12 @@ function paginationMeta(total: number, page: number, limit: number) {
 }
 
 function dateAtDayOffset(days: number): Date {
-  const date = new Date();
-  date.setUTCHours(0, 0, 0, 0);
-  date.setUTCDate(date.getUTCDate() - days);
-  return date;
+  return stockDayStartAtOffset(days, new Date());
 }
 
 function stockDateFilter(bucket?: string): Prisma.VehicleWhereInput {
   if (!bucket) return {};
+  if (bucket === 'missing_date') return { stock_received_at: null };
   const bounds: Record<string, readonly [number, number | null]> = {
     '0_30': [30, null],
     '31_60': [60, 30],
@@ -505,6 +504,7 @@ export class VehicleStockReportsService {
       '61_90',
       '91_180',
       'over_180',
+      'missing_date',
     ] as const;
     const sort = parseReportSort(params.sort, AGE_REPORT_SORT_FIELDS);
     const pageIds =

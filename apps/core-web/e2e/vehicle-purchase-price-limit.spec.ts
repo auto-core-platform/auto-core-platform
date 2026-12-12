@@ -9,11 +9,11 @@ import { pageOverflow } from './utils/phone-layout';
 const CASES = [
   {
     lang: 'de', width: 375, text: /Preis zu hoch \(max\. 9\.999\.999\.999,99\)/,
-    t: { vendor: 'Lieferant wählen…', vin: 'FIN', make: 'Marke', model: 'Modell', year: 'Baujahr', price: 'Einkaufspreis' },
+    t: { vendor: 'Lieferant', vendorSearch: 'Lieferant suchen…', vin: 'FIN', make: 'Marke', model: 'Modell', year: 'Baujahr', price: 'Einkaufspreis' },
   },
   {
     lang: 'en', width: 1280, text: /Price too high \(max\. 9,999,999,999\.99\)/,
-    t: { vendor: 'Select vendor...', vin: 'VIN', make: 'Make', model: 'Model', year: 'Year', price: 'Purchase price' },
+    t: { vendor: 'Vendor', vendorSearch: 'Search vendor...', vin: 'VIN', make: 'Make', model: 'Model', year: 'Year', price: 'Purchase price' },
   },
 ] as const;
 
@@ -37,7 +37,9 @@ for (const { lang, width, text, t } of CASES) {
       });
     });
     await new AutoCorePage(page, deVehicleStock.purchase.title).navigate('/vehicle-stock/purchases/new');
-    await page.locator('select').filter({ hasText: t.vendor }).selectOption({ label: 'Synthetic Vendor' });
+    await page.getByRole('combobox', { name: t.vendor, exact: true }).click();
+    await page.getByPlaceholder(t.vendorSearch).fill('Synthetic Vendor');
+    await page.getByRole('option', { name: 'Synthetic Vendor' }).click();
     await page.getByLabel(t.vin).fill('WVWZZZ1JZXW000001');
     await page.getByLabel(t.make).fill('Volkswagen');
     await page.getByLabel(t.model).fill('Golf VII');

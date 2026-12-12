@@ -14665,7 +14665,8 @@
                 "61_90",
                 "91_180",
                 "over_180",
-                "over_90"
+                "over_90",
+                "missing_date"
               ]
             }
           },
@@ -39121,13 +39122,18 @@
           "plate": {
             "type": "string",
             "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "make",
           "model",
-          "plate"
+          "plate",
+          "vin"
         ]
       },
       "CustomerVehiclePartyDto": {
