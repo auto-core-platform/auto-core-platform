@@ -9,7 +9,7 @@ import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readine
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
-/** Columns of the readiness table: document, type, date, site, status and the blocker reasons. */
+/** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden by default. */
 export function useReadinessColumns(legalEntityId: string): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
@@ -28,10 +28,44 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         ),
       },
       {
-        accessorKey: 'kind',
-        meta: { mobile: 'subtitle' },
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.type')} />,
-        cell: ({ row }) => <div>{t(`accountingExportReadiness.documentKind.${row.original.kind}`)}</div>,
+        id: 'reasons',
+        meta: { mobile: 'details' },
+        enableSorting: false,
+        accessorFn: (row) => row.blockers.map((blocker) => blocker.code).join(' '),
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.reasons')} />,
+        cell: ({ row }) =>
+          row.original.blockers.length === 0 ? (
+            <div>{missing}</div>
+          ) : (
+            <ul className="min-w-0 max-w-[360px] space-y-2 whitespace-normal break-words">
+              {row.original.blockers.map((blocker) => (
+                <li key={blocker.code} className="text-sm">
+                  <span className="font-medium">{t(`accountingExportReadiness.blockers.${blocker.code}`)}</span>
+                  <div
+                    role="presentation"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+                    }}
+                  >
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0">
+                      {t('accountingExportReadiness.whatToDoLabel')}
+                    </summary>
+                    <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
+                  </details>
+                  </div>
+                  <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
+                </li>
+              ))}
+            </ul>
+          ),
+      },
+      {
+        accessorKey: 'status',
+        meta: { mobile: 'status' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
+        cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
       {
         accessorKey: 'date',
@@ -40,11 +74,10 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         cell: ({ row }) => <div>{formatDate(row.original.date)}</div>,
       },
       {
-        id: 'site',
-        accessorFn: (row) => row.site?.code ?? '',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.site')} />,
-        meta: { mobile: 'hidden' },
-        cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
+        accessorKey: 'kind',
+        meta: { mobile: 'subtitle' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.type')} />,
+        cell: ({ row }) => <div>{t(`accountingExportReadiness.documentKind.${row.original.kind}`)}</div>,
       },
       {
         id: 'party',
@@ -69,44 +102,11 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         ),
       },
       {
-        accessorKey: 'status',
-        meta: { mobile: 'status' },
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
-      },
-      {
-        id: 'reasons',
-        meta: { mobile: 'details' },
-        enableSorting: false,
-        accessorFn: (row) => row.blockers.map((blocker) => blocker.code).join(' '),
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.reasons')} />,
-        cell: ({ row }) =>
-          row.original.blockers.length === 0 ? (
-            <div>{missing}</div>
-          ) : (
-            <ul className="max-w-[360px] space-y-2">
-              {row.original.blockers.map((blocker) => (
-                <li key={blocker.code} className="text-sm">
-                  <span className="font-medium">{t(`accountingExportReadiness.blockers.${blocker.code}`)}</span>
-                  <div
-                    role="presentation"
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
-                    }}
-                  >
-                  <details className="text-xs text-muted-foreground">
-                    <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0">
-                      {t('accountingExportReadiness.whatToDoLabel')}
-                    </summary>
-                    <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
-                  </details>
-                  </div>
-                  <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
-                </li>
-              ))}
-            </ul>
-          ),
+        id: 'site',
+        accessorFn: (row) => row.site?.code ?? '',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.site')} />,
+        meta: { mobile: 'hidden', defaultHidden: true },
+        cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
     ],
     [t, missing, whatToDo, legalEntityId],
