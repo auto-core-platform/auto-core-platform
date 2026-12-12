@@ -36,27 +36,18 @@ export type TeamLeaveCellProps = {
   onBookedCellClick: (booking: LeaveRequest) => void
 }
 
-export function TeamLeaveCell({
-  employeeId,
-  employeeName,
-  day,
-  today,
-  booking,
-  canBook,
-  touch = false,
-  bar,
-  onEmptyCellClick,
-  onBookedCellClick,
-}: TeamLeaveCellProps) {
-  const { t } = useTranslation('hr')
-  const { date, weekday, holidayName, isOff, longDate } = day
-  const cellTestId = `leave-cell-${employeeId}-${date}`
+type TeamLeaveBookingBarProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employeeName' | 'day' | 'onBookedCellClick'> & {
+  booking: LeaveRequest
+  bar: { span: number }
+}
 
-  if (booking && bar) {
+function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBookedCellClick }: TeamLeaveBookingBarProps) {
+  const { t } = useTranslation('hr')
+  const { date, holidayName, longDate } = day
     return (
       <button
         type='button'
-        data-testid={cellTestId}
+        data-testid={`leave-cell-${employeeId}-${date}`}
         data-booking-bar='true'
         className={cn(
           'relative flex min-h-11 cursor-pointer items-center border-b px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -81,13 +72,19 @@ export function TeamLeaveCell({
         )}
       </button>
     )
-  }
+}
 
-  if (booking) {
+type TeamLeaveBadgeCellProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employeeName' | 'day' | 'onBookedCellClick'> & {
+  booking: LeaveRequest
+}
+
+function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCellClick }: TeamLeaveBadgeCellProps) {
+  const { t } = useTranslation('hr')
+  const { date, holidayName, longDate } = day
     return (
       <button
         type='button'
-        data-testid={cellTestId}
+        data-testid={`leave-cell-${employeeId}-${date}`}
         className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         aria-label={t('leave.grid.cellAria', {
           name: employeeName,
@@ -100,7 +97,25 @@ export function TeamLeaveCell({
         <StatusBadge status='BOOKED' className='px-1 py-0.5 text-xs' />
       </button>
     )
-  }
+}
+
+type TeamLeaveEmptyCellProps = Pick<
+  TeamLeaveCellProps,
+  'employeeId' | 'employeeName' | 'day' | 'today' | 'canBook' | 'touch' | 'onEmptyCellClick'
+>
+
+function TeamLeaveEmptyCell({
+  employeeId,
+  employeeName,
+  day,
+  today,
+  canBook,
+  touch = false,
+  onEmptyCellClick,
+}: TeamLeaveEmptyCellProps) {
+  const { t } = useTranslation('hr')
+  const { date, weekday, holidayName, isOff, longDate } = day
+  const cellTestId = `leave-cell-${employeeId}-${date}`
 
   const cellClassName = cn(
     touch ? 'min-h-11' : 'min-h-10',
@@ -125,4 +140,11 @@ export function TeamLeaveCell({
       onClick={() => onEmptyCellClick(employeeId, date)}
     />
   )
+}
+
+export function TeamLeaveCell(props: TeamLeaveCellProps) {
+  const { booking, bar, employeeId, employeeName, day, onBookedCellClick } = props
+  if (!booking) return <TeamLeaveEmptyCell {...props} />
+  if (bar) return <TeamLeaveBookingBar {...{ employeeId, employeeName, day, booking, bar, onBookedCellClick }} />
+  return <TeamLeaveBadgeCell {...{ employeeId, employeeName, day, booking, onBookedCellClick }} />
 }
