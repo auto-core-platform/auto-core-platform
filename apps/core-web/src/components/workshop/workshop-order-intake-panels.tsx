@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
+import { Textarea } from '@/components/ui/textarea'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -315,13 +316,13 @@ export function IntakeOrderFields({
           <Input id="order-intake-fuel" placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
         </div>
       </div> : null}
-      <textarea
+      <Textarea
         className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         placeholder={t('orderIntake.notesPlaceholder')}
         value={notes}
         onChange={(event) => onNotesChange(event.target.value)}
       />
-      <textarea
+      <Textarea
         className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={t('orderIntake.internalNote')}
         placeholder={t('orderIntake.internalNotePlaceholder')}

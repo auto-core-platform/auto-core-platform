@@ -55,6 +55,7 @@ import {
   type WarrantyClaimDecisionOutcome,
   type WarrantyClaimDecisionValues,
 } from "./WarrantyClaimDecisionDialog";
+import { Textarea } from '@/components/ui/textarea'
 
 type WarrantyClaimEditorProps = {
   orderId: string;
@@ -313,7 +314,7 @@ export function WarrantyClaimEditor({
 
           <div className="space-y-1.5">
             <Label htmlFor="warranty-claim-complaint">{t("warranty.editor.complaint")}</Label>
-            <textarea
+            <Textarea
               id="warranty-claim-complaint"
               className={TEXTAREA_CLASS_NAME}
               value={draft.complaint}
@@ -326,7 +327,7 @@ export function WarrantyClaimEditor({
 
           <div className="space-y-1.5">
             <Label htmlFor="warranty-claim-cause">{t("warranty.editor.cause")}</Label>
-            <textarea
+            <Textarea
               id="warranty-claim-cause"
               className={TEXTAREA_CLASS_NAME}
               value={draft.causeCorrection}
