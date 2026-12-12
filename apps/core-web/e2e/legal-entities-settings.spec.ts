@@ -636,6 +636,9 @@ test.describe('Legal entities seller settings', () => {
       const link = page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', /\/settings\/finance\?subtab=accounting-export&legalEntityId=le-b$/);
+      const accountingStatus = page.getByRole('status').filter({ hasText: DE_SETTINGS.legalEntities.profile.incomplete });
+      await expect(accountingStatus.getByText(/^Unvollständig: \d+ Angaben? fehlen?$/)).toBeVisible();
+      await expect(accountingStatus.getByText('Inaktiv', { exact: true })).toHaveCount(0);
       await testInfo.attach('legal-entity-accounting-link-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',

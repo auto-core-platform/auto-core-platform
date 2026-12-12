@@ -593,7 +593,6 @@ export function LegalEntityAccountingProfileForm({
           {!readiness.is_ready ? (
             <ReadinessBadge
               isReady={false}
-              readyLabel=""
               incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
               missingList={readiness.missing_fields.map((field) => formatProfileMissingField(field, t)).join(', ')}
             />
@@ -1189,7 +1188,6 @@ function LegalEntitySellerForm({
           {!readiness.is_ready ? (
             <ReadinessBadge
               isReady={false}
-              readyLabel=""
               incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
               missingList={readiness.missing_fields
                 .map((field) => formatMissingField(field, entity.country_iso, t))
