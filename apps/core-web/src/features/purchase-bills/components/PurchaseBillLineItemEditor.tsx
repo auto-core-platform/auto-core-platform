@@ -17,6 +17,7 @@ import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { formatCurrency } from '@/lib/utils'
+import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getBillLineLimitError, getOverDelivery, parseNumber } from '../bill-utils'
@@ -159,12 +160,17 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                       </p>
                     )}
                     {overDelivery && (
-                      <p role="alert" data-testid="over-delivery" className="mt-1 text-xs font-medium text-destructive">
-                        {t('purchaseBills.form.overDelivery', {
-                          max: formatNumber(overDelivery.max),
-                          excess: formatNumber(overDelivery.excess),
-                        })}
-                      </p>
+                      <div className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
+                        <p role="alert" data-testid="over-delivery">
+                          {t('purchaseBills.form.overDelivery', {
+                            max: formatNumber(overDelivery.max),
+                            excess: formatNumber(overDelivery.excess),
+                          })}
+                        </p>
+                        <InfoHint label={t('purchaseBills.form.overDeliveryHintLabel')}>
+                          {t('purchaseBills.form.overDeliveryHint')}
+                        </InfoHint>
+                      </div>
                     )}
                   </TableCell>
                   <TableCell>

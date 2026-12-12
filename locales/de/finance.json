@@ -579,7 +579,9 @@
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
       "ofDelivered": "von {{max}}",
       "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",
-      "overDelivery": "Mehr als geliefert ({{max}}). {{excess}} Stk. noch nicht eingegangen – Reklamation oder Wareneingang nachbuchen?",
+      "overDelivery": "+{{excess}} über Lieferung ({{max}})",
+      "overDeliveryHint": "Lieferant berechnet mehr als geliefert. Reklamation oder Wareneingang nachbuchen?",
+      "overDeliveryHintLabel": "Hinweis zur Mehrmenge",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",
