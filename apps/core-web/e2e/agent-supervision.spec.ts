@@ -98,6 +98,19 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       reversible: true,
       createdAt: '2026-10-04T12:05:00.000Z',
     },
+    {
+      id: 'log-2',
+      tenantId: 'test-tenant',
+      traceId: '22222222-2222-2222-2222-222222222222',
+      actorType: 'AGENT',
+      agentId: 'sales-agent',
+      actionType: 'payment.record',
+      tier: 'HUMAN_ONLY',
+      status: 'PENDING',
+      onBehalfOfUserId: 'supervisor-1',
+      reversible: false,
+      createdAt: '2026-10-04T12:06:00.000Z',
+    },
   ]
 
   const mockTraceDetail = {
@@ -314,6 +327,11 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     await expect(row.getByText(DE_AGENT.actionTypes.sales_order_apply_discount.label)).toBeVisible()
     await expect(row.getByText('sales_order.apply_discount')).toHaveCount(0)
     await testInfo.attach('aut-1225-activity-labels-de', { body: await page.screenshot(), contentType: 'image/png' })
+    // AUT-2222: a manual-only type added by this ticket shows its plain title
+    const manualRow = page.getByTestId('activity-row-log-2')
+    await expect(manualRow.getByText(DE_AGENT.actionTypes.payment_record.label)).toBeVisible()
+    await expect(manualRow.getByText('payment.record')).toHaveCount(0)
+    await testInfo.attach('aut-2222-activity-payment-record-de', { body: await page.screenshot(), contentType: 'image/png' })
 
     // Date range filters are present and usable
     const startDateInput = page.getByTestId('filter-start-date-input')
