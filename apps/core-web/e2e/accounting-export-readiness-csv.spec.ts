@@ -88,4 +88,27 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
       contentType: 'image/png',
     });
   });
+
+  test('AUT-1297: WHEN a document is blocked by the country reason and the user exports CSV THEN the reasons cell has the neutral label', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockAccountingExportReadiness(page, {
+      documents: [
+        { id: 'doc-1', number: 'RE-2026-0001', status: 'BLOCKED', blockerCode: 'UNSUPPORTED_EXPORT_COUNTRY' },
+      ],
+    });
+    await new AutoCorePage(page, deFinance.accountingExportReadiness.title).navigate('/finance/accounting-export-readiness');
+    const label = deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY;
+    await expect(page.getByRole('row', { name: /RE-2026-0001/ }).getByText(label)).toBeVisible();
+
+    const lines = await downloadCsvLines(page);
+
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain(label);
+    expect(lines.join('\n')).not.toContain('außerhalb DE');
+    expect(errors).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-csv-country-reason-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

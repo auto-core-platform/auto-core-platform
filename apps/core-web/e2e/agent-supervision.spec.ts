@@ -347,6 +347,16 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     await expectNoCriticalA11yViolations(page)
   })
 
+  test('uses the same spelling in menu and page heading (AUT-1247)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, DE_AGENT.header.title)
+    await corePage.navigate('/agent/supervision')
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Agentenüberwachung' })).toBeVisible()
+    await expect(page.getByText('Agenten-Überwachung')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Agentenüberwachung' }).first()).toBeVisible()
+    await testInfo.attach('aut-1247-spelling-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('shows read-only decision shadow rows, filters by use case, and passes axe a11y', async ({ page }) => {
     const shadowRequests: string[] = []
     const mockShadowLogs = [

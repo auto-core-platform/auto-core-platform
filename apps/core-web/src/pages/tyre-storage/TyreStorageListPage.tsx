@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { fetchWithAuth } from '@/api/client'
@@ -72,6 +73,7 @@ export default function TyreStorageListPage() {
             headers: {
               'Accept-Language': i18n.language.split('-')[0] === 'en' ? 'en' : 'de',
             },
+            timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
           }),
         downloadBlob: triggerBlobDownload,
         showExportFailed: (message) => toast.error(message),

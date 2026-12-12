@@ -576,6 +576,8 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
+      "receiveQtyRequired": "Menge fehlt",
+      "destinationBinRequired": "Lagerplatz wählen",
       "destinationFixed": "Ziel festgelegt",
       "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
       "destinationFixedAria": "Hinweis zum festgelegten Ziel-Lagerplatz",
@@ -1064,5 +1066,12 @@
     "none": "Keine Erlösgruppe",
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Erlösgruppen konnten nicht geladen werden."
+  },
+  "retailSuggestion": {
+    "text": "VK laut Regel „{{rule}}“: {{price}}",
+    "apply": "Übernehmen",
+    "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}}) – mit dem Wareneingang anpassen",
+    "receiveApplied": "Verkaufspreis angepasst",
+    "receiveFailed": "Wareneingang gebucht, Verkaufspreis konnte nicht angepasst werden"
   }
 }

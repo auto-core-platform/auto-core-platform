@@ -1,0 +1,247 @@
+import { test, expect, type Page } from "@playwright/test";
+import { DE_SETTINGS } from "./helpers/de-settings";
+import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
+import { trackErrors } from "./utils/track-errors";
+import { AutoCorePage } from "./pom/AutoCorePage";
+
+/** Integration status + "Test connection" for catalog adapters and voice translation (AUT-2187). */
+
+const I = DE_SETTINGS.integration;
+const V = DE_SETTINGS.vehicleData;
+const VT = DE_SETTINGS.voiceTranslation;
+const VIEWPORTS = [
+  { name: "1280", width: 1280, height: 900 },
+  { name: "375", width: 375, height: 812 },
+];
+
+const catalogSettings = {
+  id: "settings-1",
+  defaultIdentityAdapterId: null,
+  defaultPartsAftermarketAdapterId: "sandbox-aftermarket-parts",
+  defaultLaborAftermarketAdapterId: "sandbox-aftermarket-labor",
+  defaultLaborCategoryId: null,
+  defaultLaborCategory: null,
+  awMinutes: 6,
+  hasIdentityCredential: false,
+  hasPartsAftermarketCredential: false,
+  hasLaborAftermarketCredential: false,
+  oemConcerns: [],
+  updatedAt: "2026-12-01T10:00:00.000Z",
+};
+
+const json = (body: unknown, status = 200) => ({
+  status,
+  contentType: "application/json",
+  body: JSON.stringify(body),
+});
+
+async function openAs(page: Page, role: string, path: string) {
+  await page.addInitScript((r) => window.localStorage.setItem("e2e-active-role", r), role);
+  await mockSettingsBootstrap(page);
+  for (const apiPath of ["/api/me/sites", "/api/saved-views", "/api/workshop/holidays"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(apiPath), (route) => route.fulfill(json([])));
+  }
+  await page.route(AutoCorePage.apiRouteMatcher("/api/labor/categories"), (route) =>
+    route.fulfill(json({ data: [] })),
+  );
+  await new AutoCorePage(page, DE_SETTINGS.page.title).navigate(path);
+}
+
+async function mockCatalog(
+  page: Page,
+  testResponse: { status: number; body: unknown },
+  settings: typeof catalogSettings = catalogSettings,
+) {
+  const testCalls: string[] = [];
+  await page.route(AutoCorePage.apiRouteMatcher("/api/settings/catalog-providers"), (route) =>
+    route.fulfill(json(settings)),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher("/api/settings/catalog-providers/test-connection"), (route) => {
+    testCalls.push(route.request().method());
+    return route.fulfill(json(testResponse.body, testResponse.status));
+  });
+  return testCalls;
+}
+
+async function mockVoice(page: Page, hasCredential: boolean, testResponse: unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher("/api/voice-translation/settings"), (route) =>
+    route.fulfill(
+      json({
+        id: "v-1",
+        targetLanguageCode: "de",
+        googleProjectId: "proj-123",
+        googleLocation: "global",
+        hasGoogleCredential: hasCredential,
+        updatedAt: "2026-12-01T10:00:00.000Z",
+      }),
+    ),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher("/api/voice-translation/settings/test-connection"), (route) =>
+    route.fulfill(json(testResponse)),
+  );
+}
+
+async function noHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(false);
+}
+
+const okTest = {
+  checkedAt: "2026-12-11T10:00:00.000Z",
+  checks: [
+    { slot: "identity", adapterId: null, status: "not_configured", code: "not_configured" },
+    { slot: "partsAftermarket", adapterId: "sandbox-aftermarket-parts", status: "ok", code: "ok" },
+    { slot: "laborAftermarket", adapterId: "sandbox-aftermarket-labor", status: "ok", code: "ok" },
+  ],
+};
+
+test.describe("Integration status: vehicle data (AUT-2187)", () => {
+  for (const viewport of VIEWPORTS) {
+    test(`shows what is missing without an identity adapter and tests the connection (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const errors = trackErrors(page);
+      const calls = await mockCatalog(page, { status: 200, body: okTest });
+      await openAs(page, "OWNER", "/settings/vehicle-data");
+
+      const block = page.getByTestId("integration-status");
+      await expect(block.getByText(V.catalog.dependentIdentity)).toBeVisible();
+      await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.notConfigured);
+      await block.getByText(V.catalog.dependentIdentity).scrollIntoViewIfNeeded();
+      await testInfo.attach(`vehicle-data-status-missing-identity-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      const testButton = block.getByRole("button", { name: I.test });
+      expect((await testButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 30);
+      await testButton.click();
+      await expect(block.getByText(/Verbindung funktioniert/)).toHaveCount(0);
+      await expect(block.getByRole("listitem")).toHaveCount(0);
+      expect(calls).toEqual(["POST"]);
+      await noHorizontalOverflow(page);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const viewport of VIEWPORTS) {
+    test(`shows Verbunden without extra text when all adapters work (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const errors = trackErrors(page);
+      const allOk = {
+        ...okTest,
+        checks: okTest.checks.map((c) => ({ ...c, adapterId: `sandbox-${c.slot}`, status: "ok", code: "ok" })),
+      };
+      await mockCatalog(page, { status: 200, body: allOk }, {
+        ...catalogSettings,
+        defaultIdentityAdapterId: "sandbox-vehicle-identity",
+      });
+      await openAs(page, "OWNER", "/settings/vehicle-data");
+
+      const block = page.getByTestId("integration-status");
+      await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.configured);
+      await block.getByRole("button", { name: I.test }).click();
+      await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.connected);
+      await expect(block.getByRole("listitem")).toHaveCount(0);
+      await expect(block.getByText(V.catalog.dependentIdentity)).toHaveCount(0);
+      await noHorizontalOverflow(page);
+      await block.scrollIntoViewIfNeeded();
+      await testInfo.attach(`vehicle-data-connected-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("shows a plain-language error for an unusable adapter and no developer names", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockCatalog(page, {
+      status: 200,
+      body: {
+        ...okTest,
+        checks: okTest.checks.map((c) =>
+          c.slot === "laborAftermarket" ? { ...c, status: "error", code: "adapter_unknown" } : c,
+        ),
+      },
+    });
+    await openAs(page, "ADMIN", "/settings/vehicle-data");
+
+    await expect(page.getByText(/Sandbox/)).toHaveCount(0);
+    await page.getByRole("button", { name: I.test }).click();
+    await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.error);
+    await expect(page.getByText(I.result.adapter_unknown)).toBeVisible();
+    await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
+    await testInfo.attach("vehicle-data-test-error-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("shows a plain error when the test request fails", async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 500, urlSuffix: "/api/settings/catalog-providers/test-connection" });
+    await mockCatalog(page, { status: 500, body: { message: "boom" } });
+    await openAs(page, "OWNER", "/settings/vehicle-data");
+
+    await page.getByRole("button", { name: I.test }).click();
+    await expect(page.getByText(I.result.test_request_failed)).toBeVisible();
+    await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
+    await testInfo.attach("vehicle-data-test-request-failed-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors.filter((e) => !e.includes("500"))).toEqual([]);
+  });
+
+  test("role without access sees no status block and fires no test request", async ({ page }) => {
+    const calls = await mockCatalog(page, { status: 200, body: okTest });
+    await openAs(page, "SALES", "/settings/vehicle-data");
+
+    await expect(page.getByRole("heading", { name: DE_SETTINGS.page.title }).first()).toBeVisible();
+    await expect(page.getByTestId("integration-status")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: I.test })).toHaveCount(0);
+    expect(calls).toEqual([]);
+  });
+});
+
+test.describe("Integration status: voice translation (AUT-2187)", () => {
+  for (const viewport of VIEWPORTS) {
+    test(`names who is affected when not configured (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockVoice(page, false, { status: "not_configured", code: "not_configured", checkedAt: "2026-12-11T10:00:00.000Z" });
+      await openAs(page, "OWNER", "/settings/voice-translation");
+
+      const block = page.getByTestId("integration-status");
+      await expect(block.getByText(VT.dependentFeatures)).toBeVisible();
+      await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.notConfigured);
+      await block.getByRole("button", { name: I.test }).click();
+      await expect(block.getByText(/Nicht eingerichtet/)).toHaveCount(0);
+      await noHorizontalOverflow(page);
+      await block.scrollIntoViewIfNeeded();
+      await testInfo.attach(`voice-translation-not-configured-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
+
+  test("shows connected after a successful test", async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockVoice(page, true, { status: "ok", code: "ok", checkedAt: "2026-12-11T10:00:00.000Z" });
+    await openAs(page, "OWNER", "/settings/voice-translation");
+
+    await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.configured);
+    await page.getByRole("button", { name: I.test }).click();
+    await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.connected);
+    await expect(page.getByText(/Verbindung funktioniert/)).toHaveCount(0);
+    await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
+    await testInfo.attach("voice-translation-connected-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors).toEqual([]);
+  });
+
+  test("shows a plain error when Google rejects the credentials", async ({ page }, testInfo) => {
+    await mockVoice(page, true, { status: "error", code: "provider_rejected", checkedAt: "2026-12-11T10:00:00.000Z" });
+    await openAs(page, "ADMIN", "/settings/voice-translation");
+
+    await page.getByRole("button", { name: I.test }).click();
+    await expect(page.getByTestId("integration-status-badge")).toHaveText(I.status.error);
+    await expect(page.getByText(I.result.provider_rejected)).toBeVisible();
+    await page.getByTestId("integration-status").scrollIntoViewIfNeeded();
+    await testInfo.attach("voice-translation-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+});
