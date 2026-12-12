@@ -3,6 +3,7 @@ import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
 import { filterQuickActionSections } from './global-search-quick-actions'
+import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 
 type Role = Parameters<typeof accessForRole>[0]
@@ -147,6 +148,64 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
     const techItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
     expect(techItems).not.toContain(href)
+  })
+
+  it.each([
+    ['Neuer Kundenauftrag', '/sales-orders/new'],
+    ['Auftrag anlegen', '/sales-orders/new'],
+    ['neu Kundenauftrag', '/sales-orders/new'],
+    ['Kundenauftrag erstellen', '/sales-orders/new'],
+    ['Werkstattauftrag neu', '/workshop/intake'],
+    ['neuer Kostenvoranschlag', buildNewEstimateHref({})],
+    ['Termin erstellen', '/workshop/planner?action=create'],
+    ['Reifensatz neu', '/workshop/tyre-storage?action=tyreSet.create'],
+    ['Lagerartikel erfassen', '/inventory?action=inventoryItem.create'],
+    ['Umlagerung anlegen', '/stock-transfers?action=stockTransfer.create'],
+    ['Bestellung erstellen', '/purchase-orders/new'],
+    ['Eingangsrechnung neu', '/purchase-bills/new'],
+    ['Kunde anlegen', '/customers?action=customer.create'],
+    ['neuer Kunde', '/customers?action=customer.create'],
+    ['Fahrzeug anlegen', '/vehicles?action=vehicle.create'],
+    ['neues Fahrzeug', '/vehicles?action=vehicle.create'],
+  ])('WHEN the user types "%s" THEN the create action %s is offered (AUT-1637)', async (query, href) => {
+    await ensureNamespaceLoaded('nav')
+    const found = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+    expect(found).toContain(href)
+  })
+
+  it.each([
+    ['Kunde anlegen', '/customers?action=customer.create'],
+    ['Fahrzeug anlegen', '/vehicles?action=vehicle.create'],
+    ['neuer Kunde', '/customers?action=customer.create'],
+    ['Kunde erstellen', '/customers?action=customer.create'],
+    ['neues Fahrzeug', '/vehicles?action=vehicle.create'],
+    ['Fahrzeug hinzufügen', '/vehicles?action=vehicle.create'],
+    ['Neuer Kundenauftrag', '/sales-orders/new'],
+  ])('WHEN the user types "%s" THEN %s is the first create action (AUT-1637)', async (query, href) => {
+    await ensureNamespaceLoaded('nav')
+    const [first] = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+    expect(first).toBe(href)
+  })
+
+  it.each([
+    ['new customer', '/customers?action=customer.create'],
+    ['new vehicle', '/vehicles?action=vehicle.create'],
+  ])('WHEN the user types "%s" in the English UI THEN %s is the first create action (AUT-1637)', async (query, href) => {
+    await changeUiLanguage('en')
+    try {
+      const [first] = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+      expect(first).toBe(href)
+    } finally {
+      await changeUiLanguage('de')
+    }
+  })
+
+  it('WHEN a create synonym is typed THEN non-create entries like Fehlteile bestellen stay out (AUT-1637)', async () => {
+    await ensureNamespaceLoaded('nav')
+    const found = getPaletteSections(context('OWNER'), 'neu anlegen').flatMap((section) => hrefs(section))
+    expect(found).toContain('/customers?action=customer.create')
+    expect(found).not.toContain('/purchase-orders/shortages')
+    expect(found).not.toContain('/workshop/capacity?hours=3&action=find-slot')
   })
 
   it('gives mechanics no navigation or create entries', () => {

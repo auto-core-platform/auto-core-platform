@@ -31,6 +31,7 @@ import {
 } from "./footer-staleness";
 import { LetterheadImport } from "./LetterheadImport";
 import { LetterheadSourceAsset } from "./LetterheadSourceAsset";
+import { LogoPreview } from "./LogoPreview";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,7 @@ export function DocumentBrandingSettings({
   const assetUpload = useUploadDocumentBrandAsset();
   const [pendingLogoId, setPendingLogoId] = React.useState<string | null>(null);
   const logoAsset = useDocumentBrandAsset(entity.id, pendingLogoId);
+  const logoInputRef = React.useRef<HTMLInputElement>(null);
   const draftSourceAssetQuery = useDocumentBrandAsset(
     entity.id,
     profile?.draftSourceAssetId ?? null,
@@ -628,6 +630,7 @@ export function DocumentBrandingSettings({
           ) : null}
           <Input
             id="brand-logo"
+            ref={logoInputRef}
             type="file"
             accept={uploadCapabilities?.logo.accept ?? "image/png,.png"}
             disabled={
@@ -640,20 +643,13 @@ export function DocumentBrandingSettings({
             }
           />
           {theme.logoAssetId ? (
-            <p className="text-xs text-muted-foreground">
-              {t("documentBranding.logo.selected", { id: theme.logoAssetId })}
-            </p>
-          ) : null}
-          {theme.logoAssetId ? (
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto justify-start px-0"
+            <LogoPreview
+              legalEntityId={entity.id}
+              assetId={theme.logoAssetId}
               disabled={themeEditingDisabled}
-              onClick={() => updateTheme("logoAssetId", null)}
-            >
-              {t("documentBranding.logo.remove")}
-            </Button>
+              onReplace={() => logoInputRef.current?.click()}
+              onRemove={() => updateTheme("logoAssetId", null)}
+            />
           ) : null}
           {assetUpload.isPending || logoAsset.data?.state === "QUARANTINED" ? (
             <p role="status" className="text-sm text-muted-foreground">

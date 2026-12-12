@@ -11,6 +11,7 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "cancelTransfer": "Umlagerung stornieren",
+    "cancelTransferTrigger": "Stornieren",
     "keepRequest": "Anfrage behalten",
     "keepTransfer": "Umlagerung behalten",
     "receiveStock": "Empfangen",
@@ -538,7 +539,9 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen",
+        "lines": "Teile",
+        "linesMore": "+{{count}} weitere",
+        "linesAll": "Alle Teile",
         "receiptProgress": "Empfang"
       },
       "partialApproval": "Teilmenge"
@@ -595,7 +598,13 @@
       "rejectDialog": {
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
-        "reasonOptional": "Grund (optional)"
+        "reason": "Grund",
+        "reasonQuickLabel": "Schnellauswahl",
+        "quickReasons": {
+          "outOfStock": "Nicht vorrätig",
+          "needed": "Selbst benötigt",
+          "wrongPart": "Falsches Teil"
+        }
       },
       "returnDialog": {
         "title": "Nicht empfangene Ware zurückbuchen?",
@@ -674,6 +683,7 @@
       "addParts": "Teile hinzufügen",
       "searchPartsPlaceholder": "Nach SKU oder Bezeichnung suchen…",
       "noMatchingParts": "Keine passenden Teile.",
+      "partResultsAria": "Trefferliste",
       "partAlreadyAdded": "Teil ist bereits in dieser Anfrage",
       "swapSites": "Standorte tauschen",
       "selectBothSites": "Bitte wählen Sie Quell- und Zielstandort",

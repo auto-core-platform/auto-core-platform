@@ -493,6 +493,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Transfers only work within one legal entity.',
   STOCK_TRANSFER_NO_TRANSIT_LOCATION:
     'The sending site has no transit location.',
+  STOCK_TRANSFER_REJECT_REASON_REQUIRED:
+    'Please enter a reason for rejecting.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',

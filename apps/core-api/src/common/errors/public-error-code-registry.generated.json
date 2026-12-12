@@ -3234,6 +3234,10 @@
         "outstanding"
       ]
     },
+    "STOCK_TRANSFER_REJECT_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
       "params": [

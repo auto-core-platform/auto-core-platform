@@ -101,7 +101,7 @@ async function submitTransfer(clicks = 1) {
   fireEvent.click(screen.getByLabelText(copy.create.toSite))
   fireEvent.click(await screen.findByRole('option', { name: 'Graz (G)' }))
   fireEvent.change(screen.getByLabelText(copy.create.addParts), { target: { value: 'OF' } })
-  const partButton = await screen.findByRole('button', { name: /OF-1/, hidden: true })
+  const partButton = await screen.findByRole('option', { name: /OF-1/, hidden: true })
   fireEvent.click(partButton)
   const submit = screen.getByRole('button', { name: deInventory.actions.submitRequest })
   await act(() => {
@@ -185,7 +185,7 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Graz (G)' }))
       fireEvent.change(screen.getByLabelText(copy.create.addParts), { target: { value: 'OF' } })
       await act(async () => { await vi.advanceTimersByTimeAsync(0) })
-      fireEvent.click(screen.getByRole('button', { name: /OF-1/, hidden: true }))
+      fireEvent.click(screen.getByRole('option', { name: /OF-1/, hidden: true }))
       await act(async () => { await vi.advanceTimersByTimeAsync(INTERACTION_LOADING_TIMINGS.skeletonDelayMs) })
       expect(activatedSkeleton()).not.toBeNull()
 

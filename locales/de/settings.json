@@ -1357,6 +1357,8 @@
       "title": "Zuordnungen für {{name}}",
       "addLabel": "Mandantenmitglied hinzufügen",
       "addPlaceholder": "Teammitglied wählen",
+      "allAssignedHint": "Alle Teammitglieder sind diesem Standort bereits zugeordnet.",
+      "invite": "+ Mitglied einladen",
       "addButton": "Zuordnung hinzufügen",
       "loading": "Zuordnungen werden geladen…",
       "columns": {
@@ -1577,6 +1579,9 @@
     "table": {
       "name": "Name",
       "country": "Land",
+      "readyBadge": "Bereit",
+      "incompleteBadge_one": "Unvollständig: {{count}} Angabe fehlt",
+      "incompleteBadge_other": "Unvollständig: {{count}} Angaben fehlen",
       "readiness": "Bereitschaft",
       "status": "Status",
       "actions": "Aktionen",
@@ -2229,7 +2234,10 @@
     "logo": {
       "label": "Logo",
       "hint": "{{types}} · max. {{maxMiB}} MiB.",
-      "selected": "Ausgewähltes Logo-Asset: {{id}}",
+      "previewAlt": "Logo-Vorschau: {{name}}",
+      "fallbackName": "Logo",
+      "dimensions": "{{width}} × {{height}} px",
+      "replace": "Ersetzen",
       "remove": "Logo entfernen",
       "uploading": "Logo wird hochgeladen und geprüft…",
       "refreshStatus": "Prüfstatus aktualisieren"
