@@ -19,13 +19,14 @@ export async function openInvoiceDraft(
   page: Page,
   locale: 'de' | 'en',
   draft: ReturnType<typeof createMockInvoiceDraft> = createMockInvoiceDraft(),
+  inventory: unknown = { data: [], total: 0 },
 ) {
   const problems = trackErrors(page)
   await page.addInitScript(([key, lang]) => localStorage.setItem(key, lang), [UI_LANGUAGE_STORAGE_KEY, locale])
   await mockScopeContextHandshake(page)
   await mockGetJson(page, '/api/me/sites', [])
   await mockGetJson(page, '/api/saved-views', { data: [] })
-  await mockGetJson(page, '/api/inventory', { data: [], total: 0 })
+  await mockGetJson(page, '/api/inventory', inventory)
   await mockGetJson(page, `/api/sales/invoices/${draft.id}`, draft)
   await mockGetJson(page, `/api/sales-orders/${draft.sales_order_id}`, { id: draft.sales_order_id, status: 'CONFIRMED', items: [] })
   await page.goto(`/sales/invoices/${draft.id}/edit`)

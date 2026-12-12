@@ -148,6 +148,7 @@ describe('SalesService', () => {
   it('does not expose identity resolution state from invoice detail vehicles', async () => {
     mockPrisma.invoice.findFirst.mockResolvedValue({
       id: 'invoice-1',
+      items: [],
       vehicle: {
         id: 'vehicle-1',
         identity_resolution_generation: 'generation-1',
@@ -179,6 +180,7 @@ describe('SalesService', () => {
         include: expect.objectContaining({
           items: {
             orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            include: { catalog_item: { select: { sku: true } } },
           },
         }),
       }),
@@ -189,6 +191,24 @@ describe('SalesService', () => {
       'C',
       'B',
       'A',
+    ]);
+  });
+
+  it('AUT-1636: findOne returns the catalog part number of a line as sku, null for free lines', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'invoice-1',
+      vehicle: null,
+      items: [
+        { id: 'L1', catalog_item: { sku: 'OIL-1' } },
+        { id: 'L2', catalog_item: null },
+      ],
+    });
+
+    const result = await service.findOne('invoice-1');
+
+    expect(result.items).toEqual([
+      { id: 'L1', sku: 'OIL-1' },
+      { id: 'L2', sku: null },
     ]);
   });
 

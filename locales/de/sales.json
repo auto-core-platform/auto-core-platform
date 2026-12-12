@@ -340,7 +340,8 @@
       "placeholder": "Lager durchsuchen…",
       "empty": "Keine Teile gefunden.",
       "group": "Lager",
-      "stockLine": "{{sku}} · Bestand: {{quantity}} · €{{price}}"
+      "stockLine": "{{sku}} · Bestand: {{quantity}} · {{price}} netto",
+      "outOfStock": "nicht auf Lager"
     }
   },
   "finalize": {
