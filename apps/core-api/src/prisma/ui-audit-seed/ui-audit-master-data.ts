@@ -160,6 +160,8 @@ export type UiAuditMasterData = {
   bays: { main: string[]; graz: string[] };
   mechanicEmployeeId: string;
   advisorEmployeeId: string;
+  /** Employees this seed owns (mechanic, advisor, two more); only they get demo clock times. */
+  seedEmployeeIds: string[];
 };
 
 const MAIN_BAYS = ['Bühne 1', 'Bühne 2', 'Achsmessstand'];
@@ -177,11 +179,11 @@ export async function seedUiAuditMasterData(
     name: 'Sabine Kern',
     role: EmployeeRole.SERVICE_ADVISOR,
   });
-  await ensureEmployee(ctx, {
+  const mechanicTwoId = await ensureEmployee(ctx, {
     name: 'Florian Brandl',
     role: EmployeeRole.MECHANIC,
   });
-  await ensureEmployee(ctx, {
+  const partsClerkId = await ensureEmployee(ctx, {
     name: 'Petra Zach',
     role: EmployeeRole.PARTS_CLERK,
   });
@@ -201,7 +203,19 @@ export async function seedUiAuditMasterData(
   ctx.log(
     `master data: ${CUSTOMERS.length} customers, ${VEHICLES.length} vehicles, ${MAIN_BAYS.length + GRAZ_BAYS.length} bays`,
   );
-  return { customers, vehicles, bays, mechanicEmployeeId, advisorEmployeeId };
+  return {
+    customers,
+    vehicles,
+    bays,
+    mechanicEmployeeId,
+    advisorEmployeeId,
+    seedEmployeeIds: [
+      mechanicEmployeeId,
+      advisorEmployeeId,
+      mechanicTwoId,
+      partsClerkId,
+    ],
+  };
 }
 
 async function upsertBays(
