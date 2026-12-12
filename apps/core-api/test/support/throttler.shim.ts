@@ -97,6 +97,11 @@ export class ThrottlerStorageService {
       ),
     };
   }
+
+  /** Test-only: forget all hits, so a suite can start each test with fresh per-IP limits. */
+  reset(): void {
+    this.records.clear();
+  }
 }
 
 @Injectable()

@@ -23,6 +23,7 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { ThrottlerStorageService } from './support/throttler.shim.js';
 
 const CODE = '123456';
 const TIME_ZONE = 'Europe/Vienna';
@@ -218,6 +219,11 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       })
     ).id;
     adminToken = createTestAuthToken(app.get(AuthService), tenant);
+  });
+
+  // The suite makes more verify calls than one IP may per hour (20); each test gets fresh limits.
+  beforeEach(() => {
+    app.get(ThrottlerStorageService).reset();
   });
 
   afterAll(async () => {
@@ -520,7 +526,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     const rigType = await prisma.workshopAppointmentType.create({
       data: {
         tenant_id: tenantId,
-        name: 'Alignment',
+        name: `Alignment ${randomUUID()}`,
         default_duration_minutes: 60,
         is_online_bookable: true,
         required_bay_kind: 'ALIGNMENT',
