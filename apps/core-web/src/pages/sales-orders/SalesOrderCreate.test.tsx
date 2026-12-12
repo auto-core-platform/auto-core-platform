@@ -143,6 +143,21 @@ describe('SalesOrderCreate autosave', () => {
     expect(await screen.findByText(deCommon.documentSave.saved)).toBeInTheDocument()
   })
 
+  it('adds a picked part with the name as description and the part number once, separately', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
+
+    expect(await screen.findByDisplayValue('Oil Filter')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('OIL-1 - Oil Filter')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sales-order-line-sku-0')).toHaveTextContent('OIL-1')
+    expect(screen.getAllByText('OIL-1')).toHaveLength(1)
+  })
+
   it('flushes a pending autosave before navigating on Done', async () => {
     asMock(inventoryApi.useInventory).mockReturnValue({
       data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
@@ -293,7 +308,7 @@ describe('SalesOrderCreate autosave', () => {
     await screen.findByText(deCommon.documentSave.saved)
 
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
-    fireEvent.click(await screen.findByText('OIL-1'))
+    fireEvent.click((await screen.findAllByText('OIL-1')).at(-1) as HTMLElement)
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
 
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(deSales.orders.create.leave.title)
