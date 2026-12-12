@@ -316,7 +316,10 @@ for (const { name, width, height } of [
     const siteView = width < 768 ? page.locator('#main-content') : page.getByRole('table');
     if (width >= 768) {
       await expect(page.getByRole('columnheader', { name: 'Standort', exact: true })).toBeVisible();
-      await expect(page.getByRole('columnheader', { name: 'Stellplatz' })).toBeVisible();
+      // AUT-1731: the storage-spot column is "Stellplatz" (never "Standort", which is the branch); scroll it into view for the screenshot.
+      const spotHeader = page.getByRole('columnheader', { name: 'Stellplatz', exact: true });
+      await spotHeader.scrollIntoViewIfNeeded();
+      await expect(spotHeader).toBeInViewport();
     }
     await expect(siteView.getByText('Wien').first()).toBeVisible();
     await expect(siteView.getByText('Graz').first()).toBeVisible();
