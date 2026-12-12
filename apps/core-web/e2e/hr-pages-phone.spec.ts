@@ -136,12 +136,15 @@ test.describe('Clock confirmation on /hr/clock (AUT-1381)', () => {
 test.describe('Return button labels on /hr/clock (AUT-1386)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  for (const [state, label, slug] of [
-    ['PAUSED', 'Pause beenden', 'paused'],
-    ['AT_DOCTOR', 'Zurück vom Arzt', 'doctor'],
+  for (const [state, lang, label, gehen, attachment] of [
+    ['PAUSED', 'de', 'Pause beenden', 'Gehen', 'hr-clock-paused-resume-label-de-375'],
+    ['AT_DOCTOR', 'de', 'Zurück vom Arzt', 'Gehen', 'hr-clock-doctor-resume-label-de-375'],
+    ['PAUSED', 'en', 'End pause', 'Go home', 'hr-clock-paused-resume-label-en-375'],
+    ['AT_DOCTOR', 'en', 'Back from doctor', 'Go home', 'hr-clock-doctor-resume-label-en-375'],
   ] as const) {
-    test(`WHEN the state is ${state} THEN the return button reads "${label}" and is primary`, async ({ page }, testInfo) => {
+    test(`WHEN the state is ${state} (${lang}) THEN the return button reads "${label}" and is primary`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), lang)
       await mockHr(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
         route.fulfill(json({ ...clock, state })),
@@ -151,9 +154,9 @@ test.describe('Return button labels on /hr/clock (AUT-1386)', () => {
       const resume = page.getByRole('button', { name: label })
       await expect(resume).toBeEnabled()
       await expect(resume).toHaveClass(/bg-primary/)
-      await expect(page.getByRole('button', { name: 'Kommen', exact: true })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Gehen' })).toBeEnabled()
-      await testInfo.attach(`hr-clock-${slug}-resume-label-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+      await expect(page.getByRole('button', { name: gehen })).toBeEnabled()
+      await expect(page.getByRole('button', { name: /^(Kommen|Come to work)$/ })).toHaveCount(0)
+      await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
   }

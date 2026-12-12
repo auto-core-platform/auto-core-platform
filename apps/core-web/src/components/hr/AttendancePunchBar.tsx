@@ -13,7 +13,6 @@ type AttendanceEventType = components['schemas']['AttendanceEventType']
 type AttendancePunchAction = {
   type: AttendanceEventType
   labelKey: 'punchBar.clockIn' | 'punchBar.pause' | 'punchBar.doctor' | 'punchBar.clockOut'
-  | 'punchBar.resumeFromPause' | 'punchBar.resumeFromDoctor'
   Icon: LucideIcon
   enabledStates: readonly AttendanceState[]
 }
@@ -57,10 +56,10 @@ const attendanceActions: readonly AttendancePunchAction[] = [
 ]
 
 /** CLOCK_IN doubles as "end pause" / "back from doctor"; label it by the state the user returns from. */
-export function resolvePunchLabelKey(
+function resolvePunchLabelKey(
   action: Pick<AttendancePunchAction, 'type' | 'labelKey'>,
   state: AttendanceState,
-): AttendancePunchAction['labelKey'] {
+): AttendancePunchAction['labelKey'] | 'punchBar.resumeFromPause' | 'punchBar.resumeFromDoctor' {
   if (action.type !== 'CLOCK_IN') return action.labelKey
   if (state === 'PAUSED') return 'punchBar.resumeFromPause'
   if (state === 'AT_DOCTOR') return 'punchBar.resumeFromDoctor'
@@ -105,7 +104,7 @@ export function AttendancePunchBar({
       {attendanceActions.map((action) => {
         const { type, Icon } = action
         const label = t(resolvePunchLabelKey(action, state))
-        const isPrimary = type === 'CLOCK_IN' && isActionEnabled(action, state, false)
+        const isPrimary = type === 'CLOCK_IN' && isActionEnabled(action, state, pending || disabled)
 
         return (
           <Button

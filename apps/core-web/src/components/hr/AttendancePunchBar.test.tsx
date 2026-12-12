@@ -63,7 +63,7 @@ describe('AttendancePunchBar', () => {
     expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
   })
 
-  it('enables Come to work and Go home while paused', () => {
+  it('enables the resume button and Go home while paused', () => {
     renderPunchBar('PAUSED', false)
 
     expect(getActionButton(deHr.punchBar.resumeFromPause)).toBeEnabled()
@@ -72,19 +72,15 @@ describe('AttendancePunchBar', () => {
     expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
   })
 
-  it('labels the return button "Pause beenden" and highlights it while paused (AUT-1386)', () => {
-    renderPunchBar('PAUSED')
+  it.each([
+    ['PAUSED', deHr.punchBar.resumeFromPause],
+    ['AT_DOCTOR', deHr.punchBar.resumeFromDoctor],
+  ] as const)('labels the return button "%s" as "%s", primary, without Kommen (AUT-1386)', (state, label) => {
+    renderPunchBar(state)
 
-    const resume = getActionButton(deHr.punchBar.resumeFromPause)
+    const resume = getActionButton(label)
     expect(resume).toBeEnabled()
     expect(resume).toHaveClass('bg-primary')
-    expect(screen.queryByRole('button', { name: deHr.punchBar.clockIn })).toBeNull()
-  })
-
-  it('labels the return button "Zurück vom Arzt" while at the doctor (AUT-1386)', () => {
-    renderPunchBar('AT_DOCTOR')
-
-    expect(getActionButton(deHr.punchBar.resumeFromDoctor)).toBeEnabled()
     expect(screen.queryByRole('button', { name: deHr.punchBar.clockIn })).toBeNull()
   })
 
@@ -95,7 +91,7 @@ describe('AttendancePunchBar', () => {
     expect(getActionButton(deHr.punchBar.clockOut)).not.toHaveClass('bg-primary')
   })
 
-  it('enables Come to work and Go home while at the doctor', () => {
+  it('enables the back-from-doctor button and Go home while at the doctor', () => {
     renderPunchBar('AT_DOCTOR')
 
     expect(getActionButton(deHr.punchBar.resumeFromDoctor)).toBeEnabled()
