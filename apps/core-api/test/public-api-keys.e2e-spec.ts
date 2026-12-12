@@ -250,6 +250,19 @@ describe('Public API keys (e2e, AUT-411)', () => {
         where: { tenant_id: tenantA.tenantId, entity_type: 'TenantApiKey', entity_id: key.id },
       });
       expect(entries.map((entry) => entry.action).sort()).toEqual(['CREATE', 'UPDATE']);
+
+      const list = await request(app.getHttpServer())
+        .get('/tenant-api-keys')
+        .set('Authorization', adminA)
+        .expect(200);
+      const replaced = list.body.data.find((row: { id: string }) => row.id === key.id);
+      expect(replaced.replacedByKeyId).toBe(res.body.id);
+
+      await request(app.getHttpServer())
+        .post(`/tenant-api-keys/${key.id}/renew`)
+        .set('Authorization', adminA)
+        .send({ gracePeriodDays: 7 })
+        .expect(400);
     });
 
     it.each([

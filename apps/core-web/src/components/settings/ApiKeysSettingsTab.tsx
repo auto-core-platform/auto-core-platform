@@ -179,7 +179,12 @@ export function ApiKeysSettingsTab() {
       {
         id: 'status',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.status')} />,
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        cell: ({ row }) => (
+          <div className='flex flex-wrap gap-1'>
+            <StatusBadge status={row.original.status} />
+            {row.original.replacedByKeyId ? <Badge variant='outline'>{t('apiKeys.replaced')}</Badge> : null}
+          </div>
+        ),
         meta: { mobile: 'status' },
       },
       {
@@ -212,9 +217,11 @@ export function ApiKeysSettingsTab() {
         cell: ({ row }) =>
           row.original.status === 'ACTIVE' ? (
             <div className='flex flex-wrap gap-2'>
-              <Button variant='outline' size='sm' onClick={() => setRenewTarget(row.original)}>
-                {t('apiKeys.renew')}
-              </Button>
+              {row.original.replacedByKeyId ? null : (
+                <Button variant='outline' size='sm' onClick={() => setRenewTarget(row.original)}>
+                  {t('apiKeys.renew')}
+                </Button>
+              )}
               <Button variant='outline' size='sm' onClick={() => setRevokeTarget(row.original)}>
                 {t('apiKeys.revoke')}
               </Button>

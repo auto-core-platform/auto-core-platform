@@ -20794,6 +20794,11 @@ export interface components {
             expiresAt?: string | null;
             /** Format: date-time */
             revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description Set when the key was renewed: the id of its successor.
+             */
+            replacedByKeyId?: string | null;
         };
         TenantApiKeyListResponseDto: {
             data: components["schemas"]["TenantApiKeyResponseDto"][];
@@ -20831,6 +20836,11 @@ export interface components {
             expiresAt?: string | null;
             /** Format: date-time */
             revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description Set when the key was renewed: the id of its successor.
+             */
+            replacedByKeyId?: string | null;
             /**
              * @description Full API key. Returned exactly once, at creation. Store it now; it cannot be retrieved again.
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>

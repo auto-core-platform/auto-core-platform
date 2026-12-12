@@ -24,6 +24,7 @@ type MockKey = {
   lastUsedAt: string | null;
   expiresAt: string | null;
   revokedAt: string | null;
+  replacedByKeyId?: string | null;
 };
 
 const NEW_KEY_ID = "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601";
@@ -96,7 +97,7 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
     bodies.push(body);
     const old = keys.find((candidate) => candidate.id === path.split("/")[3]);
 
-    if (!old || old.status !== "ACTIVE") {
+    if (!old || old.status !== "ACTIVE" || old.replacedByKeyId) {
       await route.fulfill({
         status: 400,
         contentType: "application/json",
@@ -105,14 +106,19 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
       return;
     }
 
-    old.expiresAt = new Date(Date.now() + body.gracePeriodDays * 86_400_000).toISOString();
+    // Like the API: the old key never lives longer than before.
+    const graceEnd = new Date(Date.now() + body.gracePeriodDays * 86_400_000).toISOString();
+    const oldExpiry = old.expiresAt && old.expiresAt < graceEnd ? old.expiresAt : graceEnd;
     const renewed: MockKey = {
       ...old,
+      replacedByKeyId: null,
       id: NEW_KEY_ID,
       keyPrefix: `acp_live_${NEW_KEY_ID.slice(0, 8)}`,
       createdAt: new Date().toISOString(),
       expiresAt: body.expiresAt ?? null,
     };
+    old.expiresAt = oldExpiry;
+    old.replacedByKeyId = NEW_KEY_ID;
     keys.unshift(renewed);
     await route.fulfill({
       status: 201,
@@ -382,6 +388,9 @@ test.describe("Blueprint: API keys settings", () => {
         contentType: "image/png",
       });
 
+      const expiryDateBefore =
+        (await rowFor(page, "Partner feed").innerText()).match(/\d{1,2}\.\d{1,2}\.\d{4}/)?.[0] ?? "";
+      expect(expiryDateBefore).not.toBe("");
       await rowFor(page, "Partner feed").getByRole("button", { name: DE_SETTINGS.apiKeys.renew }).click();
       const renewDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.renewDialog.title });
       await expect(renewDialog).toBeVisible();
@@ -398,7 +407,15 @@ test.describe("Blueprint: API keys settings", () => {
       await tokenDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createdDialog.done }).click();
       expect(calls).toContainEqual({ method: "POST", path: "/api/tenant-api-keys/key-soon/renew" });
       expect(bodies[0]).toEqual(expect.objectContaining({ gracePeriodDays: 14 }));
-      await expect(page.locator('[data-table-row="true"]').filter({ hasText: "Partner feed" })).toHaveCount(2);
+      const partnerRows = page.locator('[data-table-row="true"]').filter({ hasText: "Partner feed" });
+      await expect(partnerRows).toHaveCount(2);
+      // The replaced key keeps its original expiry (never extended), is marked "Ersetzt", drops its warning, badge and Renew action.
+      const replacedRow = partnerRows.filter({ hasText: "acp_live_3f9a2c1b" });
+      await expect(replacedRow).toContainText(DE_SETTINGS.apiKeys.replaced);
+      await expect(replacedRow).toContainText(expiryDateBefore);
+      await expect(replacedRow).not.toContainText("Läuft in");
+      await expect(replacedRow.getByRole("button", { name: DE_SETTINGS.apiKeys.renew })).toHaveCount(0);
+      await expect(banner).toHaveText(DE_SETTINGS.apiKeys.expiryBanner_one.replace("{{count}}", "1"));
       await testInfo.attach(`api-key-renewed-listed-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",

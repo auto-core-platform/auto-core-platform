@@ -37,6 +37,7 @@ describe('api-key-expiry', () => {
     expect(expiryWarning({ status: 'ACTIVE', expiresAt: inDays(31) }, NOW)).toBeNull()
     expect(expiryWarning({ status: 'ACTIVE', expiresAt: inDays(30) }, NOW)).toEqual({ level: 'soon', days: 30 })
     expect(expiryWarning({ status: 'ACTIVE', expiresAt: inDays(7) }, NOW)).toEqual({ level: 'urgent', days: 7 })
+    expect(expiryWarning({ status: 'ACTIVE', expiresAt: inDays(5), replacedByKeyId: 'new-key' }, NOW)).toBeNull()
     expect(expiryWarning({ status: 'REVOKED', expiresAt: inDays(3) }, NOW)).toBeNull()
     expect(expiryWarning({ status: 'EXPIRED', expiresAt: inDays(-2) }, NOW)).toBeNull()
   })

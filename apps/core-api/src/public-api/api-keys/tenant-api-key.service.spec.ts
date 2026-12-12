@@ -46,6 +46,7 @@ function storedKey(overrides: Record<string, unknown> = {}) {
     last_used_at: null,
     expires_at: null,
     revoked_at: null,
+    replaced_by_key_id: null,
     created_by: { email: 'owner@example.test' },
     ...overrides,
   };
@@ -264,8 +265,16 @@ describe('TenantApiKeyService', () => {
         expect.objectContaining({ where: { id: KEY_ID, tenant_id: TENANT_ID } }),
       );
       expect(harness.transactionClient.tenantApiKey.updateMany).toHaveBeenCalledWith({
-        where: { id: KEY_ID, tenant_id: TENANT_ID, revoked_at: null },
-        data: { expires_at: new Date('2026-10-16T10:00:00.000Z') },
+        where: {
+          id: KEY_ID,
+          tenant_id: TENANT_ID,
+          revoked_at: null,
+          replaced_by_key_id: null,
+        },
+        data: {
+          expires_at: new Date('2026-10-16T10:00:00.000Z'),
+          replaced_by_key_id: renewed.id,
+        },
       });
       expect(renewed).toEqual(
         expect.objectContaining({
@@ -295,7 +304,12 @@ describe('TenantApiKeyService', () => {
       await harness.service.renew(KEY_ID, { gracePeriodDays: 30 }, NOW);
 
       expect(harness.transactionClient.tenantApiKey.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { expires_at: soon } }),
+        expect.objectContaining({
+          data: {
+            expires_at: soon,
+            replaced_by_key_id: expect.any(String) as string,
+          },
+        }),
       );
     });
 
@@ -348,6 +362,20 @@ describe('TenantApiKeyService', () => {
     ])('refuses to renew a %s key', async (_label, overrides) => {
       const harness = createHarness(ownerUser());
       harness.tenantApiKey.findFirst.mockResolvedValue(storedKey(overrides));
+
+      await expect(
+        harness.service.renew(KEY_ID, { gracePeriodDays: 7 }, NOW),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'API_KEY_NOT_RENEWABLE' }),
+      });
+      expect(harness.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('refuses to renew a key that was already renewed', async () => {
+      const harness = createHarness(ownerUser());
+      harness.tenantApiKey.findFirst.mockResolvedValue(
+        storedKey({ replaced_by_key_id: 'successor-key' }),
+      );
 
       await expect(
         harness.service.renew(KEY_ID, { gracePeriodDays: 7 }, NOW),

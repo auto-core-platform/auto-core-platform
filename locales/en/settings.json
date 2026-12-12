@@ -510,6 +510,7 @@
       "renewFailed": "Failed to renew API key"
     },
     "retry": "Retry",
+    "replaced": "Replaced",
     "renew": "Renew",
     "expiresInDays_one": "Expires in {{count}} day",
     "expiresInDays_other": "Expires in {{count}} days",

@@ -50,6 +50,7 @@ type TenantApiKeyRow = {
   last_used_at: Date | null;
   expires_at: Date | null;
   revoked_at: Date | null;
+  replaced_by_key_id: string | null;
   created_by: { email: string } | null;
 };
 
@@ -162,7 +163,7 @@ export class TenantApiKeyService {
     if (!existing) {
       throw new NotFoundException('API key not found.');
     }
-    if (statusOf(existing, now) !== 'ACTIVE') {
+    if (statusOf(existing, now) !== 'ACTIVE' || existing.replaced_by_key_id) {
       throw new BadRequestException({
         code: 'API_KEY_NOT_RENEWABLE',
         message: 'Only active API keys can be renewed.',
@@ -192,8 +193,16 @@ export class TenantApiKeyService {
 
     const created = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.tenantApiKey.updateMany({
-        where: { id, tenant_id: tenantId, revoked_at: null },
-        data: { expires_at: oldExpiresAt },
+        where: {
+          id,
+          tenant_id: tenantId,
+          revoked_at: null,
+          replaced_by_key_id: null,
+        },
+        data: {
+          expires_at: oldExpiresAt,
+          replaced_by_key_id: credentials.keyId,
+        },
       });
       if (updated.count !== 1) {
         throw new BadRequestException({
@@ -442,6 +451,7 @@ function toResponse(row: TenantApiKeyRow, now: Date): TenantApiKeyResponseDto {
     lastUsedAt: row.last_used_at,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
+    replacedByKeyId: row.replaced_by_key_id,
   };
 }
 

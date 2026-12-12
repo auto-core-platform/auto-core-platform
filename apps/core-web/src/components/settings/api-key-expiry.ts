@@ -39,12 +39,12 @@ export function daysUntilExpiry(expiresAt: string | null | undefined, now: Date 
 
 export type ExpiryWarning = { level: 'urgent' | 'soon'; days: number }
 
-/** Warning for an ACTIVE key that expires within 30 days (urgent within 7). */
+/** Warning for an ACTIVE, not yet replaced key that expires within 30 days (urgent within 7). */
 export function expiryWarning(
-  key: { status: string; expiresAt?: string | null },
+  key: { status: string; expiresAt?: string | null; replacedByKeyId?: string | null },
   now: Date = new Date(),
 ): ExpiryWarning | null {
-  if (key.status !== 'ACTIVE') return null
+  if (key.status !== 'ACTIVE' || key.replacedByKeyId) return null
   const days = daysUntilExpiry(key.expiresAt, now)
   if (days === null || days > EXPIRY_WARNING_DAYS) return null
   return { level: days <= EXPIRY_URGENT_DAYS ? 'urgent' : 'soon', days: Math.max(days, 0) }

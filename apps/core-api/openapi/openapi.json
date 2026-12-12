@@ -68668,6 +68668,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
           }
         },
         "required": [
@@ -68788,6 +68794,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
           },
           "token": {
             "type": "string",

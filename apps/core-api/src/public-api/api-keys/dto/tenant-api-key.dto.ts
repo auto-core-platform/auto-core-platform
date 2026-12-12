@@ -113,6 +113,14 @@ export class TenantApiKeyResponseDto {
 
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   revokedAt?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Set when the key was renewed: the id of its successor.',
+  })
+  replacedByKeyId?: string | null;
 }
 
 export class TenantApiKeyCreatedResponseDto extends TenantApiKeyResponseDto {

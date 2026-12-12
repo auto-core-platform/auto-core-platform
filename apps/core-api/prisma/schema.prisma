@@ -1969,6 +1969,8 @@ model TenantApiKey {
   last_used_at           DateTime?
   expires_at             DateTime?
   revoked_at             DateTime?
+  /// AUT-2204: id of the key that replaced this one via renewal. Set once; a replaced key cannot be renewed again.
+  replaced_by_key_id     String?
   /// Fixed-window request counter (one-minute windows). Reset atomically when the window expires.
   rate_window_count      Int       @default(0)
   rate_window_expires_at DateTime?

@@ -510,6 +510,7 @@
       "renewFailed": "API-Schlüssel konnte nicht erneuert werden"
     },
     "retry": "Erneut versuchen",
+    "replaced": "Ersetzt",
     "renew": "Erneuern",
     "expiresInDays_one": "Läuft in {{count}} Tag ab",
     "expiresInDays_other": "Läuft in {{count}} Tagen ab",
