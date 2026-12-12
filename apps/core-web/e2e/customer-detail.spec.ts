@@ -6,6 +6,7 @@ import {
 } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
+import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
@@ -747,8 +748,9 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
           body: JSON.stringify({
             data: [
               { id: 'ev-1', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'GRANTED', sequence: 1, recorded_at: '2026-06-01T10:00:00.000Z', occurred_at: '2026-06-01T10:00:00.000Z', source: 'PROFILE', revoked_at: null },
+              { id: 'ev-2', channel: 'EMAIL', purpose: 'NEWSLETTER', status: 'REVOKED', sequence: 2, recorded_at: '2026-06-02T10:00:00.000Z', occurred_at: '2026-06-02T10:00:00.000Z', source: 'PROFILE', revoked_at: null },
             ],
-            meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 },
+            meta: { total: 2, page: 1, pageSize: 25, pageCount: 1 },
           }),
         }),
       ),
@@ -785,25 +787,39 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
     expect(box!.y + box!.height).toBeLessThanOrEqual(height);
   }
 
-  test('WHEN Kontaktpräferenzen is opened at 375 THEN Aktueller Stand and Kontakt erlaubt appear once in a header, not on every card (AUT-2260)', async ({ page }, testInfo) => {
-    await mockCustomerDetailForPhone(page);
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+  for (const [language, copy] of [['de', DE_CUSTOMERS], ['en', enCustomers]] as const) {
+    test(`WHEN Kontaktpräferenzen is opened at 375 (${language}) THEN status labels appear once per list, not on every card (AUT-2260)`, async ({ page }, testInfo) => {
+      await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language);
+      await mockCustomerDetailForPhone(page);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
 
-    const list = page.getByTestId('consent-preferences-mobile-list');
-    await expect(list.getByText(DE_CONSENT_PURPOSE.PICKERL_REMINDER).first()).toBeVisible();
-    await expect(list.getByText(DE_CUSTOMERS.consent.status, { exact: true })).toHaveCount(1);
-    await expect(list.getByText(DE_CUSTOMERS.consent.allowed, { exact: true })).toHaveCount(1);
-    await expect(list.getByText(/^Aktueller Stand:/)).toHaveCount(0);
-    // The values stay visible on each row: status plus allowed yes/no.
-    const firstRow = list.getByRole('listitem').first();
-    await expect(firstRow.getByText(new RegExp(`^(${DE_CUSTOMERS.consent.yes}|${DE_CUSTOMERS.consent.no})$`))).toBeVisible();
+      const preferences = page.getByTestId('consent-preferences-mobile-list');
+      await expect(preferences.getByRole('listitem')).toHaveCount(2);
+      await expect(preferences.getByText(copy.consent.status, { exact: true })).toHaveCount(1);
+      await expect(preferences.getByText(copy.consent.allowed, { exact: true })).toHaveCount(1);
+      // The value stays visible on each row: allowed yes/no.
+      await expect(preferences.getByText(copy.consent.yes, { exact: true })).toHaveCount(1);
+      await expect(preferences.getByText(copy.consent.no, { exact: true })).toHaveCount(1);
 
-    await testInfo.attach('customer-consent-compact-labels-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      const history = page.getByTestId('consent-history-mobile-list');
+      await expect(history.getByRole('listitem')).toHaveCount(2);
+      await expect(history.getByText(copy.consent.status, { exact: true })).toHaveCount(1);
+      await expect(history.getByText(copy.consent.recorded, { exact: true })).toHaveCount(1);
+      await expect(history.getByText(`${copy.consent.status}:`)).toHaveCount(0);
+
+      await preferences.scrollIntoViewIfNeeded();
+      await testInfo.attach(`customer-consent-compact-labels-${language}-375`, {
+        body: await preferences.screenshot(),
+        contentType: 'image/png',
+      });
+      await history.scrollIntoViewIfNeeded();
+      await testInfo.attach(`customer-consent-history-compact-labels-${language}-375`, {
+        body: await history.screenshot(),
+        contentType: 'image/png',
+      });
     });
-  });
+  }
 
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
     await mockCustomerDetailForPhone(page);

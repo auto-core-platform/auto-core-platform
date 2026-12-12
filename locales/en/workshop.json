@@ -1439,7 +1439,7 @@
       "title": "Fitment catalog search",
       "description": "Catalog search for this vehicle",
       "searchOtherSource": "Search other source",
-      "identityStale": "Vehicle identity is stale.",
+      "identityStale": "Vehicle identity missing or stale.",
       "reResolve": "Re-resolve now",
       "footer": "Task {{taskId}} · Vehicle {{vehicleId}} · No add-to-order in M1",
       "searchAftermarket": "Search aftermarket",
