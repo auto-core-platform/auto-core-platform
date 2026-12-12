@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
@@ -116,37 +116,27 @@ describe('PlatformAdminService', () => {
     const longName = 'A'.repeat(121);
     const longSlug = 'a'.repeat(64);
 
-    it('create rejects a name over 120 characters', async () => {
-      await expect(
-        service.create({ name: longName, slug: 'ok' }, superAdmin),
-      ).rejects.toMatchObject({
-        response: { code: 'PLATFORM_TENANT_NAME_TOO_LONG' },
-      });
-      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
-    });
-
-    it('create rejects a slug over 63 characters', async () => {
-      await expect(
-        service.create({ name: 'X', slug: longSlug }, superAdmin),
-      ).rejects.toMatchObject({
-        response: { code: 'PLATFORM_TENANT_SLUG_TOO_LONG' },
-      });
-      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
-    });
-
-    it('update rejects a too long name and slug', async () => {
-      await expect(
-        service.update('tenant-1', { name: longName }, superAdmin),
-      ).rejects.toMatchObject({
-        response: { code: 'PLATFORM_TENANT_NAME_TOO_LONG' },
-      });
-      await expect(
-        service.update('tenant-1', { slug: longSlug }, superAdmin),
-      ).rejects.toMatchObject({
-        response: { code: 'PLATFORM_TENANT_SLUG_TOO_LONG' },
-      });
-      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
-    });
+    it.each([
+      ['create', { name: longName, slug: 'ok' }, 'PLATFORM_TENANT_NAME_TOO_LONG'],
+      ['create', { name: 'X', slug: longSlug }, 'PLATFORM_TENANT_SLUG_TOO_LONG'],
+      ['update', { name: longName }, 'PLATFORM_TENANT_NAME_TOO_LONG'],
+      ['update', { slug: longSlug }, 'PLATFORM_TENANT_SLUG_TOO_LONG'],
+    ] as const)(
+      '%s rejects %j with 400 %s',
+      async (method, payload, expectedCode) => {
+        const call =
+          method === 'create'
+            ? service.create(
+                payload as { name: string; slug: string },
+                superAdmin,
+              )
+            : service.update('tenant-1', payload, superAdmin);
+        const error: unknown = await call.catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect(error).toMatchObject({ response: { code: expectedCode } });
+        expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('slug validation (AUT-1507)', () => {

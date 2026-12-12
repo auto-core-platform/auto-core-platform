@@ -177,8 +177,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.name')} />,
         cell: ({ row }) => (
           <div>
-            <div className='max-w-[70vw] truncate font-medium sm:max-w-md' title={row.original.name}>{row.original.name}</div>
-            <div className='max-w-[70vw] truncate text-xs text-muted-foreground sm:max-w-md' title={row.original.slug}>{row.original.slug}</div>
+            <div className='max-w-[70vw] truncate font-medium sm:max-w-md lg:max-w-xs' title={row.original.name}>{row.original.name}</div>
+            <div className='max-w-[70vw] truncate text-xs text-muted-foreground sm:max-w-md lg:max-w-xs' title={row.original.slug}>{row.original.slug}</div>
           </div>
         ),
       },

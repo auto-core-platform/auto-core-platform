@@ -895,7 +895,7 @@
   "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
   "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
   "PLATFORM_TENANT_NAME_TOO_LONG": "Der Name darf höchstens 120 Zeichen lang sein.",
-  "PLATFORM_TENANT_SLUG_TOO_LONG": "Der Slug darf höchstens 63 Zeichen lang sein.",
+  "PLATFORM_TENANT_SLUG_TOO_LONG": "Der Kurzname darf höchstens 63 Zeichen lang sein.",
   "PLATFORM_TENANT_SLUG_INVALID": "Der Slug darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten, z. B. autohaus-gruber.",
   "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
   "ONLINE_BOOKING_SLUG_INVALID": "Die Kennung darf nur a–z, 0–9 und Bindestriche enthalten (3–48 Zeichen).",
