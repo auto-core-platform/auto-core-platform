@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
 import { InfoHint } from "@/components/ui/info-hint";
+import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
 import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
@@ -23,7 +24,6 @@ export function PurchaseOrderHeader({
   onMarkAsSent,
   onSend,
   onReceive,
-  onDelete,
 }: {
   po: PurchaseOrder;
   saveStatus: DocumentSaveStatus;
@@ -32,10 +32,10 @@ export function PurchaseOrderHeader({
   onMarkAsSent: () => void;
   onSend: () => void;
   onReceive: () => void;
-  onDelete: () => void;
 }) {
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
+  const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
   const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
   const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
