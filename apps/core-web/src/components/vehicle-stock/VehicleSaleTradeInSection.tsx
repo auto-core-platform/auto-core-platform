@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type ChangeEvent, typ
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import {
   useRemoveVehicleSaleTradeIn,
@@ -210,16 +211,16 @@ export function VehicleSaleTradeInSection({
   return (
     <section aria-labelledby="trade-in-form-title" className="space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
-        <h2 id="trade-in-form-title" className="font-medium">{t('sale.tradeIn.title')}</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 id="trade-in-form-title" className="font-medium">{t('sale.tradeIn.title')}</h2>
+          {saleId ? null : <InfoHint label={t('sale.tradeIn.hintSaveFirstAria')}>{t('sale.tradeIn.hintSaveFirst')}</InfoHint>}
+        </div>
         <div role="status" aria-live="polite" className="text-sm">
           {saveStatus === 'saving' && <span className="text-muted-foreground">{t('sale.tradeIn.saveStatus.saving')}</span>}
           {saveStatus === 'saved' && <span className="text-success">{t('sale.tradeIn.saveStatus.saved')}</span>}
           {saveStatus === 'error' && <span className="text-destructive">{t('sale.tradeIn.saveStatus.error')}</span>}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {saleId ? t('sale.tradeIn.hintWithSale') : t('sale.tradeIn.hintSaveFirst')}
-      </p>
       <TradeInVehicleLookup customer={customer} vin={draft.vin} canEdit={canEdit} autofill={purchase === null} setDraft={setDraft} />
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-sm">

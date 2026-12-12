@@ -49,7 +49,7 @@ import {
   assertIsoDate,
   inclusiveDayCount,
   previousPeriodOfSameLength,
-  serverLocalMonthBounds,
+  siteLocalMonthBounds,
 } from './finance-revenue-report.period.js';
 import type { RevenueReportResult } from './finance-revenue-report.types.js';
 
@@ -424,20 +424,15 @@ export class FinanceService {
 
   async getRevenueAnalytics() {
     const tenantId = await this.tenantContext.getTenantId();
-    const { from, to, periodLabel } = serverLocalMonthBounds();
-    const start = new Date(
-      Number(from.slice(0, 4)),
-      Number(from.slice(5, 7)) - 1,
-      Number(from.slice(8, 10)),
+    const { siteId, timezone } = await this.resolveReportSite(tenantId);
+    const { from, to, periodLabel } = siteLocalMonthBounds(
+      calendarDateInTimeZone(new Date(), timezone),
     );
-    const end = new Date(
-      Number(to.slice(0, 4)),
-      Number(to.slice(5, 7)) - 1,
-      Number(to.slice(8, 10)) + 1,
-    );
+    const range = this.siteLocalInvoiceRange(from, to, timezone);
     const invoices = await this.loadRevenueInvoices({
       tenantId,
-      invoiceDate: { gte: start, lt: end },
+      siteId,
+      invoiceDate: { gte: range.start, lt: range.end },
     });
     const revenueByGroup = legacyAnalyticsByGroup(invoices);
     const data = [...revenueByGroup.entries()].map(([name, value]) => ({

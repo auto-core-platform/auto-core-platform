@@ -4123,7 +4123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushPreferencesDto"
+                  "$ref": "#/components/schemas/PushPreferencesResponseDto"
                 }
               }
             }
@@ -8133,6 +8133,15 @@
             }
           },
           {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -8210,6 +8219,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -16593,6 +16611,27 @@
         ]
       }
     },
+    "/api/voice-translation/settings/test-connection": {
+      "post": {
+        "operationId": "VoiceTranslationController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationTestResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "voice-translation"
+        ]
+      }
+    },
     "/api/voice-translation/transcribe": {
       "post": {
         "operationId": "VoiceTranslationController_transcribe",
@@ -22489,7 +22528,7 @@
             }
           },
           "409": {
-            "description": "Bay is referenced by workshop orders, tasks or booking requests"
+            "description": "Bay is still active (deactivate it first) or referenced by workshop orders, tasks or booking requests"
           }
         },
         "tags": [
@@ -24073,6 +24112,27 @@
         ]
       }
     },
+    "/api/settings/catalog-providers/test-connection": {
+      "post": {
+        "operationId": "CatalogProviderSettingsController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProviderTestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/imports": {
       "post": {
         "operationId": "ImportController_createDryRun",
@@ -24633,7 +24693,9 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 200,
+              "type": "number"
             }
           },
           {
@@ -24641,7 +24703,8 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "type": "number"
             }
           }
         ],
@@ -25261,6 +25324,15 @@
             }
           },
           {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -25434,6 +25506,15 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -26771,6 +26852,67 @@
           }
         },
         "summary": "Create a new margin rule (ADMIN/OWNER only)",
+        "tags": [
+          "margin-rules"
+        ]
+      }
+    },
+    "/api/margin-rules/retail-suggestion": {
+      "get": {
+        "operationId": "MarginRuleController_suggestRetail",
+        "parameters": [
+          {
+            "name": "brand_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cost_price",
+            "required": true,
+            "in": "query",
+            "description": "Purchase (cost) price",
+            "schema": {
+              "example": 8.4,
+              "type": "number"
+            }
+          },
+          {
+            "name": "item_id",
+            "required": false,
+            "in": "query",
+            "description": "Existing item: brand and revenue group are taken from it, like in the price list import",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "revenue_group_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetailSuggestionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suggest a retail price for a cost price from the matching rule",
         "tags": [
           "margin-rules"
         ]
@@ -28526,6 +28668,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantApiKeyCreatedResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-api-keys"
+        ]
+      }
+    },
+    "/api/tenant-api-keys/{id}/requests": {
+      "get": {
+        "operationId": "TenantApiKeyController_listRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApiKeyRequestPageResponseDto"
                 }
               }
             }
@@ -32173,6 +32366,10 @@
             "type": "string",
             "format": "date-time",
             "description": "Timestamp when mutation occurred"
+          },
+          "entityDeleted": {
+            "type": "boolean",
+            "description": "True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page"
           }
         },
         "required": [
@@ -35382,6 +35579,44 @@
           "WORKSHOP_PARTS_READY"
         ],
         "description": "Events this user wants as push. Empty by default."
+      },
+      "PushPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events this user wants as push. Empty by default.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "quietStartMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none."
+          },
+          "quietEndMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "receivableEvents": {
+            "type": "array",
+            "description": "Events a push can reach this user for, from their employee role. Empty without an active employee record.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          }
+        },
+        "required": [
+          "enabledEvents",
+          "quietStartMin",
+          "quietEndMin",
+          "receivableEvents"
+        ]
       },
       "PushPreferencesDto": {
         "type": "object",
@@ -41601,6 +41836,12 @@
           "importedCount": {
             "type": "number"
           },
+          "importedCreditCount": {
+            "type": "number"
+          },
+          "importedDebitCount": {
+            "type": "number"
+          },
           "duplicateCount": {
             "type": "number"
           },
@@ -41618,6 +41859,8 @@
           "creditEntries",
           "debitEntries",
           "importedCount",
+          "importedCreditCount",
+          "importedDebitCount",
           "duplicateCount",
           "deduplicated"
         ]
@@ -53677,6 +53920,33 @@
           }
         }
       },
+      "IntegrationTestResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).",
+            "example": "ok"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "checkedAt"
+        ]
+      },
       "VoiceTranscriptResponseDto": {
         "type": "object",
         "properties": {
@@ -60724,15 +60994,14 @@
             "type": "string",
             "format": "uuid"
           },
-          "isActive": {
-            "type": "boolean"
-          },
           "deleted": {
-            "type": "boolean"
+            "type": "boolean",
+            "example": true
           }
         },
         "required": [
-          "id"
+          "id",
+          "deleted"
         ]
       },
       "UiProfile": {
@@ -62701,6 +62970,60 @@
           }
         }
       },
+      "CatalogAdapterTestCheckDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "partsAftermarket",
+              "laborAftermarket"
+            ]
+          },
+          "adapterId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "example": "ok"
+          }
+        },
+        "required": [
+          "slot",
+          "adapterId",
+          "status",
+          "code"
+        ]
+      },
+      "CatalogProviderTestResponseDto": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogAdapterTestCheckDto"
+            }
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checks",
+          "checkedAt"
+        ]
+      },
       "ImportEntityType": {
         "type": "string",
         "enum": [
@@ -63987,6 +64310,20 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "storageFeeCurrentPeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season a fee billed today belongs to; null while no fee is configured."
           }
         },
         "required": [
@@ -63999,7 +64336,10 @@
           "tyreQrScanEnabled",
           "tyrePrepareListEnabled",
           "tyreStorageReceiptEnabled",
-          "prepareLeadWorkingDays"
+          "prepareLeadWorkingDays",
+          "storageFeeCents",
+          "storageFeeDescription",
+          "storageFeeCurrentPeriod"
         ]
       },
       "UpdateTyreStorageSettingsDto": {
@@ -64062,6 +64402,19 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Net storage fee per season in cents; null removes the fee. Omission keeps the saved value."
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Text of the fee position on the order."
           }
         },
         "required": [
@@ -64671,6 +65024,12 @@
             "type": "string",
             "nullable": true
           },
+          "storageFeePeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season the fee was put on an order for."
+          },
           "events": {
             "type": "array",
             "items": {
@@ -65270,6 +65629,10 @@
           },
           "odometer": {
             "type": "number"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         },
         "required": [
@@ -65377,6 +65740,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         }
       },
@@ -65891,6 +66258,27 @@
           "is_active",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "RetailSuggestionResponseDto": {
+        "type": "object",
+        "properties": {
+          "retail_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Retail price from the matching rule; null when none applies",
+            "example": 13.9
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the matching margin rule",
+            "example": "Kleinteile"
+          }
+        },
+        "required": [
+          "retail_price",
+          "rule_name"
         ]
       },
       "PriceJumpThresholdResponseDto": {
@@ -68831,6 +69219,87 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "TenantApiKeyRequestEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "example": "GET"
+          },
+          "route": {
+            "type": "string",
+            "nullable": true,
+            "example": "/api/public/v1/customers",
+            "description": "Route template, never the raw URL or query string."
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true,
+            "example": "customers:read"
+          },
+          "httpStatus": {
+            "type": "number",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "EXECUTED",
+              "REFUSED",
+              "FAILED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "method",
+          "route",
+          "scope",
+          "httpStatus",
+          "outcome",
+          "reason"
+        ]
+      },
+      "TenantApiKeyRequestPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantApiKeyRequestEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "WebhookEndpointListItemDto": {

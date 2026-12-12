@@ -332,6 +332,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'MarginRuleController.suggestRetail': op(
+    'margin_rule.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'MarginRuleController.getThreshold': op(
     'margin_rule.read',
     BACK_OFFICE_DEMO,

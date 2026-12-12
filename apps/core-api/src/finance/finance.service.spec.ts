@@ -842,3 +842,72 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
     ).rejects.toMatchObject({ response: { code: 'REVENUE_GROUP_NAME_TAKEN' } });
   });
 });
+
+describe('FinanceService.getRevenueAnalytics', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('scopes invoices to the active authorized site', async () => {
+    const { service, prisma } = createService({
+      authorizedSites: [SITE_ID],
+    });
+    await service.getRevenueAnalytics();
+    const where = (
+      prisma.invoice.findMany.mock.calls[0] as [
+        { where: { tenant_id: string; site_id: string } },
+      ]
+    )[0].where;
+    expect(where.tenant_id).toBe(TENANT_ID);
+    expect(where.site_id).toBe(SITE_ID);
+  });
+
+  it.each([
+    ['not authorized', { authorizedSites: ['other-site'] }, false],
+    ['inactive', {}, true],
+  ])(
+    'returns 404 and loads nothing when the active site is %s',
+    async (_label, options, siteMissing) => {
+      const { service, prisma } = createService(options);
+      if (siteMissing) prisma.site.findFirst.mockResolvedValue(null);
+      await expect(service.getRevenueAnalytics()).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(prisma.invoice.findMany).not.toHaveBeenCalled();
+      if (siteMissing) {
+        expect(prisma.site.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              is_active: true,
+              tenant_id: TENANT_ID,
+            }) as unknown,
+          }),
+        );
+      }
+    },
+  );
+
+  it('derives the month in the site time zone (Vienna already in December)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-11-30T23:30:00Z') });
+    const { service, prisma } = createService({ timezone: 'Europe/Vienna' });
+    const result = await service.getRevenueAnalytics();
+    expect(result.period).toBe('2026-12');
+    const where = (
+      prisma.invoice.findMany.mock.calls[0] as [
+        { where: { date: { gte: Date; lt: Date } } },
+      ]
+    )[0].where;
+    expect(where.date.gte.toISOString()).toBe('2026-11-30T23:00:00.000Z');
+    expect(where.date.lt.toISOString()).toBe('2026-12-31T23:00:00.000Z');
+  });
+
+  it('keeps the response shape', async () => {
+    jest.useFakeTimers({ now: new Date('2026-06-15T10:00:00Z') });
+    const { service } = createService();
+    await expect(service.getRevenueAnalytics()).resolves.toEqual({
+      data: [],
+      total: 0,
+      period: '2026-06',
+    });
+  });
+});

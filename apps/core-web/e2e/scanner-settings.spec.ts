@@ -147,6 +147,21 @@ async function mockScanner(
     if (method === "POST" && path.endsWith("/rotate")) {
       return json(route, 201, { ...integrations[0], secrets: { basicUsername: "scn_tenant_rotated", accessKey: ROTATED_ACCESS_KEY, authenticationToken: NEW_TOKEN } });
     }
+    const target = integrations.find((item) => path.startsWith(`/${item.id}`));
+    if (method === "PATCH" && target) {
+      Object.assign(target, request.postDataJSON() as Partial<MockIntegration>);
+      return json(route, 200, target);
+    }
+    if (method === "POST" && target && path.endsWith("/installations")) {
+      const body = request.postDataJSON() as { installationId: string; name?: string };
+      target.installations.push({ id: "c1111111-1111-4111-8111-111111111111", installationId: body.installationId, name: body.name ?? null, mappings: [] });
+      return json(route, 201, target);
+    }
+    if (method === "POST" && target && path.endsWith("/user-links")) {
+      const body = request.postDataJSON() as { scannerUserId: string; userId: string };
+      target.userLinks.push({ id: "c2222222-2222-4222-8222-222222222222", scannerUserId: body.scannerUserId, userId: body.userId, userEmail: "tech@example.com" });
+      return json(route, 201, target);
+    }
     if (method === "POST" && path.endsWith("/mappings")) {
       if (opts.mappingStatus === 422) {
         return json(route, 422, { statusCode: 422, code: "SCANNER_MAPPING_LOCATION_INVALID", message: "The warehouse location does not belong to the mapped site." });
@@ -397,5 +412,96 @@ test.describe("AUT-1188: scanner settings", () => {
     await page.getByRole("button", { name: S.mappings.receivingBinInfoLabel }).click();
     await expect(page.getByText(S.mappings.receivingBinInfo)).toBeVisible();
     await testInfo.attach("scanner-receiving-bin-hint-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+  test("AUT-2207: a new integration shows the grouped key, a no-module hint and a checklist", async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, []);
+    await openScanner(page);
+
+    await page.getByRole("button", { name: S.createButton }).click();
+    await page.getByRole("dialog", { name: S.createDialog.title }).getByLabel(S.createDialog.name).fill("Filiale Linz");
+    await page.getByRole("dialog", { name: S.createDialog.title }).getByRole("button", { name: S.createDialog.submit }).click();
+
+    const secrets = page.getByRole("dialog", { name: S.secretsDialog.title });
+    await expect(secrets.getByTestId("scanner-secret-key-grouped")).toHaveText(Array(8).fill("a".repeat(8)).join(" "));
+    await expect(secrets.getByRole("textbox", { name: S.secretsDialog.token })).toHaveValue(NEW_TOKEN);
+    await expect(secrets.getByText(S.secretsDialog.nextStep)).toBeVisible();
+    await expect(secrets).not.toContainText("AuthenticationToken");
+    await testInfo.attach("scanner-grouped-key-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await secrets.getByRole("button", { name: S.secretsDialog.done }).click();
+
+    const card = page.getByRole("region", { name: "Filiale Linz" });
+    const checklist = card.getByTestId("scanner-setup");
+    await expect(checklist.getByText(S.setup.title, { exact: true })).toBeVisible();
+    await expect(checklist).toContainText(`${S.setup.steps.modules} (0/6)`);
+    await expect(checklist.getByText(S.setup.noModules)).toBeVisible();
+    await testInfo.attach("scanner-checklist-no-modules-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+
+    await card.getByRole("checkbox", { name: S.modules.INVENTORY, exact: true }).click();
+    await expect(checklist).toContainText(`${S.setup.steps.modules} (1/6)`);
+    await expect(checklist.getByText(S.setup.noModules)).toHaveCount(0);
+
+    await card.getByRole("tab", { name: S.sections.installations }).click();
+    await card.getByLabel(S.installations.idLabel, { exact: true }).fill(INSTALLATION_GUID);
+    await card.getByRole("button", { name: S.installations.add }).click();
+    await expect(checklist).toContainText(`${S.setup.steps.installations} (1)`);
+
+    await card.getByRole("tab", { name: S.sections.users }).click();
+    await card.getByLabel(S.links.scannerUserId, { exact: true }).fill("scanner-user-9");
+    await card.getByRole("combobox", { name: S.links.staffUser }).click();
+    await page.getByRole("option", { name: "tech@example.com" }).click();
+    await card.getByRole("button", { name: S.links.add }).click();
+    await expect(checklist).toContainText(`${S.setup.steps.users} (1)`);
+    await expect(checklist.getByText(S.setup.ready, { exact: true })).toHaveCount(0);
+    await testInfo.attach("scanner-checklist-waiting-first-request-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors).toEqual([]);
+  });
+
+  test("AUT-2207: a coupled integration shows the checklist as ready", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [{ ...seeded, enabledModules: ["INVENTORY", "ARTICLE_STORING"], lastUsedAt: "2026-12-05T10:00:00.000Z" }]);
+    await openScanner(page);
+
+    const checklist = page.getByTestId("scanner-setup");
+    await expect(checklist.getByText(S.setup.ready, { exact: true })).toBeVisible();
+    await expect(checklist).toContainText(`${S.setup.steps.modules} (2/6)`);
+    await expect(checklist.getByText(S.setup.noModules)).toHaveCount(0);
+    await testInfo.attach("scanner-checklist-ready-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("AUT-2207: explains where the installation and user ID come from", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded]);
+    await openScanner(page);
+
+    await page.getByRole("tab", { name: S.sections.installations }).click();
+    await page.getByRole("button", { name: S.installations.idHintLabel }).click();
+    await expect(page.getByText(S.installations.idHint)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: S.sections.users }).click();
+    await page.getByRole("button", { name: S.links.idHintLabel }).click();
+    await expect(page.getByText(S.links.idHint)).toBeVisible();
+    await testInfo.attach("scanner-user-id-hint-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("AUT-2207: the checklist and grouped key fit 375px with 44px targets", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, []);
+    await openScanner(page);
+
+    await page.getByRole("button", { name: S.createButton }).click();
+    await page.getByRole("dialog", { name: S.createDialog.title }).getByLabel(S.createDialog.name).fill("Filiale Linz");
+    await page.getByRole("dialog", { name: S.createDialog.title }).getByRole("button", { name: S.createDialog.submit }).click();
+    const secrets = page.getByRole("dialog", { name: S.secretsDialog.title });
+    await expect(secrets.getByTestId("scanner-secret-key-grouped")).toBeVisible();
+    expect(await overflows(page)).toBe(false);
+    await testInfo.attach("scanner-grouped-key-de-375", { body: await page.screenshot(), contentType: "image/png" });
+    await secrets.getByRole("button", { name: S.secretsDialog.done }).click();
+
+    await expect(page.getByTestId("scanner-setup").getByText(S.setup.noModules)).toBeVisible();
+    expect(await overflows(page)).toBe(false);
+    await testInfo.attach("scanner-checklist-no-modules-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 });

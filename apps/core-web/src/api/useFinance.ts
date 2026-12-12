@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FinanceSettings, RevenueGroup } from './types'
 import { fetchWithAuth } from './client'
 import { throwApiResponseError } from './api-error'
+import { siteAdminKeys } from './site-admin'
 
 export const financeKeys = {
     all: ['finance'] as const,
@@ -64,6 +65,8 @@ export function useCreateRevenueGroup() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: financeKeys.revenueGroups() })
+            // A new group becomes a required category of every accounting profile.
+            queryClient.invalidateQueries({ queryKey: siteAdminKeys.accountingProfiles() })
         },
     })
 }
