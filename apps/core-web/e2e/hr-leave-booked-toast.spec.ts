@@ -29,8 +29,8 @@ async function bookForOther(page: Page) {
   await page.getByRole('button', { name: '+ Urlaub' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Mitarbeiter').selectOption(OTHER_ID)
-  await dialog.getByLabel('Beginn').fill('2027-01-11')
-  await dialog.getByLabel('Ende').fill('2027-01-15')
+  await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill('2027-01-11')
+  await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill('2027-01-15')
   await dialog.getByRole('button', { name: '+ Urlaub' }).click()
 }
 
