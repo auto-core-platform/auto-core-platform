@@ -134,7 +134,7 @@ npm run db:seed:ui-audit --workspace=core-api
   date three days back. It runs through the import apply logic (`applyLegacyOpenItemRow`,
   `publishOpenItemSnapshot`), so the migration run is APPLIED and current. It covers overdue, not due,
   partly paid, credit memo and payment (negative remaining), no due date, instalments, remaining 0 and
-  one customer with 55 items (second page). Upload staging (GCS) is not needed. A second run adds nothing.
+  one customer with 55 items (second page). The list hides the settled item (remaining 0) until "show settled" is on. Upload staging (GCS) is not needed. A second run adds nothing.
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
 - Accounting export (`/finance/accounting-export-readiness`, AUT-1312): the demo legal entity gets an

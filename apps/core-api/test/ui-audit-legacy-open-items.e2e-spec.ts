@@ -116,9 +116,12 @@ describe('UI audit seed legacy open items (AUT-1370, e2e)', () => {
   it('lists the seeded snapshot with its as-of date and a second page for one customer', async () => {
     await seed();
 
+    // Settled items (remaining 0.00) are hidden by default (AUT-1363) and shown with includeSettled.
     const first = await get().expect(200);
-    expect(first.body.total).toBe(UI_AUDIT_OPEN_ITEM_SPECS.length);
-    expect(first.body.total).toBe(64);
+    expect(first.body.total).toBe(UI_AUDIT_OPEN_ITEM_SPECS.length - 1);
+    const withSettled = await get('?includeSettled=true').expect(200);
+    expect(withSettled.body.total).toBe(UI_AUDIT_OPEN_ITEM_SPECS.length);
+    expect(withSettled.body.total).toBe(64);
     expect(first.body.as_of).toBe(viennaDate(-3));
     expect(first.body.items).toHaveLength(50);
 
