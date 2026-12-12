@@ -213,6 +213,33 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('zero-pads the order number to four digits so text sort is numeric (AUT-1632)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
+    transactionContext.$queryRaw.mockResolvedValue([
+      { id: 'site-1', is_active: true },
+    ]);
+    transactionContext.financeSettings.upsert.mockResolvedValue({});
+    transactionContext.financeSettings.update.mockResolvedValue({
+      sales_order_prefix: 'SO-2026-',
+      next_sales_order_number: 3,
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
+    transactionContext.salesOrder.create.mockResolvedValue({
+      id: 'so-1',
+      items: [],
+    });
+
+    await service.create({ customer_id: 'customer-1', items: [] });
+
+    expect(transactionContext.salesOrder.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ order_number: 'SO-2026-0002' }),
+      }),
+    );
+  });
+
   it('resolves the {YYYY} prefix with the issue year, not the setup year (AUT-1631)', async () => {
     jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00.000Z') });
     try {
