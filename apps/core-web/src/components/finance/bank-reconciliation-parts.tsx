@@ -541,7 +541,7 @@ function SuggestionsSection({
 function ShortcutHints({ canIgnore }: { canIgnore: boolean }) {
   const { t } = useTranslation('finance')
   return (
-    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+    <div className="hidden flex-wrap gap-3 text-xs text-muted-foreground [@media(pointer:fine)]:flex">
       <span>{t('bankReconciliation.shortcuts.navigate')}</span>
       <span>{t('bankReconciliation.shortcuts.select')}</span>
       <span>{t('bankReconciliation.shortcuts.toggle')}</span>
@@ -598,7 +598,7 @@ function DetailActionFooter({
   const { t } = useTranslation('finance')
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 max-sm:scroll-mb-24">
+    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 max-lg:sticky max-lg:bottom-0 max-lg:bg-card max-lg:pb-4 max-sm:scroll-mb-24 [@media(pointer:fine)]:justify-between">
       <ShortcutHints canIgnore={canIgnore} />
 
       <div className="flex flex-wrap items-center gap-2">

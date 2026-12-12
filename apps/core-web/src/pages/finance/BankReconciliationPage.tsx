@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
 import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
@@ -15,8 +15,13 @@ import {
   TransactionListPane,
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
+import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
+
+/** Below `lg` the grid is one column, so the detail opens as a full-screen sheet. */
+const DETAIL_INLINE_MIN_WIDTH = 1024
 
 const STATUS_TABS = ['UNMATCHED', 'MATCHED', 'IGNORED'] as const
 
@@ -90,6 +95,16 @@ export default function BankReconciliationPage() {
   }, [])
 
   const review = useBankReconciliationReview(triggerUpload)
+  const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
+  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
+  const detailOpen = openedTxId !== null && openedTxId === review.selectedTx?.id
+  const selectTx = useCallback(
+    (id: string | null) => {
+      review.setSelectedTxId(id)
+      setOpenedTxId(id)
+    },
+    [review],
+  )
 
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
@@ -171,7 +186,7 @@ export default function BankReconciliationPage() {
                     isError={review.transactionsQuery.isError}
                     onRetry={() => void review.transactionsQuery.refetch()}
                     selectedTxId={review.selectedTx?.id ?? null}
-                    onSelect={review.setSelectedTxId}
+                    onSelect={selectTx}
                     hasNextPage={review.transactionsQuery.hasNextPage}
                     isFetchingNextPage={review.transactionsQuery.isFetchingNextPage}
                     onLoadMore={() => void review.transactionsQuery.fetchNextPage()}
@@ -180,6 +195,12 @@ export default function BankReconciliationPage() {
                 </div>
 
                 <div className="min-w-0 lg:col-span-7">
+                  <BankDetailSlot
+                    compact={compact}
+                    open={detailOpen}
+                    title={review.selectedTx?.remitter_name ?? t('bankReconciliation.unknownRemitter')}
+                    onBack={() => setOpenedTxId(null)}
+                  >
                   <TransactionDetailPane
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
@@ -206,6 +227,7 @@ export default function BankReconciliationPage() {
                     isIgnoring={review.isIgnoring}
                     isUndoing={review.isUndoing}
                   />
+                  </BankDetailSlot>
                 </div>
               </div>
               </>

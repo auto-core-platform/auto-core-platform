@@ -1018,6 +1018,10 @@
       "undoneIgnore": "Ignore undone.",
       "undoFailed": "Failed to undo action."
     },
+    "detail": {
+      "back": "Back",
+      "description": "Match or ignore the transaction"
+    },
     "shortcuts": {
       "navigate": "↑/↓ Select transaction",
       "select": "1–3 Pick suggestion",
