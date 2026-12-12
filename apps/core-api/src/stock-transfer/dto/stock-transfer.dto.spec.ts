@@ -5,7 +5,7 @@ import {
   CreateStockTransferLineDto,
   ReceiveStockTransferLineDto,
   ReturnStockTransferLineDto,
-} from './stock-transfer.dto';
+} from './stock-transfer.dto.js';
 
 const uuid = '3f2b8c1e-5d4a-4b6f-9a1c-2e7d8f9a0b1c';
 
