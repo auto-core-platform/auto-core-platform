@@ -71,7 +71,8 @@
       "leaveDays": "Leave (days)",
       "leaveDaysPlaceholder": "e.g. 25",
       "create": "Create",
-      "saving": "Saving..."
+      "saving": "Saving...",
+      "createAnyway": "Create anyway"
     },
     "detailSheet": {
       "title": "Employee Details",
@@ -151,6 +152,12 @@
         "INTAKE": "Intake",
         "IN_PROGRESS": "In progress"
       }
+    },
+    "duplicate": {
+      "active": "An active employee “{{name}}” already exists.",
+      "inactive": "An inactive employee “{{name}}” already exists.",
+      "open": "Open",
+      "reactivate": "Reactivate"
     }
   },
   "clock": {

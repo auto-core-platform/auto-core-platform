@@ -71,7 +71,8 @@
       "leaveDays": "Urlaub (Tage)",
       "leaveDaysPlaceholder": "z. B. 25",
       "create": "Anlegen",
-      "saving": "Speichern…"
+      "saving": "Speichern…",
+      "createAnyway": "Trotzdem anlegen"
     },
     "detailSheet": {
       "title": "Mitarbeiterdetails",
@@ -151,6 +152,12 @@
         "INTAKE": "Annahme",
         "IN_PROGRESS": "In Arbeit"
       }
+    },
+    "duplicate": {
+      "active": "Es gibt bereits einen aktiven Mitarbeiter „{{name}}“.",
+      "inactive": "Es gibt bereits einen inaktiven Mitarbeiter „{{name}}“.",
+      "open": "Öffnen",
+      "reactivate": "Reaktivieren"
     }
   },
   "clock": {
