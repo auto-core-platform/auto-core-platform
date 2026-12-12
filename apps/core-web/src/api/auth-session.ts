@@ -107,13 +107,15 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   }
 }
 
+let e2eTestTokenUid: string | undefined
+
 function getCurrentUserKey(explicitUserKey?: string | null) {
   if (explicitUserKey) {
     return explicitUserKey
   }
 
   if (isE2ETestTokenAuthEnabled()) {
-    return resolveE2ETestTokenIdentity(getE2ETestToken()).uid
+    return (e2eTestTokenUid ??= resolveE2ETestTokenIdentity(getE2ETestToken()).uid)
   }
 
   if (isE2EAuthBypassEnabled()) {

@@ -8,16 +8,15 @@ function tokenFor(claims: Record<string, unknown>) {
 }
 
 describe('resolveE2ETestTokenIdentity', () => {
-  it('uses sub, email and name of an admin token', () => {
-    expect(
-      resolveE2ETestTokenIdentity(tokenFor({ sub: 'uid-admin', email: 'testauto@auto.core.at', name: 'Test Auto' })),
-    ).toEqual({ uid: 'uid-admin', email: 'testauto@auto.core.at', displayName: 'Test Auto' })
-  })
-
-  it('uses the TECH user of a TECH token and decodes non-ASCII names', () => {
-    expect(
-      resolveE2ETestTokenIdentity(tokenFor({ sub: 'uid-tech', email: 'tablet-mechanic@auto.core.at', name: 'Jörg Müller' })),
-    ).toEqual({ uid: 'uid-tech', email: 'tablet-mechanic@auto.core.at', displayName: 'Jörg Müller' })
+  it.each([
+    ['admin', { sub: 'uid-admin', email: 'testauto@auto.core.at', name: 'Test Auto' }],
+    ['TECH, non-ASCII name', { sub: 'uid-tech', email: 'tablet-mechanic@auto.core.at', name: 'Jörg Müller' }],
+  ])('uses sub, email and name of the %s token', (_label, claims) => {
+    expect(resolveE2ETestTokenIdentity(tokenFor(claims))).toEqual({
+      uid: claims.sub,
+      email: claims.email,
+      displayName: claims.name,
+    })
   })
 
   it('keeps a missing email or name empty', () => {
