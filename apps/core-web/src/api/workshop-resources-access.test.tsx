@@ -38,4 +38,18 @@ describe('useWorkshopResources (AUT-1854)', () => {
     await waitFor(() => expect(result.current.data).toEqual({ mechanics: [], bays: [] }))
     expect(mocks.fetch).toHaveBeenCalledTimes(1)
   })
+
+  it('sends no /workshop/resources request for TECH in mechanic mode (AUT-1496)', async () => {
+    mocks.access = accessForRole('TECH')
+    const { result } = renderHook(() => useWorkshopResources(), { wrapper })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(mocks.fetch).not.toHaveBeenCalled()
+  })
+
+  it('still requests resources for ADMIN (AUT-1496)', async () => {
+    mocks.access = accessForRole('ADMIN')
+    const { result } = renderHook(() => useWorkshopResources(), { wrapper })
+    await waitFor(() => expect(result.current.data).toEqual({ mechanics: [], bays: [] }))
+    expect(mocks.fetch).toHaveBeenCalledTimes(1)
+  })
 })
