@@ -102,6 +102,17 @@ const fixtures = vi.hoisted(() => ({
     pollTimedOut: false,
     refetch: vi.fn(),
   },
+  storedLogoStatus: {
+    data: null as null | {
+      id: string;
+      state: string;
+      originalFilename?: string;
+      pixelWidth?: number;
+      pixelHeight?: number;
+    },
+    pollTimedOut: false,
+    refetch: vi.fn(),
+  },
   sourceAssetStatus: {
     data: null as null | { id: string; state: string; failureCode?: string },
     pollTimedOut: false,
@@ -139,7 +150,10 @@ vi.mock("@/api/document-branding", async (importOriginal) => {
     useDocumentBrandAsset: (_legalEntityId: string, assetId: string | null) =>
       assetId === "source-1"
         ? fixtures.sourceAssetStatus
-        : fixtures.assetStatus,
+        : assetId !== null &&
+            assetId === fixtures.profile.activeTheme.logoAssetId
+          ? fixtures.storedLogoStatus
+          : fixtures.assetStatus,
     useSaveDocumentBrandDraft: () => ({
       mutateAsync: fixtures.saveDraft,
       isPending: false,
@@ -219,6 +233,7 @@ afterEach(() => {
   };
   fixtures.profile.capabilities.extractionAvailable = false;
   fixtures.assetStatus.data = null;
+  fixtures.storedLogoStatus.data = null;
   fixtures.sourceAssetStatus.data = null;
   fixtures.previewWarnings = [];
   fixtures.profileError = null;
@@ -823,7 +838,7 @@ describe("DocumentBrandingSettings", () => {
       ...fixtures.profile.activeTheme,
       logoAssetId: logoId,
     };
-    fixtures.assetStatus.data = {
+    fixtures.storedLogoStatus.data = {
       id: logoId,
       state: "READY",
       originalFilename: "autohaus-logo.png",
