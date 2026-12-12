@@ -93,6 +93,9 @@ test.describe('Workshop board card progress (AUT-1862)', () => {
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
     await expect(page.getByTestId('order-card-paused-o4')).toHaveText('Pausiert: Sonstiges: Bühne belegt')
+    await page.getByTestId('order-card-progress-o4').getByRole('button').click()
+    await expect(page.getByTestId('workshop-order-card-o4').getByText('Auspuff')).toBeVisible()
+    await expect(page.getByTestId('workshop-order-card-o4').getByText('Pausiert', { exact: true })).toBeVisible()
     await page.getByTestId('workshop-order-card-o4').scrollIntoViewIfNeeded()
     await testInfo.attach('aut-1501-board-pause-note-de-375', {
       body: await page.screenshot({ animations: 'disabled' }),

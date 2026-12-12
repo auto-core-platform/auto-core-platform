@@ -38,4 +38,17 @@ describe('PauseTaskDialog', () => {
     fireEvent.click(confirm)
     expect(onConfirm).toHaveBeenCalledWith('OTHER', 'Bühne belegt')
   })
+
+  it('forgets "Sonstiges" and its text when the dialog is closed and opened again', () => {
+    const onConfirm = vi.fn()
+    const props = { pending: false, onOpenChange: vi.fn(), onConfirm }
+    const { rerender } = render(<PauseTaskDialog open {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: reasons.OTHER }))
+    fireEvent.change(screen.getByTestId('pause-note-input'), { target: { value: 'Bühne belegt' } })
+    rerender(<PauseTaskDialog open={false} {...props} />)
+    rerender(<PauseTaskDialog open {...props} />)
+    expect(screen.queryByTestId('pause-note-input')).toBeNull()
+    expect(screen.queryByRole('button', { name: pause.confirm })).toBeNull()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
 })

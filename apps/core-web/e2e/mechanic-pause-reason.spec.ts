@@ -33,10 +33,14 @@ const taskDetail = {
 
 async function setup(page: Page) {
   const payloads: unknown[] = []
+  let paused = false
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [queueItem] })))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(taskDetail)))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
+    route.fulfill(json(paused ? { ...taskDetail, taskStatus: 'PAUSED', hasOpenLaborEntry: false } : taskDetail)),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/pause`), (route) => {
     payloads.push(route.request().postDataJSON())
+    paused = true
     return route.fulfill(json({ ...taskDetail, taskStatus: 'PAUSED', hasOpenLaborEntry: false }))
   })
   await page.setViewportSize({ width: 375, height: 812 })
@@ -72,5 +76,20 @@ test.describe('Mechanic pause reason (AUT-1501)', () => {
     await confirm.click()
     await expect(dialog).toBeHidden()
     expect(payloads).toEqual([{ pauseReason: 'OTHER', pauseNote: 'Bühne belegt' }])
+    await expect(page.getByRole('heading', { name: 'Demo task' }).locator('..').getByText('Pausiert')).toBeVisible()
+    await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
+    await testInfo.attach('aut-1501-task-paused-after-other-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('reopening the dialog after a "Sonstiges" pause starts empty', async ({ page }) => {
+    await setup(page)
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: pause.reasons.OTHER }).click()
+    await dialog.getByTestId('pause-note-input').fill('Bühne belegt')
+    await dialog.getByRole('button', { name: pause.confirm }).click()
+    await expect(dialog).toBeHidden()
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.header.pause }).click()
+    await expect(dialog.getByTestId('pause-note-input')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: pause.confirm })).toHaveCount(0)
   })
 })

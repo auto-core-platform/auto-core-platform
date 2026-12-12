@@ -1232,8 +1232,8 @@ describe('Mechanic Execution Engine (e2e)', () => {
     });
   });
 
-  it.each(['start', 'switch'])(
-    'POST /tasks/:taskId/%s with clockIn rejects non-TECH token with 403 and writes nothing (AUT-1492)',
+  it.each(['start', 'switch', 'pause'])(
+    'POST /tasks/:taskId/%s with clockIn rejects non-TECH token with 403 and writes nothing (AUT-1492, AUT-1501)',
     async (action) => {
       const adminToken = createTestAuthToken(
         app.get(AuthService),
@@ -1249,14 +1249,34 @@ describe('Mechanic Execution Engine (e2e)', () => {
           }),
         }));
       const before = await count();
+      const statusBefore = (
+        await runWithTenantContext(tenantId, () =>
+          basePrisma.workshopTask.findFirstOrThrow({
+            where: { id: taskCId, tenant_id: tenantId },
+            select: { status: true },
+          }),
+        )
+      ).status;
 
       await request(app.getHttpServer())
         .post(`/api/mechanic/tasks/${taskCId}/${action}`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ clockIn: true, previousPauseReason: 'WAITING_PARTS' })
+        .send({
+          clockIn: true,
+          previousPauseReason: 'WAITING_PARTS',
+          pauseReason: 'OTHER',
+          pauseNote: 'x',
+        })
         .expect(403);
 
       expect(await count()).toEqual(before);
+      const taskAfter = await runWithTenantContext(tenantId, () =>
+        basePrisma.workshopTask.findFirstOrThrow({
+          where: { id: taskCId, tenant_id: tenantId },
+          select: { status: true },
+        }),
+      );
+      expect(taskAfter.status).toBe(statusBefore);
     },
   );
 

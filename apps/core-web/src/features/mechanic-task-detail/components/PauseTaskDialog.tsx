@@ -24,20 +24,17 @@ type PauseTaskDialogProps = {
 const REASON_BUTTON_CLASS =
   'flex min-h-[48px] items-center rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-left transition-colors hover:bg-muted/50'
 
-export function PauseTaskDialog({ open, pending, onOpenChange, onConfirm }: PauseTaskDialogProps) {
+// Remounting per open/close drops a previous "Sonstiges" choice and text, also when the parent closes the dialog.
+export function PauseTaskDialog(props: PauseTaskDialogProps) {
+  return <PauseTaskDialogBody key={props.open ? 'open' : 'closed'} {...props} />
+}
+
+function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTaskDialogProps) {
   const { t } = useTranslation('workshop')
   const [otherOpen, setOtherOpen] = useState(false)
   const [note, setNote] = useState('')
   const reasonLabel = (reason: PauseReason) => t(`mechanic.taskDetail.pause.reasons.${reason}`)
   const trimmedNote = note.trim()
-
-  const handleOpenChange = (next: boolean) => {
-    if (!next) {
-      setOtherOpen(false)
-      setNote('')
-    }
-    onOpenChange(next)
-  }
 
   // A tap on a reason is the deliberate choice: "Sonstiges" first asks for a short text.
   const handleSelect = (reason: PauseReason) => {
@@ -46,7 +43,7 @@ export function PauseTaskDialog({ open, pending, onOpenChange, onConfirm }: Paus
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.pause.title')}</AlertDialogTitle>
