@@ -30,8 +30,7 @@ test.describe("Bank statement upload format hint (AUT-1324)", () => {
       const accept = await page
         .getByLabel(deFinance.bankReconciliation.aria.uploadInput)
         .getAttribute("accept");
-      expect(accept).not.toContain(".csv");
-      expect(accept).toContain(".xml");
+      expect(accept).toBe(".xml,.053,application/xml,text/xml");
       expect(errors).toEqual([]);
       await testInfo.attach(`upload-format-hint-de-${viewport.width}`, {
         body: await page.screenshot(),
