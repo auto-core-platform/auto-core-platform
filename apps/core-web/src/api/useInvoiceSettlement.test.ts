@@ -158,8 +158,9 @@ describe('settlement requests use the authenticated client', () => {
 
   it('does not request the settlement without invoice.settlement.read (AUT-1353)', () => {
     accessMock.useAccess.mockReturnValue({ ...NO_ACCESS, ready: true, permissions: new Set(['invoice.read']) })
-    renderWithQueryClient(() => useInvoiceSettlement('inv-1'))
+    const { result } = renderWithQueryClient(() => useInvoiceSettlement('inv-1'))
 
+    expect(result.current.fetchStatus).toBe('idle')
     expect(fetchWithAuth).not.toHaveBeenCalled()
   })
 

@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
-/** AUT-1603: ACCOUNTING sees the payment state on the invoice detail without 403 or console errors. */
+/** AUT-1603: ACCOUNTING sees the payment state on the invoice detail without 403 or console errors.
+ * AUT-1353: roles without invoice.settlement.read (SALES) never request it. */
 const INVOICE_ID = 'inv-acct-1'
 
 const invoice = {
@@ -34,56 +35,75 @@ async function mockJson(page: Page, path: string, body: unknown) {
   )
 }
 
+/** Opens the invoice detail with the given role and permissions; returns the flow errors and settlement requests. */
+async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES', permissions: string[], width = 1280) {
+  const errors: string[] = []
+  const settlementRequests: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) {
+      errors.push(`http ${response.status()}: ${response.url()}`)
+    }
+  })
+  page.on('request', (request) => {
+    if (request.url().includes(`/api/invoices/${INVOICE_ID}/settlement`)) settlementRequests.push(request.url())
+  })
+
+  await page.setViewportSize({ width, height: 812 })
+  await page.addInitScript(
+    ([r, p]) => {
+      window.localStorage.setItem('e2e-active-role', r as string)
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p))
+    },
+    [role, permissions] as const,
+  )
+  await mockJson(page, '/api/auth/session', {
+    userId: 'user-1',
+    email: 'user@example.com',
+    tenantId: 'tenant-1',
+    activeRole: role,
+    activeSiteId: 'site-1',
+    defaultLocale: 'de',
+    preferredLocale: null,
+    customFieldsEnabled: false,
+    memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role }],
+  })
+  await mockScopeContextHandshake(page)
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', [])
+  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
+  // outstanding differs from total_gross, so a visible "80,00" can only come from the settlement response.
+  await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+    invoiceId: INVOICE_ID,
+    invoiceStatus: 'ISSUED',
+    rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+    outstanding: '80.00',
+    payment: null,
+  })
+  await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+    originalInvoiceId: INVOICE_ID,
+    coverageStatus: 'NONE',
+    creditedGross: '0.00',
+    remainingGross: '120.00',
+    creditNotes: [],
+  })
+
+  await page.goto(`/sales/invoices/${INVOICE_ID}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0004' })).toBeVisible()
+  return { errors, settlementRequests }
+}
+
 test.describe('Invoice settlement as ACCOUNTING (AUT-1603)', () => {
-  test('WHEN ACCOUNTING opens an invoice THEN the Zahlungsstand shows and no request fails', async ({ page }, testInfo) => {
-    const errors: string[] = []
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-    })
-    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) {
-        errors.push(`http ${response.status()}: ${response.url()}`)
-      }
-    })
-
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
-    await mockJson(page, '/api/auth/session', {
-      userId: 'user-acct',
-      email: 'acct@example.com',
-      tenantId: 'tenant-1',
-      activeRole: 'ACCOUNTING',
-      activeSiteId: 'site-1',
-      defaultLocale: 'de',
-      preferredLocale: null,
-      customFieldsEnabled: false,
-      memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-    })
-    await mockScopeContextHandshake(page)
-    await mockJson(page, '/api/me/sites', [])
-    await mockJson(page, '/api/saved-views', [])
-    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
-    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
-      invoiceId: INVOICE_ID,
-      invoiceStatus: 'ISSUED',
-      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
-      outstanding: '120.00',
-      payment: null,
-    })
-    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
-      originalInvoiceId: INVOICE_ID,
-      coverageStatus: 'NONE',
-      creditedGross: '0.00',
-      remainingGross: '120.00',
-      creditNotes: [],
-    })
-
-    await page.goto(`/sales/invoices/${INVOICE_ID}`)
-    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0004' })).toBeVisible()
+  test('WHEN ACCOUNTING opens an invoice THEN the Zahlungsstand shows from the settlement and no request fails', async ({ page }, testInfo) => {
+    const { errors, settlementRequests } = await openInvoice(page, 'ACCOUNTING', ['invoice.read', 'invoice.settlement.read', 'customer.read', 'credit_note.read'])
     await expect(page.getByText('Abrechnung', { exact: true })).toBeVisible()
-    await expect(page.getByText(/Offen:/)).toBeVisible()
+    await expect(page.getByText('Offen: € 80,00')).toBeVisible()
     await page.waitForLoadState('networkidle')
 
+    expect(settlementRequests.length).toBeGreaterThan(0)
     expect(errors, 'console errors and failed API responses').toEqual([])
 
     await testInfo.attach('invoice-settlement-accounting-de-1280', {
@@ -91,4 +111,22 @@ test.describe('Invoice settlement as ACCOUNTING (AUT-1603)', () => {
       contentType: 'image/png',
     })
   })
+})
+
+test.describe('Invoice settlement as SALES (AUT-1353)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN SALES opens an invoice at ${width}px THEN no settlement request is sent and there are no errors`, async ({ page }, testInfo) => {
+      const { errors, settlementRequests } = await openInvoice(page, 'SALES', ['invoice.read', 'customer.read', 'credit_note.read'], width)
+      await page.waitForLoadState('networkidle')
+
+      expect(settlementRequests).toEqual([])
+      await expect(page.getByText('Offen: € 80,00')).toHaveCount(0)
+      expect(errors, 'console errors and failed API responses').toEqual([])
+
+      await testInfo.attach(`aut-1353-sales-no-settlement-request-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })
