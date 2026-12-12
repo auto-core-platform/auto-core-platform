@@ -50,7 +50,7 @@ export class VehicleListingService {
     private readonly capabilities: EffectiveCapabilitiesService,
   ) {}
 
-  async getListing(vehicleId: string): Promise<VehicleListingDto> {
+  async getListing(vehicleId: string): Promise<VehicleListingDto | null> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await this.assertUsedStockVehicleAtActiveSite(tenantId, vehicleId, siteId);
@@ -70,13 +70,7 @@ export class VehicleListingService {
       },
       include: listingInclude,
     });
-    if (!listing) {
-      throw new NotFoundException({
-        code: 'VEHICLE_LISTING_NOT_FOUND',
-        message: 'No marketplace listing exists for this stock cycle.',
-      });
-    }
-    return toVehicleListingDto(listing);
+    return listing ? toVehicleListingDto(listing) : null;
   }
 
   async createListing(

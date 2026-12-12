@@ -28,13 +28,12 @@ export async function fetchVehicleListing(
   vehicleId: string,
 ): Promise<VehicleListingDto | null> {
   const response = await fetchWithAuth(`/api/vehicle-stock/${vehicleId}/listing`)
-  if (response.status === 404) {
-    return null
-  }
   if (!response.ok) {
     await parseError(response, 'Failed to load marketplace listing')
   }
-  return response.json() as Promise<VehicleListingDto>
+  // 200 with an empty body means: no listing in the current stock cycle.
+  const text = await response.text()
+  return text.trim() ? (JSON.parse(text) as VehicleListingDto) : null
 }
 
 export function useVehicleListing(vehicleId: string, enabled = true) {
