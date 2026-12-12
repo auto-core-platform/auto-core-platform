@@ -799,7 +799,11 @@ function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | n
 }
 
 /** The compact layout shows the detail in a sheet that a tap opens and Back closes. */
-function useDetailSheetState(selectedId: string | undefined, setSelectedTxId: (id: string | null) => void) {
+function useDetailSheetState(
+  selectedId: string | undefined,
+  setSelectedTxId: (id: string | null) => void,
+  compact: boolean,
+) {
   const [openedTxId, setOpenedTxId] = useState<string | null>(null)
   const selectTx = useCallback(
     (id: string | null) => {
@@ -809,7 +813,8 @@ function useDetailSheetState(selectedId: string | undefined, setSelectedTxId: (i
     [setSelectedTxId],
   )
   const closeDetail = useCallback(() => setOpenedTxId(null), [])
-  return { detailOpen: openedTxId !== null && openedTxId === selectedId, selectTx, closeDetail }
+  const detailOpen = openedTxId !== null && openedTxId === selectedId
+  return { detailOpen, detailHidden: compact && !detailOpen, selectTx, closeDetail }
 }
 
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean) {
@@ -823,7 +828,11 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const { filterState, summary } = useBankFilteredSummary()
   const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
-  const { detailOpen, selectTx, closeDetail } = useDetailSheetState(data.selectedTx?.id, setSelectedTxId)
+  const { detailOpen, detailHidden, selectTx, closeDetail } = useDetailSheetState(
+    data.selectedTx?.id,
+    setSelectedTxId,
+    compact,
+  )
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
     useBankConfirmTarget(data)
@@ -848,7 +857,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     canIgnore,
     canEnterConfirm,
     canManageReconciliation,
-    detailHidden: compact && !detailOpen,
+    detailHidden,
     setSelectedTxId,
     setSelectedSuggestionIndex: selectSuggestion,
     onConfirm: mutations.handleConfirm,
