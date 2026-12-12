@@ -130,6 +130,26 @@ describe('VehicleStockReportsService', () => {
     jest.useRealTimers();
   });
 
+  it('filters the "Datum fehlt" bucket to vehicles without a stock-in date (AUT-1738)', async () => {
+    prisma.vehicle.findMany.mockResolvedValue([]);
+    prisma.vehicle.count.mockResolvedValue(0);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 0 },
+      _sum: { stock_cost_basis: null },
+    });
+
+    await service.stockAge({ page: 1, limit: 10, bucket: 'missing_date' });
+
+    expect(prisma.vehicle.findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      stock_received_at: null,
+    });
+    expect(prisma.vehicle.count).toHaveBeenNthCalledWith(1, {
+      where: prisma.vehicle.findMany.mock.calls[0][0].where,
+    });
+  });
+
   it('pages stock age in Prisma and aggregates aged stock by the current cycle snapshot', async () => {
     jest.useFakeTimers({
       now: new Date('2026-12-09T12:00:00Z'),

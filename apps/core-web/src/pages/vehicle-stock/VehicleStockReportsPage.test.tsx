@@ -397,7 +397,6 @@ describe('VehicleStockReportsPage', () => {
       'Alle (17)', 'Langsteher > 90 Tage (1)', '0–30 Tage (3)', '31–60 Tage (2)', '61–90 Tage (1)',
       '91–180 Tage (4)', 'Über 180 Tage (5)', 'Datum fehlt (2)',
     ])
-    expect(3 + 2 + 1 + 4 + 5 + 2).toBe(17)
   })
 
   it('AUT-1716: age tab shows an error with retry and dashes instead of zeros when loading fails', () => {
