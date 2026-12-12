@@ -182,6 +182,26 @@ test.describe('Legacy open items (AUT-630)', () => {
     expect(problems).toEqual([])
   })
 
+  test('WHEN overdue items load THEN no DOM nesting error and no div inside a paragraph (AUT-1365)', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
+    await mockOpenItems(page)
+    for (const [width, height] of [
+      [1280, 800],
+      [375, 812],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/finance/legacy-open-items')
+      await expect(page.getByTestId('legacy-open-item-card').first()).toBeAttached()
+      await expect(page.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeAttached()
+      expect(await page.locator('p div').count()).toBe(0)
+      if (width === 375) {
+        await expect(page.getByTestId('legacy-open-item-card').first().getByText(deFinance.legacyOpenItems.overdue, { exact: true })).toBeVisible()
+      }
+      await attach(page, testInfo, `legacy-open-items-overdue-badge-no-nesting-error-de-${width}`)
+    }
+    expect(problems).toEqual([])
+  })
+
   test('the CSV export carries the search', async ({ page }) => {
     await mockOpenItems(page)
     const exportRequest = page.waitForRequest(
