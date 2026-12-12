@@ -204,7 +204,9 @@
     },
     "toast": {
       "created": "Erlösgruppe angelegt",
-      "createFailed": "Erlösgruppe konnte nicht angelegt werden"
+      "createFailed": "Erlösgruppe konnte nicht angelegt werden",
+      "createdHint": "Konto im Buchhaltungsprofil zuordnen.",
+      "assign": "Konto zuordnen"
     },
     "table": {
       "name": "Name",
@@ -212,8 +214,14 @@
       "accountNumber": "Kontonummer",
       "default": "Standard",
       "defaultBadge": "Standard",
-      "invalidRate": "Ungültiger Satz"
-    }
+      "invalidRate": "Ungültiger Satz",
+      "assignment": "Zuordnung",
+      "assigned": "Zugeordnet",
+      "missingAt": "Fehlt bei {{entity}}"
+    },
+    "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
+    "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
+    "introHintLabel": "Hinweis zur Zuordnung"
   },
   "brands": {
     "addDialog": {
@@ -561,8 +569,10 @@
       "title": "Zugangsdaten (einmalig sichtbar)",
       "username": "Benutzername",
       "accessKey": "Zugangsschlüssel",
-      "token": "AuthenticationToken",
-      "done": "Fertig"
+      "token": "Authentifizierungs-Token",
+      "done": "Fertig",
+      "groupedKey": "Zugangsschlüssel in Blöcken",
+      "nextStep": "Danach: Module wählen, Installation und Benutzer verknüpfen."
     },
     "rotateDialog": {
       "title": "Schlüssel erneuern?",
@@ -579,7 +589,9 @@
       "nameLabel": "Name",
       "add": "Installation hinzufügen",
       "empty": "Keine Installation.",
-      "idInvalid": "Gültige ID (GUID) eingeben."
+      "idInvalid": "Gültige ID (GUID) eingeben.",
+      "idHintLabel": "Hinweis zur Installations-ID",
+      "idHint": "Die ID zeigt autoscan am Gerät. Erst die Zugangsdaten am Gerät eintragen und eine Anfrage senden."
     },
     "mappings": {
       "storageCode": "Lagercode",
@@ -599,7 +611,9 @@
       "staffUser": "Mitarbeiter",
       "add": "Verknüpfung hinzufügen",
       "empty": "Keine Verknüpfung.",
-      "required": "ID und Mitarbeiter wählen."
+      "required": "ID und Mitarbeiter wählen.",
+      "idHintLabel": "Hinweis zur Benutzer-ID",
+      "idHint": "Die Benutzer-ID zeigt autoscan am Gerät beim angemeldeten Benutzer."
     },
     "requests": {
       "empty": "Noch keine Anfragen.",
@@ -625,6 +639,20 @@
       "ledger": "Lagerbuch",
       "operations": {
         "TransferArticle": "Umlagern"
+      }
+    },
+    "setup": {
+      "title": "Einrichtung",
+      "ready": "Bereit",
+      "done": "erledigt",
+      "open": "offen",
+      "noModules": "Kein Modul aktiv: Der Scanner kann nichts. Module wählen.",
+      "steps": {
+        "credentials": "Zugangsdaten",
+        "modules": "Module",
+        "installations": "Installation",
+        "users": "Benutzer",
+        "connected": "Gekoppelt"
       }
     }
   },
@@ -1244,6 +1272,11 @@
       "plannerLink": "Zum Planer",
       "confirm": "Trotzdem deaktivieren"
     },
+    "deleteConfirm": {
+      "title": "Arbeitsplatz löschen?",
+      "question": "„{{name}}“ wird endgültig gelöscht.",
+      "confirm": "Löschen"
+    },
     "kinds": {
       "LIFT": "Hebebühne",
       "ALIGNMENT": "Achsmessstand",
@@ -1442,11 +1475,12 @@
         "fiscalYearStartMonth": "Beginn des Geschäftsjahres (Monat)",
         "chart": "Kontenplan",
         "profileCode": "Profilcode",
-        "formatVersion": "Formatversion"
+        "formatVersion": "Formatversion",
+        "system": "Buchhaltungssystem"
       },
       "datev": {
         "title": "DATEV-Export aktiviert",
-        "description": "Steuert nur den CSV-Export (AUT-307). Blockiert die Rechnungsausstellung nicht."
+        "description": "Steuert nur den CSV-Export. Blockiert die Rechnungsausstellung nicht."
       },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
@@ -1458,9 +1492,8 @@
         "steuercode10": "Steuercode 10 %",
         "enabledTitle": "RZL-Export aktiviert",
         "released": "In dieser Umgebung freigegeben. Steuert nur den CSV-Export; blockiert die Rechnungsausstellung nicht.",
-        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import validiert ist (AUT-368)."
+        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import geprüft ist."
       },
-      "unsupportedSerializer": "Die Aktivierung des Exportprofils ist nur für unterstützte Serializer-Profile verfügbar.",
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
         "description": "Ordnen Sie jeder verrechenbaren Quellkategorie ein Erlöskonto zu. Vorgeschlagene Konten aus den Erlösgruppen werden nur im Editor vorbefüllt.",
@@ -1478,7 +1511,27 @@
         "rowMissing": "Fehlt",
         "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}"
       },
-      "version": "Profilversion: {{version}}"
+      "version": "Profilversion: {{version}}",
+      "system": {
+        "placeholder": "System wählen",
+        "options": {
+          "datev": "DATEV (Deutschland)",
+          "rzl": "RZL (Österreich)",
+          "bmd": "BMD (Österreich)"
+        },
+        "other": "Anderes Profil (nicht unterstützt)"
+      },
+      "technical": {
+        "title": "Technische Details"
+      },
+      "unsupported": {
+        "lead": "Dieses Profil kann noch nicht exportieren, weil {{reason}}.",
+        "none": "noch kein Buchhaltungssystem gewählt ist",
+        "bmd": "der BMD-Export in dieser Umgebung noch nicht freigegeben ist",
+        "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
+        "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
+        "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      }
     },
     "shopSupplies": {
       "title": "Kleinmaterial-Pauschale",
