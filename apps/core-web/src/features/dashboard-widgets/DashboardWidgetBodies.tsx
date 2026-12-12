@@ -94,7 +94,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
         {isSum ? formatMetric(widget, value, fieldType) : `${value}${count.isLowerBound ? '+' : ''}`}
       </div>
       <div className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">
-        {widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : t('dashboard.totalItems')}
+        {widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : widget.sourceLabel}
       </div>
     </button>
   )

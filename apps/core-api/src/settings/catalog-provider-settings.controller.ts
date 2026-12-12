@@ -1,9 +1,18 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { CatalogProviderSettingsService } from './catalog-provider-settings.service.js';
 import {
   CatalogProviderSettingsResponseDto,
+  CatalogProviderTestResponseDto,
   UpdateCatalogProviderSettingsDto,
 } from './dto/catalog-provider-settings.dto.js';
 
@@ -27,5 +36,12 @@ export class CatalogProviderSettingsController {
     @Body() dto: UpdateCatalogProviderSettingsDto,
   ): Promise<CatalogProviderSettingsResponseDto> {
     return this.catalogProviderSettingsService.updateSettings(dto);
+  }
+
+  @Post('test-connection')
+  @HttpCode(200)
+  @ApiOkResponse({ type: CatalogProviderTestResponseDto })
+  testConnection(): Promise<CatalogProviderTestResponseDto> {
+    return this.catalogProviderSettingsService.testConnection();
   }
 }

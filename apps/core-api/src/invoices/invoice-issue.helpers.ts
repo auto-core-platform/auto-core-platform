@@ -93,10 +93,13 @@ export async function executeIssueInvoice(
     userId?: string | null;
     auditService?: AuditService;
     domainEventStore: DomainEventStoreService;
+    /** AUT-2424: invoices of other locations are not found. */
+    authorizedSiteIds: string[];
   },
 ) {
   const {
     tenantId,
+    authorizedSiteIds,
     invoiceId,
     snapshotCommit,
     override,
@@ -107,7 +110,11 @@ export async function executeIssueInvoice(
   } = params;
 
   const initialInvoice = await tx.invoice.findFirst({
-    where: { id: invoiceId, tenant_id: tenantId },
+    where: {
+      id: invoiceId,
+      tenant_id: tenantId,
+      site_id: { in: authorizedSiteIds },
+    },
     include: {
       items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       customer: true,
@@ -138,7 +145,11 @@ export async function executeIssueInvoice(
   await snapshotCommit.lockInvoiceRow(tx, tenantId, invoiceId);
 
   const invoice = await tx.invoice.findFirst({
-    where: { id: invoiceId, tenant_id: tenantId },
+    where: {
+      id: invoiceId,
+      tenant_id: tenantId,
+      site_id: { in: authorizedSiteIds },
+    },
     include: {
       items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       customer: true,

@@ -34,6 +34,9 @@ describe('CustomerService', () => {
   const customerCommunicationState = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const customerDunningBlock = {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
   const pickerlContactLog = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
@@ -59,6 +62,7 @@ describe('CustomerService', () => {
     externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
     customerConsentUnsubscribeToken,
     customerCommunicationState,
+    customerDunningBlock,
     pickerlContactLog,
     customerNote,
     $transaction: jest.fn(
@@ -69,6 +73,7 @@ describe('CustomerService', () => {
           auditLog: typeof auditLog;
           customerConsentUnsubscribeToken: typeof customerConsentUnsubscribeToken;
           customerCommunicationState: typeof customerCommunicationState;
+          customerDunningBlock: typeof customerDunningBlock;
           pickerlContactLog: typeof pickerlContactLog;
           customerNote: typeof customerNote;
         }) => Promise<unknown>,
@@ -79,6 +84,7 @@ describe('CustomerService', () => {
           auditLog,
           customerConsentUnsubscribeToken,
           customerCommunicationState,
+          customerDunningBlock,
           pickerlContactLog,
           customerNote,
         }),
@@ -382,7 +388,7 @@ describe('CustomerService', () => {
     await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
   });
 
-  it('deletes communication state rows created by viewing preferences', async () => {
+  it('deletes dependent customer rows, including the dunning block, before the customer', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.salesOrder.count.mockResolvedValue(0);
     mockPrisma.invoice.count.mockResolvedValue(0);
@@ -400,6 +406,12 @@ describe('CustomerService', () => {
     expect(customerConsentUnsubscribeToken.deleteMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
     });
+    expect(customerDunningBlock.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
+    });
+    expect(
+      customerDunningBlock.deleteMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(customer.deleteMany.mock.invocationCallOrder[0]);
   });
 
   it('deletes customer when no linked business records exist', async () => {
@@ -1281,6 +1293,7 @@ describe('CustomerService', () => {
 
     it.each([
       ['salesOrder'],
+      ['invoice'],
       ['workshopOrder'],
       ['vehiclePurchase'],
       ['vehicleSale'],

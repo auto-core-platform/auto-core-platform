@@ -21,6 +21,7 @@ export type ImportCsvSelection = {
   previewRows: string[][]
   fingerprint: string | null
   mapping: Record<string, string>
+  encodingConverted?: boolean
 }
 
 export const EMPTY_CSV_SELECTION: ImportCsvSelection = {
@@ -44,6 +45,7 @@ export type ImportWizardState = {
   csvHeaders: string[]
   previewRows: string[][]
   fileFingerprint: string | null
+  encodingConverted: boolean
   mapping: Record<string, string>
   setMapping: React.Dispatch<React.SetStateAction<Record<string, string>>>
   resetMapping: () => void
@@ -93,6 +95,7 @@ export function useImportWizardState(params: {
   )
   const [file, setFile] = React.useState<File | null>(null)
   const [fileFingerprint, setFileFingerprint] = React.useState<string | null>(null)
+  const [encodingConverted, setEncodingConverted] = React.useState(false)
   const [csvHeaders, setCsvHeaders] = React.useState<string[]>([])
   const [previewRows, setPreviewRows] = React.useState<string[][]>([])
   const [mapping, setMapping] = React.useState<Record<string, string>>({})
@@ -156,6 +159,7 @@ export function useImportWizardState(params: {
     setCsvHeaders(selection.headers)
     setPreviewRows(selection.previewRows)
     setFileFingerprint(selection.fingerprint)
+    setEncodingConverted(selection.encodingConverted ?? false)
     setMapping(selection.mapping)
   }, [])
 
@@ -255,6 +259,7 @@ export function useImportWizardState(params: {
     csvHeaders,
     previewRows,
     fileFingerprint,
+    encodingConverted,
     mapping,
     setMapping,
     resetMapping,
