@@ -69,12 +69,17 @@ export function useActionParamOpen(actionId: string | readonly string[], onOpen:
   }, [matches, onOpen, setSearchParams])
 }
 
+/** A URL change a dispatch wants to make; it is applied in the same update that removes `?action=`. */
+export type ActionParamEdit = (params: URLSearchParams) => void
+
 /**
  * For pages whose registry actions run page handlers: `?action=<id>` calls `dispatch(id)`. When it returns true
  * (the page owns the id) the param leaves the URL; ids it does not know stay for other listeners.
+ * A dispatch that changes the URL itself returns that change as an `ActionParamEdit`: two separate search-param
+ * updates in one effect would drop the first one.
  * A dispatch that returns false (data still loading) runs again once its identity changes.
  */
-export function useActionParamDispatch(dispatch: (actionId: string) => boolean) {
+export function useActionParamDispatch(dispatch: (actionId: string) => boolean | ActionParamEdit) {
   const [searchParams, setSearchParams] = useSearchParams()
   const current = searchParams.get(ACTION_DIALOG_SEARCH_PARAM)
   // The id this link already ran: a re-render before the URL update must not run it twice.
@@ -86,11 +91,13 @@ export function useActionParamDispatch(dispatch: (actionId: string) => boolean) 
       return
     }
     if (handledRef.current === current) return
-    if (!dispatch(current)) return
+    const result = dispatch(current)
+    if (!result) return
     handledRef.current = current
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
+        if (typeof result === 'function') result(next)
         next.delete(ACTION_DIALOG_SEARCH_PARAM)
         return next
       },

@@ -82,7 +82,7 @@ export default function HrLeavePage() {
   const isManager = canManageHr(access)
   const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
-  const { month, shiftMonthBy, goToCurrentMonth } = useLeaveMonth(getTenantMonth(timezone))
+  const { month, shiftMonthBy, goToCurrentMonth, editMonthParams } = useLeaveMonth(getTenantMonth(timezone))
   const [leaveYear, setLeaveYear] = useState<number | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | undefined>()
@@ -142,6 +142,7 @@ export default function HrLeavePage() {
     openCreateSheet: handleBookLeave,
     shiftMonthBy,
     goToCurrentMonth,
+    editMonthParams,
     shiftYearBy,
     access,
     bookings: pagedBookings,

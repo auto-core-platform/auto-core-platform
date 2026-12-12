@@ -18,17 +18,23 @@ export function shiftMonth(month: string, offset: number): string {
 export function useLeaveMonth(currentMonth: string) {
   const [searchParams, setSearchParams] = useSearchParams()
   const month = parseMonthParam(searchParams.get('month')) ?? currentMonth
-  const setMonth = useCallback(
-    (next: string) => {
+  /** The URL change for "offset months from now shown" (`null` = current month), for callers that batch it with other param edits. */
+  const editMonthParams = useCallback(
+    (offset: number | null) => (params: URLSearchParams) => {
+      params.set('month', offset === null ? currentMonth : shiftMonth(month, offset))
+    },
+    [currentMonth, month],
+  )
+  const applyEdit = useCallback(
+    (offset: number | null) =>
       setSearchParams((prev) => {
         const params = new URLSearchParams(prev)
-        params.set('month', next)
+        editMonthParams(offset)(params)
         return params
-      })
-    },
-    [setSearchParams],
+      }),
+    [editMonthParams, setSearchParams],
   )
-  const shiftMonthBy = useCallback((offset: number) => setMonth(shiftMonth(month, offset)), [month, setMonth])
-  const goToCurrentMonth = useCallback(() => setMonth(currentMonth), [currentMonth, setMonth])
-  return { month, shiftMonthBy, goToCurrentMonth }
+  const shiftMonthBy = useCallback((offset: number) => applyEdit(offset), [applyEdit])
+  const goToCurrentMonth = useCallback(() => applyEdit(null), [applyEdit])
+  return { month, shiftMonthBy, goToCurrentMonth, editMonthParams }
 }

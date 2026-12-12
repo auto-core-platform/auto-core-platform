@@ -11,7 +11,7 @@ import { canBookLeave, canCreateEmployee, canUpdateEmployee, canManageHr, canVie
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
 import { usePublishMountedRecordActions } from './use-current-record-actions'
-import { useActionParamDispatch } from './use-action-dialog-param'
+import { useActionParamDispatch, type ActionParamEdit } from './use-action-dialog-param'
 
 let hrLeavePageActionsHidden = false
 
@@ -337,6 +337,7 @@ export function useHrLeaveRegistryActions({
   openCreateSheet,
   shiftMonthBy,
   goToCurrentMonth,
+  editMonthParams,
   shiftYearBy,
   access,
   bookings,
@@ -351,6 +352,7 @@ export function useHrLeaveRegistryActions({
   openCreateSheet: () => void
   shiftMonthBy: (offset: number) => void
   goToCurrentMonth: () => void
+  editMonthParams: (offset: number | null) => ActionParamEdit
   shiftYearBy: (offset: number) => void
 }) {
   const navigate = useNavigate()
@@ -379,16 +381,13 @@ export function useHrLeaveRegistryActions({
         return true
       }
       if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousMonth && showsTeamLeave) {
-        onPreviousMonth()
-        return true
+        return editMonthParams(-1)
       }
       if (actionId === ENTITY_ACTION_IDS.hrLeaveNextMonth && showsTeamLeave) {
-        onNextMonth()
-        return true
+        return editMonthParams(1)
       }
       if (actionId === ENTITY_ACTION_IDS.hrLeaveCurrentMonth && showsTeamLeave) {
-        goToCurrentMonth()
-        return true
+        return editMonthParams(null)
       }
       if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousYear) {
         onPreviousYear()
@@ -400,7 +399,7 @@ export function useHrLeaveRegistryActions({
       }
       return false
     },
-    [goToCurrentMonth, isMissingEmployee, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet, showsTeamLeave],
+    [editMonthParams, isMissingEmployee, onNextYear, onPreviousYear, openCreateSheet, showsTeamLeave],
   )
   useActionParamDispatch(dispatchLeaveAction)
   useEffect(() => {
