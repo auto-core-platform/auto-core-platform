@@ -133,6 +133,32 @@ test.describe('Clock confirmation on /hr/clock (AUT-1381)', () => {
   })
 })
 
+test.describe('Return button labels on /hr/clock (AUT-1386)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  for (const [state, label, attachment] of [
+    ['PAUSED', 'Pause beenden', 'hr-clock-paused-resume-label-de-375'],
+    ['AT_DOCTOR', 'Zurück vom Arzt', 'hr-clock-doctor-resume-label-de-375'],
+  ] as const) {
+    test(`WHEN the state is ${state} THEN the return button reads "${label}" and is primary`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockHr(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill(json({ ...clock, state })),
+      )
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      const resume = page.getByRole('button', { name: label })
+      await expect(resume).toBeEnabled()
+      await expect(resume).toHaveClass(/bg-primary/)
+      await expect(page.getByRole('button', { name: 'Kommen', exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Gehen' })).toBeEnabled()
+      await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+})
+
 test.describe('Personal pages on a phone (AUT-769)', () => {
   for (const width of [375] as const) {
     test(`Zeiterfassung: employee select and clock-in are reachable at ${width}px`, async ({ page }) => {
