@@ -2,6 +2,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { countDbStatements } from './helpers/db-statement-counter.js';
 import { countStockTransferActionStatements } from './helpers/stock-transfer-statement-counter.js';
 import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
@@ -364,6 +365,55 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
 
       expect(res.body.code).toBe('STOCK_TRANSFER_SOURCE_BIN_INVALID');
     });
+
+    it.each([
+      [
+        'create',
+        () =>
+          postTransfer({
+            fromSiteId: mainSiteId,
+            toSiteId: grzSiteId,
+            lines: [{ catalogItemId, requestedQty: 100000000 }],
+          }),
+      ],
+      [
+        'approve',
+        () =>
+          postAction(randomUUID(), 'approve', {
+            expectedVersion: 1,
+            lines: [{ id: randomUUID(), approvedQty: 100000000 }],
+          }),
+      ],
+      [
+        'receive',
+        () =>
+          postAction(randomUUID(), 'receive', {
+            expectedVersion: 1,
+            idempotencyKey: 'aut1686-receive',
+            lines: [
+              { id: randomUUID(), receiveQty: 100000000, destLocationId: grzBinId },
+            ],
+          }),
+      ],
+      [
+        'return',
+        () =>
+          postAction(randomUUID(), 'return', {
+            expectedVersion: 1,
+            idempotencyKey: 'aut1686-return',
+            reason: 'TRANSPORT_DAMAGE',
+            lines: [{ id: randomUUID(), returnQty: 100000000 }],
+          }),
+      ],
+    ])(
+      'AUT-1686: %s with quantity 100000000 answers 400 STOCK_TRANSFER_QTY_TOO_LARGE (not 500)',
+      async (_name, send) => {
+        const res = await send().expect(400);
+
+        expect(res.body.code).toBe('STOCK_TRANSFER_QTY_TOO_LARGE');
+        expect(res.body.max).toBe(9999999.999);
+      },
+    );
   });
 
   describe('lifecycle (approve -> ship -> receive)', () => {

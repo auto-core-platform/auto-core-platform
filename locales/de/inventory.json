@@ -689,7 +689,7 @@
       "availableAtSource": "Quelle: {{qty}} Stk.",
       "availableAtDest": "Ziel: {{qty}} Stk.",
       "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar",
-      "qtyAboveMax": "Menge höchstens 9.999.999,999"
+      "qtyAboveMax": "Menge höchstens {{max}}"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",

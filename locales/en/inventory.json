@@ -689,7 +689,7 @@
       "availableAtSource": "Source: {{qty}} pcs",
       "availableAtDest": "Dest.: {{qty}} pcs",
       "qtyExceedsAvailable": "Only {{qty}} pcs available",
-      "qtyAboveMax": "Quantity at most 9,999,999.999"
+      "qtyAboveMax": "Quantity at most {{max}}"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",

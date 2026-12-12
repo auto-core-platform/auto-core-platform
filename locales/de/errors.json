@@ -765,6 +765,7 @@
     "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": "Diese Position gehört nicht zur Umlagerung.",
     "STOCK_TRANSFER_NOTHING_SHIPPED": "{{sku}}: Es wurde noch nichts versendet.",
     "STOCK_TRANSFER_NO_TRANSIT_LOCATION": "Der Sendestandort hat keinen Transitplatz.",
+    "STOCK_TRANSFER_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
     "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": "{{sku}}: Es sind nur noch {{outstanding}} Stk. offen.",
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": "{{sku}}: Es können nur noch {{outstanding}} Stk. zurückgebucht werden.",
     "STOCK_TRANSFER_SHIP_LINE_MISSING": "{{sku}}: Position fehlt im Versand.",

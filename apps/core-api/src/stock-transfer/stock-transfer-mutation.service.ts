@@ -20,6 +20,7 @@ import type {
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
+import { assertStockTransferQtysWithinLimit } from './stock-transfer-quantity.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import { StockTransferCommitService } from './stock-transfer-commit.service.js';
@@ -56,6 +57,7 @@ export class StockTransferMutationService {
   ) {}
 
   async create(dto: CreateStockTransferDto): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(dto.lines.map((l) => l.requestedQty));
     const access = await this.accessService.loadCallerAccess();
     if (dto.fromSiteId === dto.toSiteId) {
       throw new UnprocessableEntityException(
@@ -158,6 +160,9 @@ export class StockTransferMutationService {
     id: string,
     dto: ApproveStockTransferDto,
   ): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(
+      dto.lines?.map((l) => l.approvedQty) ?? [],
+    );
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines?.map((line) => line.id) ?? []);
 
@@ -462,6 +467,7 @@ export class StockTransferMutationService {
     id: string,
     dto: ReceiveStockTransferDto,
   ): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(dto.lines.map((l) => l.receiveQty));
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines.map((line) => line.id));
 
@@ -647,6 +653,7 @@ export class StockTransferMutationService {
     id: string,
     dto: ReturnStockTransferDto,
   ): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(dto.lines.map((l) => l.returnQty));
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines.map((line) => line.id));
 

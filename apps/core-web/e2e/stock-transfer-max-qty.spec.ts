@@ -46,14 +46,15 @@ test.describe('Stock Transfers — maximum quantity (AUT-1686)', () => {
       await qty.fill('100000000')
 
       const limit = page.getByTestId('qty-max-FILTER-01')
-      await expect(limit).toHaveText(deInventory.stockTransfers.create.qtyAboveMax)
+      await expect(limit).toHaveText(deInventory.stockTransfers.create.qtyAboveMax.replace('{{max}}', '9.999.999,999'))
       await testInfo.attach(`transfer-create-qty-above-max-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
 
       await page.getByRole('button', { name: DE_INVENTORY.actions.submitRequest }).click()
-      expect(postCount).toBe(0)
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.stockTransfers.create.title })).toBeVisible()
+      await expect.poll(() => postCount, { timeout: 1500 }).toBe(0)
     })
   }
 })
