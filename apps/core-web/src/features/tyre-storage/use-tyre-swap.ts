@@ -18,7 +18,15 @@ import {
   type SwapDraft,
 } from './tyre-swap-model'
 
-export type SwapOrder = { id: string; customerId: string; vehicleId: string; odometer?: number | null; plate?: string | null }
+export type SwapOrder = {
+  id: string
+  customerId: string
+  vehicleId: string
+  odometer?: number | null
+  plate?: string | null
+  /** Booked and not started: the outgoing set can still be assigned (AUT-2440). */
+  bookable?: boolean
+}
 
 function initialDraft(order: SwapOrder): SwapDraft {
   return {

@@ -1,3 +1,4 @@
+import type { BayKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
@@ -34,16 +35,18 @@ export async function loadSiteSlotData(
     siteId: string;
     range: PlannerRange;
     bayId?: string;
+    /** Only bays of this kind take part (appointment type requirement). */
+    bayKind?: BayKind | null;
   },
 ): Promise<SiteSlotData> {
-  const { tenantId, siteId, range, bayId } = input;
+  const { tenantId, siteId, range, bayId, bayKind } = input;
   const now = new Date();
   const [bays, settings, holidays, orders, holds] = await Promise.all([
     deps.prisma.bay.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        ...plannerBayFilter(bayId),
+        ...plannerBayFilter(bayId, bayKind),
       },
       orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
       select: { id: true, sort_order: true },

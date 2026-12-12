@@ -214,6 +214,7 @@ model Tenant {
   tyreSets                         TyreSet[]
   tyreSetEvents                    TyreSetEvent[]
   tyreSetPreparations              TyreSetPreparation[]
+  tyreSetOutboundAssignments       TyreSetOutboundAssignment[]
   tyreMeasurements                 TyreMeasurement[]
   tyreStorageMedia                 TyreStorageMedia[]
   tyreWheelReadings                TyreWheelReading[]
@@ -1161,6 +1162,7 @@ model Site {
   vehicleListings                VehicleListing[]
   tyreSets                       TyreSet[]
   tyreSetPreparations            TyreSetPreparation[]
+  tyreSetOutboundAssignments     TyreSetOutboundAssignment[]
   tyre_measurements              TyreMeasurement[]
   tyre_storage_media             TyreStorageMedia[]
   invoices                       Invoice[]
@@ -4930,6 +4932,14 @@ enum WorkshopVoiceNoteDraftStatus {
   ACCEPTED
 }
 
+/// AUT-2153: what a bay is. Appointment types may require one kind.
+enum BayKind {
+  LIFT
+  ALIGNMENT
+  WASH
+  OTHER
+}
+
 model Bay {
   id              String                   @id @default(uuid())
   tenant_id       String
@@ -4937,6 +4947,7 @@ model Bay {
   site_id         String
   site            Site                     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   name            String
+  kind            BayKind                  @default(OTHER)
   is_active       Boolean                  @default(true)
   sort_order      Int                      @default(0)
   workshopOrders  WorkshopOrder[]
@@ -5051,6 +5062,7 @@ model WorkshopOrder {
   loaner_bookings                 LoanerBooking[]
   tyre_set_events                 TyreSetEvent[]
   tyre_set_preparations           TyreSetPreparation[]
+  tyre_set_outbound_assignments   TyreSetOutboundAssignment[]
   tyre_measurements               TyreMeasurement[]
   warranty_claims                 WarrantyClaim[]
   appliedRegistrationIntakes      RegistrationDocumentIntake[]    @relation("RegistrationIntakeAppliedOrder")
@@ -5851,6 +5863,7 @@ model TyreSet {
   request_hash        String?              @db.Char(64)
   events              TyreSetEvent[]
   preparations        TyreSetPreparation[]
+  outbound_assignments TyreSetOutboundAssignment[]
   tyre_measurements   TyreMeasurement[]
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
@@ -5944,6 +5957,32 @@ model TyreSetPreparation {
   @@unique([tenant_id, tyre_set_id, workshop_order_id])
   @@index([tenant_id, site_id, workshop_order_id])
   @@map("tyre_set_preparations")
+}
+
+/// AUT-2440: the stored set a booked wheel-change/pickup order will take out. Separate from the TyreSetEvent ledger and
+/// from the prepared tick. Open = `released_at` null; at most one open row per order and per (set, order) (partial
+/// unique indexes in the migration). Several open rows for one set stay possible and read as a conflict to resolve.
+model TyreSetOutboundAssignment {
+  id                  String        @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant        @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  site                Site          @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle_id          String
+  tyre_set_id         String
+  tyre_set            TyreSet       @relation(fields: [tenant_id, site_id, vehicle_id, tyre_set_id], references: [tenant_id, site_id, vehicle_id, id], onDelete: Restrict, onUpdate: Restrict, map: "tyre_set_outbound_assignments_tyre_set_fkey")
+  workshop_order_id   String
+  workshop_order      WorkshopOrder @relation(fields: [tenant_id, site_id, vehicle_id, workshop_order_id], references: [tenant_id, site_id, vehicle_id, id], onDelete: Restrict, onUpdate: Restrict, map: "tyre_set_outbound_assignments_workshop_order_fkey")
+  assigned_by_user_id String
+  assigned_at         DateTime
+  released_at         DateTime?
+  released_by_user_id String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([tenant_id, site_id, workshop_order_id])
+  @@index([tenant_id, tyre_set_id])
+  @@map("tyre_set_outbound_assignments")
 }
 
 enum WorkshopTaskStatus {
@@ -7357,6 +7396,8 @@ model WorkshopAppointmentType {
   name                     String   @db.VarChar(80)
   default_duration_minutes Int
   is_online_bookable       Boolean  @default(false)
+  /// AUT-2153: null = any bay; otherwise only bays of this kind can take the appointment.
+  required_bay_kind        BayKind?
   is_active                Boolean  @default(true)
   sort_order               Int      @default(0)
   /// Set only on the five rows seeded when the flag is first enabled.

@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TARGET_LANGUAGE_CODES, formatTargetLanguage } from '@/constants/voice-languages'
 import { getErrorMessage } from '@/lib/error-utils'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { Textarea } from '@/components/ui/textarea'
 
 type FormState = {
   targetLanguageCode: string
@@ -147,7 +148,7 @@ export function VoiceTranslationSettingsTab() {
                   {t('voiceTranslation.credentialInfo')}
                 </InfoHint>
             </div>
-            <textarea
+            <Textarea
               id='voice-google-credential'
               className='min-h-[160px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm font-mono'
               value={

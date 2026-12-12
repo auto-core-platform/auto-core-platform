@@ -11,7 +11,7 @@ import {
 } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
 import { addLocalDays, formatDateLabel, formatLocalDate, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
-import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
+import { bayKindLabel, plannerBayLabel, useBayKindLabels, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerHighlightContext } from './planner-pending-moves'
 import { usePlannerCompact } from './use-planner-compact'
@@ -168,6 +168,7 @@ export function PlannerWeekGrid({
   now = new Date(),
 }: PlannerWeekGridProps) {
   const { t } = useTranslation('workshop')
+  const bayKindLabels = useBayKindLabels()
   const todayDate = formatLocalDate(now, timezone)
   const compact = usePlannerCompact()
   const days = dates.map((date) => {
@@ -226,7 +227,7 @@ export function PlannerWeekGrid({
             {bays.map((bay) => (
               <div key={bay.id}>
                 <div className="border-b border-border bg-muted/50 px-3 py-1 text-xs font-semibold text-foreground">
-                  {plannerBayLabel(bay, t('planner.grid.inactiveBay'))}
+                  {plannerBayLabel(bay, t('planner.grid.inactiveBay'), bayKindLabel(bay, bayKindLabels))}
                 </div>
                 {renderCell(bay, day)}
               </div>
@@ -262,7 +263,7 @@ export function PlannerWeekGrid({
         {bays.map((bay) => (
           <Fragment key={bay.id}>
             <div className="sticky left-0 z-30 border-b border-border bg-card px-3 py-2 text-sm font-semibold text-foreground">
-              {plannerBayLabel(bay, t('planner.grid.inactiveBay'))}
+              {plannerBayLabel(bay, t('planner.grid.inactiveBay'), bayKindLabel(bay, bayKindLabels))}
             </div>
             {days.map((day) => renderCell(bay, day))}
           </Fragment>

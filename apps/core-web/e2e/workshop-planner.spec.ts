@@ -181,6 +181,23 @@ test.describe('Blueprint: Workshop Planner', () => {
     )
   }
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2153: WHEN a bay has a kind THEN the day row header shows it after the name at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const alignmentBay = createMockBay({ id: 'bay-planner-002', name: 'Planner Bay 02', kind: 'ALIGNMENT', isActive: true, sortOrder: 2 })
+      await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay, alignmentBay], bookings: [] })
+      await page.addInitScript(() => {
+        window.localStorage.setItem('workshop-planner-view', 'day')
+        window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+      })
+      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+
+      await expect(page.getByText('Planner Bay 02 · Achsmessstand').first()).toBeVisible()
+      await expect(page.getByText('Planner Bay 01 ·')).toHaveCount(0)
+      await testInfo.attach(`planner-bay-kind-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   for (const widths of [[1280], [375, 390]] as const) {
     test(`AUT-1117: overlapping day bookings stay readable at ${widths.join(' and ')}px`, async ({ page }, testInfo) => {
       for (const width of widths) {
