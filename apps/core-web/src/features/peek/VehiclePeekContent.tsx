@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 
+import { ValueOrDash } from '@/components/ui/empty-value'
 import type { Vehicle } from '@/api/types'
 import type { VehicleListRow } from '@/features/actions/vehicle-row-actions'
 
@@ -10,8 +11,8 @@ export function vehicleToListRow(vehicle: Vehicle): VehicleListRow {
   }
 }
 
-function getCustomerLabel(t: TFunction<'vehicles'>, customer: Vehicle['customer']) {
-  if (!customer) return t('shared.unassigned')
+function getCustomerLabel(customer: Vehicle['customer']) {
+  if (!customer) return ''
   if (customer.type === 'COMPANY' && customer.company_name) return customer.company_name
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
@@ -31,15 +32,15 @@ export function VehiclePeekContent({
       </div>
       <div>
         <dt className="text-muted-foreground">{t('list.columns.plate')}</dt>
-        <dd>{vehicle.plate || t('shared.notAvailable')}</dd>
+        <dd><ValueOrDash value={vehicle.plate} /></dd>
       </div>
       <div className="sm:col-span-2">
         <dt className="text-muted-foreground">{t('list.columns.vin')}</dt>
-        <dd className="text-xs">{vehicle.vin || t('shared.notAvailable')}</dd>
+        <dd className="text-xs"><ValueOrDash value={vehicle.vin} /></dd>
       </div>
       <div className="sm:col-span-2">
         <dt className="text-muted-foreground">{t('list.columns.customer')}</dt>
-        <dd>{getCustomerLabel(t, vehicle.customer)}</dd>
+        <dd><ValueOrDash value={getCustomerLabel(vehicle.customer)} /></dd>
       </div>
     </dl>
   )

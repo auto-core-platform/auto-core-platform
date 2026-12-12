@@ -81,7 +81,9 @@ export const createMockVehicle = (overrides: Partial<MockVehicle> = {}): MockVeh
   ...overrides,
 });
 
-export const createMockVehicleListItem = (overrides: Partial<MockVehicle & { customer: Partial<MockCustomer> }> = {}) => ({
+export const createMockVehicleListItem = (
+  overrides: Partial<Omit<MockVehicle, 'plate'> & { plate: string | null; vin: string | null; customer: Partial<MockCustomer> | null }> = {},
+) => ({
   id: 'veh-list-123',
   make: 'Toyota',
   model: 'Corolla',

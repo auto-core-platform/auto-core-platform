@@ -162,7 +162,7 @@ describe('VehicleList peek sheet', () => {
       },
     })
     asMock(vehiclesApi.useVehicle).mockImplementation((id: string) => ({
-      data: id === 'veh-1' ? vehicle : undefined,
+      data: id === 'veh-1' ? vehicle : id === 'veh-empty' ? { ...vehicle, id: 'veh-empty', vin: null, plate: null, customer: null } : undefined,
       isLoading: false,
     }))
   })
@@ -180,6 +180,14 @@ describe('VehicleList peek sheet', () => {
     expect(within(sheet).getByText('2022 VW Golf')).toBeInTheDocument()
     expect(screen.getByTestId('url-search').textContent).toContain(`${PEEK_SEARCH_PARAM}=veh-1`)
     expect(screen.getByTestId('url-search').textContent).toContain('search=golf')
+  })
+
+  it('WHEN plate, VIN and customer are empty THEN the peek shows a dash for each (AUT-1763)', async () => {
+    renderList(`/vehicles?${PEEK_SEARCH_PARAM}=veh-empty`)
+    const sheet = await screen.findByTestId('entity-peek-sheet')
+    expect(within(sheet).getAllByText('—')).toHaveLength(3)
+    expect(within(sheet).queryByText('k. A.')).not.toBeInTheDocument()
+    expect(within(sheet).queryByText(deVehicles.shared.unassigned)).not.toBeInTheDocument()
   })
 
   it('shows not found for unknown peek id', async () => {

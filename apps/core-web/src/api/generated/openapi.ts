@@ -30395,7 +30395,7 @@ export interface operations {
     VehicleStockController_stockAgeReport: {
         parameters: {
             query?: {
-                bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90";
+                bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 limit?: number;
                 page?: number;
