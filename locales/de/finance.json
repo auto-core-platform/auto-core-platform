@@ -932,6 +932,7 @@
     },
     "loadMore": "Weitere Umsätze laden",
     "unknownRemitter": "Unbekannter Auftraggeber",
+    "unknownPayee": "Unbekannter Empfänger",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Verwendungszweck",
     "bankRefLabel": "Bankreferenz",

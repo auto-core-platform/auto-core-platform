@@ -932,6 +932,7 @@
     },
     "loadMore": "Load more transactions",
     "unknownRemitter": "Unknown remitter",
+    "unknownPayee": "Unknown payee",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Reference",
     "bankRefLabel": "Bank reference",
