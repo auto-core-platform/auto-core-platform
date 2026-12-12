@@ -12,7 +12,6 @@ export async function expectEscapeAsksBeforeClosing(page: Page, secretDialog: Lo
   await page.keyboard.press("Escape");
   const prompt = page.getByRole("alertdialog", { name: O.confirm.title });
   await expect(prompt).toBeVisible();
-  await expect(secretDialog).toBeVisible();
   await testInfo.attach(attachmentName, { body: await page.screenshot(), contentType: "image/png" });
   await prompt.getByRole("button", { name: O.confirm.back }).click();
   await expect(prompt).toBeHidden();

@@ -3,7 +3,6 @@ import { DE_SETTINGS } from "./helpers/de-settings";
 import { deErrorCode } from "./helpers/de-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectEscapeAsksBeforeClosing } from "./helpers/one-time-secret";
-import { expectEscapeAsksBeforeClosing } from "./helpers/one-time-secret";
 import { trackErrors } from "./utils/track-errors";
 import { createMockFinanceSettings, createMockListResponse } from "./utils/mock-factories";
 
