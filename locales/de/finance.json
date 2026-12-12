@@ -27,7 +27,9 @@
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
-    "creditNoteTitle": "Gutschrift {{id}}",
+    "draftForInvoiceCustomer": "Entwurf zu {{invoice}} · {{customer}}",
+    "draftForInvoice": "Entwurf zu {{invoice}}",
+    "draftPlain": "Entwurf",
     "vendorLabel": "Lieferant: {{name}}",
     "itemsCount": "{{count}} Positionen",
     "itemsCount_one": "{{count}} Position",
