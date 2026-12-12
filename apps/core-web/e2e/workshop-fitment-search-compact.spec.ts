@@ -17,7 +17,11 @@ for (const width of [375, 1280]) {
       const dialog = page.getByRole('dialog')
       const fm = workshopDe.catalog.fitmentModal
       await expect(dialog.getByText(fm.title)).toBeVisible()
-      await expect(dialog.getByText(fm.description)).not.toBeVisible()
+      // Radix needs a description for a11y; it is screen-reader-only, so nothing is rendered on screen.
+      const description = dialog.getByText(fm.description)
+      await expect(description).toHaveClass(/sr-only/)
+      const box = await description.boundingBox()
+      expect(box === null || (box.width <= 1 && box.height <= 1)).toBe(true)
       await expect(dialog.getByText(/nur Vorschau/)).toHaveCount(0)
       await expect(dialog.getByText(/FIN vor der Suche/)).toHaveCount(0)
 
