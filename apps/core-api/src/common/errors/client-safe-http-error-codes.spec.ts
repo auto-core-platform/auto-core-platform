@@ -9,6 +9,10 @@ import {
   pickClientSafeHttpErrorParams,
   pickClientSafeHttpErrorStructuredDetails,
 } from './client-safe-http-error-codes.js';
+import {
+  PUBLIC_ERROR_CODE_REGISTRY,
+  listPublicWireErrorCodes,
+} from './public-error-code-registry.js';
 
 const API_SRC_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -596,4 +600,47 @@ describe('PURCHASE_RECEIPT_EXCEEDS_REMAINING (AUT-1560)', () => {
       }),
     ).toEqual({ sku: 'SKU-1', remaining: '8' });
   });
+});
+
+// AUT-2261: a public registry code missing from the allowlist reaches the client as HTTP_<status>.
+describe('registry and allowlist consistency (AUT-2261)', () => {
+  it('lists every public registry code in CLIENT_SAFE_HTTP_ERROR_CODES and vice versa', () => {
+    const publicCodes = new Set(listPublicWireErrorCodes());
+    const missingFromAllowlist = [...publicCodes].filter(
+      (code) => !CLIENT_SAFE_HTTP_ERROR_CODES.has(code),
+    );
+    const missingFromRegistry = [...CLIENT_SAFE_HTTP_ERROR_CODES].filter(
+      (code) => !publicCodes.has(code),
+    );
+
+    expect(missingFromAllowlist).toEqual([]);
+    expect(missingFromRegistry).toEqual([]);
+  });
+
+  it('never allowlists a code the registry marks non-public', () => {
+    const exposedInternal = Object.entries(PUBLIC_ERROR_CODE_REGISTRY.codes)
+      .filter(([, entry]) => !entry.public)
+      .map(([code]) => code)
+      .filter((code) => CLIENT_SAFE_HTTP_ERROR_CODES.has(code));
+
+    expect(exposedInternal).toEqual([]);
+  });
+
+  it.each([
+    'CREDIT_NOTE_REASON_REQUIRED',
+    'CREDIT_DATE_IN_FUTURE',
+    'CREDIT_QUANTITY_INVALID',
+    'VEHICLE_VIN_INVALID',
+    'ACCOUNTING_MAPPING_INCOMPLETE',
+  ])('exposes %s with its real code', (code) => {
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
+    expect(readWebPublicErrorCodes().has(code)).toBe(true);
+  });
+
+  it.each(['INVALID_CODES_JSON', 'STALE_CATALOG', 'UNKNOWN_CODE'])(
+    'keeps internal code %s masked',
+    (code) => {
+      expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(false);
+    },
+  );
 });

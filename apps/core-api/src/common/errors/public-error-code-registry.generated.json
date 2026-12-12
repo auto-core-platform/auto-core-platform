@@ -2,7 +2,7 @@
   "version": 1,
   "codes": {
     "ACCOUNTING_MAPPING_INCOMPLETE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "ACP_RKSV_UNAVAILABLE": {
@@ -476,11 +476,11 @@
       "params": []
     },
     "COST_BEARER_PAYER_AMBIGUOUS": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "COST_BEARER_PAYER_MISSING": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CREDIT_DATE_BEFORE_INVOICE": {
@@ -488,19 +488,19 @@
       "params": []
     },
     "CREDIT_DATE_IN_FUTURE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CREDIT_LIMIT_EXCEEDED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CREDIT_NOTE_REASON_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CREDIT_QUANTITY_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CRUISE_CONTROL": {
@@ -567,7 +567,7 @@
       "params": []
     },
     "CUSTOMER_IDENTITY_INCOMPLETE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOMER_IS_BILL_TO": {
@@ -579,7 +579,7 @@
       "params": []
     },
     "CUSTOMER_NO_CHANGES": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOMER_PRICE_GROUP_INACTIVE": {
@@ -603,7 +603,7 @@
       "params": []
     },
     "CUSTOMER_VAT_ID_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELDS_DISABLED": {
@@ -679,15 +679,15 @@
       "params": []
     },
     "DUNNING_BLOCK_REASON_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "DUPLICATE_CUSTOMER": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "DUPLICATE_VEHICLE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "DURATION_REQUIRED": {
@@ -1581,7 +1581,7 @@
       "params": []
     },
     "INSUFFICIENT_STOCK": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INTENT_INCOMPLETE": {
@@ -1681,7 +1681,7 @@
       "params": []
     },
     "INVOICE_BILL_TO_CHANGED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INVOICE_BRANDING_WRITER_DISABLED": {
@@ -1689,11 +1689,11 @@
       "params": []
     },
     "INVOICE_DISCOUNT_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INVOICE_DRAFT_COST_BEARER_MISSING": {
@@ -1726,7 +1726,7 @@
       ]
     },
     "INVOICE_NOT_DRAFT": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INVOICE_PAYMENT_TERMS_MISSING": {
@@ -1738,7 +1738,7 @@
       "params": []
     },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "INVOICE_TOTAL_NEGATIVE": {
@@ -2299,7 +2299,7 @@
       "params": []
     },
     "NEGATIVE_LINE_CREDIT_UNSUPPORTED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "NOT_APPLICABLE": {
@@ -2736,7 +2736,7 @@
       "params": []
     },
     "RECEIVABLES_EXPORT_TOO_LARGE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "RECIPIENT_INVALID": {
@@ -3054,11 +3054,11 @@
       "params": []
     },
     "SPLIT_INVOICING_DISABLED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "SPLIT_INVOICING_USE_APP": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "STAGING_TOTE_OCCUPIED": {
@@ -3417,7 +3417,7 @@
       "params": []
     },
     "UNSUPPORTED_TAX_PROFILE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "UNSUPPORTED_UNIT": {
@@ -3500,11 +3500,11 @@
       "params": []
     },
     "VEHICLE_FIRST_REGISTRATION_DATE_FUTURE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_FIRST_REGISTRATION_DATE_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_HAS_ACTIVE_ORDER": {
@@ -3519,7 +3519,7 @@
       "params": []
     },
     "VEHICLE_INVALID_VIN": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_LISTING_CHANNEL_NOT_FOUND": {
@@ -3559,7 +3559,7 @@
       "params": []
     },
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
@@ -3587,11 +3587,11 @@
       "params": []
     },
     "VEHICLE_NOVA_CLASS_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_NO_CHANGES": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_PARTY_ALREADY_ENDED": {
@@ -3691,7 +3691,7 @@
       ]
     },
     "VEHICLE_VIN_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "VEHICLE_YEAR_OUT_OF_RANGE": {
@@ -3898,7 +3898,7 @@
       "params": []
     },
     "WORKSHOP_ORDER_CLOSED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
@@ -3906,7 +3906,7 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_COMPLETED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": {
@@ -3914,7 +3914,7 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_OPEN": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
@@ -4013,7 +4013,7 @@
       "params": []
     },
     "WORKSHOP_TASK_CHANGED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "ZERO_UNIT_PRICE": {
