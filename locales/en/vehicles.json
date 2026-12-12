@@ -273,7 +273,11 @@
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
-    "description": "Vehicle sales with warranty periods ending soon.",
+    "description": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
+    "warrantyEndsInfoAria": "Explain base period",
+    "warrantyEndsInfo": "Base period: statutory warranty period from handover. Until then the customer can report defects.",
+    "presumptionEndsInfoAria": "Explain presumption period",
+    "presumptionEndsInfo": "Presumption period: until then a defect is presumed to have existed at handover. Offer a check and document defects before it ends.",
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
