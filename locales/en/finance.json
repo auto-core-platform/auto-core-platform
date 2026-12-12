@@ -516,7 +516,7 @@
       "deleteConfirm": "Are you sure you want to delete this bill?",
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
-      "statusUnpaid": "Unpaid",
+      "statusUnpaid": "Open",
       "statusPartiallyPaid": "Partially paid",
       "openAmount": "Open {{amount}}",
       "vendorFilterAll": "All vendors"

@@ -254,6 +254,14 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(screen.getByText(deFinance.purchaseBills.list.statusPartiallyPaid)).toBeInTheDocument()
   })
 
+  it('WHEN a posted bill has no payments THEN the detail shows the same Offen status as the list', () => {
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.getByText(deFinance.purchaseBills.list.statusUnpaid)).toBeInTheDocument()
+    expect(screen.queryByText('Gebucht')).not.toBeInTheDocument()
+  })
+
   it('WHEN the bill is paid THEN there is no Mark as paid button', () => {
     mockQuery({ data: { ...postedBill, status: 'PAID' }, isLoading: false, error: null })
     renderPage()

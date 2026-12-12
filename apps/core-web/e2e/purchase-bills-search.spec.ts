@@ -121,6 +121,34 @@ for (const viewport of [
       })
     }
 
+    test('posted unpaid bill reads "Offen" in list, CSV and detail (AUT-1545)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockSearchingApi(page)
+      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+      const row = rowLocator(page, viewport.width).filter({ hasText: 'ER-2026-0001' })
+      const badge = row.getByText('Offen', { exact: true })
+      await expect(badge).toBeVisible()
+      await expect(row.getByText('Gebucht')).toHaveCount(0)
+      // The table scrolls sideways and the phone list is long: bring the badge on screen so the image shows the THEN state.
+      await badge.scrollIntoViewIfNeeded()
+      await expect(badge).toBeInViewport()
+      await attach(testInfo, `purchase-bills-status-open-list-de-${viewport.width}`, page)
+
+      if (viewport.width >= 768) {
+        const download = page.waitForEvent('download')
+        await page.getByRole('button', { name: 'CSV exportieren' }).click()
+        const csv = readFileSync(await (await download).path(), 'utf8')
+        expect(csv.split(/\r?\n/).find((line) => line.includes('ER-2026-0001'))).toContain('Offen')
+      }
+
+      await row.click()
+      await expect(page.getByRole('heading', { name: 'ER-2026-0001' })).toBeVisible()
+      await expect(page.getByText('Offen', { exact: true }).first()).toBeVisible()
+      await expect(page.getByText('Gebucht')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await attach(testInfo, `purchase-bills-status-open-detail-de-${viewport.width}`, page)
+    })
+
     // The generic table export is on desktop; the phone card list has no CSV button.
     if (viewport.width >= 768) {
       test('CSV export carries the Belegnr. column and the internal numbers (AUT-1540)', async ({ page }) => {
