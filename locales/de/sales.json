@@ -313,7 +313,7 @@
       "qty": "Menge",
       "price": "Preis (€)",
       "tax": "USt. (%)",
-      "total": "Summe",
+      "total": "Summe netto",
       "descriptionPlaceholder": "Leistung oder Artikel",
       "searchPartAria": "Teil für Position {{index}} suchen",
       "removeLineAria": "Position {{index}} entfernen",

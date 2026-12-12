@@ -154,7 +154,7 @@ export function InvoiceLineItemsTable({
                 <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">
                   {t('invoiceEditor.lineItemsTable.total')}
                 </span>
-                €{((item.quantity * item.unit_price - invoiceEditorLineDiscount(item)) * (1 + item.tax_rate / 100)).toFixed(2)}
+                {formatCurrency(item.quantity * item.unit_price - invoiceEditorLineDiscount(item))}
                 {invoiceEditorLineDiscount(item) > 0 && (
                   <div className="text-xs font-normal text-muted-foreground" data-testid={`invoice-line-discount-${index}`}>
                     {t('invoiceEditor.lineItemsTable.discountLine', {
