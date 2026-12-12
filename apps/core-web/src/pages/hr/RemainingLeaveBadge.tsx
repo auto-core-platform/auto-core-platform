@@ -1,8 +1,6 @@
-import { useTranslation } from 'react-i18next'
-
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { formatNumber } from '@/lib/format'
-import { approxLeaveDays, scheduleAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
+import { useRemainingLeaveLabel } from '@/components/hr/useRemainingLeaveLabel'
+import { scheduleAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
 
 type QueryState<T> = { data?: T; isLoading: boolean; isSuccess?: boolean }
 
@@ -19,17 +17,16 @@ type RemainingLeaveBadgeProps = {
  * a schedule the chip falls back to minutes.
  */
 export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule }: RemainingLeaveBadgeProps) {
-  const { t } = useTranslation('hr')
   if (hrMe.isLoading || myLeave.isLoading || schedule.isLoading) return null
 
   const minutes = myLeave.data?.remainingMinutes ?? hrMe.data?.remainingLeaveMinutes
   // No balance known (for example no employee record is linked to the account): no chip instead of "0".
   if (minutes === undefined) return null
-  const days = approxLeaveDays(minutes, scheduleAverageWorkdayMinutes(schedule))
-  const exact = t('leave.remainingMinutes', { minutes, year })
-  const label =
-    days === null ? exact : t('leave.remaining', { count: days, year, days: formatNumber(days, { maximumFractionDigits: 1 }) })
+  return <RemainingChip minutes={minutes} averageWorkdayMinutes={scheduleAverageWorkdayMinutes(schedule)} year={year} />
+}
 
+function RemainingChip({ minutes, averageWorkdayMinutes, year }: { minutes: number; averageWorkdayMinutes: number; year: number }) {
+  const { label, exact } = useRemainingLeaveLabel(minutes, averageWorkdayMinutes, year)
   return (
     <span title={exact}>
       <StatusBadge status='ACTIVE' label={label} />

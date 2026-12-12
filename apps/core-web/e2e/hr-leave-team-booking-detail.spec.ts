@@ -231,7 +231,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByTitle(new RegExp(`^Rest ${year}: `))).toBeVisible()
 
     // 12 months forward in the team calendar always crosses a year boundary.
-    const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Weiter' })
+    const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Folgemonat' })
     for (let i = 0; i < 12; i += 1) await next.click()
     await expect(yearLabel).toHaveText(String(year))
     await expect(page.getByRole('heading', { name: `Mein Urlaub ${year}` })).toBeVisible()

@@ -3,16 +3,44 @@ import { resolvePushRecipients } from './push-recipients.js';
 
 function setup(options: {
   optedIn?: string[];
+  /** Opted-in rows that are not a personal choice (the built-in mechanic seed). */
+  inherited?: string[];
+  roleDefaultRows?: Array<{ role: string; enabled_events: string[] }>;
   employees?: Array<string | null>;
   members?: string[];
+  roleDefaults?: string[];
+  customized?: string[];
 }) {
   const tx = {
     pushPreference: {
       findMany: jest
         .fn()
+        .mockResolvedValueOnce(
+          [
+            ...(options.optedIn ?? []).map((user_id) => ({
+              user_id,
+              customized: true,
+            })),
+            ...(options.inherited ?? []).map((user_id) => ({
+              user_id,
+              customized: false,
+            })),
+          ],
+        )
         .mockResolvedValue(
-          (options.optedIn ?? []).map((user_id) => ({ user_id })),
+          (options.customized ?? []).map((user_id) => ({ user_id })),
         ),
+    },
+    pushRoleDefault: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue([
+          ...(options.roleDefaults ?? []).map((role) => ({
+            role,
+            enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
+          })),
+          ...(options.roleDefaultRows ?? []),
+        ]),
     },
     employee: {
       findMany: jest
@@ -53,10 +81,70 @@ describe('resolvePushRecipients', () => {
           has: NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
         },
       },
-      select: { user_id: true },
+      select: { user_id: true, customized: true },
     });
     expect(tx.employee.findMany).not.toHaveBeenCalled();
     expect(tx.siteMembership.findMany).not.toHaveBeenCalled();
+  });
+
+  it('takes advisors by role default, but not people who chose themselves (AUT-2214)', async () => {
+    const tx = setup({
+      roleDefaults: ['SERVICE_ADVISOR'],
+      customized: ['u-off'],
+      employees: ['u-new'],
+      members: ['u-new'],
+    });
+
+    await expect(resolvePushRecipients(tx as never, query)).resolves.toEqual([
+      'u-new',
+    ]);
+
+    expect(tx.pushPreference.findMany).toHaveBeenLastCalledWith({
+      where: { tenant_id: 'tenant-1', customized: true },
+      select: { user_id: true },
+    });
+    expect(tx.employee.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          {
+            role: { in: ['SERVICE_ADVISOR'] },
+            user_id: { notIn: ['u-off'] },
+            OR: [{ role: { in: ['SERVICE_ADVISOR'] } }, { id: { in: [] } }],
+          },
+        ]),
+      }),
+      select: { user_id: true },
+    });
+  });
+
+  it('lets a role default without the event override a stored non-personal row, such as the mechanic seed (AUT-2214)', async () => {
+    const tx = setup({
+      inherited: ['u-mech'],
+      roleDefaultRows: [{ role: 'MECHANIC', enabled_events: [] }],
+    });
+
+    await expect(
+      resolvePushRecipients(tx as never, {
+        ...query,
+        extraEmployeeIds: ['mechanic-1'],
+      }),
+    ).resolves.toEqual([]);
+
+    expect(tx.employee.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          {
+            user_id: { in: ['u-mech'] },
+            role: { notIn: ['MECHANIC'] },
+            OR: [
+              { role: { in: ['SERVICE_ADVISOR'] } },
+              { id: { in: ['mechanic-1'] } },
+            ],
+          },
+        ]),
+      }),
+      select: { user_id: true },
+    });
   });
 
   it('takes the active advisors and the extra employees among those who opted in', async () => {
@@ -72,15 +160,17 @@ describe('resolvePushRecipients', () => {
     });
 
     expect(tx.employee.findMany).toHaveBeenCalledWith({
-      where: {
-        tenant_id: 'tenant-1',
-        is_active: true,
-        user_id: { in: ['u1', 'u2'] },
-        OR: [
-          { role: { in: ['SERVICE_ADVISOR'] } },
-          { id: { in: ['mechanic-1'] } },
-        ],
-      },
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          {
+            user_id: { in: ['u1', 'u2'] },
+            OR: [
+              { role: { in: ['SERVICE_ADVISOR'] } },
+              { id: { in: ['mechanic-1'] } },
+            ],
+          },
+        ]),
+      }),
       select: { user_id: true },
     });
   });
@@ -99,10 +189,15 @@ describe('resolvePushRecipients', () => {
 
     expect(tx.employee.findMany).toHaveBeenCalledWith({
       where: expect.objectContaining({
-        OR: [
-          { role: { in: ['SERVICE_ADVISOR', 'PARTS_CLERK'] } },
-          { id: { in: [] } },
-        ],
+        OR: expect.arrayContaining([
+          {
+            user_id: { in: ['u1'] },
+            OR: [
+              { role: { in: ['SERVICE_ADVISOR', 'PARTS_CLERK'] } },
+              { id: { in: [] } },
+            ],
+          },
+        ]),
       }),
       select: { user_id: true },
     });

@@ -5,6 +5,8 @@ import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
 test.use({ timezoneId: 'Europe/Vienna' });
 
+const toDotted = (iso: string) => iso.split('-').reverse().join('.');
+
 for (const { slug, instant, expected } of [
   // 00:30 Vienna on 1 Jan 2027 (UTC is still 31 Dec 2026): from and to must be the same new-year day.
   { slug: 'new-year-night', instant: '2026-12-31T23:30:00Z', expected: { from: '2027-01-01', to: '2027-01-01' } },
@@ -19,8 +21,8 @@ for (const { slug, instant, expected } of [
     await page.goto('/vehicle-stock/reports');
     await page.getByRole('tab', { name: 'Rohertrag' }).click();
 
-    await expect(page.getByLabel('Von')).toHaveValue(expected.from);
-    await expect(page.getByLabel('Bis')).toHaveValue(expected.to);
+    await expect(page.getByLabel('Von', { exact: true })).toHaveValue(toDotted(expected.from));
+    await expect(page.getByLabel('Bis', { exact: true })).toHaveValue(toDotted(expected.to));
     await expect.poll(() => marginRequests.length).toBeGreaterThan(0);
     for (const url of marginRequests) {
       expect(url).toContain(`from=${expected.from}`);

@@ -16,7 +16,7 @@ import { openRecordActionDialog, type RecordActionNavigation } from './customer-
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
 import { toLeaveEmployees } from '@/pages/hr/leave-employees'
 import { usePublishMountedRecordActions } from './use-current-record-actions'
-import { useActionParamDispatch } from './use-action-dialog-param'
+import { useActionParamDispatch, type ActionParamEdit } from './use-action-dialog-param'
 
 let hrLeavePageActionsHidden = false
 
@@ -33,6 +33,7 @@ export type HrPageActionContext = RecordActionNavigation & {
   onOpenCreate?: () => void
   onPreviousMonth?: () => void
   onNextMonth?: () => void
+  onCurrentMonth?: () => void
   onPreviousYear?: () => void
   onNextYear?: () => void
 }
@@ -193,7 +194,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
   const previousMonth: EntityActionDefinition<object, HrPageActionContext> = {
     id: ENTITY_ACTION_IDS.hrLeavePreviousMonth,
     kind: 'run',
-    label: t('leave.previous'),
+    label: t('leave.previousMonth'),
     icon: ChevronLeft,
     isAllowed: canViewTeamLeave,
     isEnabled: () => true,
@@ -209,7 +210,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
   const nextMonth: EntityActionDefinition<object, HrPageActionContext> = {
     id: ENTITY_ACTION_IDS.hrLeaveNextMonth,
     kind: 'run',
-    label: t('leave.next'),
+    label: t('leave.nextMonth'),
     icon: ChevronRight,
     isAllowed: canViewTeamLeave,
     isEnabled: () => true,
@@ -219,6 +220,21 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
         return
       }
       openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveNextMonth, context)
+    },
+  }
+
+  const currentMonth: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeaveCurrentMonth,
+    kind: 'run',
+    label: t('leave.currentMonth'),
+    isAllowed: canViewTeamLeave,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onCurrentMonth) {
+        context.onCurrentMonth()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveCurrentMonth, context)
     },
   }
 
@@ -254,7 +270,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     },
   }
 
-  return { book, previousMonth, nextMonth, previousYear, nextYear }
+  return { book, previousMonth, nextMonth, currentMonth, previousYear, nextYear }
 }
 
 /** The registry cancel action with its record and context, for the booking detail sheet. */
@@ -402,12 +418,25 @@ function useLeaveCancelActions({
   return { leaveCancelActions, sheetCancel }
 }
 
+/** Months to move per leave action id (`null` = back to the current month) and years to move per id. */
+const MONTH_ACTION_OFFSETS = new Map<string, number | null>([
+  [ENTITY_ACTION_IDS.hrLeavePreviousMonth, -1],
+  [ENTITY_ACTION_IDS.hrLeaveNextMonth, 1],
+  [ENTITY_ACTION_IDS.hrLeaveCurrentMonth, null],
+])
+const YEAR_ACTION_OFFSETS = new Map<string, number>([
+  [ENTITY_ACTION_IDS.hrLeavePreviousYear, -1],
+  [ENTITY_ACTION_IDS.hrLeaveNextYear, 1],
+])
+
 export function useHrLeaveRegistryActions({
   t,
   isMissingEmployee,
   showsTeamLeave,
   openCreateSheet,
   shiftMonthBy,
+  goToCurrentMonth,
+  editMonthParams,
   shiftYearBy,
   access,
   bookings,
@@ -421,6 +450,8 @@ export function useHrLeaveRegistryActions({
   showsTeamLeave: boolean
   openCreateSheet: () => void
   shiftMonthBy: (offset: number) => void
+  goToCurrentMonth: () => void
+  editMonthParams: (offset: number | null) => ActionParamEdit
   shiftYearBy: (offset: number) => void
 }) {
   const navigate = useNavigate()
@@ -435,10 +466,11 @@ export function useHrLeaveRegistryActions({
       onOpenCreate: openCreateSheet,
       onPreviousMonth,
       onNextMonth,
+      onCurrentMonth: goToCurrentMonth,
       onPreviousYear,
       onNextYear,
     }),
-    [navigate, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet],
+    [goToCurrentMonth, navigate, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet],
   )
   const dispatchLeaveAction = useCallback(
     (actionId: string) => {
@@ -447,25 +479,16 @@ export function useHrLeaveRegistryActions({
         openCreateSheet()
         return true
       }
-      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousMonth && showsTeamLeave) {
-        onPreviousMonth()
-        return true
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextMonth && showsTeamLeave) {
-        onNextMonth()
-        return true
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousYear) {
-        onPreviousYear()
-        return true
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextYear) {
-        onNextYear()
+      const monthOffset = MONTH_ACTION_OFFSETS.get(actionId)
+      if (monthOffset !== undefined) return showsTeamLeave && editMonthParams(monthOffset)
+      const yearOffset = YEAR_ACTION_OFFSETS.get(actionId)
+      if (yearOffset !== undefined) {
+        shiftYearBy(yearOffset)
         return true
       }
       return false
     },
-    [isMissingEmployee, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet, showsTeamLeave],
+    [editMonthParams, isMissingEmployee, openCreateSheet, shiftYearBy, showsTeamLeave],
   )
   useActionParamDispatch(dispatchLeaveAction)
   useEffect(() => {

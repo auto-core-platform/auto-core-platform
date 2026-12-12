@@ -70,7 +70,7 @@ describe('RecordPickerlDialog', () => {
   it('prefills the inspection date supplied after task completion', () => {
     renderDialog('2020-01-02')
 
-    expect(screen.getByLabelText('Begutachtet am')).toHaveValue('2020-01-02')
+    expect(screen.getByLabelText('Begutachtet am')).toHaveValue('02.01.2020')
   })
 
   it('prefills year + 1 and the reason for an old vehicle', async () => {
@@ -127,7 +127,7 @@ describe('RecordPickerlDialog', () => {
     vehicleDetail = { pickerl_due: { next_suggestion: suggestion({ inspected_on: '2026-12-05' }) } }
     renderDialog()
 
-    await waitFor(() => expect(screen.getByLabelText('Begutachtet am')).toHaveValue('2026-12-06'))
+    await waitFor(() => expect(screen.getByLabelText('Begutachtet am')).toHaveValue('06.12.2026'))
     expect(screen.queryByTestId('pickerl-suggestion-reason')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveValue(2028)
   })

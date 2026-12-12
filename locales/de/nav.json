@@ -134,7 +134,7 @@
     "inputLabel": "Teile, Kunden, Fahrzeuge, Aufträge oder Befehle suchen",
     "placeholder": "Teile, Kunden, Fahrzeuge, Aufträge…",
     "emptyNoMatch": "Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „{{query}}“.",
-    "emptyHint": "Vollständigen Namen (Vor- und Nachname), Kennzeichen, FIN oder Auftragsnummer versuchen.",
+    "emptyHint": "Teilenummer, Bezeichnung, vollständigen Namen, Kennzeichen, FIN oder Auftragsnummer versuchen.",
     "emptyMechanic": "Keine Ihrer Aufgaben passt zu „{{query}}“.",
     "emptyMechanicHint": "Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",

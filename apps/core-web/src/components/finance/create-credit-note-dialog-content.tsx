@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -295,15 +296,14 @@ export function CreateCreditNoteDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-2">
             <Label htmlFor="credit-date">{t('creditNotes.createDialog.creditDate')}</Label>
-            <Input
+            <DateField
               id="credit-date"
-              type="date"
-              min={invoiceDate}
-              max={latestDate}
+              minDate={invoiceDate}
+              maxDate={latestDate}
               value={date}
               aria-invalid={dateInvalid}
               aria-describedby={dateInvalid ? 'credit-date-hint' : undefined}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={setDate}
             />
             {dateInvalid ? (
               <p id="credit-date-hint" role="alert" className="text-xs text-destructive">

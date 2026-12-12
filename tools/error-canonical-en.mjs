@@ -452,6 +452,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
+  API_KEY_NOT_RENEWABLE: 'Only active API keys can be renewed.',
   PURCHASE_RECEIPT_EXCEEDS_REMAINING:
     'At most {{remaining}} of {{sku}} still open.',
   STOCK_TRANSFER_INSUFFICIENT_STOCK:

@@ -5,6 +5,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -150,8 +151,8 @@ export function SetSectionFields({ draft, update, vehicles, showErrors, presetCu
           onChange={(event) => update({ label: event.target.value, labelEdited: true })} />
       </Field>
       <Field id="einlagern-swap" label={t('tyreStorage.einlagern.plannedSwapOn')} invalid={false}>
-        <Input id="einlagern-swap" type="date" className="min-h-11" value={draft.plannedSwapOn}
-          onChange={(event) => update({ plannedSwapOn: event.target.value, plannedSwapEdited: true })} />
+        <DateField id="einlagern-swap" className="min-h-11" value={draft.plannedSwapOn}
+          onChange={(plannedSwapOn) => update({ plannedSwapOn, plannedSwapEdited: true })} />
       </Field>
     </>
   )

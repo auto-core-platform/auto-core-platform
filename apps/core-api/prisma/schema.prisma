@@ -261,6 +261,7 @@ model Tenant {
   scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
   pushPreferences                  PushPreference[]
+  pushRoleDefaults                 PushRoleDefault[]
   vehicleParties                   VehicleParty[]
   vehicleNotices                   VehicleNotice[]
   savedViews                       SavedView[]
@@ -1973,6 +1974,8 @@ model TenantApiKey {
   last_used_at           DateTime?
   expires_at             DateTime?
   revoked_at             DateTime?
+  /// AUT-2204: id of the key that replaced this one via renewal. Set once; a replaced key cannot be renewed again.
+  replaced_by_key_id     String?
   /// Fixed-window request counter (one-minute windows). Reset atomically when the window expires.
   rate_window_count      Int       @default(0)
   rate_window_expires_at DateTime?
@@ -7292,6 +7295,8 @@ model PushPreference {
   user_id         String
   user            User                    @relation(fields: [user_id], references: [id])
   enabled_events  NotificationEventType[]
+  /// True once the user (or a mechanic default) chose events themselves: then the role default no longer applies (AUT-2214).
+  customized      Boolean                 @default(false)
   quiet_start_min Int?
   quiet_end_min   Int?
   createdAt       DateTime                @default(now())
@@ -7300,6 +7305,20 @@ model PushPreference {
   @@unique([tenant_id, user_id])
   @@index([tenant_id])
   @@map("push_preferences")
+}
+
+/// Tenant default per employee role: events that count as switched on for everyone in this role who never chose themselves (AUT-2214).
+model PushRoleDefault {
+  id             String                  @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant                  @relation(fields: [tenant_id], references: [id])
+  role           EmployeeRole
+  enabled_events NotificationEventType[]
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@unique([tenant_id, role])
+  @@map("push_role_defaults")
 }
 
 enum SavedViewVisibility {

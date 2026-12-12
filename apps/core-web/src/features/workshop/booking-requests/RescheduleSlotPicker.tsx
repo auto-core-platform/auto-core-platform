@@ -5,6 +5,7 @@ import type { BookingRequestItem } from '@/api/online-booking'
 import { useWorkshopFreeSlots, type FreeSlotSearch } from '@/api/workshop-free-slots'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -105,13 +106,7 @@ export function RescheduleSlotPicker({
         </div>
         <div className="space-y-1">
           <Label htmlFor="booking-request-from">{t('bookingRequests.slotsFrom')}</Label>
-          <Input
-            id="booking-request-from"
-            type="date"
-            className="max-md:min-h-11"
-            value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
+          <DateField id="booking-request-from" className="max-md:min-h-11" value={fromDate} onChange={setFromDate} />
         </div>
       </div>
       <Button type="submit" variant="outline" className="max-md:min-h-11" disabled={minutes === null}>

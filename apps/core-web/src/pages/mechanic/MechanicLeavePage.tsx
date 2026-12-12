@@ -26,6 +26,7 @@ import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
+import { ownAverageWorkday } from '@/pages/hr/leave-employees'
 import { RemainingLeaveBadge } from '@/pages/hr/RemainingLeaveBadge'
 import { canCancelOwnLeave, mergeLeaveBookings, sortLeaveNewestFirst } from './mechanic-leave'
 
@@ -249,7 +250,7 @@ function MechanicLeaveContent() {
         <LeaveBookingSheet
           open={sheetOpen}
           onOpenChange={setSheetOpen}
-          employee={hrMe.data.employee}
+          employee={{ ...hrMe.data.employee, averageWorkdayMinutes: ownAverageWorkday(hrMe.data) }}
           employees={[]}
           timezone={leave.timezone}
         />

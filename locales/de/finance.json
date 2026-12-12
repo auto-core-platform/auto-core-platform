@@ -1039,6 +1039,10 @@
       "undoneIgnore": "Ignorierung rückgängig gemacht.",
       "undoFailed": "Aktion konnte nicht rückgängig gemacht werden."
     },
+    "detail": {
+      "back": "Zurück",
+      "a11y": "Umsatz zuordnen oder ignorieren"
+    },
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",

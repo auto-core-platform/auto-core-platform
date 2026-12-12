@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { formatWeekdayShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { TeamLeaveRest, type EmployeeRemainingLeave } from './TeamLeaveRest'
 import { TeamLeaveCell, type TeamLeaveCellProps, type TeamLeaveDay } from './TeamLeaveCell'
 
-type WeekViewEmployee = { id: string; name: string }
+type WeekViewEmployee = { id: string; name: string; averageWorkdayMinutes?: number; remainingLeave?: EmployeeRemainingLeave }
 
 export type TeamLeaveWeekViewProps = Pick<TeamLeaveCellProps, 'canBook' | 'onEmptyCellClick' | 'onBookedCellClick'> & {
   month: string
@@ -108,6 +109,11 @@ export function TeamLeaveWeekView({ month, today, days, employees, getBooking, .
             <div key={employee.id} className='contents'>
               <div className='col-span-7 truncate border-b bg-muted/40 px-3 py-1.5 text-sm font-medium'>
                 {employee.name}
+                <TeamLeaveRest
+                  employeeId={employee.id}
+                  remaining={cellHandlers.canBook ? employee.remainingLeave : undefined}
+                  averageWorkdayMinutes={employee.averageWorkdayMinutes}
+                />
               </div>
               {week.map((date, index) => {
                 const day = date ? dayByDate.get(date) : undefined

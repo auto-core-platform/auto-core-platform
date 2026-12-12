@@ -18,6 +18,7 @@ import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -33,6 +34,7 @@ import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
 import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
 import { useLeavePlannedOrders } from './useLeavePlannedOrders'
+import { useLeaveBookedToast } from './useLeaveBookedToast'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
@@ -45,7 +47,11 @@ function hrT(key: string): string {
 }
 
 /** `averageWorkdayMinutes` turns charged minutes into days; unknown (missing) keeps minutes. */
-export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'> & { averageWorkdayMinutes?: number }
+export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'> & {
+  averageWorkdayMinutes?: number
+  /** Remaining leave of the current balance year (from the employee list). */
+  remainingLeave?: { minutes: number; year: number }
+}
 
 const DEFAULT_TIMEZONE = 'UTC'
 
@@ -61,6 +67,8 @@ export type LeaveBookingSheetProps = {
   booking?: LeaveRequest | null
   /** Registry cancel action for the shown booking (same path as row menu and Cmd+K). */
   cancel?: HrLeaveSheetCancel
+  /** Toast action "show": jump the calendar to the booked month (YYYY-MM). */
+  onShowMonth?: (month: string) => void
 }
 
 type LeaveFormState = {
@@ -267,18 +275,17 @@ function LeaveDateRangeFields({
     <div className='grid gap-4 sm:grid-cols-2'>
       <div className='space-y-2'>
         <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
-        <Input id='leave-start' type='date' min={minStartOn} value={startOn} onChange={(event) => onStartChange(event.target.value)} required />
+        <DateField id='leave-start' minDate={minStartOn} value={startOn} onChange={onStartChange} required />
       </div>
       <div className='space-y-2'>
         <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
-        <Input
+        <DateField
           id='leave-end'
-          type='date'
-          min={startOn || undefined}
+          minDate={startOn || undefined}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? 'leave-end-error' : undefined}
           value={endOn}
-          onChange={(event) => onEndChange(event.target.value)}
+          onChange={onEndChange}
           required
         />
         {invalid ? (
@@ -302,7 +309,7 @@ function useLeaveSubmit({
   formState: LeaveFormState
   isManager: boolean
   blocked: boolean
-  onBooked: () => void
+  onBooked: (booking: LeaveRequest) => void
   setErrorMessage: (message: string | null) => void
   t: TFunction<'hr'>
 }) {
@@ -310,15 +317,14 @@ function useLeaveSubmit({
   const createEmployeeLeave = useCreateEmployeeLeave()
   const isPending = createLeave.isPending || createEmployeeLeave.isPending
 
-  const book = async () => {
+  const book = async (): Promise<LeaveRequest> => {
     const range = { startOn: formState.startOn, endOn: formState.endOn, ...getNotePayload(formState.note) }
     if (isManager) {
       const payload: CreateEmployeeLeavePayload = { employeeId: formState.employeeId, ...range }
-      await createEmployeeLeave.mutateAsync(payload)
-      return
+      return createEmployeeLeave.mutateAsync(payload)
     }
     const payload: CreateLeavePayload = range
-    await createLeave.mutateAsync(payload)
+    return createLeave.mutateAsync(payload)
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -326,8 +332,7 @@ function useLeaveSubmit({
     setErrorMessage(null)
     if (blocked) return
     try {
-      await book()
-      onBooked()
+      onBooked(await book())
     } catch (error) {
       setErrorMessage(getErrorMessage(error, t('leave.bookingSheet.createFailed'), leaveErrorInterpolation(error)))
     }
@@ -437,6 +442,7 @@ export function LeaveBookingSheet({
   timezone = DEFAULT_TIMEZONE,
   booking,
   cancel,
+  onShowMonth,
 }: LeaveBookingSheetProps) {
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -459,12 +465,14 @@ export function LeaveBookingSheet({
   const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, open && !booking)
 
   const previewState = useLeaveBookingPreview(formState, { isManager, active: open && !booking })
+  const notifyBooked = useLeaveBookedToast([employee, ...employees], onShowMonth)
   const { isPending, handleSubmit } = useLeaveSubmit({
     formState,
     isManager,
     blocked: endBeforeStart,
-    onBooked: () => {
+    onBooked: (booked) => {
       onOpenChange(false)
+      notifyBooked(booked)
       planned.notify()
     },
     setErrorMessage,

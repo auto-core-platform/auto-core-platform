@@ -17,10 +17,16 @@ export function formatWithIntlNumber(value: number, options?: Intl.NumberFormatO
   return formatPartsToAustrianString(parts)
 }
 
-export function formatWithIntlCurrency(value: number, currency: string): string {
-  const parts = new Intl.NumberFormat(FORMAT_LOCALE, { style: 'currency', currency }).formatToParts(
-    value,
-  )
+export function formatWithIntlCurrency(
+  value: number,
+  currency: string,
+  fractionDigits?: Pick<Intl.NumberFormatOptions, 'minimumFractionDigits' | 'maximumFractionDigits'>,
+): string {
+  const parts = new Intl.NumberFormat(FORMAT_LOCALE, {
+    style: 'currency',
+    currency,
+    ...fractionDigits,
+  }).formatToParts(value)
   return formatPartsToAustrianString(parts)
 }
 

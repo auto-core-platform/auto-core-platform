@@ -43,6 +43,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -298,6 +299,32 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const pageStart = (currentPage - 1) * pageSize
   const pagedEmployees = sortedEmployees.slice(pageStart, pageStart + pageSize)
 
+  const [setupEmployeeId, setSetupEmployeeId] = React.useState<string | null>(null)
+  const showDetails = React.useCallback(
+    (employee: Employee) => {
+      setSelectedEmployee(employee)
+      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
+      setSheetAllowanceDays('')
+    },
+    [setCarryoverDays, setSelectedEmployee],
+  )
+  const openDetails = React.useCallback(
+    (employee: Employee) => {
+      showDetails(employee)
+      setSetupEmployeeId(null)
+      openEmployee(employee.id)
+    },
+    [openEmployee, showDetails],
+  )
+
+  const handleCreated = React.useCallback(
+    (employee: Employee) => {
+      openDetails(employee)
+      setSetupEmployeeId(employee.id)
+    },
+    [openDetails],
+  )
+
   const {
     runUpdate,
     handleCreate,
@@ -321,6 +348,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     formState,
     setFormState,
     onCreateOpenChange,
+    onCreated: handleCreated,
     sheetAllowanceDays,
     sheetAvgMinutes,
     carryoverDays,
@@ -357,21 +385,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
 
-  const showDetails = React.useCallback(
-    (employee: Employee) => {
-      setSelectedEmployee(employee)
-      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
-      setSheetAllowanceDays('')
-    },
-    [setCarryoverDays, setSelectedEmployee],
-  )
-  const openDetails = React.useCallback(
-    (employee: Employee) => {
-      showDetails(employee)
-      openEmployee(employee.id)
-    },
-    [openEmployee, showDetails],
-  )
   // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
   const listLoaded = responseData !== undefined
   React.useEffect(() => {
@@ -656,13 +669,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
 
             <div className='space-y-2'>
               <Label htmlFor='employee-hired-on'>{t('employees.createDialog.hireDate')}</Label>
-              <Input
+              <DateField
                 id='employee-hired-on'
-                type='date'
                 value={formState.hiredOn}
                 disabled={!hasHrEditAccess}
-                onChange={(event) => {
-                  setFormState((previous) => ({ ...previous, hiredOn: event.target.value }))
+                onChange={(hiredOn) => {
+                  setFormState((previous) => ({ ...previous, hiredOn }))
                 }}
               />
             </div>
@@ -715,6 +727,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         open={detailId !== null && selectedEmployee?.id === detailId}
         onOpenChange={(open) => { if (!open) closeEmployee() }}
         employee={selectedEmployee}
+        showSetup={selectedEmployee?.id === setupEmployeeId}
         canEdit={hasHrEditAccess}
         canEditMaster={hasHrEditAccess && canUpdateEmployee}
         accounts={accounts}

@@ -507,7 +507,6 @@
       "name": "Name",
       "namePlaceholder": "Lager-Dashboard",
       "scopesLegend": "Bereiche",
-      "expires": "Läuft ab am (optional)",
       "creating": "Wird angelegt…",
       "submit": "Schlüssel anlegen",
       "nameRequired": "Geben Sie einen Namen für den Schlüssel ein.",
@@ -554,7 +553,8 @@
       "copied": "API-Schlüssel kopiert",
       "copyFailed": "Kopieren fehlgeschlagen. Markieren Sie den Schlüssel und kopieren Sie ihn manuell.",
       "revoked": "API-Schlüssel widerrufen",
-      "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden"
+      "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden",
+      "renewFailed": "API-Schlüssel konnte nicht erneuert werden"
     },
     "retry": "Erneut versuchen",
     "requestsButton": "Zugriffe",
@@ -580,6 +580,34 @@
         "write_disabled": "Schreibzugriff aus",
         "missing_scope": "Bereich fehlt"
       }
+    },
+    "replaced": "Ersetzt",
+    "renew": "Erneuern",
+    "expiresInDays_one": "Läuft in {{count}} Tag ab",
+    "expiresInDays_other": "Läuft in {{count}} Tagen ab",
+    "expiryBanner_one": "{{count}} Schlüssel läuft in den nächsten 30 Tagen ab.",
+    "expiryBanner_other": "{{count}} Schlüssel laufen in den nächsten 30 Tagen ab.",
+    "expiry": {
+      "legend": "Läuft ab",
+      "choices": {
+        "3": "3 Monate",
+        "6": "6 Monate",
+        "12": "12 Monate",
+        "custom": "Datum",
+        "never": "Unbefristet"
+      },
+      "customDate": "Ablaufdatum",
+      "dateRequired": "Wählen Sie ein Ablaufdatum.",
+      "neverNote": "Bleibt gültig, bis Sie ihn widerrufen."
+    },
+    "renewDialog": {
+      "title": "API-Schlüssel erneuern",
+      "a11y": "„{{name}}“ bekommt einen neuen Schlüssel. Der alte gilt noch während der Übergangsfrist.",
+      "graceLegend": "Übergangsfrist (alter Schlüssel gilt weiter)",
+      "graceDays_one": "{{count}} Tag",
+      "graceDays_other": "{{count}} Tage",
+      "submit": "Erneuern",
+      "renewing": "Wird erneuert…"
     }
   },
   "scanner": {
@@ -766,12 +794,19 @@
       "sourceApi": "API",
       "redactedTitle": "Geschwärzte Geheimnisfelder:",
       "modifiedFields": "Geänderte Felder:",
-      "statePayloads": "Zustandsdaten:",
       "tabs": {
         "diff": "Differenz",
         "before": "Vorher",
         "after": "Nachher"
-      }
+      },
+      "diffTable": {
+        "field": "Feld",
+        "before": "Vorher",
+        "after": "Nachher"
+      },
+      "noVisibleChanges": "Keine fachlichen Änderungen.",
+      "technicalFields": "Technisch ({{count}})",
+      "rawData": "Rohdaten"
     },
     "entityTypes": {
       "AccountingExport": "Buchhaltungsexport",
@@ -2340,7 +2375,7 @@
     },
     "events": {
       "title": "Ereignisse",
-      "info": "Gesendet werden nur die gewählten Ereignisse. Standardmäßig ist keines aktiv.",
+      "info": "Gesendet werden nur die gewählten Ereignisse. Ohne eigene Wahl gilt der Standard für Ihre Rolle.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2395,6 +2430,37 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
+    },
+    "defaults": {
+      "title": "Standard je Rolle",
+      "infoAria": "Hinweis zum Standard je Rolle",
+      "info": "Diese Ereignisse sind für alle in der Rolle vorgewählt, die ihre Benachrichtigungen nie selbst gespeichert haben, auch für neue Benutzer. Wer selbst wählt, behält die eigene Auswahl, auch wenn alles abgewählt ist.",
+      "saved": "Standard gespeichert.",
+      "saveFailed": "Standard konnte nicht gespeichert werden.",
+      "loadFailed": "Standards konnten nicht geladen werden."
+    },
+    "team": {
+      "title": "Team-Übersicht",
+      "infoAria": "Hinweis zur Team-Übersicht",
+      "info": "Zeigt je Person, ob ein Gerät für Push registriert ist und welche Ereignisse jetzt gelten. Ohne Gerät kommt nichts an, auch wenn Ereignisse aktiv sind.",
+      "deviceYes": "Gerät registriert",
+      "deviceNo": "Kein Gerät",
+      "noEvents": "Keine Ereignisse",
+      "personal": "eigene Wahl",
+      "roleDefault": "Standard der Rolle",
+      "empty": "Keine Mitarbeiter mit Zugang.",
+      "loadFailed": "Team-Übersicht konnte nicht geladen werden."
+    },
+    "roles": {
+      "SERVICE_ADVISOR": "Serviceberater",
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "MECHANIC": "Mechaniker",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "infoLabel": "Hinweis"
   },

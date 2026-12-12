@@ -10,6 +10,7 @@ import {
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CreateTenantApiKeyDto,
+  RenewTenantApiKeyDto,
   ListTenantApiKeyRequestsQueryDto,
   TenantApiKeyCreatedResponseDto,
   TenantApiKeyListResponseDto,
@@ -39,6 +40,15 @@ export class TenantApiKeyController {
     @Body() dto: CreateTenantApiKeyDto,
   ): Promise<TenantApiKeyCreatedResponseDto> {
     return this.tenantApiKeys.create(dto);
+  }
+
+  @Post(':id/renew')
+  @ApiCreatedResponse({ type: TenantApiKeyCreatedResponseDto })
+  renew(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RenewTenantApiKeyDto,
+  ): Promise<TenantApiKeyCreatedResponseDto> {
+    return this.tenantApiKeys.renew(id, dto);
   }
 
   @Get(':id/requests')

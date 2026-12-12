@@ -303,7 +303,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByLabelText(deVehicleStock.sale.contractDate)).toHaveValue('2026-09-01')
+    expect(screen.getByLabelText(deVehicleStock.sale.contractDate)).toHaveValue('01.09.2026')
 
     await act(async () => {
       resolveUpdate?.()

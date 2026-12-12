@@ -84,8 +84,8 @@ async function openSheetForLukas(page: Page, width: number) {
   await page.getByRole('button', { name: '+ Urlaub' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Mitarbeiter').selectOption(LUKAS_ID)
-  await dialog.getByLabel('Beginn').fill('2026-12-07')
-  await dialog.getByLabel('Ende').fill('2026-12-07')
+  await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill('2026-12-07')
+  await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill('2026-12-07')
 }
 
 function collectErrors(page: Page): string[] {
@@ -123,7 +123,7 @@ test.describe('Urlaub buchen: geplante Aufträge (AUT-1423)', () => {
       await page.getByRole('dialog').getByRole('button', { name: '+ Urlaub' }).click()
       await booked
       await expect(page.getByText(/Gebucht\. 1 geplanter Auftrag betroffen \(WO-2026-0001\)/)).toBeVisible()
-      const toast = page.locator('[data-sonner-toast][data-mounted="true"]')
+      const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Gebucht. 1 geplanter Auftrag' })
       await expect(toast.getByRole('button', { name: 'Im Planer umplanen' })).toBeVisible()
       await expect(toast).toHaveCSS('opacity', '1')
       await attach(page, testInfo, `leave-planned-orders-toast-de-${width}`)

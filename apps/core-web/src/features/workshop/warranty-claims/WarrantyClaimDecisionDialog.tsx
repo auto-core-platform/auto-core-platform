@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label";
 import { TEXTAREA_CLASS_NAME } from "./warranty-claim-form";
 import { Textarea } from '@/components/ui/textarea'
@@ -67,13 +67,7 @@ export function WarrantyClaimDecisionDialog({
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="warranty-decision-date">{t("warranty.decisionDialog.date")}</Label>
-            <Input
-              id="warranty-decision-date"
-              type="date"
-              value={decisionDate}
-              onChange={(event) => setDecisionDate(event.target.value)}
-              required
-            />
+            <DateField id="warranty-decision-date" value={decisionDate} onChange={setDecisionDate} required />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="warranty-decision-note">{t("warranty.decisionDialog.note")}</Label>

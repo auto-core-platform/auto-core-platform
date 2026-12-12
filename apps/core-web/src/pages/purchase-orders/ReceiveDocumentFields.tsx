@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DateField } from "@/components/ui/date-field"
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { todayInputValue } from "@/lib/date-utils";
@@ -55,13 +56,11 @@ export function ReceiveDocumentFields({
         <Label htmlFor="receive-received-on">
           {t("purchaseOrders.detail.receiveDialog.receivedOn")}
         </Label>
-        <Input
+        <DateField
           id="receive-received-on"
-          type="date"
-          max={todayInputValue()}
-          className="max-sm:min-h-11"
+          maxDate={todayInputValue()}
           value={values.receivedOn}
-          onChange={(e) => onChange({ ...values, receivedOn: e.target.value })}
+          onChange={(receivedOn) => onChange({ ...values, receivedOn })}
         />
       </div>
       <div className="grid gap-2 sm:col-span-2">
