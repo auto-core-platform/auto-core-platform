@@ -1,6 +1,7 @@
 import type { LegacyReactTable as Table } from '@tanstack/react-table/legacy'
 
 import { serializeCsv } from '@/lib/csv'
+import { getRouteSectionTitle } from '@/lib/document-title'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { getDataTableColumnLabel } from './data-table-column-label'
 import { getDataTableColumnMeta } from './data-table-column-meta'
@@ -128,15 +129,36 @@ export function hasHiddenExportColumns<TData extends object>(table: Table<TData>
   return getDataTableExportColumns(table).some((column) => !column.getIsVisible())
 }
 
-/** An explicit file name wins; otherwise the saved-view title is the base name, e.g. "Invoices" becomes invoices.csv. */
-export function getDataTableCsvFileName(csvFileName: string | undefined, title: string | undefined): string {
-  if (csvFileName) return csvFileName
-
-  const base = (title ?? '')
+/** Lower-case ASCII slug for file names, e.g. "Werkstatt GmbH" becomes werkstatt-gmbh. */
+export function slugifyFileNamePart(value: string | undefined): string {
+  return (value ?? '')
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return `${base || 'export'}.csv`
+}
+
+function toLocalIsoDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/**
+ * An explicit file name wins; then the saved-view title ("Invoices" becomes invoices.csv);
+ * otherwise the page title plus today's date, e.g. kunden_2026-12-05.csv, never a bare export.csv.
+ */
+export function getDataTableCsvFileName(
+  csvFileName: string | undefined,
+  title: string | undefined,
+  options: { pathname?: string; now?: Date } = {},
+): string {
+  if (csvFileName) return csvFileName
+
+  const base = slugifyFileNamePart(title)
+  if (base) return `${base}.csv`
+
+  const pathname = options.pathname ?? (typeof window === 'undefined' ? '/' : window.location.pathname)
+  const pageBase = slugifyFileNamePart(getRouteSectionTitle(pathname)) || 'liste'
+  return `${pageBase}_${toLocalIsoDate(options.now ?? new Date())}.csv`
 }

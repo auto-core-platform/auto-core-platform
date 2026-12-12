@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
-import { buildDataTableCsvFromDom } from './data-table-csv'
+import { buildDataTableCsvFromDom, getDataTableCsvFileName } from './data-table-csv'
 import { DataTablePendingIcon } from './data-table-states'
 
 registerGermanUiForTests()
@@ -46,5 +46,24 @@ describe('buildDataTableCsvFromDom companion text', () => {
 
   it('WHEN a pending row renders its sr-only label THEN the label is not exported', () => {
     expect(exportCell(<DataTablePendingIcon label="Wird gespeichert" />)).toEqual(['Summe'])
+  })
+})
+
+describe('getDataTableCsvFileName', () => {
+  const now = new Date(2026, 11, 5, 12)
+
+  it('WHEN a list has no own name THEN the page title plus date is used, never export.csv', () => {
+    const names = ['/customers', '/hr/employees', '/platform/tenants', '/finance/accounting-export-readiness', '/unknown-page'].map((pathname) =>
+      getDataTableCsvFileName(undefined, undefined, { pathname, now }),
+    )
+    for (const name of names) {
+      expect(name).not.toBe('export.csv')
+      expect(name).toMatch(/^[a-z0-9-]+_2026-12-05\.csv$/)
+    }
+  })
+
+  it('WHEN an explicit name or saved-view title exists THEN it wins', () => {
+    expect(getDataTableCsvFileName('a.csv', 'Rechnungen', { now })).toBe('a.csv')
+    expect(getDataTableCsvFileName(undefined, 'Rechnungen', { now })).toBe('rechnungen.csv')
   })
 })
