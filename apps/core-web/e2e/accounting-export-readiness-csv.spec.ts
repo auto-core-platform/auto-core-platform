@@ -58,7 +58,9 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
 
     const lines = await downloadCsvLines(page);
 
-    expect(lines[1]!.split(';')[2]).toBe('10.11.2026');
+    const dateColumn = lines[0]!.split(';').indexOf(deFinance.columns.date);
+    expect(dateColumn).toBeGreaterThanOrEqual(0);
+    expect(lines[1]!.split(';')[dateColumn]).toBe('10.11.2026');
     expect(lines.join('\n')).not.toContain('Nov.');
     expect(errors).toEqual([]);
     await testInfo.attach('accounting-export-readiness-csv-date-numeric-de', {
