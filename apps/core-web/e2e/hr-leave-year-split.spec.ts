@@ -123,7 +123,7 @@ test.describe('Leave over New Year (AUT-1419)', () => {
       await expect(page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2026-12-27`)).not.toContainText('Gebucht')
       await testInfo.attach(`hr-leave-year-split-calendar-dec-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Weiter' }).click()
+      await page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Folgemonat' }).click()
       const january = page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2027-01-05`)
       await pageToDay(page, `leave-cell-${EMPLOYEE_ID}-2027-01-05`, 'Nächste Woche')
       await january.scrollIntoViewIfNeeded()
