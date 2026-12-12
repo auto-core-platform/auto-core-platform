@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getErrorBody, getErrorMessage } from '@/lib/error-utils'
+import { Textarea } from '@/components/ui/textarea'
 
 const CUSTOM_FIELD_MAPPING_PREFIX = 'custom_fields.'
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
@@ -120,7 +121,7 @@ function InlineCustomFieldCreateForm({
       {state.type === 'SELECT' ? (
         <div className="space-y-1.5">
           <Label htmlFor="import-cf-options">{t('dataImport.mapping.customFields.options')}</Label>
-          <textarea
+          <Textarea
             id="import-cf-options"
             className="flex min-h-[72px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             value={state.optionsText}
