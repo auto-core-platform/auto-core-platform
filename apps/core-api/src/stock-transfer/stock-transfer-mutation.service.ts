@@ -258,6 +258,8 @@ export class StockTransferMutationService {
     dto: RejectStockTransferDto,
   ): Promise<SerializedStockTransfer> {
     const access = await this.accessService.loadCallerAccess();
+    // AUT-1683: the requesting site must see why; blank after trim counts as missing.
+    const reason = dto.reason?.trim();
 
     return this.commitService.commitTransfer(
       access,
@@ -268,6 +270,12 @@ export class StockTransferMutationService {
           requireFrom: true,
           requireAdmin: true,
         });
+        if (!reason) {
+          throw transferError(
+            'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
+            'A reason is required to reject a transfer request.',
+          );
+        }
         if (transfer.status !== StockTransferStatus.REQUESTED) {
           throw new ConflictException(
             `Only REQUESTED transfers can be rejected (current: ${transfer.status}).`,
@@ -284,7 +292,7 @@ export class StockTransferMutationService {
           data: {
             status: StockTransferStatus.REJECTED,
             version: { increment: 1 },
-            reject_reason: dto.reason ?? null,
+            reject_reason: reason,
           },
         });
         this.assertSingleUpdate(

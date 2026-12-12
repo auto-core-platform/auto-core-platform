@@ -11,6 +11,7 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "cancelTransfer": "Umlagerung stornieren",
+    "cancelTransferTrigger": "Stornieren",
     "keepRequest": "Anfrage behalten",
     "keepTransfer": "Umlagerung behalten",
     "receiveStock": "Empfangen",
@@ -595,7 +596,13 @@
       "rejectDialog": {
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
-        "reasonOptional": "Grund (optional)"
+        "reason": "Grund",
+        "reasonQuickLabel": "Schnellauswahl",
+        "quickReasons": {
+          "outOfStock": "Nicht vorrätig",
+          "needed": "Selbst benötigt",
+          "wrongPart": "Falsches Teil"
+        }
       },
       "returnDialog": {
         "title": "Nicht empfangene Ware zurückbuchen?",

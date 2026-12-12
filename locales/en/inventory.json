@@ -11,6 +11,7 @@
     "approve": "Approve",
     "reject": "Reject",
     "cancelTransfer": "Cancel transfer",
+    "cancelTransferTrigger": "Cancel transfer",
     "keepRequest": "Keep request",
     "keepTransfer": "Keep transfer",
     "receiveStock": "Receive",
@@ -595,7 +596,13 @@
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
-        "reasonOptional": "Reason (optional)"
+        "reason": "Reason",
+        "reasonQuickLabel": "Quick pick",
+        "quickReasons": {
+          "outOfStock": "Out of stock",
+          "needed": "Needed ourselves",
+          "wrongPart": "Wrong part"
+        }
       },
       "returnDialog": {
         "title": "Return unreceived stock?",

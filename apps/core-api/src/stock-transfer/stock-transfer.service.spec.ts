@@ -310,7 +310,8 @@ describe('StockTransferService', () => {
             lines: [{ catalogItemId: itemId, requestedQty: 5 }],
           }),
         approve: () => service.approve(transferId, version),
-        reject: () => service.reject(transferId, version),
+        reject: () =>
+          service.reject(transferId, { ...version, reason: 'Nicht auf Lager' }),
         cancel: () => service.cancel(transferId, version),
         ship: () =>
           service.ship(transferId, { ...version, lines: [{ id: 'line-1' }] }),
@@ -1755,6 +1756,55 @@ describe('StockTransferService', () => {
           lines: [{ id: 'line-1', returnQty: 3 }],
         }),
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+  });
+
+  describe('reject (AUT-1683)', () => {
+    beforeEach(() => {
+      prisma.siteMembership.findMany.mockResolvedValue([
+        {
+          site_id: fromSiteId,
+          tenantMember: { role: 'OWNER' },
+          user: { firebaseUid: 'firebase-1' },
+        },
+      ]);
+    });
+
+    it.each([undefined, '', '   '])(
+      'requires a reason (%j) with the public code and does not write',
+      async (reason) => {
+        tx.stockTransfer.findFirst.mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        );
+
+        await expect(
+          service.reject(transferId, { expectedVersion: 1, reason }),
+        ).rejects.toMatchObject({
+          response: { code: 'STOCK_TRANSFER_REJECT_REASON_REQUIRED' },
+        });
+        expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stores the trimmed reason', async () => {
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REJECTED, version: 2 }),
+        );
+
+      await service.reject(transferId, {
+        expectedVersion: 1,
+        reason: '  Falsches Teil ',
+      });
+
+      expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ reject_reason: 'Falsches Teil' }),
+        }),
+      );
     });
   });
 
