@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { VehiclePartyResponse } from '@/api/vehicles'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { formatIsoDateOnly } from '@/lib/format'
-import { formatPartyCustomerName, formatVehiclePartyRole } from './vehicle-party-model'
+import { canEndVehicleParty, formatPartyCustomerName, formatVehiclePartyRole } from './vehicle-party-model'
 
 type VehiclePartyTableProps = {
   parties: VehiclePartyResponse[]
@@ -49,7 +49,7 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ac
                 })}
               </p>
             </div>
-            {showActions && onEnd ? (
+            {showActions && onEnd && canEndVehicleParty(party) ? (
               <div className='shrink-0'>
                 <RegistryActionButton
                   size='sm'
@@ -105,7 +105,7 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ac
             </TableCell>
             {showActions ? (
               <TableCell className='text-right'>
-                {onEnd ? (
+                {onEnd && canEndVehicleParty(party) ? (
                   <RegistryActionButton
                     size='sm'
                     variant='outline'

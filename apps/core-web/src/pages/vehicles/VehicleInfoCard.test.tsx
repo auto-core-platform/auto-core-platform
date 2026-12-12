@@ -123,3 +123,15 @@ describe('VehicleInfoCard main contact (AUT-1766)', () => {
     expect(document.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull()
   })
 })
+
+describe('VehicleInfoCard owner wording (AUT-1755)', () => {
+  it('labels the owner row "Halter" and never "Kunde"', () => {
+    renderCard({
+      ...vehicle,
+      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Andrea', last_name: 'Steiner', phone: '', email: null },
+    } as unknown as VehicleDetailResponse)
+
+    expect(screen.getByText('Halter')).toBeInTheDocument()
+    expect(screen.queryByText('Kunde')).not.toBeInTheDocument()
+  })
+})

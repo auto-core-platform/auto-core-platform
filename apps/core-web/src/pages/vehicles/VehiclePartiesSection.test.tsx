@@ -222,6 +222,19 @@ describe('VehiclePartiesSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/können noch nicht in der Zukunft beginnen/)
   })
 
+  it('offers no Beenden for the Halter row and no Halter role when adding (AUT-1755)', () => {
+    mockParties([activeOwner, activeDriver])
+    renderSection()
+
+    expect(screen.getAllByRole('button', { name: 'Beenden' })).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Beteiligten hinzufügen' }))
+    const roleSelect = screen.getByRole('combobox', { name: 'Rolle' })
+    fireEvent.keyDown(roleSelect, { key: 'ArrowDown' })
+    expect(screen.getByRole('option', { name: 'Fahrer' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Halter' })).not.toBeInTheDocument()
+  })
+
   // Regression guard (AUT-1111): helper subtitle under Beteiligte violates Kompakte Texte.
   it('omits the explanatory subtitle while keeping the section title and add action', () => {
     mockParties([activeOwner])
