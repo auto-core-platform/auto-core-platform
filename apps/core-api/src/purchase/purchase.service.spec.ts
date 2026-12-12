@@ -711,6 +711,7 @@ describe('PurchaseService', () => {
         where: { id: 'po-1', tenant_id: 'tenant-1', site_id: 'site-1' },
         include: {
           items: {
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             include: { catalog_item: true },
           },
         },
