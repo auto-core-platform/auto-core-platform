@@ -154,18 +154,20 @@ function TransactionRow({
  * Hand focus to the newly selected row (or the empty state) in that case only.
  */
 function useRestoreRowFocus(selectedTxId: string | null, transactions: readonly BankTransactionItem[]) {
-  const hadRowFocus = useRef(false)
+  const lastFocusedRow = useRef<Element | null>(null)
 
   useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
-      hadRowFocus.current = event.target instanceof Element && event.target.closest('[data-row-id]') !== null
+      const row = event.target instanceof Element ? event.target.closest('[data-row-id]') : null
+      if (row) lastFocusedRow.current = row
     }
     document.addEventListener('focusin', onFocusIn)
     return () => document.removeEventListener('focusin', onFocusIn)
   }, [])
 
   useEffect(() => {
-    if (!hadRowFocus.current) return
+    const row = lastFocusedRow.current
+    if (!row || row.isConnected) return
     const active = document.activeElement
     if (active && active !== document.body) return
     const target =

@@ -1636,3 +1636,102 @@ describe('BankReconciliationPage allocation list (AUT-1319)', () => {
     expect(within(list).queryByRole('button')).not.toBeInTheDocument()
   })
 })
+
+describe('BankReconciliationPage focus after removal (AUT-1332)', () => {
+  function mockRemovableList(txs: Array<typeof TX_1>, removeUrl: string, removeBody: Record<string, unknown>) {
+    let removed = false
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('/summary')) {
+        return jsonResponse({ unmatchedCount: 1, unmatchedOpenAmount: '0.00', matchedCount: 0, ignoredCount: 0 })
+      }
+      if (url.includes('status=UNMATCHED')) {
+        return jsonResponse({ data: removed ? txs.slice(1) : txs, meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('/tx-1/suggestions')) return jsonResponse(SUGGESTIONS_TX_1)
+      if (url.includes('/suggestions')) return jsonResponse({ data: [] })
+      if (url === removeUrl && init?.method === 'POST') {
+        removed = true
+        return jsonResponse(removeBody)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+  }
+
+  const CONFIRM_BODY = {
+    id: 'tx-1',
+    status: 'MATCHED',
+    version: 2,
+    unallocatedAmount: '0.00',
+    allocations: [{ id: 'alloc-1', invoiceId: 'inv-1', amount: '1250.50' }],
+  }
+  const IGNORE_BODY = { id: 'tx-1', status: 'IGNORED', version: 2, unallocatedAmount: '0.00', allocations: [] }
+
+  async function removeFocusedRow(action: 'confirm' | 'ignore') {
+    const row = await screen.findByRole('option', { name: /Max Mustermann/i })
+    row.focus()
+    expect(document.activeElement).toBe(row)
+    if (action === 'ignore') {
+      fireEvent.keyDown(row, { key: 'i' })
+      const input = await screen.findByRole('textbox', { name: deFinance.bankReconciliation.ignoreDialog.customLabel })
+      fireEvent.change(input, { target: { value: 'Kulanz' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    } else {
+      expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
+      fireEvent.keyDown(row, { key: 'Enter' })
+    }
+  }
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    clearUndoEligibleEntry()
+  })
+
+  it.each([
+    ['confirm', '/api/bank-reconciliation/transactions/tx-1/confirm', CONFIRM_BODY],
+    ['ignore', '/api/bank-reconciliation/transactions/tx-1/ignore', IGNORE_BODY],
+  ] as const)('%s on a focused row moves focus to the next transaction', async (action, url, body) => {
+    mockRemovableList([TX_1, TX_2], url, body)
+    renderPage()
+    await removeFocusedRow(action)
+
+    await waitFor(() => {
+      const next = screen.getByRole('option', { name: /Erika Musterfrau/i })
+      expect(next).toHaveAttribute('aria-selected', 'true')
+      expect(document.activeElement).toBe(next)
+    })
+    expect(screen.queryByRole('option', { name: /Max Mustermann/i })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['confirm', '/api/bank-reconciliation/transactions/tx-1/confirm', CONFIRM_BODY],
+    ['ignore', '/api/bank-reconciliation/transactions/tx-1/ignore', IGNORE_BODY],
+  ] as const)('%s of the last transaction moves focus to the empty state', async (action, url, body) => {
+    mockRemovableList([TX_1], url, body)
+    renderPage()
+    await removeFocusedRow(action)
+
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAttribute('data-empty-list')
+    })
+  })
+
+  it('does not pull focus back to a row when the user moved focus elsewhere before a refetch', async () => {
+    mockRemovableList([TX_1, TX_2], '/unused', {})
+    const { queryClient } = renderPage()
+    const row = await screen.findByRole('option', { name: /Max Mustermann/i })
+    row.focus()
+    const other = screen.getByRole('option', { name: /Erika Musterfrau/i })
+    other.focus()
+    ;(document.activeElement as HTMLElement).blur()
+    await act(async () => {
+      await queryClient.invalidateQueries()
+    })
+    expect(document.activeElement).toBe(document.body)
+  })
+})
