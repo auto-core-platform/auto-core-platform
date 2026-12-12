@@ -241,6 +241,9 @@
     },
     "warranty": {
       "consumerBuyer": "Buyer is a consumer",
+      "firstRegistrationLabel": "Enter first registration",
+      "firstRegistrationSave": "Save first registration",
+      "firstRegistrationSaveError": "Could not save first registration",
       "shorteningNegotiated": "Shortening was explicitly agreed",
       "note": "Warranty note",
       "optionalTitle": "Voluntary guarantee (optional)",

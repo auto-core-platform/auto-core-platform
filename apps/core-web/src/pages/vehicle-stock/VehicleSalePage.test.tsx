@@ -1162,6 +1162,74 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
   })
 })
 
+describe('VehicleSalePage missing first registration', () => {
+  const patchStock = vi.fn()
+  const noRegistrationVehicle = { ...stockVehicle, first_registration_date: null }
+  const hint = 'Für die Verkürzung ist das Datum der Erstzulassung erforderlich.'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: noRegistrationVehicle })
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: { ...existingSale, buyer_is_consumer: true },
+    })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+    asMock(vehicleStockApi.usePatchVehicleStock).mockReturnValue({ mutateAsync: patchStock, isPending: false })
+    patchStock.mockResolvedValue(undefined)
+  })
+
+  afterEach(cleanup)
+
+  function renderSalePage() {
+    return render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows no red error and no registration field while the shortening is unchecked', () => {
+    renderSalePage()
+
+    expect(screen.getByText(hint)).not.toHaveClass('text-destructive')
+    expect(screen.queryByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel)).not.toBeInTheDocument()
+  })
+
+  it('offers the registration date inline once the shortening is checked and saves it on the vehicle', async () => {
+    renderSalePage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deVehicleStock.sale.warranty.shorteningNegotiated }))
+    expect(screen.getByText(hint)).toHaveClass('text-destructive')
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
+      target: { value: '02.01.2020' },
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.warranty.firstRegistrationSave }))
+    })
+
+    expect(patchStock).toHaveBeenCalledWith({ first_registration_date: '2020-01-02' })
+  })
+
+  it('reports a failed registration save', async () => {
+    patchStock.mockRejectedValueOnce(new Error('nope'))
+    renderSalePage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deVehicleStock.sale.warranty.shorteningNegotiated }))
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
+      target: { value: '02.01.2020' },
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.warranty.firstRegistrationSave }))
+    })
+
+    expect(toast.error).toHaveBeenCalledWith(deVehicleStock.sale.warranty.firstRegistrationSaveError)
+  })
+})
+
 describe('VehicleSalePage reserved vehicle', () => {
   const reservedVehicle = {
     ...stockVehicle,
