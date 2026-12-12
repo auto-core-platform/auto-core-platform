@@ -10,6 +10,7 @@ import {
   hasShipMembership,
   resolveShipSourceLocationId,
 } from './stock-transfer-permissions'
+import { outstandingQty } from './stock-transfer-progress'
 
 export interface TransferViewer {
   activeSiteId: string | null
@@ -85,6 +86,30 @@ export function buildReceiveLines(
       destLocationId: line.destLocationId ?? destLocationByLine[line.id] ?? '',
     }))
     .filter((line) => line.receiveQty && line.destLocationId)
+}
+
+export type ReceiveLineIssues = Record<string, { qty: boolean; dest: boolean }>
+
+/**
+ * Fields to flag when a receive cannot be sent: a typed quantity without bin flags the bin; with nothing
+ * receivable at all, every open position gets its missing quantity and bin flagged.
+ */
+export function findReceiveIssues(
+  transfer: StockTransfer,
+  receiveQtyByLine: Record<string, string>,
+  destLocationByLine: Record<string, string>,
+): ReceiveLineIssues {
+  const issues: ReceiveLineIssues = {}
+  const open = transfer.lines.filter((line) => outstandingQty(line) > 0)
+  const nothingReceivable = buildReceiveLines(transfer, receiveQtyByLine, destLocationByLine).length === 0
+  for (const line of open) {
+    const hasQty = Number(receiveQtyByLine[line.id] ?? '0') > 0
+    const hasDest = Boolean(line.destLocationId ?? destLocationByLine[line.id])
+    const flagQty = nothingReceivable && !hasQty
+    const flagDest = !hasDest && (hasQty || nothingReceivable)
+    if (flagQty || flagDest) issues[line.id] = { qty: flagQty, dest: flagDest }
+  }
+  return issues
 }
 
 export function buildReturnLines(
