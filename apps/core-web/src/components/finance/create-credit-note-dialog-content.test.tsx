@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
-import { todayInputValue } from '@/lib/date-utils'
 import deFinance from '../../../../../locales/de/finance.json'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
 
@@ -40,10 +39,7 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
   it('WHEN the dialog opens THEN the date cannot be picked after today and Create is enabled', () => {
     renderDialog()
 
-    expect(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)).toHaveAttribute(
-      'max',
-      todayInputValue(),
-    )
+    expect(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)).not.toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
   })
 
@@ -51,7 +47,7 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
     renderDialog()
 
     const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
-    fireEvent.change(dateInput, { target: { value: '2999-06-01' } })
+    fireEvent.change(dateInput, { target: { value: '2099-06-01' } })
 
     expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
@@ -62,7 +58,6 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
     renderDialog()
 
     const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
-    expect(dateInput).toHaveAttribute('min', '2026-03-01')
     fireEvent.change(dateInput, { target: { value: '2026-02-28' } })
 
     expect(screen.getByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim())
@@ -80,8 +75,7 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
       renderDialog({ ...invoice, date: '2026-12-10' } as Invoice)
 
       const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
-      expect(dateInput).toHaveValue('2026-12-10')
-      expect(dateInput).toHaveAttribute('max', '2026-12-10')
+      expect(dateInput).toHaveValue('10.12.2026')
       expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
       expect(screen.queryByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeNull()
       expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()

@@ -37,8 +37,14 @@ function labelFromSnapshot(entityType: string, snapshot: Snapshot): string {
 }
 
 /** Readable name of the audited record (customer name, invoice number, plate, order number); '' when the snapshots carry none. */
-export function auditEntityLabel(log: Pick<AuditLog, 'entityType'> & { after?: unknown; before?: unknown }): string {
-  return labelFromSnapshot(log.entityType, asSnapshot(log.after)) || labelFromSnapshot(log.entityType, asSnapshot(log.before))
+export function auditEntityLabel(
+  log: Pick<AuditLog, 'entityType' | 'entityLabel'> & { after?: unknown; before?: unknown },
+): string {
+  return (
+    log.entityLabel ||
+    labelFromSnapshot(log.entityType, asSnapshot(log.after)) ||
+    labelFromSnapshot(log.entityType, asSnapshot(log.before))
+  )
 }
 
 /** True when the record no longer exists: the entry deletes it, or the server saw a DELETE entry for it. */

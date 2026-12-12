@@ -67,7 +67,7 @@ for (const width of [1280, 375]) {
     const dialog = await openCreateAndType(page, 'Markus Huber')
 
     await expect(dialog.getByTestId('employee-duplicate-hint')).toContainText('inaktiven Mitarbeiter „Markus Huber“')
-    await expect(dialog.getByRole('button', { name: 'Öffnen' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Öffnen', exact: true })).toBeVisible()
     await testInfo.attach(`hr-employee-duplicate-inactive-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Reaktivieren' }).click()
@@ -94,7 +94,7 @@ test('AUT-1406: WHEN the typed name is new THEN no hint shows and Anlegen create
 test('AUT-1406: WHEN Öffnen is clicked on the hint THEN the dialog closes and the existing employee detail opens', async ({ page }, testInfo) => {
   const { problems, posts } = await setup(page, [createMockEmployee({ id: 'e-1', name: 'Markus Huber' })])
   const dialog = await openCreateAndType(page, 'Markus Huber')
-  await dialog.getByRole('button', { name: 'Öffnen' }).click()
+  await dialog.getByRole('button', { name: 'Öffnen', exact: true }).click()
 
   const sheet = page.getByRole('dialog')
   await expect(sheet).toHaveCount(1)

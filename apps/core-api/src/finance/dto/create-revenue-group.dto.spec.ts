@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
 import { CreateRevenueGroupDto } from './create-revenue-group.dto.js';
+import { UpdateRevenueGroupDto } from './update-revenue-group.dto.js';
 
 async function errorsFor(taxRate: unknown): Promise<string[]> {
   const dto = plainToInstance(CreateRevenueGroupDto, {
@@ -67,4 +68,33 @@ describe('CreateRevenueGroupDto (AUT-2167)', () => {
       field_issues: [{ field: 'name', code: 'REVENUE_GROUP_FIELD_TOO_LONG' }],
     });
   });
+});
+
+describe('UpdateRevenueGroupDto (AUT-2169)', () => {
+  const update = (body: unknown) =>
+    pipe.transform(body, { type: 'body', metatype: UpdateRevenueGroupDto });
+
+  it('trims name and account number', async () => {
+    const dto = (await update({
+      name: ' Teile ',
+      account_number: ' 4010 ',
+    })) as UpdateRevenueGroupDto;
+    expect(dto).toMatchObject({ name: 'Teile', account_number: '4010' });
+  });
+
+  it('accepts a partial update with only is_active', async () => {
+    await expect(update({ is_active: false })).resolves.toMatchObject({
+      is_active: false,
+    });
+  });
+
+  it.each(['name', 'account_number'])(
+    'rejects a whitespace-only %s with REVENUE_GROUP_FIELD_BLANK',
+    async (field) => {
+      const error = await update({ [field]: '   ' }).catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        field_issues: [{ field, code: 'REVENUE_GROUP_FIELD_BLANK' }],
+      });
+    },
+  );
 });

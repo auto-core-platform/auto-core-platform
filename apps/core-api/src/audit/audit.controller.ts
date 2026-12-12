@@ -3,7 +3,11 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { AuditService } from './audit.service.js';
-import { AuditLogListResponseDto, QueryAuditLogsDto } from './dto/index.js';
+import {
+  AuditEntityTypeListResponseDto,
+  AuditLogListResponseDto,
+  QueryAuditLogsDto,
+} from './dto/index.js';
 
 @ApiTags('Audit Logs')
 @Controller('audit-logs')
@@ -26,5 +30,20 @@ export class AuditController {
   findAll(@Query() query: QueryAuditLogsDto): Promise<AuditLogListResponseDto> {
     assertTenantAdmin(this.tenantContext);
     return this.auditService.findAll(query);
+  }
+
+  @Get('entity-types')
+  @ApiOperation({
+    summary: 'List audited entity types',
+    description:
+      'Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.',
+  })
+  @ApiOkResponse({
+    type: AuditEntityTypeListResponseDto,
+    description: 'Entity types with audit entries',
+  })
+  findEntityTypes(): Promise<AuditEntityTypeListResponseDto> {
+    assertTenantAdmin(this.tenantContext);
+    return this.auditService.findEntityTypes();
   }
 }

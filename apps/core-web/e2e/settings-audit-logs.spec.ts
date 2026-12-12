@@ -50,7 +50,8 @@ async function installApi(page: Page, requests: URL[]) {
         (!q.get('actorUserId') || row.actorUserId === q.get('actorUserId')) &&
         (!q.get('startDate') || row.occurredAt >= q.get('startDate')!) &&
         (!q.get('endDate') || row.occurredAt <= q.get('endDate')!) &&
-        (!search || row.entityId.toLowerCase().includes(search)),
+        (!q.get('entityType') || row.entityType === q.get('entityType')) &&
+        (!search || row.entityId.toLowerCase().includes(search) || String(row.entityLabel ?? '').toLowerCase().includes(search)),
     )
     if (q.get('sortField') === 'entityId') {
       const dir = q.get('sortDirection') === 'asc' ? 1 : -1
@@ -65,6 +66,9 @@ async function installApi(page: Page, requests: URL[]) {
       }),
     )
   })
+  await page.route(/\/api\/audit-logs\/entity-types$/, (route) =>
+    route.fulfill(json({ data: ['Customer', 'Invoice', 'TenantApiKey'] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/tenant-members(\?.*)?$/, (route) =>
@@ -136,6 +140,49 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
+    for (const scenario of [
+      { type: 'Customer', label: 'Hans Huber', term: 'Huber', id: '5b0c1c4e-7a41-4d51-9f3d-0f4b2f6f9a11', slug: 'huber' },
+      { type: 'Invoice', label: 'RE-2026-0007', term: 'RE-2026-0007', id: '8f1d2c3a-0b6e-4e7a-9a52-3c1f5d7e2b44', slug: 're-2026-0007' },
+    ]) {
+      test(`AUT-2194: ${scenario.type} is picked by its German name and the search "${scenario.term}" finds the record by its stored label`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        const requests: URL[] = []
+        const matchRow: Row = {
+          ...rows[0]!,
+          id: `audit-${scenario.slug}`,
+          entityType: scenario.type,
+          entityId: scenario.id,
+          entityLabel: scenario.label,
+          changedFields: ['phone'],
+        }
+        await installApi(page, requests)
+        await page.route(/\/api\/audit-logs\?.*/, (route) => {
+          const url = new URL(route.request().url())
+          requests.push(url)
+          const q = url.searchParams
+          const match = q.get('entityType') === scenario.type && (q.get('search') ?? '').toLowerCase() === scenario.term.toLowerCase()
+          return route.fulfill(
+            json({ data: match ? [matchRow] : [], meta: { total: match ? 1 : 0, page: 1, limit: 20, totalPages: 1 } }),
+          )
+        })
+        await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+        const typeSelect = page.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType })
+        await typeSelect.click()
+        await expect(page.getByRole('option', { name: deSettings.auditLogs.entityTypes.TenantApiKey })).toBeVisible()
+        await expect(page.getByRole('option', { name: scenario.type })).toHaveCount(0)
+        await page.getByRole('option', { name: deSettings.auditLogs.entityTypes[scenario.type as 'Customer' | 'Invoice'], exact: true }).click()
+        await page.getByPlaceholder(deSettings.auditLogs.searchPlaceholder).first().fill(scenario.term)
+
+        await expect.poll(() => requests.some((url) => url.searchParams.get('entityType') === scenario.type && url.searchParams.get('search') === scenario.term)).toBe(true)
+        await expect(page.getByText(scenario.label, { exact: true }).first()).toBeVisible()
+        await expect(page.getByText(deSettings.auditLogs.entityTypes[scenario.type as 'Customer' | 'Invoice'], { exact: true }).first()).toBeVisible()
+        await expectNoPageScroll(page)
+        await testInfo.attach(`audit-logs-type-select-search-${scenario.slug}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(errors).toEqual([])
+      })
+    }
+
     test('AUT-1648: a removed member shows as a DELETE row for TenantMember with the acting admin', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const removedMemberId = 'member-removed-1'
@@ -156,7 +203,7 @@ for (const width of [375, 1280] as const) {
       )
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
 
-      const entry = page.getByRole('button', { name: new RegExp(`DELETE TenantMember ${removedMemberId}`) }).first()
+      const entry = page.getByRole('button', { name: new RegExp(`DELETE ${deSettings.auditLogs.entityTypes.TenantMember} ${removedMemberId}`) }).first()
       await expect(entry).toBeVisible()
       await expect(page.getByText('Gelöscht').first()).toBeVisible()
       await expectNoPageScroll(page)
@@ -164,7 +211,7 @@ for (const width of [375, 1280] as const) {
       await entry.click()
       const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
       await expect(sheet).toBeVisible()
-      await expect(sheet).toContainText('TenantMember')
+      await expect(sheet).toContainText(deSettings.auditLogs.entityTypes.TenantMember)
       await expect(sheet).toContainText(removedMemberId)
       await expect(sheet).toContainText('anna@example.test')
       await testInfo.attach(`audit-logs-member-removed-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

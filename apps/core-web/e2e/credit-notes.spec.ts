@@ -1507,8 +1507,8 @@ test.describe('Credit note date when the browser day lags behind the site day', 
     const dateInput = dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
     await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Kaufmännische Korrektur');
 
-    await expect(dateInput).toHaveValue('2026-12-10');
-    await expect(dateInput).toHaveAttribute('max', '2026-12-10');
+    await expect(dateInput).toHaveValue('10.12.2026');
+    await expect(dateInput).not.toHaveAttribute('aria-invalid', 'true');
     await expect(dialog.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft })).toBeEnabled();
     await testInfo.attach('credit-note-dialog-site-day-invoice-date-valid-de', {
@@ -1534,8 +1534,8 @@ test.describe('Credit note date when the browser day lags behind the site day', 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
     const dateInput = page.getByRole('main').getByLabel(DE_FINANCE.columns.date);
-    await expect(dateInput).toHaveValue('2026-12-10');
-    await expect(dateInput).toHaveAttribute('max', '2026-12-10');
+    await expect(dateInput).toHaveValue('10.12.2026');
+    await expect(dateInput).not.toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toHaveCount(0);
     await testInfo.attach('credit-note-draft-site-day-date-valid-de', {
       body: await page.screenshot(),

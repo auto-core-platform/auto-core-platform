@@ -87,3 +87,8 @@ export function buildAuditLogQuery(
     ...auditRangeToIso(filters.from, filters.to, timeZone),
   }
 }
+
+/** Entity types for the filter: the logged ones plus the active selection (a deep link may name an unlisted type). */
+export function auditEntityTypeOptions(logged: readonly string[], selected: string): string[] {
+  return selected && !logged.includes(selected) ? [...logged, selected] : [...logged]
+}

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { todayInputValue } from '@/lib/date-utils'
@@ -139,13 +140,12 @@ export function StockPrepDialog({ vehicle, open, onOpenChange }: StockPrepDialog
             </div>
             <div className="grid gap-2">
               <Label htmlFor="stock-prep-due">{t('stockPrepDialog.dueDate')}</Label>
-              <Input
+              <DateField
                 id="stock-prep-due"
-                type="date"
-                min={todayInputValue(now)}
+                minDate={todayInputValue(now)}
                 className="min-h-11"
                 value={form.dueDate}
-                onChange={(e) => setForm((prev) => ({ ...prev, dueDate: e.target.value }))}
+                onChange={(dueDate) => setForm((prev) => ({ ...prev, dueDate }))}
               />
             </div>
           </div>

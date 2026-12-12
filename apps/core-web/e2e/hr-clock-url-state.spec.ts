@@ -44,16 +44,16 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
     await new AutoCorePage(page, '').navigate('/hr/clock')
 
     await page.getByLabel('Mitarbeiter').selectOption(SABINE_ID)
-    await page.getByLabel('Anwesenheitstag').fill('2025-12-05')
+    await page.getByLabel('Anwesenheitstag').fill('05.12.2025')
     await expect(page).toHaveURL(new RegExp(`employee=${SABINE_ID}.*day=2025-12-05|day=2025-12-05.*employee=${SABINE_ID}`))
 
     await page.reload()
     await expect(page.getByLabel('Mitarbeiter')).toHaveValue(SABINE_ID)
-    await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('2025-12-05')
+    await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('05.12.2025')
     await testInfo.attach('hr-clock-url-state-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.goBack()
-    await expect(page.getByLabel('Anwesenheitstag')).not.toHaveValue('2025-12-05')
+    await expect(page.getByLabel('Anwesenheitstag')).not.toHaveValue('05.12.2025')
     expect(problems).toEqual([])
   })
 
@@ -63,7 +63,7 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
     await new AutoCorePage(page, '').navigate(`/hr/clock?employee=${SABINE_ID}&day=2025-12-05`)
 
     await expect(page.getByLabel('Mitarbeiter')).toHaveValue(SABINE_ID)
-    await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('2025-12-05')
+    await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('05.12.2025')
     await expect(page.getByTestId('attendance-employee-heading')).toContainText('Sabine Kern')
     await testInfo.attach('hr-clock-url-state-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])

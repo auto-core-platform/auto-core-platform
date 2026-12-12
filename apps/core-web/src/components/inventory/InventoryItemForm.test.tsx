@@ -13,8 +13,8 @@ vi.mock('@/components/BrandCombobox', () => ({
 }))
 const revenueGroups = vi.hoisted(() => ({
   data: [
-    { id: 1, name: 'Teile', tax_rate: 20, account_number: '4000', is_default: true },
-    { id: 2, name: 'Reifen', tax_rate: 20, account_number: '4010', is_default: false },
+    { id: 1, name: 'Teile', tax_rate: 20, account_number: '4000', is_default: true, is_active: true },
+    { id: 2, name: 'Reifen', tax_rate: 20, account_number: '4010', is_default: false, is_active: true },
   ],
 }))
 vi.mock('@/api/useFinance', () => ({

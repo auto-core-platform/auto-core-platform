@@ -1134,7 +1134,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
     it('prefills the delivery date with today and leaves the delivery note empty', () => {
       const dialog = openDialog()
-      expect(dialog.getByLabelText(detail.receiveDialog.receivedOn)).toHaveValue(todayInputValue())
+      expect(dialog.getByLabelText(detail.receiveDialog.receivedOn)).toHaveValue(todayInputValue().split('-').reverse().join('.'))
       expect(dialog.getByLabelText(detail.receiveDialog.deliveryNoteNumber)).toHaveValue('')
     })
 

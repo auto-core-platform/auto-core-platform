@@ -80,7 +80,7 @@ function placeOf(
   };
 }
 
-const isPickable = (
+export const isPickable = (
   assignment: PickingAssignment,
   competingOrders: number,
 ): boolean =>
