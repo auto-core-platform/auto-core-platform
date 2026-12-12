@@ -100,7 +100,17 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[300px] p-0">
+      <PopoverContent
+        className="w-[300px] p-0"
+        onOpenAutoFocus={(event) => {
+          // Radix selects the input text on focus, which would swallow a character typed on the trigger.
+          const input = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('input') : null
+          if (!input) return
+          event.preventDefault()
+          input.focus()
+          input.setSelectionRange(input.value.length, input.value.length)
+        }}
+      >
         <Command shouldFilter={false}>
           <CommandInput placeholder={t('search.searchPlaceholder')} value={search} onValueChange={setSearch} />
           <CommandList>
