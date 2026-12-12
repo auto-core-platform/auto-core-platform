@@ -292,11 +292,15 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
 
   test("WHEN Enter is pressed and nothing matches THEN no line is added", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await mockTransferDialog(page, { parts: [] });
     await openDialogFromVienna(page, "ZZZ");
     await page.locator("#transfer-part-search").press("Enter");
     await expect(page.getByText(create.noMatchingParts)).toBeVisible();
     await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(0);
+    await testInfo.attach("transfer-part-enter-no-match-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
   });
 });
