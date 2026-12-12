@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
+import { NO_ACCESS, toAccess } from '@/access/access'
 import { initI18n } from '@/lib/i18n'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import {
@@ -18,6 +19,9 @@ import {
 vi.mock('@/api/client', () => ({
   fetchWithAuth: vi.fn(),
 }))
+
+const accessMock = vi.hoisted(() => ({ useAccess: vi.fn() }))
+vi.mock('@/access/use-access', () => accessMock)
 
 describe('throwIfSettlementResponseNotOk', () => {
   beforeAll(async () => {
@@ -136,6 +140,11 @@ function expectAuthenticatedPost(url: string, body: unknown) {
 
 describe('settlement requests use the authenticated client', () => {
   beforeEach(() => {
+    accessMock.useAccess.mockReturnValue(toAccess({
+      permissions: ['invoice.settlement.read'],
+      uiProfile: 'STANDARD',
+      permissionsVersion: 'v1',
+    }))
     vi.mocked(fetchWithAuth).mockReset()
     vi.mocked(fetchWithAuth).mockImplementation(async () => jsonResponse(settlement, 200))
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
@@ -145,6 +154,13 @@ describe('settlement requests use the authenticated client', () => {
 
   afterEach(() => {
     vi.mocked(globalThis.fetch).mockRestore()
+  })
+
+  it('does not request the settlement without invoice.settlement.read (AUT-1353)', () => {
+    accessMock.useAccess.mockReturnValue({ ...NO_ACCESS, ready: true, permissions: new Set(['invoice.read']) })
+    renderWithQueryClient(() => useInvoiceSettlement('inv-1'))
+
+    expect(fetchWithAuth).not.toHaveBeenCalled()
   })
 
   it('loads the settlement through fetchWithAuth', async () => {
