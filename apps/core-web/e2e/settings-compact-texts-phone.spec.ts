@@ -147,7 +147,7 @@ test.describe('Settings repeated OK-state badges (AUT-952)', () => {
   test.use({ viewport: { width: PHONE_WIDTHS[0], height: 812 } })
 
   // Scenario 3
-  test('WHEN settings labor, team, legal-entities, sites and bays are opened THEN no Aktiv badge repeats on active rows', async ({ page }) => {
+  test('WHEN settings labor, team, legal-entities, sites and bays are opened THEN no Aktiv badge repeats on active rows', async ({ page }, testInfo) => {
     await mockCommonSettingsApi(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
       await route.fulfill(json([createMockLegalEntity({ is_active: true, seller_readiness: { is_ready: true, missing_fields: [] } })]))
@@ -190,6 +190,10 @@ test.describe('Settings repeated OK-state badges (AUT-952)', () => {
           const scope = page.locator('main')
           await expect(scope.getByText(rowText).first()).toBeVisible()
           await expect(scope.getByText(okBadgeLabel, { exact: true })).toHaveCount(1)
+          await testInfo.attach(`legal-entities-active-ready-${language}-375`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          })
         } else {
           const scope = page.locator('main')
           await expect(scope.getByText(rowText).first()).toBeVisible()
