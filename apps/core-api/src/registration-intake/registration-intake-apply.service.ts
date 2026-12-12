@@ -1,3 +1,4 @@
+import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
 import {
   ConflictException,
@@ -191,11 +192,18 @@ export class RegistrationIntakeApplyService {
           firstName: string;
           lastName: string;
         };
+        const firstName = (holder?.firstName ?? '').trim();
+        const lastName = (holder?.lastName ?? '').trim();
+        assertCustomerNamePresent({
+          type: 'PRIVATE',
+          first_name: firstName,
+          last_name: lastName,
+        });
         const created = await tx.customer.create({
           data: {
             tenant_id: tenantId,
-            first_name: holder.firstName,
-            last_name: holder.lastName,
+            first_name: firstName,
+            last_name: lastName,
             type: 'PRIVATE',
           },
         });
