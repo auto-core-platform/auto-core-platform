@@ -21,8 +21,8 @@ export function useReceiveRetailOffer(itemId: string, open: boolean, enteredCost
   const { data } = useRetailSuggestion({ cost, brandId: item?.brand_id, itemId }, open)
   const suggested = data?.retail_price
   const { data: threshold } = usePriceJumpThreshold(suggested != null)
-  if (!item || suggested == null || cost === null || cost === item.cost_price) return null
-  if (!exceedsPriceJump(item.price, suggested, threshold?.price_jump_threshold_percent ?? 0)) return null
+  if (!item || !threshold || suggested == null || cost === null || cost === item.cost_price) return null
+  if (!exceedsPriceJump(item.price, suggested, threshold.price_jump_threshold_percent)) return null
   return { suggested, current: item.price }
 }
 

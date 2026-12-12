@@ -137,6 +137,9 @@ for (const { width, height } of [
         name: deInventory.retailSuggestion.apply,
       })
       expect((await apply.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      // The sticky footer covers the hint at 375px otherwise.
+      await apply.scrollIntoViewIfNeeded()
+      await expect(apply).toBeInViewport()
       await testInfo.attach(`retail-suggestion-offered-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -161,6 +164,7 @@ for (const { width, height } of [
       await dialog.getByLabel(copy.costPrice).fill('8.4')
       await expect(dialog.getByLabel(copy.costPrice)).toHaveValue('8.4')
       await expect(dialog.getByTestId('retail-suggestion')).toHaveCount(0)
+      await dialog.getByLabel(copy.retailPrice).scrollIntoViewIfNeeded()
       await testInfo.attach(`retail-suggestion-none-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
