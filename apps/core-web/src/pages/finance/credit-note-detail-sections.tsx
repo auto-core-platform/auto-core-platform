@@ -114,11 +114,19 @@ export function CreditNoteInfoCard({
           ) : null}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="credit-note-reason">{t('columns.reason')}</Label>
+          <Label
+            htmlFor="credit-note-reason"
+            className={canEditDraft ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
+          >
+            {t('columns.reason')}
+          </Label>
           {canEditDraft ? (
             <Input
               id="credit-note-reason"
               value={draft.reason}
+              aria-required
+              aria-invalid={!draft.reason.trim()}
+              aria-describedby={!draft.reason.trim() ? 'credit-note-reason-hint' : undefined}
               onChange={(event) => {
                 draft.setReason(event.target.value)
                 draft.queueAutoSave({ reason: event.target.value })
@@ -127,6 +135,11 @@ export function CreditNoteInfoCard({
           ) : (
             <div className="font-medium">{creditNote.reason}</div>
           )}
+          {canEditDraft && !draft.reason.trim() ? (
+            <p id="credit-note-reason-hint" role="alert" className="text-xs text-destructive">
+              {t('creditNotes.detail.toast.reasonRequired')}
+            </p>
+          ) : null}
         </div>
       </CardContent>
     </Card>

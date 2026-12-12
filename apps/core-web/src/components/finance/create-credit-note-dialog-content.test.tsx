@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
@@ -86,5 +86,34 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
       if (originalTz === undefined) delete process.env.TZ
       else process.env.TZ = originalTz
     }
+  })
+})
+
+describe('CreateCreditNoteDialog required reason (AUT-1346)', () => {
+  afterEach(cleanup)
+
+  it('WHEN the dialog is submitted without a reason THEN a field error, aria-invalid and focus show instead of a toast', async () => {
+    renderDialog()
+    const reason = screen.getByLabelText(deFinance.columns.reason)
+    expect(reason).toHaveAttribute('aria-required', 'true')
+    expect(reason).not.toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.toast.reasonRequired)
+    expect(reason).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(reason).toHaveFocus())
+
+    fireEvent.change(reason, { target: { value: 'Kulanz' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('WHEN a reason of only spaces is submitted THEN the field error shows', async () => {
+    renderDialog()
+    const reason = screen.getByLabelText(deFinance.columns.reason)
+    fireEvent.change(reason, { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.toast.reasonRequired)
   })
 })

@@ -251,6 +251,18 @@ describe('CreditNoteDetailPage', () => {
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('AUT-1346: WHEN the draft reason is cleared THEN a field error shows and Finalize is disabled', () => {
+    renderPage()
+
+    const reason = screen.getByLabelText(deFinance.columns.reason)
+    expect(reason).toHaveAttribute('aria-required', 'true')
+    fireEvent.change(reason, { target: { value: '   ' } })
+
+    expect(reason).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(deFinance.creditNotes.detail.toast.reasonRequired)
+    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeDisabled()
+  })
+
   it('AUT-1337: WHEN the reason is edited after an invalid date THEN no autosave PATCH is sent', () => {
     vi.useFakeTimers()
     try {

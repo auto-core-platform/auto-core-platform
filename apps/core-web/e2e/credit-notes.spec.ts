@@ -1520,3 +1520,46 @@ test.describe('Credit note date when the browser day lags behind the site day', 
     });
   });
 });
+
+test.describe('Credit note required reason (AUT-1346)', () => {
+  test('WHEN the dialog is submitted without a reason THEN the field shows an error, is aria-invalid and has focus', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    const problems = watchForErrors(page);
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+
+    const reason = dialog.getByLabel(DE_FINANCE.columns.reason);
+    await expect(dialog.getByRole('alert')).toHaveText(DE_FINANCE.creditNotes.createDialog.toast.reasonRequired);
+    await expect(reason).toHaveAttribute('aria-invalid', 'true');
+    await expect(reason).toBeFocused();
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-reason-required-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the draft reason is cleared THEN a field error shows and Finalize is disabled so no confirmation opens', async ({ page }, testInfo) => {
+    const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const reason = page.getByRole('main').getByLabel(DE_FINANCE.columns.reason);
+    await reason.fill('');
+
+    await expect(reason).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.detail.toast.reasonRequired })).toBeVisible();
+    await expect(page.getByRole('button', { name: DE_FINANCE.actions.finalize })).toBeDisabled();
+    await testInfo.attach('credit-note-draft-reason-empty-finalize-disabled-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});

@@ -78,6 +78,19 @@ function CreditPreview({
   )
 }
 
+/** First reason that blocks creating the draft; null when the form may be submitted. */
+function submitBlocker(
+  reason: string,
+  mode: 'FULL' | 'PARTIAL',
+  selectedCount: number,
+  invalidCount: number,
+): 'reason' | 'partialRequired' | 'fixQuantities' | null {
+  if (!reason.trim()) return 'reason'
+  if (mode !== 'PARTIAL') return null
+  if (selectedCount === 0) return 'partialRequired'
+  return invalidCount > 0 ? 'fixQuantities' : null
+}
+
 export function CreateCreditNoteDialog({
   invoice,
   open,
@@ -97,9 +110,13 @@ export function CreateCreditNoteDialog({
   const [date, setDate] = React.useState(() => invoice.date.slice(0, 10))
   const [reason, setReason] = React.useState('')
   const [partialLines, setPartialLines] = React.useState<PartialLineState[]>([])
+  const [submitError, setSubmitError] = React.useState<'reason' | 'partialRequired' | 'fixQuantities' | null>(null)
+  const reasonRef = React.useRef<HTMLInputElement>(null)
+  const quantityErrorRef = React.useRef<HTMLParagraphElement>(null)
 
   React.useEffect(() => {
     if (!open) return
+    setSubmitError(null)
     setMode('FULL')
     setDate(invoice.date.slice(0, 10))
     setReason('')
@@ -162,24 +179,19 @@ export function CreateCreditNoteDialog({
   const latestDate = latestNotFutureDateInput(invoiceDate)
   const dateInvalid = isAfterDateInput(date, latestDate) || dateBeforeInvoice
 
+  const liveBlocker = submitBlocker(reason, mode, selectedPartialLines.length, partialLineErrors.size)
+  const reasonInvalid = submitError === 'reason' && liveBlocker === 'reason'
+  const quantityError = submitError && submitError !== 'reason' && liveBlocker === submitError ? submitError : null
+
   const handleCreate = async () => {
     if (dateInvalid) return
-    if (!reason.trim()) {
-      toast.error(t('creditNotes.createDialog.toast.reasonRequired'))
+    const blocked = submitBlocker(reason, mode, selectedPartialLines.length, partialLineErrors.size)
+    if (blocked) {
+      setSubmitError(blocked)
+      window.setTimeout(() => (blocked === 'reason' ? reasonRef : quantityErrorRef).current?.focus(), 0)
       return
     }
-
-    if (mode === 'PARTIAL') {
-      if (selectedPartialLines.length === 0) {
-        toast.error(t('creditNotes.createDialog.toast.partialRequired'))
-        return
-      }
-
-      if (partialLineErrors.size > 0) {
-        toast.error(t('creditNotes.createDialog.toast.fixQuantities'))
-        return
-      }
-    }
+    setSubmitError(null)
 
     try {
       const creditNote = await createMutation.mutateAsync({
@@ -240,13 +252,24 @@ export function CreateCreditNoteDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="credit-reason">{t('columns.reason')}</Label>
+            <Label htmlFor="credit-reason" className="after:ml-0.5 after:text-destructive after:content-['*']">
+              {t('columns.reason')}
+            </Label>
             <Input
               id="credit-reason"
+              ref={reasonRef}
               value={reason}
+              aria-required
+              aria-invalid={reasonInvalid}
+              aria-describedby={reasonInvalid ? 'credit-reason-error' : undefined}
               onChange={(event) => setReason(event.target.value)}
               placeholder={t('creditNotes.createDialog.reasonPlaceholder')}
             />
+            {reasonInvalid ? (
+              <p id="credit-reason-error" role="alert" className="text-xs text-destructive">
+                {t('creditNotes.createDialog.toast.reasonRequired')}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -278,6 +301,11 @@ export function CreateCreditNoteDialog({
               partialLineErrors={partialLineErrors}
               onPartialLinesChange={setPartialLines}
             />
+          ) : null}
+          {quantityError ? (
+            <p ref={quantityErrorRef} tabIndex={-1} role="alert" className="text-xs text-destructive">
+              {t(`creditNotes.createDialog.toast.${quantityError}`)}
+            </p>
           ) : null}
           <CreditPreview
             mode={mode}
