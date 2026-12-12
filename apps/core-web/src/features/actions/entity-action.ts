@@ -206,6 +206,7 @@ export const ENTITY_ACTION_IDS = {
   purchaseInvoiceCancelPayment: 'purchaseInvoice.cancelPayment',
   purchaseInvoiceCancel: 'purchaseInvoice.cancel',
   purchaseInvoiceCopyAsDraft: 'purchaseInvoice.copyAsDraft',
+  purchaseInvoiceDeleteDraft: 'purchaseInvoice.deleteDraft',
   savedViewOpen: 'savedView.open',
   savedViewRename: 'savedView.rename',
   savedViewDelete: 'savedView.delete',

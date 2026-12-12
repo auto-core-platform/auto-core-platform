@@ -519,7 +519,6 @@
       "subtitle": "Manage incoming vendor invoices and payment tracking",
       "create": "Bill",
       "saveViewTitle": "Purchase bills",
-      "deleteConfirm": "Are you sure you want to delete this bill?",
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
       "statusUnpaid": "Open",
@@ -616,7 +615,9 @@
         "itemAdded": "Item added to bill",
         "lineRemoved": "Line removed",
         "lineRemoveFailed": "Failed to remove line"
-      }
+      },
+      "changeVendorTitle": "Change vendor",
+      "changeVendorAction": "Change"
     },
     "payment": {
       "title": "Record payment",
@@ -699,6 +700,12 @@
       "soon_one": "Due in {{count}} day",
       "soon_other": "Due in {{count}} days",
       "today": "Due today"
+    },
+    "delete": {
+      "title": "Delete draft",
+      "question": "Delete draft {{number}} from {{vendor}} for {{amount}}?",
+      "menu": "More actions",
+      "noNumber": "no number"
     }
   },
   "vendors": {

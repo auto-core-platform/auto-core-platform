@@ -1,4 +1,4 @@
-import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { 
     UnbilledReceiptItem, 
     CreatePurchaseInvoiceDto, 
@@ -20,7 +20,8 @@ export const purchaseInvoiceKeys = {
     /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
     cursorLists: () => [...purchaseInvoiceKeys.all, 'cursor'] as const,
     cursorList: (params: CursorListQueryParams) => [...purchaseInvoiceKeys.cursorLists(), params] as const,
-    cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'capped-count', filters] as const,
+    cappedCounts: () => [...purchaseInvoiceKeys.all, 'capped-count'] as const,
+    cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.cappedCounts(), filters] as const,
     duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
         [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
@@ -263,6 +264,24 @@ export function useCopyPurchaseInvoiceAsDraft() {
     })
 }
 
+type CursorCache = { pages?: { data: { id: string }[] }[] }
+
+/** Cursor lists never refetch on invalidation (ADR-0035): drop the deleted draft from the cached rows and the exact count. */
+function removeBillFromCursorLists(queryClient: QueryClient, id: string) {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: purchaseInvoiceKeys.cursorLists() })) {
+        const cache = query.state.data as CursorCache | undefined
+        if (!cache?.pages?.some((page) => page.data.some((row) => row.id === id))) continue
+        queryClient.setQueryData(query.queryKey, {
+            ...cache,
+            pages: cache.pages.map((page) => ({ ...page, data: page.data.filter((row) => row.id !== id) })),
+        })
+    }
+    queryClient.setQueriesData<{ count: number; isCapped: boolean }>(
+        { queryKey: purchaseInvoiceKeys.cappedCounts() },
+        (data) => (data && !data.isCapped ? { ...data, count: Math.max(0, data.count - 1) } : data),
+    )
+}
+
 export function useDeletePurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
@@ -276,8 +295,16 @@ export function useDeletePurchaseInvoice() {
             }
             return id
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+        onSuccess: async (id) => {
+            // The deleted bill must not be refetched (404) while its page is still mounted.
+            const detailKey = purchaseInvoiceKeys.detail(id)
+            await queryClient.cancelQueries({ queryKey: detailKey })
+            queryClient.removeQueries({ queryKey: detailKey })
+            removeBillFromCursorLists(queryClient, id)
+            void queryClient.invalidateQueries({
+                queryKey: purchaseInvoiceKeys.all,
+                predicate: (query) => query.queryHash !== hashKey(detailKey),
+            })
         },
     })
 }

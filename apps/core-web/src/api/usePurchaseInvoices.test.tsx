@@ -6,6 +6,7 @@ import {
   useCancelPurchaseInvoicePayment,
   useDeletePurchaseInvoice,
   usePayPurchaseInvoice,
+  purchaseInvoiceKeys,
 } from './usePurchaseInvoices'
 import { fetchWithAuth } from './client'
 
@@ -52,6 +53,33 @@ describe('useDeletePurchaseInvoice', () => {
     await expect(result.current.mutateAsync('bill-1')).rejects.toThrow(
       'Eingangsrechnung konnte nicht gelöscht werden',
     )
+  })
+
+  it('drops the deleted draft from cached cursor lists and lowers the exact count', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({}))
+    const queryClient = createQueryClient()
+    const listKey = [...purchaseInvoiceKeys.cursorLists(), { scope: 'a' }]
+    const countKey = purchaseInvoiceKeys.cappedCount({})
+    queryClient.setQueryData(listKey, { pages: [{ data: [{ id: 'bill-1' }, { id: 'bill-2' }] }], pageParams: [undefined] })
+    queryClient.setQueryData(countKey, { count: 2, isCapped: false })
+    const { result } = renderHook(() => useDeletePurchaseInvoice(), { wrapper: createWrapper(queryClient) })
+
+    await result.current.mutateAsync('bill-1')
+
+    expect(queryClient.getQueryData(listKey)).toEqual({ pages: [{ data: [{ id: 'bill-2' }] }], pageParams: [undefined] })
+    expect(queryClient.getQueryData(countKey)).toEqual({ count: 1, isCapped: false })
+  })
+
+  it('removes the deleted bill detail instead of refetching it', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({}))
+    const queryClient = createQueryClient()
+    queryClient.setQueryData(purchaseInvoiceKeys.detail('bill-1'), { id: 'bill-1' })
+    const { result } = renderHook(() => useDeletePurchaseInvoice(), { wrapper: createWrapper(queryClient) })
+
+    await result.current.mutateAsync('bill-1')
+
+    expect(queryClient.getQueryData(purchaseInvoiceKeys.detail('bill-1'))).toBeUndefined()
+    expect(vi.mocked(fetchWithAuth)).toHaveBeenCalledTimes(1)
   })
 })
 
