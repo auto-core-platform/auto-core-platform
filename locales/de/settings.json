@@ -2295,7 +2295,12 @@
       "copyFailed": "Kopieren fehlgeschlagen",
       "slug": "Kennung",
       "save": "Speichern",
-      "saved": "Link gespeichert"
+      "saved": "Link gespeichert",
+      "slugHelp": "Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).",
+      "preview": "Neuer Link:",
+      "changeTitle": "Kennung ändern?",
+      "changeBody": "Der bisherige Link funktioniert dann nicht mehr. Bereits verschickte oder veröffentlichte Links müssen ersetzt werden.",
+      "changeConfirm": "Kennung ändern"
     },
     "types": {
       "title": "Terminarten",

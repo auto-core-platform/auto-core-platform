@@ -570,6 +570,7 @@
     "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Diese Buchungsanfrage wurde nicht gefunden.",
     "ONLINE_BOOKING_REQUEST_NOT_HELD": "Diese Buchungsanfrage ist nicht mehr offen.",
     "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
+    "ONLINE_BOOKING_SLUG_INVALID": "Die Kennung darf nur a–z, 0–9 und Bindestriche enthalten (3–48 Zeichen).",
     "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
     "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "Dieses Kennzeichen gehört einem anderen Kunden. Halter im Fahrzeug prüfen.",
     "OPERATION_FENCED": "Der Vorgang wurde als nicht angewendet markiert.",

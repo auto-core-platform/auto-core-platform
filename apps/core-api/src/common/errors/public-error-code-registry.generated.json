@@ -2378,6 +2378,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_SLUG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLUG_TAKEN": {
       "public": true,
       "params": []
