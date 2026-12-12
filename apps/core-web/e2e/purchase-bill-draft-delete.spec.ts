@@ -111,13 +111,16 @@ test('AUT-1549 WHEN the dialog is cancelled THEN nothing is deleted and the draf
 
 test('AUT-1549 WHEN the server rejects the delete THEN an error toast shows and the draft stays open', async ({ page }, testInfo) => {
   const { deletes } = await mockApi(page, { rejectDelete: true })
+  await page.setViewportSize({ width: 1280, height: 900 })
   await new AutoCorePage(page, 'Eingangsrechnung').navigate(`/purchase-bills/${DRAFT_ID}`)
 
   await page.getByRole('button', { name: DELETE.menu }).click()
   await page.getByRole('menuitem', { name: DELETE.title }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.delete }).click()
 
-  await expect(page.getByText(DE_FINANCE.purchaseBills.list.deleteFailed).first()).toBeVisible()
+  const toast = page.getByText(DE_FINANCE.purchaseBills.list.deleteFailed).first()
+  await expect(toast).toBeVisible()
+  await expect(toast).toBeInViewport({ ratio: 1 })
   await expect(page).toHaveURL(new RegExp(`/purchase-bills/${DRAFT_ID}$`))
   expect(deletes).toEqual([DRAFT_ID])
   await testInfo.attach('purchase-bill-draft-delete-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
