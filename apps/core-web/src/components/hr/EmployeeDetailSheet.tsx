@@ -171,7 +171,7 @@ export function EmployeeDetailSheet({ open, onOpenChange, employee, ...sectionPr
   return (
     <>
       <Sheet open={open} onOpenChange={handleOpenChange}>
-        <SheetContent side='right' aria-describedby={undefined} className='w-full overflow-y-auto sm:max-w-xl'>
+        <SheetContent side='right' aria-describedby={undefined} className='w-full overflow-y-auto sm:max-w-2xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('employees.detailSheet.title')}</SheetTitle>
           </SheetHeader>
