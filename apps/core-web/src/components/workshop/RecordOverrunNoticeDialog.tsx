@@ -30,6 +30,7 @@ import {
   normalizeGrossAmount,
 } from '@/features/workshop/workshop-estimate-decision'
 import { getErrorCode } from '@/lib/error-utils'
+import { Textarea } from '@/components/ui/textarea'
 
 export interface RecordOverrunNoticeDialogProps {
   warning: WorkshopEstimateOverrunWarning | null
@@ -162,7 +163,7 @@ function NoticeForm({
 
       <div className="space-y-2">
         <Label htmlFor="notice-note">{t('estimateDecision.overrun.note')}</Label>
-        <textarea
+        <Textarea
           id="notice-note"
           className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           value={note}
