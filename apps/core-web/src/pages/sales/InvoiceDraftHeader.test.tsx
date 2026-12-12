@@ -50,7 +50,7 @@ describe('InvoiceDraftHeader', () => {
   it('omits the order link while the sales order number is unknown', () => {
     renderHeader()
 
-    expect(screen.queryByRole('link', { name: /SO-2026-3/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: new RegExp(deSales.invoices.draft.fromOrder.split('{{')[0]) })).not.toBeInTheDocument()
   })
 
   it('hands the finalize click to the caller', () => {

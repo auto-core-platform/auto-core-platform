@@ -1246,9 +1246,11 @@ export type MockInvoiceDraftItem = {
 
 /** A DRAFT sales invoice as the editor loads it (`/api/sales/invoices/:id`). */
 export const createMockInvoiceDraft = (
-  overrides: Partial<{ id: string; items: MockInvoiceDraftItem[] }> = {},
+  overrides: Partial<{ id: string; draft_number: string; items: MockInvoiceDraftItem[] }> = {},
 ) => ({
   id: 'inv-draft-1',
+  invoice_number: null,
+  draft_number: 'RE-D-1',
   status: 'DRAFT',
   sales_order_id: 'so-draft-1',
   customer_id: 'cust-draft-1',

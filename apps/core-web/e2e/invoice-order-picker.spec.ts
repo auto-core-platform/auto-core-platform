@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { draftTitlePattern } from './utils/invoice-draft'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -22,6 +23,7 @@ const draft = {
   id: 'inv-new',
   status: 'DRAFT',
   invoice_number: null,
+  draft_number: 'RE-D-4',
   sales_order_id: 'so-4',
   customer_id: customer.id,
   customer,
@@ -73,7 +75,7 @@ test.describe('Invoice order picker (AUT-1593)', () => {
 
     await dialog.getByRole('button', { name: /SO-2026-4/ }).click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-new\/edit/)
-    await expect(page.getByRole('heading', { name: new RegExp(copy.invoices.draft.title.replace('{{number}}', '.+')) })).toBeVisible()
+    await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
     await testInfo.attach('invoice-order-picker-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
