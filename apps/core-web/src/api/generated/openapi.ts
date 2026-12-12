@@ -34053,12 +34053,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The listing, or JSON null when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VehicleListingDto"];
+                    "application/json": components["schemas"]["VehicleListingDto"] | null;
                 };
             };
         };

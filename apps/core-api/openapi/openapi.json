@@ -21113,11 +21113,17 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "The listing, or JSON null when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VehicleListingDto"
+                  "nullable": true,
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/VehicleListingDto"
+                    }
+                  ]
                 }
               }
             }
