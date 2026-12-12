@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { parseDayParam, resolveEmployeeParam, useSearchParamValue } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -197,7 +198,8 @@ function ManagerAttendanceSection({
   employeeNames,
   onSelectEmployee,
 }: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
-  const [selectedDay, setSelectedDay] = useState(today)
+  const [dayParam, setSelectedDay] = useSearchParamValue('day')
+  const selectedDay = parseDayParam(dayParam) ?? today
   const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
@@ -440,8 +442,12 @@ function useClockEmployeeOptions(me: HrMeResponse | undefined) {
 }
 
 function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly EmployeeOption[]) {
-  const [selectedEmployeeIdState, setSelectedEmployeeId] = useState<string | null>(null)
-  const selectedEmployeeId = selectedEmployeeIdState ?? (meEmployeeId || employeeOptions[0]?.id || '')
+  const [employeeParam, setSelectedEmployeeId] = useSearchParamValue('employee')
+  const selectedEmployeeId = resolveEmployeeParam(
+    employeeParam,
+    employeeOptions,
+    meEmployeeId || employeeOptions[0]?.id || '',
+  )
 
   return { selectedEmployeeId, setSelectedEmployeeId }
 }

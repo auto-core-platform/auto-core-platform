@@ -164,9 +164,9 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   return { punchClock, punchEmployeeClock }
 }
 
-function renderPage() {
+function renderPage(url = '/hr/clock') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <HrClockPage />
     </MemoryRouter>,
   )
@@ -889,5 +889,41 @@ describe('HrClockPage page states and side effects', () => {
       renderPage()
       expect(screen.getByTestId('summary-unavailable')).toHaveTextContent(deHr.clock.summary.unavailable)
     })
+  })
+
+  it('AUT-1385: WHEN the URL carries employee and day THEN exactly that view opens', () => {
+    setupMocks('ADMIN')
+    renderPage(`/hr/clock?employee=${secondEmployee.id}&day=2026-12-05`)
+
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(secondEmployee.id)
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-12-05')
+    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-12-05', '2026-12-05')
+  })
+
+  it('AUT-1385: WHEN the URL carries an unknown employee or invalid day THEN own name and today are used', () => {
+    setupMocks('ADMIN')
+    renderPage('/hr/clock?employee=does-not-exist&day=2026-13-45')
+
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(linkedEmployee.id)
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+  })
+
+  it('AUT-1385: WHEN the URL carries an inactive employee THEN it falls back to the own employee', () => {
+    setupMocks('ADMIN')
+    apiMocks.useEmployees.mockReturnValue(
+      createQueryResult({ data: [linkedEmployee, { ...secondEmployee, isActive: false }], meta: { total: 2 } }),
+    )
+    renderPage(`/hr/clock?employee=${secondEmployee.id}`)
+
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(linkedEmployee.id)
+  })
+
+  it('AUT-1385: WHEN the day is changed THEN the selection is written to the URL-backed state', () => {
+    setupMocks('ADMIN')
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-12-05' } })
+
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-12-05')
   })
 })
