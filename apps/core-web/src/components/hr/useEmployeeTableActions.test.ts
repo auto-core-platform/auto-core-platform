@@ -529,6 +529,24 @@ describe('useEmployeeTableActions handleDeactivate', () => {
     expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'emp-1', data: { isActive: true } })
   })
 
+  it('undo after the employee was deleted meanwhile shows an error and does not reactivate', async () => {
+    vi.mocked(toast.success).mockClear()
+    vi.mocked(toast.error).mockClear()
+    const mutateAsync = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Not found'))
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1')
+    })
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+    })
+
+    expect(toast.error).toHaveBeenCalledWith(deHr.employees.toast.updateStatusFailed)
+    expect(vi.mocked(toast.success).mock.calls.map(([message]) => message)).not.toContain(deHr.employees.toast.activated)
+  })
+
   it.each([
     ['hands open orders to a mechanic', 'emp-2', { isActive: false, reassignOpenOrdersTo: 'emp-2' }],
     ['clears the assignment', null, { isActive: false, reassignOpenOrdersTo: null }],
