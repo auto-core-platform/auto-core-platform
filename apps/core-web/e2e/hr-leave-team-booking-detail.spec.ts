@@ -156,7 +156,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
       }
     }
     await endCell.scrollIntoViewIfNeeded()
-    await expect(endCell).toContainText('Gebucht')
+    await expect(endCell).toHaveAccessibleName(/Gebucht/)
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-edit-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })

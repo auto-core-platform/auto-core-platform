@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { slugifyFileNamePart } from '@/components/data-table/data-table-csv'
 import { DataTable } from '@/components/data-table/DataTable'
 import { fetchAllAccountingExportReadinessRows } from '@/api/useAccountingExportReadiness'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -104,6 +105,15 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
   const navigate = useNavigate()
   const columns = useReadinessColumns(state.legalEntityId)
   const { readiness, resetToFirstPage, filters } = state
+  const entityName = state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name
+  const csvFileName = [
+    'exportbereitschaft',
+    slugifyFileNamePart(entityName),
+    state.period.dateFrom,
+    state.period.dateTo,
+  ]
+    .filter(Boolean)
+    .join('_')
   const response = readiness.data
   const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
   const { emptyState, resetAction } = useReadinessEmptyState(
@@ -140,6 +150,7 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         pageCount={response?.meta.pageCount ?? 1}
         isLoading={readiness.isLoading}
         exportAllRows={exportAllRows}
+        csvFileName={`${csvFileName}.csv`}
         searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
         emptyStateMessage={t('accountingExportReadiness.emptyState')}
         emptyState={emptyState}

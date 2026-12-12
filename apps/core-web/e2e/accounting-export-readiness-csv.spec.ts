@@ -50,6 +50,26 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
     });
   });
 
+  test('WHEN the user exports CSV THEN the file name has the legal entity and the period', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockReadiness(page, []);
+    await new AutoCorePage(page, deFinance.accountingExportReadiness.title).navigate(
+      '/finance/accounting-export-readiness?dateFrom=2026-11-01&dateTo=2026-11-30',
+    );
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: deCommon.dataTable.exportCsv }).click();
+    const download = await downloadPromise;
+
+    expect(download.suggestedFilename()).toBe('exportbereitschaft_werkstatt-gmbh_2026-11-01_2026-11-30.csv');
+    expect(errors).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-csv-file-name-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-1305: WHEN the user exports CSV THEN the date column is DD.MM.YYYY, not the displayed "10. Nov. 2026"', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockReadiness(page, [], 2);
@@ -58,7 +78,9 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
 
     const lines = await downloadCsvLines(page);
 
-    expect(lines[1]!.split(';')[2]).toBe('10.11.2026');
+    const dateColumn = lines[0]!.split(';').indexOf(deFinance.columns.date);
+    expect(dateColumn).toBeGreaterThanOrEqual(0);
+    expect(lines[1]!.split(';')[dateColumn]).toBe('10.11.2026');
     expect(lines.join('\n')).not.toContain('Nov.');
     expect(errors).toEqual([]);
     await testInfo.attach('accounting-export-readiness-csv-date-numeric-de', {
