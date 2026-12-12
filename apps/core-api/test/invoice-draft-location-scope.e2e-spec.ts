@@ -102,7 +102,7 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
     await disposeSalesInvoiceSuite({ app, basePrisma, prisma, tenantId });
   });
 
-  it('returns 404 on edit, finalize and issue of a draft of another location and changes nothing', async () => {
+  async function expectDraftUntouched(run: () => Promise<unknown>) {
     const before = await prisma.invoice.findFirstOrThrow({
       where: { id: draftId },
     });
@@ -110,32 +110,7 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
     expect(before.site_id).not.toBeNull();
     const sequencesBefore = await prisma.invoiceSequence.findMany();
 
-    await request(app.getHttpServer())
-      .patch(`/api/sales/invoices/${draftId}`)
-      .set('Authorization', otherSiteBearer)
-      .send({
-        customerId,
-        items: [
-          {
-            catalogItemId,
-            description: 'Tampered',
-            quantity: 1,
-            unitPrice: 1,
-            taxRate: 20,
-          },
-        ],
-      })
-      .expect(404);
-    await request(app.getHttpServer())
-      .put(`/api/sales/invoices/${draftId}/finalize`)
-      .set('Authorization', otherSiteBearer)
-      .send({})
-      .expect(404);
-    await request(app.getHttpServer())
-      .patch(`/api/invoices/${draftId}/issue`)
-      .set('Authorization', otherSiteBearer)
-      .send({})
-      .expect(404);
+    await run();
 
     const after = await prisma.invoice.findFirstOrThrow({
       where: { id: draftId },
@@ -148,5 +123,46 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
       'Tampered',
     );
     expect(await prisma.invoiceSequence.findMany()).toEqual(sequencesBefore);
+  }
+
+  it('returns 404 on edit of a draft of another location and changes nothing', async () => {
+    await expectDraftUntouched(() =>
+      request(app.getHttpServer())
+        .patch(`/api/sales/invoices/${draftId}`)
+        .set('Authorization', otherSiteBearer)
+        .send({
+          customerId,
+          items: [
+            {
+              catalogItemId,
+              description: 'Tampered',
+              quantity: 1,
+              unitPrice: 1,
+              taxRate: 20,
+            },
+          ],
+        })
+        .expect(404),
+    );
+  });
+
+  it('returns 404 on sales finalize of a draft of another location and uses no number', async () => {
+    await expectDraftUntouched(() =>
+      request(app.getHttpServer())
+        .put(`/api/sales/invoices/${draftId}/finalize`)
+        .set('Authorization', otherSiteBearer)
+        .send({})
+        .expect(404),
+    );
+  });
+
+  it('returns 404 on issue of a draft of another location and uses no number', async () => {
+    await expectDraftUntouched(() =>
+      request(app.getHttpServer())
+        .patch(`/api/invoices/${draftId}/issue`)
+        .set('Authorization', otherSiteBearer)
+        .send({})
+        .expect(404),
+    );
   });
 });
