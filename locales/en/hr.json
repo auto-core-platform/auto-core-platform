@@ -84,6 +84,12 @@
       "allowanceHint": "Converts to minutes using the current schedule average ({{minutes}} min/day).",
       "carryover": "Carryover this year (days)",
       "carryoverAria": "Carryover this year",
+      "setup": {
+        "title": "Next steps",
+        "schedule": "Check work hours",
+        "site": "Set location",
+        "account": "Link account"
+      },
       "sections": {
         "master": "Details",
         "schedule": "Work schedule",

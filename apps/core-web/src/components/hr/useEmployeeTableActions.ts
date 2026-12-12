@@ -166,6 +166,8 @@ export type UseEmployeeTableActionsOptions = {
   formState: EmployeeFormState
   setFormState: React.Dispatch<React.SetStateAction<EmployeeFormState>>
   onCreateOpenChange: (open: boolean) => void
+  /** Called with the new employee after a successful create. */
+  onCreated?: (employee: Employee) => void
   sheetAllowanceDays: string
   sheetAvgMinutes: number
   carryoverDays: string
@@ -183,6 +185,7 @@ export function useEmployeeTableActions({
   formState,
   setFormState,
   onCreateOpenChange,
+  onCreated,
   sheetAllowanceDays,
   sheetAvgMinutes,
   carryoverDays,
@@ -229,15 +232,16 @@ export function useEmployeeTableActions({
       }
 
       try {
-        await createMutation.mutateAsync(payload)
+        const createdEmployee = await createMutation.mutateAsync(payload)
         toast.success(hrT('employees.toast.created'))
         setFormState(defaultFormState)
         onCreateOpenChange(false)
+        onCreated?.(createdEmployee)
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, hrT('employees.toast.createFailed')))
       }
     },
-    [createMutation, formState, hasHrEditAccess, onCreateOpenChange, setFormState],
+    [createMutation, formState, hasHrEditAccess, onCreateOpenChange, onCreated, setFormState],
   )
 
   const handleDeactivate = React.useCallback(

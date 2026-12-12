@@ -322,6 +322,26 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const pageStart = (currentPage - 1) * pageSize
   const pagedEmployees = sortedEmployees.slice(pageStart, pageStart + pageSize)
 
+  const [setupEmployeeId, setSetupEmployeeId] = React.useState<string | null>(null)
+  const openDetails = React.useCallback(
+    (employee: Employee) => {
+      setSelectedEmployee(employee)
+      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
+      setSheetAllowanceDays('')
+      setSetupEmployeeId(null)
+      setSheetOpen(true)
+    },
+    [setCarryoverDays, setSelectedEmployee],
+  )
+
+  const handleCreated = React.useCallback(
+    (employee: Employee) => {
+      openDetails(employee)
+      setSetupEmployeeId(employee.id)
+    },
+    [openDetails],
+  )
+
   const {
     runUpdate,
     handleCreate,
@@ -343,6 +363,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     formState,
     setFormState,
     onCreateOpenChange,
+    onCreated: handleCreated,
     sheetAllowanceDays,
     sheetAvgMinutes,
     carryoverDays,
@@ -378,16 +399,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     setSheetAllowanceDays('')
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
-
-  const openDetails = React.useCallback(
-    (employee: Employee) => {
-      setSelectedEmployee(employee)
-      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
-      setSheetAllowanceDays('')
-      setSheetOpen(true)
-    },
-    [setCarryoverDays, setSelectedEmployee],
-  )
 
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
@@ -692,6 +703,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         employee={selectedEmployee}
+        showSetup={selectedEmployee?.id === setupEmployeeId}
         canEdit={hasHrEditAccess}
         canEditMaster={hasHrEditAccess && canUpdateEmployee}
         accounts={accounts}

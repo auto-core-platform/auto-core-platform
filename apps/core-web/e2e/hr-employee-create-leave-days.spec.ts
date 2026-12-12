@@ -96,12 +96,15 @@ for (const width of [1280, 375]) {
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Test Tage', annualLeaveDays: 25 })
     expect(posted()).not.toHaveProperty('annualLeaveMinutes')
-
-    await (width < 768
-      ? page.locator('[data-row-primary="true"]').first()
-      : page.getByRole('cell', { name: /^25 Tage$/ })
-    ).click({ position: { x: 6, y: 6 } })
+    // AUT-1408: the detail of the new employee is open right after creating, with the open setup steps.
     const sheet = page.getByRole('dialog')
+    await expect(sheet.getByTestId('employee-setup-checklist').getByRole('listitem')).toHaveText([
+      'Arbeitszeit prüfen', 'Standort festlegen', 'Konto verknüpfen',
+    ])
+    await testInfo.attach(`hr-employee-created-detail-setup-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
     await expect(sheet.getByText('25 Tage', { exact: true }).first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-leave-days-detail-de-${width}`, {
@@ -135,6 +138,7 @@ for (const width of [1280, 375]) {
     await dialog.getByRole('button', { name: 'Anlegen' }).click()
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Anna Buero', role: 'ACCOUNTING' })
+    await page.keyboard.press('Escape')
     await expect(page.getByText('Buchhaltung / Büro').first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-role-listed-de-${width}`, {
       body: await page.screenshot(),
