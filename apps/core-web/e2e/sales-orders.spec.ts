@@ -5,6 +5,8 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
+import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -163,6 +165,36 @@ test.describe('Sales orders list after mutations (AUT-1628)', () => {
     await testInfo.attach('sales-order-list-after-invoice-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console and network errors').toEqual([])
   })
+})
+
+test.describe('Sales order INVOICED label (AUT-1635)', () => {
+  for (const [language, enums, sales] of [['de', deEnums, deSales], ['en', enEnums, enSales]] as const) {
+    test(`WHEN an invoiced order is viewed in ${language} THEN list badge, filter chip and detail use one word`, async ({ page }, testInfo) => {
+      await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
+      const errors = collectFlowErrors(page)
+      const invoiced = createMockSalesOrder({ id: 'so-invoiced', order_number: 'SO-2026-7', status: 'INVOICED' })
+      await mockCursorList(page, { path: '/api/sales-orders', rows: [invoiced] })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+        route.fulfill({ json: createMockListResponse([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${invoiced.id}`), (route) =>
+        route.fulfill({ json: { ...invoiced, invoice: null } }),
+      )
+
+      await page.goto('/sales-orders')
+      const row = page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-7' })
+      await expect(row).toContainText(enums.status.INVOICED)
+      await expect(page.getByTestId('sales-order-quick-filter-INVOICED')).toContainText(enums.status.INVOICED)
+      await testInfo.attach(`sales-order-invoiced-list-${language}-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await row.getByText('SO-2026-7').click()
+      const marker = page.getByRole('button', { name: sales.orders.detail.invoiced })
+      await expect(marker).toBeDisabled()
+      expect(sales.orders.detail.invoiced).toBe(enums.status.INVOICED)
+      await testInfo.attach(`sales-order-invoiced-detail-${language}-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors, 'console and network errors').toEqual([])
+    })
+  }
 })
 
 const CARD_DATE = '2026-03-15T10:00:00.000Z'

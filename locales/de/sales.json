@@ -43,6 +43,7 @@
         "date": "Datum",
         "dueDate": "Fällig am",
         "customer": "Kunde",
+        "vehicle": "Fahrzeug",
         "status": "Status",
         "paid": "Bezahlt",
         "outstanding": "Offen",
@@ -339,7 +340,8 @@
       "placeholder": "Lager durchsuchen…",
       "empty": "Keine Teile gefunden.",
       "group": "Lager",
-      "stockLine": "{{sku}} · Bestand: {{quantity}} · €{{price}}"
+      "stockLine": "{{sku}} · Bestand: {{quantity}} · {{price}} netto",
+      "outOfStock": "nicht auf Lager"
     }
   },
   "finalize": {

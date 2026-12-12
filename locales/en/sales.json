@@ -43,6 +43,7 @@
         "date": "Date",
         "dueDate": "Due date",
         "customer": "Customer",
+        "vehicle": "Vehicle",
         "status": "Status",
         "paid": "Paid",
         "outstanding": "Outstanding",
@@ -339,7 +340,8 @@
       "placeholder": "Search inventory…",
       "empty": "No parts found.",
       "group": "Inventory",
-      "stockLine": "{{sku}} · Stock: {{quantity}} · €{{price}}"
+      "stockLine": "{{sku}} · Stock: {{quantity}} · {{price}} net",
+      "outOfStock": "not in stock"
     }
   },
   "finalize": {

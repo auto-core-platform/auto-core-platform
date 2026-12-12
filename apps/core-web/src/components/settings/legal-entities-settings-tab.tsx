@@ -720,8 +720,8 @@ export function LegalEntityAccountingProfileForm({
       ) : form.profileCode === RZL_PROFILE_CODE && entity.country_iso === 'AT' ? (
         <div className="space-y-4">
           <div className="space-y-3 rounded-md border border-border p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.title')}</p>
                 <p className="text-sm text-muted-foreground">
                   {t('legalEntities.profile.rzl.description')}
@@ -731,6 +731,7 @@ export function LegalEntityAccountingProfileForm({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
                 onClick={() =>
                   updateForm((current) => ({
                     ...current,

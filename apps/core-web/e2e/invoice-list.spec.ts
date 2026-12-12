@@ -109,8 +109,72 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await testInfo.attach(attachmentName, { body: await page.screenshot(), contentType: 'image/png' });
   }
 
+  const vehicleRows = [
+    { ...invoiceRows[0], id: 'inv-veh', status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-13', vehicle_id: 'veh-1', vehicle: { id: 'veh-1', plate: 'L-AB 123', make: 'VW', model: 'Crafter' } },
+    { ...invoiceRows[1], id: 'inv-noveh', invoice_number: 'RE-2026-0002' },
+  ];
+
+  async function expectVehicleShown(page: Page, testInfo: TestInfo, attachmentName: string) {
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: vehicleRows, unpaged: 'array' });
+    await openList(page, '');
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'RE-D-13' });
+    await expect(row).toContainText('L-AB 123');
+    await expect(row).toContainText('VW Crafter');
+    await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'RE-2026-0002' })).not.toContainText('VW');
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach(attachmentName, { body: await page.screenshot(), contentType: 'image/png' });
+  }
+
+  const regionFits = async (page: Page) => {
+    const region = (await scrollRegion(page).boundingBox())!;
+    const edges = await Promise.all([
+      page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.total }).boundingBox(),
+      page.locator('thead th').last().boundingBox(),
+    ]);
+    for (const box of edges) expect(box!.x + box!.width).toBeLessThanOrEqual(region.x + region.width + 1);
+  };
+
+  test('AUT-1599: WHEN a draft invoice has a vehicle THEN at 1280px the plate shows under the customer and Summe and the row actions still fit', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expectVehicleShown(page, testInfo, 'aut-1599-invoice-list-vehicle-de-1280');
+    await expect(page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.vehicle })).toBeHidden();
+    await expect(page.getByTestId('invoice-customer-vehicle')).toHaveText('L-AB 123 · VW Crafter');
+    await regionFits(page);
+
+    await openList(page, '?cols=vehicle');
+    await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('invoice-customer-vehicle')).toHaveCount(0);
+    await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-1599: WHEN the viewport is 1600px THEN the Fahrzeug column shows plate and model, and cols=vehicle hides it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: vehicleRows, unpaged: 'array' });
+    await openList(page, '');
+    const header = page.getByRole('columnheader', { name: DE_SALES.invoices.list.columns.vehicle });
+    await expect(header).toBeVisible();
+    const row = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-D-13' });
+    await expect(row.locator('td[data-column-id="vehicle"]')).toHaveText('L-AB 123VW Crafter');
+    await expect(page.getByTestId('invoice-customer-vehicle')).toBeHidden();
+    await regionFits(page);
+    await testInfo.attach('aut-1599-invoice-list-vehicle-column-de-1600', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await openList(page, '?cols=vehicle');
+    await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+    await expect(header).toHaveCount(0);
+    await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-1600', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
+
+    test('AUT-1599: WHEN a draft invoice has a vehicle THEN the phone card shows plate and model (375px)', async ({ page }, testInfo) => {
+      await expectVehicleShown(page, testInfo, 'aut-1599-invoice-list-vehicle-de-375');
+      await openList(page, '?cols=vehicle');
+      await expect(page.getByText('RE-D-13', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('invoice-customer-vehicle')).toHaveCount(0);
+      await testInfo.attach('aut-1599-invoice-list-vehicle-hidden-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    });
 
     test('keeps the complete product draft number readable at 375px without UUID fragments', async ({ page }, testInfo) => {
       await expectDraftNumberFits(page, testInfo, 'aut-1027-invoice-list-draft-de-375');

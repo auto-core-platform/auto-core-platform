@@ -37548,6 +37548,10 @@
             "type": "string",
             "nullable": true
           },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
           "description": {
             "type": "string"
           },
