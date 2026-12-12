@@ -411,6 +411,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
+  INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW:
+    'Workshop invoice drafts are changed in the workshop invoice flow.',
+  INVOICE_LINE_ORDER_MISMATCH:
+    'An invoice line references a workshop line of another order.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
   LABOR_FITMENT_KEY_CONFLICT:
@@ -667,4 +671,15 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_INVITE_NOT_PENDING:
     'This member has already signed in. No new invitation is needed.',
   PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',
+  CUSTOMER_NO_CHANGES: 'No changes to save.',
+  DUPLICATE_CUSTOMER: 'A customer with this email or VAT ID already exists.',
+  DUPLICATE_VEHICLE: 'A vehicle with this VIN already exists.',
+  INVOICE_DISCOUNT_INVALID: 'The discount type or value is invalid.',
+  VEHICLE_FIRST_REGISTRATION_DATE_FUTURE: 'The first registration date cannot be in the future.',
+  VEHICLE_FIRST_REGISTRATION_DATE_INVALID: 'The first registration date is invalid.',
+  VEHICLE_INVALID_VIN: 'The VIN must have 17 valid characters (no I, O or Q).',
+  VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON: 'Lowering the mileage needs a reason.',
+  VEHICLE_NOVA_CLASS_INVALID: 'The NoVA class is invalid.',
+  VEHICLE_NO_CHANGES: 'No changes to save.',
+  INVOICE_SOURCE_OWNERSHIP_CHANGED: 'The source changed while posting. Reload and try again.',
 }

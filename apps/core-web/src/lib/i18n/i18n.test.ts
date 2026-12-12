@@ -26,9 +26,9 @@ describe('i18n foundation', () => {
 
   it('exposes glossary entries in both languages', async () => {
     await changeUiLanguage('de')
-    expect(i18n.t('glossary:workshopOrder.term')).toBe('Werkstattauftrag')
+    expect(i18n.t('glossary:workshopTaskLine.laborSubtotal.term')).toBe('Arbeitssumme')
     await changeUiLanguage('en')
-    expect(i18n.t('glossary:workshopOrder.term')).toBe('Workshop order')
+    expect(i18n.t('glossary:workshopTaskLine.laborSubtotal.term')).toBe('Labor subtotal')
     await changeUiLanguage('de')
   })
   it('resolves API-layer fallback keys from the preloaded common namespace without lazy loading', () => {

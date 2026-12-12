@@ -1,7 +1,6 @@
 {
   "layout": {
     "title": "HR",
-    "description": "Manage employees, attendance, and leave.",
     "sectionsAria": "HR sections",
     "tabs": {
       "employees": "Employees",
@@ -10,8 +9,6 @@
     }
   },
   "employees": {
-    "pageTitle": "Employees",
-    "pageDescription": "Manage workshop personnel available for assignments.",
     "createButton": "+ Employee",
     "roles": {
       "MECHANIC": "Mechanic",
@@ -272,7 +269,9 @@
     "clockIn": "Come to work",
     "pause": "Pause",
     "doctor": "Doctor",
-    "clockOut": "Go home"
+    "clockOut": "Go home",
+    "resumeFromPause": "End pause",
+    "resumeFromDoctor": "Back from doctor"
   },
   "punchConfirm": {
     "CLOCK_IN": "Clocked in at {{time}}",
@@ -386,6 +385,7 @@
   },
   "inspectorEvidence": {
     "title": "Inspector evidence",
+    "descriptionLabel": "About inspector evidence",
     "description": "Restricted HR document review and support status — not an official qualification.",
     "supportCurrent": "Support current",
     "supportExpired": "Support expired",
@@ -398,7 +398,6 @@
   },
   "workSchedule": {
     "title": "Work schedule",
-    "description": "Expected working hours per weekday. Leave minutes are charged from this pattern.",
     "currentFrom": "Current version from {{date}}",
     "noVersion": "No schedule version yet.",
     "siteAssignment": "Site assignment",

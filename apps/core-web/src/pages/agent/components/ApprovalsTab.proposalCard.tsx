@@ -229,7 +229,7 @@ function ProposalSummary({
             <strong className="text-foreground">{proposal.reason}</strong>
           </span>
         ) : null}
-        {isWorkshopOrderLine ? (
+        {isWorkshopOrderLine || proposal.workshop_order_summary ? (
           <OrderContext summary={proposal.workshop_order_summary} />
         ) : (
           <TargetLabel proposal={proposal} payload={payload} />

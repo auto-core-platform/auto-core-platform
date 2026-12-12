@@ -45,6 +45,12 @@
       "shortDetails": "{{quantity}} {{unit}} still missing.",
       "shortSummary": "Parts missing"
     },
+    "picking": {
+      "type": "Tyre hotel pick list",
+      "unit": "Set",
+      "listToday": "Today, {{date}} – {{warehouse}}",
+      "listNext": "Next working day, {{date}} – {{warehouse}}"
+    },
     "accepting": {
       "reservedTitle": "Reserved for workshop order {{order}}: {{article}}",
       "reservedDetails": "Goes straight to the job tote.",

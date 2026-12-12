@@ -4,6 +4,7 @@ import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
+import { trackFlowErrors } from './helpers/flow-errors'
 
 type ImportJobMock = {
   id: string
@@ -185,11 +186,13 @@ async function installImportMocks(
   )
 
   let applyCount = 0
+  let uploadBody: Buffer | null = null
   await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
     if (route.request().method() !== 'POST') {
       await route.continue()
       return
     }
+    uploadBody = route.request().postDataBuffer()
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
@@ -272,7 +275,7 @@ async function installImportMocks(
     })
   })
 
-  return { getApplyCount: () => applyCount }
+  return { getApplyCount: () => applyCount, getUploadBody: () => uploadBody }
 }
 
 test.describe('Data import settings wizard', () => {
@@ -313,6 +316,63 @@ test.describe('Data import settings wizard', () => {
     })
     await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
     expect(getApplyCount()).toBe(1)
+  })
+
+  test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    // Unmocked shell endpoints (sites, saved views) answer 502 without a backend; only app errors and failing import calls count.
+    const flowErrors = trackFlowErrors(page)
+    const failedImportCalls: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports') && res.status() >= 400 && !res.url().includes('mapping-profiles')) {
+        failedImportCalls.push(`${res.status()} ${res.url()}`)
+      }
+    })
+    await installSettingsShellMocks(page)
+    const { getUploadBody } = await installImportMocks(page, {})
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+
+    const header = Buffer.from('Kunden-Nr;Nachname;Stra')
+    const cp1252 = Buffer.concat([
+      header,
+      Buffer.from([0xdf]),
+      Buffer.from('e\n100;Gr'),
+      Buffer.from([0xf6, 0xdf]),
+      Buffer.from('inger;Hauptstr.\n'),
+    ])
+    await page.setInputFiles('#import-file', {
+      name: 'kunden-cp1252.csv',
+      mimeType: 'text/csv',
+      buffer: cp1252,
+    })
+
+    await expect(page.getByRole('status').filter({ hasText: DE_SETTINGS.dataImport.upload.encodingConverted })).toBeVisible()
+    await testInfo.attach('data-import-cp1252-converted-hint-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await expect(page.getByText('Größinger')).toBeVisible()
+    await expect(page.getByText('Straße').first()).toBeVisible()
+    await expect(page.locator('body')).not.toContainText('\uFFFD')
+    await testInfo.attach('data-import-cp1252-preview-umlauts-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    const body = getUploadBody()
+    expect(body).not.toBeNull()
+    expect(body!.includes(Buffer.from('Größinger', 'utf8'))).toBe(true)
+    expect(body!.includes(Buffer.from([0xf6, 0xdf]))).toBe(false)
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 
   test('error-rows path: filter and download errors CSV', async ({ page }) => {

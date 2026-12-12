@@ -370,6 +370,19 @@ describe('EmployeeTable', () => {
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
   })
 
+  it('opens the detail sheet from ?employee=<id> (shared link)', async () => {
+    renderEmployeeTable('OWNER', `${ALL_COLUMNS_URL}&employee=employee-1`)
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
+  })
+
+  it('ignores an unknown ?employee id and keeps the sheet closed', async () => {
+    renderEmployeeTable('OWNER', `${ALL_COLUMNS_URL}&employee=does-not-exist`)
+
+    expect(await screen.findByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(deHr.employees.detailSheet.carryoverAria)).not.toBeInTheDocument()
+  })
+
   it('the row menu lists Details and opens the detail sheet', async () => {
     renderEmployeeTable('OWNER')
 
@@ -675,38 +688,32 @@ describe('EmployeeTable', () => {
     })
   })
 
-  it('finds days by the German decimal comma shown in the table', () => {
-    vi.mocked(useEmployees).mockReturnValue({
-      data: {
-        data: [{ ...employeeFixture, remainingLeaveMinutes: 9960, averageWorkdayMinutes: 480 }],
-        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
-      },
-      isLoading: false,
-    } as ReturnType<typeof useEmployees>)
+  it('finds an employee by name words in any order', () => {
     renderEmployeeTable('SALES')
+    const search = screen.getByPlaceholderText(deHr.employees.searchPlaceholder)
 
-    fireEvent.change(screen.getByPlaceholderText(deHr.employees.searchPlaceholder), { target: { value: '20,8' } })
-
+    fireEvent.change(search, { target: { value: 'Lovelace Ada' } })
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'Ada Nobody' } })
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
   })
 
-  it('searches missing hire dates as Not set', () => {
+  it('does not search leave minutes, sort order or status texts', () => {
     vi.mocked(useEmployees).mockReturnValue({
       data: {
-        data: [employeeWithoutHireDate],
+        data: [{ ...employeeWithoutHireDate, sortOrder: 1, annualLeaveMinutes: 1111, remainingLeaveMinutes: 1111 }],
         meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
       },
       isLoading: false,
     } as ReturnType<typeof useEmployees>)
-
     renderEmployeeTable('SALES')
+    const search = screen.getByPlaceholderText(deHr.employees.searchPlaceholder)
 
-    fireEvent.change(screen.getByPlaceholderText(deHr.employees.searchPlaceholder), {
-      target: { value: deHr.employees.notSet },
-    })
-
-    expect(screen.getByText('Grace Hopper')).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.notSet)).toBeInTheDocument()
+    for (const value of ['1', deHr.employees.notSet, deHr.employees.yes]) {
+      fireEvent.change(search, { target: { value } })
+      expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument()
+    }
   })
 
   it('SALES sees carryover as read-only in the employee sheet', async () => {

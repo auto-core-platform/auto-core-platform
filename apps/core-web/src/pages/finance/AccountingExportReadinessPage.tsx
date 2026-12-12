@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { slugifyFileNamePart } from '@/components/data-table/data-table-csv'
 import { DataTable } from '@/components/data-table/DataTable'
 import { fetchAllAccountingExportReadinessRows } from '@/api/useAccountingExportReadiness'
@@ -19,6 +20,7 @@ import {
   ReasonChips,
 } from './accounting-export-readiness-parts'
 import { LegalEntitiesLoadError, NoLegalEntities } from '@/components/finance/accounting-export-readiness-states'
+import { useReadinessEmptyState } from './accounting-export-readiness-empty'
 import { useAccountingExportReadinessState } from './useAccountingExportReadinessState'
 
 export default function AccountingExportReadinessPage() {
@@ -28,11 +30,8 @@ export default function AccountingExportReadinessPage() {
   }, [])
 
   const state = useAccountingExportReadinessState()
-  const columns = useReadinessColumns(state.legalEntityId)
-  const navigate = useNavigate()
-  const { readiness, resetToFirstPage, filters } = state
-  const response = readiness.data
-  const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
+  const { resetToFirstPage } = state
+  const response = state.readiness.data
 
   const exportScope = {
     legalEntityId: state.legalEntityId,
@@ -40,23 +39,18 @@ export default function AccountingExportReadinessPage() {
     dateTo: state.period.dateTo,
   }
 
-  const entityName = state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name
-  const csvFileName = [
-    'exportbereitschaft',
-    slugifyFileNamePart(entityName),
-    state.period.dateFrom,
-    state.period.dateTo,
-  ]
-    .filter(Boolean)
-    .join('_')
-
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
         <div className="min-w-0 max-sm:w-full">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t('accountingExportReadiness.title')}
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {t('accountingExportReadiness.title')}
+            </h1>
+            <InfoHint label={t('accountingExportReadiness.pageHintLabel')}>
+              {t('accountingExportReadiness.pageHint')}
+            </InfoHint>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />
@@ -103,43 +97,82 @@ export default function AccountingExportReadinessPage() {
 
           {!state.legalEntityId ? (
             <NoLegalEntities loading={state.isLoadingLegalEntities} />
-          ) : readiness.error ? (
-            <Alert variant="destructive" className="mb-6">
-              <AlertDescription>
-                {getErrorMessage(readiness.error, t('apiErrors.accounting.readinessLoadFailed', { ns: 'common' }))}
-              </AlertDescription>
-            </Alert>
           ) : (
-            <>
-              <ReadinessSummary response={response} />
-              <ReasonChips
-                reasons={response?.summary.reasons ?? []}
-                selectedReason={state.reason}
-                onToggle={(next) => {
-                  state.setReason(next)
-                  resetToFirstPage()
-                }}
-              />
-              <ReadinessNotices response={response} />
-
-              <DataTable
-                columns={columns}
-                data={response?.data ?? []}
-                pageCount={response?.meta.pageCount ?? 1}
-                isLoading={readiness.isLoading}
-                exportAllRows={exportAllRows}
-                csvFileName={`${csvFileName}.csv`}
-                searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
-                emptyStateMessage={t('accountingExportReadiness.emptyState')}
-                rowBehaviour={{ onRowClick: (row) => navigate(row.href) }}
-                {...state.tableState}
-                setPagination={state.setPagination}
-                setGlobalFilter={state.changeSearch}
-              />
-            </>
+            <ReadinessResults state={state} />
           )}
         </>
       )}
     </>
   )
+}
+
+function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExportReadinessState> }) {
+  const { t } = useTranslation('finance')
+  const navigate = useNavigate()
+  const columns = useReadinessColumns(state.legalEntityId)
+  const { readiness, resetToFirstPage, filters } = state
+  const csvFileName = readinessCsvFileName(
+    state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name,
+    state.period,
+  )
+  const response = readiness.data
+  const exportAllRows = exportAllRowsFor(filters)
+  const { emptyState, resetAction } = useReadinessEmptyState(state, isLoadedEmpty(readiness))
+
+  if (readiness.error) return <ReadinessLoadError error={readiness.error} />
+
+  return (
+    <>
+      <ReadinessSummary response={response} />
+      <ReasonChips
+        reasons={response?.summary.reasons ?? []}
+        selectedReason={state.reason}
+        onToggle={(next) => {
+          state.setReason(next)
+          resetToFirstPage()
+        }}
+      />
+      <ReadinessNotices response={response} />
+
+      <DataTable
+        columns={columns}
+        data={response?.data ?? []}
+        pageCount={response?.meta.pageCount ?? 1}
+        isLoading={readiness.isLoading}
+        exportAllRows={exportAllRows}
+        csvFileName={`${csvFileName}.csv`}
+        searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
+        emptyStateMessage={t('accountingExportReadiness.emptyState')}
+        emptyState={emptyState}
+        rowBehaviour={{ onRowClick: (row) => navigate(row.href) }}
+        {...state.tableState}
+        setPagination={state.setPagination}
+        setGlobalFilter={state.changeSearch}
+      />
+      {resetAction}
+    </>
+  )
+}
+
+function readinessCsvFileName(entityName: string | undefined, period: { dateFrom: string; dateTo: string }) {
+  return ['exportbereitschaft', slugifyFileNamePart(entityName), period.dateFrom, period.dateTo].filter(Boolean).join('_')
+}
+
+function ReadinessLoadError({ error }: { error: unknown }) {
+  const { t } = useTranslation('finance')
+  return (
+    <Alert variant="destructive" className="mb-6">
+      <AlertDescription>
+        {getErrorMessage(error, t('apiErrors.accounting.readinessLoadFailed', { ns: 'common' }))}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function exportAllRowsFor(filters: ReturnType<typeof useAccountingExportReadinessState>['filters']) {
+  return filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
+}
+
+function isLoadedEmpty(readiness: ReturnType<typeof useAccountingExportReadinessState>['readiness']) {
+  return !readiness.isLoading && (readiness.data?.data.length ?? 0) === 0
 }

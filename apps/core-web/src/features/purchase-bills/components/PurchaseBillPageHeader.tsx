@@ -29,9 +29,6 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
               ? t('purchaseBills.form.editTitle', { number: initialData?.vendor_invoice_number })
               : t('purchaseBills.form.logNewTitle')}
           </h1>
-          <p className="text-muted-foreground">
-            {isEdit ? t('purchaseBills.form.editSubtitle') : t('purchaseBills.form.logNewSubtitle')}
-          </p>
         </div>
       </div>
 
