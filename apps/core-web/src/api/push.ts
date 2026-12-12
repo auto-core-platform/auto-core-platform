@@ -5,6 +5,7 @@ import type { components } from './generated/openapi'
 
 export type PushDevice = components['schemas']['PushDeviceDto']
 export type PushPreferences = components['schemas']['PushPreferencesDto']
+export type PushPreferencesView = components['schemas']['PushPreferencesResponseDto']
 export type PushUserEventType = components['schemas']['PushUserEventType']
 export type RegisterPushDevicePayload = components['schemas']['RegisterPushDeviceDto']
 
@@ -51,9 +52,9 @@ export function usePushDevices(enabled = true) {
 }
 
 export function usePushPreferences() {
-  return useQuery<PushPreferences>({
+  return useQuery<PushPreferencesView>({
     queryKey: pushKeys.preferences(),
-    queryFn: () => fetchJsonWithAuth<PushPreferences>(`${PUSH_BASE}/preferences`, 'Failed to load push settings'),
+    queryFn: () => fetchJsonWithAuth<PushPreferencesView>(`${PUSH_BASE}/preferences`, 'Failed to load push settings'),
   })
 }
 
@@ -67,7 +68,11 @@ export function useUpdatePushPreferences() {
         body: JSON.stringify(payload),
       }),
     onSuccess: (saved) => {
-      queryClient.setQueryData(pushKeys.preferences(), saved)
+      // The save response has no `receivableEvents`; keep the loaded ones.
+      queryClient.setQueryData<PushPreferencesView>(pushKeys.preferences(), (previous) => ({
+        receivableEvents: previous?.receivableEvents ?? [],
+        ...saved,
+      }))
     },
   })
 }

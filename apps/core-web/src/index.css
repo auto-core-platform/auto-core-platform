@@ -4,7 +4,7 @@
 @import "@fontsource/inter/700.css";
 @import "tailwindcss";
 
-/* Dark mode follows the `dark` class on <html>, set by next-themes (Hell / Dunkel / System, AUT-659). */
+/* Dark mode follows the `dark` class on <html>, set by AppThemeProvider (Hell / Dunkel / System, AUT-659). */
 @custom-variant dark (&:is(.dark:not(.theme-light) *));
 @custom-variant hover-capable (@media (hover: hover));
 
