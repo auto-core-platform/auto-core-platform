@@ -96,12 +96,13 @@ export default function BankReconciliationPage() {
       <PageHeader
         className="mb-0"
         title={t('bankReconciliation.title')}
+        description={<span data-testid="bank-statement-format-hint">{t('bankReconciliation.uploadFormatHint')}</span>}
         actions={
           <>
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.xml"
+              accept=".xml,.053,application/xml,text/xml"
               className="sr-only"
               aria-label={t('bankReconciliation.aria.uploadInput')}
               onChange={(event) => {
