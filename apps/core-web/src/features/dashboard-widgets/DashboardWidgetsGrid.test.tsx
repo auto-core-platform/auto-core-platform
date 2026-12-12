@@ -212,8 +212,51 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
   })
 
+  it('WHEN a count metric has 0 matches THEN it shows "0" with the normal label, not "no data" (AUT-2239)', async () => {
+    mocks.widgets = [widget('zero', '/vehicles')]
+    respondWithPage([], 0)
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('0')).toBeInTheDocument())
+    expect(screen.getByText('Positionen gesamt')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a sum metric has 0 matches THEN it shows a zero number (AUT-2239)', async () => {
+    mocks.widgets = [widget('zero-sum', '/vehicles', { metricCalculation: 'sum', metricField: 'year' })]
+    respondWithPage([], 0)
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('0')).toBeInTheDocument())
+    expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a list or donut widget has 0 matches THEN it keeps the empty text (AUT-2239)', async () => {
+    mocks.widgets = [
+      widget('zero-list', '/vehicles', { displayType: 'list' }),
+      widget('zero-donut', '/vehicles', { displayType: 'donut', groupByField: 'make' }),
+    ]
+    respondWithPage([], 0)
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getAllByText('Keine Daten für dieses Widget.')).toHaveLength(2))
+  })
+
+  it('WHEN the request fails THEN a metric shows the error with retry, never "0" (AUT-2239)', async () => {
+    mocks.widgets = [widget('fail', '/vehicles')]
+    mocks.fetchWithAuth.mockImplementation(async () => new Response('{}', { status: 500 }))
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument())
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+  })
+
   it('says "no data" when the whole result was fetched and nothing matches', async () => {
-    mocks.widgets = [widget('none', '/vehicles?search=zzz')]
+    mocks.widgets = [widget('none', '/vehicles?search=zzz', { displayType: 'list' })]
     respondWithPage(manyVehicles(30), 30)
 
     renderGrid()

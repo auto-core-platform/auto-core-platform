@@ -178,4 +178,37 @@ test.describe('AUT-1253: dashboard card error states', () => {
     await card.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'dashboard-workshop-kpi-previous-month-error-de-375')
   })
+
+  test('AUT-2239: metric widget with 0 matches shows "0", not "no data"', async ({ page }, testInfo) => {
+    const tracker = trackUnexpectedErrors(page)
+    tracker.recovered()
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ ...WIDGET, id: 'widget-zero', name: 'Zero Widget', sourceKey: 'inventory', displayType: 'metric' }],
+        }),
+      }),
+    )
+    await page.route(STOCK_AGE, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
+    )
+    await page.route(INVENTORY, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0 } }) }),
+    )
+
+    await page.goto('/dashboard')
+
+    const grid = page.locator('.dashboard-widgets-grid')
+    await expect(grid.getByText('0', { exact: true })).toBeVisible()
+    await expect(grid.getByText(DE_COMMON.dashboard.noWidgetData)).toHaveCount(0)
+    await grid.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'dashboard-metric-zero-de-desktop')
+    expect(tracker.errors).toEqual([])
+  })
+
 })
