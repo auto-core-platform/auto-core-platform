@@ -122,11 +122,10 @@ describe('NotificationsSettingsTab', () => {
     )
   })
 
-  it('names the recipients per event and shows the descriptions', () => {
+  it('names the recipients per event and offers the descriptions as hints', () => {
     renderTab()
 
-    expect(screen.getByText(t.events.description)).toBeInTheDocument()
-    expect(screen.getByText(t.quietHours.description)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: t.infoLabel })).toHaveLength(2)
     expect(
       screen.getByText(t.events.recipientsLine.replace('{{who}}', t.events.recipients.CUSTOMER_ESTIMATE_DECIDED)),
     ).toBeInTheDocument()

@@ -2126,7 +2126,7 @@
     },
     "events": {
       "title": "Events",
-      "description": "Only the selected events are sent. None is active by default.",
+      "info": "Only the selected events are sent. None is active by default.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2151,7 +2151,7 @@
     },
     "quietHours": {
       "title": "Quiet hours",
-      "description": "No push messages are sent during this time (local time of the site).",
+      "info": "No push messages are sent during this time (local time of the site).",
       "enabled": "Use quiet hours",
       "from": "From",
       "to": "To",
@@ -2181,7 +2181,8 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
-    }
+    },
+    "infoLabel": "Hint"
   },
   "customFields": {
     "legalNotice": "GDPR notice: Your workshop is the data controller for these fields, requires a lawful basis, must keep its record of processing activities up to date, and must not collect data just in case.",

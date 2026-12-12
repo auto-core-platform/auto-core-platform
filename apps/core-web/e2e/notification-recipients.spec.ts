@@ -26,8 +26,9 @@ test.describe('Notification recipients (AUT-2213)', () => {
     await new AutoCorePage(page, '').navigate('/settings/notifications');
 
     const t = deSettings.notifications;
-    await expect(page.getByText(t.events.description)).toBeVisible();
-    await expect(page.getByText(t.quietHours.description)).toBeVisible();
+    await page.getByRole('button', { name: t.infoLabel }).first().click();
+    await expect(page.getByText(t.events.info)).toBeVisible();
+    await page.keyboard.press('Escape');
     for (const event of EVENTS) {
       await expect(page.getByRole('checkbox', { name: new RegExp(t.events[event].label) })).toBeEnabled();
     }

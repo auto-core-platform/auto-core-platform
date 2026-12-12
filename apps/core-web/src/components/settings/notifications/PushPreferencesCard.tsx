@@ -10,8 +10,9 @@ import {
   type PushUserEventType,
 } from '@/api/push'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { PushEventRow } from './PushEventRow'
 import { TimeField } from '@/components/ui/time-field'
@@ -70,8 +71,10 @@ export function PushPreferencesCard() {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>{t('notifications.events.title')}</CardTitle>
-          <CardDescription>{t('notifications.events.description')}</CardDescription>
+          <div className="flex items-center gap-2">
+            <CardTitle>{t('notifications.events.title')}</CardTitle>
+            <InfoHint label={t('notifications.infoLabel')}>{t('notifications.events.info')}</InfoHint>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {PUSH_USER_EVENT_TYPES.map((event) => (
@@ -88,8 +91,10 @@ export function PushPreferencesCard() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t('notifications.quietHours.title')}</CardTitle>
-          <CardDescription>{t('notifications.quietHours.description')}</CardDescription>
+          <div className="flex items-center gap-2">
+            <CardTitle>{t('notifications.quietHours.title')}</CardTitle>
+            <InfoHint label={t('notifications.infoLabel')}>{t('notifications.quietHours.info')}</InfoHint>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <Label className="flex min-h-11 cursor-pointer items-center gap-3 font-normal">
