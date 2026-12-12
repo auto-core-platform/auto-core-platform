@@ -1,4 +1,4 @@
-import { cardRequestSignal, type CardRequestOptions } from '@/api/card-request-timeout'
+import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-timeout'
 import { useQuery } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
@@ -33,7 +33,7 @@ export function useTyrePrepareList(date: string | undefined, enabled = true, opt
     enabled,
     queryFn: async ({ signal }) => {
       const query = date ? `?date=${encodeURIComponent(date)}` : ''
-      const response = await fetchWithAuth(`/api/tyre-sets/prepare${query}`, { signal: cardRequestSignal(signal, options) })
+      const response = await fetchWithAuth(`/api/tyre-sets/prepare${query}`, cardRequestInit(signal, options))
       if (!response.ok) await throwHttpError(response, i18n.t('inventory:tyreStorage.prepare.loadFailed'))
       return response.json()
     },

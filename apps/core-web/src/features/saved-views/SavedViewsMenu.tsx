@@ -45,9 +45,13 @@ function SavedViewRow({
       >
         <span className="min-w-0 flex-1 whitespace-normal break-words text-left">{view.name}</span>
         {view.visibility === 'TENANT' ? (
-          <Badge variant="secondary" className="shrink-0">
-            {t('savedViews.teamBadge')}
-          </Badge>
+          <>
+            {/* The badge is inline: keep the space between name and badge in the accessible name. */}
+            {' '}
+            <Badge variant="secondary" className="shrink-0">
+              {t('savedViews.teamBadge')}
+            </Badge>
+          </>
         ) : null}
       </Button>
       {editable ? (

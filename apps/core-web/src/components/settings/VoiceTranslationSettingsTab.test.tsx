@@ -16,9 +16,12 @@ const mockSettings = vi.hoisted(() => ({
   refetch: vi.fn(),
 }))
 
+const mockTest = vi.hoisted(() => vi.fn())
+
 vi.mock('@/api/voice-translation', () => ({
   useVoiceTranslationSettings: () => mockSettings,
   useUpdateVoiceTranslationSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTestVoiceTranslationConnection: () => ({ mutateAsync: mockTest, isPending: false }),
 }))
 
 function renderTab() {
@@ -35,13 +38,14 @@ describe('VoiceTranslationSettingsTab', () => {
     mockSettings.data.hasGoogleCredential = false
     mockSettings.isError = false
     mockSettings.refetch.mockClear()
+    mockTest.mockReset()
   })
 
   it('renders short status "Nicht konfiguriert" when credential is not configured', () => {
     mockSettings.data.hasGoogleCredential = false
     renderTab()
 
-    expect(screen.getByText(deSettings.voiceTranslation.credentialNotConfigured)).toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(deSettings.integration.status.notConfigured)
     expect(screen.queryByText(/Die Zugangsdaten werden verschlüsselt/)).not.toBeInTheDocument()
   })
 
@@ -50,7 +54,7 @@ describe('VoiceTranslationSettingsTab', () => {
     renderTab()
 
     expect(screen.queryByText('Konfiguriert')).not.toBeInTheDocument()
-    expect(screen.queryByText(deSettings.voiceTranslation.credentialNotConfigured)).not.toBeInTheDocument()
+    expect(screen.queryByText(deSettings.integration.status.notConfigured)).not.toBeInTheDocument()
   })
 
   it('renders info trigger with credential guidance', () => {
@@ -70,5 +74,38 @@ describe('VoiceTranslationSettingsTab', () => {
     expect(screen.queryByText(deSettings.voiceTranslation.credentialNotConfigured)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(mockSettings.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('names who is affected while the service is not configured', () => {
+    renderTab()
+
+    expect(screen.getByText(deSettings.voiceTranslation.dependentFeatures)).toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.notConfigured,
+    )
+  })
+
+  it('shows a connected status after a successful test', async () => {
+    mockSettings.data.hasGoogleCredential = true
+    mockTest.mockResolvedValue({ status: 'ok', code: 'ok', checkedAt: '2026-12-11T10:00:00.000Z' })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.status.connected)).toBeInTheDocument()
+    expect(screen.queryByText(/Verbindung funktioniert/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.connected,
+    )
+  })
+
+  it('shows a plain error when Google rejects the credential', async () => {
+    mockSettings.data.hasGoogleCredential = true
+    mockTest.mockResolvedValue({ status: 'error', code: 'provider_rejected', checkedAt: '2026-12-11T10:00:00.000Z' })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.result.provider_rejected)).toBeInTheDocument()
   })
 })

@@ -53,6 +53,10 @@ async function setup(
     AutoCorePage.apiRouteMatcher("/api/finance/revenue-groups"),
     (route) => route.fulfill(json(groups)),
   );
+  // The revenue-groups page also reads the legal entities for the assignment column (AUT-2172).
+  await page.route(AutoCorePage.apiRouteMatcher("/api/legal-entities"), (route) =>
+    route.fulfill({ json: [] }),
+  );
   await mockCursorList(page, { path: "/api/inventory", rows: [item] });
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`),

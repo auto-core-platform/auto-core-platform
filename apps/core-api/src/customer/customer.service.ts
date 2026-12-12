@@ -589,6 +589,9 @@ export class CustomerService {
       await tx.pickerlContactLog.deleteMany({
         where: { tenant_id: tenantId, customer_id: id },
       });
+      await tx.customerDunningBlock.deleteMany({
+        where: { tenant_id: tenantId, customer_id: id },
+      });
       await tx.customerNote.deleteMany({
         where: {
           tenant_id: tenantId,

@@ -1,5 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
-import type { MarginRuleItem } from '../margin-rule/retail-from-cost.util.js';
+import { toMarginRuleItems } from '../margin-rule/margin-rule-items.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import {
@@ -25,7 +25,6 @@ export type SupplierDryRunInput = {
 };
 
 type SupplierDryRunData = Awaited<ReturnType<typeof loadSupplierDryRunData>>;
-type MarginRuleRecord = SupplierDryRunData[0][number];
 type BrandRecord = SupplierDryRunData[1][number];
 type FinanceSettingsRecord = SupplierDryRunData[2];
 type CatalogItemRecord = SupplierDryRunData[3][number];
@@ -145,22 +144,6 @@ function indexBrands(
     }
   }
   return byName;
-}
-
-function toMarginRuleItems(rules: MarginRuleRecord[]): MarginRuleItem[] {
-  return rules.map((rule) => ({
-    id: rule.id,
-    priority: rule.priority,
-    brand_id: rule.brand_id,
-    revenue_group_id: rule.revenue_group_id,
-    cost_min: rule.cost_min != null ? Number(rule.cost_min) : null,
-    cost_max: rule.cost_max != null ? Number(rule.cost_max) : null,
-    markup_percent:
-      rule.markup_percent != null ? Number(rule.markup_percent) : null,
-    use_supplier_rrp: rule.use_supplier_rrp,
-    rounding: rule.rounding,
-    is_active: rule.is_active,
-  }));
 }
 
 /** An explicit threshold on the upload wins, then the tenant's setting, then 20 percent. */
