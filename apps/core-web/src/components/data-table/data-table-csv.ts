@@ -38,6 +38,19 @@ function readDisplayedText(node: Node): string {
   return text
 }
 
+const ISO_DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})/
+
+/** `DD.MM.YYYY` of the cell's `<time dateTime>`, or undefined when the cell carries no ISO date. */
+function readCsvDate(cell: Element): string | undefined {
+  const match = ISO_DATE_PREFIX.exec(cell.querySelector('time[datetime]')?.getAttribute('datetime') ?? '')
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : undefined
+}
+
+function readCsvCell(cell: Element, column: { columnDef: { meta?: unknown } }): string {
+  const date = getDataTableColumnMeta(column.columnDef).csv === 'date' ? readCsvDate(cell) : undefined
+  return date ?? readDisplayedText(cell).replace(/\s+/g, ' ').trim()
+}
+
 /**
  * Serialises rendered table rows as the user reads them: formatted amounts, names and labels,
  * not the raw record values.
@@ -51,7 +64,7 @@ export function buildDataTableCsvFromDom<TData extends object>(
     const cells = Array.from(row.children)
     return columns.map((column) => {
       const cell = cells.find((candidate) => candidate.getAttribute('data-column-id') === column.id)
-      return cell ? readDisplayedText(cell).replace(/\s+/g, ' ').trim() : ''
+      return cell ? readCsvCell(cell, column) : ''
     })
   })
   // A column without an accessor is data only if it shows text, which leaves out icon and checkbox columns.
