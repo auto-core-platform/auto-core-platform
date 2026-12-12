@@ -275,11 +275,16 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await deactivateAnna(page)
       deleted.value = true // removed via Endgültig löschen in another session
       await page.getByRole('button', { name: 'Rückgängig' }).click()
-      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+      const errorToast = page.locator('[data-sonner-toast][data-type="error"]')
+      await expect(errorToast).toBeVisible()
+      await expect(errorToast).toHaveCSS('opacity', '1')
       await expect(page.getByText('Mitarbeiter aktiviert')).toHaveCount(0)
+      await testInfo.attach(`employee-undo-after-delete-error-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.reload()
+      // The list must be rendered before "gone" means anything (the splash also has no Anna).
+      await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
       await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
-      await testInfo.attach(`employee-undo-after-delete-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`employee-undo-after-delete-list-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
