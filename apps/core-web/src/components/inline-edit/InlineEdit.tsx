@@ -30,6 +30,8 @@ type InlineEditProps = {
   title?: string
   /** When true, uses a tel keyboard and autocomplete for phone numbers. */
   phone?: boolean
+  /** Display-only formatter for a non-empty value; the editor keeps the raw value. */
+  formatDisplay?: (value: string) => string
   /** Text at the field for a refused save (such as a taken VIN); null keeps the error to the caller's toast. */
   describeSaveError?: (error: unknown) => React.ReactNode
 }
@@ -393,6 +395,7 @@ interface InlineEditDisplayProps {
   className?: string
   displayClassName?: string
   title?: string
+  formatDisplay?: (value: string) => string
   onBeginEdit: () => void
 }
 
@@ -439,9 +442,11 @@ function InlineEditDisplay({
   className,
   displayClassName,
   title,
+  formatDisplay,
   onBeginEdit,
 }: InlineEditDisplayProps) {
   const hasValue = normalizedValue.trim().length > 0
+  const shownValue = hasValue && formatDisplay ? formatDisplay(normalizedValue) : normalizedValue
 
   const displayContent = (
     <div
@@ -452,7 +457,7 @@ function InlineEditDisplay({
       )}
     >
       <InlineEditDisplayValue
-        value={hasValue ? normalizedValue : emptyText}
+        value={hasValue ? shownValue : emptyText}
         isPlaceholder={!hasValue}
         mode={mode}
         isSaving={isSaving}
@@ -480,6 +485,27 @@ function InlineEditDisplay({
   )
 }
 
+function InlineEditActiveEditor({
+  mode,
+  editorProps,
+  textareaRef,
+  inputRef,
+  rows,
+  phone,
+}: {
+  mode: InlineEditMode
+  editorProps: InlineEditorBaseProps & { onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void }
+  textareaRef: TextareaRef
+  inputRef: InputRef
+  rows: number
+  phone?: boolean
+}) {
+  if (mode === 'textarea') {
+    return <InlineTextareaInput {...editorProps} textareaRef={textareaRef} rows={rows} />
+  }
+  return <InlineTextInput {...editorProps} inputRef={inputRef} phone={phone} />
+}
+
 export function InlineEdit({
   value,
   onSave,
@@ -496,6 +522,7 @@ export function InlineEdit({
   ariaLabel,
   title,
   phone,
+  formatDisplay,
   describeSaveError,
 }: InlineEditProps) {
   const session = useInlineEditSession({
@@ -524,6 +551,7 @@ export function InlineEdit({
     return (
       <InlineEditDisplay
         normalizedValue={session.normalizedValue}
+        formatDisplay={formatDisplay}
         emptyText={session.resolvedEmptyText}
         mode={mode}
         readOnly={readOnly}
@@ -536,15 +564,14 @@ export function InlineEdit({
     )
   }
 
-  if (mode === 'textarea') {
-    return (
-      <InlineTextareaInput
-        {...editorProps}
-        textareaRef={session.textareaRef}
-        rows={rows}
-      />
-    )
-  }
-
-  return <InlineTextInput {...editorProps} inputRef={session.inputRef} phone={phone} />
+  return (
+    <InlineEditActiveEditor
+      mode={mode}
+      editorProps={editorProps}
+      textareaRef={session.textareaRef}
+      inputRef={session.inputRef}
+      rows={rows}
+      phone={phone}
+    />
+  )
 }

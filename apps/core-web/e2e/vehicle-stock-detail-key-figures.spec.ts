@@ -96,3 +96,25 @@ test.describe('Stock detail key figures empty states (AUT-1697)', () => {
     expect(errors).toEqual([])
   })
 })
+
+test.describe('Stock detail value formats (AUT-1698)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN mileage and first registration are shown THEN they read "21.800 km" and "15.03.2021" and edit stays raw', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockApi(page, {
+      listing: 'price',
+      vehicle: { ...stockVehicle, mileage: 21800, first_registration_date: '2021-03-15T00:00:00.000Z' },
+    })
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await expect(page.getByText('21.800 km', { exact: true })).toBeVisible()
+    await expect(page.getByText('15.03.2021', { exact: true })).toBeVisible()
+    await expectNoPageScroll(page)
+    await shot(page, testInfo, 'stock-detail-formats-de-375')
+
+    await page.getByText('21.800 km', { exact: true }).click()
+    await expect(page.locator('input[value="21800"]')).toBeVisible()
+    expect(errors).toEqual([])
+  })
+})
