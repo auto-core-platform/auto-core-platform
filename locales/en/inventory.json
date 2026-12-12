@@ -576,6 +576,8 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
+      "receiveQtyRequired": "Quantity missing",
+      "destinationBinRequired": "Select a bin",
       "destinationFixed": "Destination fixed",
       "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
       "destinationFixedAria": "Note on the fixed destination bin",
