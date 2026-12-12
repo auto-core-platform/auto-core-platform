@@ -98,6 +98,7 @@ import {
 } from './loaner-actions'
 import {
   createHrEmployeeActions,
+  createHrEmployeeDeactivateAction,
   createHrLeaveCancelAction,
   createHrLeaveEditAction,
   createHrLeavePageActions,
@@ -261,6 +262,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      createHrEmployeeDeactivateAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
