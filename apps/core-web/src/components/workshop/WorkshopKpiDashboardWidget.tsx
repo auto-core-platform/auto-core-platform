@@ -88,6 +88,65 @@ function KpiMetric({
   )
 }
 
+function KpiMetrics({ data, previous, day, links, showRevenue }: { data: NonNullable<KpiQuery['data']>; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="grid grid-cols-2 gap-3 text-sm">
+      <KpiMetric
+        label={t('kpi.utilisation')}
+        value={percentage(data.totals.utilisation_percent)}
+        previous={previous}
+        previousValue={percentage(previous.data?.totals.utilisation_percent)}
+        day={day}
+        links={links}
+      />
+      <KpiMetric
+        label={t('kpi.productivity')}
+        value={percentage(data.totals.productivity_percent)}
+        previous={previous}
+        previousValue={percentage(previous.data?.totals.productivity_percent)}
+        day={day}
+        links={links}
+      />
+      {showRevenue ? (
+        <KpiMetric
+          label={t('kpi.laborRevenue')}
+          value={amount(data.totals.labor_net_revenue)}
+          previous={previous}
+          previousValue={amount(previous.data?.totals.labor_net_revenue)}
+          day={day}
+          links={links}
+        />
+      ) : null}
+      <KpiMetric
+        label={t('kpi.soldHours')}
+        value={hours(data.totals.sold_hours)}
+        previous={previous}
+        previousValue={hours(previous.data?.totals.sold_hours)}
+        day={day}
+        links={links}
+      />
+      <KpiMetric
+        label={t('kpi.closedOrders')}
+        value={count(data.totals.closed_orders)}
+        previous={previous}
+        previousValue={count(previous.data?.totals.closed_orders)}
+        day={day}
+        links={links}
+      />
+      {previous.isError ? (
+        <div className="col-span-2">
+          <DashboardCardError
+            showPlaceholder={false}
+            message={t('kpi.previousMonthFailed')}
+            onRetry={() => void previous.refetch()}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function WorkshopKpiBody({ current, previous, day, links, showRevenue }: { current: KpiQuery; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean }) {
   const { t } = useTranslation('workshop')
   return (
@@ -106,59 +165,7 @@ function WorkshopKpiBody({ current, previous, day, links, showRevenue }: { curre
           }}
         />
       ) : current.data ? (
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <KpiMetric
-            label={t('kpi.utilisation')}
-            value={percentage(current.data.totals.utilisation_percent)}
-            previous={previous}
-            previousValue={percentage(previous.data?.totals.utilisation_percent)}
-            day={day}
-            links={links}
-          />
-          <KpiMetric
-            label={t('kpi.productivity')}
-            value={percentage(current.data.totals.productivity_percent)}
-            previous={previous}
-            previousValue={percentage(previous.data?.totals.productivity_percent)}
-            day={day}
-            links={links}
-          />
-          {showRevenue ? (
-            <KpiMetric
-              label={t('kpi.laborRevenue')}
-              value={amount(current.data.totals.labor_net_revenue)}
-              previous={previous}
-              previousValue={amount(previous.data?.totals.labor_net_revenue)}
-              day={day}
-              links={links}
-            />
-          ) : null}
-          <KpiMetric
-            label={t('kpi.soldHours')}
-            value={hours(current.data.totals.sold_hours)}
-            previous={previous}
-            previousValue={hours(previous.data?.totals.sold_hours)}
-            day={day}
-            links={links}
-          />
-          <KpiMetric
-            label={t('kpi.closedOrders')}
-            value={count(current.data.totals.closed_orders)}
-            previous={previous}
-            previousValue={count(previous.data?.totals.closed_orders)}
-            day={day}
-            links={links}
-          />
-          {previous.isError ? (
-            <div className="col-span-2">
-              <DashboardCardError
-                showPlaceholder={false}
-                message={t('kpi.previousMonthFailed')}
-                onRetry={() => void previous.refetch()}
-              />
-            </div>
-          ) : null}
-        </div>
+        <KpiMetrics data={current.data} previous={previous} day={day} links={links} showRevenue={showRevenue} />
       ) : (
         <Empty className="gap-2 p-2 md:p-2">
           <EmptyDescription>{t('kpi.empty')}</EmptyDescription>
