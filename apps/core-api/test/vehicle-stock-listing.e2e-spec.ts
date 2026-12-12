@@ -422,10 +422,11 @@ describe('Vehicle stock listing (e2e)', () => {
 
     await setActiveSiteId(target.site.id);
 
-    await request(suite.app.getHttpServer())
+    const otherSite = await request(suite.app.getHttpServer())
       .get(`/api/vehicle-stock/${vehicleId}/listing`)
       .set('Authorization', `Bearer ${suite.authToken}`)
-      .expect(404);
+      .expect(200);
+    expect(otherSite.text).toBe('');
 
     await request(suite.app.getHttpServer())
       .post(`/api/vehicle-stock/${vehicleId}/listing`)
