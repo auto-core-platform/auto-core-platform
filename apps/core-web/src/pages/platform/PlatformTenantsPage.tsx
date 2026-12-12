@@ -44,6 +44,8 @@ import { formatDateUtcMedium } from '@/lib/format/display'
 import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { TenantSlugField } from './TenantSlugField'
+import { TenantCharsLeft } from './TenantCharsLeft'
+import { TENANT_NAME_MAX_LENGTH } from './tenant-slug'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
 import { useTenantList } from './useTenantList'
@@ -175,8 +177,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.name')} />,
         cell: ({ row }) => (
           <div>
-            <div className='font-medium'>{row.original.name}</div>
-            <div className='text-xs text-muted-foreground'>{row.original.slug}</div>
+            <div className='max-w-[70vw] truncate font-medium sm:max-w-md' title={row.original.name}>{row.original.name}</div>
+            <div className='max-w-[70vw] truncate text-xs text-muted-foreground sm:max-w-md' title={row.original.slug}>{row.original.slug}</div>
           </div>
         ),
       },
@@ -391,8 +393,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                     ...previous,
                     name: event.target.value,
                   }))}
+                  maxLength={TENANT_NAME_MAX_LENGTH}
+                  aria-describedby='tenant-edit-name-count'
                   required
                 />
+                <TenantCharsLeft id='tenant-edit-name-count' length={editFormState.name.length} max={TENANT_NAME_MAX_LENGTH} />
               </div>
 
               <TenantSlugField

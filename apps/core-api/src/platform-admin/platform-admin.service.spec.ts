@@ -112,6 +112,43 @@ describe('PlatformAdminService', () => {
     );
   });
 
+  describe('length limits (AUT-1510)', () => {
+    const longName = 'A'.repeat(121);
+    const longSlug = 'a'.repeat(64);
+
+    it('create rejects a name over 120 characters', async () => {
+      await expect(
+        service.create({ name: longName, slug: 'ok' }, superAdmin),
+      ).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_NAME_TOO_LONG' },
+      });
+      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('create rejects a slug over 63 characters', async () => {
+      await expect(
+        service.create({ name: 'X', slug: longSlug }, superAdmin),
+      ).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_SLUG_TOO_LONG' },
+      });
+      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('update rejects a too long name and slug', async () => {
+      await expect(
+        service.update('tenant-1', { name: longName }, superAdmin),
+      ).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_NAME_TOO_LONG' },
+      });
+      await expect(
+        service.update('tenant-1', { slug: longSlug }, superAdmin),
+      ).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_SLUG_TOO_LONG' },
+      });
+      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
   describe('slug validation (AUT-1507)', () => {
     it.each(['Autohaus Gruber', 'Default Workshop', 'a--b', '-a', ''])(
       'create rejects %p with PLATFORM_TENANT_SLUG_INVALID',

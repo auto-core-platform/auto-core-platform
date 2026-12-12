@@ -76,6 +76,8 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   ONLINE_BOOKING_SLUG_INVALID: "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
+  PLATFORM_TENANT_NAME_TOO_LONG: "The name may be at most 120 characters long.",
+  PLATFORM_TENANT_SLUG_TOO_LONG: "The slug may be at most 63 characters long.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
