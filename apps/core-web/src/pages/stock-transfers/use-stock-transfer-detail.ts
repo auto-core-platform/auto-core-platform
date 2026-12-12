@@ -176,14 +176,17 @@ export function useRequestActions(id: string, inputs: TransferLineInputs) {
         inputs.setLineError,
       )
     },
-    reject: (transfer: StockTransfer) =>
-      runAction(t('inventory:stockTransfers.detail.toast.rejected'), failed, () =>
+    reject: (transfer: StockTransfer) => {
+      const reason = rejectReason.trim()
+      if (!reason) return
+      return runAction(t('inventory:stockTransfers.detail.toast.rejected'), failed, () =>
         rejectMutation.mutateAsync({
           expectedVersion: transfer.version,
-          reason: rejectReason || undefined,
+          reason,
         }),
         inputs.setLineError,
-      ),
+      )
+    },
     cancel: (transfer: StockTransfer) =>
       runAction(t('inventory:stockTransfers.detail.toast.cancelled'), failed, () =>
         cancelMutation.mutateAsync({
