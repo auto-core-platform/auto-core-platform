@@ -69,6 +69,18 @@ describe('useDeletePurchaseInvoice', () => {
     expect(queryClient.getQueryData(listKey)).toEqual({ pages: [{ data: [{ id: 'bill-2' }] }], pageParams: [undefined] })
     expect(queryClient.getQueryData(countKey)).toEqual({ count: 1, isCapped: false })
   })
+
+  it('removes the deleted bill detail instead of refetching it', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({}))
+    const queryClient = createQueryClient()
+    queryClient.setQueryData(purchaseInvoiceKeys.detail('bill-1'), { id: 'bill-1' })
+    const { result } = renderHook(() => useDeletePurchaseInvoice(), { wrapper: createWrapper(queryClient) })
+
+    await result.current.mutateAsync('bill-1')
+
+    expect(queryClient.getQueryData(purchaseInvoiceKeys.detail('bill-1'))).toBeUndefined()
+    expect(vi.mocked(fetchWithAuth)).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('purchase bill payment mutations', () => {

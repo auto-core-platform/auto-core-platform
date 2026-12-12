@@ -31,6 +31,7 @@ function makeDraft() {
 async function mockApi(page: Page, options: { rejectDelete?: boolean } = {}) {
   const rows = [makeDraft()]
   const deletes: string[] = []
+  let gone = false
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
   }
@@ -51,7 +52,12 @@ async function mockApi(page: Page, options: { rejectDelete?: boolean } = {}) {
         return
       }
       rows.splice(0, rows.length)
+      gone = true
       await route.fulfill({ status: 204, body: '' })
+      return
+    }
+    if (gone) {
+      await route.fulfill({ status: 404, json: { code: 'NOT_FOUND', message: 'gone' } })
       return
     }
     await route.fulfill({ json: makeDraft() })

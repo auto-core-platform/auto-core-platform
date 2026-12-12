@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -8,15 +9,27 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { createPurchaseInvoiceDeleteDraftAction } from '@/features/actions/purchase-invoice-delete-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PurchaseBillDeleteDialog } from './PurchaseBillDeleteDialog'
 import type { PurchaseBillFormModel } from '../form-model'
 
-/** "…" menu of an open draft: delete it and return to the list. */
+/** "…" menu of an open draft: delete it and return to the list. Shares its action with Cmd+K. */
 export function PurchaseBillDraftMenu({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
+  const access = useAccess()
   const [open, setOpen] = useState(false)
   const { initialData, vendorInvoiceNumber, totals, isPending } = form
-  if (!initialData) return null
+  const action = useMemo(() => createPurchaseInvoiceDeleteDraftAction(t), [t])
+  const record = useMemo(
+    () => ({ id: initialData?.id ?? '', status: initialData?.status ?? '' }),
+    [initialData?.id, initialData?.status],
+  )
+  const actionList = useMemo(() => [action], [action])
+  const runContext = useMemo(() => ({ run: () => setOpen(true) }), [])
+  usePublishCurrentRecordActions('purchase_bill', record, actionList, runContext, access, vendorInvoiceNumber)
+
+  if (!initialData || !action.isAllowed(access) || !action.isEnabled(record)) return null
 
   return (
     <>
@@ -30,10 +43,10 @@ export function PurchaseBillDraftMenu({ form }: { form: PurchaseBillFormModel })
           <DropdownMenuItem
             className="text-destructive focus:text-destructive max-md:min-h-11"
             disabled={isPending}
-            onSelect={() => setOpen(true)}
+            onSelect={() => action.run(record, runContext)}
           >
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t('purchaseBills.delete.title')}
+            {action.icon ? <action.icon className="mr-2 h-4 w-4" /> : null}
+            {action.label}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -115,7 +115,7 @@ describe('PurchaseBillForm Characterization', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
 
     await waitFor(() => expect(deleteBill).toHaveBeenCalledWith('bill-1'))
-    await waitFor(() => expect(onCancel).toHaveBeenCalled())
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1))
   })
 
   it('WHEN the delete dialog is cancelled THEN nothing is deleted and the draft stays open', async () => {
@@ -141,7 +141,7 @@ describe('PurchaseBillForm Characterization', () => {
     const dialog = await openDeleteDialog()
     fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deFinance.purchaseBills.list.deleteFailed))
     expect(onCancel).not.toHaveBeenCalled()
   })
 
@@ -246,7 +246,8 @@ describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
   it('publishes the quick costs while the form is mounted and withdraws them when it is gone (booked bill)', async () => {
     const { tree, rerender } = mountForm()
     expect(await screen.findByText('purchaseBill.quickCostDeposit')).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.getByText('purchaseInvoice.deleteDraft')).toBeInTheDocument()
 
     rerender(tree(false))
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)

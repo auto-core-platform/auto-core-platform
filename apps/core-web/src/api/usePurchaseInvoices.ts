@@ -1,4 +1,4 @@
-import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { 
     UnbilledReceiptItem, 
     CreatePurchaseInvoiceDto, 
@@ -295,9 +295,16 @@ export function useDeletePurchaseInvoice() {
             }
             return id
         },
-        onSuccess: (id) => {
+        onSuccess: async (id) => {
+            // The deleted bill must not be refetched (404) while its page is still mounted.
+            const detailKey = purchaseInvoiceKeys.detail(id)
+            await queryClient.cancelQueries({ queryKey: detailKey })
+            queryClient.removeQueries({ queryKey: detailKey })
             removeBillFromCursorLists(queryClient, id)
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            void queryClient.invalidateQueries({
+                queryKey: purchaseInvoiceKeys.all,
+                predicate: (query) => query.queryHash !== hashKey(detailKey),
+            })
         },
     })
 }
