@@ -27,6 +27,7 @@ export class CreateVehicleSaleDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
+  @Max(9_999_999_999.99)
   sale_price!: number;
 
   @ApiPropertyOptional({ type: String, format: 'date' })
