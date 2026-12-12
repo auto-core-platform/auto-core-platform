@@ -128,9 +128,6 @@
     "noSiteAvailable": "Kein Standort freigegeben.",
     "sitesLoadFailed": "Standorte nicht geladen."
   },
-  "glossaryHints": {
-    "sectionLabel": "Fachbegriffe"
-  },
   "globalSearch": {
     "title": "Globale Suche",
     "description": "Teil, Kunde, Fahrzeug, Auftrag oder Befehl aufrufen.",

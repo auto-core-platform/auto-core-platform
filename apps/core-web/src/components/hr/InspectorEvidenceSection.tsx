@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { InfoHint } from '@/components/ui/info-hint'
 
 type InspectorEvidenceSectionProps = {
   employeeId: string
@@ -55,9 +56,11 @@ export function InspectorEvidenceSection({ employeeId }: InspectorEvidenceSectio
 
   return (
     <section className='space-y-3 rounded-lg border border-border p-4' data-testid='inspector-evidence-section'>
-      <div>
+      <div className='flex items-center gap-2'>
         <h3 className='text-sm font-semibold text-foreground'>{t('inspectorEvidence.title')}</h3>
-        <p className='text-xs text-muted-foreground'>{t('inspectorEvidence.description')}</p>
+        <InfoHint label={t('inspectorEvidence.descriptionLabel')} data-testid='inspector-evidence-hint'>
+          {t('inspectorEvidence.description')}
+        </InfoHint>
       </div>
 
       {assessment ? (

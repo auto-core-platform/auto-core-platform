@@ -36,6 +36,29 @@ for (const width of [1280, 375] as const) {
   test.describe(`Settings overview and navigation at ${width}px (AUT-1051)`, () => {
     test.use({ viewport: { width, height: 900 } })
 
+    test('AUT-2264: Finanzen appears once on the overview and every section stays reachable', async ({ page }, testInfo) => {
+      await mockApi(page)
+      await new AutoCorePage(page, '').navigate('/settings')
+
+      const main = page.getByRole('main')
+      await expect(page.getByTestId('settings-group-finance')).toBeVisible()
+      await expect(main.getByText(deSettings.tabs.finance, { exact: true })).toHaveCount(1)
+      await expect(main.getByRole('heading', { level: 2, name: deSettings.groups.finance })).toBeVisible()
+
+      const tiles = page.locator('[data-testid^="settings-group-"] a')
+      await expect(tiles).toHaveCount(21)
+      for (const href of await tiles.evaluateAll((links) => links.map((link) => link.getAttribute('href')))) {
+        expect(href).toMatch(/^\/settings\/[a-z-]+$/)
+      }
+      await expect(page.locator('main a[href="/settings/finance"]')).toHaveCount(1)
+      await expectNoPageScroll(page)
+
+      await testInfo.attach(`settings-overview-finanzen-once-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
     test('admin sees all 21 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/settings')
