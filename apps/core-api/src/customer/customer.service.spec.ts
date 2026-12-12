@@ -34,6 +34,9 @@ describe('CustomerService', () => {
   const customerCommunicationState = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const customerDunningBlock = {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
   const pickerlContactLog = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
@@ -59,6 +62,7 @@ describe('CustomerService', () => {
     externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
     customerConsentUnsubscribeToken,
     customerCommunicationState,
+    customerDunningBlock,
     pickerlContactLog,
     customerNote,
     $transaction: jest.fn(
@@ -69,6 +73,7 @@ describe('CustomerService', () => {
           auditLog: typeof auditLog;
           customerConsentUnsubscribeToken: typeof customerConsentUnsubscribeToken;
           customerCommunicationState: typeof customerCommunicationState;
+          customerDunningBlock: typeof customerDunningBlock;
           pickerlContactLog: typeof pickerlContactLog;
           customerNote: typeof customerNote;
         }) => Promise<unknown>,
@@ -79,6 +84,7 @@ describe('CustomerService', () => {
           auditLog,
           customerConsentUnsubscribeToken,
           customerCommunicationState,
+          customerDunningBlock,
           pickerlContactLog,
           customerNote,
         }),
@@ -398,6 +404,23 @@ describe('CustomerService', () => {
       where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
     });
     expect(customerConsentUnsubscribeToken.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
+    });
+  });
+
+  it('deletes the dunning block row before the customer', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.salesOrder.count.mockResolvedValue(0);
+    mockPrisma.invoice.count.mockResolvedValue(0);
+    mockPrisma.workshopOrder.count.mockResolvedValue(0);
+    mockPrisma.vehicle.count.mockResolvedValue(0);
+    mockPrisma.vehiclePurchase.count.mockResolvedValue(0);
+    mockPrisma.vehicleSale.count.mockResolvedValue(0);
+    mockPrisma.customer.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.remove('c-1');
+
+    expect(customerDunningBlock.deleteMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
     });
   });

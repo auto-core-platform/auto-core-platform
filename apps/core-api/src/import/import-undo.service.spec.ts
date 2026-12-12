@@ -74,6 +74,7 @@ const WRITER_MODELS = [
   'externalIdMapping',
   'customerConsentUnsubscribeToken',
   'customerCommunicationState',
+  'customerDunningBlock',
   'vendorArticle',
 ] as const;
 
