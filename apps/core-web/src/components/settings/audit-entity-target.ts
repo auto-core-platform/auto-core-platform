@@ -41,15 +41,16 @@ export function auditEntityLabel(log: Pick<AuditLog, 'entityType'> & { after?: u
   return labelFromSnapshot(log.entityType, asSnapshot(log.after)) || labelFromSnapshot(log.entityType, asSnapshot(log.before))
 }
 
-/** Detail route of the audited record, or null when the type has no detail page or the record was deleted. */
-export function auditEntityHref(log: Pick<AuditLog, 'entityType' | 'entityId' | 'action'>, deletedIds: ReadonlySet<string>): string | null {
-  const pattern = ROUTE_BY_ENTITY_TYPE[log.entityType]
-  if (!pattern || log.action === 'DELETE' || deletedIds.has(log.entityId)) return null
-  return pattern.replace(':id', encodeURIComponent(log.entityId))
+/** True when the record no longer exists: the entry deletes it, or the server saw a DELETE entry for it. */
+export function isAuditEntityDeleted(log: Pick<AuditLog, 'action' | 'entityDeleted'>): boolean {
+  return log.action === 'DELETE' || log.entityDeleted === true
 }
 
-export function auditDeletedIds(logs: readonly Pick<AuditLog, 'entityId' | 'action'>[]): Set<string> {
-  return new Set(logs.filter((log) => log.action === 'DELETE').map((log) => log.entityId))
+/** Detail route of the audited record, or null when the type has no detail page or the record was deleted. */
+export function auditEntityHref(log: Pick<AuditLog, 'entityType' | 'entityId' | 'action' | 'entityDeleted'>): string | null {
+  const pattern = ROUTE_BY_ENTITY_TYPE[log.entityType]
+  if (!pattern || isAuditEntityDeleted(log)) return null
+  return pattern.replace(':id', encodeURIComponent(log.entityId))
 }
 
 export function auditHistoryHref(entityType: string, entityId: string): string {

@@ -6,11 +6,12 @@ import { auditEntityHref, auditEntityLabel } from './audit-entity-target'
 const SHORT_ID_LENGTH = 8
 
 /** Audit row object: readable name linked to the record; deleted records show the name without a link. */
-export function AuditEntityCell({ log, deletedIds }: { log: AuditLog; deletedIds: ReadonlySet<string> }) {
+export function AuditEntityCell({ log }: { log: AuditLog }) {
   const { t } = useTranslation('settings')
   const label = auditEntityLabel(log)
-  const href = auditEntityHref(log, deletedIds)
-  const deleted = log.action === 'DELETE' || deletedIds.has(log.entityId)
+  const href = auditEntityHref(log)
+  // A DELETE row already carries the status badge; only the other rows of a deleted record need the marker.
+  const deletedMarker = log.entityDeleted === true && log.action !== 'DELETE'
   const text = label || log.entityId
   return (
     <div className="flex min-w-0 max-w-[200px] flex-col" data-testid="audit-entity-cell">
@@ -26,7 +27,7 @@ export function AuditEntityCell({ log, deletedIds }: { log: AuditLog; deletedIds
       ) : (
         <span className="truncate text-xs font-medium text-foreground" title={log.entityId}>
           {text}
-          {deleted ? ` (${t('auditLogs.entityDeleted')})` : ''}
+          {deletedMarker ? ` (${t('auditLogs.entityDeleted')})` : ''}
         </span>
       )}
       {label ? (

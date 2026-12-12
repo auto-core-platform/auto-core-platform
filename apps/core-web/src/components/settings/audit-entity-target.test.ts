@@ -1,41 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { auditDeletedIds, auditEntityHref, auditEntityLabel, auditHistoryHref } from './audit-entity-target'
+import { auditEntityHref, auditEntityLabel, auditHistoryHref, isAuditEntityDeleted } from './audit-entity-target'
 
 describe('audit entity target', () => {
-  it('labels customers, vehicles, invoices and orders from the snapshots (after first, then before)', () => {
-    expect(auditEntityLabel({ entityType: 'Customer', before: null, after: { first_name: 'Anna', last_name: 'Huber' } })).toBe('Anna Huber')
-    expect(auditEntityLabel({ entityType: 'Customer', before: null, after: { company_name: 'Huber GmbH', first_name: 'A', last_name: 'H' } })).toBe('Huber GmbH')
-    expect(auditEntityLabel({ entityType: 'Customer', before: { first_name: 'Karl', last_name: 'Weg' }, after: null })).toBe('Karl Weg')
-    expect(auditEntityLabel({ entityType: 'Vehicle', before: null, after: { plate: 'W-123AB', make: 'VW' } })).toBe('W-123AB')
-    expect(auditEntityLabel({ entityType: 'Vehicle', before: null, after: { make: 'VW', model: 'Golf' } })).toBe('VW Golf')
-    expect(auditEntityLabel({ entityType: 'Invoice', before: null, after: { invoice_number: 'RE-2026-0007' } })).toBe('RE-2026-0007')
-    expect(auditEntityLabel({ entityType: 'Invoice', before: null, after: { invoice_number: null, draft_number: 'RE-D-4' } })).toBe('RE-D-4')
-    expect(auditEntityLabel({ entityType: 'WorkshopOrder', before: { order_number: 'WO-1' }, after: null })).toBe('WO-1')
+  it.each([
+    ['person customer', { entityType: 'Customer', before: null, after: { first_name: 'Anna', last_name: 'Huber' } }, 'Anna Huber'],
+    ['company customer', { entityType: 'Customer', before: null, after: { company_name: 'Huber GmbH', first_name: 'A', last_name: 'H' } }, 'Huber GmbH'],
+    ['deleted customer (before only)', { entityType: 'Customer', before: { first_name: 'Karl', last_name: 'Weg' }, after: null }, 'Karl Weg'],
+    ['vehicle with plate', { entityType: 'Vehicle', before: null, after: { plate: 'W-123AB', make: 'VW' } }, 'W-123AB'],
+    ['vehicle without plate', { entityType: 'Vehicle', before: null, after: { make: 'VW', model: 'Golf' } }, 'VW Golf'],
+    ['finalized invoice', { entityType: 'Invoice', before: null, after: { invoice_number: 'RE-2026-0007' } }, 'RE-2026-0007'],
+    ['draft invoice', { entityType: 'Invoice', before: null, after: { invoice_number: null, draft_number: 'RE-D-4' } }, 'RE-D-4'],
+    ['workshop order', { entityType: 'WorkshopOrder', before: { order_number: 'WO-1' }, after: null }, 'WO-1'],
+    ['no snapshot', { entityType: 'Customer', before: null, after: null }, ''],
+    ['unusable snapshot', { entityType: 'Customer', before: [], after: 'x' }, ''],
+    ['type without label', { entityType: 'ImportJob', before: null, after: { name: 'x' } }, ''],
+  ])('labels %s', (_name, log, expected) => {
+    expect(auditEntityLabel(log)).toBe(expected)
   })
 
-  it('returns an empty label without a usable snapshot or for other types', () => {
-    expect(auditEntityLabel({ entityType: 'Customer', before: null, after: null })).toBe('')
-    expect(auditEntityLabel({ entityType: 'Customer', before: [], after: 'x' })).toBe('')
-    expect(auditEntityLabel({ entityType: 'ImportJob', before: null, after: { name: 'x' } })).toBe('')
+  it.each([
+    ['Customer', 'c 1', '/customers/c%201'],
+    ['Vehicle', 'v1', '/vehicles/v1'],
+    ['Invoice', 'i1', '/sales/invoices/i1'],
+    ['WorkshopOrder', 'w1', '/workshop/orders/w1'],
+    ['ImportJob', 'j1', null],
+  ])('links %s to its detail page', (entityType, entityId, href) => {
+    expect(auditEntityHref({ entityType, entityId, action: 'UPDATE' })).toBe(href)
   })
 
-  it('links the four record types to their detail page', () => {
-    const none = new Set<string>()
-    expect(auditEntityHref({ entityType: 'Customer', entityId: 'c 1', action: 'UPDATE' }, none)).toBe('/customers/c%201')
-    expect(auditEntityHref({ entityType: 'Vehicle', entityId: 'v1', action: 'CREATE' }, none)).toBe('/vehicles/v1')
-    expect(auditEntityHref({ entityType: 'Invoice', entityId: 'i1', action: 'UPDATE' }, none)).toBe('/sales/invoices/i1')
-    expect(auditEntityHref({ entityType: 'WorkshopOrder', entityId: 'w1', action: 'UPDATE' }, none)).toBe('/workshop/orders/w1')
-    expect(auditEntityHref({ entityType: 'ImportJob', entityId: 'j1', action: 'UPDATE' }, none)).toBeNull()
-  })
-
-  it('does not link deleted records, also not their earlier entries on the page', () => {
-    const logs = [
-      { entityType: 'Customer', entityId: 'c1', action: 'DELETE' as const },
-      { entityType: 'Customer', entityId: 'c1', action: 'UPDATE' as const },
-    ]
-    const deleted = auditDeletedIds(logs)
-    expect(auditEntityHref(logs[0]!, deleted)).toBeNull()
-    expect(auditEntityHref(logs[1]!, deleted)).toBeNull()
+  it('does not link deleted records, also not their UPDATE rows when the server flags them', () => {
+    expect(auditEntityHref({ entityType: 'Customer', entityId: 'c1', action: 'DELETE' })).toBeNull()
+    expect(auditEntityHref({ entityType: 'Customer', entityId: 'c1', action: 'UPDATE', entityDeleted: true })).toBeNull()
+    expect(isAuditEntityDeleted({ action: 'UPDATE', entityDeleted: false })).toBe(false)
   })
 
   it('builds the filtered audit log link', () => {

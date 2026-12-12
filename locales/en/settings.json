@@ -657,7 +657,7 @@
       "timestamp": "Timestamp",
       "action": "Action",
       "entityType": "Entity Type",
-      "entityId": "Record",
+      "entityId": "Entity",
       "actor": "Actor",
       "changedFields": "Changed Fields"
     },

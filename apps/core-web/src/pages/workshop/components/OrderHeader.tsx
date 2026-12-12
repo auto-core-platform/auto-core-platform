@@ -184,7 +184,7 @@ export function OrderTopBar({
                 </Button>
               ) : null}
               <OrderJobCardPdfButton order={order} />
-              <AuditHistoryLink entityType="WorkshopOrder" entityId={order.id} />
+              <AuditHistoryLink record="workshop_order" id={order.id} />
             </div>
           </div>
         </CardContent>

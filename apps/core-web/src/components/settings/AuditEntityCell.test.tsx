@@ -6,10 +6,10 @@ import { AuditEntityCell } from './AuditEntityCell'
 
 const base = { id: 'a', entityType: 'Customer', entityId: '2d2b0d18-9034-4c1e', action: 'UPDATE', before: null, after: { first_name: 'Anna', last_name: 'Huber' } } as unknown as AuditLog
 
-function renderCell(log: AuditLog, deleted: string[] = []) {
+function renderCell(log: AuditLog) {
   return render(
     <MemoryRouter>
-      <AuditEntityCell log={log} deletedIds={new Set(deleted)} />
+      <AuditEntityCell log={log} />
     </MemoryRouter>,
   )
 }
@@ -23,8 +23,15 @@ describe('AuditEntityCell', () => {
     expect(screen.getByText('2d2b0d18')).toBeInTheDocument()
   })
 
-  it('shows the name of a deleted record without a link', () => {
-    renderCell({ ...base, action: 'DELETE', before: base.after, after: null } as AuditLog)
+  it('shows the name of a DELETE row without link and without repeating the status', () => {
+    renderCell({ ...base, action: 'DELETE', entityDeleted: true, before: base.after, after: null } as AuditLog)
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText('Anna Huber')).toBeInTheDocument()
+    expect(screen.queryByText(/gelöscht/)).toBeNull()
+  })
+
+  it('shows an UPDATE row of a record deleted elsewhere without link and with the marker', () => {
+    renderCell({ ...base, entityDeleted: true } as AuditLog)
     expect(screen.queryByRole('link')).toBeNull()
     expect(screen.getByText(/Anna Huber \(gelöscht\)/)).toBeInTheDocument()
   })

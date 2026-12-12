@@ -102,7 +102,7 @@ function InvoiceDetailActions({
             access={access}
           />
         ) : null}
-        <AuditHistoryLink entityType="Invoice" entityId={invoice.id} />
+        <AuditHistoryLink record="invoice" id={invoice.id} />
         <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
         <RegistryActionButton
           action={downloadPdf}

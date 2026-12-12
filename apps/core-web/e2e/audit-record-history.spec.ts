@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -31,8 +31,10 @@ const entry = (overrides: Record<string, unknown>) => ({
 })
 
 const auditRows = [
-  entry({ id: 'a1', entityType: 'Customer', entityId: CUSTOMER_ID, after: { first_name: 'Anna', last_name: 'Huber' } }),
-  entry({ id: 'a2', entityType: 'Customer', entityId: GONE_ID, action: 'DELETE', before: { first_name: 'Karl', last_name: 'Gelöscht' }, after: null }),
+  entry({ id: 'a1', entityType: 'Customer', entityId: CUSTOMER_ID, entityDeleted: false, after: { first_name: 'Anna', last_name: 'Huber' } }),
+  entry({ id: 'a2', entityType: 'Customer', entityId: GONE_ID, action: 'DELETE', entityDeleted: true, before: { first_name: 'Karl', last_name: 'Gelöscht' }, after: null }),
+  // The server flags earlier rows of a deleted record too, whatever page or action filter they are on.
+  entry({ id: 'a3', entityType: 'Customer', entityId: GONE_ID, action: 'UPDATE', entityDeleted: true, occurredAt: '2026-11-19T12:00:00.000Z', after: { first_name: 'Karl', last_name: 'Gelöscht' } }),
 ]
 
 async function installApi(page: Page, role: 'ADMIN' | 'ACCOUNTING', auditRequests: URL[] = []) {
@@ -92,16 +94,17 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
-    test('WHEN a record was deleted THEN the log names it without a link', async ({ page }, testInfo) => {
+    test('WHEN a record was deleted THEN all its rows name it without a link, also its UPDATE row', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await installApi(page, 'ADMIN')
       await page.goto('/settings/audit-logs')
 
       await expect(page.getByTestId('audit-entity-cell').getByRole('link', { name: 'Anna Huber' })).toBeVisible()
       const deleted = page.getByTestId('audit-entity-cell').filter({ hasText: 'Karl Gelöscht' })
-      await expect(deleted).toBeVisible()
-      await expect(deleted).toContainText('gelöscht')
+      await expect(deleted).toHaveCount(2)
       await expect(deleted.getByRole('link')).toHaveCount(0)
+      // Only the UPDATE row carries the marker; the DELETE row already shows the status badge.
+      await expect(page.getByTestId('audit-entity-cell').filter({ hasText: '(gelöscht)' })).toHaveCount(1)
       await testInfo.attach(`audit-history-deleted-no-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
@@ -116,5 +119,109 @@ for (const width of [375, 1280] as const) {
       await testInfo.attach(`audit-history-accounting-hidden-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
+  })
+}
+
+const VEHICLE_ID = 'veh-audit-001'
+const INVOICE_ID = 'inv-audit-001'
+const ORDER_ID = 'wo-audit-001'
+
+const vehicleDetail = {
+  ...createMockVehicleListItem({ id: VEHICLE_ID, year: 2020, make: 'Peugeot', model: '3008', plate: 'W-2196' }),
+  sales_orders: [],
+  workshop_orders: [],
+  invoices: [],
+  customer: createMockCustomer({ first_name: 'Andrea', last_name: 'Steiner' }),
+  sales: [],
+}
+
+const invoiceDetail = {
+  id: INVOICE_ID,
+  status: 'FINALIZED',
+  invoice_number: 'RE-2026-2196',
+  date: '2026-09-21T00:00:00.000Z',
+  due_date: '2026-10-05T00:00:00.000Z',
+  total_net: '100.00',
+  total_tax: '20.00',
+  total_gross: '120.00',
+  tax_mode: 'STANDARD',
+  workshop_order_id: null,
+  customer: { id: 'cust-inv', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', company_name: null, email: 'jane@example.com', phone: null },
+  items: [],
+}
+
+const workshopOrder = {
+  ...createMockWorkshopOrder({
+    id: ORDER_ID,
+    order_number: 'WO-2026-2196',
+    status: 'INTAKE',
+    customer: createMockCustomer({ id: 'cust-wo', first_name: 'Max', last_name: 'Muster' }),
+  }),
+  customer_id: 'cust-wo',
+}
+
+async function mockGet(page: Page, path: string | RegExp, body: unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return route.fulfill(json(body))
+  })
+}
+
+const recordPages = [
+  {
+    key: 'vehicle',
+    path: `/vehicles/${VEHICLE_ID}`,
+    href: `/settings/audit-logs?auditEntityType=Vehicle&auditEntityId=${VEHICLE_ID}`,
+    mock: async (page: Page) => {
+      await mockGet(page, `/api/vehicles/${VEHICLE_ID}`, vehicleDetail)
+      await mockGet(page, `/api/vehicles/${VEHICLE_ID}/parties`, { data: [], suggested_bill_to: null })
+      await mockGet(page, `/api/vehicles/${VEHICLE_ID}/inspection-records`, [])
+      await mockGet(page, `/api/vehicles/${VEHICLE_ID}/pickerl-open-order`, null)
+      await mockGet(page, '/api/inspection-source-connections', { data: [] })
+      await mockGet(page, `/api/vehicles/${VEHICLE_ID}/notices`, { data: [] })
+      await mockGet(page, /\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
+    },
+  },
+  {
+    key: 'invoice',
+    path: `/sales/invoices/${INVOICE_ID}`,
+    href: `/settings/audit-logs?auditEntityType=Invoice&auditEntityId=${INVOICE_ID}`,
+    mock: async (page: Page) => {
+      await mockGet(page, `/api/sales/invoices/${INVOICE_ID}`, invoiceDetail)
+    },
+  },
+  {
+    key: 'workshop-order',
+    path: `/workshop/orders/${ORDER_ID}`,
+    href: `/settings/audit-logs?auditEntityType=WorkshopOrder&auditEntityId=${ORDER_ID}`,
+    mock: async (page: Page) => {
+      await mockGet(page, `/api/workshop/orders/${ORDER_ID}`, workshopOrder)
+      await mockGet(page, `/api/workshop/orders/${ORDER_ID}/estimates`, { data: [] })
+      await mockGet(page, `/api/workshop/orders/${ORDER_ID}/communications`, { data: [] })
+      await mockGet(page, '/api/workshop/resources', { mechanics: [], bays: [] })
+      await mockGet(page, /\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
+    },
+  },
+]
+
+for (const width of [375, 1280] as const) {
+  test.describe(`Change history action on record pages at ${width}px (AUT-2196)`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    for (const record of recordPages) {
+      test(`WHEN an admin opens the ${record.key} page THEN "Änderungsverlauf" is a 44px link to the filtered log`, async ({ page }, testInfo) => {
+        await installApi(page, 'ADMIN')
+        await record.mock(page)
+        await page.goto(record.path)
+
+        const link = page.getByTestId('audit-history-link')
+        await expect(link).toBeVisible()
+        await expect(link).toContainText(deCommon.actions.auditHistory)
+        await expect(link).toHaveAttribute('href', record.href)
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await link.scrollIntoViewIfNeeded()
+        await testInfo.attach(`audit-history-${record.key}-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
   })
 }

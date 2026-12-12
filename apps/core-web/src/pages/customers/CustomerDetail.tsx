@@ -120,7 +120,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                 access={access}
               />
               <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
-              <AuditHistoryLink entityType='Customer' entityId={customer.id} />
+              <AuditHistoryLink record='customer' id={customer.id} />
             </div>
           </div>
         }

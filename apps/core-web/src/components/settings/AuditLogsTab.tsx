@@ -14,7 +14,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { useTenantMembers } from '@/api/tenant-members'
 import { AuditEntityCell } from './AuditEntityCell'
-import { auditDeletedIds } from './audit-entity-target'
 import { AuditLogFilters } from './AuditLogFilters'
 import {
   auditPresetRange,
@@ -96,7 +95,6 @@ export function AuditLogsTab() {
   const { data: members } = useTenantMembers({ limit: 100, includeInactive: true })
 
   const logs = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-  const deletedIds = React.useMemo(() => auditDeletedIds(logs), [logs])
   const pageCount = Math.max(1, responseData?.meta.totalPages ?? 1)
 
   const handleRowClick = React.useCallback((log: AuditLog) => {
@@ -138,7 +136,7 @@ export function AuditLogsTab() {
         accessorKey: 'entityId',
         meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityId')} />,
-        cell: ({ row }) => <AuditEntityCell log={row.original} deletedIds={deletedIds} />,
+        cell: ({ row }) => <AuditEntityCell log={row.original} />,
       },
       {
         id: 'actor',
@@ -210,7 +208,7 @@ export function AuditLogsTab() {
         ),
       },
     ],
-    [deletedIds, handleRowClick, t, timezone],
+    [handleRowClick, t, timezone],
   )
 
   return (

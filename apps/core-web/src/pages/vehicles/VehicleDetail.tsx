@@ -86,7 +86,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} access={access} />
           <RegistryActionButton className='max-sm:flex-1' variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
           <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
-          <AuditHistoryLink entityType='Vehicle' entityId={vehicle.id} />
+          <AuditHistoryLink record='vehicle' id={vehicle.id} />
         </div>
       </div>
 

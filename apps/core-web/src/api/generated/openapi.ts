@@ -9858,6 +9858,8 @@ export interface components {
              * @description Timestamp when mutation occurred
              */
             occurredAt: string;
+            /** @description True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page */
+            entityDeleted?: boolean;
         };
         AuditLogPaginationMetaDto: {
             /**
