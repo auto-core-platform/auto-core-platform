@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { AutoCorePage } from '../pom/AutoCorePage'
-import { mockEmployeeSideEndpoints, watchForErrors } from '../utils/hr-employee-mocks'
+import { mockEmployeesApi, watchForErrors } from '../utils/hr-employee-mocks'
 
 /** Shared mocks for the employee detail work-schedule specs (AUT-1396, AUT-1414). */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -50,13 +50,7 @@ const scheduleOf = (days: Day[]) => ({
 export async function openSchedule(page: Page, days: Day[], width: number) {
   await page.setViewportSize({ width, height: 900 })
   const problems = watchForErrors(page)
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
-  )
-  await mockEmployeeSideEndpoints(page, EMPLOYEE_ID, scheduleOf(days))
+  await mockEmployeesApi(page, { employee, schedule: scheduleOf(days) })
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill(json([{ id: 'site-1', name: 'Hauptstandort' }])),
   )

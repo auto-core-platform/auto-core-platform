@@ -141,7 +141,7 @@ function ScheduleDaysTable({
           {t('workSchedule.breakHint', { days: missingBreakDays.join(', ') })}
         </p>
       ) : null}
-      <div className='rounded-md border'>
+      <div className='rounded-md border max-sm:-mx-2'>
         <Table className='[&_td]:px-0.5 [&_th]:px-0.5 sm:[&_td]:px-1.5 sm:[&_th]:px-1.5'>
           <TableHeader>
             <TableRow>
@@ -420,7 +420,7 @@ export function WorkScheduleEditor({
       ) : null}
 
       {versionPanelOpen ? (
-        <div className='space-y-4 rounded-md border border-dashed p-2 sm:p-4' data-testid='new-schedule-version'>
+        <div className='space-y-4 rounded-md border border-dashed p-4' data-testid='new-schedule-version'>
           <div className='space-y-2'>
             <Label htmlFor='schedule-new-version-site'>{t('workSchedule.newVersionSite')}</Label>
             <select id='schedule-new-version-site' aria-label={t('workSchedule.newVersionSiteAria')} value={newVersionSiteId} onChange={(event) => setNewVersionSiteId(event.target.value)} className='h-10 rounded-md border px-3 text-base md:text-sm'>
