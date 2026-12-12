@@ -52,7 +52,8 @@ export function WorkshopOrderTyreSetsEmbed({ vehicleId, swapOrder }: { vehicleId
 
 function swapOrderOf(order: WorkshopOrder, isLocked: boolean): SwapOrder | undefined {
   if (isLocked || !order.customer_id) return undefined;
-  return { id: order.id, customerId: order.customer_id, vehicleId: order.vehicle.id, odometer: order.odometer, plate: order.vehicle.plate };
+  const bookable = order.purpose !== 'STOCK_PREP' && (order.status === 'SCHEDULED' || order.status === 'INTAKE') && Boolean(order.scheduled_start_at);
+  return { id: order.id, customerId: order.customer_id, vehicleId: order.vehicle.id, odometer: order.odometer, plate: order.vehicle.plate, bookable };
 }
 
 export function WorkshopOrderDetails() {

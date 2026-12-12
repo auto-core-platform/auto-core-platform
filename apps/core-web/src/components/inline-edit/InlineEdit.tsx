@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import type { ZodType } from 'zod'
+import { Textarea } from '@/components/ui/textarea'
 
 type InlineEditMode = 'text' | 'textarea'
 
@@ -358,7 +359,7 @@ function InlineTextareaInput({
 
   return (
     <div>
-      <textarea
+      <Textarea
         ref={textareaRef}
         rows={rows}
         value={draftValue}

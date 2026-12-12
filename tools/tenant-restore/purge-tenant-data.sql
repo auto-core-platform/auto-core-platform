@@ -183,6 +183,7 @@ VALUES
   ('sales_order_items'),
   ('scanner_receipt_reversals'),
   ('tyre_set_events'),
+  ('tyre_set_outbound_assignments'),
   ('tyre_set_preparations'),
   ('vehicle_equipment_free_text_items'),
   ('vehicle_equipment_selections'),
@@ -714,6 +715,10 @@ VALUES
   ('tyre_set_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_set_events', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tyre_set_events', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('tyre_set_outbound_assignments', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_outbound_assignments', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('tyre_set_outbound_assignments', 'tyre_sets', 'tenant_id,site_id,vehicle_id,tyre_set_id', 'tenant_id,site_id,vehicle_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_outbound_assignments', 'workshop_orders', 'tenant_id,site_id,vehicle_id,workshop_order_id', 'tenant_id,site_id,vehicle_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_set_preparations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_set_preparations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_set_preparations', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
@@ -1177,6 +1182,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_free_text_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_preparations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_outbound_assignments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

@@ -455,6 +455,8 @@ export function useUpdateInventoryItem(itemId: string) {
             retail_price: number
             unit?: string
             brandId?: number
+            /** Omitted keeps the group, null clears it. */
+            revenue_group_id?: number | null
         }) => {
             const response = await fetchWithAuth(`/api/inventory/${itemId}`, {
                 method: 'PATCH',

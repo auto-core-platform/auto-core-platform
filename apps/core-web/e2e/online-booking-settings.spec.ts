@@ -31,7 +31,13 @@ async function mockOnlineBooking(
   page: Page,
   options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean; openRequestCount?: number },
 ) {
-  const state = { enabled: options.enabled, types: [...(options.types ?? [])], openRequestCount: options.openRequestCount ?? 0 }
+  const state = {
+    enabled: options.enabled,
+    types: [...(options.types ?? [])],
+    openRequestCount: options.openRequestCount ?? 0,
+    rules: { minLeadHours: 24, maxDaysAhead: 42, dailyOnlineCap: 4, onlineSharePercent: 50, holdTtlHours: 24 },
+    patches: [] as Record<string, unknown>[],
+  }
   // The menu counter (AUT-1885) asks for the open-request summary on every page.
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/summary'), async (route) => {
     await route.fulfill({
@@ -43,6 +49,8 @@ async function mockOnlineBooking(
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { enabled?: boolean }
+      state.patches.push(body)
+      Object.assign(state.rules, Object.fromEntries(Object.entries(body).filter(([key]) => key in state.rules)))
       if (body.enabled !== undefined) state.enabled = body.enabled
       if (body.enabled === false) state.openRequestCount = 0
     }
@@ -55,6 +63,7 @@ async function mockOnlineBooking(
         siteId: state.enabled ? 'e2e-site-id' : null,
         publicSlug: state.enabled ? SLUG : null,
         emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
+        rules: state.enabled ? state.rules : null,
       }),
     })
   })
@@ -68,6 +77,7 @@ async function mockOnlineBooking(
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.types) })
   })
+  return state
 }
 
 async function setFlags(page: Page, flags: { enabled: boolean; role?: string }) {
@@ -187,6 +197,52 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await attach(page, testInfo, `online-booking-disabled-after-confirm-${lang}-${width}`)
     })
   }
+
+  test('AUT-2181: WHEN the lead time is set to 48 h THEN only that value is saved and shown after reload', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+    const errors = watchBrowserErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const lead = page.getByLabel('Vorlauf (Std.)')
+    await expect(lead).toHaveValue('24')
+    await expect(page.getByLabel('Horizont (Tage)')).toHaveValue('42')
+    await expectTapTarget(lead)
+    await attach(page, testInfo, 'online-booking-rules-default-de-375')
+
+    await lead.fill('48')
+    await page.getByRole('button', { name: 'Regeln speichern' }).click()
+    await expect(page.getByText('Regeln gespeichert')).toBeVisible()
+    expect(state.patches).toEqual([{ minLeadHours: 48 }])
+    await expectNoOverflow(page)
+    await lead.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-rules-saved-de-375')
+
+    await page.reload()
+    await expect(page.getByLabel('Vorlauf (Std.)')).toHaveValue('48')
+    await page.getByLabel('Vorlauf (Std.)').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-rules-after-reload-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-2181: WHEN a value is out of range THEN saving is blocked', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await mockSettingsBootstrap(page)
+    const state = await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const hold = page.getByLabel('Reservierung (Std.)')
+    await hold.fill('100')
+    await expect(hold).toHaveAttribute('aria-invalid', 'true')
+    const save = page.getByRole('button', { name: 'Regeln speichern' })
+    await expect(save).toBeDisabled()
+    expect(state.patches).toEqual([])
+    await save.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-rules-invalid-de-375')
+  })
 
   test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
