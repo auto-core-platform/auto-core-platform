@@ -375,6 +375,14 @@ describe('StockTransferDetail', () => {
       expect(screen.getByRole('link', { name: 'WA-1009' })).toHaveAttribute('href', '/workshop/orders/order-9')
     })
 
+    it('never shows the internal order id when the order number is unknown', () => {
+      setup({ transfer: { workshopOrderId: 'order-uuid-9', workshopOrderNumber: null } })
+      renderPage()
+
+      expect(screen.queryByText('order-uuid-9')).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'order-uuid-9' })).not.toBeInTheDocument()
+    })
+
     it('shows none of the context fields for a request without them', () => {
       renderPage()
 

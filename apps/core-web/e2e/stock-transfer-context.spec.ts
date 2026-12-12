@@ -137,6 +137,8 @@ for (const width of [375, 1280]) {
 
       await expect(page).toHaveURL(/\/stock-transfers$/)
       await expect(page.getByText(copy.create.failed).first()).toBeVisible()
+      await expect(page.locator('[data-table-row="true"]').first()).not.toContainText(ORDER_ID)
+      await expect(page.locator('body')).not.toContainText(ORDER_ID)
       await testInfo.attach(`transfer-context-create-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
