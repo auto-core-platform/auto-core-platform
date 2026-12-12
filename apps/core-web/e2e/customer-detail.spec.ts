@@ -872,6 +872,14 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
     });
 
     await test.step('Fahrzeuge at 375, 390 and 1280: FIN is visible without inner scroll or page overflow', async () => {
+      // AUT-1756: no console, page or API errors on the Fahrzeuge tab. Shell calls this flow does not care about answer empty.
+      for (const path of ['/api/saved-views', `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, '/api/finance/receivables/summary']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await ensureDefaultScopeContextHandshake(page);
+      const errors = trackErrors(page);
       for (const width of PHONE_WIDTHS) {
         await page.setViewportSize({ width, height: 812 });
         await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
@@ -915,6 +923,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      expect(errors).toEqual([]);
     });
   });
 });
