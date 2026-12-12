@@ -120,7 +120,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
       { key: 'vehicle', labelKey: 'dashboard.fields.vehicle', type: 'categorical' },
       { key: 'customer', labelKey: 'dashboard.fields.customer', type: 'categorical' },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'pickerlStatus' },
-      { key: 'dueMonth', labelKey: 'dashboard.fields.dueMonth', type: 'categorical' },
+      { key: 'dueMonth', labelKey: 'dashboard.fields.dueMonth', type: 'categorical', enumFormat: 'isoMonth' },
     ],
   },
 ]

@@ -1,4 +1,5 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
+import { formatIsoMonth } from '@/lib/format'
 import { formatPickerlStatusLabel, formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n/enum-labels'
 import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 import type { DashboardWidgetEnumFormat, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
@@ -27,6 +28,7 @@ export function formatFieldValue(value: unknown, source: DashboardWidgetTableSou
   const format: DashboardWidgetEnumFormat | undefined = source.fields.find((field) => field.key === fieldKey)?.enumFormat
   if (!text || !format) return text
   if (format === 'status') return formatStatusLabel(text)
+  if (format === 'isoMonth') return formatIsoMonth(text)
   if (format === 'pickerlStatus') return formatPickerlStatusLabel(text)
   return translateEnumWithGenericFallback('customerType', text)
 }

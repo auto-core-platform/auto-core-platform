@@ -1063,7 +1063,7 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
 
 test.describe('Pickerl grace period (AUT-1809)', () => {
   const graceRows = [
-    { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 },
+    { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', last_inspected_on: '2018-03-05', latest_valid_until: '2026-12-31', days_remaining: 25 },
     { id: 'v-soon', plate: 'G-482UA', status: 'DUE_SOON', due_month: '2027-01', latest_valid_until: '2027-05-31', days_remaining: 176 },
     { id: 'v-expired', plate: 'W-PK04', status: 'OVERDUE', due_month: '2026-07', latest_valid_until: '2026-11-30', days_remaining: null },
   ]
@@ -1088,6 +1088,7 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
               pickerl_due: {
                 status: row.status,
                 due_month: row.due_month,
+                last_inspected_on: row.last_inspected_on,
                 latest_valid_until: row.latest_valid_until,
                 days_remaining: row.days_remaining,
                 warnings: [],
@@ -1099,6 +1100,26 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
       })
     })
   }
+
+  test('dates show as TT.MM.JJJJ and due month as MM/JJJJ (AUT-1816, desktop and 375)', async ({ page }, testInfo) => {
+    await mockGraceList(page)
+    for (const viewport of [{ name: 'desktop', width: 1280, height: 800 }, { name: '375', width: 375, height: 812 }]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await page.goto('/vehicles/pickerl-due?filter_window=30')
+      await page.waitForLoadState('networkidle')
+      const row = page.locator('tr, li', { hasText: 'W-PK05' }).last()
+      await expect(row).toContainText('08/2026')
+      await expect(row).not.toContainText('2026-08')
+      if (viewport.name === 'desktop') {
+        await expect(row).toContainText('05.03.2018')
+        await expect(row).not.toContainText('Mar 5, 2018')
+      }
+      await testInfo.attach(`pickerl-due-date-formats-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+  })
 
   test('status filter offers "In Nachfrist" and sends status=IN_GRACE to the API', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })

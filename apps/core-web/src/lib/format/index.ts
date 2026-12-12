@@ -4,6 +4,7 @@ export {
   formatDate,
   formatIsoDateLong,
   formatIsoDateOnly,
+  formatIsoMonth,
   formatDateLabel,
   formatDateTime,
   formatDateShort,

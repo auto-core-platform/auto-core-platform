@@ -33,6 +33,20 @@ function renderGraceCell(row: PickerlDueRow) {
 
 afterEach(cleanup)
 
+describe('Pickerl date formats (AUT-1816)', () => {
+  it('formats last inspection as TT.MM.JJJJ and due month as MM/JJJJ', () => {
+    const row = rowWith({ status: 'DUE_SOON', due_month: '2026-08', last_inspected_on: '2018-03-05' })
+    expect(row.lastInspection).toBe('05.03.2018')
+    expect(row.dueMonth).toBe('08/2026')
+  })
+
+  it('shows the placeholder without data', () => {
+    const row = rowWith({ status: 'UNKNOWN', due_month: null, last_inspected_on: null })
+    expect(row.lastInspection).toBeNull()
+    expect(row.dueMonth).toBe('—')
+  })
+})
+
 describe('Pickerl grace column (AUT-1809)', () => {
   it('maps grace end and remaining days from the API', () => {
     const row = rowWith({ status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 })

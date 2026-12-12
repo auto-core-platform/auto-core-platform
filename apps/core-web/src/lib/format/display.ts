@@ -80,6 +80,12 @@ export function formatIsoDateOnly(
   return formatDate(new Date(utc), options)
 }
 
+/** Calendar month (`YYYY-MM`) as printed on the Pickerl sticker: `MM/YYYY`. */
+export function formatIsoMonth(value: string | null | undefined): string {
+  const match = value ? /^(\d{4})-(\d{2})/.exec(value) : null
+  return match ? `${match[2]}/${match[1]}` : (value ?? missingPlaceholder())
+}
+
 export function formatDate(
   value: Date | string | null | undefined,
   options?: { timeZone?: string },
