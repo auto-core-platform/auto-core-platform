@@ -74,6 +74,7 @@ const WRITER_MODELS = [
   'externalIdMapping',
   'customerConsentUnsubscribeToken',
   'customerCommunicationState',
+  'customerDunningBlock',
   'vendorArticle',
 ] as const;
 
@@ -940,6 +941,23 @@ describe('ImportUndoService', () => {
         (entry) => entry.entity_type === 'ImportJob',
       );
       expect(jobAudit?.actor_user_id).toBe('admin-user');
+    });
+
+    it('deletes the dunning block of a created customer before the customer', async () => {
+      const harness = createHarness({
+        rows: [makeRow(1, ImportRowAction.CREATE, 'cust-1')],
+      });
+      const prisma = harness.prisma as any;
+
+      const job = await harness.service.undoJob(JOB_ID);
+
+      expect(job.status).toBe(ImportJobStatus.UNDONE);
+      expect(prisma.customerDunningBlock.deleteMany).toHaveBeenCalledWith({
+        where: { tenant_id: expect.any(String), customer_id: 'cust-1' },
+      });
+      expect(
+        prisma.customerDunningBlock.deleteMany.mock.invocationCallOrder[0],
+      ).toBeLessThan(prisma.customer.deleteMany.mock.invocationCallOrder[0]);
     });
 
     it('undoes the applied rows of a FAILED job and keeps FAILED as the resume status', async () => {
