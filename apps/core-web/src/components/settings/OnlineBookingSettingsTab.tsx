@@ -293,7 +293,9 @@ export function OnlineBookingSettingsTab() {
           <AlertDialogFooter>
             <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction className="max-sm:min-h-11" onClick={() => void saveEnabled(false)}>
-              {t('settings:onlineBooking.disableConfirm')}
+              {settings.openRequestCount > 0
+                ? t('settings:onlineBooking.disableConfirm')
+                : t('settings:onlineBooking.disableConfirmPlain')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

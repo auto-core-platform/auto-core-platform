@@ -149,6 +149,11 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .send({ enabled: true })
       .expect(403);
     await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asSales())
+      .send({ createLink: true })
+      .expect(403);
+    await request(app.getHttpServer())
       .get('/api/online-booking/settings')
       .set(asTech())
       .expect(403);

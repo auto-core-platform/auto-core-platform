@@ -2234,7 +2234,7 @@
     "sites": {
       "title": "Sites",
       "info": "The switch applies to all sites. Each site needs its own booking link.",
-      "current": "Current",
+      "current": "Current site",
       "linkActive": "Link active",
       "notSetUp": "Not set up",
       "createLink": "Create link",
@@ -2297,7 +2297,8 @@
     "disableTitle": "Turn off online booking?",
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
     "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
-    "disableConfirm": "Turn off and cancel"
+    "disableConfirm": "Turn off and cancel",
+    "disableConfirmPlain": "Turn off"
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",

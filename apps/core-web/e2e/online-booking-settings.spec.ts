@@ -159,7 +159,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await expect(toggle).toBeVisible()
       if (await toggle.isChecked()) {
         await toggle.click()
-        await page.getByRole('button', { name: 'Ausschalten und absagen' }).click()
+        await page.getByRole('button', { name: 'Ausschalten', exact: true }).click()
         await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       }
 
@@ -175,7 +175,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await attach(page, testInfo, `online-booking-on-de-${width}`)
 
       await toggle.click()
-      await page.getByRole('button', { name: 'Ausschalten und absagen' }).click()
+      await page.getByRole('button', { name: 'Ausschalten', exact: true }).click()
       await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
       await attach(page, testInfo, `online-booking-toggled-off-de-${width}`)
@@ -317,6 +317,8 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await page.goto('/settings/online-booking')
     await page.getByRole('checkbox', { name: 'Online-Buchung aktiv' }).click()
     await expect(page.getByTestId('online-booking-disable-dialog')).toContainText('Graz, Wien')
+    await expect(page.getByRole('button', { name: 'Ausschalten', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ausschalten und absagen' })).toHaveCount(0)
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-disable-sites-de-375')
   })

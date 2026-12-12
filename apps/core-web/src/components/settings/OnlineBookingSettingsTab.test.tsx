@@ -219,6 +219,7 @@ describe('OnlineBookingSettingsTab', () => {
     const graz = await screen.findByTestId('online-booking-site-site-1')
     expect(graz).toHaveTextContent('Graz')
     expect(graz).toHaveTextContent('Nicht eingerichtet')
+    expect(graz).toHaveTextContent('Aktueller Standort')
     expect(screen.getByTestId('online-booking-site-site-2')).toHaveTextContent('/book/wien-ab12cd')
     expect(screen.getByText('Buchungslink: Graz')).toBeVisible()
 
@@ -232,6 +233,8 @@ describe('OnlineBookingSettingsTab', () => {
 
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' }))
     expect(await screen.findByTestId('online-booking-disable-dialog')).toHaveTextContent('Graz, Wien')
+    expect(screen.getByRole('button', { name: 'Ausschalten' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Ausschalten und absagen' })).not.toBeInTheDocument()
     expect(patchCalls()).toHaveLength(0)
   })
 
