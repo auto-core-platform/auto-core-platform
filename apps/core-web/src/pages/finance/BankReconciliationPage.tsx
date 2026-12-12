@@ -101,7 +101,7 @@ export default function BankReconciliationPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.xml"
+              accept=".xml,application/xml,text/xml"
               className="sr-only"
               aria-label={t('bankReconciliation.aria.uploadInput')}
               onChange={(event) => {
@@ -131,6 +131,10 @@ export default function BankReconciliationPage() {
           </>
         }
       />
+
+      <p className="-mt-3 text-sm text-muted-foreground" data-testid="bank-statement-format-hint">
+        {t('bankReconciliation.uploadFormatHint')}
+      </p>
 
       <BankImportStatus />
       <BankTransactionFilterBar

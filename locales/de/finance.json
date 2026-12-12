@@ -903,6 +903,7 @@
   "bankReconciliation": {
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
+    "uploadFormatHint": "Format: camt.053 (XML) – im Online-Banking unter „Kontoauszug exportieren“",
     "uploading": "Wird hochgeladen…",
     "uploadSuccess": "{{imported}} Umsätze importiert ({{duplicates}} Duplikate übersprungen).",
     "openLegalEntitySettings": "Zu den Einstellungen",
