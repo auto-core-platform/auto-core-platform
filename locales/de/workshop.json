@@ -1210,10 +1210,13 @@
     "loading": "Wird geladen …",
     "utilisation": "Auslastung",
     "productivity": "Leistungsgrad",
+    "laborRevenue": "Arbeit netto",
+    "soldHours": "Fakturierte Stunden",
+    "closedOrders": "Abgerechnete Aufträge",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
-    "empty": "Noch keine Workshop-Daten für diesen Monat.",
-    "reportLink": "Zum Workshop-Bericht"
+    "empty": "Noch keine Werkstattdaten für diesen Monat.",
+    "reportLink": "Zum Werkstatt-Bericht"
   },
   "quickRegister": {
     "error": "Fahrzeug konnte nicht registriert werden",

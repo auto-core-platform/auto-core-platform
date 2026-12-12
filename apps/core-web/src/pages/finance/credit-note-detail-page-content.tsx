@@ -27,6 +27,7 @@ import {
   CreditNoteDialogs,
   CreditNoteInfoCard,
   CreditNoteTitle,
+  useCreditNoteTitleText,
   CreditNoteTotalsCard,
 } from './credit-note-detail-sections'
 import { useCreditNoteAccess, useCreditNoteActions } from './useCreditNoteActions'
@@ -163,8 +164,8 @@ export default function CreditNoteDetailPage() {
 
   const { id = '' } = useParams<{ id: string }>()
   const { data: creditNote, isLoading, isError, error } = useCreditNote(id)
-  useDocumentTitle(creditNote?.creditNumber)
   const { data: originalInvoice } = useInvoice(creditNote?.originalInvoiceId ?? '')
+  useDocumentTitle(useCreditNoteTitleText(creditNote, originalInvoice))
   const { access, canEditDraft } = useCreditNoteAccess(creditNote)
   const draft = useCreditNoteDraft({
     id,
@@ -198,7 +199,7 @@ export default function CreditNoteDetailPage() {
     <div className="space-y-6">
       <PageHeader
         className="mb-0"
-        title={<CreditNoteTitle creditNote={creditNote} />}
+        title={<CreditNoteTitle creditNote={creditNote} originalInvoice={originalInvoice} />}
         actions={
           <CreditNoteHeaderActions
             creditNote={creditNote}

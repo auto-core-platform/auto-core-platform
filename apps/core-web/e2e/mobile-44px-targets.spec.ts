@@ -914,6 +914,36 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
   })
 })
 
+/** AUT-1263: dashboard wording uses the source name instead of "Positionen" and German "Werkstatt" instead of "Workshop". */
+test.describe('Dashboard terminology (AUT-1263)', () => {
+  test('WHEN the dashboard shows a count metric and the workshop KPI card THEN no "Positionen gesamt" or "Workshop" appears', async ({ page }, testInfo) => {
+    await mockDashboardWidgets(page)
+    await new AutoCorePage(page, '').navigate('/dashboard')
+    await expect(page.getByRole('link', { name: deWorkshop.kpi.reportLink })).toBeVisible()
+    const main = page.locator('main')
+    await expect(main.getByText(/Positionen gesamt/i)).toHaveCount(0)
+    await expect(main.getByText(/Workshop/)).toHaveCount(0)
+
+    const kpiTitle = main.getByRole('heading', { name: deWorkshop.kpi.title })
+    const neighbourTitle = main.locator('h2:has(a)').filter({ hasNotText: deWorkshop.kpi.title }).first()
+    const style = (title: Locator) =>
+      title.evaluate((element) => {
+        const computed = getComputedStyle(element)
+        return { fontSize: computed.fontSize, fontWeight: computed.fontWeight, color: computed.color }
+      })
+    await expect(neighbourTitle).toBeVisible()
+    expect(await style(kpiTitle)).toEqual(await style(neighbourTitle))
+    await kpiTitle.scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'dashboard-kpi-title-style-de-1280')
+
+    const metric = main.getByRole('button', { name: /Werkstattaufträge/ }).filter({ hasText: /^\d+\+?\s*Werkstattaufträge$/i })
+    await expect(metric).toBeVisible()
+    await metric.scrollIntoViewIfNeeded()
+    await expect(metric).toHaveAttribute('title', 'Liste öffnen')
+    await shot(page, testInfo, 'dashboard-count-metric-label-de-1280')
+  })
+})
+
 /** AUT-1262: the 44px rule follows the input type (`pointer: coarse`), not the width, so a touch tablet gets it too. */
 test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })

@@ -218,6 +218,35 @@ async function createCustomer(
   );
 }
 
+/** Restriction fields this run sets, with the before values the undo restores. */
+function planLegacyRestriction(
+  before: {
+    legacy_restricted_at: Date | null;
+    legacy_restricted_reason: string | null;
+  },
+  payload: Record<string, unknown>,
+): {
+  before: Record<string, null | string>;
+  update: Prisma.CustomerUpdateInput;
+} {
+  if (payload.legacy_restricted !== true || before.legacy_restricted_at) {
+    return { before: {}, update: {} };
+  }
+  return {
+    before: {
+      legacy_restricted_at: null,
+      legacy_restricted_reason: before.legacy_restricted_reason ?? null,
+    },
+    update: {
+      legacy_restricted_at: new Date(),
+      legacy_restricted_reason:
+        typeof payload.legacy_restricted_reason === 'string'
+          ? payload.legacy_restricted_reason
+          : 'GDPR_INACTIVE_3Y',
+    },
+  };
+}
+
 async function updateCustomer(
   tx: Prisma.TransactionClient,
   ctx: CustomerApplyContext,
@@ -244,22 +273,18 @@ async function updateCustomer(
     before.labor_price_group_id,
     options,
   );
+  const restriction = planLegacyRestriction(before, payload);
   const beforeSnapshot = {
     ...pickCustomerAuditSnapshot(before),
     ...priceGroup.before,
+    ...restriction.before,
     default_bill_to_customer_id: before.default_bill_to_customer_id,
     contact_email_ok: before.contact_email_ok,
     ...(writeCustomFields ? { custom_fields: before.custom_fields } : {}),
   };
   const updateData = buildCustomerUpdateData(before, payload, options);
   Object.assign(updateData, priceGroup.update);
-  if (payload.legacy_restricted === true && !before.legacy_restricted_at) {
-    updateData.legacy_restricted_at = new Date();
-    updateData.legacy_restricted_reason =
-      typeof payload.legacy_restricted_reason === 'string'
-        ? payload.legacy_restricted_reason
-        : 'GDPR_INACTIVE_3Y';
-  }
+  Object.assign(updateData, restriction.update);
   if (writeCustomFields) {
     updateData.custom_fields = withMarketingContactFlags(
       incomingCf

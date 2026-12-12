@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
@@ -70,7 +71,7 @@ function EmptyTransactionList({
 
   if (hasFilters) {
     return (
-      <Empty>
+      <Empty tabIndex={-1} data-empty-list className="focus-visible:outline-none">
         <EmptyTitle>{t('finance:bankReconciliation.filter.noResultsTitle')}</EmptyTitle>
         <EmptyDescription>{t('finance:bankReconciliation.filter.noResultsDescription')}</EmptyDescription>
       </Empty>
@@ -78,7 +79,7 @@ function EmptyTransactionList({
   }
 
   return (
-    <Empty>
+    <Empty tabIndex={-1} data-empty-list className="focus-visible:outline-none">
       <EmptyTitle>{t(emptyKeys.title)}</EmptyTitle>
       <EmptyDescription>{t(emptyKeys.description)}</EmptyDescription>
       {statusFilter === 'UNMATCHED' ? (
@@ -97,62 +98,128 @@ function EmptyTransactionList({
   )
 }
 
-export function TransactionListPane({
+function TransactionRow({
+  tx,
+  isSelected,
+  onSelect,
+}: {
+  tx: BankTransactionItem
+  isSelected: boolean
+  onSelect: (id: string) => void
+}) {
+  const { t } = useTranslation(['finance'])
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={isSelected}
+      data-row-id={tx.id}
+      onClick={() => onSelect(tx.id)}
+      className={cn(
+        'w-full rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        isSelected
+          ? 'border-foreground bg-muted/60'
+          : 'border-border bg-card hover:bg-muted/40',
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate font-medium text-foreground">
+          {tx.remitter_name ?? t('finance:bankReconciliation.unknownRemitter')}
+        </span>
+        <span className="shrink-0 font-medium tabular-nums text-foreground">
+          {formatCurrency(Number(tx.amount))}
+        </span>
+      </div>
+      <PartialSummary tx={tx} className="mt-1 text-xs" />
+      <IgnoredRowSummary tx={tx} />
+      <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          {tx.reference_text ? (
+            <span className="max-w-full truncate">{tx.reference_text}</span>
+          ) : null}
+          {tx.bank_ref ? (
+            <span className="max-w-full truncate rounded border border-border/70 px-1 tabular-nums">
+              {t('finance:bankReconciliation.bankRefChip', { value: tx.bank_ref })}
+            </span>
+          ) : null}
+        </div>
+        <span className="shrink-0">{formatDate(tx.booking_date)}</span>
+      </div>
+    </button>
+  )
+}
+
+/**
+ * When an action removes the focused row, the browser drops focus to <body>.
+ * Hand focus to the newly selected row (or the empty state) in that case only.
+ */
+function useRestoreRowFocus(selectedTxId: string | null, transactions: readonly BankTransactionItem[]) {
+  const lastFocusedRow = useRef<Element | null>(null)
+
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const row = event.target instanceof Element ? event.target.closest('[data-row-id]') : null
+      if (row) lastFocusedRow.current = row
+    }
+    document.addEventListener('focusin', onFocusIn)
+    return () => document.removeEventListener('focusin', onFocusIn)
+  }, [])
+
+  useEffect(() => {
+    const row = lastFocusedRow.current
+    if (!row || row.isConnected) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    const target =
+      transactions.length === 0
+        ? document.querySelector<HTMLElement>('[data-empty-list]')
+        : Array.from(document.querySelectorAll<HTMLElement>('[data-row-id]')).find(
+            (el) => el.dataset.rowId === selectedTxId,
+          )
+    target?.focus()
+  }, [selectedTxId, transactions])
+}
+
+function TransactionListLoading() {
+  return (
+    <div className="space-y-2" aria-busy="true">
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-20 w-full" />
+    </div>
+  )
+}
+
+function TransactionListError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation(['finance', 'common'])
+  return (
+    <Card>
+      <CardContent className="flex flex-col items-start gap-3 p-4">
+        <p className="text-sm text-destructive">{t('finance:bankReconciliation.loadFailed')}</p>
+        <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onRetry}>
+          {t('common:actions.retry')}
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+function TransactionListRows({
   transactions,
-  statusFilter,
-  hasFilters,
-  isLoading,
-  isError,
-  onRetry,
   selectedTxId,
   onSelect,
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
-  onUploadClick,
 }: {
   transactions: readonly BankTransactionItem[]
-  statusFilter: BankTransactionStatus
-  hasFilters: boolean
-  isLoading: boolean
-  isError: boolean
-  onRetry: () => void
   selectedTxId: string | null
   onSelect: (id: string) => void
   hasNextPage: boolean
   isFetchingNextPage: boolean
   onLoadMore: () => void
-  onUploadClick: () => void
 }) {
-  const { t } = useTranslation(['finance', 'common'])
-
-  if (isLoading) {
-    return (
-      <div className="space-y-2" aria-busy="true">
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
-      </div>
-    )
-  }
-
-  if (isError) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col items-start gap-3 p-4">
-          <p className="text-sm text-destructive">{t('finance:bankReconciliation.loadFailed')}</p>
-          <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onRetry}>
-            {t('common:actions.retry')}
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (transactions.length === 0) {
-    return <EmptyTransactionList statusFilter={statusFilter} hasFilters={hasFilters} onUploadClick={onUploadClick} />
-  }
-
+  const { t } = useTranslation(['finance'])
   return (
     <div className="space-y-2">
       <div
@@ -160,49 +227,9 @@ export function TransactionListPane({
         aria-label={t('finance:bankReconciliation.aria.transactionsList')}
         className="space-y-2"
       >
-        {transactions.map((tx) => {
-          const isSelected = tx.id === selectedTxId
-          return (
-            <button
-              key={tx.id}
-              type="button"
-              role="option"
-              aria-selected={isSelected}
-              data-row-id={tx.id}
-              onClick={() => onSelect(tx.id)}
-              className={cn(
-                'w-full rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                isSelected
-                  ? 'border-foreground bg-muted/60'
-                  : 'border-border bg-card hover:bg-muted/40',
-              )}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-medium text-foreground">
-                  {tx.remitter_name ?? t('finance:bankReconciliation.unknownRemitter')}
-                </span>
-                <span className="shrink-0 font-medium tabular-nums text-foreground">
-                  {formatCurrency(Number(tx.amount))}
-                </span>
-              </div>
-              <PartialSummary tx={tx} className="mt-1 text-xs" />
-              <IgnoredRowSummary tx={tx} />
-              <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  {tx.reference_text ? (
-                    <span className="max-w-full truncate">{tx.reference_text}</span>
-                  ) : null}
-                  {tx.bank_ref ? (
-                    <span className="max-w-full truncate rounded border border-border/70 px-1 tabular-nums">
-                      {t('finance:bankReconciliation.bankRefChip', { value: tx.bank_ref })}
-                    </span>
-                  ) : null}
-                </div>
-                <span className="shrink-0">{formatDate(tx.booking_date)}</span>
-              </div>
-            </button>
-          )
-        })}
+        {transactions.map((tx) => (
+          <TransactionRow key={tx.id} tx={tx} isSelected={tx.id === selectedTxId} onSelect={onSelect} />
+        ))}
       </div>
       {hasNextPage ? (
         <Button
@@ -218,6 +245,38 @@ export function TransactionListPane({
       ) : null}
     </div>
   )
+}
+
+export function TransactionListPane({
+  isLoading,
+  isError,
+  onRetry,
+  statusFilter,
+  hasFilters,
+  onUploadClick,
+  ...rows
+}: {
+  transactions: readonly BankTransactionItem[]
+  statusFilter: BankTransactionStatus
+  hasFilters: boolean
+  isLoading: boolean
+  isError: boolean
+  onRetry: () => void
+  selectedTxId: string | null
+  onSelect: (id: string) => void
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  onLoadMore: () => void
+  onUploadClick: () => void
+}) {
+  useRestoreRowFocus(rows.selectedTxId, rows.transactions)
+
+  if (isLoading) return <TransactionListLoading />
+  if (isError) return <TransactionListError onRetry={onRetry} />
+  if (rows.transactions.length === 0) {
+    return <EmptyTransactionList statusFilter={statusFilter} hasFilters={hasFilters} onUploadClick={onUploadClick} />
+  }
+  return <TransactionListRows {...rows} />
 }
 
 function formatReasonValue(code: string, value: string): string {
