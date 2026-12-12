@@ -30,10 +30,10 @@ test.describe('Vehicle purchase required fields (AUT-1713)', () => {
     await page.getByLabel(p.purchasePrice).fill('');
     const hint = page.getByRole('status').filter({ hasText: missingHint(p.purchasePrice) });
     await expect(hint).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByLabel(p.purchasePrice).scrollIntoViewIfNeeded();
+    await expect(page.getByText(`${p.purchasePrice} *`, { exact: true })).toBeVisible();
+    // Full page: the hint at the head and the marked price field do not fit one 375x812 viewport.
     await testInfo.attach('aut1713-purchase-missing-price-de-375', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });
     expect(problems).toEqual([]);
