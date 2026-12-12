@@ -18,6 +18,7 @@ import {
   ReasonChips,
 } from './accounting-export-readiness-parts'
 import { LegalEntitiesLoadError, NoLegalEntities } from '@/components/finance/accounting-export-readiness-states'
+import { useReadinessEmptyState } from './accounting-export-readiness-empty'
 import { useAccountingExportReadinessState } from './useAccountingExportReadinessState'
 
 export default function AccountingExportReadinessPage() {
@@ -32,6 +33,11 @@ export default function AccountingExportReadinessPage() {
   const { readiness, resetToFirstPage, filters } = state
   const response = readiness.data
   const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
+
+  const { emptyState, resetAction } = useReadinessEmptyState(
+    state,
+    !readiness.isLoading && (response?.data.length ?? 0) === 0,
+  )
 
   const exportScope = {
     legalEntityId: state.legalEntityId,
@@ -119,11 +125,13 @@ export default function AccountingExportReadinessPage() {
                 exportAllRows={exportAllRows}
                 searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
                 emptyStateMessage={t('accountingExportReadiness.emptyState')}
+                emptyState={emptyState}
                 rowBehaviour={{ onRowClick: (row) => navigate(row.href) }}
                 {...state.tableState}
                 setPagination={state.setPagination}
                 setGlobalFilter={state.changeSearch}
               />
+              {resetAction}
             </>
           )}
         </>

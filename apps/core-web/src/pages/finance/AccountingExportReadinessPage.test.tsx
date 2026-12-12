@@ -394,6 +394,34 @@ describe('AccountingExportReadinessPage', () => {
     expect((screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement).value).toBe('01.12.2026')
   })
 
+  it('WHEN an old period is empty without filters THEN it names the period and offers the current month (AUT-1306)', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { ...readinessResponse.meta, total: 0 } } })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2020-11-01&dateTo=2020-11-30`)
+
+    const empty = within(screen.getByText('Im Zeitraum 01.11.2020–30.11.2020 gibt es keine Belege.').closest('td')!)
+    expect(screen.queryByRole('button', { name: deFinance.accountingExportReadiness.resetFilters })).toBeNull()
+    fireEvent.click(empty.getByRole('button', { name: deFinance.accountingExportReadiness.currentMonth }))
+
+    const last = asMock(readinessApi.useAccountingExportReadiness).mock.lastCall?.[0] as { dateFrom: string; dateTo: string }
+    expect(last.dateFrom).not.toBe('2020-11-01')
+    expect(last.dateFrom.endsWith('-01')).toBe(true)
+  })
+
+  it('WHEN a reason filter empties the list THEN Filter zurücksetzen clears it (AUT-1306)', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { ...readinessResponse.meta, total: 0 } } })
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-03-01&dateTo=2026-03-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&search=XYZ`,
+    )
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.emptyState)).toBeTruthy()
+    expect(within(screen.getByText(deFinance.accountingExportReadiness.emptyState).closest('td')!).queryByRole('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.resetFilters }))
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: undefined, documentKind: undefined, search: undefined, dateFrom: '2026-03-01' }),
+    )
+  })
+
   it('WHEN the URL carries an invalid date, reason, kind or entity THEN the defaults apply without an error (AUT-1291)', () => {
     renderPage(
       `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=unknown&dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE`,
