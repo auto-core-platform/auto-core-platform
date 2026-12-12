@@ -23,6 +23,7 @@ import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { CampaignBulkDone, CampaignResolveDialog, CampaignRowActions, useOpenCampaignActions, type OpenCampaignActionState } from './OpenCampaignActions'
 import { useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
+import { OpenCampaignsTypeFilter, typeFromParam, type OpenCampaignTypeFilter } from './OpenCampaignsTypeFilter'
 import { OpenCampaignsSummary, StateSelect, stateFromSelectValue, type OpenCampaignStateFilter } from './OpenCampaignsSummary'
 
 const PAGE_SIZE = 25
@@ -256,16 +257,18 @@ function useCampaignFilters() {
     setActionRef(undefined)
     setPage(1)
   }
-  const setCode = (value: string) =>
+  const type = typeFromParam(searchParams.get('type'))
+  const setParam = (key: string, value: string | undefined) =>
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (value) next.set('code', value)
-        else next.delete('code')
+        if (value) next.set(key, value)
+        else next.delete(key)
         return next
       },
       { replace: true },
     )
+  const setCode = (value: string) => setParam('code', value)
   const setFilter = (apply: (value: string) => void) => (value: string) => {
     apply(value)
     setPage(1)
@@ -276,6 +279,7 @@ function useCampaignFilters() {
     make: make || undefined,
     action_ref: actionRef,
     state,
+    type,
     page,
     limit: PAGE_SIZE,
   }
@@ -289,6 +293,11 @@ function useCampaignFilters() {
     clampPage,
     actionRef,
     state,
+    type,
+    onType: (value: OpenCampaignTypeFilter | undefined) => {
+      setParam('type', value)
+      setPage(1)
+    },
     onAction: (ref: string | undefined) => {
       setActionRef(ref)
       setPage(1)
@@ -361,7 +370,7 @@ function CampaignsTotal({ total }: { total: number | undefined }) {
 }
 
 function isFiltered(f: CampaignFilterState) {
-  return f.state !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
+  return f.state !== undefined || f.type !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
 }
 
 /** "Offene Aktionen": open campaigns and recalls across vehicles, filtered by campaign code and make. */
@@ -384,6 +393,7 @@ export default function OpenCampaignsList() {
       <CampaignResolveDialog state={state} />
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
       <CampaignFilterGrid f={f} />
+      <OpenCampaignsTypeFilter value={f.type} filters={f.filters} onChange={f.onType} />
       <OpenCampaignsSummary
         actions={query.data?.actions ?? []}
         actionsTotal={query.data?.actions_total ?? 0}

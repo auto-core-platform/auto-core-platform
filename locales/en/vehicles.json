@@ -535,6 +535,12 @@
       "allMakes": "All makes",
       "state": "Status"
     },
+    "typeFilter": {
+      "label": "Type",
+      "ALL": "All",
+      "RECALL": "Recalls",
+      "CAMPAIGN": "Campaigns"
+    },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",
     "previous": "Previous",

@@ -192,6 +192,50 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-make-selected-de-375')
   })
 
+  test('375px: "Offene Aktionen" switches to recalls with counts and keeps it after reload', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    const seen: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      const url = route.request().url()
+      seen.push(url)
+      const type = new URL(url).searchParams.get('type')
+      const total = type === 'RECALL' ? 4 : type === 'CAMPAIGN' ? 6 : 10
+      const title = type === 'RECALL' ? 'Recall brake line' : campaign.title
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ ...campaign, type: type ?? 'CAMPAIGN', title, vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
+          total,
+          page: 1,
+          limit: 25,
+          actions: [],
+          actions_total: 0,
+        }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const group = page.getByRole('group', { name: deVehicles.openCampaigns.typeFilter.label })
+    await expect(group.getByRole('button', { name: 'Alle (10)' })).toBeVisible()
+    await expect(group.getByRole('button', { name: 'Kampagnen (6)' })).toBeVisible()
+    await group.getByRole('button', { name: 'Rückrufe (4)' }).click()
+    await expect(page).toHaveURL(/type=RECALL/)
+    await expect(page.getByText('Recall brake line')).toBeVisible()
+    await expect(group.getByRole('button', { name: /Rückrufe/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(seen.some((url) => url.includes('type=RECALL') && url.includes('limit=25'))).toBe(true)
+    expect(await controlsShorterThan44(group)).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-type-recalls-de-375')
+
+    await page.reload()
+    await expect(group.getByRole('button', { name: /Rückrufe/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('Recall brake line')).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-type-recalls-reloaded-de-375')
+    expect(errors).toEqual([])
+  })
+
   test('375px: "Offene Aktionen" shows the open order and adds the campaign to it', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockPageChrome(page)

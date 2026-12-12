@@ -137,6 +137,50 @@ describe('OpenCampaignsList', () => {
     expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-78')
   })
 
+  describe('type switch (AUT-1790)', () => {
+    const lastFilters = () => {
+      const calls = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls
+      return calls[calls.length - 1][0]
+    }
+    const countFor = (type: string | undefined) =>
+      vi.mocked(noticesApi.useOpenVehicleNotices).mockImplementation(((filters: { type?: string }) => ({
+        data: { data: [item('a')], total: filters.type === 'RECALL' ? 4 : filters.type === 'CAMPAIGN' ? 6 : 10 },
+        isError: false,
+        isSuccess: true,
+        isPending: false,
+        refetch: vi.fn(),
+      })) as never) && type
+
+    it('shows counts per type and filters by recalls, then back to all', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      countFor(undefined)
+      renderList()
+      const group = screen.getByRole('group', { name: deVehicles.openCampaigns.typeFilter.label })
+      expect(within(group).getByRole('button', { name: /Alle \(10\)/ })).toBeTruthy()
+      expect(within(group).getByRole('button', { name: /Kampagnen \(6\)/ })).toBeTruthy()
+
+      fireEvent.click(within(group).getByRole('button', { name: /Rückrufe \(4\)/ }))
+      expect(lastFilters()).toMatchObject({ type: 'RECALL', page: 1 })
+      expect(within(group).getByRole('button', { name: /Rückrufe/ }).getAttribute('aria-pressed')).toBe('true')
+
+      fireEvent.click(within(group).getByRole('button', { name: /Alle/ }))
+      expect(lastFilters().type).toBeUndefined()
+    })
+
+    it('restores the selection from the URL', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      renderList('/vehicles/open-campaigns?type=CAMPAIGN')
+      expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0]).toMatchObject({ type: 'CAMPAIGN' })
+      expect(screen.getByRole('button', { name: /Kampagnen/ }).getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it('ignores an unknown type in the URL', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      renderList('/vehicles/open-campaigns?type=BOGUS')
+      expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0].type).toBeUndefined()
+    })
+  })
+
   it('shows the due date with remaining time, marking overdue rows, and the due mileage', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-06T12:00:00Z'))
