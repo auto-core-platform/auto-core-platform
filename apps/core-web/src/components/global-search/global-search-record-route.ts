@@ -29,6 +29,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'vehicle_sale'; id: string }
   /** A focused leave booking on the leave page. */
   | { entity: 'hr_leave'; id: string }
+  /** A focused employee row on the employees page. */
+  | { entity: 'hr_employee'; id: string }
   | { entity: 'stock_transfer'; id: string }
   /** A count's detail page publishes one recount action per visible line (`usePublishMountedRecordActions`). */
   | { entity: 'inventory_count'; id: string }
@@ -86,6 +88,7 @@ const FOCUSED_LIST_ROUTES = [
   { path: APP_ROUTE_PATHS.vehicles, entity: 'vehicle' },
   { path: APP_ROUTE_PATHS.vehicleStock, entity: 'vehicle_stock_list' },
   { path: APP_ROUTE_PATHS.hrLeave, entity: 'hr_leave' },
+  { path: APP_ROUTE_PATHS.hrEmployees, entity: 'hr_employee' },
 ] as const
 
 function focusedListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {

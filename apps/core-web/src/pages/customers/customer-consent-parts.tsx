@@ -25,6 +25,7 @@ import { formatDateTime } from '@/lib/format'
 import { formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n'
 import type { useCustomerCommunicationHistory } from '@/api/customer-consent'
 import type { ConsentLegalEntityOption } from './customer-consent-controller'
+import { Textarea } from '@/components/ui/textarea'
 
 export const MARKETING_PURPOSES = new Set([
   'PICKERL_REMINDER',
@@ -350,7 +351,7 @@ export function ConsentGrantDialog(props: GrantDialogProps) {
           </div>
           <div>
             <Label htmlFor='consent-text'>{t('consent.textShown')}</Label>
-            <textarea
+            <Textarea
               id='consent-text'
               className='flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm'
               value={props.textSnapshot}

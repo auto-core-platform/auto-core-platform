@@ -179,3 +179,16 @@ describe('LoginPage', () => {
     expect(sendPasswordResetEmail).not.toHaveBeenCalled()
   })
 })
+
+describe('LoginPage viewport height (AUT-2270)', () => {
+  it('sizes the page root and the card grid with dvh, not screen or raw vh', () => {
+    const { container } = render(<LoginPage />)
+    const root = container.firstElementChild as HTMLElement
+    const grid = root.firstElementChild as HTMLElement
+
+    expect(root.className).toContain('min-h-dvh')
+    expect(root.className).not.toContain('min-h-screen')
+    expect(grid.className).toContain('min-h-[calc(100dvh-5rem)]')
+    expect(container.innerHTML).not.toMatch(/100vh|min-h-screen/)
+  })
+})
