@@ -1437,9 +1437,9 @@
     },
     "fitmentModal": {
       "title": "Fitment catalog search",
-      "description": "Search OEM and aftermarket catalogs for this vehicle. Results are preview-only in M1.",
+      "description": "Catalog search for this vehicle",
       "searchOtherSource": "Search other source",
-      "identityStale": "Vehicle identity is stale or missing. Re-resolve the VIN before searching fitment catalogs.",
+      "identityStale": "Vehicle identity is stale.",
       "reResolve": "Re-resolve now",
       "footer": "Task {{taskId}} · Vehicle {{vehicleId}} · No add-to-order in M1",
       "searchAftermarket": "Search aftermarket",

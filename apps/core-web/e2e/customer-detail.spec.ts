@@ -785,6 +785,26 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
     expect(box!.y + box!.height).toBeLessThanOrEqual(height);
   }
 
+  test('WHEN Kontaktpräferenzen is opened at 375 THEN Aktueller Stand and Kontakt erlaubt appear once in a header, not on every card (AUT-2260)', async ({ page }, testInfo) => {
+    await mockCustomerDetailForPhone(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+
+    const list = page.getByTestId('consent-preferences-mobile-list');
+    await expect(list.getByText(DE_CONSENT_PURPOSE.PICKERL_REMINDER).first()).toBeVisible();
+    await expect(list.getByText(DE_CUSTOMERS.consent.status, { exact: true })).toHaveCount(1);
+    await expect(list.getByText(DE_CUSTOMERS.consent.allowed, { exact: true })).toHaveCount(1);
+    await expect(list.getByText(/^Aktueller Stand:/)).toHaveCount(0);
+    // The values stay visible on each row: status plus allowed yes/no.
+    const firstRow = list.getByRole('listitem').first();
+    await expect(firstRow.getByText(new RegExp(`^(${DE_CUSTOMERS.consent.yes}|${DE_CUSTOMERS.consent.no})$`))).toBeVisible();
+
+    await testInfo.attach('customer-consent-compact-labels-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
     await mockCustomerDetailForPhone(page);
 
