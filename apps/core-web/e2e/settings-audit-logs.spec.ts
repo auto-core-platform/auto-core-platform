@@ -140,43 +140,48 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
-    test('AUT-2194: the type is picked by its German name and the search finds the record by customer name', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      const requests: URL[] = []
-      const customerRow: Row = {
-        ...rows[0]!,
-        id: 'audit-customer-huber',
-        entityType: 'Customer',
-        entityId: '5b0c1c4e-7a41-4d51-9f3d-0f4b2f6f9a11',
-        entityLabel: 'Hans Huber',
-        changedFields: ['phone'],
-      }
-      await installApi(page, requests)
-      await page.route(/\/api\/audit-logs\?.*/, (route) => {
-        const url = new URL(route.request().url())
-        requests.push(url)
-        const q = url.searchParams
-        const match = q.get('entityType') === 'Customer' && (q.get('search') ?? '').toLowerCase() === 'huber'
-        return route.fulfill(
-          json({ data: match ? [customerRow] : [], meta: { total: match ? 1 : 0, page: 1, limit: 20, totalPages: 1 } }),
-        )
+    for (const scenario of [
+      { type: 'Customer', label: 'Hans Huber', term: 'Huber', id: '5b0c1c4e-7a41-4d51-9f3d-0f4b2f6f9a11', slug: 'huber' },
+      { type: 'Invoice', label: 'RE-2026-0007', term: 'RE-2026-0007', id: '8f1d2c3a-0b6e-4e7a-9a52-3c1f5d7e2b44', slug: 're-2026-0007' },
+    ]) {
+      test(`AUT-2194: ${scenario.type} is picked by its German name and the search "${scenario.term}" finds the record by its stored label`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        const requests: URL[] = []
+        const matchRow: Row = {
+          ...rows[0]!,
+          id: `audit-${scenario.slug}`,
+          entityType: scenario.type,
+          entityId: scenario.id,
+          entityLabel: scenario.label,
+          changedFields: ['phone'],
+        }
+        await installApi(page, requests)
+        await page.route(/\/api\/audit-logs\?.*/, (route) => {
+          const url = new URL(route.request().url())
+          requests.push(url)
+          const q = url.searchParams
+          const match = q.get('entityType') === scenario.type && (q.get('search') ?? '').toLowerCase() === scenario.term.toLowerCase()
+          return route.fulfill(
+            json({ data: match ? [matchRow] : [], meta: { total: match ? 1 : 0, page: 1, limit: 20, totalPages: 1 } }),
+          )
+        })
+        await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+        const typeSelect = page.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType })
+        await typeSelect.click()
+        await expect(page.getByRole('option', { name: deSettings.auditLogs.entityTypes.TenantApiKey })).toBeVisible()
+        await expect(page.getByRole('option', { name: scenario.type })).toHaveCount(0)
+        await page.getByRole('option', { name: deSettings.auditLogs.entityTypes[scenario.type as 'Customer' | 'Invoice'], exact: true }).click()
+        await page.getByPlaceholder(deSettings.auditLogs.searchPlaceholder).first().fill(scenario.term)
+
+        await expect.poll(() => requests.some((url) => url.searchParams.get('entityType') === scenario.type && url.searchParams.get('search') === scenario.term)).toBe(true)
+        await expect(page.getByText(scenario.label, { exact: true }).first()).toBeVisible()
+        await expect(page.getByText(deSettings.auditLogs.entityTypes[scenario.type as 'Customer' | 'Invoice'], { exact: true }).first()).toBeVisible()
+        await expectNoPageScroll(page)
+        await testInfo.attach(`audit-logs-type-select-search-${scenario.slug}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(errors).toEqual([])
       })
-      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
-
-      await page.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType }).click()
-      await expect(page.getByRole('option', { name: deSettings.auditLogs.entityTypes.TenantApiKey })).toBeVisible()
-      await expect(page.getByRole('option', { name: 'TenantApiKey' })).toHaveCount(0)
-      await page.getByRole('option', { name: deSettings.auditLogs.entityTypes.Customer }).click()
-      await page.getByPlaceholder(deSettings.auditLogs.searchPlaceholder).first().fill('Huber')
-
-      await expect.poll(() => requests.some((url) => url.searchParams.get('entityType') === 'Customer' && url.searchParams.get('search') === 'Huber')).toBe(true)
-      await expect(page.getByRole('button', { name: new RegExp(customerRow.entityId) }).first()).toBeVisible()
-      if (width === 1280) await expect(page.getByText('Hans Huber').first()).toBeVisible()
-      await expect(page.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType })).toContainText(deSettings.auditLogs.entityTypes.Customer)
-      await expectNoPageScroll(page)
-      await testInfo.attach(`audit-logs-type-select-search-huber-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors).toEqual([])
-    })
+    }
 
     test('AUT-1648: a removed member shows as a DELETE row for TenantMember with the acting admin', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
@@ -198,7 +203,7 @@ for (const width of [375, 1280] as const) {
       )
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
 
-      const entry = page.getByRole('button', { name: new RegExp(`DELETE TenantMember ${removedMemberId}`) }).first()
+      const entry = page.getByRole('button', { name: new RegExp(`DELETE ${deSettings.auditLogs.entityTypes.TenantMember} ${removedMemberId}`) }).first()
       await expect(entry).toBeVisible()
       await expect(page.getByText('Gelöscht').first()).toBeVisible()
       await expectNoPageScroll(page)

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, type AuditLog } from '@prisma/client';
+import { auditEntityTypeSpellings } from './audit-entity-type.util.js';
 import { redactAuditSecrets } from './audit-redaction.util.js';
 import type { AuditJsonValue } from './audit.types.js';
 import type {
@@ -120,7 +121,9 @@ export class AuditQueryBuilder {
     };
 
     if (query.entityType) {
-      where.entity_type = query.entityType;
+      const spellings = auditEntityTypeSpellings(query.entityType);
+      where.entity_type =
+        spellings.length === 1 ? spellings[0] : { in: spellings };
     }
 
     if (query.entityId) {

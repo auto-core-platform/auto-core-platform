@@ -8,6 +8,7 @@ import {
   AuditLogListResponseDto,
   AuditEntityTypeListResponseDto,
 } from './dto/index.js';
+import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
 export type RecordTenantAuditParams = {
@@ -64,7 +65,9 @@ export class AuditService {
       select: { entity_type: true },
       orderBy: { entity_type: 'asc' },
     });
-    return { data: rows.map((row) => row.entity_type) };
+    return {
+      data: canonicalAuditEntityTypes(rows.map((row) => row.entity_type)),
+    };
   }
 
   async recordTenantMutation(

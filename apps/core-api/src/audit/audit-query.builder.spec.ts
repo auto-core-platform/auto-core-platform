@@ -58,9 +58,17 @@ describe('AuditQueryBuilder', () => {
 
     it('should apply entityType filter', () => {
       const where = AuditQueryBuilder.buildWhere(tenantId, {
-        entityType: 'Vehicle',
+        entityType: 'Invoice',
       });
-      expect(where.entity_type).toBe('Vehicle');
+      expect(where.entity_type).toBe('Invoice');
+    });
+
+    it('should match every stored spelling of an aliased entity type', () => {
+      const where = AuditQueryBuilder.buildWhere(tenantId, {
+        entityType: 'CatalogItem',
+      });
+      expect(where.entity_type).toEqual({ in: ['CatalogItem', 'CATALOG_ITEM'] });
+      expect(where.tenant_id).toBe(tenantId);
     });
 
     it('should apply entityId filter', () => {

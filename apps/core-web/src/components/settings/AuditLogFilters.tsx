@@ -60,7 +60,7 @@ export function AuditLogFilters({ filters, members, entityTypes = [], onChange, 
         onValueChange={(value) => onChange('entityType', value === ALL ? '' : value)}
       >
         <SelectTrigger className="h-9 w-full max-sm:min-h-11" aria-label={t('auditLogs.filters.entityType')}>
-          <SelectValue placeholder={t('auditLogs.filters.entityTypePlaceholder')} />
+          <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{t('auditLogs.filters.allEntityTypes')}</SelectItem>

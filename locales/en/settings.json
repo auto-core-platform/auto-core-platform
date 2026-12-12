@@ -636,7 +636,6 @@
       "delete": "Delete",
       "create": "Create",
       "entityType": "Filter by entity type",
-      "entityTypePlaceholder": "Entity type",
       "entityId": "Filter by entity ID",
       "entityIdPlaceholder": "Entity ID",
       "actor": "Actor",

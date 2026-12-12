@@ -107,6 +107,7 @@ export function AuditLogsTab() {
     () => [
       {
         accessorKey: 'occurredAt',
+        meta: { mobile: 'details' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.timestamp')} />,
         cell: ({ row }) => {
           return (
@@ -118,11 +119,13 @@ export function AuditLogsTab() {
       },
       {
         accessorKey: 'action',
+        meta: { mobile: 'status' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.action')} />,
         cell: ({ row }) => <StatusBadge status={row.original.action} />,
       },
       {
         accessorKey: 'entityType',
+        meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityType')} />,
         cell: ({ row }) => (
           <AuditEntityTypeBadge entityType={row.original.entityType} className="font-semibold text-foreground bg-muted/50" />
@@ -130,6 +133,7 @@ export function AuditLogsTab() {
       },
       {
         accessorKey: 'entityId',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityId')} />,
         cell: ({ row }) => <AuditEntityIdCell log={row.original} />,
       },
@@ -192,7 +196,7 @@ export function AuditLogsTab() {
             }}
             aria-label={t('auditLogs.viewDetailsAria', {
               action: row.original.action,
-              entityType: row.original.entityType,
+              entityType: t(`auditLogs.entityTypes.${row.original.entityType}`, { defaultValue: row.original.entityType }),
               entityId: row.original.entityId,
               occurredAt: row.original.occurredAt,
             })}

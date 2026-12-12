@@ -636,7 +636,6 @@
       "delete": "Löschung",
       "create": "Anlage",
       "entityType": "Nach Objekttyp filtern",
-      "entityTypePlaceholder": "Objekttyp",
       "entityId": "Nach Objekt-ID filtern",
       "entityIdPlaceholder": "Objekt-ID",
       "actor": "Akteur",

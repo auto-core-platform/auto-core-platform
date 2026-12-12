@@ -202,6 +202,7 @@ describe('AuditService', () => {
 
   it('lists the distinct entity types of the tenant only', async () => {
     prisma.auditLog.findMany.mockResolvedValue([
+      { entity_type: 'CUSTOMER' },
       { entity_type: 'Customer' },
       { entity_type: 'Invoice' },
     ]);

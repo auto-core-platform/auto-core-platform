@@ -6,7 +6,7 @@ UPDATE "audit_logs" a SET "entity_label" = COALESCE(NULLIF(BTRIM(c."company_name
 FROM "customers" c WHERE a."entity_type" = 'Customer' AND a."entity_id" = c."id" AND a."tenant_id" = c."tenant_id";
 UPDATE "audit_logs" a SET "entity_label" = i."invoice_number"
 FROM "invoices" i WHERE a."entity_type" = 'Invoice' AND a."entity_id" = i."id" AND a."tenant_id" = i."tenant_id" AND i."invoice_number" IS NOT NULL;
-UPDATE "audit_logs" a SET "entity_label" = COALESCE(v."plate", v."make" || ' ' || v."model")
+UPDATE "audit_logs" a SET "entity_label" = COALESCE(NULLIF(v."plate", ''), v."make" || ' ' || v."model")
 FROM "vehicles" v WHERE a."entity_type" = 'Vehicle' AND a."entity_id" = v."id" AND a."tenant_id" = v."tenant_id";
 UPDATE "audit_logs" a SET "entity_label" = v."name"
 FROM "vendors" v WHERE a."entity_type" = 'Vendor' AND a."entity_id" = v."id" AND a."tenant_id" = v."tenant_id";
