@@ -11,6 +11,11 @@ async function mockPush(page: Page, receivableEvents: readonly string[], enabled
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
   await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/devices'), (route) => route.fulfill(json([])));
+  // The admin-only cards of AUT-2214 load these on the same page.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/push/role-defaults'), (route) =>
+    route.fulfill(json(['SERVICE_ADVISOR', 'PARTS_CLERK', 'MECHANIC'].map((role) => ({ role, enabledEvents: [] })))),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/push/team'), (route) => route.fulfill(json([])));
   await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), (route) => {
     if (route.request().method() === 'PUT') return route.fulfill(json(route.request().postDataJSON()));
     return route.fulfill(json({ enabledEvents, quietStartMin: null, quietEndMin: null, receivableEvents }));
