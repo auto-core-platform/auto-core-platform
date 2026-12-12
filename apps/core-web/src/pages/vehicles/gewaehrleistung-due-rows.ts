@@ -17,6 +17,17 @@ function customerName(row: VehicleGewaehrleistungDueRow) {
   )
 }
 
+/** Last day of the dealer guarantee: handover day plus the months, clamped to the month end; '' without handover or guarantee. */
+export function garantieEndsOn(handedOver: string | null | undefined, months: number | null | undefined): string {
+  if (!handedOver || !months) return ''
+  const [year, month, day] = handedOver.slice(0, 10).split('-').map(Number)
+  const total = month - 1 + months
+  const targetYear = year + Math.floor(total / 12)
+  const targetMonth = ((total % 12) + 12) % 12
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(targetYear, targetMonth, Math.min(day, lastDay))).toISOString().slice(0, 10)
+}
+
 export type DueRow = {
   id: string
   vehicleId: string
@@ -35,6 +46,9 @@ export type DueRow = {
   warrantyEndsLabel: string
   presumptionEnds: string
   presumptionEndsLabel: string
+  garantieMonths: number | null
+  garantieEnds: string
+  garantieEndsLabel: string
   followUp: VehicleGewaehrleistungDueRow['follow_up']
   workOrder: VehicleGewaehrleistungDueRow['work_order']
 }
@@ -62,6 +76,16 @@ function dueSearchFields(row: VehicleGewaehrleistungDueRow): DueSearchFields {
   }
 }
 
+/** Dealer guarantee of a row: months, end day and its label. */
+function garantieFields(row: VehicleGewaehrleistungDueRow) {
+  const garantieEnds = garantieEndsOn(row.handed_over_at, row.garantie_months)
+  return {
+    garantieMonths: row.garantie_months ?? null,
+    garantieEnds,
+    garantieEndsLabel: optionalDueDate(garantieEnds, ''),
+  }
+}
+
 export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, notAvailable: string): DueRow {
   return {
     id: row.id,
@@ -81,6 +105,7 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, not
     warrantyEndsLabel: formatDueDate(row.gewaehrleistung_ends_on),
     presumptionEnds: row.presumption_ends_on?.slice(0, 10) ?? '',
     presumptionEndsLabel: optionalDueDate(row.presumption_ends_on, emDash),
+    ...garantieFields(row),
     followUp: row.follow_up ?? null,
     workOrder: row.work_order ?? null,
   }

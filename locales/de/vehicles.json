@@ -286,7 +286,12 @@
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
       "presumptionEnds": "Vermutungsfrist bis",
-      "remaining": "Restlaufzeit"
+      "remaining": "Restlaufzeit",
+      "garantie": "Händlergarantie bis",
+      "garantieUntil": "Garantie bis {{date}}",
+      "garantieNone": "Keine Garantie",
+      "garantieMonths_one": "Garantie {{count}} Monat",
+      "garantieMonths_other": "Garantie {{count}} Monate"
     }
   },
   "novaPreview": {

@@ -41,6 +41,7 @@ export const gewaehrleistungDueSaleSelect = {
  */
 export const gewaehrleistungDueRowSelect = {
   ...gewaehrleistungDueSaleSelect,
+  garantie_months: true,
   customer: {
     select: {
       id: true,

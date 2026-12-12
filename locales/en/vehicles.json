@@ -286,7 +286,12 @@
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
       "presumptionEnds": "Presumption period ends",
-      "remaining": "Time left"
+      "remaining": "Time left",
+      "garantie": "Dealer guarantee until",
+      "garantieUntil": "Guarantee until {{date}}",
+      "garantieNone": "No guarantee",
+      "garantieMonths_one": "Guarantee {{count}} month",
+      "garantieMonths_other": "Guarantee {{count}} months"
     }
   },
   "novaPreview": {

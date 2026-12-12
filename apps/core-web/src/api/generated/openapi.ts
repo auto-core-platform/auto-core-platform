@@ -15695,6 +15695,8 @@ export interface components {
             /** Format: date */
             presumption_ends_on: string | null;
             gewaehrleistung_rule_version: string | null;
+            /** @description Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none. */
+            garantie_months: number | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;

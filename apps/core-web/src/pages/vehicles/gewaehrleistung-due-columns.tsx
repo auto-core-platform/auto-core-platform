@@ -8,6 +8,14 @@ import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/compon
 import type { DueRow } from './gewaehrleistung-due-rows'
 import { buildFollowUpColumns } from './gewaehrleistung-follow-up'
 
+/** Voluntary dealer guarantee, kept apart from the legal Gewährleistung columns: end date, duration without handover, or none. */
+function GarantieCell({ row }: { row: DueRow }) {
+  const { t } = useTranslation('vehicles')
+  if (!row.garantieMonths) return <>{t('gewaehrleistungDue.columns.garantieNone')}</>
+  if (!row.garantieEnds) return <>{t('gewaehrleistungDue.columns.garantieMonths', { count: row.garantieMonths })}</>
+  return <>{t('gewaehrleistungDue.columns.garantieUntil', { date: row.garantieEndsLabel })}</>
+}
+
 /** Columns of the warranty-due table: the dates of the case, with the follow-up stand and button right after the customer, so they are visible without scrolling sideways. */
 export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void): ColumnDef<DueRow>[] {
   const { t } = useTranslation('vehicles')
@@ -84,6 +92,14 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       enableSorting: false,
       header: () => t('gewaehrleistungDue.columns.remaining'),
       cell: ({ row }) => <RemainingDaysCell endsOn={row.original.warrantyEnds} />,
+    },
+    {
+      id: 'garantie',
+      // Never empty: the phone list skips empty additional cells, and "no guarantee" must stay visible.
+      accessorFn: (row) => row.garantieEnds || (row.garantieMonths ? `~${row.garantieMonths}` : '~'),
+      meta: { mobile: 'additional' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.garantie')} />,
+      cell: ({ row }) => <GarantieCell row={row.original} />,
     },
     {
       accessorKey: 'presumptionEnds',
