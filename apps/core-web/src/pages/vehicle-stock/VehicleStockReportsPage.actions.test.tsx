@@ -79,6 +79,17 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
     expect(vi.mocked(downloadCsv).mock.calls[0]).toEqual(fromButton)
   })
 
+  it('names the parking spot, not the site, in the CSV header', async () => {
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [ageRow] as never, capped: false })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
+    const csv = String(vi.mocked(downloadCsv).mock.calls[0][0])
+    const header = csv.split('\n')[0]
+    expect(header).toContain('Stellplatz')
+    expect(header).not.toContain('Standort')
+  })
+
   it('runs palette tab and page actions with the page gate', async () => {
     renderPage('/vehicle-stock/reports?action=vehicleStockReports.nextPage')
     await waitFor(() => expect(screen.getByText(/2/, { selector: 'span' })).toBeInTheDocument())
