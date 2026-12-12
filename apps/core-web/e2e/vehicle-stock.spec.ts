@@ -274,6 +274,32 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
     await testInfo.attach('aut-1066-vehicle-stock-403-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2265: WHEN a vehicle stock detail is opened at ${width}px THEN no ZB I explanation paragraph is shown`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/veh-1'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'veh-1', make: 'Audi', model: 'A4', year: 2021, vin: 'WAUZZZ8K9BA000001', stock_status: 'IN_STOCK',
+            cost_basis: '15000.00', mileage: 42000, color: 'Schwarz', key_number: null, registration_certificate_no: null,
+            reserved_for_customer: null, ledger_entries: [],
+          }),
+        }),
+      );
+
+      await new AutoCorePage(page, deVehicleStock.stockDetail.sell).navigate('/vehicle-stock/veh-1');
+      await expect(page.getByText('Zulassungsbescheinigung Teil I (ZB I)')).toBeVisible();
+      await expect(page.getByText('ist die Zulassungsbescheinigung Teil I', { exact: false })).toHaveCount(0);
+      await expect(page.getByText('Typgenehmigungsdokument', { exact: false })).toHaveCount(0);
+      if (width === 375) await expectNoPageScroll(page);
+      await testInfo.attach(`stock-detail-no-zb1-paragraph-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('AUT-708: WHEN Cmd+K is opened on vehicle stock detail THEN registry actions appear at 1280px and 375px', async ({
     page,
   }, testInfo) => {
