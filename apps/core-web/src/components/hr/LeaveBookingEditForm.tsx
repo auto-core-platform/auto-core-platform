@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
+import { Textarea } from '@/components/ui/textarea'
 
 type LeaveBookingEditFormProps = {
   booking: LeaveRequest
@@ -51,7 +52,7 @@ export function LeaveBookingEditForm({ booking, t, onCancel, onSaved }: LeaveBoo
       <MissingHolidaysHint startOn={startOn} endOn={endOn} />
       <div className='space-y-2'>
         <Label htmlFor='leave-edit-note'>{t('leave.bookingSheet.note')}</Label>
-        <textarea
+        <Textarea
           id='leave-edit-note'
           value={note}
           maxLength={500}

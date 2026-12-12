@@ -82,21 +82,12 @@ describe('mobile form conventions (grep guard)', () => {
     expect(inputSource).toContain('inputMode={resolvedInputMode}')
   })
 
-  it('production textareas use mobile field text sizing', () => {
+  it('no production raw <textarea> outside ui/textarea.tsx (AUT-2267)', () => {
     const violations: string[] = []
-    const textareaBlock = /<textarea[\s\S]*?(?:\/>|<\/textarea>)/g
     for (const filePath of listTsxFiles(webSrcRoot)) {
-      const content = readFileSync(filePath, 'utf8')
-      const matches = content.match(textareaBlock) ?? []
-      for (const block of matches) {
-        const hasMobileSizing =
-          block.includes('mobileFieldTextClass') ||
-          block.includes('TEXTAREA_CLASS_NAME') ||
-          block.includes('TEXTAREA_CLASS') ||
-          (block.includes('text-base') && block.includes('md:text-sm'))
-        if (hasMobileSizing) continue
-        violations.push(`${relative(webRoot, filePath)}`)
-      }
+      const rel = relative(webRoot, filePath)
+      if (/\.test\.tsx?$/.test(rel) || rel.endsWith('components/ui/textarea.tsx')) continue
+      if (/<textarea\b/.test(readFileSync(filePath, 'utf8'))) violations.push(rel)
     }
 
     expect(violations).toEqual([])
