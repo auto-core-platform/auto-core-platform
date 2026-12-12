@@ -57,6 +57,16 @@ async function mockJson(page: Page, path: string | RegExp, body: unknown) {
   })
 }
 
+/** Console errors, page errors, failed requests and API responses >= 400 of the flow. */
+function collectErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
+  page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/') && errors.push(`${response.status()} ${response.url()}`))
+  return errors
+}
+
 async function openVehicleDetail(page: Page) {
   await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
   await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
@@ -85,6 +95,7 @@ test.describe('AUT-1118 Aktive Aufträge appointment dates', () => {
   })
 
   test('AUT-1762 order number is a real link: href, Tab focus and Enter open the order', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
     await openVehicleDetail(page)
 
@@ -100,11 +111,28 @@ test.describe('AUT-1118 Aktive Aufträge appointment dates', () => {
       contentType: 'image/png',
     })
 
+    expect(errors).toEqual([])
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${scheduledWorkshopOrder.id}$`))
+    expect(errors.filter((e) => !e.includes('/api/workshop'))).toEqual([])
+  })
+
+  test('AUT-1762 Ctrl+click on the order number opens the order in a new tab', async ({ page, context }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openVehicleDetail(page)
+
+    const link = page.getByRole('tabpanel').locator('a[href^="/workshop/orders/"]', {
+      hasText: scheduledWorkshopOrder.order_number,
+    })
+    const newTab = context.waitForEvent('page')
+    await link.click({ modifiers: ['ControlOrMeta'] })
+    const opened = await newTab
+    expect(opened.url()).toContain(`/workshop/orders/${scheduledWorkshopOrder.id}`)
+    expect(page.url()).toContain(`/vehicles/${vehicle.id}`)
   })
 
   test('AUT-1762 phone card list: order number is a link with a 44px target', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
     await page.setViewportSize({ width: 375, height: 800 })
     await openVehicleDetail(page)
 
@@ -114,6 +142,10 @@ test.describe('AUT-1118 Aktive Aufträge appointment dates', () => {
     await expect(link).toHaveAttribute('href', `/workshop/orders/${scheduledWorkshopOrder.id}`)
     const box = await link.boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect(page.getByRole('tabpanel').getByRole('listitem').filter({ has: link })).toHaveCount(1)
+    await expect(page.getByRole('tabpanel').getByRole('table')).toHaveCount(0)
+    await link.scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
 
     await testInfo.attach('aut1762-vehicle-order-link-de-375', {
       body: await page.screenshot(),

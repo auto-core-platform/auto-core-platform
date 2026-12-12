@@ -57,7 +57,6 @@ describe('VehicleOrderTabs order links', () => {
     const link = screen.getByRole('link', { name: /WO-2026-0074/ })
     expect(link).toHaveAttribute('href', '/workshop/orders/wo-74')
     expect(screen.queryByRole('button', { name: /WO-2026-0074/ })).not.toBeInTheDocument()
-    expect(link.tabIndex).toBe(0)
   })
 
   it('renders the order number as a real link in the 375 px card list', () => {
