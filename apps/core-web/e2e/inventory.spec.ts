@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
@@ -179,6 +180,7 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
 
 test.describe('Inventory — empty location (AUT-1470)', () => {
   test('WHEN an item has no stock location THEN Lagerort and Standardplatz show the same empty value and no "N/A"', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await mockCursorList(page, {
       path: '/api/inventory',
       rows: [
@@ -210,6 +212,17 @@ test.describe('Inventory — empty location (AUT-1470)', () => {
     await expect(row.getByText(DE_INVENTORY.partsList.notAvailable, { exact: true })).toHaveCount(2);
     await expect(row.getByText('N/A', { exact: true })).toHaveCount(0);
     await testInfo.attach('aut-1470-empty-location-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: DE_COMMON.dataTable.exportCsv }).click();
+    const download = await downloadPromise;
+    const csv = readFileSync((await download.path())!, 'utf8').replace(/^\uFEFF/, '');
+    const [header, line] = csv.split('\r\n').filter(Boolean).map((record) => record.split(';'));
+    const empty = DE_INVENTORY.partsList.notAvailable;
+    expect(line[header.indexOf(DE_INVENTORY.partsList.columns.storageLocation)]).toBe(empty);
+    expect(line[header.indexOf(DE_INVENTORY.partsList.columns.defaultLocation)]).toBe(empty);
+    expect(csv).not.toContain('N/A');
+    expect(errors, 'console, page and network errors').toEqual([]);
   });
 });
 

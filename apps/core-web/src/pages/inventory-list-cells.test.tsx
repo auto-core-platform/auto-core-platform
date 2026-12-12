@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { InventoryItem } from '@/api/types'
+import deInventory from '../../../../locales/de/inventory.json'
 import { formatNumber } from '@/lib/format'
 import { InventoryDefaultLocationCell, InventoryLocationCell, InventoryQuantityCell } from './inventory-list-cells'
 
@@ -69,6 +70,6 @@ describe('Location cells (AUT-1470)', () => {
     const texts = Array.from(container.querySelectorAll('span')).map((el) => el.textContent)
     expect(texts).toHaveLength(2)
     expect(texts[0]).toBe(texts[1])
-    expect(texts[0]).not.toBe('N/A')
+    expect(texts[0]).toBe(deInventory.partsList.notAvailable)
   })
 })
