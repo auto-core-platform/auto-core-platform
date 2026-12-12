@@ -411,6 +411,49 @@ describe('Inspection catalogue (e2e)', () => {
       .expect(400);
   });
 
+  it('returns 400 INVALID_INSPECTION_TIME for an unparsable inspection_time with an active catalogue', async () => {
+    await ensureActivatedCatalogue();
+    const response = await request(app.getHttpServer())
+      .get('/api/inspection-catalogues/references')
+      .query({ position_id: '0.1', inspection_time: 'abc' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+    expect(response.body.code ?? response.body.message?.code).toBe(
+      'INVALID_INSPECTION_TIME',
+    );
+  });
+
+  it.each([
+    '[null]',
+    '[1]',
+    '[{}]',
+    '[{"position_id":{"a":1}}]',
+    '[{"position_id":"0.1","entry_id":5}]',
+    `[{"position_id":"${'x'.repeat(65)}"}]`,
+  ])('returns 400 INVALID_CODES_JSON for codes=%s', async (codes) => {
+    await ensureActivatedCatalogue();
+    const response = await request(app.getHttpServer())
+      .get('/api/inspection-catalogues/references')
+      .query({ codes })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+    expect(response.body.code ?? response.body.message?.code).toBe(
+      'INVALID_CODES_JSON',
+    );
+  });
+
+  it.each([
+    '[{"position_id":"0.1"}]',
+    '[{"position_id":"0.1","entry_id":null}]',
+  ])('still resolves valid codes=%s', async (codes) => {
+    await ensureActivatedCatalogue();
+    await request(app.getHttpServer())
+      .get('/api/inspection-catalogues/references')
+      .query({ codes, inspection_time: new Date().toISOString() })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+  });
+
   it('paginates catalogue references beyond fifty rows', async () => {
     await ensureActivatedCatalogue();
 

@@ -65,6 +65,12 @@ export class InspectionCatalogController {
     @Query('catalogue_version_id') catalogueVersionId?: string,
     @Query('for_current_use') forCurrentUse?: string,
   ) {
+    if (
+      inspectionTime !== undefined &&
+      Number.isNaN(new Date(inspectionTime).getTime())
+    ) {
+      throw new BadRequestException({ code: 'INVALID_INSPECTION_TIME' });
+    }
     const codes = this.parseReferenceCodes(positionId, entryId, codesJson);
     return this.inspectionCatalog.resolveReferences(codes, {
       inspection_time: inspectionTime,
@@ -115,16 +121,45 @@ export class InspectionCatalogController {
       if (!Array.isArray(parsed)) {
         throw new BadRequestException({ code: 'INVALID_CODES_JSON' });
       }
-      return (
-        parsed as Array<{
-          position_id: string;
-          entry_id?: string | null;
-        }>
-      ).slice(0, 50);
+      return (parsed as unknown[]).slice(0, 50).map(toReferenceCode);
     }
     if (positionId) {
-      return [{ position_id: positionId, entry_id: entryId ?? null }];
+      return [toReferenceCode({ position_id: positionId, entry_id: entryId })];
     }
     return [];
   }
+}
+
+const MAX_REFERENCE_ID_LENGTH = 64;
+
+function isBoundedString(value: unknown, allowEmpty: boolean): boolean {
+  return (
+    typeof value === 'string' &&
+    value.length <= MAX_REFERENCE_ID_LENGTH &&
+    (allowEmpty || value.length > 0)
+  );
+}
+
+function toReferenceCode(raw: unknown): {
+  position_id: string;
+  entry_id: string | null;
+} {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new BadRequestException({ code: 'INVALID_CODES_JSON' });
+  }
+  const { position_id: positionId, entry_id: entryId } = raw as Record<
+    string,
+    unknown
+  >;
+  const entryMissing = entryId === undefined || entryId === null;
+  if (
+    !isBoundedString(positionId, false) ||
+    (!entryMissing && !isBoundedString(entryId, true))
+  ) {
+    throw new BadRequestException({ code: 'INVALID_CODES_JSON' });
+  }
+  return {
+    position_id: positionId as string,
+    entry_id: entryMissing ? null : (entryId as string),
+  };
 }
