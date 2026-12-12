@@ -32,7 +32,7 @@ export function PriceMarginHint({ costText, retailText }: { costText: string; re
       data-below-cost={result.belowCost || undefined}
       className={
         result.belowCost
-          ? 'rounded-md border border-warning/30 bg-warning/10 p-2 text-sm text-warning'
+          ? 'rounded-md border border-warning p-2 text-sm text-warning'
           : 'text-sm text-muted-foreground'
       }
     >
