@@ -17,6 +17,11 @@ type DataTableColumnMeta = {
   defaultHidden?: boolean
   /** Stays in the CSV export while the user has hidden the column in the table. */
   alwaysExport?: boolean
+  /**
+   * `'date'`: the CSV holds the `<time dateTime="YYYY-MM-DD">` of the cell as `DD.MM.YYYY`, which Excel (de) reads as a date,
+   * instead of the displayed text. Falls back to the displayed text when the cell has no such element.
+   */
+  csv?: 'date'
   /** Slot of this column in the phone list mode (below md). Unannotated lists fall back to their first two data columns. */
   mobile?: DataTableMobileRole
   /** Adds a filter control to the toolbar. The value is a string, so it survives the URL round trip. */
