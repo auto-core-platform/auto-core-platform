@@ -10502,6 +10502,8 @@ export interface components {
             quantityInvoiced: number;
             quantityPending: number;
             lastUnitCost: number;
+            /** @description Catalog unit of the item (pcs, l, m, kg, set) */
+            unit: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -13919,6 +13921,8 @@ export interface components {
              * @enum {string|null}
              */
             pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
+            /** @description Short note the mechanic gave for an OTHER pause. */
+            pauseNote?: string | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
         };
         BoardOrderDto: {
@@ -16165,6 +16169,8 @@ export interface components {
              * @enum {string}
              */
             pauseReason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "OTHER";
+            /** @description Short note for the pause reason, shown on the workshop board. Only stored for OTHER. */
+            pauseNote?: string;
         };
         InspectionItemValueDto: {
             /** @description WorkshopInspectionItem.id to update */
@@ -18173,6 +18179,7 @@ export interface components {
             /** @example 2850 */
             minutesCharged: number;
             note?: string | null;
+            cancelReason?: string | null;
             createdByUserId?: string | null;
             employee?: components["schemas"]["LeaveRequestEmployeeDto"];
             /** Format: date-time */
@@ -18228,6 +18235,10 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+        };
+        CancelLeaveDto: {
+            /** @description Optional reason for the cancellation */
+            reason?: string;
         };
         LeavePreviewPartDto: {
             /** @example 2026 */
@@ -34583,7 +34594,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelLeaveDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -35550,6 +35565,8 @@ export interface operations {
                 /** @description Include inactive tenants when true */
                 includeInactive?: boolean;
                 limit?: number;
+                /** @description Only inactive tenants when true (takes precedence over includeInactive) */
+                onlyInactive?: boolean;
                 page?: number;
                 /** @description Search by tenant name or slug */
                 search?: string;

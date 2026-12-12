@@ -5,7 +5,7 @@
     "delete": "Löschen",
     "cancel": "Abbrechen",
     "draftLabel": "Entwurf {{id}}",
-    "invoiceFallback": "Rechnung {{id}}",
+    "invoiceDraftTitle": "Entwurf {{number}}",
     "creditDraftLabel": "Entwurf {{id}}",
     "breadcrumbInvoice": "Rechnung",
     "breadcrumbSalesOrder": "Kundenauftrag"

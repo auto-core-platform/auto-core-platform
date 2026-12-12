@@ -10,7 +10,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CancelHrAttendanceDto,
@@ -28,6 +28,7 @@ import {
   PunchResponseDto,
 } from './dto/hr-clock.dto.js';
 import {
+  CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
@@ -207,9 +208,13 @@ export class HrController {
   @ApiOperation({
     summary: 'Cancel a leave booking (own future leave or OWNER/ADMIN)',
   })
+  @ApiBody({ type: CancelLeaveDto, required: false })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
-  async cancelLeave(@Param('id') id: string): Promise<LeaveRequestResponseDto> {
-    return this.leave.cancelLeave(id);
+  async cancelLeave(
+    @Param('id') id: string,
+    @Body() dto: CancelLeaveDto,
+  ): Promise<LeaveRequestResponseDto> {
+    return this.leave.cancelLeave(id, dto);
   }
 
   @Get('leave/preview')

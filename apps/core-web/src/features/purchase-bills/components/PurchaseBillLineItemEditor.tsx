@@ -17,9 +17,10 @@ import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { formatCurrency } from '@/lib/utils'
+import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getBillLineLimitError, parseNumber } from '../bill-utils'
+import { getBillLineLimitError, getOverDelivery, parseNumber } from '../bill-utils'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
@@ -38,11 +39,18 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
 
   return (
     <div className="space-y-3">
+      <p className="text-sm font-medium after:ml-1 after:text-destructive after:content-['*']">
+        {t('purchaseBills.form.linesLabel')}
+      </p>
       <div ref={quickEntryRef} className="border rounded-xl bg-muted/40 px-3 py-2">
         <div className="grid grid-cols-[1fr_70px_auto] gap-2 max-sm:grid-cols-[1fr_auto] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
           <div className="relative max-sm:col-span-2">
             <Input
               ref={itemInputRef}
+              id="bill-item-search"
+              aria-required
+              aria-invalid={form.requiredErrors.lines ? true : undefined}
+              aria-describedby={form.requiredErrors.lines ? 'bill-lines-error' : undefined}
               disabled={!form.vendorId}
               value={form.searchQuery}
               onChange={(event) => {
@@ -63,7 +71,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   ? t('purchaseBills.form.searchPartsPlaceholder')
                   : t('purchaseBills.form.selectVendorFirst')
               }
-              className="h-8 text-xs"
+              className="h-8 text-xs aria-[invalid=true]:border-destructive"
             />
             {suggestionsOpen && (
               <PurchaseBillSuggestionList
@@ -103,6 +111,11 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
         </div>
         <PurchaseBillQuickCostButtons form={form} />
       </div>
+      {form.requiredErrors.lines && (
+        <p id="bill-lines-error" role="alert" className="text-sm text-destructive">
+          {t(form.requiredErrors.lines)}
+        </p>
+      )}
 
       <div className="border rounded-md">
         <Table>
@@ -124,6 +137,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               const lineTax = lineNet * (line.taxRate / 100)
               const lineTotal = lineNet + lineTax
               const limitError = getBillLineLimitError(line)
+              const overDelivery = getOverDelivery(line)
               return (
                 <TableRow key={line.tempId}>
                   <TableCell className="text-muted-foreground">{index + 1}</TableCell>
@@ -146,10 +160,30 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     <Input
                       type="number"
                       value={line.quantity}
+                      aria-invalid={overDelivery !== null}
+                      className="aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>
                         form.updateLine(line.tempId, { quantity: parseNumber(event.target.value) })
                       }
                     />
+                    {typeof line.maxQuantity === 'number' && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t('purchaseBills.form.ofDelivered', { max: formatNumber(line.maxQuantity) })}
+                      </p>
+                    )}
+                    {overDelivery && (
+                      <div className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
+                        <p role="alert" data-testid="over-delivery">
+                          {t('purchaseBills.form.overDelivery', {
+                            max: formatNumber(overDelivery.max),
+                            excess: formatNumber(overDelivery.excess),
+                          })}
+                        </p>
+                        <InfoHint label={t('purchaseBills.form.overDeliveryHintLabel')}>
+                          {t('purchaseBills.form.overDeliveryHint')}
+                        </InfoHint>
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Input

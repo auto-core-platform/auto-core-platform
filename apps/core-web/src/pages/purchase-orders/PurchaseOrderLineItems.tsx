@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
-import { Trash2 } from "lucide-react";
 import { useDeletePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import {
@@ -10,8 +8,6 @@ import {
   executeEntityAction,
   type EntityActionDefinition,
 } from "@/features/actions/entity-action";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -21,135 +17,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
-import { JobReservationLink } from "./JobReservationLink";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PurchaseOrderLineCards } from "./PurchaseOrderLineCards";
+import {
+  DeleteItemButton,
+  ItemNameCell,
+  QuantityCell,
+  useLineLabels,
+  type LineViewProps,
+} from "./PurchaseOrderLineParts";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
-function QuantityCell({
-  item,
-  popped,
-  editing,
-  editable,
-}: {
-  item: PurchaseOrderItem;
-  popped: boolean;
-  editing: PurchaseOrderLineEditing;
-  editable: boolean;
-}) {
-  const {
-    editingItemId,
-    editingQty,
-    editingQtyInputRef,
-    startEditing,
-    cancelEditing,
-    changeEditingQty,
-    commitEditingQty,
-    blurEditingQty,
-  } = editing;
-
-  return (
-    <motion.div
-      animate={popped ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-      transition={{ duration: 0.24, ease: "easeOut" }}
-      className="origin-center"
-    >
-      {!editable ? (
-        <span>{item.quantity}</span>
-      ) : editingItemId === item.id ? (
-        <Input
-          ref={editingQtyInputRef}
-          type="number"
-          min="1"
-          value={editingQty}
-          onChange={(e) => changeEditingQty(item, e.target.value)}
-          onBlur={() => blurEditingQty(item)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              commitEditingQty(item.id);
-            } else if (e.key === "Escape") {
-              cancelEditing();
-            }
-          }}
-          className="w-16 text-right"
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => startEditing(item)}
-          className="cursor-pointer hover:text-primary"
-        >
-          {item.quantity}
-        </button>
-      )}
-    </motion.div>
-  );
-}
-
-function DeleteItemButton({
-  itemId,
-  label,
-  disabled,
-  isReceived,
-  onDelete,
-}: {
-  itemId: string;
-  label: string;
-  disabled: boolean;
-  isReceived: boolean;
-  onDelete: (itemId: string) => void;
-}) {
-  const { t } = useTranslation("finance");
-  return (
-    <Button
-      size="icon"
-      variant="ghost"
-      data-action-id={ENTITY_ACTION_IDS.purchaseOrderDeleteItem}
-      aria-label={`${t("purchaseOrders.detail.deleteItem")} ${label}`}
-      onClick={() => onDelete(itemId)}
-      disabled={disabled}
-      title={
-        isReceived
-          ? t("purchaseOrders.detail.cannotDeleteReceived")
-          : t("purchaseOrders.detail.deleteItem")
-      }
-    >
-      <Trash2 className="h-4 w-4 text-destructive" />
-    </Button>
-  );
-}
-
-function ItemNameCell({ item, name }: { item: PurchaseOrderItem; name: string }) {
-  return (
-    <>
-      {name}
-      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
-    </>
-  );
-}
-
-function LineItemRow({
-  orderId,
-  item,
-  highlighted,
-  popped,
-  editing,
-  editable,
-  onDelete,
-}: {
-  orderId: string;
-  item: PurchaseOrderItem;
-  highlighted: boolean;
-  popped: boolean;
-  editing: PurchaseOrderLineEditing;
-  editable: boolean;
-  onDelete: (itemId: string) => void;
-}) {
-  const { t } = useTranslation("finance");
-  const sku = item.catalog_item?.sku || t("shared.notAvailable");
-  const name = item.catalog_item?.name || t("shared.unknownItem");
-  const isReceived = item.quantity_received > 0;
+function LineItemRow({ orderId, item, highlighted, popped, editing, editable, onDelete }: LineViewProps) {
+  const { sku, name, isReceived } = useLineLabels(item);
 
   return (
     <TableRow
@@ -210,6 +93,7 @@ export function LineItemsTable({
 }) {
   const { t } = useTranslation("finance");
   const deleteItem = useDeletePOItem();
+  const isMobile = useIsMobile();
 
   const handleDeleteItem = (itemId: string) => {
     const deleteAction: EntityActionDefinition<
@@ -251,6 +135,19 @@ export function LineItemsTable({
     };
     executeEntityAction(deleteAction, { orderId: po.id, itemId }, {});
   };
+
+  if (isMobile) {
+    return (
+      <PurchaseOrderLineCards
+        po={po}
+        highlightedRowId={highlightedRowId}
+        poppedQtyRowId={poppedQtyRowId}
+        editing={editing}
+        editable={editable}
+        onDelete={handleDeleteItem}
+      />
+    );
+  }
 
   return (
     <div className="border rounded-md overflow-x-auto">

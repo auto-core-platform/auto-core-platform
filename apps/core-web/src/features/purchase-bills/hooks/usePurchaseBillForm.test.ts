@@ -5,6 +5,7 @@ import {
   addReceiptLines,
   useBillPaymentTerms,
   validatePurchaseBillForm,
+  getRequiredFieldErrors,
 } from './usePurchaseBillForm'
 import type { BillLine } from '../types'
 
@@ -42,6 +43,13 @@ describe('validatePurchaseBillForm unit cost', () => {
       errorKey: 'purchaseBills.form.unitCostRequired',
     })
     expect(validatePurchaseBillForm('v', 'INV-1', 1, false)).toEqual({ valid: true })
+  })
+
+  it('blocks posting while a receipt line is over the delivered quantity (AUT-1547)', () => {
+    expect(validatePurchaseBillForm('v', 'INV-1', 1, false, undefined, true)).toEqual({
+      valid: false,
+      errorKey: 'purchaseBills.form.overDeliveryBlocked',
+    })
   })
 })
 
@@ -110,8 +118,23 @@ describe('addReceiptLines order price (AUT-1535)', () => {
         catalogItemName: 'Oil Filter',
         quantityPending: 4,
         lastUnitCost: 17,
+        unit: 'pcs',
       },
     ])
     expect(line).toMatchObject({ unitCost: 17, orderUnitCost: 17 })
+  })
+})
+
+describe('getRequiredFieldErrors (AUT-1546)', () => {
+  it('returns all missing required fields at once', () => {
+    expect(getRequiredFieldErrors('', '  ', 0)).toEqual({
+      vendor: 'purchaseBills.form.vendorRequired',
+      number: 'purchaseBills.form.vendorInvoiceNumberRequired',
+      lines: 'purchaseBills.form.atLeastOneLine',
+    })
+  })
+
+  it('returns nothing when everything is filled', () => {
+    expect(getRequiredFieldErrors('v', 'INV-1', 1)).toEqual({})
   })
 })

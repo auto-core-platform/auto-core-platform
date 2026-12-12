@@ -44,6 +44,24 @@ describe('buildDataTableCsvFromDom companion text', () => {
     expect(exportCell(<><span>Entwurf</span><div data-csv-skip><button type="button">Löschen</button></div></>)).toEqual(['Summe', 'Entwurf'])
   })
 
+  it('WHEN a cell lists entries with a data-csv-skip hint and link THEN the CSV has the entries only, separated by ", "', () => {
+    expect(
+      exportCell(
+        <ul>
+          <li>
+            <span>Kontenzuordnung unvollständig</span>
+            <div data-csv-skip><details><summary>Was tun?</summary><p>Erlöskonto hinterlegen.</p></details></div>
+            <span data-csv-skip><a href="/x">Exportprofil öffnen</a></span>
+          </li>
+          <li>
+            <span>Land fehlt</span>
+            <span data-csv-skip><a href="/y">Kunde öffnen</a></span>
+          </li>
+        </ul>,
+      ),
+    ).toEqual(['Summe', 'Kontenzuordnung unvollständig, Land fehlt'])
+  })
+
   it('WHEN a pending row renders its sr-only label THEN the label is not exported', () => {
     expect(exportCell(<DataTablePendingIcon label="Wird gespeichert" />)).toEqual(['Summe'])
   })
@@ -93,5 +111,43 @@ describe('buildDataTableCsvFromDom date columns', () => {
 
   it('WHEN a csv: date cell has no time element (placeholder) THEN the CSV keeps the displayed text', () => {
     expect(exportDates(<span>–</span>)[1]).toBe('–;05. Dez. 2026')
+  })
+})
+
+describe('buildDataTableCsvFromDom csv parts', () => {
+  afterEach(cleanup)
+
+  const partColumns = [
+    {
+      id: 'name',
+      accessorFn: () => '',
+      columnDef: { meta: { label: 'Name', csv: { parts: [{ id: 'name', header: 'Name' }, { id: 'slug', header: 'Slug' }] } } },
+    },
+    { id: 'members', accessorFn: () => '', columnDef: { meta: { label: 'Mitglieder' } } },
+  ] as unknown as ExportColumns
+
+  function exportParts(cell: React.ReactNode): string[] {
+    const { container } = render(
+      <div data-table-row="true">
+        <div data-column-id="name">{cell}</div>
+        <div data-column-id="members">5</div>
+      </div>,
+    )
+    return buildDataTableCsvFromDom(partColumns, Array.from(container.querySelectorAll('[data-table-row]'))).trim().split(/\r?\n/)
+  }
+
+  it('WHEN a two-line cell declares csv parts THEN the CSV has one column per part', () => {
+    expect(
+      exportParts(
+        <div>
+          <div data-csv-part="name">Default Workshop</div>
+          <div data-csv-part="slug">default-workshop</div>
+        </div>,
+      ),
+    ).toEqual(['Name;Slug;Mitglieder', 'Default Workshop;default-workshop;5'])
+  })
+
+  it('WHEN a declared part is missing in the cell THEN its CSV cell is empty and the row keeps its shape', () => {
+    expect(exportParts(<div data-csv-part="name">Default Workshop</div>)[1]).toBe('Default Workshop;;5')
   })
 })

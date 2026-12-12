@@ -222,12 +222,16 @@ export class LeavePreviewResponseDto {
 export class QueryMyLeaveDto {
   @ApiPropertyOptional({
     type: Number,
+    minimum: 2000,
+    maximum: 2100,
     example: 2026,
     description: 'Target year (defaults to current year in shop timezone)',
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Min(2000)
+  @Max(2100)
   year?: number;
 }
 
@@ -240,6 +244,18 @@ export class LeaveRequestEmployeeDto {
 
   @ApiProperty({ enum: EmployeeRole })
   role!: EmployeeRole;
+}
+
+export class CancelLeaveDto {
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: 500,
+    description: 'Optional reason for the cancellation',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }
 
 export class LeaveRequestResponseDto {
@@ -264,6 +280,9 @@ export class LeaveRequestResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   note!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  cancelReason!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   createdByUserId!: string | null;

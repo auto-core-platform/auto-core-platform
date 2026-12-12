@@ -7,7 +7,11 @@ import {
 import {
   PLATFORM_TENANT_INACTIVE_CODE,
   PLATFORM_TENANT_NOT_FOUND_CODE,
+  PLATFORM_TENANT_NAME_MAX_LENGTH,
+  PLATFORM_TENANT_NAME_TOO_LONG_CODE,
   PLATFORM_TENANT_SLUG_INVALID_CODE,
+  PLATFORM_TENANT_SLUG_MAX_LENGTH,
+  PLATFORM_TENANT_SLUG_TOO_LONG_CODE,
   isValidTenantSlug,
   PLATFORM_TENANT_SLUG_TAKEN_CODE,
 } from './platform-admin.constants.js';
@@ -115,6 +119,7 @@ export class PlatformAdminService {
   }
 
   async create(dto: CreatePlatformTenantDto, actor: AuthenticatedUser) {
+    this.assertNameLength(dto.name);
     this.assertValidSlug(dto.slug);
     try {
       const tenant = await this.systemPrisma.$transaction(async (tx) => {
@@ -231,6 +236,9 @@ export class PlatformAdminService {
     dto: UpdatePlatformTenantDto,
     actor: AuthenticatedUser,
   ) {
+    if (dto.name !== undefined) {
+      this.assertNameLength(dto.name);
+    }
     if (dto.slug !== undefined) {
       this.assertValidSlug(dto.slug);
     }
@@ -263,7 +271,11 @@ export class PlatformAdminService {
             },
           },
         });
-        if (dto.isActive !== undefined) {
+        if (
+          dto.isActive !== undefined &&
+          previous !== null &&
+          previous.is_active !== dto.isActive
+        ) {
           await advanceScopeEpoch(tx, {
             kind: 'tenantAuthorization',
             tenantId: id,
@@ -334,7 +346,22 @@ export class PlatformAdminService {
     ];
   }
 
+  private assertNameLength(name: string): void {
+    if (name.trim().length > PLATFORM_TENANT_NAME_MAX_LENGTH) {
+      throw new BadRequestException({
+        code: PLATFORM_TENANT_NAME_TOO_LONG_CODE,
+        message: `Tenant name must be at most ${PLATFORM_TENANT_NAME_MAX_LENGTH} characters.`,
+      });
+    }
+  }
+
   private assertValidSlug(slug: string): void {
+    if (slug.trim().length > PLATFORM_TENANT_SLUG_MAX_LENGTH) {
+      throw new BadRequestException({
+        code: PLATFORM_TENANT_SLUG_TOO_LONG_CODE,
+        message: `Tenant slug must be at most ${PLATFORM_TENANT_SLUG_MAX_LENGTH} characters.`,
+      });
+    }
     if (!isValidTenantSlug(slug.trim().toLowerCase())) {
       throw new BadRequestException({
         code: PLATFORM_TENANT_SLUG_INVALID_CODE,
@@ -349,7 +376,11 @@ export class PlatformAdminService {
     const search = query.search?.trim();
 
     return {
-      ...(query.includeInactive ? {} : { is_active: true }),
+      ...(query.onlyInactive
+        ? { is_active: false }
+        : query.includeInactive
+          ? {}
+          : { is_active: true }),
       ...(search
         ? {
             OR: [

@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { isValidTenantSlug, slugifyTenantName, TENANT_SLUG_INPUT_PATTERN } from './tenant-slug'
+import { TenantCharsLeft } from './TenantCharsLeft'
+import { isValidTenantSlug, slugifyTenantName, TENANT_SLUG_INPUT_PATTERN, TENANT_SLUG_MAX_LENGTH } from './tenant-slug'
 import type { SlugTaken } from './tenant-slug-taken'
 
 type TenantSlugFieldProps = {
@@ -51,11 +52,13 @@ export function TenantSlugField({ id, value, placeholder, taken, suggestFrom, on
         value={value}
         onChange={(event) => edit(event.target.value)}
         placeholder={placeholder}
+        maxLength={TENANT_SLUG_MAX_LENGTH}
         pattern={checked ? TENANT_SLUG_INPUT_PATTERN : undefined}
         aria-invalid={marked ? true : undefined}
-        aria-describedby={marked ? errorId : undefined}
+        aria-describedby={marked ? errorId : `${id}-count`}
         required
       />
+      <TenantCharsLeft id={`${id}-count`} length={value.length} max={TENANT_SLUG_MAX_LENGTH} />
       {taken ? (
         <div id={errorId} role='alert' className='space-y-2 text-sm text-destructive'>
           <p>{taken.message}</p>
