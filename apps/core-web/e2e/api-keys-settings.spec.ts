@@ -120,6 +120,8 @@ test.describe("Blueprint: API keys settings", () => {
   test("OWNER/ADMIN creates a key, sees the token once, then revokes it", async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockSettingsBootstrap(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
     const { calls } = await mockApiKeys(page, [seededKey]);
 
     const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
