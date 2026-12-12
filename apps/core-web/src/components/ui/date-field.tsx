@@ -43,6 +43,10 @@ export function autoDotDate(text: string): string {
   return digits.length === 2 || digits.length === 4 ? `${dotted}.` : dotted
 }
 
+function invalidAttr(draftInvalid: boolean, forced?: boolean): true | undefined {
+  return draftInvalid || forced ? true : undefined
+}
+
 type DraftState = 'ok' | 'invalid' | 'outOfRange'
 
 function draftState(draft: string, minDate?: string, maxDate?: string): DraftState {
@@ -136,7 +140,7 @@ export function DateField({
         autoComplete="off"
         placeholder={t('dateField.placeholder')}
         maxLength={10}
-        aria-invalid={isInvalid || ariaInvalid ? true : undefined}
+        aria-invalid={invalidAttr(isInvalid, ariaInvalid)}
         aria-describedby={ariaDescribedBy}
         required={required}
         value={draft}

@@ -105,8 +105,8 @@ async function bookRefused(page: Page, refused: RefusedCase) {
   await page.getByRole('button', { name: '+ Urlaub' }).first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Urlaub buchen' })).toBeVisible()
-  await dialog.getByLabel('Beginn').fill(refused.startOn)
-  await dialog.getByLabel('Ende').fill(refused.endOn)
+  await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill(refused.startOn)
+  await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill(refused.endOn)
   await dialog.getByRole('button', { name: '+ Urlaub' }).click()
   const alert = dialog.getByRole('alert')
   await expect(alert).toHaveText(refused.text)
@@ -175,7 +175,7 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
     const dialog = await openBookingDialog(page, startInPast)
 
     await test.step('start date has today as minimum', async () => {
-      const start = dialog.getByLabel('Beginn')
+      const start = dialog.getByRole('textbox', { name: 'Beginn', exact: true })
       await expect(start).toHaveValue('07.12.2026')
       await start.fill('06.12.2026')
       await expect(start).toHaveAttribute('aria-invalid', 'true')
@@ -209,7 +209,7 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
     const problems = watchForErrors(page)
     const dialog = await openBookingDialog(page, startInPast)
 
-    const start = dialog.getByLabel('Beginn')
+    const start = dialog.getByRole('textbox', { name: 'Beginn', exact: true })
     await start.fill('23.11.2026')
     await expect(start).toHaveValue('23.11.2026')
     await expect(start).not.toHaveAttribute('aria-invalid', 'true')

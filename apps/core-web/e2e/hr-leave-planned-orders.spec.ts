@@ -84,8 +84,8 @@ async function openSheetForLukas(page: Page, width: number) {
   await page.getByRole('button', { name: '+ Urlaub' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Mitarbeiter').selectOption(LUKAS_ID)
-  await dialog.getByLabel('Beginn').fill('2026-12-07')
-  await dialog.getByLabel('Ende').fill('2026-12-07')
+  await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill('2026-12-07')
+  await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill('2026-12-07')
 }
 
 function collectErrors(page: Page): string[] {
