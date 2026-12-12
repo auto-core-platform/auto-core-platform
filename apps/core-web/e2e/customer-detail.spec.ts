@@ -882,7 +882,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         await expectNoPageScroll(page);
 
         const vinValue = panel.getByText('WVWZZZ1JZXW000001');
-        await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
+        await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)).first(), width);
         await expectWithinWidth(vinValue, width);
         await expectWithinWidth(panel.getByText('W-12345AB'), width);
         // AUT-1756: the VIN of an ended party (vehicle no longer linked) is shown, not "k. A.".
