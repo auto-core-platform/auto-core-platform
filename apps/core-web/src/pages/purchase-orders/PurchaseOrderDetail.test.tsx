@@ -441,7 +441,7 @@ describe('PurchaseOrderDetail behavior', () => {
         renderPage()
         await openMenu()
         confirm()
-        await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+        await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(deFinance.purchaseOrders.list.deleteFailed))
         expect(navigateMock).not.toHaveBeenCalledWith('/purchase-orders')
       })
 
