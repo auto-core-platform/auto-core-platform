@@ -1,23 +1,17 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockEmployee } from './utils/mock-factories'
+import { mockEmployeeSideEndpoints, watchForErrors } from './utils/hr-employee-mocks'
 
 /** AUT-1406: typing a name that already exists in the tenant shows a hint; creating anyway needs a confirming click. */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const page1 = (data: unknown[]) => ({ data, meta: { total: data.length, page: 1, limit: 100, totalPages: 1 } })
 
 async function setup(page: Page, initial: ReturnType<typeof createMockEmployee>[]) {
-  const problems: string[] = []
+  const problems = watchForErrors(page)
   const posts: Record<string, unknown>[] = []
   const patches: { url: string; body: Record<string, unknown> }[] = []
   let employees = [...initial]
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('response', (response) => {
-    if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
-  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) => route.fulfill(json(page1([]))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), async (route) => {
     if (route.request().method() === 'POST') {
@@ -38,11 +32,7 @@ async function setup(page: Page, initial: ReturnType<typeof createMockEmployee>[
     employees = employees.map((employee) => (route.request().url().endsWith(employee.id) ? { ...employee, ...body } : employee))
     return route.fulfill(json(employees.find((employee) => route.request().url().endsWith(employee.id))))
   })
-  await page.route(/\/api\/hr\/employees\/[^/]+\/work-schedule/, (route) => route.fulfill(json({ current: null, history: [] })))
-  await page.route(/\/api\/employees\/[^/]+\/inspection-evidence/, (route) => route.fulfill(json(page1([]))))
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
-  }
+  await mockEmployeeSideEndpoints(page, '[^/]+')
   return { problems, posts, patches }
 }
 

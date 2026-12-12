@@ -700,7 +700,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               <Button type='button' variant='outline' onClick={() => onCreateOpenChange(false)}>
                 {t('common:actions.cancel')}
               </Button>
-              <Button type='submit' disabled={createMutation.isPending}>
+              <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
                 {createMutation.isPending
                   ? t('employees.createDialog.saving')
                   : duplicate
