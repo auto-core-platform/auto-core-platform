@@ -149,7 +149,7 @@ export class SalesOrderService {
         where: { tenant_id: tenantId },
         data: { next_sales_order_number: { increment: 1 } },
       });
-      const orderNumber = `${resolvePrefixYear(settings.sales_order_prefix, calendarYearInTimeZone(new Date()))}${settings.next_sales_order_number - 1}`;
+      const orderNumber = `${resolvePrefixYear(settings.sales_order_prefix, calendarYearInTimeZone(new Date()))}${String(settings.next_sales_order_number - 1).padStart(4, '0')}`;
 
       const { liftCustomerLegacyRestrictionIfPresent } =
         await import('../../customer/customer-legacy-restriction.js');
