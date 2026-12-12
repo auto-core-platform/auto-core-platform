@@ -64,7 +64,7 @@ describe('AUT-1662 legal entity UID/BIC backfill migration (e2e)', () => {
     bic: string | null,
   ) {
     await prisma.$executeRawUnsafe(
-      `UPDATE "legal_entities" SET "vat_id" = $1, "bic" = $2 WHERE "id" = $3::uuid`,
+      `UPDATE "legal_entities" SET "vat_id" = $1, "bic" = $2 WHERE "id" = $3`,
       vatId,
       bic,
       entityId,
