@@ -914,6 +914,20 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
   })
 })
 
+/** AUT-1263: dashboard wording uses the source name instead of "Positionen" and German "Werkstatt" instead of "Workshop". */
+test.describe('Dashboard terminology (AUT-1263)', () => {
+  test('WHEN the dashboard shows a count metric and the workshop KPI card THEN no "Positionen gesamt" or "Workshop" appears', async ({ page }, testInfo) => {
+    await mockDashboardWidgets(page)
+    await new AutoCorePage(page, '').navigate('/dashboard')
+    await expect(page.getByRole('link', { name: deWorkshop.kpi.reportLink })).toBeVisible()
+    const main = page.locator('main')
+    await expect(main.getByText('Werkstattaufträge', { exact: true }).first()).toBeVisible()
+    await expect(main.getByText(/Positionen gesamt/i)).toHaveCount(0)
+    await expect(main.getByText(/Workshop/)).toHaveCount(0)
+    await shot(page, testInfo, 'dashboard-terminology-de-1280')
+  })
+})
+
 /** AUT-1262: the 44px rule follows the input type (`pointer: coarse`), not the width, so a touch tablet gets it too. */
 test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })

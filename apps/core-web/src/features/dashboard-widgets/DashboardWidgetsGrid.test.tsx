@@ -212,14 +212,14 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
   })
 
-  it('WHEN a count metric has 0 matches THEN it shows "0" with the normal label, not "no data" (AUT-2239)', async () => {
+  it('WHEN a count metric has 0 matches THEN it shows "0" with the source name as label, not "no data" (AUT-2239)', async () => {
     mocks.widgets = [widget('zero', '/vehicles')]
     respondWithPage([], 0)
 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('0')).toBeInTheDocument())
-    expect(screen.getByText('Positionen gesamt')).toBeInTheDocument()
+    expect(screen.getByText('Vehicles')).toBeInTheDocument()
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
   })
 
