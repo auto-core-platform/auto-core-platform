@@ -9881,7 +9881,7 @@ export interface components {
             quantity_available: number;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
-            warehouse_location: string;
+            warehouse_location: string | null;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -9973,7 +9973,7 @@ export interface components {
             quantity_available: number;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
-            warehouse_location: string;
+            warehouse_location: string | null;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */

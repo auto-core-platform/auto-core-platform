@@ -13,13 +13,13 @@ const END_ID = 'item-end';
 const successor = { id: NEXT_ID, sku: '06J-115-403-Q' };
 const old = {
   ...createMockInventoryItem({ id: OLD_ID, sku: '06J-115-403-C', name: 'Oil Filter (Legacy)', status: 'SUPERSEDED', quantity_available: 0 }),
-  warehouse_location: 'N/A',
+  warehouse_location: null,
   revision: 1,
   superseded_by: successor,
 };
 const next = {
   ...createMockInventoryItem({ id: NEXT_ID, sku: '06J-115-403-Q', name: 'Oil Filter', status: 'OUT_OF_STOCK', quantity_available: 0 }),
-  warehouse_location: 'N/A',
+  warehouse_location: null,
   revision: 1,
   superseded_by: { id: END_ID, sku: '06J-115-561-B' },
 };

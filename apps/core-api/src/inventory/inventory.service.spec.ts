@@ -685,7 +685,7 @@ describe('InventoryService', () => {
             vendor_costs: [],
             status: 'SUPERSEDED',
             quantity_available: 0,
-            warehouse_location: 'N/A',
+            warehouse_location: null,
             revision: 20,
             quantity_on_order: 0,
             on_order_sources: [],

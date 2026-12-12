@@ -32032,7 +32032,8 @@
             "description": "Unit of measure (pcs, l, m, kg, set)"
           },
           "warehouse_location": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "default_location": {
             "type": "string",
@@ -32381,7 +32382,8 @@
             "description": "Unit of measure (pcs, l, m, kg, set)"
           },
           "warehouse_location": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "default_location": {
             "type": "string",
