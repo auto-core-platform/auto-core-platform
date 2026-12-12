@@ -66,8 +66,18 @@ vi.mock('sonner', () => ({
   },
 }))
 vi.mock('@/components/hr/TeamLeaveMonthGrid', () => ({
-  TeamLeaveMonthGrid: ({ canBook }: { canBook: boolean }) => (
-    <div data-testid='team-leave-grid' data-can-book={String(canBook)} />
+  TeamLeaveMonthGrid: ({
+    canBook,
+    employees,
+  }: {
+    canBook: boolean
+    employees: { id: string; remainingLeave?: { minutes: number; year: number } }[]
+  }) => (
+    <div
+      data-testid='team-leave-grid'
+      data-can-book={String(canBook)}
+      data-remaining={JSON.stringify(employees.map(({ id, remainingLeave }) => [id, remainingLeave]))}
+    />
   ),
 }))
 vi.mock('@/components/hr/LeaveBookingSheet', () => ({
@@ -147,7 +157,9 @@ function setupPage(
   })
   apiMocks.useTeamLeave.mockReturnValue({ data: [booking] })
   apiMocks.useEmployees.mockReturnValue({
-    data: { data: [{ id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' }] },
+    data: {
+      data: [{ id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR', remainingLeaveMinutes: 2160, leaveBalanceYear: 2026 }],
+    },
   })
   apiMocks.useEmployeeWorkSchedule.mockReturnValue({
     isSuccess: true,
@@ -379,5 +391,18 @@ describe('HrLeavePage', () => {
     )
 
     expect(screen.getByTestId('team-leave-grid')).toHaveAttribute('data-can-book', 'false')
+  })
+
+  it('AUT-1437: hands the remaining leave of all employees from the employee list to the grid', () => {
+    setupPage('OWNER')
+    render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('team-leave-grid')).toHaveAttribute(
+      'data-remaining',
+      '[["employee-1",{"minutes":2160,"year":2026}]]',
+    )
   })
 })

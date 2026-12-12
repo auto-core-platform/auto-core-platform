@@ -181,6 +181,7 @@ export type PermissionId =
   | 'member.invite'
   | 'member.read'
   | 'member.update'
+  | 'notification.defaults.manage'
   | 'notification.outbox.replay'
   | 'online_booking.appointment_type.manage'
   | 'online_booking.appointment_type.read'

@@ -4211,6 +4211,103 @@
         ]
       }
     },
+    "/api/v1/push/role-defaults": {
+      "get": {
+        "operationId": "PushDefaultsController_getRoleDefaults",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PushRoleDefaultDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Push events that are on by default per role",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/v1/push/role-defaults/{role}": {
+      "put": {
+        "description": "Applies to everyone in the role who never saved their own push settings.",
+        "operationId": "PushDefaultsController_updateRoleDefault",
+        "parameters": [
+          {
+            "name": "role",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "SERVICE_ADVISOR",
+                "PARTS_CLERK",
+                "MECHANIC"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePushRoleDefaultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushRoleDefaultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace the default push events of one role",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/v1/push/team": {
+      "get": {
+        "operationId": "PushDefaultsController_getTeamOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PushTeamMemberDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Team overview: device registered and active events per person",
+        "tags": [
+          "push"
+        ]
+      }
+    },
     "/api/vendors": {
       "post": {
         "operationId": "VendorController_create",
@@ -28733,6 +28830,46 @@
         ]
       }
     },
+    "/api/tenant-api-keys/{id}/renew": {
+      "post": {
+        "operationId": "TenantApiKeyController_renew",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewTenantApiKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApiKeyCreatedResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-api-keys"
+        ]
+      }
+    },
     "/api/tenant-api-keys/{id}/requests": {
       "get": {
         "operationId": "TenantApiKeyController_listRequests",
@@ -35733,6 +35870,111 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "PushDefaultRole": {
+        "type": "string",
+        "enum": [
+          "SERVICE_ADVISOR",
+          "PARTS_CLERK",
+          "MECHANIC"
+        ]
+      },
+      "PushRoleDefaultDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events that count as on for everyone in this role who never chose themselves.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PushDefaultRole"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabledEvents",
+          "role"
+        ]
+      },
+      "UpdatePushRoleDefaultDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events that count as on for everyone in this role who never chose themselves.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          }
+        },
+        "required": [
+          "enabledEvents"
+        ]
+      },
+      "EmployeeRole": {
+        "type": "string",
+        "enum": [
+          "MECHANIC",
+          "SERVICE_ADVISOR",
+          "PARTS_CLERK",
+          "WORKSHOP_MANAGER",
+          "SALES",
+          "ACCOUNTING",
+          "APPRENTICE",
+          "DETAILER",
+          "OTHER"
+        ]
+      },
+      "PushTeamMemberDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeRole"
+              }
+            ]
+          },
+          "deviceRegistered": {
+            "type": "boolean",
+            "description": "At least one active push device."
+          },
+          "activeEvents": {
+            "type": "array",
+            "description": "Events that apply to this person right now.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "ROLE_DEFAULT"
+            ],
+            "description": "PERSONAL when the person chose themselves, else the role default applies."
+          }
+        },
+        "required": [
+          "employeeId",
+          "name",
+          "role",
+          "deviceRegistered",
+          "activeEvents",
+          "source"
         ]
       },
       "VendorContactDto": {
@@ -59478,20 +59720,6 @@
           "channels"
         ]
       },
-      "EmployeeRole": {
-        "type": "string",
-        "enum": [
-          "MECHANIC",
-          "SERVICE_ADVISOR",
-          "PARTS_CLERK",
-          "WORKSHOP_MANAGER",
-          "SALES",
-          "ACCOUNTING",
-          "APPRENTICE",
-          "DETAILER",
-          "OTHER"
-        ]
-      },
       "EmployeeResponseDto": {
         "type": "object",
         "properties": {
@@ -69297,6 +69525,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
           }
         },
         "required": [
@@ -69418,6 +69652,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
+          },
           "token": {
             "type": "string",
             "example": "acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>",
@@ -69432,6 +69672,25 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "RenewTenantApiKeyDto": {
+        "type": "object",
+        "properties": {
+          "gracePeriodDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Days the old key keeps working next to the new one. It never lives longer than its own expiry."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional expiry of the new key. Must be in the future."
+          }
+        },
+        "required": [
+          "gracePeriodDays"
         ]
       },
       "TenantApiKeyRequestEntryResponseDto": {

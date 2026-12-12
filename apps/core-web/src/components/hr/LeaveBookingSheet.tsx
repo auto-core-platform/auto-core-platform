@@ -47,7 +47,11 @@ function hrT(key: string): string {
 }
 
 /** `averageWorkdayMinutes` turns charged minutes into days; unknown (missing) keeps minutes. */
-export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'> & { averageWorkdayMinutes?: number }
+export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'> & {
+  averageWorkdayMinutes?: number
+  /** Remaining leave of the current balance year (from the employee list). */
+  remainingLeave?: { minutes: number; year: number }
+}
 
 const DEFAULT_TIMEZONE = 'UTC'
 

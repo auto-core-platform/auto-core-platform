@@ -725,6 +725,41 @@ describe('EmployeeTable', () => {
     expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveLeave })).not.toBeInTheDocument()
   })
 
+  it('AUT-1408: opens the detail of the new employee with the open setup steps after creating', async () => {
+    const createEmployee = vi.fn().mockResolvedValue(employeeFixture)
+    vi.mocked(useCreateEmployee).mockReturnValue({
+      mutateAsync: createEmployee,
+      isPending: false,
+    } as unknown as ReturnType<typeof useCreateEmployee>)
+
+    session.role = 'OWNER'
+    render(
+      <MemoryRouter>
+        <EmployeeTable canEditHr createOpen onCreateOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deHr.employees.createDialog.name), { target: { value: 'New Hire' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.createDialog.create }))
+
+    const checklist = await screen.findByTestId('employee-setup-checklist')
+    expect(checklist).toHaveTextContent(deHr.employees.detailSheet.setup.schedule)
+    expect(checklist).toHaveTextContent(deHr.employees.detailSheet.setup.site)
+    expect(checklist).toHaveTextContent(deHr.employees.detailSheet.setup.account)
+  })
+
+  it('AUT-1408: shows no setup steps when a row is opened from the list', async () => {
+    session.role = 'OWNER'
+    render(
+      <MemoryRouter>
+        <EmployeeTable canEditHr createOpen={false} onCreateOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByText(employeeFixture.name))
+    expect(await screen.findByTestId('employee-detail-sheet')).toBeInTheDocument()
+    expect(screen.queryByTestId('employee-setup-checklist')).not.toBeInTheDocument()
+  })
+
   it('omits annualLeaveMinutes on create when the field is left blank', async () => {
     const createEmployee = vi.fn().mockResolvedValue(employeeFixture)
     vi.mocked(useCreateEmployee).mockReturnValue({

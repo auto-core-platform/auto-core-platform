@@ -56,6 +56,29 @@ export class CreateTenantApiKeyDto {
   expiresAt?: string;
 }
 
+export const API_KEY_RENEW_MAX_GRACE_DAYS = 90;
+
+export class RenewTenantApiKeyDto {
+  @ApiProperty({
+    minimum: 1,
+    maximum: API_KEY_RENEW_MAX_GRACE_DAYS,
+    description:
+      'Days the old key keeps working next to the new one. It never lives longer than its own expiry.',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(API_KEY_RENEW_MAX_GRACE_DAYS)
+  gracePeriodDays!: number;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Optional expiry of the new key. Must be in the future.',
+  })
+  @IsOptional()
+  @IsDateString()
+  expiresAt?: string;
+}
+
 export class TenantApiKeyResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -90,6 +113,14 @@ export class TenantApiKeyResponseDto {
 
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   revokedAt?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Set when the key was renewed: the id of its successor.',
+  })
+  replacedByKeyId?: string | null;
 }
 
 export class TenantApiKeyCreatedResponseDto extends TenantApiKeyResponseDto {

@@ -1358,6 +1358,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/push/role-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Push events that are on by default per role */
+        get: operations["PushDefaultsController_getRoleDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/role-defaults/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the default push events of one role
+         * @description Applies to everyone in the role who never saved their own push settings.
+         */
+        put: operations["PushDefaultsController_updateRoleDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team overview: device registered and active events per person */
+        get: operations["PushDefaultsController_getTeamOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors": {
         parameters: {
             query?: never;
@@ -8823,6 +8877,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-api-keys/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantApiKeyController_renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-api-keys/{id}/requests": {
         parameters: {
             query?: never;
@@ -10979,6 +11049,33 @@ export interface components {
         PushTestResponseDto: {
             /** @description Outbox row that carries the test push. */
             id: string;
+        };
+        /** @enum {string} */
+        PushDefaultRole: "SERVICE_ADVISOR" | "PARTS_CLERK" | "MECHANIC";
+        PushRoleDefaultDto: {
+            /** @description Events that count as on for everyone in this role who never chose themselves. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+            role: components["schemas"]["PushDefaultRole"];
+        };
+        UpdatePushRoleDefaultDto: {
+            /** @description Events that count as on for everyone in this role who never chose themselves. */
+            enabledEvents: components["schemas"]["PushUserEventType"][];
+        };
+        /** @enum {string} */
+        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
+        PushTeamMemberDto: {
+            employeeId: string;
+            name: string;
+            role: components["schemas"]["EmployeeRole"];
+            /** @description At least one active push device. */
+            deviceRegistered: boolean;
+            /** @description Events that apply to this person right now. */
+            activeEvents: components["schemas"]["PushUserEventType"][];
+            /**
+             * @description PERSONAL when the person chose themselves, else the role default applies.
+             * @enum {string}
+             */
+            source: "PERSONAL" | "ROLE_DEFAULT";
         };
         VendorContactDto: Record<string, never>;
         CreateVendorDto: {
@@ -17849,8 +17946,6 @@ export interface components {
         VehicleListingExportValidationResponseDto: {
             channels: components["schemas"]["VehicleListingChannelValidationDto"][];
         };
-        /** @enum {string} */
-        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         EmployeeResponseDto: {
             /** Format: uuid */
             id: string;
@@ -21040,6 +21135,11 @@ export interface components {
             expiresAt?: string | null;
             /** Format: date-time */
             revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description Set when the key was renewed: the id of its successor.
+             */
+            replacedByKeyId?: string | null;
         };
         TenantApiKeyListResponseDto: {
             data: components["schemas"]["TenantApiKeyResponseDto"][];
@@ -21078,10 +21178,24 @@ export interface components {
             /** Format: date-time */
             revokedAt?: string | null;
             /**
+             * Format: uuid
+             * @description Set when the key was renewed: the id of its successor.
+             */
+            replacedByKeyId?: string | null;
+            /**
              * @description Full API key. Returned exactly once, at creation. Store it now; it cannot be retrieved again.
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        RenewTenantApiKeyDto: {
+            /** @description Days the old key keeps working next to the new one. It never lives longer than its own expiry. */
+            gracePeriodDays: number;
+            /**
+             * Format: date-time
+             * @description Optional expiry of the new key. Must be in the future.
+             */
+            expiresAt?: string;
         };
         TenantApiKeyRequestEntryResponseDto: {
             /** Format: uuid */
@@ -24237,6 +24351,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PushTestResponseDto"];
+                };
+            };
+        };
+    };
+    PushDefaultsController_getRoleDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushRoleDefaultDto"][];
+                };
+            };
+        };
+    };
+    PushDefaultsController_updateRoleDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: "SERVICE_ADVISOR" | "PARTS_CLERK" | "MECHANIC";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePushRoleDefaultDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushRoleDefaultDto"];
+                };
+            };
+        };
+    };
+    PushDefaultsController_getTeamOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTeamMemberDto"][];
                 };
             };
         };
@@ -38747,6 +38924,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateTenantApiKeyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantApiKeyCreatedResponseDto"];
+                };
+            };
+        };
+    };
+    TenantApiKeyController_renew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenewTenantApiKeyDto"];
             };
         };
         responses: {

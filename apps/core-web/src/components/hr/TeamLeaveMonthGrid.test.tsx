@@ -92,7 +92,7 @@ describe('TeamLeaveMonthGrid', () => {
       <TeamLeaveMonthGrid
         month='2026-08'
         today='2026-08-03'
-        employees={employees}
+        employees={[{ ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } }]}
         leaveRequests={[]}
         canBook={false}
         onEmptyCellClick={onEmptyCellClick}
@@ -230,7 +230,7 @@ describe('TeamLeaveMonthGrid', () => {
     render(
       <TeamLeaveMonthGrid
         month='2026-12'
-        employees={employees}
+        employees={[{ ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } }]}
         leaveRequests={[]}
         canBook={false}
         onEmptyCellClick={vi.fn()}
@@ -282,5 +282,39 @@ describe('TeamLeaveMonthGrid', () => {
     expect(screen.getByTestId('leave-head-2026-12-25')).toHaveAttribute('data-off', 'true')
     expect(screen.getByTestId('leave-head-2026-12-24')).not.toHaveAttribute('data-off')
     expect(screen.getByTestId('leave-head-2026-12-24')).toHaveAttribute('title', 'Halber Tag')
+  })
+
+  it('AUT-1437: shows the remaining leave in days under the name for admins only', () => {
+    const { rerender } = render(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        today='2026-12-14'
+        employees={[
+          { ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } },
+          { ...employees[1], averageWorkdayMinutes: 0, remainingLeave: { minutes: 960, year: 2026 } },
+        ]}
+        leaveRequests={[]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-rest-employee-1')).toHaveTextContent('Rest 2026: ≈ 4,5 Tage')
+    // Unknown workday length: minutes instead of a guessed number of days.
+    expect(screen.getByTestId('leave-rest-employee-2')).toHaveTextContent('Rest 2026: 960 Min.')
+
+    rerender(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        today='2026-12-14'
+        employees={[{ ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } }]}
+        leaveRequests={[]}
+        canBook={false}
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('leave-rest-employee-1')).not.toBeInTheDocument()
   })
 })

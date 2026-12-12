@@ -507,7 +507,6 @@
       "name": "Name",
       "namePlaceholder": "Warehouse dashboard",
       "scopesLegend": "Scopes",
-      "expires": "Expires on (optional)",
       "creating": "Creating…",
       "submit": "Create key",
       "nameRequired": "Enter a name for the key.",
@@ -554,7 +553,8 @@
       "copied": "API key copied",
       "copyFailed": "Copy failed. Select the key and copy it manually.",
       "revoked": "API key revoked",
-      "revokeFailed": "Failed to revoke API key"
+      "revokeFailed": "Failed to revoke API key",
+      "renewFailed": "Failed to renew API key"
     },
     "retry": "Retry",
     "requestsButton": "Access",
@@ -580,6 +580,34 @@
         "write_disabled": "Write access off",
         "missing_scope": "Scope missing"
       }
+    },
+    "replaced": "Replaced",
+    "renew": "Renew",
+    "expiresInDays_one": "Expires in {{count}} day",
+    "expiresInDays_other": "Expires in {{count}} days",
+    "expiryBanner_one": "{{count}} key expires within 30 days.",
+    "expiryBanner_other": "{{count}} keys expire within 30 days.",
+    "expiry": {
+      "legend": "Expires",
+      "choices": {
+        "3": "3 months",
+        "6": "6 months",
+        "12": "12 months",
+        "custom": "Date",
+        "never": "No expiry"
+      },
+      "customDate": "Expiry date",
+      "dateRequired": "Pick an expiry date.",
+      "neverNote": "Stays valid until you revoke it."
+    },
+    "renewDialog": {
+      "title": "Renew API key",
+      "a11y": "\"{{name}}\" gets a new key. The old one keeps working during the grace period.",
+      "graceLegend": "Grace period (old key keeps working)",
+      "graceDays_one": "{{count}} day",
+      "graceDays_other": "{{count}} days",
+      "submit": "Renew",
+      "renewing": "Renewing…"
     }
   },
   "scanner": {
@@ -766,12 +794,19 @@
       "sourceApi": "API",
       "redactedTitle": "Redacted Secret Fields:",
       "modifiedFields": "Modified Fields:",
-      "statePayloads": "State Payloads:",
       "tabs": {
         "diff": "Diff",
         "before": "Before",
         "after": "After"
-      }
+      },
+      "diffTable": {
+        "field": "Field",
+        "before": "Before",
+        "after": "After"
+      },
+      "noVisibleChanges": "No business changes.",
+      "technicalFields": "Technical ({{count}})",
+      "rawData": "Raw data"
     },
     "entityTypes": {
       "AccountingExport": "Accounting export",
@@ -2340,7 +2375,7 @@
     },
     "events": {
       "title": "Events",
-      "info": "Only the selected events are sent. None is active by default.",
+      "info": "Only the chosen events are sent. Without your own choice, the default for your role applies.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2395,6 +2430,37 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
+    },
+    "defaults": {
+      "title": "Default per role",
+      "infoAria": "About the default per role",
+      "info": "These events are preselected for everyone in the role who never saved their own notification settings, including new users. Anyone who chooses keeps their own selection, even with everything off.",
+      "saved": "Default saved.",
+      "saveFailed": "Could not save the default.",
+      "loadFailed": "Could not load the defaults."
+    },
+    "team": {
+      "title": "Team overview",
+      "infoAria": "About the team overview",
+      "info": "Shows per person whether a device is registered for push and which events apply now. Without a device nothing arrives, even with events on.",
+      "deviceYes": "Device registered",
+      "deviceNo": "No device",
+      "noEvents": "No events",
+      "personal": "own choice",
+      "roleDefault": "role default",
+      "empty": "No employees with access.",
+      "loadFailed": "Could not load the team overview."
+    },
+    "roles": {
+      "SERVICE_ADVISOR": "Service advisor",
+      "PARTS_CLERK": "Parts clerk / warehouse",
+      "MECHANIC": "Mechanic",
+      "WORKSHOP_MANAGER": "Workshop manager",
+      "SALES": "Sales",
+      "ACCOUNTING": "Accounting / office",
+      "APPRENTICE": "Apprentice",
+      "DETAILER": "Detailer",
+      "OTHER": "Other"
     },
     "infoLabel": "Hint"
   },

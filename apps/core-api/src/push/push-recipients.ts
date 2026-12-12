@@ -15,35 +15,82 @@ export interface PushRecipientQuery {
 /**
  * The staff users who get a push for an order event (ADR-0033 §3), resolved when the event is written: the active
  * service advisors, plus any extra employees, who are active members of the tenant and of the order's site and who
- * switched this event on (for a part request also the parts clerks). The sender checks membership again at send time. Reads only, in the caller's transaction.
+ * switched this event on themselves or, when they never chose, whose role has it on by default (AUT-2214; for a part request also the parts clerks). The sender checks membership again at send time. Reads only, in the caller's transaction.
  */
 export async function resolvePushRecipients(
   tx: Prisma.TransactionClient,
   query: PushRecipientQuery,
 ): Promise<string[]> {
   const { tenantId, siteId, eventType } = query;
-  // Most tenants have nobody opted in, so the cheapest query goes first and ends the work.
-  const optedIn = await tx.pushPreference.findMany({
-    where: { tenant_id: tenantId, enabled_events: { has: eventType } },
-    select: { user_id: true },
-  });
-  if (optedIn.length === 0) return [];
+  // Most tenants have nobody opted in, so the cheapest queries go first and end the work.
+  const [optedIn, roleDefaults] = await Promise.all([
+    tx.pushPreference.findMany({
+      where: { tenant_id: tenantId, enabled_events: { has: eventType } },
+      select: { user_id: true, customized: true },
+    }),
+    tx.pushRoleDefault.findMany({
+      where: { tenant_id: tenantId },
+      select: { role: true, enabled_events: true },
+    }),
+  ]);
+  const defaultRoles = roleDefaults
+    .filter((entry) => entry.enabled_events.includes(eventType))
+    .map((entry) => entry.role);
+  if (optedIn.length === 0 && defaultRoles.length === 0) return [];
+
+  const eligibleRoles =
+    eventType === NotificationEventType.WORKSHOP_PART_REQUESTED
+      ? [EmployeeRole.SERVICE_ADVISOR, EmployeeRole.PARTS_CLERK]
+      : [EmployeeRole.SERVICE_ADVISOR];
+  const extraEmployeeIds = query.extraEmployeeIds ?? [];
+  // A stored row that is not a personal choice (the built-in mechanic seed) only counts where the tenant set no
+  // default for the role; otherwise the role default alone decides (AUT-2214).
+  const rolesWithDefault = roleDefaults.map((entry) => entry.role);
+  const personalIds = optedIn
+    .filter((preference) => preference.customized)
+    .map((preference) => preference.user_id);
+  const inheritedIds = optedIn
+    .filter((preference) => !preference.customized)
+    .map((preference) => preference.user_id);
+
+  // A role default only counts for people who never chose themselves; a personal choice (also "off") wins.
+  const customized =
+    defaultRoles.length > 0
+      ? await tx.pushPreference.findMany({
+          where: { tenant_id: tenantId, customized: true },
+          select: { user_id: true },
+        })
+      : [];
 
   const employees = await tx.employee.findMany({
     where: {
       tenant_id: tenantId,
       is_active: true,
-      user_id: { in: optedIn.map((preference) => preference.user_id) },
+      user_id: { not: null },
       OR: [
         {
-          role: {
-            in:
-              eventType === NotificationEventType.WORKSHOP_PART_REQUESTED
-                ? [EmployeeRole.SERVICE_ADVISOR, EmployeeRole.PARTS_CLERK]
-                : [EmployeeRole.SERVICE_ADVISOR],
-          },
+          user_id: { in: personalIds },
+          OR: [
+            { role: { in: eligibleRoles } },
+            { id: { in: extraEmployeeIds } },
+          ],
         },
-        { id: { in: query.extraEmployeeIds ?? [] } },
+        {
+          user_id: { in: inheritedIds },
+          role: { notIn: rolesWithDefault },
+          OR: [
+            { role: { in: eligibleRoles } },
+            { id: { in: extraEmployeeIds } },
+          ],
+        },
+        {
+          role: { in: defaultRoles },
+          user_id: { notIn: customized.map((entry) => entry.user_id) },
+          OR: [
+            { role: { in: eligibleRoles } },
+            { id: { in: extraEmployeeIds } },
+          ],
+        },
       ],
     },
     select: { user_id: true },

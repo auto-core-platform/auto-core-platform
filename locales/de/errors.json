@@ -15,6 +15,7 @@
     "ALREADY_IMPORTED": "Gespeicherte Ansichten wurden bereits übernommen.",
     "ANNAHME_CHECK": "Annahme-Check.",
     "API_KEYS_NOT_CONFIGURED": "API-Schlüssel sind für diese Umgebung nicht konfiguriert.",
+    "API_KEY_NOT_RENEWABLE": "Nur aktive API-Schlüssel können erneuert werden.",
     "API_KEY_SCOPE_EXCEEDS_CREATOR": "Sie können nur Rechte vergeben, die Sie selbst an allen aktiven Standorten haben.",
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": "Diese Stempelung ist bereits storniert.",
     "ATTENDANCE_EVENT_NOT_FOUND": "Stempelung nicht gefunden.",

@@ -82,6 +82,12 @@
       "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
       "carryover": "Übertrag dieses Jahr (Tage)",
       "carryoverAria": "Übertrag dieses Jahr",
+      "setup": {
+        "title": "Nächste Schritte",
+        "schedule": "Arbeitszeit prüfen",
+        "site": "Standort festlegen",
+        "account": "Konto verknüpfen"
+      },
       "sections": {
         "master": "Stammdaten",
         "schedule": "Arbeitszeit",
@@ -293,8 +299,9 @@
     "myLeaveHint": "Ihre Urlaubsbuchungen für das gewählte Jahr.",
     "teamLeave": "Teamurlaub",
     "teamLeaveHint": "Monatsansicht gebuchter Abwesenheiten (Mandantenzeit).",
-    "previous": "Zurück",
-    "next": "Weiter",
+    "previousMonth": "Vormonat",
+    "nextMonth": "Folgemonat",
+    "currentMonth": "Heute",
     "searchPlaceholder": "Urlaub suchen…",
     "cancel": "Stornieren",
     "cancelConfirmTitle": "Urlaub stornieren",
