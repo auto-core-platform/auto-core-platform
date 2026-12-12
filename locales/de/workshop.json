@@ -2923,7 +2923,8 @@
       "workshopReady": "Fertig zur Abholung",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
-      "purchaseBillsOpen": "Offene Eingangsrechnungen"
+      "purchaseBillsOpen": "Offene Eingangsrechnungen",
+      "gewaehrleistungDue": "Gewährleistung endet bald"
     }
   },
   "estimateQuote": {

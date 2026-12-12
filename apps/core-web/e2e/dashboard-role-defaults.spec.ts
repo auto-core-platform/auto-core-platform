@@ -39,6 +39,24 @@ function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
   )
 }
 
+const GW_ROWS = [
+  {
+    id: 'gw1',
+    sale_number: 'VK-1',
+    vehicle_id: 'v1',
+    customer_id: 'c1',
+    handed_over_at: '2026-01-01',
+    gewaehrleistung_ends_on: '2026-12-31',
+    presumption_ends_on: null,
+    gewaehrleistung_rule_version: null,
+    vehicle: { id: 'v1', make: 'Example', model: 'Car', year: 2020, vin: null, plate: 'GW-100' },
+    customer: { id: 'c1', first_name: null, last_name: 'Gewaehr', company_name: null, email: null, phone: null },
+    follow_up: null,
+    work_order: null,
+    phone_consent_allowed: true,
+  },
+]
+
 /** Collects console errors, failed requests and error responses of the whole flow. */
 function trackProblems(page: Page) {
   const problems: string[] = []
@@ -97,6 +115,9 @@ async function mockDashboardRest(page: Page) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/gewaehrleistung-due'), (route) =>
+    route.fulfill(json({ data: GW_ROWS, meta: { total: GW_ROWS.length, page: 1, pageSize: 25, pageCount: 1 } })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
@@ -187,6 +208,23 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await widgets.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-widget-added-from-picker-de-desktop')
       expect(problems).toEqual([])
+    })
+
+    await test.step('Gewährleistung source from the catalog opens the list with the same window on click', async () => {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Gewährleistung endet' }).click()
+      const widgets = page.locator('.dashboard-widgets-grid')
+      await expect(widgets.getByText('GW-100')).toBeVisible()
+      await widgets.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-gewaehrleistung-widget-added-de-desktop')
+
+      await widgets.getByRole('button', { name: 'Gewährleistung endet Liste', exact: true }).click()
+      await expect(page).toHaveURL(/\/vehicles\/gewaehrleistung-due\?days=30/)
+      await expect(page.getByLabel('Zeitraum')).toHaveValue('30')
+      await expect(page.getByText('GW-100')).toBeVisible()
+      await attach(page, testInfo, 'dashboard-gewaehrleistung-widget-link-list-de-desktop')
+      await page.goBack()
     })
 
     await test.step('Cmd+K Widget hinzufügen opens the source picker', async () => {

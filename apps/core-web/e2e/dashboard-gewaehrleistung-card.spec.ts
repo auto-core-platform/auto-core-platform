@@ -26,6 +26,8 @@ test.describe('AUT-1782: Gewährleistung cards on the dashboard', () => {
       await link.click()
       await expect(page).toHaveURL(/\/vehicles\/gewaehrleistung-due\?days=30/)
       await expect(page.getByLabel('Zeitraum')).toHaveValue('30')
+      await expect(page.getByRole('heading', { name: 'Gewährleistung fällig' })).toBeVisible()
+      await testInfo.attach(`dashboard-gewaehrleistung-card-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
