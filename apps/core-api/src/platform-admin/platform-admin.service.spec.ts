@@ -651,6 +651,41 @@ describe('PlatformAdminService', () => {
     expect(mockSystemPrisma.tenant.update).toHaveBeenCalledTimes(2);
   });
 
+  describe('authorization epoch (AUT-1518)', () => {
+    const updatedRow = {
+      ...tenantRow,
+      _count: { memberships: 2 },
+    };
+
+    beforeEach(() => {
+      mockSystemPrisma.tenant.updateMany.mockClear();
+      mockSystemPrisma.tenant.update.mockResolvedValue(updatedRow);
+      mockSystemPrisma.tenant.findUnique.mockResolvedValue(tenantRow);
+    });
+
+    it('does not advance the epoch on a name-only change', async () => {
+      await service.update('tenant-2', { name: 'Renamed' }, superAdmin);
+      expect(mockSystemPrisma.tenant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not advance the epoch when isActive is unchanged', async () => {
+      await service.update(
+        'tenant-2',
+        { name: 'Renamed', isActive: true },
+        superAdmin,
+      );
+      expect(mockSystemPrisma.tenant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('advances the epoch when isActive changes', async () => {
+      await service.update('tenant-2', { isActive: false }, superAdmin);
+      expect(mockSystemPrisma.tenant.updateMany).toHaveBeenCalledWith({
+        where: { id: 'tenant-2' },
+        data: { authorization_epoch: { increment: 1 } },
+      });
+    });
+  });
+
   describe('slug already taken (AUT-1508)', () => {
     const p2002 = () =>
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
