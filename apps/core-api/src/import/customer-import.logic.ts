@@ -271,6 +271,43 @@ function consentColumnWarnings(
     }));
 }
 
+/** Type and names of a row; null (with an issue) when no name is given at all. */
+function readCustomerIdentity(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  warnings: ImportRowIssue[],
+  issues: ImportRowIssue[],
+) {
+  const typeRaw = cellValue(record, mapping, 'type');
+  const { type, unknown } = parseCustomerType(typeRaw);
+  if (unknown) {
+    warnings.push({
+      code: 'IMPORT_CUSTOMER_TYPE_UNKNOWN',
+      message: `Customer type "${typeRaw}" is not recognized; imported as private customer`,
+      field: 'type',
+    });
+  }
+  const companyName = cellValue(record, mapping, 'company_name') || null;
+  let firstName = cellValue(record, mapping, 'first_name');
+  let lastName = cellValue(record, mapping, 'last_name');
+  if (isEmpty(firstName) && isEmpty(lastName) && !companyName) {
+    issues.push({
+      code: 'IMPORT_CUSTOMER_NAME_REQUIRED',
+      message: 'first name, last name or company name is required',
+      field: 'last_name',
+    });
+    return null;
+  }
+  const fallback = type === 'COMPANY' && companyName ? companyName : '-';
+  if (isEmpty(lastName)) {
+    lastName = fallback;
+  }
+  if (isEmpty(firstName)) {
+    firstName = fallback;
+  }
+  return { type, companyName, firstName, lastName };
+}
+
 export function normalizeCustomerRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -306,37 +343,11 @@ export function normalizeCustomerRow(
     return { row: null, issues, warnings };
   }
 
-  const typeRaw = cellValue(record, mapping, 'type');
-  const { type, unknown: typeUnknown } = parseCustomerType(typeRaw);
-  if (typeUnknown) {
-    warnings.push({
-      code: 'IMPORT_CUSTOMER_TYPE_UNKNOWN',
-      message: `Customer type "${typeRaw}" is not recognized; imported as private customer`,
-      field: 'type',
-    });
-  }
-  const companyName = cellValue(record, mapping, 'company_name') || null;
-  let firstName = cellValue(record, mapping, 'first_name');
-  let lastName = cellValue(record, mapping, 'last_name');
-
-  if (isEmpty(firstName) && isEmpty(lastName) && !companyName) {
-    issues.push({
-      code: 'IMPORT_CUSTOMER_NAME_REQUIRED',
-      message: 'first name, last name or company name is required',
-      field: 'last_name',
-    });
+  const identity = readCustomerIdentity(record, mapping, warnings, issues);
+  if (!identity) {
     return { row: null, issues, warnings };
   }
-
-  if (type === 'COMPANY' && isEmpty(lastName) && companyName) {
-    lastName = companyName;
-  }
-  if (isEmpty(firstName)) {
-    firstName = type === 'COMPANY' && companyName ? companyName : '-';
-  }
-  if (isEmpty(lastName)) {
-    lastName = '-';
-  }
+  const { type, companyName, firstName, lastName } = identity;
 
   const emailRaw = cellValue(record, mapping, 'email');
   const email = normalizeMatchEmail(emailRaw);
