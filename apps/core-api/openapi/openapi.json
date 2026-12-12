@@ -21113,7 +21113,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "The listing, or 200 with an empty body (no content) when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles.",
             "content": {
               "application/json": {
                 "schema": {

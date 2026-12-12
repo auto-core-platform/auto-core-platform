@@ -32,7 +32,11 @@ export class VehicleListingController {
   @ApiOperation({
     summary: 'Get marketplace listing for the current stock cycle',
   })
-  @ApiOkResponse({ type: VehicleListingDto })
+  @ApiOkResponse({
+    type: VehicleListingDto,
+    description:
+      'The listing, or 200 with an empty body (no content) when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles.',
+  })
   get(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
     return this.listings.getListing(vehicleId);
   }

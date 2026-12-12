@@ -34018,6 +34018,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The listing, or 200 with an empty body (no content) when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles. */
             200: {
                 headers: {
                     [name: string]: unknown;

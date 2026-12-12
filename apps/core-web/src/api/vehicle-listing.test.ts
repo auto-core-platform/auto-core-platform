@@ -27,6 +27,6 @@ describe('fetchVehicleListing', () => {
 
   it('throws for 404 (unknown vehicle)', async () => {
     mocks.fetchWithAuth.mockResolvedValue(res(404, '{"message":"Not found"}'))
-    await expect(fetchVehicleListing('v1')).rejects.toThrow()
+    await expect(fetchVehicleListing('v1')).rejects.toMatchObject({ status: 404 })
   })
 })
