@@ -18,7 +18,6 @@ import {
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { executeEntityAction } from '@/features/actions/entity-action'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
@@ -41,7 +40,7 @@ import {
 } from './purchase-validation'
 import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
@@ -255,33 +254,18 @@ export default function VehiclePurchasePage() {
             {saveStatus === 'saving' && <span className="text-sm text-muted-foreground">{t('shared.saving')}</span>}
             {saveStatus === 'saved' && <span className="text-sm text-success">{t('shared.saved')}</span>}
             {saveStatus === 'error' && <span className="text-sm text-destructive">{t('shared.saveFailed')}</span>}
-            <Tooltip delayDuration={0}>
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <RegistryActionButton
-                    action={purchaseActions.receive}
-                    record={purchaseRecord}
-                    runContext={purchaseRunContext}
-                    access={access}
-                    variant="default"
-                    showIcon={false}
-                    whenUnavailable="disable"
-                    className="max-sm:min-h-11"
-                    aria-describedby={missingHint ? 'purchase-missing-hint' : undefined}
-                  />
-                </span>
-              </TooltipTrigger>
-              {missingHint ? <TooltipContent>{missingHint}</TooltipContent> : null}
-            </Tooltip>
+            <PurchaseReceiveAction
+              action={purchaseActions.receive}
+              record={purchaseRecord}
+              runContext={purchaseRunContext}
+              access={access}
+              missingHint={missingHint}
+            />
           </>
         }
       />
 
-      {missingHint ? (
-        <p id="purchase-missing-hint" role="status" className="text-sm text-muted-foreground">
-          {missingHint}
-        </p>
-      ) : null}
+      <PurchaseMissingHint hint={missingHint} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">

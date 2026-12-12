@@ -13,12 +13,21 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
 
-function internalLinkTarget(event: MouseEvent): string | null {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return null
+function isPlainLeftClick(event: MouseEvent): boolean {
+  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey
+}
+
+function sameTabAnchor(event: MouseEvent): HTMLAnchorElement | null {
   const anchor = (event.target as Element | null)?.closest?.('a[href]')
-  if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== '_self')) return null
-  const url = new URL(anchor.href, window.location.href)
-  if (url.origin !== window.location.origin) return null
+  const sameTab = anchor instanceof HTMLAnchorElement && (!anchor.target || anchor.target === '_self')
+  return sameTab ? anchor : null
+}
+
+/** In-app path (with search and hash) of a plain click on a same-tab link to another page of this app, else null. */
+function internalLinkTarget(event: MouseEvent): string | null {
+  const anchor = isPlainLeftClick(event) ? sameTabAnchor(event) : null
+  const url = anchor ? new URL(anchor.href, window.location.href) : null
+  if (!url || url.origin !== window.location.origin) return null
   const target = url.pathname + url.search + url.hash
   return target === window.location.pathname + window.location.search + window.location.hash ? null : target
 }
