@@ -223,13 +223,16 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
   })
 
-  it('WHEN a sum metric has 0 matches THEN it shows a zero number (AUT-2239)', async () => {
-    mocks.widgets = [widget('zero-sum', '/vehicles', { metricCalculation: 'sum', metricField: 'year' })]
+  it('WHEN a currency sum metric has 0 matches THEN it shows the zero amount in currency format (AUT-2239)', async () => {
+    mocks.widgets = [
+      widget('zero-sum', '/inventory', { sourceKey: 'inventory', metricCalculation: 'sum', metricField: 'price' }),
+    ]
     respondWithPage([], 0)
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('0')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/^€\s0,00$/)).toBeInTheDocument())
+    expect(screen.getByText('Summenwert')).toBeInTheDocument()
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
   })
 
