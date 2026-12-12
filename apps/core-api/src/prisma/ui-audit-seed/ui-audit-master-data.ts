@@ -204,31 +204,45 @@ export async function seedUiAuditMasterData(
   return { customers, vehicles, bays, mechanicEmployeeId, advisorEmployeeId };
 }
 
-async function upsertBays(
+export async function upsertBays(
   ctx: UiAuditSeedContext,
   siteId: string,
   names: string[],
 ): Promise<string[]> {
   const ids: string[] = [];
   for (const [index, name] of names.entries()) {
-    const bay = await ctx.prisma.bay.upsert({
-      where: {
-        tenant_id_site_id_name: {
-          tenant_id: ctx.tenantId,
-          site_id: siteId,
-          name,
-        },
-      },
-      update: { is_active: true },
-      create: {
+    const where = {
+      tenant_id_site_id_name: {
         tenant_id: ctx.tenantId,
         site_id: siteId,
         name,
-        sort_order: index,
       },
-      select: { id: true },
+    };
+    // Read first: an unconditional upsert-update writes an audit_logs row on every re-run.
+    const existing = await ctx.prisma.bay.findUnique({
+      where,
+      select: { id: true, is_active: true },
     });
-    ids.push(bay.id);
+    if (!existing) {
+      const created = await ctx.prisma.bay.create({
+        data: {
+          tenant_id: ctx.tenantId,
+          site_id: siteId,
+          name,
+          sort_order: index,
+        },
+        select: { id: true },
+      });
+      ids.push(created.id);
+      continue;
+    }
+    if (!existing.is_active) {
+      await ctx.prisma.bay.update({
+        where: { id: existing.id },
+        data: { is_active: true },
+      });
+    }
+    ids.push(existing.id);
   }
   return ids;
 }
