@@ -210,7 +210,7 @@ function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatM
 }
 
 function marginPercentLabel(row: VehicleStockMarginReportRow, emDash: string) {
-  return row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 })
+  return row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
 function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
@@ -266,7 +266,7 @@ function buildMarginHeaders(t: ReportsTranslate, siteHeader: ReportHeader[]): Re
   { label: t('reports.marginTable.netSale') },
   { label: t('reports.marginTable.costBasis') },
   { label: t('reports.marginTable.grossMargin'), sortField: 'gross_margin_eur' },
-  { label: t('reports.marginTable.grossMarginPercent'), sortField: 'gross_margin_percent' },
+  { label: t('reports.marginTable.grossMarginPercent'), sortField: 'gross_margin_percent', align: 'right' },
   { label: t('reports.marginTable.daysToSell') },
   { label: t('reports.marginTable.taxation') },
   ]

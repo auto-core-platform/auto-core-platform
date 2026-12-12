@@ -394,7 +394,7 @@
       "netSale": "Net sale",
       "costBasis": "Cost basis",
       "grossMargin": "Gross margin",
-      "grossMarginPercent": "Gross margin %",
+      "grossMarginPercent": "Gross margin % of sales",
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },

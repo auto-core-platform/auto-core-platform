@@ -394,7 +394,7 @@
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",
       "grossMargin": "Rohertrag",
-      "grossMarginPercent": "Rohertrag %",
+      "grossMarginPercent": "Rohertrag % v. Umsatz",
       "daysToSell": "Standzeit",
       "taxation": "Besteuerung"
     },
