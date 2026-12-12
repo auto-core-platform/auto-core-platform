@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { useReverseVehicleCost, type VehicleLedgerEntry, type VehicleStockDetail } from '@/api/vehicle-stock'
@@ -11,7 +12,7 @@ import { createVehicleCostActions, type VehicleCostActionContext } from '@/featu
 import { getErrorMessage } from '@/lib/error-utils'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableFooter, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { VehicleRegulatorySection, type VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
 import {
   useLocalizedCopy,
@@ -19,10 +20,12 @@ import {
 } from '@/components/vehicles/vehicle-regulatory-copy'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { formatCurrency } from '@/lib/utils'
+import { formatDate } from '@/lib/format'
 import { StockReservation } from './stock-reservation-panel'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
 import { VehicleCostDialog, useCostCategoryLabel } from './VehicleCostDialog'
 import { isReversibleCost } from './vehicle-cost-form'
+import { ledgerReceipt } from './stock-ledger'
 
 function RegistrationCertificateField({
   value,
@@ -120,10 +123,28 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
   )
 }
 
+function LedgerReceiptCell({ entry, vehicle }: { entry: VehicleLedgerEntry; vehicle: VehicleStockDetail }) {
+  const receipt = ledgerReceipt(entry, vehicle)
+  if (!receipt) return <>–</>
+  return (
+    <Link to={receipt.to} className="min-h-11 inline-flex items-center underline underline-offset-2 sm:min-h-0">
+      {receipt.label}
+    </Link>
+  )
+}
+
 function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   const { t } = useTranslation('vehicleStock')
   const categoryLabel = useCostCategoryLabel()
-  if (!entry.cost_category) return <>{entry.entry_type}</>
+  if (!entry.cost_category) {
+    const labels: Record<string, string> = {
+      PURCHASE: t('stockDetail.ledgerTypes.PURCHASE'),
+      WORKSHOP_COST: t('stockDetail.ledgerTypes.WORKSHOP_COST'),
+      ADJUSTMENT: t('stockDetail.ledgerTypes.ADJUSTMENT'),
+      SALE: t('stockDetail.ledgerTypes.SALE'),
+    }
+    return <>{labels[entry.entry_type] ?? entry.entry_type}</>
+  }
   const detail = [entry.supplier, entry.document_reference].filter(Boolean).join(' · ')
   return (
     <>
@@ -180,10 +201,12 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
           <EmptyDescription>{t('stockDetail.noLedger')}</EmptyDescription>
         </Empty>
       ) : (
-        <Table>
+        <Table scrollCue>
           <TableHeader>
             <TableRow>
+              <TableHead>{t('stockDetail.ledgerDate')}</TableHead>
               <TableHead>{t('stockDetail.ledgerType')}</TableHead>
+              <TableHead>{t('stockDetail.ledgerReceipt')}</TableHead>
               <TableHead className="text-right">{t('stockDetail.ledgerAmount')}</TableHead>
               {canReverse ? <TableHead className="w-0" /> : null}
             </TableRow>
@@ -191,8 +214,12 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
           <TableBody>
             {entries.map((entry) => (
               <TableRow key={entry.id}>
+                <TableCell>{formatDate(entry.posting_date)}</TableCell>
                 <TableCell>
                   <LedgerEntryLabel entry={entry} />
+                </TableCell>
+                <TableCell>
+                  <LedgerReceiptCell entry={entry} vehicle={vehicle} />
                 </TableCell>
                 <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
                 {canReverse ? (
@@ -214,6 +241,15 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
               </TableRow>
             ))}
           </TableBody>
+          <TableFooter>
+            <TableRow data-testid="ledger-total">
+              <TableCell colSpan={3} className="font-medium">
+                {t('stockDetail.ledgerTotal')}
+              </TableCell>
+              <TableCell className="text-right font-medium">{formatCurrency(vehicle.cost_basis)}</TableCell>
+              {canReverse ? <TableCell /> : null}
+            </TableRow>
+          </TableFooter>
         </Table>
       )}
       <VehicleCostDialog vehicleId={vehicleId} open={costOpen} onOpenChange={setCostOpen} />
