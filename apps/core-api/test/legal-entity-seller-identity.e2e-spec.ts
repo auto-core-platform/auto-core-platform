@@ -108,7 +108,7 @@ describe('Legal entity seller identity (e2e)', () => {
 
     expect(response.body).toEqual(
       expect.objectContaining({
-        vatId: 'ATU12345678',
+        vat_id: 'ATU12345678',
         iban: 'AT611904300234573201',
       }),
     );
