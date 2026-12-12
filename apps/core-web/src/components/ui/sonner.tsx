@@ -1,4 +1,4 @@
-import { useTheme } from "next-themes"
+import { useTheme } from "@/components/theme/useTheme"
 import { Toaster as Sonner } from "sonner"
 import {
     TOAST_STACK_OFFSET_DESKTOP,

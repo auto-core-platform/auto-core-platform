@@ -59,6 +59,20 @@ test.describe('Dark mode switch (AUT-659)', () => {
     })
   })
 
+  // AUT-1243: next-themes rendered an inline <script>; React 19 logged an error for it on every page.
+  test('WHEN /customers loads THEN the console has no script-tag error and the theme still follows the system', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await open(page, '/customers')
+
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+    expect(consoleErrors.filter((text) => text.includes('script tag'))).toEqual([])
+    await testInfo.attach('customers-no-script-tag-error-dark-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN a print view is opened in dark mode THEN it stays light', async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem('acp-theme', 'dark'))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
