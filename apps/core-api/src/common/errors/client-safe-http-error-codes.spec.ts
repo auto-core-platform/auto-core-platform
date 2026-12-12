@@ -134,6 +134,28 @@ function thrownCustomFieldCodes(): string[] {
   return [...codes].sort();
 }
 
+/** Codes passed to a Nest HTTP exception as `code:` (literal or the shared *_ERROR_CODES constant objects). */
+function thrownDomainCodes(): string[] {
+  const codes = new Set<string>();
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = resolve(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.name.endsWith('.ts') && !/\.(spec|test)\.ts$/.test(entry.name)) {
+        const source = readFileSync(full, 'utf8');
+        for (const m of source.matchAll(
+          /new\s+\w*Exception\(\s*\{[^}]{0,400}?code:\s*'([A-Z][A-Z0-9_]+)'/g,
+        )) {
+          codes.add(m[1]);
+        }
+      }
+    }
+  };
+  walk(API_SRC_ROOT);
+  return [...codes];
+}
+
 function readLocaleErrorTexts(language: 'de' | 'en'): Record<string, string> {
   const bundle = JSON.parse(
     readFileSync(resolve(REPO_ROOT, `locales/${language}/errors.json`), 'utf8'),
@@ -617,13 +639,29 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
     expect(missingFromRegistry).toEqual([]);
   });
 
-  it('never allowlists a code the registry marks non-public', () => {
-    const exposedInternal = Object.entries(PUBLIC_ERROR_CODE_REGISTRY.codes)
-      .filter(([, entry]) => !entry.public)
-      .map(([code]) => code)
-      .filter((code) => CLIENT_SAFE_HTTP_ERROR_CODES.has(code));
+  // Independent of the registry (the generator derives it from the allowlist): every domain code that a
+  // service throws through an HTTP exception must be allowlisted, unless it is a known internal gap.
+  it('allowlists every thrown domain code except the reviewed internal baseline', () => {
+    const baseline = new Set<string>(
+      (
+        JSON.parse(
+          readFileSync(
+            resolve(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json'),
+            'utf8',
+          ),
+        ) as { codes: string[] }
+      ).codes,
+    );
+    const unlisted = [
+      ...thrownDomainCodes().filter(
+        (code) => !CLIENT_SAFE_HTTP_ERROR_CODES.has(code),
+      ),
+    ].sort();
 
-    expect(exposedInternal).toEqual([]);
+    // PROVIDER_READ_FAILED is an upstream failure code that is masked on purpose.
+    const reviewedInternal = new Set([...baseline, 'PROVIDER_READ_FAILED']);
+
+    expect(unlisted.filter((code) => !reviewedInternal.has(code))).toEqual([]);
   });
 
   it.each([
