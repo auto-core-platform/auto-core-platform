@@ -22,7 +22,7 @@ export function PurchaseBillTaxCells({ line, onChange }: Props) {
   const labels = taxCodeLabel(t)
   return (
     <>
-      <TableCell className="min-w-[7rem]">
+      <TableCell data-label={t('columns.taxPercent')} className="@3xl:min-w-[7rem] @max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
         <select
           className={`${mobileNativeSelectClass} min-h-11`}
           aria-label={t('columns.taxPercent')}
@@ -36,7 +36,7 @@ export function PurchaseBillTaxCells({ line, onChange }: Props) {
           ))}
         </select>
       </TableCell>
-      <TableCell className="min-w-[12rem]">
+      <TableCell data-label={t('columns.taxCode')} className="@3xl:min-w-[12rem] @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
         <select
           className={`${mobileNativeSelectClass} min-h-11`}
           aria-label={t('columns.taxCode')}
