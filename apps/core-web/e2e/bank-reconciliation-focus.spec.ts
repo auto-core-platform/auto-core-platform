@@ -51,7 +51,7 @@ test.describe('Bank reconciliation focus after confirm (AUT-1332)', () => {
 
       const next = page.getByRole('option', { name: /Erika Musterfrau/ })
       await expect(next).toHaveAttribute('aria-selected', 'true')
-      if (width >= 1024) await expect(next).toBeFocused()
+      await expect(next).toBeFocused()
       await testInfo.attach(`bank-focus-next-transaction-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

@@ -191,7 +191,7 @@ export default function BankReconciliationPage() {
                   <BankDetailSlot
                     compact={compact}
                     open={review.detailOpen}
-                    remitterName={review.selectedTx?.remitter_name}
+                    transaction={review.selectedTx}
                     onBack={review.closeDetail}
                   >
                   <TransactionDetailPane
