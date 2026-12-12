@@ -53,10 +53,14 @@ test.describe('Vehicle purchase required fields (AUT-1713)', () => {
     });
   });
 
-  test('WHEN all required fields are filled THEN the hint is gone', async ({ page }) => {
+  test('WHEN all required fields are filled THEN the hint is gone', async ({ page }, testInfo) => {
     await openNew(page);
     await fillPurchaseBase(page);
     await expect(page.getByRole('status').filter({ hasText: p.missingHint.split('{{')[0] })).toHaveCount(0);
+    await testInfo.attach('aut1713-purchase-complete-no-hint-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('WHEN leaving with unsaved input THEN a dialog asks, and Stay keeps the input', { tag: ['@golden-vehicle'] }, async ({
@@ -84,11 +88,15 @@ test.describe('Vehicle purchase required fields (AUT-1713)', () => {
     expect(problems).toEqual([]);
   });
 
-  test('WHEN leaving an empty form THEN no dialog is shown', async ({ page }) => {
+  test('WHEN leaving an empty form THEN no dialog is shown', async ({ page }, testInfo) => {
     await openNew(page);
     await page.getByRole('button', { name: p.backAria }).click();
     await expect(page).not.toHaveURL(/purchases\/new/);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await testInfo.attach('aut1713-purchase-empty-leave-no-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });
 
