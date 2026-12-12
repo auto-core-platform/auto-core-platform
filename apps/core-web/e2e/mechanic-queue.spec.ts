@@ -253,7 +253,7 @@ test.describe('Mechanic queue card navigation', () => {
     ['AT_DOCTOR', 'Zurück vom Arzt', 'doctor'],
   ] as const) {
     test(`WHEN the mechanic is ${state} THEN queue and phone punch sheet show "${label}" as primary (AUT-1386)`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 768, height: 1024 })
+      await page.setViewportSize({ width: 1280, height: 800 })
       const problems = watchForErrors(page)
       await mockShellCalls(page)
       const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -266,7 +266,7 @@ test.describe('Mechanic queue card navigation', () => {
       const queueResume = page.getByRole('button', { name: label })
       await expect(queueResume).toBeEnabled()
       await expect(queueResume).toHaveClass(/bg-primary/)
-      await testInfo.attach(`mechanic-queue-${slug}-resume-label-de-768`, {
+      await testInfo.attach(`mechanic-queue-${slug}-resume-label-de-1280`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
