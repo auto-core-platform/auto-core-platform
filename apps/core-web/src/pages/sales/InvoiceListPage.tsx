@@ -37,6 +37,8 @@ import {
   InvoicePaidCell,
   InvoiceStatusCell,
   InvoiceTotalCell,
+  InvoiceVehicleCell,
+  invoiceVehicleLabel,
 } from './invoice-list-cells'
 import { NewInvoiceButton } from './InvoiceOrderPickerDialog'
 import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
@@ -120,6 +122,15 @@ export default function InvoiceListPage() {
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.customer')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceCustomerCell invoice={row.original} onDismiss={pending.dismiss} />,
+    },
+    {
+      id: 'vehicle',
+      // AUT-1599: plate with model below; on the phone card it is an extra field and stays empty without a vehicle.
+      meta: { mobile: 'additional' },
+      enableSorting: false,
+      accessorFn: (row) => Object.values(invoiceVehicleLabel(row)).filter(Boolean).join(' '),
+      header: t('invoices.list.columns.vehicle'),
+      cell: ({ row }) => <InvoiceVehicleCell invoice={row.original} />,
     },
     {
       accessorKey: 'status',

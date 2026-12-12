@@ -43,6 +43,7 @@
         "date": "Date",
         "dueDate": "Due date",
         "customer": "Customer",
+        "vehicle": "Vehicle",
         "status": "Status",
         "paid": "Paid",
         "outstanding": "Outstanding",

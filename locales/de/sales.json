@@ -43,6 +43,7 @@
         "date": "Datum",
         "dueDate": "Fällig am",
         "customer": "Kunde",
+        "vehicle": "Fahrzeug",
         "status": "Status",
         "paid": "Bezahlt",
         "outstanding": "Offen",

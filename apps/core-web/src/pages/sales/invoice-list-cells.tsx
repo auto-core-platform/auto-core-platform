@@ -51,6 +51,22 @@ export function InvoiceCustomerCell({
   )
 }
 
+export function invoiceVehicleLabel(invoice: Invoice): { plate: string; model: string } {
+  const vehicle = invoice.vehicle
+  return { plate: vehicle?.plate?.trim() ?? '', model: [vehicle?.make, vehicle?.model].filter(Boolean).join(' ') }
+}
+
+export function InvoiceVehicleCell({ invoice }: { invoice: Invoice }) {
+  const { plate, model } = invoiceVehicleLabel(invoice)
+  if (isDataTablePendingRow(invoice) || (!plate && !model)) return null
+  return (
+    <div className="md:max-w-[96px]">
+      {plate ? <div className="font-medium md:truncate" title={plate}>{plate}</div> : null}
+      {model ? <div className="text-xs text-muted-foreground md:truncate" title={model}>{model}</div> : null}
+    </div>
+  )
+}
+
 export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoice; filteredStatus?: string }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
