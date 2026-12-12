@@ -156,6 +156,42 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: "Offene Aktionen" marks stock and customer-less vehicles and filters by ownership', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    const seen: string[] = []
+    const row = (id: string, plate: string, inventory_role: string, customer_id: string | null) => ({
+      ...campaign,
+      id,
+      vehicle: { id: `v-${id}`, make: 'Volkswagen', model: 'Golf', plate, vin: null, inventory_role, customer_id },
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      const url = route.request().url()
+      seen.push(url)
+      const rows = url.includes('ownership=STOCK')
+        ? [row('stock', 'E12-2', 'NEW', null)]
+        : [row('cust', 'W-1', 'CUSTOMER', 'c-1'), row('stock', 'E12-2', 'NEW', null), row('orphan', 'W-ERS1UA', 'CUSTOMER', null)]
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: rows, total: rows.length, page: 1, limit: 25, actions: [], actions_total: 0 }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const badges = page.getByTestId('open-campaign-ownership')
+    await expect(badges).toHaveText([deVehicles.openCampaigns.ownership.NEW, deVehicles.openCampaigns.ownership.noCustomer])
+    await attach(page, testInfo, 'open-campaigns-ownership-badges-de-375')
+
+    await page.getByLabel(deVehicles.openCampaigns.filters.ownership).selectOption('STOCK')
+    await expect.poll(() => seen.some((url) => url.includes('ownership=STOCK'))).toBe(true)
+    await expect(badges).toHaveText([deVehicles.openCampaigns.ownership.NEW])
+    expect(errors).toEqual([])
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'open-campaigns-ownership-stock-filter-de-375')
+  })
+
   test('375px: "Offene Aktionen" filters by a selected make with counts', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockPageChrome(page)

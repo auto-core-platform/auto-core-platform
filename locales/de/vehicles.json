@@ -533,7 +533,8 @@
       "code": "Aktionscode",
       "make": "Marke",
       "allMakes": "Alle Marken",
-      "state": "Status"
+      "state": "Status",
+      "ownership": "Fahrzeugart"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",
@@ -588,6 +589,15 @@
       "today": "Heute fällig",
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
+    },
+    "ownership": {
+      "all": "Alle",
+      "CUSTOMER": "Kundenfahrzeuge",
+      "STOCK": "Bestand",
+      "NEW": "Bestand · Neu",
+      "USED": "Bestand · Gebraucht",
+      "DEMO": "Bestand · Vorführ",
+      "noCustomer": "Ohne Kunde"
     }
   },
   "plateConflict": {

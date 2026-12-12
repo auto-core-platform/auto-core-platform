@@ -17515,6 +17515,8 @@ export interface components {
         /** @enum {string} */
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
+        OpenVehicleNoticeOwnership: "CUSTOMER" | "STOCK";
+        /** @enum {string} */
         OpenVehicleNoticeState: "OPEN" | "PLANNED" | "DONE" | "DISMISSED";
         /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
@@ -17523,12 +17525,16 @@ export interface components {
          * @enum {string}
          */
         VehicleNoticeResolutionReason: "OTHER_DEALER" | "VEHICLE_SOLD" | "NOT_AFFECTED" | "CUSTOMER_DECLINED" | "OTHER";
+        /** @enum {string} */
+        VehicleInventoryRole: "CUSTOMER" | "USED" | "NEW" | "DEMO";
         OpenVehicleNoticeVehicleDto: {
             id: string;
             make: string;
             model: string;
             plate: string | null;
             vin: string | null;
+            inventory_role: components["schemas"]["VehicleInventoryRole"];
+            customer_id: string | null;
         };
         OpenVehicleNoticeOrderDto: {
             id: string;
@@ -33544,6 +33550,8 @@ export interface operations {
                 limit?: number;
                 /** @description Make key from the open-makes list; accent-insensitive. */
                 make?: string;
+                /** @description CUSTOMER = customer vehicles, STOCK = dealer stock (new, used, demo). Omitted = both. */
+                ownership?: components["schemas"]["OpenVehicleNoticeOwnership"];
                 page?: number;
                 /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
                 search?: string;

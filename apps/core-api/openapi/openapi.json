@@ -20324,6 +20324,15 @@
             }
           },
           {
+            "name": "ownership",
+            "required": false,
+            "in": "query",
+            "description": "CUSTOMER = customer vehicles, STOCK = dealer stock (new, used, demo). Omitted = both.",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeOwnership"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -58054,6 +58063,13 @@
           "RECALL"
         ]
       },
+      "OpenVehicleNoticeOwnership": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "STOCK"
+        ]
+      },
       "OpenVehicleNoticeState": {
         "type": "string",
         "enum": [
@@ -58082,6 +58098,15 @@
         ],
         "description": "Why the notice was closed without a workshop order."
       },
+      "VehicleInventoryRole": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "USED",
+          "NEW",
+          "DEMO"
+        ]
+      },
       "OpenVehicleNoticeVehicleDto": {
         "type": "object",
         "properties": {
@@ -58101,6 +58126,17 @@
           "vin": {
             "type": "string",
             "nullable": true
+          },
+          "inventory_role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleInventoryRole"
+              }
+            ]
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -58108,7 +58144,9 @@
           "make",
           "model",
           "plate",
-          "vin"
+          "vin",
+          "inventory_role",
+          "customer_id"
         ]
       },
       "OpenVehicleNoticeOrderDto": {
