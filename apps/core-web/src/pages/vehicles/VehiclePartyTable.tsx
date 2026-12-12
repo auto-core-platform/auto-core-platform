@@ -49,7 +49,7 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ac
                 })}
               </p>
             </div>
-            {showActions && onEnd ? (
+            {showActions && onEnd && party.role !== 'OWNER' ? (
               <div className='shrink-0'>
                 <RegistryActionButton
                   size='sm'
@@ -105,7 +105,7 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ac
             </TableCell>
             {showActions ? (
               <TableCell className='text-right'>
-                {onEnd ? (
+                {onEnd && party.role !== 'OWNER' ? (
                   <RegistryActionButton
                     size='sm'
                     variant='outline'

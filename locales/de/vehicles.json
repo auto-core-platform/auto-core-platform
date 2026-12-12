@@ -341,8 +341,8 @@
     "yearHint": "Pflicht. Kommt aus der Erstzulassung, falls eingetragen.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
-    "customer": "Kunde",
-    "customerOptional": "Kunde (optional)",
+    "customer": "Halter",
+    "customerOptional": "Halter (optional)",
     "create": "Fahrzeug anlegen",
     "saveChanges": "Änderungen speichern",
     "created": "Fahrzeug angelegt",
@@ -453,7 +453,6 @@
   },
   "parties": {
     "title": "Beteiligte",
-    "subtitle": "Weitere Beteiligte wie Fahrer, Rechnungsempfänger, Leasing. Den Halter ändern Sie oben.",
     "add": "Beteiligten hinzufügen",
     "end": "Beenden",
     "empty": "Keine aktiven Beteiligten.",
@@ -477,7 +476,7 @@
       "role": "Rolle",
       "customer": "Kunde",
       "validFrom": "Gültig ab",
-      "validFromHint": "Leer lassen für heute. Halter, Rechnungsempfänger und Leasing können erst ab heute beginnen.",
+      "validFromHint": "Leer lassen für heute. Rechnungsempfänger und Leasing können erst ab heute beginnen.",
       "save": "Hinzufügen",
       "cancel": "Abbrechen",
       "customerRequired": "Bitte wählen Sie einen Kunden."

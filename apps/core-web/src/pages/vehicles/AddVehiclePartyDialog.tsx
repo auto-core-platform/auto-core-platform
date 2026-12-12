@@ -12,8 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { VEHICLE_PARTY_ROLES, formatVehiclePartyRole, type VehiclePartyRole } from './vehicle-party-model'
 
-/** PREVIOUS_OWNER needs an end date, which this form does not collect, so it is not offered here. */
-const ADDABLE_ROLES = VEHICLE_PARTY_ROLES.filter((option) => option !== 'PREVIOUS_OWNER')
+/** PREVIOUS_OWNER needs an end date and OWNER is changed via "Halter wechseln", so neither is offered here. */
+const ADDABLE_ROLES = VEHICLE_PARTY_ROLES.filter((option) => option !== 'PREVIOUS_OWNER' && option !== 'OWNER')
 
 type AddVehiclePartyDialogProps = {
   vehicleId: string
