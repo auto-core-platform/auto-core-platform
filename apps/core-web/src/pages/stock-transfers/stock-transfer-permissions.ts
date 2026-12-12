@@ -69,6 +69,22 @@ export function hasShipMembership(
   return transfer.status === 'APPROVED' && hasSiteMembership(transfer.fromSiteId, memberSiteIds)
 }
 
+/** Pick list: from the approval until it is received, for members of the source site (it names source bins). */
+export function canPrintPackingSlip(transfer: StockTransfer, memberSiteIds: Set<string>) {
+  return (
+    (transfer.status === 'APPROVED' || transfer.status === 'SHIPPED') &&
+    hasSiteMembership(transfer.fromSiteId, memberSiteIds)
+  )
+}
+
+/** Delivery note: once shipped, for members of either site. */
+export function canPrintDeliveryNote(transfer: StockTransfer, memberSiteIds: Set<string>) {
+  return (
+    (transfer.status === 'SHIPPED' || transfer.status === 'COMPLETED') &&
+    (hasSiteMembership(transfer.fromSiteId, memberSiteIds) || hasSiteMembership(transfer.toSiteId, memberSiteIds))
+  )
+}
+
 export function canReceiveTransfer(
   transfer: StockTransfer,
   memberSiteIds: Set<string>,
