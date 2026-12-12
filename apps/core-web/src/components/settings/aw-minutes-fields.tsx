@@ -43,7 +43,6 @@ export function ConcernAwMinutesField({
 }: ConcernAwMinutesFieldProps) {
   const { t } = useTranslation('settings')
   const parsed = parseConcernAwMinutes(value)
-  const effective = parsed ?? (parsed === null ? tenantDefault : 0)
 
   return (
     <div className='space-y-2'>
@@ -61,7 +60,7 @@ export function ConcernAwMinutesField({
         placeholder={t('vehicleData.oemConcerns.awMinutesPlaceholder', { minutes: tenantDefault })}
         onChange={(event) => onChange(event.target.value)}
       />
-      <AwMinutesExample minutes={effective} testId={`${id}-example`} />
+      {typeof parsed === 'number' ? <AwMinutesExample minutes={parsed} testId={`${id}-example`} /> : null}
     </div>
   )
 }

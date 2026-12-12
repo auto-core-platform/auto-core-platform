@@ -379,6 +379,28 @@ export class WorkshopCatalogLineService {
     return assignment?.concern.aw_minutes ?? tenantDefault;
   }
 
+  /** Planned hours of the hit, or its standard AW converted with the AW minutes of the vehicle make. */
+  private async resolvePlannedHours(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string | null,
+    claims: ReturnType<typeof verifyCatalogHitPayload>,
+    tenantDefault: number,
+  ): Promise<Prisma.Decimal> {
+    if (claims.plannedHours !== null && claims.plannedHours !== undefined) {
+      return new Prisma.Decimal(claims.plannedHours);
+    }
+    const awMinutes = await this.resolveAwMinutes(
+      tx,
+      tenantId,
+      vehicleId,
+      tenantDefault,
+    );
+    return new Prisma.Decimal(claims.standardAw ?? 0).mul(
+      new Prisma.Decimal(awMinutes).div(60),
+    );
+  }
+
   private async buildLaborLine(params: {
     tx: Prisma.TransactionClient;
     tenantId: string;
@@ -425,19 +447,13 @@ export class WorkshopCatalogLineService {
       throw new UnauthorizedException('Incomplete catalog hit token');
     }
 
-    const plannedHours =
-      claims.plannedHours !== null && claims.plannedHours !== undefined
-        ? new Prisma.Decimal(claims.plannedHours)
-        : new Prisma.Decimal(claims.standardAw ?? 0).mul(
-            new Prisma.Decimal(
-              await this.resolveAwMinutes(
-                tx,
-                tenantId,
-                vehicleId,
-                settings?.aw_minutes ?? 6,
-              ),
-            ).div(60),
-          );
+    const plannedHours = await this.resolvePlannedHours(
+      tx,
+      tenantId,
+      vehicleId,
+      claims,
+      settings?.aw_minutes ?? 6,
+    );
     const hourlyRate = category.default_hourly_rate;
 
     return {

@@ -579,6 +579,23 @@ test.describe('AUT-2186: AW minutes per OEM concern', () => {
         value: 'de',
       });
       await mockSettingsSectionApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+        route.fulfill(json(createMockListResponse([createMockBrand({ id: 3, name: 'Peugeot', isVehicleMake: true, isPartManufacturer: false })]))),
+      );
+
+      // AC4: no console/page errors and no failed or >=400 requests of the catalog-provider endpoint in this flow.
+      const flowErrors: string[] = [];
+      const flowUrl = /\/api\/settings\/catalog-providers/;
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) flowErrors.push(`console: ${message.text()}`);
+      });
+      page.on('pageerror', (error) => flowErrors.push(`pageerror: ${error.message}`));
+      page.on('requestfailed', (request) => {
+        if (flowUrl.test(request.url())) flowErrors.push(`requestfailed: ${request.url()}`);
+      });
+      page.on('response', (response) => {
+        if (response.status() >= 400 && flowUrl.test(response.url())) flowErrors.push(`${response.status()}: ${response.url()}`);
+      });
 
       let settings = {
         id: 'catalog-settings-1',
@@ -624,7 +641,7 @@ test.describe('AUT-2186: AW minutes per OEM concern', () => {
       await expect(page.getByTestId('vehicle-aw-minutes-STELLANTIS-example')).toHaveText('1 AW = 5 Min. → 12 AW = 1 h');
       await expect(bmw).toHaveValue('');
       await expect(bmw).toHaveAttribute('placeholder', 'Standard (6)');
-      await expect(page.getByTestId('vehicle-aw-minutes-BMW-example')).toHaveText('1 AW = 6 Min. → 12 AW = 1,2 h');
+      await expect(page.getByTestId('vehicle-aw-minutes-BMW-example')).toHaveCount(0);
       await stellantis.scrollIntoViewIfNeeded();
       await testInfo.attach(`aut2186-aw-minutes-concern-fallback-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
@@ -644,6 +661,7 @@ test.describe('AUT-2186: AW minutes per OEM concern', () => {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       });
+      expect(flowErrors).toEqual([]);
     });
   }
 });

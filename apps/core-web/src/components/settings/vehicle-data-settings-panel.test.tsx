@@ -186,7 +186,7 @@ describe('VehicleDataSettingsPanel', () => {
   it('saves updated settings for admins', async () => {
     renderTab()
 
-    fireEvent.change(screen.getByLabelText(deSettings.vehicleData.catalog.awMinutes), {
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes') as HTMLInputElement, {
       target: { value: '8' },
     })
 
@@ -216,7 +216,7 @@ describe('VehicleDataSettingsPanel', () => {
     const bmw = document.querySelector('#vehicle-aw-minutes-BMW') as HTMLInputElement
     expect(bmw).toHaveValue(null)
     expect(bmw.placeholder).toBe('Standard (6)')
-    expect(screen.getByTestId('vehicle-aw-minutes-BMW-example')).toHaveTextContent('1 AW = 6 Min. → 12 AW = 1,2 h')
+    expect(screen.queryByTestId('vehicle-aw-minutes-BMW-example')).not.toBeInTheDocument()
   })
 
   it('saves a concern override and resets an empty one to the default', async () => {

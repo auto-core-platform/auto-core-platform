@@ -709,7 +709,7 @@
       "partsCredential": "OEM parts credentials",
       "laborCredential": "OEM labor credentials",
       "memberMakesAria": "{{concern}} member makes",
-      "awMinutes": "AW minutes (empty = default)",
+      "awMinutes": "AW minutes",
       "awMinutesPlaceholder": "Default ({{minutes}})"
     },
     "toast": {

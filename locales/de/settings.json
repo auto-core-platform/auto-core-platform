@@ -709,7 +709,7 @@
       "partsCredential": "OEM-Teile-Zugangsdaten",
       "laborCredential": "OEM-Arbeits-Zugangsdaten",
       "memberMakesAria": "Zugehörige Marken von {{concern}}",
-      "awMinutes": "AW-Minuten (leer = Standard)",
+      "awMinutes": "AW-Minuten",
       "awMinutesPlaceholder": "Standard ({{minutes}})"
     },
     "toast": {
