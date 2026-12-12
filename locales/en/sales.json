@@ -313,7 +313,7 @@
       "qty": "Qty",
       "price": "Price (€)",
       "tax": "Tax (%)",
-      "total": "Total",
+      "total": "Total gross",
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",

@@ -32,7 +32,8 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
         }
         await expect(page.getByLabel(lines.price, { exact: true }).first()).toHaveValue('50.5')
         await expect(page.getByLabel(lines.tax, { exact: true }).first()).toHaveValue('20')
-        await expect(page.getByText('€121.20')).toBeVisible()
+        await expect(page.getByText(/€\s121,20/).first()).toBeVisible()
+        await expect(page.getByText('€121.20')).toHaveCount(0)
         const finalize = page.getByRole('button', { name: copy.invoices.draft.finalize })
         await expect(finalize).toBeVisible()
         const finalizeBox = (await finalize.boundingBox())!

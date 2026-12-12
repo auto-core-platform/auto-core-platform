@@ -676,7 +676,10 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       expect(await screen.findByText(money(20))).toBeInTheDocument()
       expect(screen.getByText(money(4))).toBeInTheDocument()
-      expect(screen.getByText(money(24))).toBeInTheDocument()
+      // Gross total appears once as the line total (de-AT format, no "€24.00") and once as the invoice total.
+      expect(screen.getAllByText(money(24))).toHaveLength(2)
+      expect(screen.queryByText('€24.00')).not.toBeInTheDocument()
+      expect(screen.getAllByText(deSales.invoiceEditor.lineItemsTable.total).length).toBeGreaterThan(0)
     })
 
     it('shows the invoice and due dates in the date fields', async () => {
