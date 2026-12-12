@@ -8159,6 +8159,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/margin-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate a sample retail price with the active rules (same logic as the price list import) */
+        post: operations["MarginRuleController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/margin-rules/{id}": {
         parameters: {
             query?: never;
@@ -20046,6 +20063,42 @@ export interface components {
              * @example 20
              */
             threshold_percent?: number;
+        };
+        PreviewMarginRuleDto: {
+            /**
+             * @description Sample cost price (EK)
+             * @example 12.35
+             */
+            cost: number;
+            /**
+             * @description Sample supplier RRP (UVP)
+             * @example 24.9
+             */
+            rrp?: number;
+            /** @description Sample brand ID */
+            brand_id?: number;
+            /** @description Sample revenue group ID */
+            revenue_group_id?: number;
+        };
+        MarginRulePreviewResponseDto: {
+            /** @description Whether a rule matches the sample */
+            matched: boolean;
+            /** @description Cost used for the calculation, rounded to cents */
+            cost: number;
+            rule_id?: string | null;
+            rule_name?: string | null;
+            /**
+             * @description COST = cost plus markup, RRP = supplier UVP
+             * @enum {string|null}
+             */
+            basis?: "COST" | "RRP" | null;
+            markup_percent?: number | null;
+            /** @description Price before rounding */
+            raw_price?: number | null;
+            /** @enum {string|null} */
+            rounding?: "NONE" | "ROUND_90" | "ROUND_99" | "WHOLE_EURO" | null;
+            /** @description Final retail price after rounding */
+            retail_price?: number | null;
         };
         /**
          * @description Price rounding strategy
@@ -37312,6 +37365,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceJumpThresholdResponseDto"];
+                };
+            };
+        };
+    };
+    MarginRuleController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMarginRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarginRulePreviewResponseDto"];
                 };
             };
         };

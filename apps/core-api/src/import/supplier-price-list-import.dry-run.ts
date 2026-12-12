@@ -1,4 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
+import { MARGIN_RULE_ORDER } from '../margin-rule/margin-rule.order.js';
 import { toMarginRuleItems } from '../margin-rule/margin-rule-items.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
@@ -53,7 +54,7 @@ async function loadSupplierDryRunData(
   return Promise.all([
     prisma.marginRule.findMany({
       where: { tenant_id: tenantId, is_active: true },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: MARGIN_RULE_ORDER,
     }),
     prisma.brand.findMany({
       where: { tenant_id: tenantId },

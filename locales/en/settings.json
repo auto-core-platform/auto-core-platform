@@ -445,6 +445,23 @@
     "conflict": {
       "shadowed": "Covered by \"{{name}}\"",
       "sharedPriority": "Same priority: order unclear"
+    },
+    "preview": {
+      "title": "Sample calculation",
+      "cost": "Cost price (€)",
+      "rrp": "RRP (optional)",
+      "brand": "Brand (optional)",
+      "revenueGroup": "Revenue group (optional)",
+      "submit": "Calculate",
+      "info": "Uses the active rules like the price list import. The sample saves nothing.",
+      "infoAria": "Show sample hint",
+      "costInvalid": "Enter a cost price above 0.",
+      "failed": "Could not calculate the sample",
+      "resultLabel": "Sample result",
+      "resultNoRule": "No rule applies.",
+      "resultNoPrice": "Rule “{{name}}” applies – no RRP, no price.",
+      "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} → rounded ({{rounding}}) {{retail}}",
+      "resultRrp": "Rule “{{name}}” applies: RRP {{raw}} → rounded ({{rounding}}) {{retail}}"
     }
   },
   "apiKeys": {
