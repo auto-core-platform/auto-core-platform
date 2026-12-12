@@ -7,7 +7,7 @@ import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 
 export const DE_FULLSTACK_SALES = {
   invoicesListTitle: salesDe.invoices.list.title,
-  invoiceDraftTitle: salesDe.invoices.draft.title,
+  invoiceDraftTitle: new RegExp(salesDe.invoices.draft.title.replace('{{number}}', '.+')),
   createInvoice: salesDe.orders.detail.createInvoice,
   invoiceDraftCreatedToast: salesDe.orders.detail.invoiceDraftCreated,
   finalize: salesDe.invoices.draft.finalize,
