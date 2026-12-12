@@ -538,7 +538,7 @@ describe('useEmployeeTableActions handleDeactivate', () => {
     await act(async () => {
       await result.current.handleDeactivate('emp-1')
     })
-    const [, options] = vi.mocked(toast.success).mock.calls[0] as [string, { action: { onClick: () => void } }]
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
     await act(async () => {
       options.action.onClick()
     })
