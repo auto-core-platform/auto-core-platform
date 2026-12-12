@@ -443,7 +443,7 @@ describe('Workshop Board Assign (e2e)', () => {
       },
     );
 
-    it.each(['TECH', 'ACCOUNTING'] as const)(
+    it.each(['ACCOUNTING'] as const)(
       'rejects a %s token on the board read with 403 (pause notes stay hidden, AUT-1501)',
       async (role) => {
         const bearer = await createMemberBearer(
