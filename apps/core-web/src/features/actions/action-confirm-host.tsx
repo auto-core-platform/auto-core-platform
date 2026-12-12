@@ -12,8 +12,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { buttonVariants } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 
 export type EntityActionConfirmRequest = {
@@ -87,9 +85,12 @@ export function EntityActionConfirmHost() {
           </AlertDialogHeader>
           {pending.reason ? (
             <div className="space-y-2">
-              <Label htmlFor="entity-action-confirm-reason">{pending.reason.label}</Label>
-              <Textarea
+              <label htmlFor="entity-action-confirm-reason" className="text-sm font-medium leading-none">
+                {pending.reason.label}
+              </label>
+              <textarea
                 id="entity-action-confirm-reason"
+                className="flex min-h-11 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
                 value={reason}
                 maxLength={pending.reason.maxLength}
                 placeholder={pending.reason.placeholder}
