@@ -426,7 +426,7 @@ describe('Vehicle stock listing (e2e)', () => {
       .get(`/api/vehicle-stock/${vehicleId}/listing`)
       .set('Authorization', `Bearer ${suite.authToken}`)
       .expect(200);
-    expect(otherSite.text).toBe('');
+    expect(otherSite.body).toBeNull();
 
     await request(suite.app.getHttpServer())
       .post(`/api/vehicle-stock/${vehicleId}/listing`)
@@ -450,7 +450,7 @@ describe('Vehicle stock listing (e2e)', () => {
       .get(`/api/vehicle-stock/${local.received.vehicle_id}/listing`)
       .set('Authorization', `Bearer ${suite.authToken}`)
       .expect(200);
-    expect(empty.text).toBe('');
+    expect(empty.body).toBeNull();
 
     await request(suite.app.getHttpServer())
       .get(`/api/vehicle-stock/${local.received.vehicle_id}/listing`)

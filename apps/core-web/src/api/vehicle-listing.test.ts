@@ -20,6 +20,11 @@ describe('fetchVehicleListing', () => {
     await expect(fetchVehicleListing('v1')).resolves.toBeNull()
   })
 
+  it('returns null for a JSON null body', async () => {
+    mocks.fetchWithAuth.mockResolvedValue(res(200, 'null'))
+    await expect(fetchVehicleListing('v1')).resolves.toBeNull()
+  })
+
   it('returns the listing for a 200 with body', async () => {
     mocks.fetchWithAuth.mockResolvedValue(res(200, '{"id":"l1"}'))
     await expect(fetchVehicleListing('v1')).resolves.toEqual({ id: 'l1' })

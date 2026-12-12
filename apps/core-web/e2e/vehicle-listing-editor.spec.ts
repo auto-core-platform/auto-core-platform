@@ -342,7 +342,7 @@ test.describe('Vehicle listing editor', () => {
     ).toBeVisible();
   });
 
-  test('creates listing after empty 200 without 4xx or console error', async ({ page }, testInfo) => {
+  test('creates listing after null 200 without 4xx or console error', async ({ page }, testInfo) => {
     const clientErrors: string[] = [];
     const consoleErrors: string[] = [];
     page.on('response', (r) => {
@@ -397,7 +397,7 @@ test.describe('Vehicle listing editor', () => {
       if (route.request().method() === 'GET') {
         listingGetCount += 1;
         if (listingGetCount === 1) {
-          return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+          return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
         }
         return route.fulfill({
           status: 200,
