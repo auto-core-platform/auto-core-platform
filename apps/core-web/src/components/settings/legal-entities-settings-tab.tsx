@@ -23,6 +23,7 @@ import {
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { ReadinessBadge } from './readiness-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -111,6 +112,27 @@ function toFormState(entity: LegalEntityRecord): SellerFormState {
     paymentTermsText: entity.payment_terms_text ?? '',
     rksvMode: entity.rksv_mode ?? 'OFF',
   }
+}
+
+const SERVER_NORMALIZED_FIELDS = [
+  ['vatId', 'vat_id'],
+  ['iban', 'iban'],
+  ['bic', 'bic'],
+] as const
+
+/** Server compacts UID/IBAN/BIC: take its value over, unless the user kept typing. */
+function adoptServerNormalizedIdentifiers(
+  current: SellerFormState,
+  sent: SellerFormState,
+  result: LegalEntityRecord,
+): SellerFormState {
+  const next = { ...current }
+  for (const [formKey, recordKey] of SERVER_NORMALIZED_FIELDS) {
+    if (current[formKey] === sent[formKey]) {
+      next[formKey] = result[recordKey] ?? ''
+    }
+  }
+  return next
 }
 
 function normalizeOptionalFormString(value: string): string | null {
@@ -590,7 +612,13 @@ export function LegalEntityAccountingProfileForm({
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
         <div className="flex items-center gap-3">
-          {!readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
+          {!readiness.is_ready ? (
+            <ReadinessBadge
+              isReady={false}
+              incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
+              missingList={readiness.missing_fields.map((field) => formatProfileMissingField(field, t)).join(', ')}
+            />
+          ) : null}
           <span className="text-sm font-medium text-foreground">
             {readiness.is_ready
               ? t('legalEntities.profile.ready')
@@ -1126,7 +1154,14 @@ function LegalEntitySellerForm({
       if (!outcome || signal.aborted) {
         return
       }
-      lastSavedFormRef.current = outcome.sent
+      lastSavedFormRef.current = adoptServerNormalizedIdentifiers(
+        outcome.sent,
+        outcome.sent,
+        outcome.result,
+      )
+      setForm((current) =>
+        adoptServerNormalizedIdentifiers(current, outcome.sent, outcome.result),
+      )
       onSaved(outcome.result)
     },
     [entity.country_iso, entity.id, onSaved],
@@ -1180,7 +1215,15 @@ function LegalEntitySellerForm({
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
         <div className="flex items-center gap-3">
-          {!readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
+          {!readiness.is_ready ? (
+            <ReadinessBadge
+              isReady={false}
+              incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
+              missingList={readiness.missing_fields
+                .map((field) => formatMissingField(field, entity.country_iso, t))
+                .join(', ')}
+            />
+          ) : null}
           <span className="text-sm font-medium text-foreground">
             {readiness.is_ready ? t('legalEntities.seller.ready') : t('legalEntities.seller.incomplete')}
           </span>
@@ -1614,6 +1657,21 @@ function LegalEntitiesList({
 }) {
   const { t } = useTranslation('settings')
   const isMobile = useIsMobile()
+  const renderReadiness = (entity: LegalEntityRecord) => (
+    <ReadinessBadge
+      isReady={entity.seller_readiness.is_ready}
+      readyLabel={t('legalEntities.table.readyBadge')}
+      incompleteLabel={t('legalEntities.table.incompleteBadge', {
+        count: entity.seller_readiness.missing_fields.length,
+      })}
+      missingList={entity.seller_readiness.missing_fields
+        .map((field) => formatMissingField(field, entity.country_iso, t))
+        .join(', ')}
+    />
+  )
+  const renderActive = (entity: LegalEntityRecord) => (
+    <StatusBadge status={entity.is_active ? 'ACTIVE' : 'INACTIVE'} />
+  )
 
   if (isMobile) {
     return (
@@ -1635,18 +1693,14 @@ function LegalEntitiesList({
               <span className="block break-words font-medium">{entity.name}</span>
               <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span>{entity.country_iso}</span>
-                {!entity.seller_readiness.is_ready ? (
-                  <span className="inline-flex items-center gap-1">
-                    <span>{t('legalEntities.table.readiness')}</span>
-                    <StatusBadge status="INACTIVE" />
-                  </span>
-                ) : null}
-                {!entity.is_active ? (
-                  <span className="inline-flex items-center gap-1">
-                    <span>{t('legalEntities.table.status')}</span>
-                    <StatusBadge status="INACTIVE" />
-                  </span>
-                ) : null}
+                <span className="inline-flex items-center gap-1">
+                  <span>{t('legalEntities.table.readiness')}</span>
+                  {renderReadiness(entity)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span>{t('legalEntities.table.status')}</span>
+                  {renderActive(entity)}
+                </span>
               </span>
             </button>
             <Button
@@ -1689,12 +1743,8 @@ function LegalEntitiesList({
             >
               <TableCell className="font-medium">{entity.name}</TableCell>
               <TableCell>{entity.country_iso}</TableCell>
-              <TableCell>
-                {!entity.seller_readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
-              </TableCell>
-              <TableCell>
-                {!entity.is_active ? <StatusBadge status="INACTIVE" /> : null}
-              </TableCell>
+              <TableCell>{renderReadiness(entity)}</TableCell>
+              <TableCell>{renderActive(entity)}</TableCell>
               <TableCell className="text-right">
                 <Button
                   type="button"

@@ -46,6 +46,9 @@ export class CreateStockTransferDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(200)
+  @ArrayUnique((line: CreateStockTransferLineDto) => line.catalogItemId, {
+    message: 'lines must not contain the same catalogItemId more than once',
+  })
   @ValidateNested({ each: true })
   @Type(() => CreateStockTransferLineDto)
   lines!: CreateStockTransferLineDto[];

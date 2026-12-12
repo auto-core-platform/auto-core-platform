@@ -1,0 +1,46 @@
+import { BadRequestException } from '@nestjs/common';
+import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
+import { CreateVehiclePurchaseDto } from './create-vehicle-purchase.dto.js';
+import { PatchVehiclePurchaseDto } from './patch-vehicle-purchase.dto.js';
+import { CreateVehicleSaleDto } from './create-vehicle-sale.dto.js';
+import { PatchVehicleSaleDto } from './patch-vehicle-sale.dto.js';
+import { UpsertVehicleSaleTradeInDto } from './upsert-vehicle-sale-trade-in.dto.js';
+
+type Ctor = new () => object;
+
+const CASES: { name: string; cls: Ctor; field: string }[] = [
+  { name: 'purchase price on create', cls: CreateVehiclePurchaseDto, field: 'purchase_price' },
+  { name: 'purchase price on patch', cls: PatchVehiclePurchaseDto, field: 'purchase_price' },
+  { name: 'sale price on create', cls: CreateVehicleSaleDto, field: 'sale_price' },
+  { name: 'sale price on patch', cls: PatchVehicleSaleDto, field: 'sale_price' },
+  { name: 'trade-in allowance', cls: UpsertVehicleSaleTradeInDto, field: 'allowance' },
+];
+
+async function run(cls: Ctor, body: Record<string, unknown>) {
+  const pipe = createGlobalValidationPipe();
+  try {
+    await pipe.transform(body, { type: 'body', metatype: cls });
+    return null;
+  } catch (error) {
+    return error as BadRequestException;
+  }
+}
+
+describe('vehicle price fields stay within Decimal(12,2)', () => {
+  it.each(CASES)('answers 400 VEHICLE_PRICE_TOO_LARGE at the field for 1e12 ($name)', async ({ cls, field }) => {
+    const error = await run(cls, { [field]: 1e12 });
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error?.getStatus()).toBe(400);
+    const response = error?.getResponse() as { code: string; field_issues: { field: string; code: string }[] };
+    expect(response.code).toBe('VEHICLE_PRICE_TOO_LARGE');
+    expect(response.field_issues).toEqual(
+      expect.arrayContaining([{ field, code: 'VEHICLE_PRICE_TOO_LARGE' }]),
+    );
+  });
+
+  it.each(CASES)('accepts the column maximum ($name)', async ({ cls, field }) => {
+    const error = await run(cls, { [field]: 9_999_999_999.99 });
+    const response = error?.getResponse() as { field_issues?: { field: string }[] } | undefined;
+    expect(response?.field_issues?.map((issue) => issue.field) ?? []).not.toContain(field);
+  });
+});

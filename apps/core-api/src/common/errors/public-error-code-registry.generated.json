@@ -3228,6 +3228,10 @@
         "outstanding"
       ]
     },
+    "STOCK_TRANSFER_REJECT_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
       "params": [
@@ -3671,6 +3675,10 @@
       "params": []
     },
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PRICE_TOO_LARGE": {
       "public": true,
       "params": []
     },

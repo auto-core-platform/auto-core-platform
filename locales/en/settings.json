@@ -1579,6 +1579,9 @@
     "table": {
       "name": "Name",
       "country": "Country",
+      "readyBadge": "Ready",
+      "incompleteBadge_one": "Incomplete: {{count}} item missing",
+      "incompleteBadge_other": "Incomplete: {{count}} items missing",
       "readiness": "Readiness",
       "status": "Status",
       "actions": "Actions",
