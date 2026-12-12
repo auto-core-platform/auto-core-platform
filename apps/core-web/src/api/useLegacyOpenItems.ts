@@ -12,6 +12,7 @@ export type LegacyOpenItemCustomerSummary = components['schemas']['LegacyOpenIte
 
 export interface LegacyOpenItemFilter {
   overdue?: boolean
+  includeSettled?: boolean
   customerId?: string
   search?: string
 }
@@ -31,6 +32,7 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
     params.set('pageSize', String(LEGACY_OPEN_ITEMS_PAGE_SIZE))
   }
   if (filter.overdue) params.set('overdue', 'true')
+  if (filter.includeSettled) params.set('includeSettled', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
   if (filter.search) params.set('search', filter.search)
   return params.toString()

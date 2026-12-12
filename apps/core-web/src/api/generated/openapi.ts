@@ -25983,6 +25983,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Also show settled items (remaining 0.00); hidden by default */
+                includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -26010,6 +26012,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Also show settled items (remaining 0.00); hidden by default */
+                includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */

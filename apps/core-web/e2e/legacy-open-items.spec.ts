@@ -70,6 +70,7 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
   const items = all.filter(
     (item) =>
       (params.get('overdue') !== 'true' || item.overdue) &&
+      (params.get('includeSettled') === 'true' || Number(item.remaining_amount) !== 0) &&
       (!params.get('customerId') || item.customer_id === params.get('customerId')) &&
       (!params.get('search') ||
         item.doc_no.toLowerCase().startsWith(params.get('search')!.toLowerCase()) ||
@@ -139,6 +140,30 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
     await expect(page.getByText('OLD-001').first()).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-overdue-filter-de-1280')
+  })
+
+  test('WHEN the list opens THEN settled items are hidden; WHEN "Show settled" is on THEN they show with a badge', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    const settled = { ...ITEMS[2], id: 'oi-settled', doc_no: 'OLD-SETTLED', original_amount: '30.00', remaining_amount: '0.00', overdue: false }
+    await mockOpenItems(page, [settled, ...ITEMS])
+    await page.goto('/finance/legacy-open-items')
+    const rows = page.getByTestId('legacy-open-item-row')
+    await expect(rows).toHaveCount(3)
+    await expect(page.getByText('OLD-SETTLED')).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-open-items-settled-hidden-de-1280')
+
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.showSettled }).click()
+    await expect(rows).toHaveCount(4)
+    await expect(rows.filter({ hasText: 'OLD-SETTLED' }).getByText(deFinance.legacyOpenItems.settled, { exact: true })).toBeVisible()
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('88,00')
+    await attach(page, testInfo, 'legacy-open-items-settled-shown-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const toggle = page.getByRole('button', { name: deFinance.legacyOpenItems.showSettled })
+    expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect(page.getByTestId('legacy-open-item-card').filter({ hasText: 'OLD-SETTLED' })).toContainText(deFinance.legacyOpenItems.settled)
+    await attach(page, testInfo, 'legacy-open-items-settled-shown-de-375')
+    expect(errors).toEqual([])
   })
 
   test('shows the overdue instalment, the next rate and the expandable rates', async ({ page }, testInfo) => {
