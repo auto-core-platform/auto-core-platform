@@ -32,6 +32,10 @@ test.describe('Workshop board card progress (AUT-1862)', () => {
       ...baseOrder, id: 'o2', orderNumber: 'WO-2026-0005', status: 'IN_PROGRESS',
       tasks: [task('t3', 'Bremsen', 'PAUSED', { pauseReason: 'WAITING_PARTS' })],
     },
+    {
+      ...baseOrder, id: 'o4', orderNumber: 'WO-2026-0007', status: 'IN_PROGRESS',
+      tasks: [task('t4', 'Auspuff', 'PAUSED', { pauseReason: 'OTHER', pauseNote: 'Bühne belegt' })],
+    },
     { ...baseOrder, id: 'o3', orderNumber: 'WO-2026-0006', status: 'INTAKE', tasks: [] },
   ]
 
@@ -81,4 +85,19 @@ test.describe('Workshop board card progress (AUT-1862)', () => {
       expect(errors).toEqual([])
     })
   }
+
+  test('card shows the note of a "Sonstiges" pause (AUT-1501)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 800 })
+    await setup(page)
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+    await expect(page.getByTestId('order-card-paused-o4')).toHaveText('Pausiert: Sonstiges: Bühne belegt')
+    await page.getByTestId('workshop-order-card-o4').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-1501-board-pause-note-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
 })

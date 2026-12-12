@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,31 +11,42 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { PAUSE_REASONS } from '../constants'
+import { PAUSE_REASONS, PAUSE_NOTE_MAX_LENGTH } from '../constants'
 import type { PauseReason } from '../types'
 
 type PauseTaskDialogProps = {
   open: boolean
-  selectedReason: PauseReason
   pending: boolean
   onOpenChange: (open: boolean) => void
-  onSelectReason: (reason: PauseReason) => void
-  onConfirm: () => void
+  onConfirm: (reason: PauseReason, note?: string) => void
 }
 
-export function PauseTaskDialog({
-  open,
-  selectedReason,
-  pending,
-  onOpenChange,
-  onSelectReason,
-  onConfirm,
-}: PauseTaskDialogProps) {
+const REASON_BUTTON_CLASS =
+  'flex min-h-[48px] items-center rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-left transition-colors hover:bg-muted/50'
+
+export function PauseTaskDialog({ open, pending, onOpenChange, onConfirm }: PauseTaskDialogProps) {
   const { t } = useTranslation('workshop')
+  const [otherOpen, setOtherOpen] = useState(false)
+  const [note, setNote] = useState('')
   const reasonLabel = (reason: PauseReason) => t(`mechanic.taskDetail.pause.reasons.${reason}`)
+  const trimmedNote = note.trim()
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setOtherOpen(false)
+      setNote('')
+    }
+    onOpenChange(next)
+  }
+
+  // A tap on a reason is the deliberate choice: "Sonstiges" first asks for a short text.
+  const handleSelect = (reason: PauseReason) => {
+    if (reason === 'OTHER') setOtherOpen(true)
+    else onConfirm(reason)
+  }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.pause.title')}</AlertDialogTitle>
@@ -46,29 +58,38 @@ export function PauseTaskDialog({
             <button
               key={value}
               type="button"
-              onClick={() => onSelectReason(value)}
-              className={`flex min-h-[48px] items-center rounded-lg border px-4 py-3 text-sm font-medium text-left transition-colors ${
-                selectedReason === value
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-card hover:bg-muted/50'
-              }`}
+              disabled={pending}
+              aria-pressed={value === 'OTHER' ? otherOpen : undefined}
+              onClick={() => handleSelect(value)}
+              className={`${REASON_BUTTON_CLASS} ${value === 'OTHER' && otherOpen ? 'border-foreground' : ''}`}
             >
               {reasonLabel(value)}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2 mt-1">
-          <Badge variant="outline" className="text-xs text-muted-foreground">
-            {t('mechanic.taskDetail.pause.selected', { label: reasonLabel(selectedReason) })}
-          </Badge>
-        </div>
+        {otherOpen ? (
+          <Textarea
+            value={note}
+            maxLength={PAUSE_NOTE_MAX_LENGTH}
+            onChange={(event) => setNote(event.target.value)}
+            aria-label={t('mechanic.taskDetail.pause.noteLabel')}
+            placeholder={t('mechanic.taskDetail.pause.notePlaceholder')}
+            data-testid="pause-note-input"
+          />
+        ) : null}
 
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11">{t('actions.cancel')}</AlertDialogCancel>
-          <Button className="min-h-11" onClick={onConfirm} disabled={pending}>
-            {t('mechanic.taskDetail.pause.confirm')}
-          </Button>
+          {otherOpen ? (
+            <Button
+              className="min-h-11"
+              onClick={() => onConfirm('OTHER', trimmedNote)}
+              disabled={pending || trimmedNote.length === 0}
+            >
+              {t('mechanic.taskDetail.pause.confirm')}
+            </Button>
+          ) : null}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

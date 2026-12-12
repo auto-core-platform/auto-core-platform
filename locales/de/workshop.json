@@ -450,14 +450,15 @@
       },
       "pause": {
         "title": "Aufgabe pausieren",
-        "description": "Grund für die Pause wählen.",
-        "selected": "Ausgewählt: {{label}}",
+        "description": "Grund antippen, um zu pausieren.",
         "confirm": "Pause bestätigen",
         "reasons": {
           "WAITING_PARTS": "Wartet auf Teile",
           "WAITING_CUSTOMER": "Wartet auf Kunde",
           "OTHER": "Sonstiges"
-        }
+        },
+        "noteLabel": "Grund für Sonstiges",
+        "notePlaceholder": "Kurz: Was ist los?"
       },
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",

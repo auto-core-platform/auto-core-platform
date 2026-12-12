@@ -221,7 +221,8 @@ describe('WorkshopBoardService.getBoardActive', () => {
           workshop_task_id: 't2',
           started_at: since,
           ended_at: new Date('2026-12-07T08:00:00.000Z'),
-          pause_reason: 'WAITING_PARTS',
+          pause_reason: 'OTHER',
+          pause_note: 'Bühne belegt',
           employee: { name: 'Lukas' },
         },
       ]),
@@ -237,7 +238,8 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
     expect(t2).toMatchObject({
       runningSince: null,
-      pauseReason: 'WAITING_PARTS',
+      pauseReason: 'OTHER',
+      pauseNote: 'Bühne belegt',
     });
     expect(t3).toMatchObject({ runningSince: null, pauseReason: null });
     expect(laborFindMany.mock.calls[0][0].where).toMatchObject({

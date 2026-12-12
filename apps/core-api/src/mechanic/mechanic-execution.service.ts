@@ -602,6 +602,10 @@ export class MechanicExecutionService {
         openEntryId: openEntry.id,
         taskId,
         pauseReason: dto.pauseReason,
+        pauseNote:
+          dto.pauseReason === LaborPauseReason.OTHER
+            ? dto.pauseNote?.trim() || null
+            : null,
         nextTaskStatus,
       });
 
