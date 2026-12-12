@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
 
@@ -184,7 +185,7 @@ export function CustomFieldDefinitionDialog({
           {type === 'SELECT' && (
             <div className="space-y-1.5">
               <Label htmlFor="cf-options">{t('settings:customFields.dialog.options')}</Label>
-              <textarea
+              <Textarea
                 id="cf-options"
                 className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={optionsText}
@@ -197,7 +198,7 @@ export function CustomFieldDefinitionDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="cf-purpose">{t('settings:customFields.dialog.purpose')}</Label>
-            <textarea
+            <Textarea
               id="cf-purpose"
               className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={purpose}
