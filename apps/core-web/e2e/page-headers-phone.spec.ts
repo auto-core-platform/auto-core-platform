@@ -84,7 +84,9 @@ test.describe('Page headers on a phone (AUT-751)', () => {
         await expect(title).toBeVisible()
 
         const row = title.locator("xpath=ancestor::div[contains(@class,'justify-between')][1]")
-        const actions = row.getByRole('button').or(row.getByRole('link'))
+        // Actions live in the siblings after the title block (an info hint next to the title is not an action).
+        const actionArea = row.locator('xpath=./*[position()>1]')
+        const actions = actionArea.getByRole('button').or(actionArea.getByRole('link'))
         expect(await actions.count(), 'header actions').toBeGreaterThan(0)
         const titleBox = (await row.locator('xpath=./*[1]').boundingBox())!
         const actionBox = (await actions.first().boundingBox())!
