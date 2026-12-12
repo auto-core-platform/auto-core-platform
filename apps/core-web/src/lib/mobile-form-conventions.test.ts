@@ -93,6 +93,21 @@ describe('mobile form conventions (grep guard)', () => {
     expect(violations).toEqual([])
   })
 
+  it('<Textarea call sites do not shrink the mobile font size (AUT-2267)', () => {
+    const violations: string[] = []
+    const block = /<Textarea[\s\S]*?\/>/g
+    for (const filePath of listTsxFiles(webSrcRoot)) {
+      const rel = relative(webRoot, filePath)
+      if (/\.test\.tsx?$/.test(rel)) continue
+      const source = readFileSync(filePath, 'utf8')
+      const classNames = [...(source.match(block) ?? []).join(' ').matchAll(/(?:className=|cn\()[^\n]*/g)].map((m) => m[0])
+      // Bare text-sm/text-xs/text-[..px] (no breakpoint prefix) would win over the component's text-base.
+      if (classNames.some((line) => /(^|[\s'"`])text-(sm|xs|\[\d+px\])(?=[\s'"`}]|$)/.test(line))) violations.push(rel)
+    }
+
+    expect([...new Set(violations)]).toEqual([])
+  })
+
   it('CommandInput uses mobile field text sizing', () => {
     const commandSource = readFileSync(join(webSrcRoot, 'components/ui/command.tsx'), 'utf8')
     expect(commandSource).toContain('mobileFieldTextClass')

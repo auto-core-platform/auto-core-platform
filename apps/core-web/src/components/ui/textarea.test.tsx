@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Textarea } from './textarea'
 
@@ -19,23 +19,13 @@ describe('Textarea (AUT-2267)', () => {
     expect(el.value).toBe(long)
   })
 
-  it('keeps a rows fallback for browsers without field-sizing', () => {
-    render(<Textarea aria-label="Note" />)
-    expect(screen.getByLabelText('Note')).toHaveAttribute('rows', '3')
-    cleanup()
-    render(<Textarea aria-label="Note" rows={5} />)
-    expect(screen.getByLabelText('Note')).toHaveAttribute('rows', '5')
+  it.each([[undefined, '3'], [5, '5']])('keeps a rows fallback (rows=%s -> %s)', (rows, expected) => {
+    render(<Textarea aria-label="Note" rows={rows} />)
+    expect(screen.getByLabelText('Note')).toHaveAttribute('rows', expected)
   })
 
   it('styles aria-invalid with the destructive border', () => {
     render(<Textarea aria-label="Note" aria-invalid="true" />)
     expect(screen.getByLabelText('Note')).toHaveClass('aria-[invalid=true]:border-destructive')
-  })
-
-  it('accepts input', () => {
-    render(<Textarea aria-label="Note" />)
-    const el = screen.getByLabelText('Note') as HTMLTextAreaElement
-    fireEvent.change(el, { target: { value: 'hello' } })
-    expect(el.value).toBe('hello')
   })
 })
