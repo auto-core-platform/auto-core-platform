@@ -104,7 +104,12 @@ describe('Push role defaults (e2e)', () => {
 
   afterAll(async () => {
     for (const tenant of [tenantA, tenantB]) {
-      if (tenant) await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
+      if (!tenant) continue;
+      const tenantDb = db(tenant.tenantId);
+      await tenantDb.pushDevice.deleteMany({});
+      await tenantDb.pushPreference.deleteMany({});
+      await tenantDb.pushRoleDefault.deleteMany({});
+      await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
     }
     await teardownTestApp(app, basePrisma);
   });

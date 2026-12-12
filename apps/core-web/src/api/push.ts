@@ -109,6 +109,7 @@ export function usePushTeam() {
 export function useUpdatePushRoleDefault() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['push', 'update-role-default'],
     mutationFn: (payload: PushRoleDefault) =>
       fetchJsonWithAuth<PushRoleDefault>(`/api/v1/push/role-defaults/${payload.role}`, 'Failed to save the push default', {
         method: 'PUT',

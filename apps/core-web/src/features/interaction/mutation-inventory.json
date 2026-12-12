@@ -780,6 +780,13 @@
       "serverConfirmedReason": "Reordering custom field definitions updates server sort_order atomically in a transaction and records an audit entry."
     },
     {
+      "operationId": "push.update-role-default",
+      "owningHook": "useUpdatePushRoleDefault",
+      "sourceFile": "api/push.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving a role default enforces OWNER/ADMIN on the server and decides who inherits push events; the checkboxes show the saved default only after the server confirms."
+    },
+    {
       "operationId": "onlineBooking.updateSettings",
       "owningHook": "useUpdateOnlineBookingSettings",
       "sourceFile": "api/online-booking.ts",
