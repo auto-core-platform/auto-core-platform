@@ -219,7 +219,8 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
     await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
     await expect(page.getByRole('option', { name: 'Volkswagen (27)' })).toBeVisible()
-    await attach(page, testInfo, 'open-campaigns-make-options-de-375')
+    // A full-page capture resizes the viewport and closes the open dropdown: capture the viewport instead.
+    await testInfo.attach('open-campaigns-make-options-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('option', { name: 'Skoda (3)' }).click()
 
     await expect.poll(() => seen.some((url) => url.includes('make=SKODA'))).toBe(true)
