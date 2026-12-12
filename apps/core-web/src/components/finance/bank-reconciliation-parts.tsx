@@ -178,63 +178,46 @@ function useRestoreRowFocus(selectedTxId: string | null, transactions: readonly 
   }, [selectedTxId, transactions])
 }
 
-export function TransactionListPane({
+function TransactionListLoading() {
+  return (
+    <div className="space-y-2" aria-busy="true">
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-20 w-full" />
+    </div>
+  )
+}
+
+function TransactionListError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation(['finance', 'common'])
+  return (
+    <Card>
+      <CardContent className="flex flex-col items-start gap-3 p-4">
+        <p className="text-sm text-destructive">{t('finance:bankReconciliation.loadFailed')}</p>
+        <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onRetry}>
+          {t('common:actions.retry')}
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+function TransactionListRows({
   transactions,
-  statusFilter,
-  hasFilters,
-  isLoading,
-  isError,
-  onRetry,
   selectedTxId,
   onSelect,
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
-  onUploadClick,
 }: {
   transactions: readonly BankTransactionItem[]
-  statusFilter: BankTransactionStatus
-  hasFilters: boolean
-  isLoading: boolean
-  isError: boolean
-  onRetry: () => void
   selectedTxId: string | null
   onSelect: (id: string) => void
   hasNextPage: boolean
   isFetchingNextPage: boolean
   onLoadMore: () => void
-  onUploadClick: () => void
 }) {
-  const { t } = useTranslation(['finance', 'common'])
-  useRestoreRowFocus(selectedTxId, transactions)
-
-  if (isLoading) {
-    return (
-      <div className="space-y-2" aria-busy="true">
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
-      </div>
-    )
-  }
-
-  if (isError) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col items-start gap-3 p-4">
-          <p className="text-sm text-destructive">{t('finance:bankReconciliation.loadFailed')}</p>
-          <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onRetry}>
-            {t('common:actions.retry')}
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (transactions.length === 0) {
-    return <EmptyTransactionList statusFilter={statusFilter} hasFilters={hasFilters} onUploadClick={onUploadClick} />
-  }
-
+  const { t } = useTranslation(['finance'])
   return (
     <div className="space-y-2">
       <div
@@ -260,6 +243,38 @@ export function TransactionListPane({
       ) : null}
     </div>
   )
+}
+
+export function TransactionListPane({
+  isLoading,
+  isError,
+  onRetry,
+  statusFilter,
+  hasFilters,
+  onUploadClick,
+  ...rows
+}: {
+  transactions: readonly BankTransactionItem[]
+  statusFilter: BankTransactionStatus
+  hasFilters: boolean
+  isLoading: boolean
+  isError: boolean
+  onRetry: () => void
+  selectedTxId: string | null
+  onSelect: (id: string) => void
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  onLoadMore: () => void
+  onUploadClick: () => void
+}) {
+  useRestoreRowFocus(rows.selectedTxId, rows.transactions)
+
+  if (isLoading) return <TransactionListLoading />
+  if (isError) return <TransactionListError onRetry={onRetry} />
+  if (rows.transactions.length === 0) {
+    return <EmptyTransactionList statusFilter={statusFilter} hasFilters={hasFilters} onUploadClick={onUploadClick} />
+  }
+  return <TransactionListRows {...rows} />
 }
 
 function formatReasonValue(code: string, value: string): string {
