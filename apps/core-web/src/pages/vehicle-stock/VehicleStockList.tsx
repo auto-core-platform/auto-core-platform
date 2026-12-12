@@ -230,7 +230,7 @@ export default function VehicleStockList() {
       {
         id: 'location',
         accessorFn: (row) => row.location?.name ?? null,
-        meta: { defaultHidden: true },
+        meta: { defaultHidden: true, label: t('stockList.columns.location') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockList.columns.location')} />
         ),
