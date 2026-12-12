@@ -279,7 +279,7 @@ describe('VehicleStockReportsPage', () => {
       gross_margin_total: '-500.00', gross_margin_average: '-500.00', gross_margin_known_count: 1,
     })
     vi.mocked(vehicleStockApi.fetchAllVehicleStockMarginRows).mockResolvedValue({
-      rows: [marginSale], capped: false,
+      rows: [marginSale, { ...marginSale, id: 'sale-2', sale_number: 'VS-2', margin_taxed: false }], capped: false,
     })
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
@@ -298,6 +298,8 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Rechnungsdatum;Verkaufsnummer;Marke')
+      expect(csv).toContain('Standzeit bis Verkauf (Tage);Besteuerung')
+      expect(csv).toMatch(/VS-2;.*;40;Regelbesteuert/)
       expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Differenzbesteuert')
     })
   })

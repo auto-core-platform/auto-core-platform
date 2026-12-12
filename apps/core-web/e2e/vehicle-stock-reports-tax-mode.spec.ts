@@ -21,8 +21,13 @@ test('margin report shows Differenzbesteuert and Regelbesteuert (1280)', async (
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockVehicleStockReports(page, { marginReport: MARGIN_REPORT });
   await page.goto('/vehicle-stock/reports?tab=margin&from=2026-10-01&to=2026-12-31');
-  await expect(page.getByText('Differenzbesteuert').first()).toBeVisible();
-  await expect(page.getByText('Regelbesteuert').first()).toBeVisible();
+  const differenz = page.getByRole('cell', { name: 'Differenzbesteuert' });
+  const regel = page.getByRole('cell', { name: 'Regelbesteuert' });
+  // The column is the last one and can sit outside the scrolled table: bring it into view first.
+  await regel.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('columnheader', { name: 'Besteuerung' })).toBeInViewport();
+  await expect(differenz).toBeInViewport();
+  await expect(regel).toBeInViewport();
   await expect(page.getByText('Marge', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Standard', { exact: true })).toHaveCount(0);
   await testInfo.attach('vehicle-stock-reports-tax-mode-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
