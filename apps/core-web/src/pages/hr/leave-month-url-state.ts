@@ -36,5 +36,17 @@ export function useLeaveMonth(currentMonth: string) {
   )
   const shiftMonthBy = useCallback((offset: number) => applyEdit(offset), [applyEdit])
   const goToCurrentMonth = useCallback(() => applyEdit(null), [applyEdit])
-  return { month, shiftMonthBy, goToCurrentMonth, editMonthParams }
+  /** Jump to a given month (YYYY-MM), e.g. the one of a fresh booking; invalid values are ignored. */
+  const goToMonth = useCallback(
+    (target: string) => {
+      if (!parseMonthParam(target)) return
+      setSearchParams((prev) => {
+        const params = new URLSearchParams(prev)
+        params.set('month', target)
+        return params
+      })
+    },
+    [setSearchParams],
+  )
+  return { month, shiftMonthBy, goToCurrentMonth, goToMonth, editMonthParams }
 }
