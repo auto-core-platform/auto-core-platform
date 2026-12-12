@@ -104,6 +104,8 @@ describe('WorkshopCatalogLineService', () => {
     workshopOrder: {
       updateMany: jest.fn(),
     },
+    vehicle: { findFirst: jest.fn() },
+    catalogOemConcernMake: { findFirst: jest.fn() },
     laborCategory: {
       findFirst: jest.fn(),
     },
@@ -147,6 +149,8 @@ describe('WorkshopCatalogLineService', () => {
         purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       },
     ]);
+    mockPrisma.vehicle.findFirst.mockResolvedValue(null);
+    mockPrisma.catalogOemConcernMake.findFirst.mockResolvedValue(null);
     mockPrisma.workshopTask.findFirst.mockResolvedValue(task);
     mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.workshopTaskLineItem.findFirst.mockResolvedValue(null);
@@ -681,6 +685,60 @@ describe('WorkshopCatalogLineService', () => {
       }),
     );
     expect(result.lineItemsVersion).toBe(4);
+  });
+
+  describe('AW minutes per OEM concern (AUT-2186)', () => {
+    const addLabor = async (concernAwMinutes: number | null | 'no-concern') => {
+      mockPrisma.laborCategory.findFirst.mockResolvedValue({
+        id: CATEGORY_ID,
+        default_hourly_rate: new Prisma.Decimal(80),
+        default_internal_cost_rate: null,
+      });
+      mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
+        aw_minutes: 6,
+        default_labor_category_id: null,
+      });
+      mockPrisma.vehicle.findFirst.mockResolvedValue({ make_brand_id: 7 });
+      mockPrisma.catalogOemConcernMake.findFirst.mockResolvedValue(
+        concernAwMinutes === 'no-concern'
+          ? null
+          : { concern: { aw_minutes: concernAwMinutes } },
+      );
+      mockPrisma.workshopTaskLineItem.create.mockResolvedValue({
+        id: 'labor-line',
+        type: 'LABOR',
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal(80),
+      });
+      await service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+        hitToken: createLaborToken(),
+        laborCategoryId: CATEGORY_ID,
+      });
+      return mockPrisma.workshopTaskLineItem.create.mock.calls[0][0].data
+        .quantity as Prisma.Decimal;
+    };
+
+    it('uses the concern AW minutes of the vehicle make (12 AW at 5 min = 1 h)', async () => {
+      expect((await addLabor(5)).toString()).toBe('1');
+      expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: VEHICLE_ID, tenant_id: TENANT_ID },
+        }),
+      );
+      expect(mockPrisma.catalogOemConcernMake.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: TENANT_ID, brand_id: 7 },
+        }),
+      );
+    });
+
+    it('falls back to the tenant default when the concern has no value', async () => {
+      expect((await addLabor(null)).toString()).toBe('1.2');
+    });
+
+    it('falls back to the tenant default when the make is in no concern', async () => {
+      expect((await addLabor('no-concern')).toString()).toBe('1.2');
+    });
   });
 
   it('preserves an explicitly zero planned labor duration', async () => {

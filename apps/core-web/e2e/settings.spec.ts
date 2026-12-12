@@ -559,3 +559,109 @@ test.describe('AUT-1165: settings sections show their title once', () => {
     }
   }
 });
+
+test.describe('AUT-2186: AW minutes per OEM concern', () => {
+  const concern = (code: string, awMinutes: number | null, memberMakes: { id: number; name: string }[]) => ({
+    code,
+    partsAdapterId: null,
+    laborAdapterId: null,
+    hasPartsCredential: false,
+    hasLaborCredential: false,
+    awMinutes,
+    memberMakes,
+  });
+
+  for (const width of [1280, 375] as const) {
+    test(`concern AW minutes fall back to the default, show the example and save a reset at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), {
+        key: UI_LANGUAGE_STORAGE_KEY,
+        value: 'de',
+      });
+      await mockSettingsSectionApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+        route.fulfill(json(createMockListResponse([createMockBrand({ id: 3, name: 'Peugeot', isVehicleMake: true, isPartManufacturer: false })]))),
+      );
+
+      // AC4: no console/page errors and no failed or >=400 requests of the catalog-provider endpoint in this flow.
+      const flowErrors: string[] = [];
+      const flowUrl = /\/api\/settings\/catalog-providers/;
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) flowErrors.push(`console: ${message.text()}`);
+      });
+      page.on('pageerror', (error) => flowErrors.push(`pageerror: ${error.message}`));
+      page.on('requestfailed', (request) => {
+        if (flowUrl.test(request.url())) flowErrors.push(`requestfailed: ${request.url()}`);
+      });
+      page.on('response', (response) => {
+        if (response.status() >= 400 && flowUrl.test(response.url())) flowErrors.push(`${response.status()}: ${response.url()}`);
+      });
+
+      let settings = {
+        id: 'catalog-settings-1',
+        defaultIdentityAdapterId: null,
+        defaultPartsAftermarketAdapterId: null,
+        defaultLaborAftermarketAdapterId: null,
+        defaultLaborCategoryId: null,
+        defaultLaborCategory: null,
+        awMinutes: 6,
+        hasIdentityCredential: false,
+        hasPartsAftermarketCredential: false,
+        hasLaborAftermarketCredential: false,
+        oemConcerns: [
+          concern('BMW', null, []),
+          concern('MERCEDES', null, []),
+          concern('STELLANTIS', 5, [{ id: 3, name: 'Peugeot' }]),
+        ],
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      };
+      const patches: { oemConcerns: { code: string; awMinutes?: number | null }[] }[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher('/api/settings/catalog-providers'), async (route) => {
+        if (route.request().method() === 'PATCH') {
+          const body = route.request().postDataJSON();
+          patches.push(body);
+          settings = {
+            ...settings,
+            oemConcerns: settings.oemConcerns.map((item) => {
+              const update = body.oemConcerns.find((entry: { code: string }) => entry.code === item.code);
+              return update && update.awMinutes !== undefined ? { ...item, awMinutes: update.awMinutes } : item;
+            }),
+          };
+        }
+        await route.fulfill(json(settings));
+      });
+
+      await new AutoCorePage(page, '').navigate('/settings/vehicle-data');
+      const copy = DE_SETTINGS.vehicleData;
+      const stellantis = page.locator('#vehicle-aw-minutes-STELLANTIS');
+      const bmw = page.locator('#vehicle-aw-minutes-BMW');
+
+      await expect(page.getByTestId('vehicle-aw-minutes-example')).toHaveText('1 AW = 6 Min. → 12 AW = 1,2 h');
+      await expect(stellantis).toHaveValue('5');
+      await expect(page.getByTestId('vehicle-aw-minutes-STELLANTIS-example')).toHaveText('1 AW = 5 Min. → 12 AW = 1 h');
+      await expect(bmw).toHaveValue('');
+      await expect(bmw).toHaveAttribute('placeholder', 'Standard (6)');
+      await expect(page.getByTestId('vehicle-aw-minutes-BMW-example')).toHaveCount(0);
+      await stellantis.scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut2186-aw-minutes-concern-fallback-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+
+      await bmw.fill('7');
+      await stellantis.fill('');
+      await expect(page.getByTestId('vehicle-aw-minutes-BMW-example')).toHaveText('1 AW = 7 Min. → 12 AW = 1,4 h');
+      await page.getByRole('button', { name: copy.saveChanges, exact: true }).click();
+      await expect(page.getByText(copy.toast.saved)).toBeVisible();
+      expect(patches[0].oemConcerns.find((entry) => entry.code === 'BMW')?.awMinutes).toBe(7);
+      expect(patches[0].oemConcerns.find((entry) => entry.code === 'STELLANTIS')?.awMinutes).toBeNull();
+      await expect(bmw).toHaveValue('7');
+      await expect(stellantis).toHaveValue('');
+      await testInfo.attach(`aut2186-aw-minutes-concern-saved-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+      expect(flowErrors).toEqual([]);
+    });
+  }
+});
