@@ -462,7 +462,7 @@ export function LeaveBookingSheet({
     blocked: endBeforeStart,
     onBooked: (booked) => {
       onOpenChange(false)
-      notifyBooked(booked, employees.find((e) => e.id === formState.employeeId)?.name ?? employee.name)
+      notifyBooked(booked)
       planned.notify()
     },
     setErrorMessage,

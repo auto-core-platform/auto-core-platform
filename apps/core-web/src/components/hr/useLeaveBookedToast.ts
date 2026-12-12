@@ -22,7 +22,7 @@ export function useLeaveBookedToast(employees: ToastEmployee[], onShowMonth?: (m
     }
   }
 
-  return (booking: LeaveRequest, fallbackName: string) => {
+  return (booking: LeaveRequest) => {
     const owner = employees.find((employee) => employee.id === booking.employeeId)
     const days = approxLeaveDays(booking.minutesCharged ?? 0, owner?.averageWorkdayMinutes ?? 0)
     const range = `${formatIsoDateOnly(booking.startOn)}–${formatIsoDateOnly(booking.endOn)}`
@@ -30,7 +30,7 @@ export function useLeaveBookedToast(employees: ToastEmployee[], onShowMonth?: (m
       days === null
         ? t('leaveMinutes.min', { count: booking.minutesCharged ?? 0 })
         : t('leaveMinutes.days', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })
-    toast.success(t('leave.bookedToast.message', { name: owner?.name ?? fallbackName, range, charged }), {
+    toast.success(t('leave.bookedToast.message', { name: owner?.name ?? t('leave.bookingSheet.employeeFallback'), range, charged }), {
       action: onShowMonth
         ? { label: t('leave.bookedToast.show'), onClick: () => onShowMonth(booking.startOn.slice(0, 7)) }
         : undefined,
