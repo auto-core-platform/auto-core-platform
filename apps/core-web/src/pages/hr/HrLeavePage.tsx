@@ -26,6 +26,7 @@ import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { LeaveYearSwitcher } from './LeaveYearSwitcher'
+import { useLeaveMonth } from './leave-month-url-state'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
 import { ownAverageWorkday, toLeaveEmployees, withOwnAverage } from './leave-employees'
@@ -40,12 +41,6 @@ function getTenantDate(timezone: string, date = new Date()): string {
 
 function getTenantMonth(timezone: string): string {
   return getTenantDate(timezone).slice(0, 7)
-}
-
-function shiftMonth(month: string, offset: number): string {
-  const [yearText, monthText] = month.split('-')
-  const shifted = new Date(Date.UTC(Number(yearText), Number(monthText) - 1 + offset, 1))
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
 function getMonthRange(month: string): { from: string; to: string } {
@@ -87,16 +82,12 @@ export default function HrLeavePage() {
   const isManager = canManageHr(access)
   const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
-  const [month, setMonth] = useState(() => getTenantMonth(DEFAULT_TIMEZONE))
+  const { month, shiftMonthBy, goToCurrentMonth } = useLeaveMonth(getTenantMonth(timezone))
   const [leaveYear, setLeaveYear] = useState<number | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | undefined>()
   const [selectedStartOn, setSelectedStartOn] = useState<string | undefined>()
   const [selectedEndOn, setSelectedEndOn] = useState<string | undefined>()
-
-  useEffect(() => {
-    if (hrMeQuery.data?.timezone) setMonth(getTenantMonth(hrMeQuery.data.timezone))
-  }, [hrMeQuery.data?.timezone])
 
   const isMissingEmployee = !isManager && getErrorStatus(hrMeQuery.error) === 403
 
@@ -140,7 +131,6 @@ export default function HrLeavePage() {
   }, [hrMeQuery.data?.employee.id, leaveEmployees, openBookingDetail])
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
-  const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
   const shiftYearBy = useCallback((offset: number) => {
     setLeaveYear((current) => (current ?? year) + offset)
     setPagination((current) => ({ ...current, pageIndex: 0 }))
@@ -151,6 +141,7 @@ export default function HrLeavePage() {
     showsTeamLeave,
     openCreateSheet: handleBookLeave,
     shiftMonthBy,
+    goToCurrentMonth,
     shiftYearBy,
     access,
     bookings: pagedBookings,
@@ -238,7 +229,7 @@ export default function HrLeavePage() {
               <h3 id='team-leave-heading' className='text-lg font-semibold'>{t('leave.teamLeave')}</h3>
               <p className='text-sm text-muted-foreground'>{t('leave.teamLeaveHint')}</p>
             </div>
-            <div className='flex items-center gap-2 max-sm:[&_button]:min-h-11'>
+            <div className='flex items-center gap-2 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
               <RegistryActionButton
                 action={leaveActions.previousMonth}
                 record={{}}
@@ -249,6 +240,15 @@ export default function HrLeavePage() {
                 showIcon={false}
               />
               <span className='min-w-36 text-center text-sm font-medium'>{formatMonthLabel(month)}</span>
+              <RegistryActionButton
+                action={leaveActions.currentMonth}
+                record={{}}
+                runContext={leaveRunContext}
+                access={access}
+                variant='outline'
+                size='sm'
+                showIcon={false}
+              />
               <RegistryActionButton
                 action={leaveActions.nextMonth}
                 record={{}}

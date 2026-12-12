@@ -187,7 +187,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       await mockHr(page)
       await new AutoCorePage(page, '').navigate('/hr/leave')
 
-      const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Weiter' })
+      const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Folgemonat' })
       await expect(next).toBeVisible()
       await expectNoPageScroll(page)
       const nextBox = (await next.boundingBox())!
