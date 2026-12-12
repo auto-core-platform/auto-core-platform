@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -114,6 +115,14 @@ export class VehicleStockMarginReportQueryDto {
   siteId?: string;
 
   @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only sales of this salesperson (employee).',
+  })
+  @IsOptional()
+  @IsUUID()
+  sellerEmployeeId?: string;
+
+  @ApiPropertyOptional({
     description: 'Sort as field:direction, e.g. cost_basis:desc',
     enum: MARGIN_REPORT_SORT_FIELDS.flatMap((field) => [
       `${field}:asc`,
@@ -207,6 +216,19 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty({ type: Number, nullable: true }) days_to_sell!: number | null;
   @ApiProperty() margin_taxed!: boolean;
   @ApiProperty({ type: String, nullable: true }) site_id!: string | null;
+  @ApiProperty({ type: String, nullable: true }) seller_employee_id!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) seller_name!: string | null;
+}
+
+export class VehicleStockMarginSellerTotalsDto {
+  @ApiProperty({ type: String, nullable: true }) seller_employee_id!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) seller_name!: string | null;
+  @ApiProperty() count!: number;
+  @ApiProperty() gross_margin_known_count!: number;
+  @ApiProperty() gross_margin_total!: string;
+  @ApiProperty() sale_price_total!: string;
 }
 
 export class VehicleStockAgeReportTotalsDto {
@@ -281,6 +303,8 @@ export class VehicleStockMarginReportTotalsDto {
   // prettier-ignore
   @ApiProperty({ type: 'object', additionalProperties: { $ref: '#/components/schemas/VehicleStockMarginRoleTotalsDto' } })
   by_inventory_role!: Record<string, VehicleStockMarginRoleTotalsDto>;
+  @ApiProperty({ type: [VehicleStockMarginSellerTotalsDto] })
+  by_seller!: VehicleStockMarginSellerTotalsDto[];
 }
 
 export class VehicleStockMarginReportResponseDto {

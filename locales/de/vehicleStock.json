@@ -204,6 +204,14 @@
       "cancel": "Abbrechen"
     }
   },
+  "seller": {
+    "label": "Verkäufer",
+    "none": "Kein Verkäufer",
+    "all": "Alle Verkäufer",
+    "unknown": "Unbekannter Verkäufer",
+    "totalsTitle": "Je Verkäufer",
+    "totalsLine": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
+  },
   "sale": {
     "title": "Fahrzeugverkauf",
     "backAria": "Zurück zum Fahrzeugbestand",
@@ -392,6 +400,7 @@
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
       "buyer": "Käufer",
+      "seller": "Verkäufer",
       "vehicle": "Fahrzeug",
       "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",
@@ -426,6 +435,7 @@
       "make": "Marke",
       "model": "Modell",
       "year": "Baujahr",
+      "seller": "Verkäufer",
       "role": "Bestandsrolle",
       "netSaleEur": "Nettoverkaufspreis (EUR)",
       "costBasisEur": "Kostenbasis (EUR)",

@@ -4,6 +4,7 @@ import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' };
+import { mockNoEmployees } from './utils/mock-employees';
 
 const SALE_ID = 'sale-1';
 const VEHICLE_ID = 'vehicle-1';
@@ -151,6 +152,7 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
     test.use({ viewport: { width: viewport.width, height: 800 } });
 
     async function openSale(page: Page, finalizeRequests: string[]) {
+      await mockNoEmployees(page);
       for (const path of ['/api/me/sites', '/api/saved-views']) {
         await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
       }
@@ -211,6 +213,7 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
 
     test('WHEN the vehicle sale page is opened THEN Inzahlungnahme and Gewährleistung show no explanatory paragraphs', async ({ page }, testInfo) => {
       const errors = trackErrors(page);
+      await mockNoEmployees(page);
       for (const path of ['/api/me/sites', '/api/saved-views']) {
         await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
       }

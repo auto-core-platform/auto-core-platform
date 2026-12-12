@@ -101,6 +101,10 @@ export class VehicleSaleTransitionService {
       );
     }
 
+    if (dto.seller_employee_id) {
+      await this.sales.assertSellerEmployee(tenantId, dto.seller_employee_id);
+    }
+
     const warrantyFacts = buildDraftWarrantyFacts(sale, dto);
     const warrantySnapshot = computeSaleWarrantySnapshot(
       warrantyFacts,

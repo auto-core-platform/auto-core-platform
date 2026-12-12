@@ -30,6 +30,7 @@ import {
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import { summarizeBySeller } from './vehicle-stock-reports.sellers.js';
 import {
   AGE_REPORT_SORT_FIELDS,
   MARGIN_REPORT_SORT_FIELDS,
@@ -648,6 +649,9 @@ export class VehicleStockReportsService {
       params.limit,
       params.offset,
     );
+    const sellerWhere: Prisma.VehicleSaleWhereInput = params.sellerEmployeeId
+      ? { seller_employee_id: params.sellerEmployeeId }
+      : {};
     const periodInvoiceWhere: Prisma.InvoiceWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
@@ -665,6 +669,7 @@ export class VehicleStockReportsService {
             site_id: siteId,
             status: VehicleSaleStatus.INVOICED,
             vehicle: { tenant_id: tenantId },
+            ...sellerWhere,
           },
         },
         credit_notes: { some: { tenant_id: tenantId, status: 'FINALIZED' } },
@@ -694,6 +699,7 @@ export class VehicleStockReportsService {
       status: VehicleSaleStatus.INVOICED,
       invoice: { is: invoiceWhere },
       vehicle: { tenant_id: tenantId },
+      ...sellerWhere,
     };
     const sort = parseReportSort(params.sort, MARGIN_REPORT_SORT_FIELDS);
     const pageIds =
@@ -708,50 +714,56 @@ export class VehicleStockReportsService {
             limit,
           )
         : undefined;
-    const [foundSales, summary, ...roleSummaries] = await Promise.all([
-      this.prisma.vehicleSale.findMany({
-        where: {
-          ...saleWhere,
-          site_id: siteId,
-          ...(pageIds ? { id: { in: pageIds } } : {}),
-        },
-        include: {
-          invoice: {
-            select: {
-              id: true,
-              invoice_number: true,
-              date: true,
-              total_net: true,
-              tax_mode: true,
+    const [foundSales, summary, bySeller, ...roleSummaries] = await Promise.all(
+      [
+        this.prisma.vehicleSale.findMany({
+          where: {
+            ...saleWhere,
+            site_id: siteId,
+            ...(pageIds ? { id: { in: pageIds } } : {}),
+          },
+          include: {
+            invoice: {
+              select: {
+                id: true,
+                invoice_number: true,
+                date: true,
+                total_net: true,
+                tax_mode: true,
+              },
             },
+            vehicle: {
+              select: { id: true, make: true, model: true, year: true },
+            },
+            customer: {
+              select: { company_name: true, first_name: true, last_name: true },
+            },
+            seller_employee: { select: { name: true } },
           },
-          vehicle: {
-            select: { id: true, make: true, model: true, year: true },
-          },
-          customer: {
-            select: { company_name: true, first_name: true, last_name: true },
-          },
-        },
-        orderBy: marginOrderBy(sort),
-        ...(pageIds ? {} : { skip, take: limit }),
-      }),
-      this.marginSummary(
-        tenantId,
-        siteId,
-        invoiceWhere,
-        undefined,
-        creditedInvoices,
-      ),
-      ...MARGIN_ROLE_KEYS.map((key) =>
+          orderBy: marginOrderBy(sort),
+          ...(pageIds ? {} : { skip, take: limit }),
+        }),
         this.marginSummary(
           tenantId,
           siteId,
           invoiceWhere,
-          key === 'UNKNOWN' ? null : key,
+          undefined,
           creditedInvoices,
+          sellerWhere,
         ),
-      ),
-    ]);
+        this.sellerSummary(tenantId, siteId, saleWhere, credits.partialById),
+        ...MARGIN_ROLE_KEYS.map((key) =>
+          this.marginSummary(
+            tenantId,
+            siteId,
+            invoiceWhere,
+            key === 'UNKNOWN' ? null : key,
+            creditedInvoices,
+            sellerWhere,
+          ),
+        ),
+      ],
+    );
     const sales = pageIds ? reorderByIds(foundSales, pageIds) : foundSales;
     const byInventoryRole = Object.fromEntries(
       MARGIN_ROLE_KEYS.map((key, index) => [key, roleSummaries[index]]),
@@ -784,14 +796,49 @@ export class VehicleStockReportsService {
           days_to_sell: sale.days_to_sell_snapshot,
           margin_taxed: sale.invoice!.tax_mode === 'MARGIN_SCHEME',
           site_id: sale.site_id,
+          seller_employee_id: sale.seller_employee_id,
+          seller_name: sale.seller_employee?.name ?? null,
         };
       }),
       meta: paginationMeta(summary.count, page, limit),
       totals: {
         ...summary,
         by_inventory_role: byInventoryRole,
+        by_seller: bySeller,
       },
     };
+  }
+
+  /** Count, net proceeds and gross margin per seller over every sale in scope (not just the page). */
+  private async sellerSummary(
+    tenantId: string,
+    siteId: SiteFilter,
+    saleWhere: Prisma.VehicleSaleWhereInput,
+    partialCredits: ReadonlyMap<string, Prisma.Decimal>,
+  ) {
+    const sales = await this.prisma.vehicleSale.findMany({
+      where: { AND: [saleWhere], tenant_id: tenantId, site_id: siteId },
+      select: {
+        seller_employee_id: true,
+        cost_basis_snapshot: true,
+        seller_employee: { select: { name: true } },
+        invoice: { select: { id: true, total_net: true } },
+      },
+    });
+    return summarizeBySeller(
+      sales.flatMap((sale) =>
+        sale.invoice
+          ? [
+              {
+                ...sale,
+                net: sale.invoice.total_net.sub(
+                  partialCredits.get(sale.invoice.id) ?? 0,
+                ),
+              },
+            ]
+          : [],
+      ),
+    );
   }
 
   /** Margin figures of the invoiced sales in scope; `role` narrows to one role snapshot (null = unknown). */
@@ -801,6 +848,7 @@ export class VehicleStockReportsService {
     invoiceWhere: Prisma.InvoiceWhereInput,
     role: VehicleInventoryRole | null | undefined,
     creditedInvoices: CreditedInvoice[],
+    sellerWhere: Prisma.VehicleSaleWhereInput,
   ) {
     const credits = summarizeCredits(creditedInvoices, role);
     const roleWhere: Prisma.VehicleSaleWhereInput =
@@ -811,6 +859,7 @@ export class VehicleStockReportsService {
       status: VehicleSaleStatus.INVOICED,
       vehicle: { tenant_id: tenantId },
       ...roleWhere,
+      ...sellerWhere,
     };
     const saleWhere: Prisma.VehicleSaleWhereInput = {
       ...saleRelationWhere,

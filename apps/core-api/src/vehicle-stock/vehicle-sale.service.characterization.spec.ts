@@ -43,6 +43,10 @@ describe('VehicleSaleService characterization', () => {
   const year = new Date().getFullYear();
 
   const makePrisma = () => ({
+    employee: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      count: jest.fn().mockResolvedValue(1),
+    },
     vehicleSale: {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
@@ -416,6 +420,52 @@ describe('VehicleSaleService characterization', () => {
       });
       expect(created).not.toHaveProperty('kaufvertrag_snapshot');
       expect(created).not.toHaveProperty('kaufvertrag_archive_key');
+    });
+
+    it('defaults the seller to the employee of the signed-in user', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture());
+      prisma.customer.findFirst.mockResolvedValue(customerFixture());
+      prisma.workshopOrder.count.mockResolvedValue(0);
+      prisma.employee.findFirst.mockResolvedValue({ id: 'employee-own' });
+      prisma.vehicleSale.create.mockImplementation(async ({ data }) => data);
+
+      await service.create(createDto());
+
+      expect(prisma.employee.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: tenantId, user_id: 'fb-user-1', is_active: true },
+        select: { id: true },
+      });
+      expect(prisma.vehicleSale.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ seller_employee_id: 'employee-own' }),
+      });
+    });
+
+    it('stores an explicitly chosen seller of the tenant', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture());
+      prisma.customer.findFirst.mockResolvedValue(customerFixture());
+      prisma.workshopOrder.count.mockResolvedValue(0);
+      prisma.vehicleSale.create.mockImplementation(async ({ data }) => data);
+
+      await service.create({ ...createDto(), seller_employee_id: 'employee-2' });
+
+      expect(prisma.employee.count).toHaveBeenCalledWith({
+        where: { id: 'employee-2', tenant_id: tenantId, is_active: true },
+      });
+      expect(prisma.vehicleSale.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ seller_employee_id: 'employee-2' }),
+      });
+    });
+
+    it('rejects a seller outside the tenant', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture());
+      prisma.customer.findFirst.mockResolvedValue(customerFixture());
+      prisma.workshopOrder.count.mockResolvedValue(0);
+      prisma.employee.count.mockResolvedValue(0);
+
+      await expect(
+        service.create({ ...createDto(), seller_employee_id: 'foreign' }),
+      ).rejects.toThrow('Seller must be an active employee of this tenant');
+      expect(prisma.vehicleSale.create).not.toHaveBeenCalled();
     });
   });
 
