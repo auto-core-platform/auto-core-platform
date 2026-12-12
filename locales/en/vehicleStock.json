@@ -169,6 +169,9 @@
     "receiveFailed": "Receive failed",
     "saveFailed": "Failed to save",
     "selectVendor": "Select vendor...",
+    "vendorSearch": "Search vendor...",
+    "vendorEmpty": "No vendor found",
+    "newVendor": "New vendor",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
     "registration": {

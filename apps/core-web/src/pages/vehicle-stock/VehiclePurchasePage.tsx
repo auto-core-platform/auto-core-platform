@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { usePurchaseVendors } from './use-purchase-vendors'
+import { PurchaseVendorPicker } from './PurchaseVendorPicker'
 import {
   useCreateVehiclePurchase,
   useUpdateVehiclePurchase,
@@ -138,7 +138,6 @@ export default function VehiclePurchasePage() {
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
   const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
-  const vendors = usePurchaseVendors(form.vendor_id)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const lastSavedSerialized = useRef<string | null>(null)
@@ -277,24 +276,14 @@ export default function VehiclePurchasePage() {
           </select>
         </label>
         {form.seller_type === 'VENDOR' ? (
-          <label className="space-y-1 text-sm">
+          <div className="space-y-1 text-sm">
             <span className="text-muted-foreground">{t('purchase.vendor')}</span>
-            <select
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base md:text-sm"
+            <PurchaseVendorPicker
               disabled={!isDraft}
               value={form.vendor_id}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, vendor_id: event.target.value }))
-              }
-            >
-              <option value="">{t('purchase.selectVendor')}</option>
-              {vendors.map((vendor) => (
-                <option key={vendor.id} value={vendor.id}>
-                  {vendor.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(vendorId) => setForm((current) => ({ ...current, vendor_id: vendorId }))}
+            />
+          </div>
         ) : (
           <div className="space-y-1 text-sm">
             <span className="text-muted-foreground">{t('purchase.privateSeller')}</span>
