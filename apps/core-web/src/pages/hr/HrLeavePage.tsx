@@ -285,6 +285,7 @@ export default function HrLeavePage() {
           initialEndOn={selectedEndOn}
           booking={selectedBooking}
           cancel={sheetCancel}
+          onShowMonth={setMonth}
         />
       ) : null}
     </div>
