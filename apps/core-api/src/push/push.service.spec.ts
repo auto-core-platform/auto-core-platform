@@ -24,7 +24,6 @@ function setup() {
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    employee: { findFirst: jest.fn().mockResolvedValue(null) },
     pushRoleDefault: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationOutbox: { count: jest.fn().mockResolvedValue(0) },
     $transaction: jest.fn((run: (tx: unknown) => unknown) => run(prisma)),
