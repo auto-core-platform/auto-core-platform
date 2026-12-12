@@ -92,8 +92,9 @@ export function PurchaseOrderLineCards({
   editable: boolean;
   onDelete: (itemId: string) => void;
 }) {
+  if (po.items.length === 0) return null;
   return (
-    <ul className="divide-y rounded-md border">
+    <ul data-testid="po-line-cards" className="divide-y rounded-md border">
       {po.items.map((item) => (
         <LineCard
           key={item.id}
