@@ -27,7 +27,6 @@ export function PriceMarginHint({ costText, retailText }: { costText: string; re
   })
   return (
     <div
-      role="status"
       data-testid="price-margin-hint"
       data-below-cost={result.belowCost || undefined}
       className={
@@ -37,7 +36,7 @@ export function PriceMarginHint({ costText, retailText }: { costText: string; re
       }
     >
       <p>{figures}</p>
-      {result.belowCost ? <p className="font-medium">{t('priceMargin.belowCost')}</p> : null}
+      {result.belowCost ? <p role="status" className="font-medium">{t('priceMargin.belowCost')}</p> : null}
     </div>
   )
 }

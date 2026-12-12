@@ -1074,7 +1074,7 @@
   },
   "priceMargin": {
     "figures": "Aufschlag {{markup}} · Marge {{margin}}",
-    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis. Speichern ist weiterhin möglich."
+    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis."
   },
   "retailSuggestion": {
     "text": "VK laut Regel „{{rule}}“: {{price}}",

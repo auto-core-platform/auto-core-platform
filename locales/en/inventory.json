@@ -1074,7 +1074,7 @@
   },
   "priceMargin": {
     "figures": "Markup {{markup}} · Margin {{margin}}",
-    "belowCost": "Retail price is below cost. You can still save."
+    "belowCost": "Retail price is below cost."
   },
   "retailSuggestion": {
     "text": "Retail per rule “{{rule}}”: {{price}}",
