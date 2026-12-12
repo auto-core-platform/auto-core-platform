@@ -95,6 +95,9 @@ export async function deleteCreatedEntity(
       await tx.customerCommunicationState.deleteMany({
         where: { tenant_id: tenantId, customer_id: entityId },
       });
+      await tx.customerDunningBlock.deleteMany({
+        where: { tenant_id: tenantId, customer_id: entityId },
+      });
       await tx.customer.deleteMany({
         where: { tenant_id: tenantId, id: entityId },
       });

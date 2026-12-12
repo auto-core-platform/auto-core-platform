@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 export type DataImportUploadStepProps = {
   fileName: string | null
   columnCount: number
+  encodingConverted: boolean
   isDirectUpload: boolean
   onFileSelected: (file: File | null) => void
   onBack: () => void
@@ -39,6 +40,11 @@ export function DataImportUploadStep(props: DataImportUploadStepProps) {
               name: props.fileName,
               columns: formatNumber(props.columnCount),
             })}
+          </p>
+        ) : null}
+        {props.fileName && props.encodingConverted ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('dataImport.upload.encodingConverted')}
           </p>
         ) : null}
         {props.isDirectUpload ? (
