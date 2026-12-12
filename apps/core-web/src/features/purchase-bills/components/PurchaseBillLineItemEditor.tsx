@@ -104,9 +104,9 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
         <PurchaseBillQuickCostButtons form={form} />
       </div>
 
-      <div className="border rounded-md">
-        <Table>
-          <TableHeader>
+      <div className="@container border rounded-md">
+        <Table className="@max-3xl:block @max-3xl:[&_tbody]:block">
+          <TableHeader className="@max-3xl:hidden">
             <TableRow>
               <TableHead className="w-[48px]">#</TableHead>
               <TableHead className="w-[28%]">{t('columns.description')}</TableHead>
@@ -125,11 +125,16 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               const lineTotal = lineNet + lineTax
               const limitError = getBillLineLimitError(line)
               return (
-                <TableRow key={line.tempId}>
-                  <TableCell className="text-muted-foreground">{index + 1}</TableCell>
-                  <TableCell>
+                <TableRow
+                  key={line.tempId}
+                  className="@max-3xl:grid @max-3xl:grid-cols-3 @max-3xl:gap-2 @max-3xl:p-3"
+                >
+                  <TableCell className="text-muted-foreground @max-3xl:hidden">{index + 1}</TableCell>
+                  <TableCell className="@max-3xl:col-span-2 @max-3xl:p-0">
                     <div className="space-y-1">
                       <Input
+                        aria-label={t('columns.description')}
+                        className="@max-3xl:min-h-11"
                         value={line.description}
                         onChange={(event) =>
                           form.updateLine(line.tempId, { description: event.target.value })
@@ -142,23 +147,25 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t('columns.qty')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                     <Input
                       type="number"
+                      aria-label={t('columns.qty')}
+                      className="@max-3xl:min-h-11"
                       value={line.quantity}
                       onChange={(event) =>
                         form.updateLine(line.tempId, { quantity: parseNumber(event.target.value) })
                       }
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t('columns.unitCost')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                     <Input
                       type="number"
                       value={line.unitCost > 0 || line.source !== 'manual' ? line.unitCost : ''}
                       required={line.source === 'manual'}
                       aria-invalid={line.source === 'manual' && !(line.unitCost > 0)}
                       aria-label={t('columns.unitCost')}
-                      className="aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
+                      className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>
                         form.updateLine(line.tempId, { unitCost: parseNumber(event.target.value) })
                       }
@@ -169,7 +176,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     line={line}
                     onChange={(updates) => form.updateLine(line.tempId, updates)}
                   />
-                  <TableCell className="text-right font-medium">
+                  <TableCell
+                    data-label={t('columns.lineTotal')}
+                    className="text-right font-medium @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:text-base @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]"
+                  >
                     {formatCurrency(lineTotal)}
                     {limitError && (
                       <p role="alert" className="text-xs font-normal text-destructive">
@@ -179,11 +189,12 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                       </p>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="@max-3xl:col-start-3 @max-3xl:row-start-1 @max-3xl:justify-self-end @max-3xl:p-0">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
+                      className="@max-3xl:size-11"
                       aria-label={t('purchaseInvoices.create.removeLineAria', { index: index + 1 })}
                       onClick={() => void form.removeLine(line.tempId)}
                     >

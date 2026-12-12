@@ -13,10 +13,10 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
     const totals = purchaseBillTotals({ lines, total_amount: totalAmount })
 
     return (
-        <div className="mt-8 border-t pt-6">
+        <div className="@container mt-8 border-t pt-6">
             <h2 className="text-lg font-semibold mb-4">{t('purchaseBills.detail.lineItems')}</h2>
-            <Table>
-                <TableHeader>
+            <Table className="@max-3xl:block @max-3xl:[&_tbody]:block">
+                <TableHeader className="@max-3xl:hidden">
                     <TableRow>
                         <TableHead>{t('columns.description')}</TableHead>
                         <TableHead>{t('columns.orderNumber')}</TableHead>
@@ -31,9 +31,9 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                     {lines.map((line) => {
                         const amounts = purchaseBillLineAmounts(line)
                         return (
-                        <TableRow key={line.id}>
-                            <TableCell>{line.description}</TableCell>
-                            <TableCell>
+                        <TableRow key={line.id} className="@max-3xl:grid @max-3xl:grid-cols-6 @max-3xl:gap-2 @max-3xl:p-3">
+                            <TableCell className="@max-3xl:col-span-6 @max-3xl:p-0 @max-3xl:font-medium">{line.description}</TableCell>
+                            <TableCell data-label={t('columns.orderNumber')} className="@max-3xl:col-span-6 @max-3xl:empty:hidden @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                                 {line.purchase_order_item ? (
                                     <Link
                                         to={`/purchase-orders/${line.purchase_order_item.purchase_order_id}`}
@@ -43,11 +43,11 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                                     </Link>
                                 ) : null}
                             </TableCell>
-                            <TableCell className="text-right">{line.quantity}</TableCell>
-                            <TableCell className="text-right">{formatCurrency(parseFloat(line.unit_price))}</TableCell>
-                            <TableCell className="text-right">{formatNumber(line.tax_rate)}</TableCell>
-                            <TableCell className="text-right">{formatCurrency(amounts.net)}</TableCell>
-                            <TableCell className="text-right">{formatCurrency(amounts.gross)}</TableCell>
+                            <TableCell data-label={t('columns.quantity')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{line.quantity}</TableCell>
+                            <TableCell data-label={t('columns.unitPrice')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(parseFloat(line.unit_price))}</TableCell>
+                            <TableCell data-label={t('columns.taxPercent')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatNumber(line.tax_rate)}</TableCell>
+                            <TableCell data-label={t('columns.netColumn')} className="text-right @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(amounts.net)}</TableCell>
+                            <TableCell data-label={t('columns.grossColumn')} className="text-right @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(amounts.gross)}</TableCell>
                         </TableRow>
                         )
                     })}
