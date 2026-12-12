@@ -20,15 +20,27 @@ import { useAgentSupervisionTriage } from '@/api/agent-supervision-triage'
 import { useAgentActions, useAgentActionTraceDetail } from '@/api/agent-actions'
 import { useDecisionShadowLogs } from '@/api/decision-shadow-logs'
 import { toast } from 'sonner'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import AgentSupervisionPage from './AgentSupervisionPage'
 import { formattedCurrencyPattern, formattedCurrencyLabelPattern } from '@/test/format-assertions'
 import deAgent from '../../../../../locales/de/agent.json'
 
-function renderSupervisionPage() {
+function LocationProbe() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  return (
+    <>
+      <span data-testid="location-search">{location.search}</span>
+      <button type="button" data-testid="history-back" onClick={() => navigate(-1)}>back</button>
+    </>
+  )
+}
+
+function renderSupervisionPage(initialEntry = '/agent/supervision') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <AgentSupervisionPage />
+      <LocationProbe />
     </MemoryRouter>,
   )
 }
@@ -583,6 +595,41 @@ describe('AgentSupervisionPage', () => {
     // Collapse
     fireEvent.click(toggleBtn)
     expect(screen.queryByTestId('preview-panel-prop-1')).not.toBeInTheDocument()
+  })
+
+  it('writes the selected tab to the URL and restores it from ?tab=', () => {
+    renderSupervisionPage()
+    expect(screen.getByTestId('location-search')).toHaveTextContent('')
+    fireEvent.click(screen.getByTestId('tab-decision-shadow'))
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?tab=decision-shadow')
+    cleanup()
+
+    renderSupervisionPage('/agent/supervision?tab=activity')
+    expect(screen.getByTestId('tab-activity')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('activity-tab')).toBeInTheDocument()
+  })
+
+  it('falls back to Approvals for an invalid ?tab= value', () => {
+    renderSupervisionPage('/agent/supervision?tab=bogus')
+    expect(screen.getByTestId('tab-approvals')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('approvals-tab')).toBeInTheDocument()
+  })
+
+  it('browser Back returns to the previous tab', () => {
+    renderSupervisionPage()
+    fireEvent.click(screen.getByTestId('tab-activity'))
+    expect(screen.getByTestId('activity-tab')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('history-back'))
+    expect(screen.getByTestId('approvals-tab')).toBeInTheDocument()
+    expect(screen.getByTestId('location-search')).toHaveTextContent('')
+  })
+
+  it('keeps the all-status filter in the URL when switching tabs', () => {
+    renderSupervisionPage('/agent/supervision?view=all')
+    expect(screen.getByTestId('filter-all-btn')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('tab-activity'))
+    expect(screen.getByTestId('location-search')).toHaveTextContent('view=all')
+    expect(screen.getByTestId('location-search')).toHaveTextContent('tab=activity')
   })
 
   it('switches to Activity tab, displays activity logs and opens trace audit dialog', async () => {
