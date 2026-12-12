@@ -94,7 +94,7 @@ test('AUT-1430: WHEN "Stornieren" is chosen THEN the question names employee, pe
   await testInfo.attach('hr-leave-cancel-reason-detail-de-768', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('AUT-1430: WHEN the reason is left empty THEN the booking is cancelled without a reason and the detail shows none', async ({ page }) => {
+test('AUT-1430: WHEN the reason is left empty THEN the booking is cancelled without a reason and the detail shows none', async ({ page }, testInfo) => {
   const state = { cancelled: false, cancelStatus: 200, from: '', cancelReason: undefined as string | undefined }
   await mockHrLeave(page, state, 'own')
   const errors = trackErrors(page)
@@ -110,4 +110,5 @@ test('AUT-1430: WHEN the reason is left empty THEN the booking is cancelled with
   await expect(page.getByTestId('leave-booking-details')).toBeVisible()
   await expect(page.getByTestId('leave-cancel-reason')).toHaveCount(0)
   expect(errors).toEqual([])
+  await testInfo.attach('hr-leave-cancel-no-reason-detail-de-768', { body: await page.screenshot(), contentType: 'image/png' })
 })
