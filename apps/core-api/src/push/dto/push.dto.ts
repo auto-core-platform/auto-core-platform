@@ -98,6 +98,17 @@ export class PushPreferencesDto {
   quietEndMin!: number | null;
 }
 
+export class PushPreferencesResponseDto extends PushPreferencesDto {
+  @ApiProperty({
+    enum: PUSH_USER_EVENT_TYPES,
+    enumName: 'PushUserEventType',
+    isArray: true,
+    description:
+      'Events a push can reach this user for, from their employee role. Empty without an active employee record.',
+  })
+  receivableEvents!: NotificationEventType[];
+}
+
 export class PushTestResponseDto {
   @ApiProperty({ description: 'Outbox row that carries the test push.' })
   id!: string;

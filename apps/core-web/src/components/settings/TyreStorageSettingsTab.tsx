@@ -12,6 +12,7 @@ import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab
 import {
   buildTyreSettingsPayload,
   getTyreSettingsErrors,
+  isStorageFeeInvalid,
   toTyreSettingsDraft,
   type TyreSettingsDraft,
   type TyreSettingsNumberField,
@@ -94,6 +95,7 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
   const [draft, setDraft] = React.useState(() => toTyreSettingsDraft(settings))
 
   const errors = getTyreSettingsErrors(draft)
+  const feeInvalid = isStorageFeeInvalid(draft)
   const setFlag = (field: FlagField, value: boolean) => setDraft((prev) => ({ ...prev, [field]: value }))
   const setNumber = (field: TyreSettingsNumberField, value: string) =>
     setDraft((prev) => ({ ...prev, [field]: value }))
@@ -153,10 +155,45 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
           <NumberField {...numberProps('winterSwapMonth')} label={t('settings:tyreStorage.winterMonth')} />
         </div>
       </section>
+      <section className="space-y-3" data-testid="tyre-storage-fee-settings">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold">{t('settings:tyreStorage.fee.title')}</h3>
+          <InfoHint label={t('settings:tyreStorage.fee.info')}>{t('settings:tyreStorage.fee.info')}</InfoHint>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="tyre-settings-fee">{t('settings:tyreStorage.fee.amount')}</Label>
+            <Input
+              id="tyre-settings-fee"
+              inputMode="decimal"
+              value={draft.storageFee}
+              aria-invalid={feeInvalid}
+              aria-describedby={feeInvalid ? 'tyre-settings-fee-error' : undefined}
+              className="min-h-11"
+              onChange={(e) => setDraft((prev) => ({ ...prev, storageFee: e.target.value }))}
+            />
+            {feeInvalid && (
+              <p id="tyre-settings-fee-error" role="alert" className="text-xs text-destructive">
+                {t('settings:tyreStorage.invalid')}
+              </p>
+            )}
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="tyre-settings-fee-text">{t('settings:tyreStorage.fee.text')}</Label>
+            <Input
+              id="tyre-settings-fee-text"
+              maxLength={120}
+              value={draft.storageFeeDescription}
+              className="min-h-11"
+              onChange={(e) => setDraft((prev) => ({ ...prev, storageFeeDescription: e.target.value }))}
+            />
+          </div>
+        </div>
+      </section>
       <Button
           type="button"
           className="min-h-11"
-          disabled={updateMutation.isPending || errors.length > 0}
+          disabled={updateMutation.isPending || errors.length > 0 || feeInvalid}
           onClick={() => void handleSave()}
         >
           {t('settings:tyreStorage.save')}

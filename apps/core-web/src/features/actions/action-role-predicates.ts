@@ -358,3 +358,8 @@ export function canPrepareTyreSet(access: Access | null | undefined): boolean {
 export function canOpenTyrePrepareList(access: Access | null | undefined): boolean {
   return canAny(access, ['tyre.set.read', 'tyre.set.inspect'])
 }
+
+/** Opens a record's change history in the audit log (backend: `audit.read`). */
+export function canReadAuditHistory(access: Access | null | undefined): boolean {
+  return can(access, 'audit.read')
+}

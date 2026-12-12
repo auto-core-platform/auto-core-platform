@@ -37,18 +37,15 @@ export function previousPeriodOfSameLength(
   return { from: previousFrom, to: previousTo };
 }
 
-export function serverLocalMonthBounds(now = new Date()): {
+export function siteLocalMonthBounds(today: string): {
   from: string;
   to: string;
-  start: Date;
   periodLabel: string;
 } {
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const start = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const from = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-  const to = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-  const periodLabel = `${year}-${String(month + 1).padStart(2, '0')}`;
-  return { from, to, start, periodLabel };
+  const periodLabel = today.slice(0, 7);
+  const from = `${periodLabel}-01`;
+  const nextMonthStart = new Date(`${from}T00:00:00.000Z`);
+  nextMonthStart.setUTCMonth(nextMonthStart.getUTCMonth() + 1);
+  const to = addCalendarDays(nextMonthStart.toISOString().slice(0, 10), -1);
+  return { from, to, periodLabel };
 }

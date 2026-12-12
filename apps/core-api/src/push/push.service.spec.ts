@@ -10,6 +10,7 @@ function setup() {
         active_site_id: null,
       }),
     },
+    employee: { findFirst: jest.fn().mockResolvedValue(null) },
     tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
     pushDevice: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -201,6 +202,7 @@ describe('PushService', () => {
   it('returns empty preferences by default and stores the quiet hours', async () => {
     const { service, prisma } = setup();
     await expect(service.getPreferences()).resolves.toEqual({
+      receivableEvents: [],
       enabledEvents: [],
       quietStartMin: null,
       quietEndMin: null,
@@ -238,7 +240,7 @@ describe('PushService', () => {
     prisma.pushRoleDefault.findFirst.mockResolvedValue({
       enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
     });
-    await expect(service.getPreferences()).resolves.toEqual({
+    await expect(service.getPreferences()).resolves.toMatchObject({
       enabledEvents: ['CUSTOMER_ESTIMATE_DECIDED'],
       quietStartMin: null,
       quietEndMin: null,
@@ -251,12 +253,42 @@ describe('PushService', () => {
       quiet_start_min: null,
       quiet_end_min: null,
     });
-    await expect(service.getPreferences()).resolves.toEqual({
+    await expect(service.getPreferences()).resolves.toMatchObject({
       enabledEvents: [],
       quietStartMin: null,
       quietEndMin: null,
     });
   });
+
+  it.each([
+    [
+      'SERVICE_ADVISOR',
+      [
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_TASK_WAITING_CUSTOMER',
+        'WORKSHOP_PART_REQUESTED',
+        'WORKSHOP_PARTS_READY',
+      ],
+    ],
+    [
+      'PARTS_CLERK',
+      [
+        'WORKSHOP_PART_REQUESTED',
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_PARTS_READY',
+      ],
+    ],
+    ['MECHANIC', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
+    ['ACCOUNTING', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
+  ])(
+    'lists exactly the receivable events for an employee with role %s',
+    async (role, events) => {
+      const { service, prisma } = setup();
+      prisma.employee.findFirst.mockResolvedValue({ role });
+      const result = await service.getPreferences();
+      expect(result.receivableEvents).toEqual(events);
+    },
+  );
 
   it('refuses quiet hours with only one end', async () => {
     const { service, prisma } = setup();

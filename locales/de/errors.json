@@ -1,6 +1,7 @@
 {
   "generic": {
-    "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+    "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
+    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
   },
   "codes": {
     "ACCOUNTING_MAPPING_INCOMPLETE": "Die Buchhaltungszuordnung ist unvollständig.",
@@ -163,6 +164,7 @@
     "DASHBOARD_WIDGET_LIMIT": "Maximale Anzahl an Dashboard-Widgets erreicht.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
     "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
+    "DRY_RUN_FLAG_INVALID": "Ungültiger Probelauf-Parameter.",
     "DRY_RUN_NOT_SUPPORTED": "Probelauf wird nicht unterstützt.",
     "DUNNING_BLOCK_REASON_REQUIRED": "Für eine Mahnsperre ist ein Grund erforderlich.",
     "DUPLICATE_CUSTOMER": "Ein Kunde mit derselben E-Mail oder UID existiert bereits.",
@@ -284,6 +286,8 @@
     "IMPORT_CORE_PART_PENDING_TAX_REVIEW": "Pfand- und Altteilbeträge werden nur als Merkmal gespeichert. Die steuerliche Behandlung folgt nach Prüfung.",
     "IMPORT_CUSTOMER_ANONYMIZED": "Der Kunde ist anonymisiert und wurde übersprungen.",
     "IMPORT_CUSTOMER_GDPR_INACTIVE": "Der Kunde wurde wegen Inaktivität ohne offene Vorgänge übersprungen.",
+    "IMPORT_CUSTOMER_NAME_REQUIRED": "Der Name fehlt. Bitte tragen Sie Vor-, Nachname oder Firma ein.",
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN": "Kundentyp unbekannt – als Privatkunde importiert.",
     "IMPORT_DESCRIPTION_REQUIRED": "Die Beschreibung fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
     "IMPORT_DIRECT_UPLOAD_CONTENT_TYPE": "Der Dateityp wird nicht unterstützt. Bitte laden Sie eine CSV-Datei hoch.",
     "IMPORT_DIRECT_UPLOAD_INVALID": "Die Datei konnte nicht zum Import bereitgestellt werden. Bitte laden Sie sie erneut hoch.",
@@ -413,12 +417,14 @@
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
     "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": "Position {{line}}: Der USt-Satz muss einer von {{rates}} Prozent sein.",
+    "INVOICE_LINE_ORDER_MISMATCH": "Eine Rechnungsposition verweist auf eine Werkstattposition eines anderen Auftrags.",
     "INVOICE_NEXT_NUMBER_TOO_LOW": "Die nächste Nummer muss größer sein als die höchste vergebene Nummer ({{highestIssued}}).",
     "INVOICE_NOT_DRAFT": "Rabatte können nur auf Rechnungsentwürfen geändert werden.",
     "INVOICE_PAYMENT_TERMS_MISSING": "Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.",
     "INVOICE_PREFIX_INVALID": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "Die Eigentümerschaft der Rechnungsquelle hat sich während der Buchung geändert.",
     "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
+    "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
     "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
     "LABOR_FITMENT_KEY_CONFLICT": "Die externe ID gehört bereits zu einer Zuordnung mit anderer Marke, anderem Modell, Baujahr oder Motor. Bitte prüfen Sie die Zeile.",
     "LABOR_FITMENT_STANDARD_AW_INVALID": "Die Vorgabezeit muss größer als null sein (max. 2 Nachkommastellen).",

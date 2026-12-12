@@ -203,6 +203,7 @@ describe('Web push for staff (e2e)', () => {
       .set('Authorization', headerA1)
       .expect(200);
     expect(own.body).toEqual({
+      receivableEvents: expect.any(Array),
       enabledEvents: ['CUSTOMER_ESTIMATE_DECIDED'],
       quietStartMin: 1320,
       quietEndMin: 360,
@@ -212,6 +213,7 @@ describe('Web push for staff (e2e)', () => {
       .set('Authorization', headerA2)
       .expect(200);
     expect(other.body).toEqual({
+      receivableEvents: expect.any(Array),
       enabledEvents: [],
       quietStartMin: null,
       quietEndMin: null,

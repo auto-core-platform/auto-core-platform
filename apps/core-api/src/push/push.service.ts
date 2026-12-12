@@ -26,9 +26,11 @@ import { wakeUpAfterCommit } from '../workshop/workshop-estimate-email-queue.js'
 import type {
   PushDeviceDto,
   PushPreferencesDto,
+  PushPreferencesResponseDto,
   PushTestResponseDto,
   RegisterPushDeviceDto,
 } from './dto/push.dto.js';
+import { receivableEventsForRole } from './push-recipients.js';
 import {
   PUSH_MAX_ACTIVE_DEVICES_PER_USER,
   PUSH_MECHANIC_DEFAULT_EVENTS,
@@ -148,15 +150,24 @@ export class PushService {
     }
   }
 
-  async getPreferences(): Promise<PushPreferencesDto> {
+  async getPreferences(): Promise<PushPreferencesResponseDto> {
     const { tenantId, userId } = await this.requireCaller();
-    const preference = await this.prisma.pushPreference.findFirst({
-      where: { tenant_id: tenantId, user_id: userId },
-    });
+    const [preference, employee] = await Promise.all([
+      this.prisma.pushPreference.findFirst({
+        where: { tenant_id: tenantId, user_id: userId },
+      }),
+      this.prisma.employee.findFirst({
+        where: { tenant_id: tenantId, user_id: userId, is_active: true },
+        select: { role: true },
+      }),
+    ]);
     return {
+      receivableEvents: employee ? receivableEventsForRole(employee.role) : [],
       enabledEvents: preference?.customized
         ? preference.enabled_events
-        : ((await this.roleDefaultEvents(tenantId, userId)) ??
+        : ((employee
+            ? await this.roleDefaultEvents(tenantId, employee.role)
+            : null) ??
           preference?.enabled_events ??
           []),
       quietStartMin: preference?.quiet_start_min ?? null,
@@ -167,15 +178,10 @@ export class PushService {
   /** What the tenant switched on for this user's role, for someone who never chose (AUT-2214). */
   private async roleDefaultEvents(
     tenantId: string,
-    userId: string,
+    role: EmployeeRole,
   ): Promise<NotificationEventType[] | null> {
-    const employee = await this.prisma.employee.findFirst({
-      where: { tenant_id: tenantId, user_id: userId, is_active: true },
-      select: { role: true },
-    });
-    if (!employee) return null;
     const row = await this.prisma.pushRoleDefault.findFirst({
-      where: { tenant_id: tenantId, role: employee.role },
+      where: { tenant_id: tenantId, role },
       select: { enabled_events: true },
     });
     return row?.enabled_events ?? null;

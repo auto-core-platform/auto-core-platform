@@ -9,6 +9,32 @@ export type TyreSetListQuery = TyreSetListQueryDto & {
   skip?: number;
 };
 
+/** Storage season for the `feeOpen` filter; null while no fee is configured (nothing is open then). */
+export type TyreSetFeeOpenPeriod = string | null;
+
+function applyFeeOpenFilter(
+  where: Prisma.TyreSetWhereInput,
+  feeOpen: boolean | undefined,
+  period: TyreSetFeeOpenPeriod | undefined,
+): void {
+  if (!feeOpen) {
+    return;
+  }
+  if (!period) {
+    where.id = { in: [] };
+    return;
+  }
+  where.AND = [
+    { status: 'IN_STORAGE' },
+    {
+      OR: [
+        { storage_fee_period: null },
+        { storage_fee_period: { not: period } },
+      ],
+    },
+  ];
+}
+
 export function tyreSetListSkipOffset(
   query: TyreSetListQuery,
   pageSize: number,
@@ -137,6 +163,7 @@ export function buildTyreSetListWhere(
   tenantId: string,
   siteId: string,
   query: TyreSetListQuery,
+  feeOpenPeriod?: TyreSetFeeOpenPeriod,
 ): Prisma.TyreSetWhereInput {
   const where: Prisma.TyreSetWhereInput = {
     tenant_id: tenantId,
@@ -148,6 +175,7 @@ export function buildTyreSetListWhere(
   if (query.season) where.season = query.season;
   applyStatusFilter(where, query.status);
   applyDueFilter(where, query.dueFrom, query.dueTo);
+  applyFeeOpenFilter(where, query.feeOpen, feeOpenPeriod);
   applyVehicleSearchFilter(where, query.vehicleSearch);
   applyNumberSearchFilter(where, query.search);
   return where;

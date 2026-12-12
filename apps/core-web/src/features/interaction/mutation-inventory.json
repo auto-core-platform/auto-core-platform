@@ -1016,6 +1016,20 @@
       "sourceFile": "api/workshop-site-copy.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Copying holidays skips dates that collide with existing ones; the server checks admin role and source-site authorization and reports copied and skipped counts."
+    },
+    {
+      "operationId": "catalog-provider.test-connection",
+      "owningHook": "useTestCatalogProviderConnection",
+      "sourceFile": "api/useCatalogProviderSettings.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The connection test only reads the saved adapter setup on the server and changes no data; the result is shown after the server answers."
+    },
+    {
+      "operationId": "voice-translation.test-connection",
+      "owningHook": "useTestVoiceTranslationConnection",
+      "sourceFile": "api/voice-translation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The connection test probes the saved Google credential on the server and changes no data; the result is shown after the server answers."
     }
   ]
 }

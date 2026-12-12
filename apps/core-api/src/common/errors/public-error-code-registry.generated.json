@@ -674,6 +674,10 @@
       "public": true,
       "params": []
     },
+    "DRY_RUN_FLAG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "DRY_RUN_NOT_SUPPORTED": {
       "public": true,
       "params": []
@@ -1175,6 +1179,14 @@
       "params": []
     },
     "IMPORT_CUSTOMER_GDPR_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN": {
       "public": true,
       "params": []
     },
@@ -1719,6 +1731,10 @@
         "rates"
       ]
     },
+    "INVOICE_LINE_ORDER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_NEXT_NUMBER_TOO_LOW": {
       "public": true,
       "params": [
@@ -1742,6 +1758,10 @@
       "params": []
     },
     "INVOICE_TOTAL_NEGATIVE": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": {
       "public": true,
       "params": []
     },

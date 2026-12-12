@@ -128,6 +128,34 @@ describe('LegacyOpenItemsPage', () => {
     )
   })
 
+  it('hides settled items by default and sends includeSettled with the switch', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            ...listPage(1, 1),
+            items: String(url).includes('includeSettled=true')
+              ? [{ ...INSTALMENT_ITEM, id: 'oi-settled', remaining_amount: '0.00', instalments: [], overdue: false }]
+              : [],
+          }),
+        ),
+      ),
+    )
+    renderPage()
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50'),
+    )
+    const toggle = screen.getByRole('button', { name: deFinance.legacyOpenItems.showSettled })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(toggle)
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith(
+        '/api/finance/legacy-open-items?page=1&pageSize=50&includeSettled=true',
+      ),
+    )
+    expect((await screen.findAllByText(deFinance.legacyOpenItems.settled)).length).toBeGreaterThan(0)
+  })
+
   it('shows the overdue part and lets the instalments be expanded', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       new Response(JSON.stringify({ ...listPage(1, 1), items: [INSTALMENT_ITEM] })),

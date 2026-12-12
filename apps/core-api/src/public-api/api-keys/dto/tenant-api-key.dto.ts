@@ -6,9 +6,12 @@ import {
   IsArray,
   IsDateString,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Length,
+  Max,
+  Min,
 } from 'class-validator';
 import {
   PUBLIC_API_SCOPES,
@@ -102,4 +105,66 @@ export class TenantApiKeyCreatedResponseDto extends TenantApiKeyResponseDto {
 export class TenantApiKeyListResponseDto {
   @ApiProperty({ type: [TenantApiKeyResponseDto] })
   data!: TenantApiKeyResponseDto[];
+}
+
+export class ListTenantApiKeyRequestsQueryDto {
+  @ApiPropertyOptional({ minimum: 1, default: 1 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => Number(value))
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 10 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => Number(value))
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
+}
+
+export class TenantApiKeyRequestEntryResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: Date;
+
+  @ApiProperty({ type: String, nullable: true, example: 'GET' })
+  method!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '/api/public/v1/customers',
+    description: 'Route template, never the raw URL or query string.',
+  })
+  route!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'customers:read' })
+  scope!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  httpStatus!: number | null;
+
+  @ApiProperty({ enum: ['EXECUTED', 'REFUSED', 'FAILED'] })
+  outcome!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  reason!: string | null;
+}
+
+export class TenantApiKeyRequestPageResponseDto {
+  @ApiProperty({ type: [TenantApiKeyRequestEntryResponseDto] })
+  data!: TenantApiKeyRequestEntryResponseDto[];
+
+  @ApiProperty()
+  total!: number;
+
+  @ApiProperty()
+  page!: number;
+
+  @ApiProperty()
+  pageSize!: number;
 }

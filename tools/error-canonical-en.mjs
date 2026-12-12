@@ -256,6 +256,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The completed record cannot be changed. Check the existing vehicle data.',
   IMPORT_EXISTING_NOT_UPDATED:
     'The record was not updated. Enable “Update existing” if you want to change it.',
+  IMPORT_CUSTOMER_NAME_REQUIRED:
+    'The name is missing. Enter a first name, last name or company.',
+  IMPORT_CUSTOMER_TYPE_UNKNOWN:
+    'Unknown customer type – imported as private.',
   IMPORT_EXTERNAL_ID_REQUIRED:
     'The external ID is missing. Enter an ID for this row.',
   IMPORT_FILE_TOO_LARGE:
@@ -407,6 +411,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
+  INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW:
+    'Workshop invoice drafts are changed in the workshop invoice flow.',
+  INVOICE_LINE_ORDER_MISMATCH:
+    'An invoice line references a workshop line of another order.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
   LABOR_FITMENT_KEY_CONFLICT:

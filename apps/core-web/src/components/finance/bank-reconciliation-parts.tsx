@@ -124,10 +124,13 @@ function TransactionRow({
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate font-medium text-foreground">
-          {tx.remitter_name ?? t('finance:bankReconciliation.unknownRemitter')}
+          {tx.remitter_name ??
+            (tx.is_credit
+              ? t('finance:bankReconciliation.unknownRemitter')
+              : t('finance:bankReconciliation.unknownPayee'))}
         </span>
         <span className="shrink-0 font-medium tabular-nums text-foreground">
-          {formatCurrency(Number(tx.amount))}
+          {formatSignedAmount(tx)}
         </span>
       </div>
       <PartialSummary tx={tx} className="mt-1 text-xs" />
@@ -469,6 +472,11 @@ function SelectionSummary({ checks, available }: { checks: BankSuggestionChecks;
   )
 }
 
+function formatSignedAmount(tx: Pick<BankTransactionItem, 'amount' | 'is_credit'>) {
+  const amount = Number(tx.amount)
+  return formatCurrency(tx.is_credit ? amount : -amount)
+}
+
 function TransactionSummaryHeader({ transaction }: { transaction: BankTransactionItem }) {
   const { t } = useTranslation('finance')
 
@@ -478,7 +486,12 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
         <div className="min-w-0 space-y-1">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Landmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <span>{transaction.remitter_name ?? t('bankReconciliation.unknownRemitter')}</span>
+            <span>
+              {transaction.remitter_name ??
+                (transaction.is_credit
+                  ? t('bankReconciliation.unknownRemitter')
+                  : t('bankReconciliation.unknownPayee'))}
+            </span>
           </CardTitle>
           <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
             <span>
@@ -499,7 +512,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
             <StatusBadge status={transaction.status} />
           ) : null}
           <div className="text-xl font-semibold tabular-nums text-foreground">
-            {formatCurrency(Number(transaction.amount))}
+            {formatSignedAmount(transaction)}
           </div>
         </div>
       </div>
