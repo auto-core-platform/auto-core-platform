@@ -9,7 +9,7 @@ import { InvoiceDraftHeader } from './InvoiceDraftHeader'
 type HeaderProps = ComponentProps<typeof InvoiceDraftHeader>
 
 const headerProps = (overrides: Partial<HeaderProps> = {}): HeaderProps => ({
-  invoice: { id: 'inv-1', status: 'DRAFT', invoice_number: null, sales_order_id: 'so-1' },
+  invoice: { id: 'inv-1', status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-14', sales_order_id: 'so-1' },
   access: accessForRole('SALES'),
   saveStatus: 'idle',
   salesOrderStatus: 'CONFIRMED',
@@ -35,7 +35,22 @@ describe('InvoiceDraftHeader', () => {
       'href',
       '/sales-orders/so-1',
     )
-    expect(screen.getByRole('heading', { name: deSales.invoices.draft.title })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: new RegExp(deSales.invoices.draft.title.replace('{{number}}', '.+')) })).toBeInTheDocument()
+  })
+
+  it('shows the draft number and links to the originating sales order', () => {
+    renderHeader({ salesOrderNumber: 'SO-2026-3' })
+
+    expect(screen.getByRole('heading', { name: deSales.invoices.draft.title.replace('{{number}}', 'RE-D-14') })).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: deSales.invoices.draft.fromOrder.replace('{{orderNumber}}', 'SO-2026-3') }),
+    ).toHaveAttribute('href', '/sales-orders/so-1')
+  })
+
+  it('omits the order link while the sales order number is unknown', () => {
+    renderHeader()
+
+    expect(screen.queryByRole('link', { name: /SO-2026-3/ })).not.toBeInTheDocument()
   })
 
   it('hands the finalize click to the caller', () => {

@@ -57,7 +57,7 @@ async function openDraft(page: Page, locale: 'de' | 'en') {
   await mockJson(page, '/api/sales-orders/so-1584', { id: 'so-1584', status: 'CONFIRMED', items: [] })
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
   const copy = locale === 'de' ? deSales : enSales
-  await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+  await expect(page.getByRole('heading', { name: new RegExp(copy.invoices.draft.title.replace('{{number}}', '.+')) })).toBeVisible()
   return { copy, pageErrors, consoleErrors, failedRequests, httpErrors }
 }
 
@@ -70,7 +70,7 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
 
         await page.getByLabel(copy.invoices.draft[field], { exact: true }).fill('')
 
-        await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+        await expect(page.getByRole('heading', { name: new RegExp(copy.invoices.draft.title.replace('{{number}}', '.+')) })).toBeVisible()
         await expect(page.getByRole('alert').filter({ hasText: copy.invoices.draft.dateRequired })).toBeVisible()
         await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
         expect(pageErrors).toEqual([])

@@ -30,6 +30,6 @@ export async function openInvoiceDraft(
   await mockGetJson(page, `/api/sales-orders/${draft.sales_order_id}`, { id: draft.sales_order_id, status: 'CONFIRMED', items: [] })
   await page.goto(`/sales/invoices/${draft.id}/edit`)
   const copy = locale === 'de' ? deSales : enSales
-  await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+  await expect(page.getByRole('heading', { name: new RegExp(copy.invoices.draft.title.replace('{{number}}', '.+')) })).toBeVisible()
   return { copy, problems }
 }

@@ -595,7 +595,7 @@ describe('InvoiceDraftEditPage autosave', () => {
         'href',
         '/sales-orders/so-1',
       )
-      expect(screen.getByRole('heading', { name: deSales.invoices.draft.title })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: new RegExp(deSales.invoices.draft.title.replace('{{number}}', '.+')) })).toBeInTheDocument()
     })
 
     it('disables finalize while the draft has no customer', async () => {

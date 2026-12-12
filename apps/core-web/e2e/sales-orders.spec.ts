@@ -920,7 +920,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
 
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-disc-1\/edit/)
-    await expect(page.getByRole('heading', { name: deSales.invoices.draft.title })).toBeVisible()
+    await expect(page.getByRole('heading', { name: new RegExp(deSales.invoices.draft.title.replace('{{number}}', '.+')) })).toBeVisible()
     await expect(page.getByTestId('invoice-line-discount-0')).toContainText('10 %')
     await expect(page.getByText('90,00').first()).toBeVisible()
     expect(errors, 'console, page and API errors').toEqual([])

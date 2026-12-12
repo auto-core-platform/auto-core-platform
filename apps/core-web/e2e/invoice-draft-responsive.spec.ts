@@ -17,7 +17,7 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
           // Fresh layout at the new width: reload the idle draft.
           await page.waitForLoadState('networkidle')
           await page.reload()
-          await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+          await expect(page.getByRole('heading', { name: new RegExp(copy.invoices.draft.title.replace('{{number}}', '.+')) })).toBeVisible()
         }
 
         await expect(page.getByRole('row')).toHaveCount(2)

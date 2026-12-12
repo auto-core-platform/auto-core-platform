@@ -73,7 +73,7 @@ test.describe('Invoice order picker (AUT-1593)', () => {
 
     await dialog.getByRole('button', { name: /SO-2026-4/ }).click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-new\/edit/)
-    await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+    await expect(page.getByRole('heading', { name: new RegExp(copy.invoices.draft.title.replace('{{number}}', '.+')) })).toBeVisible()
     await testInfo.attach('invoice-order-picker-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
