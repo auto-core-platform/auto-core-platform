@@ -766,12 +766,19 @@
       "sourceApi": "API",
       "redactedTitle": "Geschwärzte Geheimnisfelder:",
       "modifiedFields": "Geänderte Felder:",
-      "statePayloads": "Zustandsdaten:",
       "tabs": {
         "diff": "Differenz",
         "before": "Vorher",
         "after": "Nachher"
-      }
+      },
+      "diffTable": {
+        "field": "Feld",
+        "before": "Vorher",
+        "after": "Nachher"
+      },
+      "noVisibleChanges": "Keine fachlichen Änderungen.",
+      "technicalFields": "Technisch ({{count}})",
+      "rawData": "Rohdaten"
     },
     "entityTypes": {
       "AccountingExport": "Buchhaltungsexport",
