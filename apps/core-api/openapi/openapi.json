@@ -7135,6 +7135,46 @@
         ]
       }
     },
+    "/api/finance/revenue-groups/{id}": {
+      "patch": {
+        "operationId": "FinanceController_updateRevenueGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRevenueGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/analytics/revenue-by-group": {
       "get": {
         "operationId": "FinanceController_getRevenueAnalytics",
@@ -39801,6 +39841,17 @@
           },
           "is_default": {
             "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "catalog_item_count": {
+            "type": "number",
+            "description": "Articles assigned to this group"
+          },
+          "margin_rule_count": {
+            "type": "number",
+            "description": "Margin rules that use this group"
           }
         },
         "required": [
@@ -39808,7 +39859,10 @@
           "name",
           "tax_rate",
           "account_number",
-          "is_default"
+          "is_default",
+          "is_active",
+          "catalog_item_count",
+          "margin_rule_count"
         ]
       },
       "CreateRevenueGroupDto": {
@@ -39835,6 +39889,20 @@
           "tax_rate",
           "account_number"
         ]
+      },
+      "UpdateRevenueGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        }
       },
       "RevenueAnalyticsSliceDto": {
         "type": "object",

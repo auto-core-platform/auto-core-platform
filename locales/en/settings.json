@@ -208,7 +208,11 @@
       "created": "Revenue group created",
       "createFailed": "Failed to create revenue group",
       "createdHint": "Assign an account in the accounting profile.",
-      "assign": "Assign account"
+      "assign": "Assign account",
+      "updated": "Revenue group saved",
+      "updateFailed": "Revenue group could not be saved",
+      "deactivated": "Revenue group deactivated",
+      "activated": "Revenue group activated"
     },
     "table": {
       "name": "Name",
@@ -219,11 +223,28 @@
       "invalidRate": "Invalid rate",
       "assignment": "Assignment",
       "assigned": "Assigned",
-      "missingAt": "Missing at {{entity}}"
+      "missingAt": "Missing at {{entity}}",
+      "actions": "Actions",
+      "editAria": "Edit {{name}}",
+      "deactivateAria": "Deactivate {{name}}",
+      "activate": "Activate",
+      "inactiveBadge": "Inactive"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
-    "introHintLabel": "Assignment hint"
+    "introHintLabel": "Assignment hint",
+    "editDialog": {
+      "title": "Edit revenue group",
+      "save": "Save",
+      "taxRateHintLabel": "Tax rate note",
+      "taxRateHint": "The tax rate is fixed. For a changed rate, create a new group and deactivate this one; existing invoices keep their rate."
+    },
+    "deactivate": {
+      "title": "Deactivate \"{{name}}\"?",
+      "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
+      "cancel": "Cancel",
+      "confirm": "Deactivate"
+    }
   },
   "brands": {
     "addDialog": {

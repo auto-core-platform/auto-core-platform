@@ -208,7 +208,11 @@
       "created": "Erlösgruppe angelegt",
       "createFailed": "Erlösgruppe konnte nicht angelegt werden",
       "createdHint": "Konto im Buchhaltungsprofil zuordnen.",
-      "assign": "Konto zuordnen"
+      "assign": "Konto zuordnen",
+      "updated": "Erlösgruppe gespeichert",
+      "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "deactivated": "Erlösgruppe deaktiviert",
+      "activated": "Erlösgruppe aktiviert"
     },
     "table": {
       "name": "Name",
@@ -219,11 +223,28 @@
       "invalidRate": "Ungültiger Satz",
       "assignment": "Zuordnung",
       "assigned": "Zugeordnet",
-      "missingAt": "Fehlt bei {{entity}}"
+      "missingAt": "Fehlt bei {{entity}}",
+      "actions": "Aktionen",
+      "editAria": "{{name}} bearbeiten",
+      "deactivateAria": "{{name}} deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
-    "introHintLabel": "Hinweis zur Zuordnung"
+    "introHintLabel": "Hinweis zur Zuordnung",
+    "editDialog": {
+      "title": "Erlösgruppe bearbeiten",
+      "save": "Speichern",
+      "taxRateHintLabel": "Hinweis zum Steuersatz",
+      "taxRateHint": "Der Steuersatz ist fest. Bei geändertem Satz eine neue Gruppe anlegen und diese Gruppe deaktivieren; bestehende Rechnungen behalten ihren Satz."
+    },
+    "deactivate": {
+      "title": "„{{name}}“ deaktivieren?",
+      "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
+      "cancel": "Abbrechen",
+      "confirm": "Deaktivieren"
+    }
   },
   "brands": {
     "addDialog": {

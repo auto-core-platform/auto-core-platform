@@ -772,7 +772,9 @@ describe('InventoryItemMutationsService', () => {
     });
 
     expect(prisma.revenueGroup.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 7, tenant_id: 'tenant-1' } }),
+      expect.objectContaining({
+        where: { id: 7, tenant_id: 'tenant-1', is_active: true },
+      }),
     );
     expect(tx.catalogItem.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -803,5 +805,40 @@ describe('InventoryItemMutationsService', () => {
       }),
     ).rejects.toThrow(/Revenue group with ID 99/);
     expect(tx.catalogItem.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps the revenue group an article already uses once it is deactivated (AUT-2169)', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+      revenue_group_id: 7,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([]);
+    prisma.revenueGroup.findFirst.mockResolvedValueOnce({ id: 7 });
+    tx.catalogItem.update.mockResolvedValue({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'New name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+      revenue_group_id: 7,
+    });
+
+    await service.updateItem('item-1', {
+      sku: 'OLD',
+      name: 'New name',
+      cost_price: 1,
+      retail_price: 2,
+      revenue_group_id: 7,
+    });
+
+    expect(prisma.revenueGroup.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 7, tenant_id: 'tenant-1' } }),
+    );
   });
 });
