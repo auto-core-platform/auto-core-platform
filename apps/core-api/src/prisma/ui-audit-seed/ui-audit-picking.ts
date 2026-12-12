@@ -1,5 +1,6 @@
 import {
   LocationType,
+  PartsReservationKind,
   PartsReservationStatus,
   Prisma,
   WorkshopPartLineExecutionStatus,
@@ -183,6 +184,10 @@ async function reserveOpenPickLines(ctx: UiAuditSeedContext): Promise<number> {
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       catalog_item_id: { not: null },
       workshop_task: { workshop_order: { site_id: siteId } },
+      // AUT-1578: a line ordered from a requisition is covered by that order, not by stock.
+      parts_reservations: {
+        none: { kind: PartsReservationKind.REQUISITION },
+      },
     },
     select: {
       id: true,
