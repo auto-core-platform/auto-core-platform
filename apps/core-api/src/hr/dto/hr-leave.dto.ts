@@ -222,12 +222,16 @@ export class LeavePreviewResponseDto {
 export class QueryMyLeaveDto {
   @ApiPropertyOptional({
     type: Number,
+    minimum: 2000,
+    maximum: 2100,
     example: 2026,
     description: 'Target year (defaults to current year in shop timezone)',
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Min(2000)
+  @Max(2100)
   year?: number;
 }
 

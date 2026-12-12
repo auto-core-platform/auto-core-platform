@@ -21702,6 +21702,8 @@
             "in": "query",
             "description": "Target year (defaults to current year in shop timezone)",
             "schema": {
+              "minimum": 2000,
+              "maximum": 2100,
               "example": 2026,
               "type": "number"
             }

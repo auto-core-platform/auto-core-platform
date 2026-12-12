@@ -16,6 +16,8 @@ describe('HrLeaveService', () => {
     },
     employeeLeaveBalance: {
       findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
       upsert: jest.fn(),
       updateMany: jest.fn(),
     },
@@ -216,7 +218,10 @@ describe('HrLeaveService', () => {
           .mockResolvedValueOnce(0)
           .mockResolvedValueOnce(2400);
 
-        await service.createMyLeave({ startOn: '2026-12-31', endOn: '2027-01-08' });
+        await service.createMyLeave({
+          startOn: '2026-12-31',
+          endOn: '2027-01-08',
+        });
 
         expect(mockPrisma.leaveRequest.create).toHaveBeenCalledTimes(1);
       });
@@ -683,7 +688,7 @@ describe('HrLeaveService', () => {
         id: 'emp-1',
         annual_leave_minutes: 12875,
       });
-      mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
+      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue({
         id: 'bal-1',
         employee_id: 'emp-1',
         year: 2026,
@@ -724,6 +729,26 @@ describe('HrLeaveService', () => {
           },
         }),
       );
+    });
+  });
+
+  describe('getMyLeave without stored balance', () => {
+    it('derives allowance from the employee and writes nothing', async () => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        annual_leave_minutes: 12875,
+        hired_on: null,
+      });
+      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue(null);
+      mockPrisma.leaveRequest.findMany.mockResolvedValue([]);
+
+      const result = await service.getMyLeave(2045);
+
+      expect(result.allowanceMinutes).toBe(12875);
+      expect(result.carryoverMinutes).toBe(0);
+      expect(result.remainingMinutes).toBe(12875);
+      expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.employeeLeaveBalance.create).not.toHaveBeenCalled();
     });
   });
 
