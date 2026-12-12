@@ -1245,6 +1245,31 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     })
   }
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2258: WHEN the new set dialog opens and the user types THEN Kunde has the focus and the text is not applied to Saison (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      await mockEinlagernRoutes(page)
+      const dialog = await openFlowFromList(page)
+      const customer = dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) })
+      await expect(customer).toBeFocused()
+      await expect(dialog.getByLabel(EINLAGERN.season)).not.toBeFocused()
+      await testInfo.attach(`aut-2258-einlagern-kunde-focused-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.type('Anna')
+      await expect(page.getByPlaceholder('Kunden suchen…')).toHaveValue('Anna')
+      await expect(dialog.getByLabel(EINLAGERN.season)).toHaveValue('')
+      await testInfo.attach(`aut-2258-einlagern-kunde-typed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeVisible()
+      await expect(customer).toBeFocused()
+
+      await page.keyboard.press('Tab')
+      await expect(dialog.getByLabel(EINLAGERN.vehicle)).not.toBeFocused()
+      await expect(dialog.getByLabel(EINLAGERN.season)).toBeFocused()
+      await expect(dialog.getByRole('button', { name: /Schlie|Close/ })).not.toBeFocused()
+      await testInfo.attach(`aut-2258-einlagern-tab-saison-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   /** Console errors, page errors and >= 400 responses of the flow; each AUT-2096 test asserts them empty. */
   function collectBrowserErrors(page: Page) {
     const errors: string[] = []
