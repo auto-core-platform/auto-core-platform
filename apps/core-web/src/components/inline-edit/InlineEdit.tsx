@@ -30,6 +30,8 @@ type InlineEditProps = {
   title?: string
   /** When true, uses a tel keyboard and autocomplete for phone numbers. */
   phone?: boolean
+  /** Display-only formatter for a non-empty value; the editor keeps the raw value. */
+  formatDisplay?: (value: string) => string
   /** Text at the field for a refused save (such as a taken VIN); null keeps the error to the caller's toast. */
   describeSaveError?: (error: unknown) => React.ReactNode
 }
@@ -496,6 +498,7 @@ export function InlineEdit({
   ariaLabel,
   title,
   phone,
+  formatDisplay,
   describeSaveError,
 }: InlineEditProps) {
   const session = useInlineEditSession({
@@ -523,7 +526,9 @@ export function InlineEdit({
   if (!session.isEditing) {
     return (
       <InlineEditDisplay
-        normalizedValue={session.normalizedValue}
+        normalizedValue={
+          formatDisplay && session.normalizedValue.trim() ? formatDisplay(session.normalizedValue) : session.normalizedValue
+        }
         emptyText={session.resolvedEmptyText}
         mode={mode}
         readOnly={readOnly}

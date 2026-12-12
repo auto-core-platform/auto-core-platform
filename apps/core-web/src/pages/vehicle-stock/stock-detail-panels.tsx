@@ -19,6 +19,7 @@ import {
 } from '@/components/vehicles/vehicle-regulatory-copy'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { formatCurrency } from '@/lib/utils'
+import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { StockReservation } from './stock-reservation-panel'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
 import { VehicleCostDialog, useCostCategoryLabel } from './VehicleCostDialog'
@@ -71,6 +72,7 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
         <InlineEdit
           value={vehicle.mileage != null ? String(vehicle.mileage) : ''}
           placeholder={t('stockDetail.mileage')}
+          formatDisplay={(raw) => formatOdometerKm(Number(raw))}
           onSave={(next) => descriptiveSave.saveField('mileage', next)}
         />
       </div>
@@ -111,7 +113,12 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
         renderInlineField={(field, label, value, onSave) => (
           <div key={field}>
             <div className="text-xs text-muted-foreground">{label}</div>
-            <InlineEdit value={value} onSave={onSave} ariaLabel={label} />
+            <InlineEdit
+              value={value}
+              onSave={onSave}
+              ariaLabel={label}
+              formatDisplay={field === 'first_registration_date' ? (raw) => formatIsoDateOnly(raw) : undefined}
+            />
           </div>
         )}
       />
