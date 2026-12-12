@@ -868,6 +868,7 @@
     "VEHICLE_PHOTO_TOO_LARGE": "Das Fahrzeugfoto ist größer als 10 MB.",
     "VEHICLE_PHOTO_TOO_MANY_PIXELS": "Fahrzeugfoto überschreitet die maximale Pixelanzahl.",
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": "Fahrzeugfotos müssen JPEG, PNG oder WebP sein.",
+    "VEHICLE_PRICE_TOO_LARGE": "Preis zu hoch (max. 9.999.999.999,99).",
     "VEHICLE_PURCHASE_MAKE_REQUIRED": "Bitte die Marke eingeben.",
     "VEHICLE_PURCHASE_MODEL_REQUIRED": "Bitte das Modell eingeben.",
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": "Die Ankaufsdaten weichen vom bekannten Fahrzeug ab. Bitte bestätigen Sie die Änderungen.",

@@ -868,6 +868,7 @@
     "VEHICLE_PHOTO_TOO_LARGE": "Vehicle photo exceeds the 10 MiB upload limit.",
     "VEHICLE_PHOTO_TOO_MANY_PIXELS": "Vehicle photo exceeds the maximum pixel count.",
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": "Vehicle photos must be JPEG, PNG, or WebP.",
+    "VEHICLE_PRICE_TOO_LARGE": "Price too high (max. 9,999,999,999.99).",
     "VEHICLE_PURCHASE_MAKE_REQUIRED": "Please enter the make.",
     "VEHICLE_PURCHASE_MODEL_REQUIRED": "Please enter the model.",
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": "The purchase data differs from the known vehicle. Please confirm the changes.",

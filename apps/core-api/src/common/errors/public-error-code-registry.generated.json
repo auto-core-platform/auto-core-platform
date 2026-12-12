@@ -3674,6 +3674,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PRICE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_MAKE_REQUIRED": {
       "public": true,
       "params": []

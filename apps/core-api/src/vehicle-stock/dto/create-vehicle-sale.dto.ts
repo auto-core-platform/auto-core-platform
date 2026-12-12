@@ -12,6 +12,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { MaxVehiclePrice } from './vehicle-price-limit.js';
 import { Type } from 'class-transformer';
 
 export class CreateVehicleSaleDto {
@@ -27,7 +28,7 @@ export class CreateVehicleSaleDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
-  @Max(9_999_999_999.99)
+  @MaxVehiclePrice()
   sale_price!: number;
 
   @ApiPropertyOptional({ type: String, format: 'date' })

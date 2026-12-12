@@ -1,36 +1,46 @@
-import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
+import { BadRequestException } from '@nestjs/common';
+import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
 import { CreateVehiclePurchaseDto } from './create-vehicle-purchase.dto.js';
 import { PatchVehiclePurchaseDto } from './patch-vehicle-purchase.dto.js';
 import { CreateVehicleSaleDto } from './create-vehicle-sale.dto.js';
 import { PatchVehicleSaleDto } from './patch-vehicle-sale.dto.js';
 import { UpsertVehicleSaleTradeInDto } from './upsert-vehicle-sale-trade-in.dto.js';
 
-type Ctor<T extends object> = new () => T;
+type Ctor = new () => object;
 
-async function fieldsWithErrors<T extends object>(cls: Ctor<T>, body: Record<string, unknown>) {
-  const errors = await validate(plainToInstance(cls, body));
-  return errors.map((error) => error.property);
+const CASES: { name: string; cls: Ctor; field: string }[] = [
+  { name: 'purchase price on create', cls: CreateVehiclePurchaseDto, field: 'purchase_price' },
+  { name: 'purchase price on patch', cls: PatchVehiclePurchaseDto, field: 'purchase_price' },
+  { name: 'sale price on create', cls: CreateVehicleSaleDto, field: 'sale_price' },
+  { name: 'sale price on patch', cls: PatchVehicleSaleDto, field: 'sale_price' },
+  { name: 'trade-in allowance', cls: UpsertVehicleSaleTradeInDto, field: 'allowance' },
+];
+
+async function run(cls: Ctor, body: Record<string, unknown>) {
+  const pipe = createGlobalValidationPipe();
+  try {
+    await pipe.transform(body, { type: 'body', metatype: cls });
+    return null;
+  } catch (error) {
+    return error as BadRequestException;
+  }
 }
 
 describe('vehicle price fields stay within Decimal(12,2)', () => {
-  it.each([
-    { name: 'purchase price on create', cls: CreateVehiclePurchaseDto, field: 'purchase_price' },
-    { name: 'purchase price on patch', cls: PatchVehiclePurchaseDto, field: 'purchase_price' },
-    { name: 'sale price on create', cls: CreateVehicleSaleDto, field: 'sale_price' },
-    { name: 'sale price on patch', cls: PatchVehicleSaleDto, field: 'sale_price' },
-    { name: 'trade-in allowance', cls: UpsertVehicleSaleTradeInDto, field: 'allowance' },
-  ])('rejects 1e12 for $name with a field-level error', async ({ cls, field }) => {
-    expect(await fieldsWithErrors(cls as Ctor<object>, { [field]: 1e12 })).toContain(field);
+  it.each(CASES)('answers 400 VEHICLE_PRICE_TOO_LARGE at the field for 1e12 ($name)', async ({ cls, field }) => {
+    const error = await run(cls, { [field]: 1e12 });
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error?.getStatus()).toBe(400);
+    const response = error?.getResponse() as { code: string; field_issues: { field: string; code: string }[] };
+    expect(response.code).toBe('VEHICLE_PRICE_TOO_LARGE');
+    expect(response.field_issues).toEqual(
+      expect.arrayContaining([{ field, code: 'VEHICLE_PRICE_TOO_LARGE' }]),
+    );
   });
 
-  it.each([
-    { cls: CreateVehiclePurchaseDto, field: 'purchase_price' },
-    { cls: PatchVehiclePurchaseDto, field: 'purchase_price' },
-    { cls: CreateVehicleSaleDto, field: 'sale_price' },
-    { cls: PatchVehicleSaleDto, field: 'sale_price' },
-    { cls: UpsertVehicleSaleTradeInDto, field: 'allowance' },
-  ])('accepts the column maximum for $field', async ({ cls, field }) => {
-    expect(await fieldsWithErrors(cls as Ctor<object>, { [field]: 9_999_999_999.99 })).not.toContain(field);
+  it.each(CASES)('accepts the column maximum ($name)', async ({ cls, field }) => {
+    const error = await run(cls, { [field]: 9_999_999_999.99 });
+    const response = error?.getResponse() as { field_issues?: { field: string }[] } | undefined;
+    expect(response?.field_issues?.map((issue) => issue.field) ?? []).not.toContain(field);
   });
 });

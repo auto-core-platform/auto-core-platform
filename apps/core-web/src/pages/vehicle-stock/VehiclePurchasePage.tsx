@@ -23,6 +23,7 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
+import { normalizeApiError } from '@/api/api-error'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
@@ -140,6 +141,7 @@ export default function VehiclePurchasePage() {
   const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
   const vendors = usePurchaseVendors(form.vendor_id)
   const [customer, setCustomer] = useState<Customer | null>(null)
+  const [priceError, setPriceError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const lastSavedSerialized = useRef<string | null>(null)
 
@@ -186,7 +188,10 @@ export default function VehiclePurchasePage() {
             setSaveStatus('idle')
           } else {
             setSaveStatus('error')
-            toast.error(getErrorMessage(error, t('purchase.saveFailed')))
+            const message = getErrorMessage(error, t('purchase.saveFailed'))
+            const atPrice = normalizeApiError(error)?.violations.some((v) => v.field === 'purchase_price')
+            if (atPrice) setPriceError(message)
+            else toast.error(message)
           }
         }
       })()
@@ -373,10 +378,18 @@ export default function VehiclePurchasePage() {
             disabled={!isDraft}
             type="number"
             value={form.purchase_price}
-            onChange={(event) =>
+            aria-invalid={priceError ? true : undefined}
+            aria-describedby={priceError ? 'purchase-price-invalid' : undefined}
+            onChange={(event) => {
+              setPriceError(null)
               setForm((current) => ({ ...current, purchase_price: event.target.value }))
-            }
+            }}
           />
+          {priceError && (
+            <span id="purchase-price-invalid" role="alert" className="block text-sm text-destructive">
+              {priceError}
+            </span>
+          )}
         </label>
         <PurchaseRegistrationFields
           form={form}
