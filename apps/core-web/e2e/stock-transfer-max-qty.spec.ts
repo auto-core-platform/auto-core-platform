@@ -40,7 +40,7 @@ test.describe('Stock Transfers — maximum quantity (AUT-1686)', () => {
       await page.getByLabel(DE_INVENTORY.stockTransfers.create.toSite).click()
       await page.getByRole('option', { name: /München/ }).click()
       await page.getByLabel(DE_INVENTORY.stockTransfers.create.addParts).fill('FILTER')
-      await page.getByRole('button', { name: 'FILTER-01' }).click()
+      await page.getByRole('option', { name: 'FILTER-01' }).click()
 
       const qty = page.getByLabel(deInventory.stockTransfers.create.requestedQtyAria.replace('{{sku}}', 'FILTER-01'))
       await qty.fill('100000000')
