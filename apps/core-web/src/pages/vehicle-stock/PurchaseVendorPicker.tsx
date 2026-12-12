@@ -21,6 +21,7 @@ interface PurchaseVendorPickerProps {
   value: string
   onChange: (vendorId: string) => void
   disabled?: boolean
+  required?: boolean
 }
 
 /** Vendors matching the typed text (server-side), so a vendor beyond the first page is found by typing (AUT-1711). */
@@ -29,7 +30,7 @@ function useVendorMatches(search: string, enabled: boolean): { matches: Vendor[]
   return { matches: data?.data ?? [], loaded: data !== undefined }
 }
 
-export function PurchaseVendorPicker({ value, onChange, disabled }: PurchaseVendorPickerProps) {
+export function PurchaseVendorPicker({ value, onChange, disabled, required }: PurchaseVendorPickerProps) {
   const { t } = useTranslation('vehicleStock')
   const { t: tf } = useTranslation('finance')
   const mayCreate = canCreateVendor(useAccess())
@@ -71,6 +72,7 @@ export function PurchaseVendorPicker({ value, onChange, disabled }: PurchaseVend
             role="combobox"
             aria-label={t('purchase.vendor')}
             aria-expanded={open}
+            aria-required={required ? true : undefined}
             disabled={disabled}
             className="w-full justify-between max-sm:min-h-11"
           >

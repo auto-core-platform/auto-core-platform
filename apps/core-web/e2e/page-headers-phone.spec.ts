@@ -23,7 +23,7 @@ async function mockEmptyApi(page: Page) {
 const PAGES = [
   ['Rechnungen', '/sales/invoices'],
   ['Fahrzeugbestand', '/vehicle-stock'],
-  ['Bestandsberichte', '/vehicle-stock/reports'],
+  ['Fahrzeug-Auswertungen', '/vehicle-stock/reports'],
   ['Eingangsrechnungen', '/purchase-bills'],
   ['Ersatzfahrzeuge', '/workshop/loaner-vehicles'],
   ['Umlagerungen', '/stock-transfers'],

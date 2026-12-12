@@ -8,7 +8,9 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -32,9 +34,22 @@ export class VehicleListingController {
   @ApiOperation({
     summary: 'Get marketplace listing for the current stock cycle',
   })
-  @ApiOkResponse({ type: VehicleListingDto })
-  get(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
-    return this.listings.getListing(vehicleId);
+  @ApiOkResponse({
+    type: VehicleListingDto,
+    nullable: true,
+    description:
+      'The listing, or JSON null when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles.',
+  })
+  async get(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<VehicleListingDto | null> {
+    const listing = await this.listings.getListing(vehicleId);
+    if (listing === null) {
+      // NestJS sends an empty body for null returns; serialize JSON null explicitly.
+      res.status(HttpStatus.OK).json(null);
+    }
+    return listing;
   }
 
   @Post()

@@ -323,6 +323,24 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     },
   )
 
+  it.each(['Standzeit', 'Rohertrag', 'Langsteher', 'Marge', 'Bestandswert'])(
+    'finds the stock reports page by "%s" (AUT-1730)',
+    (query) => {
+      expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/vehicle-stock/reports')
+    },
+  )
+
+  it('offers direct report-tab links with the tab in the URL (AUT-1730)', () => {
+    const standzeit = getPaletteSections(context('SALES'), 'Standzeit-Bericht').flatMap(hrefs)
+    const rohertrag = getPaletteSections(context('SALES'), 'Rohertrag-Bericht').flatMap(hrefs)
+    expect(standzeit).toContain('/vehicle-stock/reports?tab=age')
+    expect(rohertrag).toContain('/vehicle-stock/reports?tab=margin')
+  })
+
+  it('keeps the report links out of the palette for roles that cannot open the reports (AUT-1730)', () => {
+    expect(getPaletteSections(context('TECH'), 'Rohertrag').flatMap(hrefs).filter((h) => h.startsWith('/vehicle-stock/reports'))).toEqual([])
+  })
+
   it.each(['Kommission', 'Teile bereitstellen', 'Pick'])('finds the parts picking page by "%s" (AUT-2053)', (query) => {
     expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/workshop/pick-list')
   })

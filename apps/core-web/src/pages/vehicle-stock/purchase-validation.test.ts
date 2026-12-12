@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   maxPurchaseYear,
+  missingPurchaseFields,
   normalizePurchaseVin,
   purchaseFieldA11y,
   toPurchaseIdentity,
@@ -58,5 +59,30 @@ describe('toPurchaseIdentity and purchaseFieldA11y', () => {
       'aria-describedby': 'purchase-vin-invalid',
     })
     expect(purchaseFieldA11y({}, 'vin')).toEqual({ 'aria-invalid': false, 'aria-describedby': undefined })
+  })
+})
+
+describe('missingPurchaseFields', () => {
+  const complete = {
+    ...valid,
+    seller_type: 'VENDOR' as const,
+    vendor_id: 'v1',
+    customer_id: '',
+    purchase_price: '9000',
+  }
+
+  it('lists nothing for a complete form', () => {
+    expect(missingPurchaseFields(complete)).toEqual([])
+  })
+
+  it('names every missing field in form order', () => {
+    const empty = { ...complete, vendor_id: '', vin: '', make: '', model: '', year: '', purchase_price: '' }
+    expect(missingPurchaseFields(empty)).toEqual(['seller', 'vin', 'make', 'model', 'year', 'purchasePrice'])
+  })
+
+  it('treats an invalid VIN and a blank make as missing, and checks the seller by type', () => {
+    expect(missingPurchaseFields({ ...complete, vin: '123', make: '  ' })).toEqual(['vin', 'make'])
+    expect(missingPurchaseFields({ ...complete, seller_type: 'CUSTOMER' })).toEqual(['seller'])
+    expect(missingPurchaseFields({ ...complete, seller_type: 'CUSTOMER', customer_id: 'c1' })).toEqual([])
   })
 })
