@@ -519,10 +519,35 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     await nameInput.fill('');
     await dialog.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();
-    for (const box of [await nameInput.boundingBox(), await dialog.getByRole('button', { name: 'Abbrechen' }).boundingBox()]) {
+    await testInfo.attach('aut-1264-dialog-empty-name-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    // Add the widget once, reopen: the duplicate hint and its link must be tappable.
+    await nameInput.fill('Kunden Wien');
+    await dialog.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    const link = dialog.getByRole('link', { name: 'Zum Dashboard' });
+    await expect(link).toBeVisible();
+    for (const box of [await nameInput.boundingBox(), await dialog.getByRole('button', { name: 'Abbrechen' }).boundingBox(), await link.boundingBox()]) {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    await testInfo.attach('aut-1264-dialog-empty-name-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('aut-1264-dialog-duplicate-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-1264: WHEN the orders list has filter_status=INTAKE THEN the suggested name shows the label "Annahme", not the code', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await seedWidgetsForApp(page, []);
+    await emptyInventory(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+    });
+    await page.goto('/workshop/orders?filter_status=INTAKE');
+    await page.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Widget-Name')).toHaveValue('Werkstattaufträge · Annahme');
+    await expect(dialog.getByLabel('Widget-Name')).not.toHaveValue(/INTAKE/);
+    await testInfo.attach('aut-1264-dialog-name-with-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expectNoErrors(errors);
   });
 
   test('WHEN the widget menu is opened at 375px THEN trigger and items are at least 44px', async ({ page }, testInfo) => {

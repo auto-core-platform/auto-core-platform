@@ -45,7 +45,7 @@ export function DuplicateWidgetHint({ visible }: { visible: boolean }) {
   return (
     <p role="status" className="text-sm text-muted-foreground">
       {t('dashboard.widgetDuplicateHint')}{' '}
-      <Link to={APP_ROUTE_PATHS.dashboard} className="font-medium text-foreground underline underline-offset-2">
+      <Link to={APP_ROUTE_PATHS.dashboard} className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2">
         {t('dashboard.widgetDuplicateLink')}
       </Link>
     </p>

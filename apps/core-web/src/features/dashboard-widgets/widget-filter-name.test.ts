@@ -32,6 +32,11 @@ describe('describeWidgetFilters', () => {
     expect(describeWidgetFilters(customers, '/customers?filter_type=PRIVATE&search=Wien', t)).toEqual(['Privat', 'Suche „Wien“'])
   })
 
+  it('shortens a long search term', () => {
+    const [part] = describeWidgetFilters(customers, `/customers?search=${'a'.repeat(50)}`, t)
+    expect(part).toBe(`Suche „${'a'.repeat(30)}…“`)
+  })
+
   it('returns nothing for an unfiltered list', () => {
     expect(describeWidgetFilters(customers, '/customers?search=', t)).toEqual([])
   })

@@ -29,6 +29,12 @@ function filterValueLabel(
   return formatFieldValue(value, source, field)
 }
 
+const MAX_TERM_LENGTH = 30
+
+function truncateTerm(term: string | undefined): string | undefined {
+  return term && term.length > MAX_TERM_LENGTH ? `${term.slice(0, MAX_TERM_LENGTH).trimEnd()}…` : term
+}
+
 /** Readable parts of the list's active filters and search ("Annahme", „Suche „Wien“"); ids and dates are left out. */
 export function describeWidgetFilters(
   source: DashboardWidgetTableSource,
@@ -41,7 +47,7 @@ export function describeWidgetFilters(
     .filter((filter) => filter.value.trim())
     .map((filter) => filterValueLabel(source, filter.field, filter.value.trim(), t))
     .filter((label): label is string => Boolean(label))
-  const term = search?.trim()
+  const term = truncateTerm(search?.trim())
   if (term) parts.push(t('dashboard.nameSearch', { term }))
   return parts
 }
