@@ -21,6 +21,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LIST_CURSOR_PARAM_FORBIDDEN',
   'LIST_PARAMS_UNSUPPORTED',
   'LIST_STATUS_INVALID',
+  'INVALID_INSPECTION_TIME',
   // Definition, value and import gates. Unlisted codes are replaced with HTTP_*.
   'CUSTOM_FIELD_ART9_BLOCKED',
   'CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED',

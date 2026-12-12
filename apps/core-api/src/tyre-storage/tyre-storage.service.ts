@@ -103,7 +103,11 @@ type LocationEventDraft = {
   actorId: string | null;
   measurement: TyreEventMeasurementOptions;
   storageFee?: StorageFeePlan;
+  guard?: TyreEventGuard;
 };
+
+/** Re-validates a caller's preconditions inside the event transaction; throwing aborts the event. */
+export type TyreEventGuard = (tx: Prisma.TransactionClient) => Promise<void>;
 
 /** How a measurement recorded with an event is stored; the web default is a plain `CAPTURE`. */
 export type TyreEventMeasurementOptions = {
@@ -714,8 +718,12 @@ export class TyreStorageService {
     return this.recordLocationEvent(id, 'CHECK_IN', dto);
   }
 
-  async checkOut(id: string, dto: TyreSetLocationActionDto) {
-    return this.recordLocationEvent(id, 'CHECK_OUT', dto);
+  async checkOut(
+    id: string,
+    dto: TyreSetLocationActionDto,
+    guard?: TyreEventGuard,
+  ) {
+    return this.recordLocationEvent(id, 'CHECK_OUT', dto, {}, guard);
   }
 
   async move(id: string, dto: TyreSetLocationActionDto) {
@@ -740,6 +748,7 @@ export class TyreStorageService {
     eventType: LocationEventType,
     dto: TyreSetLocationActionDto,
     measurement: TyreEventMeasurementOptions = {},
+    guard?: TyreEventGuard,
   ) {
     if (eventType === 'INSPECTED') {
       assertTyreStorageInspect(this.tenantContext);
@@ -785,6 +794,7 @@ export class TyreStorageService {
         actorId: actor?.id ?? null,
         measurement,
         storageFee,
+        guard,
       }),
     );
 
@@ -876,6 +886,7 @@ export class TyreStorageService {
   ): Promise<void> {
     const { tenantId, set } = draft;
     await lockMeasuredSite(tx, draft);
+    await draft.guard?.(tx);
     await this.assertEventTimeline(tx, tenantId, set.id, draft.occurredAt);
     await this.applyLocationEvent(tx, draft);
     const event = await tx.tyreSetEvent.create({

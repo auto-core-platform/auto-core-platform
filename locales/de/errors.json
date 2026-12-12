@@ -396,6 +396,7 @@
     "INVALID_DOCUMENT_REFERENCE": "Ungültiger Belegverweis.",
     "INVALID_EVIDENCE_PAYLOAD": "Ungültige Nachweisdaten.",
     "INVALID_INSPECTION_PAYLOAD": "Ungültige Inspektionsdaten.",
+    "INVALID_INSPECTION_TIME": "Der Prüfzeitpunkt ist ungültig.",
     "INVALID_MEASUREMENT_PAYLOAD": "Ungültige Messdaten.",
     "INVALID_PAGINATION": "Ungültige Paginierung.",
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.",

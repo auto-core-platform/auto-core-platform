@@ -370,6 +370,19 @@ describe('EmployeeTable', () => {
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
   })
 
+  it('opens the detail sheet from ?employee=<id> (shared link)', async () => {
+    renderEmployeeTable('OWNER', `${ALL_COLUMNS_URL}&employee=employee-1`)
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
+  })
+
+  it('ignores an unknown ?employee id and keeps the sheet closed', async () => {
+    renderEmployeeTable('OWNER', `${ALL_COLUMNS_URL}&employee=does-not-exist`)
+
+    expect(await screen.findByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(deHr.employees.detailSheet.carryoverAria)).not.toBeInTheDocument()
+  })
+
   it('the row menu lists Details and opens the detail sheet', async () => {
     renderEmployeeTable('OWNER')
 

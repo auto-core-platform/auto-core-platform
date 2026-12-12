@@ -1,6 +1,6 @@
 import deSettings from '../../../../../locales/de/settings.json'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { toast } from 'sonner'
@@ -25,6 +25,7 @@ vi.mock('@/api/margin-rules', () => ({
   useUpdateMarginRule: vi.fn(),
   useDeleteMarginRule: vi.fn(),
   useUpdatePriceJumpThreshold: vi.fn(),
+  usePreviewMarginRule: vi.fn(),
 }))
 
 vi.mock('@/api/brands', () => ({
@@ -114,6 +115,11 @@ describe('MarginRulesTab', () => {
     ;(marginRulesApi.useUpdatePriceJumpThreshold as ReturnType<typeof vi.fn>).mockReturnValue(
       thresholdMutation,
     )
+    ;(marginRulesApi.usePreviewMarginRule as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      data: undefined,
+    })
     ;(brandsApi.useBrands as ReturnType<typeof vi.fn>).mockReturnValue({
       data: [{ id: 1, name: 'Bosch' }],
       isLoading: false,
@@ -134,8 +140,9 @@ describe('MarginRulesTab', () => {
     expect(screen.queryByText('Margenregeln')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.marginRules.createButton })).toBeInTheDocument()
     expect(screen.getByText('Bosch Verschleißteile')).toBeInTheDocument()
-    expect(screen.getByText('Bosch')).toBeInTheDocument()
-    expect(screen.getByText('Verschleißteile')).toBeInTheDocument()
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText('Bosch')).toBeInTheDocument()
+    expect(table.getByText('Verschleißteile')).toBeInTheDocument()
     expect(screen.getByText('35 %')).toBeInTheDocument()
     expect(screen.getByText('Auf .90')).toBeInTheDocument()
   })

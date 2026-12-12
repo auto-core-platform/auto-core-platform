@@ -62,6 +62,7 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatPercent } from '@/lib/format'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { MarginRulePreviewCard } from '@/components/settings/MarginRulePreviewCard'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import {
   findDuplicatePriorities,
@@ -486,6 +487,8 @@ export function MarginRulesTab() {
           )}
         </CardContent>
       </Card>
+
+      <MarginRulePreviewCard brands={brands} revenueGroups={revenueGroups} />
 
       {/* Add / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

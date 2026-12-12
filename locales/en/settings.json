@@ -114,7 +114,9 @@
     "webhooks": "Webhooks"
   },
   "employees": {
-    "createButton": "+ Employee"
+    "movedHint": "Manage employees under HR.",
+    "movedHintNoAccess": "Employees are managed under HR.",
+    "openHr": "Go to HR"
   },
   "finance": {
     "subTabs": {
@@ -443,6 +445,23 @@
     "conflict": {
       "shadowed": "Covered by \"{{name}}\"",
       "sharedPriority": "Same priority: order unclear"
+    },
+    "preview": {
+      "title": "Sample calculation",
+      "cost": "Cost price (€)",
+      "rrp": "RRP (optional)",
+      "brand": "Brand (optional)",
+      "revenueGroup": "Revenue group (optional)",
+      "submit": "Calculate",
+      "info": "Uses the active rules like the price list import. The sample saves nothing.",
+      "infoAria": "Show sample hint",
+      "costInvalid": "Enter a cost price above 0.",
+      "failed": "Could not calculate the sample",
+      "resultLabel": "Sample result",
+      "resultNoRule": "No rule applies.",
+      "resultNoPrice": "Rule “{{name}}” applies – no RRP, no price.",
+      "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} → rounded ({{rounding}}) {{retail}}",
+      "resultRrp": "Rule “{{name}}” applies: RRP {{raw}} → rounded ({{rounding}}) {{retail}}"
     }
   },
   "apiKeys": {
@@ -745,13 +764,15 @@
       "defaultLaborCategory": "Default labor category",
       "selectLaborCategory": "Select labor category",
       "awMinutes": "AW minutes",
-      "awMinutesHint": "Minutes per Arbeitswert when converting external labor catalog hits to hours.",
+      "awMinutesHint": "Minutes per AW (Arbeitswert) for catalog labor lines without an hours value. Applies to makes whose OEM concern has no value of its own.",
       "notConfigured": "Not configured",
       "badges": {
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
       },
+      "awMinutesInfoAria": "About AW minutes",
+      "awExample": "1 AW = {{minutes}} min → {{aw}} AW = {{hours}} h",
       "dependentIdentity": "Without an identity adapter, catalog search in orders is unavailable.",
       "adapterNames": {
         "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
@@ -763,7 +784,9 @@
       "title": "OEM concerns",
       "partsCredential": "OEM parts credentials",
       "laborCredential": "OEM labor credentials",
-      "memberMakesAria": "{{concern}} member makes"
+      "memberMakesAria": "{{concern}} member makes",
+      "awMinutes": "AW minutes",
+      "awMinutesPlaceholder": "Default ({{minutes}})"
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",

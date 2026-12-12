@@ -1624,6 +1624,10 @@
       "public": false,
       "params": []
     },
+    "INVALID_INSPECTION_TIME": {
+      "public": true,
+      "params": []
+    },
     "INVALID_MEASUREMENT_PAYLOAD": {
       "public": true,
       "params": []

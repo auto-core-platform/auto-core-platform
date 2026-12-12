@@ -16,6 +16,8 @@
       "A10603": "The DOT code is not valid.",
       "A20602": "This storage location is already occupied.",
       "A20603": "This depot order has no vehicle.",
+      "A10604": "Only one whole set can be picked.",
+      "A20604": "The line has changed. Please refresh the list.",
       "A10702": "The number belongs to a sales order and a workshop order. Please scan the document barcode.",
       "A10703": "The quantity is not a valid number.",
       "A20702": "Release the return via the reservation.",
