@@ -1,6 +1,6 @@
-import { ArrowRightLeft, CalendarPlus, CalendarSearch, CircleDot, ClipboardList, FileText, Package, PackageSearch, ReceiptText, Truck, Wrench } from 'lucide-react'
+import { ArrowRightLeft, CalendarPlus, CalendarSearch, CircleDot, ClipboardList, FileText, Car, Package, PackageSearch, ReceiptText, Truck, UserPlus, Wrench } from 'lucide-react'
 import { canAny, type Access } from '@/access/access'
-import { canCreatePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
+import { canCreatePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateVehicle, canCreateWorkshopEntry, canEditInventoryItems, canOpenCustomer } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
@@ -28,6 +28,7 @@ export function getGlobalSearchQuickActionSections(
       icon: Wrench,
       label: i18n.t('nav:globalSearch.quickActions.createWorkOrder.label'),
       description: i18n.t('nav:globalSearch.quickActions.createWorkOrder.description'),
+      keywords: createKeywords,
       isAllowed: canCreateWorkshopEntry,
     },
     {
@@ -35,6 +36,7 @@ export function getGlobalSearchQuickActionSections(
       icon: FileText,
       label: i18n.t('nav:globalSearch.quickActions.createEstimate.label'),
       description: i18n.t('nav:globalSearch.quickActions.createEstimate.description'),
+      keywords: createKeywords,
       isAllowed: canManageWorkshopEstimates,
     },
     {
@@ -42,6 +44,7 @@ export function getGlobalSearchQuickActionSections(
       icon: CalendarPlus,
       label: i18n.t('nav:globalSearch.quickActions.createAppointment.label'),
       description: i18n.t('nav:globalSearch.quickActions.createAppointment.description'),
+      keywords: createKeywords,
       isAllowed: canCreateWorkshopEntry,
     },
     {
@@ -56,6 +59,7 @@ export function getGlobalSearchQuickActionSections(
       icon: CircleDot,
       label: i18n.t('nav:globalSearch.quickActions.createTyreSet.label'),
       description: i18n.t('nav:globalSearch.quickActions.createTyreSet.description'),
+      keywords: createKeywords,
       isAllowed: canCreateTyreSet,
     },
     {
@@ -63,6 +67,7 @@ export function getGlobalSearchQuickActionSections(
       icon: Package,
       label: i18n.t('nav:globalSearch.quickActions.createInventoryItem.label'),
       description: i18n.t('nav:globalSearch.quickActions.createInventoryItem.description'),
+      keywords: createKeywords,
       isAllowed: canEditInventoryItems,
     },
     {
@@ -70,13 +75,31 @@ export function getGlobalSearchQuickActionSections(
       icon: ArrowRightLeft,
       label: i18n.t('nav:globalSearch.quickActions.createStockTransfer.label'),
       description: i18n.t('nav:globalSearch.quickActions.createStockTransfer.description'),
+      keywords: createKeywords,
       isAllowed: canCreateStockTransfer,
+    },
+    {
+      href: buildActionDialogHref(APP_ROUTE_PATHS.customers, ENTITY_ACTION_IDS.customerCreate),
+      icon: UserPlus,
+      label: i18n.t('nav:globalSearch.quickActions.createCustomer.label'),
+      description: i18n.t('nav:globalSearch.quickActions.createCustomer.description'),
+      keywords: createKeywords,
+      isAllowed: canOpenCustomer,
+    },
+    {
+      href: buildActionDialogHref(APP_ROUTE_PATHS.vehicles, ENTITY_ACTION_IDS.vehicleCreate),
+      icon: Car,
+      label: i18n.t('nav:globalSearch.quickActions.createVehicle.label'),
+      description: i18n.t('nav:globalSearch.quickActions.createVehicle.description'),
+      keywords: createKeywords,
+      isAllowed: canCreateVehicle,
     },
     {
       href: '/sales-orders/new',
       icon: ClipboardList,
       label: i18n.t('nav:globalSearch.quickActions.createSalesOrder.label'),
       description: i18n.t('nav:globalSearch.quickActions.createSalesOrder.description'),
+      keywords: createKeywords,
       isAllowed: canCreateSalesOrder,
     },
     {
@@ -84,6 +107,7 @@ export function getGlobalSearchQuickActionSections(
       icon: Truck,
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseOrder.label'),
       description: i18n.t('nav:globalSearch.quickActions.createPurchaseOrder.description'),
+      keywords: createKeywords,
       isAllowed: canCreatePurchaseOrder,
     },
     {
@@ -98,10 +122,9 @@ export function getGlobalSearchQuickActionSections(
       icon: ReceiptText,
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseBill.label'),
       description: i18n.t('nav:globalSearch.quickActions.createPurchaseBill.description'),
+      keywords: createKeywords,
     },
-  ]
-    .filter((item) => item.isAllowed?.(access) ?? true)
-    .map((item) => ({ ...item, keywords: createKeywords }))
+  ].filter((item) => item.isAllowed?.(access) ?? true)
 
   return [
     {

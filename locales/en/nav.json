@@ -210,6 +210,14 @@
         "label": "Create workshop order",
         "description": "Open intake for a new workshop order."
       },
+      "createCustomer": {
+        "label": "Create customer",
+        "description": "Capture a new customer."
+      },
+      "createVehicle": {
+        "label": "Create vehicle",
+        "description": "Capture a new vehicle."
+      },
       "createAppointment": {
         "label": "Create appointment",
         "description": "Schedule a new appointment in the workshop planner."

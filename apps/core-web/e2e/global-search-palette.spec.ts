@@ -153,6 +153,22 @@ test.describe('AUT-663: global search palette', () => {
     });
   }
 
+  for (const [query, slug, label] of [['Kunde anlegen', 'kunde-anlegen', /Kunde anlegen/], ['Fahrzeug anlegen', 'fahrzeug-anlegen', /Fahrzeug anlegen/], ['Bestellung erstellen', 'bestellung-erstellen', /Bestellung anlegen/]] as const) {
+    test(`AUT-1637: WHEN "${query}" is typed THEN the create action is offered at 375px`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page);
+      await mockSearch(page);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill(query);
+
+      await expect(page.getByRole('option', { name: label })).toBeVisible();
+      expect(errors).toEqual([]);
+      await testInfo.attach(`palette-create-${slug}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+
   test.describe('AUT-2257: type-ahead on the first open after a page load', () => {
     const orderId = 'f0000000-0000-4000-8000-000000000003';
     const ROUTES = [

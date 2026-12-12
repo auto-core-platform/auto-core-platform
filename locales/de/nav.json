@@ -210,6 +210,14 @@
         "label": "Werkstattauftrag anlegen",
         "description": "Annahme für einen neuen Werkstattauftrag öffnen."
       },
+      "createCustomer": {
+        "label": "Kunde anlegen",
+        "description": "Neuen Kunden erfassen."
+      },
+      "createVehicle": {
+        "label": "Fahrzeug anlegen",
+        "description": "Neues Fahrzeug erfassen."
+      },
       "createAppointment": {
         "label": "Termin anlegen",
         "description": "Neuen Termin im Werkstattplaner einplanen."
