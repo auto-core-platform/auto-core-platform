@@ -130,6 +130,11 @@ npm run db:seed:ui-audit --workspace=core-api
   every pick line (`UIA-WO-11` keeps a Fehlmenge on `WB-1034-BOS`), `UIA-WO-10` fully and `UIA-WO-11`
   partly staged (plus a REQUESTED part line). `quantity_reserved` outside bins and totes is reset to 0,
   because reservations only exist on bins. The default fixtures of `prisma db seed` stay unchanged.
+- Legacy open items (`/finance/legacy-open-items`, AUT-1370): one snapshot of 64 items with an `as of`
+  date three days back. It runs through the import apply logic (`applyLegacyOpenItemRow`,
+  `publishOpenItemSnapshot`), so the migration run is APPLIED and current. It covers overdue, not due,
+  partly paid, credit memo and payment (negative remaining), no due date, instalments, remaining 0 and
+  one customer with 55 items (second page). Upload staging (GCS) is not needed. A second run adds nothing.
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
 - Accounting export (`/finance/accounting-export-readiness`, AUT-1312): the demo legal entity gets an
