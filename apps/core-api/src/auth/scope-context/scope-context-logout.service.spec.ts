@@ -57,7 +57,7 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
     }
   });
 
-  it('revokes via the IdP port, not Firebase directly, and records lineage (AUT-1269)', async () => {
+  it('revokes via the IdP port and records lineage (AUT-1269)', async () => {
     const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET;
     process.env.SCOPE_CONTEXT_HMAC_SECRET =
       'aut-1269-test-hmac-secret-0123456789';
