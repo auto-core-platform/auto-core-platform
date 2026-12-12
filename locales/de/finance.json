@@ -553,6 +553,7 @@
       "duplicateBillOpen": "Rechnung öffnen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
+      "linesLabel": "Positionen",
       "vendorRequired": "Lieferant ist erforderlich",
       "vendorInvoiceNumberRequired": "Lieferanten-Rechnungsnummer ist erforderlich",
       "atLeastOneLine": "Mindestens eine Rechnungsposition hinzufügen",

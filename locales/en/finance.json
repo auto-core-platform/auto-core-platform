@@ -553,6 +553,7 @@
       "duplicateBillOpen": "Open bill",
       "invoiceDate": "Invoice date",
       "dueDate": "Due date",
+      "linesLabel": "Lines",
       "vendorRequired": "Vendor is required",
       "vendorInvoiceNumberRequired": "Vendor invoice number is required",
       "atLeastOneLine": "Add at least one bill line",

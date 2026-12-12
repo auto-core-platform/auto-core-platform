@@ -8,8 +8,44 @@ import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
+import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
 import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
+
+function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillFormErrorKey }) {
+  const { t } = useTranslation('finance')
+  if (!messageKey) return null
+  return (
+    <p id={id} role="alert" className="text-sm text-destructive">
+      {t(messageKey)}
+    </p>
+  )
+}
+
+const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
+
+function PurchaseBillVendorField({ form }: { form: PurchaseBillFormModel }) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="space-y-2 max-w-md">
+      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL}>
+        {t('columns.vendor')}
+      </Label>
+      <VendorCombobox
+        value={form.vendorId}
+        onChange={form.handleVendorChange}
+        triggerProps={{
+          id: 'vendor-combobox',
+          'aria-required': true,
+          'aria-invalid': form.requiredErrors.vendor ? true : undefined,
+          'aria-describedby': form.requiredErrors.vendor ? 'vendor-combobox-error' : undefined,
+          className: 'aria-[invalid=true]:border-destructive',
+        }}
+      />
+      <FieldError id="vendor-combobox-error" messageKey={form.requiredErrors.vendor} />
+    </div>
+  )
+}
 
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
@@ -27,15 +63,12 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   return (
     <>
-      <div className="space-y-2 max-w-md">
-        <Label htmlFor="vendor-combobox">{t('columns.vendor')}</Label>
-        <div id="vendor-combobox">
-          <VendorCombobox value={form.vendorId} onChange={form.handleVendorChange} />
-        </div>
-      </div>
+      <PurchaseBillVendorField form={form} />
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="vendorInvoiceNumber">{t('purchaseBills.form.vendorBillNumber')}</Label>
+          <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL}>
+            {t('purchaseBills.form.vendorBillNumber')}
+          </Label>
           <Input
             id="vendorInvoiceNumber"
             value={form.vendorInvoiceNumber}
@@ -45,10 +78,19 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
               form.queueSave({ vendorInvoiceNumber: event.target.value })
             }}
             onBlur={(event) => setCheckedNumber(event.target.value)}
-            aria-invalid={duplicate ? true : undefined}
-            aria-describedby={duplicate ? 'vendorInvoiceNumber-duplicate' : undefined}
+            required
+            aria-invalid={duplicate || form.requiredErrors.number ? true : undefined}
+            aria-describedby={
+              form.requiredErrors.number
+                ? 'vendorInvoiceNumber-error'
+                : duplicate
+                  ? 'vendorInvoiceNumber-duplicate'
+                  : undefined
+            }
+            className="aria-[invalid=true]:border-destructive"
             placeholder={t('purchaseBills.form.vendorBillPlaceholder')}
           />
+          <FieldError id="vendorInvoiceNumber-error" messageKey={form.requiredErrors.number} />
           {duplicate && (
             <p
               id="vendorInvoiceNumber-duplicate"

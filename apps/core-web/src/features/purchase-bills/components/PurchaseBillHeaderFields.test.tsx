@@ -15,8 +15,12 @@ vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
 
 const useDuplicate = vi.mocked(useDuplicateBillNumber)
 
-function renderFields(dates: { invoiceDate?: string; dueDate?: string } = {}) {
+function renderFields(
+  dates: { invoiceDate?: string; dueDate?: string } = {},
+  requiredErrors: Record<string, string> = {},
+) {
   const form = {
+    requiredErrors,
     vendorId: 'vendor-1',
     vendorInvoiceNumber: 'UIA-ER-03',
     setVendorInvoiceNumber: vi.fn(),
@@ -79,5 +83,24 @@ describe('PurchaseBillHeaderFields due date hint (AUT-1542)', () => {
   it('shows no hint for a valid due date', () => {
     renderFields()
     expect(screen.queryByTestId('due-before-invoice-hint')).toBeNull()
+  })
+})
+
+describe('PurchaseBillHeaderFields required fields (AUT-1546)', () => {
+  beforeEach(() => {
+    useDuplicate.mockReturnValue({ data: null } as ReturnType<typeof useDuplicateBillNumber>)
+  })
+
+  it('marks the number field and shows its error at the field', () => {
+    renderFields({}, { number: 'purchaseBills.form.vendorInvoiceNumberRequired' })
+    const input = screen.getByLabelText(/Lieferanten-Rechnungsnr/)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent('Lieferanten-Rechnungsnummer ist erforderlich')
+  })
+
+  it('shows no error before a submit attempt', () => {
+    renderFields()
+    expect(screen.getByLabelText(/Lieferanten-Rechnungsnr/)).not.toHaveAttribute('aria-invalid')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
