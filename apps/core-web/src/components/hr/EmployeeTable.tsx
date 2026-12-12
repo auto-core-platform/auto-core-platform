@@ -60,6 +60,8 @@ import {
   scheduleAverageWorkdayMinutes,
 } from '@/lib/hr-leave-minutes'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { createHrEmployeeDeactivateAction } from '@/features/actions/hr-actions'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 
@@ -346,6 +348,30 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     carryoverDays,
     setCarryoverDays,
   })
+
+  const deactivateAction = React.useMemo(() => createHrEmployeeDeactivateAction(t), [t])
+  const deactivateDefinitions = React.useMemo(() => [deactivateAction], [deactivateAction])
+  const deactivateContext = React.useMemo(
+    () => ({
+      onDeactivate: (employeeId: string) => {
+        const employee = employees.find((candidate) => candidate.id === employeeId)
+        if (employee) setDeactivateTarget(employee)
+      },
+    }),
+    [employees],
+  )
+  const deactivateRecords = React.useMemo(
+    () => pagedEmployees.map(({ id, isActive }) => ({ id, isActive })),
+    [pagedEmployees],
+  )
+  usePublishMountedRecordActions(
+    'hr_employee',
+    deactivateRecords,
+    deactivateDefinitions,
+    deactivateContext,
+    access,
+    t('employees.pageTitle'),
+  )
 
   const handleSaveLeave = React.useCallback(async () => {
     if (!(await handleSaveAllowanceDays())) return
