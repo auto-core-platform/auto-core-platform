@@ -723,6 +723,28 @@ describe('purchase-order.helpers', () => {
       expect(items).toEqual([{ id: 'item-1' }]);
     });
 
+    it('executeGetPurchaseOrderItems requests items in a fixed createdAt/id order', async () => {
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        items: [],
+      });
+      await executeGetPurchaseOrderItems(
+        mockPrisma,
+        'tenant-1',
+        'site-1',
+        'po-1',
+      );
+      expect(mockPrisma.purchaseOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            items: expect.objectContaining({
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            }),
+          },
+        }),
+      );
+    });
+
     it('executeGetPurchaseOrderItems throws NotFoundException when PO not found', async () => {
       mockPrisma.purchaseOrder.findFirst.mockResolvedValue(null);
       await expect(

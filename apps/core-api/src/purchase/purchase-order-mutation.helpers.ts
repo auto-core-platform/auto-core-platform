@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
   PartsReservationStatus,
   PurchaseOrderStatus,
@@ -166,6 +167,7 @@ export async function syncPurchaseOrderStatusAndFetch(
     include: {
       vendor: true,
       items: {
+        ...PURCHASE_ORDER_ITEMS_ORDERED,
         include: { catalog_item: true },
       },
     },
@@ -210,7 +212,7 @@ export async function executeCreatePurchaseOrder(
               ),
             },
           },
-          include: { items: true },
+          include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
         }),
     );
     await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [order]);
@@ -362,6 +364,7 @@ export async function executeMarkAsSent(
     include: {
       vendor: true,
       items: {
+        ...PURCHASE_ORDER_ITEMS_ORDERED,
         include: { catalog_item: true },
       },
     },
@@ -617,7 +620,7 @@ export async function executeUpdatePurchaseOrder(
       tenant_id: tenantId,
       site_id: { in: authorizedSiteIds },
     },
-    include: { items: true },
+    include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
   });
 
   if (!existing) {
