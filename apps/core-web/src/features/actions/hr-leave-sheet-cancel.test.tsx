@@ -9,6 +9,11 @@ import { useHrLeaveRegistryActions } from './hr-actions'
 
 registerGermanUiForTests()
 
+vi.mock('@/api/employees', () => ({
+  useEmployees: () => ({ data: { data: [{ id: 'me', name: 'Anna Beispiel', role: 'MECHANIC', averageWorkdayMinutes: 480 }] } }),
+}))
+vi.mock('@/api/hr', () => ({ useHrMe: () => ({ data: undefined }) }))
+
 const TODAY = '2026-08-24'
 const t = ((key: string) => key) as never
 const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
@@ -37,7 +42,6 @@ function sheetCancelFor(selected: ReturnType<typeof booking>, isManager: boolean
         shiftYearBy: vi.fn(),
         access: accessForRole(isManager ? 'ADMIN' : 'SALES'),
         bookings: [],
-        employees: [{ id: 'me', name: 'Anna Beispiel', averageWorkdayMinutes: 480 }],
         selectedBooking: selected,
         isManager,
         employeeId: 'me',

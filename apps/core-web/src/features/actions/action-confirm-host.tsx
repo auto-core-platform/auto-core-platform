@@ -88,13 +88,13 @@ export function EntityActionConfirmHost() {
               <label htmlFor="entity-action-confirm-reason" className="text-sm font-medium leading-none">
                 {pending.reason.label}
               </label>
-              <textarea
+              <input
                 id="entity-action-confirm-reason"
-                className="flex min-h-11 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
+                type="text"
+                className="flex h-9 max-sm:min-h-11 pointer-coarse:min-h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
                 value={reason}
                 maxLength={pending.reason.maxLength}
                 placeholder={pending.reason.placeholder}
-                rows={2}
                 onChange={(event) => setReason(event.target.value)}
               />
             </div>

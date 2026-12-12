@@ -88,7 +88,7 @@ describe('HR registry actions (AUT-708)', () => {
     })
   })
 
-  it('names employee, period and days in the cancel question and passes the optional reason (AUT-1430)', () => {
+  it('names employee, period and days in the cancel question and passes the optional reason (AUT-1430)', async () => {
     const onCancel = vi.fn()
     const cancelAction = createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>)
     const record = {

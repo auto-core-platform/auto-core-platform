@@ -5,6 +5,8 @@ import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { Access } from '@/access/access'
+import { useEmployees } from '@/api/employees'
+import { useHrMe } from '@/api/hr'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
@@ -12,6 +14,7 @@ import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 import { canBookLeave, canCreateEmployee, canUpdateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
+import { toLeaveEmployees } from '@/pages/hr/leave-employees'
 import { usePublishMountedRecordActions } from './use-current-record-actions'
 import { useActionParamDispatch } from './use-action-dialog-param'
 
@@ -85,6 +88,13 @@ const NO_CANCEL_SUMMARY: HrLeaveCancelSummary = {
   endOn: '',
   minutesCharged: 0,
   avgMinutesPerWorkday: 0,
+}
+
+/** Names and workday lengths of the bookings' owners (the cancel question names them); same queries as the page. */
+function useLeaveCancelEmployees(): LeaveCancelEmployee[] {
+  const listed = useEmployees({ includeInactive: false, limit: 100 }).data?.data
+  const me = useHrMe().data
+  return useMemo(() => toLeaveEmployees(listed ?? [], me), [listed, me])
 }
 
 function cancelDaysText(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
@@ -295,8 +305,6 @@ type LeaveRegistryParams = {
   isMissingEmployee: boolean
   access: Access
   bookings: readonly CancelableLeaveBooking[]
-  /** Names and workday lengths of the bookings' owners (the cancel question names them). */
-  employees: readonly LeaveCancelEmployee[]
   selectedBooking: CancelableLeaveBooking | null
   isManager: boolean
   employeeId: string | undefined
@@ -310,7 +318,6 @@ function useLeaveCancelActions({
   isMissingEmployee,
   access,
   bookings,
-  employees,
   selectedBooking,
   isManager,
   employeeId,
@@ -318,6 +325,7 @@ function useLeaveCancelActions({
   cancelLeave,
   onCancelled,
 }: LeaveRegistryParams) {
+  const employees = useLeaveCancelEmployees()
   const onCancel = useCallback((bookingId: string, reason?: string) => {
     cancelLeave({ id: bookingId, reason }, {
       onSuccess: onCancelled,
@@ -380,7 +388,6 @@ export function useHrLeaveRegistryActions({
   shiftYearBy,
   access,
   bookings,
-  employees,
   selectedBooking,
   isManager,
   employeeId,
@@ -448,7 +455,6 @@ export function useHrLeaveRegistryActions({
     isMissingEmployee,
     access,
     bookings,
-    employees,
     selectedBooking,
     isManager,
     employeeId,
