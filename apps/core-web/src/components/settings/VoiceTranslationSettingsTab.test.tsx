@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import deCommon from '../../../../../locales/de/common.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import { VoiceTranslationSettingsTab } from './VoiceTranslationSettingsTab'
 
@@ -72,7 +73,7 @@ describe('VoiceTranslationSettingsTab', () => {
     expect(screen.getByText(deSettings.voiceTranslation.loadFailed)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSettings.voiceTranslation.save })).not.toBeInTheDocument()
     expect(screen.queryByTestId('integration-status-badge')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.retry }))
     expect(mockSettings.refetch).toHaveBeenCalledTimes(1)
   })
 
