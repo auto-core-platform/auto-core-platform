@@ -35,7 +35,7 @@
       "mileage": "km",
       "kind": "Art",
       "reservedFor": "Reserviert für",
-      "location": "Standort"
+      "location": "Stellplatz"
     },
     "openRecallBadge": "Rückruf offen",
     "standingDaysUnit": "{{count}} T.",
@@ -63,8 +63,8 @@
     "since": "seit {{date}}",
     "noReceivedAt": "Nicht eingebucht",
     "margin": "Marge",
-    "location": "Standort",
-    "noLocation": "Kein Standort",
+    "location": "Stellplatz",
+    "noLocation": "Kein Stellplatz",
     "plate": "Kennzeichen",
     "noPlate": "Kein Kennzeichen",
     "kind": "Art",

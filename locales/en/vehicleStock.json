@@ -35,7 +35,7 @@
       "mileage": "km",
       "kind": "Type",
       "reservedFor": "Reserved for",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "openRecallBadge": "Recall open",
     "standingDaysUnit": "{{count}} d",
@@ -63,8 +63,8 @@
     "since": "since {{date}}",
     "noReceivedAt": "Not received",
     "margin": "Margin",
-    "location": "Location",
-    "noLocation": "No location",
+    "location": "Parking spot",
+    "noLocation": "No parking spot",
     "plate": "Plate",
     "noPlate": "No plate",
     "kind": "Type",
@@ -397,7 +397,7 @@
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
       "calcProfit": "Calc. gross profit",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "marginTable": {
       "invoiceDate": "Invoice date",
@@ -430,7 +430,7 @@
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
       "calcProfitEur": "Calc. gross profit (EUR)",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "csvMargin": {
       "invoiceDate": "Invoice date",

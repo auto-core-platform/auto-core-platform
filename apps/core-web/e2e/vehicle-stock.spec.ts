@@ -146,6 +146,20 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
     await expect(pageButtons(page)).toHaveCount(0);
   });
 
+  // AUT-1731: the hidden location column is named like the report and the detail.
+  test('AUT-1731: WHEN the Spalten menu enables the location column THEN the header reads Stellplatz, not Standort', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mockCursorList(page, { path: '/api/vehicle-stock', rows: stockRows.slice(0, 5) });
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
+    await expect(page.getByText('Marke000')).toBeVisible();
+    await page.getByRole('button', { name: /Spalten/ }).first().click();
+    await page.getByRole('menuitemcheckbox', { name: 'Stellplatz' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('columnheader', { name: 'Stellplatz' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Standort' })).toHaveCount(0);
+    await testInfo.attach('vehicle-stock-list-location-column-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   // Scenario 5: at 375px the list is a card list that renders only the cards near the viewport, measured per card.
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
