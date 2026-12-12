@@ -129,6 +129,7 @@ async function mockOrderWithFeeLine(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => json(route, base.vehicle))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-2099/mechanic-findings'), (route) => json(route, []))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-2099'), (route) => json(route, order))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-123'), (route) => json(route, { data: [] }))
   await mockScopeContextHandshake(page)
 }
 
