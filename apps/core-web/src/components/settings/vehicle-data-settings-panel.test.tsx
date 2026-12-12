@@ -316,7 +316,7 @@ describe('VehicleDataSettingsPanel', () => {
   it('disables the test while there are unsaved changes', () => {
     renderTab()
 
-    fireEvent.change(screen.getByLabelText(deSettings.vehicleData.catalog.awMinutes), {
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes') as HTMLInputElement, {
       target: { value: '9' },
     })
 
