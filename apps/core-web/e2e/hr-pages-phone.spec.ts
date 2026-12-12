@@ -136,11 +136,11 @@ test.describe('Clock confirmation on /hr/clock (AUT-1381)', () => {
 test.describe('Return button labels on /hr/clock (AUT-1386)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  for (const [state, lang, label, gehen, attachment] of [
-    ['PAUSED', 'de', 'Pause beenden', 'Gehen', 'hr-clock-paused-resume-label-de-375'],
-    ['AT_DOCTOR', 'de', 'Zurück vom Arzt', 'Gehen', 'hr-clock-doctor-resume-label-de-375'],
-    ['PAUSED', 'en', 'End pause', 'Go home', 'hr-clock-paused-resume-label-en-375'],
-    ['AT_DOCTOR', 'en', 'Back from doctor', 'Go home', 'hr-clock-doctor-resume-label-en-375'],
+  for (const [state, lang, label, gehen, slug] of [
+    ['PAUSED', 'de', 'Pause beenden', 'Gehen', 'paused'],
+    ['AT_DOCTOR', 'de', 'Zurück vom Arzt', 'Gehen', 'doctor'],
+    ['PAUSED', 'en', 'End pause', 'Go home', 'paused'],
+    ['AT_DOCTOR', 'en', 'Back from doctor', 'Go home', 'doctor'],
   ] as const) {
     test(`WHEN the state is ${state} (${lang}) THEN the return button reads "${label}" and is primary`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
@@ -156,7 +156,7 @@ test.describe('Return button labels on /hr/clock (AUT-1386)', () => {
       await expect(resume).toHaveClass(/bg-primary/)
       await expect(page.getByRole('button', { name: gehen })).toBeEnabled()
       await expect(page.getByRole('button', { name: /^(Kommen|Come to work)$/ })).toHaveCount(0)
-      await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`hr-clock-${slug}-resume-label-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
   }
