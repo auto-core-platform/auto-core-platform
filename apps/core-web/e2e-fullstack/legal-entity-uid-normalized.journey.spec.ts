@@ -11,7 +11,7 @@ for (const viewport of [
   test.describe(`Full-stack legal entity UID normalization (AUT-1662) ${viewport.label}`, () => {
     test(`UID typed with spaces is shown compact right after autosave and after reload (${viewport.label})`, async ({
       page,
-    }) => {
+    }, testInfo) => {
       await gotoWithReadySession(page, '/settings/legal-entities')
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const uid = page.locator('#seller-vat-id')
@@ -23,10 +23,20 @@ for (const viewport of [
       await uid.fill(TYPED_UID)
       expect((await saved).ok()).toBe(true)
       await expect(uid).toHaveValue(COMPACT_UID)
+      await uid.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`legal-entity-uid-compact-after-save-de-${viewport.label}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
 
       await page.reload()
       const reloaded = page.locator('#seller-vat-id')
       await expect(reloaded).toHaveValue(COMPACT_UID)
+      await reloaded.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`legal-entity-uid-compact-after-reload-de-${viewport.label}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   })
 }
