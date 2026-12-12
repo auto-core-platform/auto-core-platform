@@ -22,6 +22,7 @@ export function useInvoicePartSearch(updateItem: ReturnType<typeof useInvoiceEdi
     if (activeRowIndex !== null) {
       updateItem(activeRowIndex, {
         catalog_item_id: item.id,
+        sku: item.sku,
         description: item.name,
         unit_price: item.price,
         tax_rate: DEFAULT_TAX_RATE,

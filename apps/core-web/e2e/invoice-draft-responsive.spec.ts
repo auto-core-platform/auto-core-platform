@@ -58,6 +58,24 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
     await testInfo.attach('invoice-draft-lines-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-1636: WHEN a draft line comes from a part THEN the name-only description shows the part number once underneath', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const { problems } = await openInvoiceDraft(
+      page,
+      'de',
+      createMockInvoiceDraft({
+        items: [{ id: 'line-1', sku: 'OF-1007-MAH', description: 'Ölfilter Mahle Modell 7', quantity: '1', unit_price: '67', tax_rate: '20', line_total: '67' }],
+      }),
+    )
+
+    await expect(page.locator('#line-0-description')).toHaveValue('Ölfilter Mahle Modell 7')
+    await expect(page.getByTestId('invoice-line-sku-0')).toHaveText('OF-1007-MAH')
+    await expect(page.getByText('OF-1007-MAH', { exact: true })).toHaveCount(1)
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach('invoice-draft-line-sku-once-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
   test('WHEN the draft has no lines at 390px THEN only the add button shows and nothing overflows', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const { copy, problems } = await openInvoiceDraft(page, 'de', createMockInvoiceDraft({ items: [] }))

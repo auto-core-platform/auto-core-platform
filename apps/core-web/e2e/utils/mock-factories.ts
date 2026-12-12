@@ -1237,6 +1237,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
 
 export type MockInvoiceDraftItem = {
   id: string
+  sku?: string | null
   description: string
   quantity: string
   unit_price: string

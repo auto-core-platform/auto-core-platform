@@ -11542,6 +11542,7 @@ export interface components {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
+            sku?: string | null;
             description: string;
             /** @example 1.00 */
             quantity: string;

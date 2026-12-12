@@ -63,6 +63,7 @@ describe('useInvoicePartSearch', () => {
 
     expect(updateItem).toHaveBeenCalledWith(1, {
       catalog_item_id: 'part-1',
+      sku: 'BS-1',
       description: 'Bremsscheibe',
       unit_price: 45,
       tax_rate: 20,
