@@ -285,7 +285,7 @@
     "IMPORT_CUSTOMER_ANONYMIZED": "Der Kunde ist anonymisiert und wurde übersprungen.",
     "IMPORT_CUSTOMER_GDPR_INACTIVE": "Der Kunde wurde wegen Inaktivität ohne offene Vorgänge übersprungen.",
     "IMPORT_CUSTOMER_NAME_REQUIRED": "Der Name fehlt. Bitte tragen Sie Vor-, Nachname oder Firma ein.",
-    "IMPORT_CUSTOMER_TYPE_UNKNOWN": "Der Kundentyp ist unbekannt. Verwenden Sie „Privat“ oder „Firma“; der Kunde wird als Privatkunde importiert.",
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN": "Kundentyp unbekannt – als Privatkunde importiert.",
     "IMPORT_DESCRIPTION_REQUIRED": "Die Beschreibung fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
     "IMPORT_DIRECT_UPLOAD_CONTENT_TYPE": "Der Dateityp wird nicht unterstützt. Bitte laden Sie eine CSV-Datei hoch.",
     "IMPORT_DIRECT_UPLOAD_INVALID": "Die Datei konnte nicht zum Import bereitgestellt werden. Bitte laden Sie sie erneut hoch.",

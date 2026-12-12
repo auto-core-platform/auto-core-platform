@@ -258,7 +258,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_CUSTOMER_NAME_REQUIRED:
     'The name is missing. Enter a first name, last name or company.',
   IMPORT_CUSTOMER_TYPE_UNKNOWN:
-    'The customer type is unknown. Use “Private” or “Company”; the customer is imported as a private customer.',
+    'Unknown customer type – imported as private.',
   IMPORT_EXTERNAL_ID_REQUIRED:
     'The external ID is missing. Enter an ID for this row.',
   IMPORT_FILE_TOO_LARGE:

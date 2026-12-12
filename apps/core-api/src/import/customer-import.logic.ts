@@ -294,7 +294,6 @@ function readCustomerIdentity(
     issues.push({
       code: 'IMPORT_CUSTOMER_NAME_REQUIRED',
       message: 'first name, last name or company name is required',
-      field: 'last_name',
     });
     return null;
   }
