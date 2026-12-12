@@ -28830,6 +28830,46 @@
         ]
       }
     },
+    "/api/tenant-api-keys/{id}/renew": {
+      "post": {
+        "operationId": "TenantApiKeyController_renew",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewTenantApiKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApiKeyCreatedResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-api-keys"
+        ]
+      }
+    },
     "/api/tenant-api-keys/{id}/requests": {
       "get": {
         "operationId": "TenantApiKeyController_listRequests",
@@ -69485,6 +69525,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
           }
         },
         "required": [
@@ -69606,6 +69652,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
+          },
           "token": {
             "type": "string",
             "example": "acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>",
@@ -69620,6 +69672,25 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "RenewTenantApiKeyDto": {
+        "type": "object",
+        "properties": {
+          "gracePeriodDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Days the old key keeps working next to the new one. It never lives longer than its own expiry."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional expiry of the new key. Must be in the future."
+          }
+        },
+        "required": [
+          "gracePeriodDays"
         ]
       },
       "TenantApiKeyRequestEntryResponseDto": {

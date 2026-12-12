@@ -507,7 +507,6 @@
       "name": "Name",
       "namePlaceholder": "Lager-Dashboard",
       "scopesLegend": "Bereiche",
-      "expires": "Läuft ab am (optional)",
       "creating": "Wird angelegt…",
       "submit": "Schlüssel anlegen",
       "nameRequired": "Geben Sie einen Namen für den Schlüssel ein.",
@@ -554,7 +553,8 @@
       "copied": "API-Schlüssel kopiert",
       "copyFailed": "Kopieren fehlgeschlagen. Markieren Sie den Schlüssel und kopieren Sie ihn manuell.",
       "revoked": "API-Schlüssel widerrufen",
-      "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden"
+      "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden",
+      "renewFailed": "API-Schlüssel konnte nicht erneuert werden"
     },
     "retry": "Erneut versuchen",
     "requestsButton": "Zugriffe",
@@ -580,6 +580,34 @@
         "write_disabled": "Schreibzugriff aus",
         "missing_scope": "Bereich fehlt"
       }
+    },
+    "replaced": "Ersetzt",
+    "renew": "Erneuern",
+    "expiresInDays_one": "Läuft in {{count}} Tag ab",
+    "expiresInDays_other": "Läuft in {{count}} Tagen ab",
+    "expiryBanner_one": "{{count}} Schlüssel läuft in den nächsten 30 Tagen ab.",
+    "expiryBanner_other": "{{count}} Schlüssel laufen in den nächsten 30 Tagen ab.",
+    "expiry": {
+      "legend": "Läuft ab",
+      "choices": {
+        "3": "3 Monate",
+        "6": "6 Monate",
+        "12": "12 Monate",
+        "custom": "Datum",
+        "never": "Unbefristet"
+      },
+      "customDate": "Ablaufdatum",
+      "dateRequired": "Wählen Sie ein Ablaufdatum.",
+      "neverNote": "Bleibt gültig, bis Sie ihn widerrufen."
+    },
+    "renewDialog": {
+      "title": "API-Schlüssel erneuern",
+      "a11y": "„{{name}}“ bekommt einen neuen Schlüssel. Der alte gilt noch während der Übergangsfrist.",
+      "graceLegend": "Übergangsfrist (alter Schlüssel gilt weiter)",
+      "graceDays_one": "{{count}} Tag",
+      "graceDays_other": "{{count}} Tage",
+      "submit": "Erneuern",
+      "renewing": "Wird erneuert…"
     }
   },
   "scanner": {

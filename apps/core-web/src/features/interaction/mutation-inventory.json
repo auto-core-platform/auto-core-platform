@@ -1044,6 +1044,13 @@
       "sourceFile": "api/voice-translation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The connection test probes the saved Google credential on the server and changes no data; the result is shown after the server answers."
+    },
+    {
+      "operationId": "settings.apiKey.renew",
+      "owningHook": "useRenewTenantApiKey",
+      "sourceFile": "api/api-keys.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Renewal issues the new key and shortens the old key's expiry in one server transaction; the one-time token is only known after the server answers."
     }
   ]
 }

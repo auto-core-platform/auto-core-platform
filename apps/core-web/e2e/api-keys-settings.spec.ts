@@ -26,6 +26,7 @@ type MockKey = {
   lastUsedAt: string | null;
   expiresAt: string | null;
   revokedAt: string | null;
+  replacedByKeyId?: string | null;
 };
 
 const NEW_KEY_ID = "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601";
@@ -69,13 +70,15 @@ function trackFlowErrors(page: Page): string[] {
 async function mockApiKeys(page: Page, initial: MockKey[]) {
   const keys = [...initial];
   const calls: { method: string; path: string }[] = [];
+  const bodies: Record<string, unknown>[] = [];
 
   await page.route(AutoCorePage.apiRouteMatcher("/api/tenant-api-keys"), async (route) => {
     const method = route.request().method();
     calls.push({ method, path: new URL(route.request().url()).pathname });
 
     if (method === "POST") {
-      const body = route.request().postDataJSON() as { name: string; scopes: string[] };
+      const body = route.request().postDataJSON() as { name: string; scopes: string[]; expiresAt?: string };
+      bodies.push(body);
       const created: MockKey = {
         id: NEW_KEY_ID,
         name: body.name,
@@ -85,7 +88,7 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
         createdAt: new Date().toISOString(),
         createdByEmail: "owner@example.com",
         lastUsedAt: null,
-        expiresAt: null,
+        expiresAt: body.expiresAt ?? null,
         revokedAt: null,
       };
       keys.unshift(created);
@@ -102,6 +105,43 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({ data: keys }),
+    });
+  });
+
+  await page.route(/\/api\/tenant-api-keys\/([^/]+)\/renew$/, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    calls.push({ method: route.request().method(), path });
+    const body = route.request().postDataJSON() as { gracePeriodDays: number; expiresAt?: string };
+    bodies.push(body);
+    const old = keys.find((candidate) => candidate.id === path.split("/")[3]);
+
+    if (!old || old.status !== "ACTIVE" || old.replacedByKeyId) {
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "API_KEY_NOT_RENEWABLE", message: "Only active API keys can be renewed." }),
+      });
+      return;
+    }
+
+    // Like the API: the old key never lives longer than before.
+    const graceEnd = new Date(Date.now() + body.gracePeriodDays * 86_400_000).toISOString();
+    const oldExpiry = old.expiresAt && old.expiresAt < graceEnd ? old.expiresAt : graceEnd;
+    const renewed: MockKey = {
+      ...old,
+      replacedByKeyId: null,
+      id: NEW_KEY_ID,
+      keyPrefix: `acp_live_${NEW_KEY_ID.slice(0, 8)}`,
+      createdAt: new Date().toISOString(),
+      expiresAt: body.expiresAt ?? null,
+    };
+    old.expiresAt = oldExpiry;
+    old.replacedByKeyId = NEW_KEY_ID;
+    keys.unshift(renewed);
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ ...renewed, token: NEW_KEY_TOKEN }),
     });
   });
 
@@ -129,7 +169,7 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
     });
   });
 
-  return { calls };
+  return { calls, bodies };
 }
 
 test.describe("Blueprint: API keys settings", () => {
@@ -284,6 +324,152 @@ test.describe("Blueprint: API keys settings", () => {
         createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.appointments_write.label, exact: true }),
       ).toHaveCount(0);
       await testInfo.attach(`api-key-write-scope-not-grantable-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
+
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`create dialog prefills 12 months and needs a deliberate choice for no expiry (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockSettingsBootstrap(page);
+      const { bodies } = await mockApiKeys(page, [seededKey]);
+
+      await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
+      const createDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createDialog.title });
+      const choices = DE_SETTINGS.apiKeys.expiry.choices;
+
+      await expect(createDialog.getByRole("radio", { name: choices["12"] })).toBeChecked();
+      await expect(createDialog.getByRole("radio", { name: choices["3"] })).toHaveCount(1);
+      await expect(createDialog.getByRole("radio", { name: choices["6"] })).toHaveCount(1);
+      const box = await createDialog.getByRole("radio", { name: choices.never }).boundingBox();
+      if (viewport.width < 640) expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await testInfo.attach(`api-key-expiry-prefilled-12-months-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      // Default submit sends an expiry roughly 12 months out.
+      await createDialog.getByLabel(DE_SETTINGS.apiKeys.createDialog.name).fill("Default expiry");
+      await createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label, exact: true }).click();
+      await createDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createDialog.submit }).click();
+      await page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title }).getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
+      const sentExpiry = new Date(String(bodies[0]?.expiresAt)).getTime();
+      const days = (sentExpiry - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(363);
+      expect(days).toBeLessThan(368);
+
+      // "Unbefristet" is an explicit choice, shown with its note, and sends no expiry.
+      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
+      await createDialog.getByRole("radio", { name: choices.never }).click();
+      await expect(createDialog.getByText(DE_SETTINGS.apiKeys.expiry.neverNote)).toBeVisible();
+      await createDialog.getByLabel(DE_SETTINGS.apiKeys.createDialog.name).fill("No expiry");
+      await createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label, exact: true }).click();
+      await testInfo.attach(`api-key-expiry-never-chosen-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      await createDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createDialog.submit }).click();
+      await page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title }).getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
+      expect(bodies[1]).not.toHaveProperty("expiresAt");
+      await expect(rowFor(page, "No expiry")).toContainText(DE_SETTINGS.apiKeys.never);
+
+      // A custom choice without a date is refused.
+      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
+      await createDialog.getByRole("radio", { name: choices.custom }).click();
+      await createDialog.getByLabel(DE_SETTINGS.apiKeys.createDialog.name).fill("Custom");
+      await createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label, exact: true }).click();
+      await createDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createDialog.submit }).click();
+      await expect(createDialog.getByRole("alert")).toHaveText(DE_SETTINGS.apiKeys.expiry.dateRequired);
+      await testInfo.attach(`api-key-expiry-date-required-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+
+    test(`flags keys that expire soon and renews one with a grace period (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockSettingsBootstrap(page);
+      const inFiveDays = new Date(Date.now() + 5 * 86_400_000).toISOString();
+      const inTwentyDays = new Date(Date.now() + 20 * 86_400_000).toISOString();
+      const { calls, bodies } = await mockApiKeys(page, [
+        { ...seededKey, id: "key-soon", name: "Partner feed", expiresAt: inFiveDays },
+        { ...seededKey, id: "key-later", name: "Later feed", expiresAt: inTwentyDays },
+        seededKey,
+      ]);
+
+      await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+      const banner = page.getByTestId("api-key-expiry-banner");
+      await expect(banner).toHaveText(DE_SETTINGS.apiKeys.expiryBanner_other.replace("{{count}}", "2"));
+      await expect(rowFor(page, "Partner feed")).toContainText(
+        DE_SETTINGS.apiKeys.expiresInDays_other.replace("{{count}}", "5"),
+      );
+      await expect(rowFor(page, "Warehouse BI")).not.toContainText("Läuft in");
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      expect(overflow).toBe(false);
+      await testInfo.attach(`api-key-expiring-soon-marked-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      const expiryDateBefore =
+        (await rowFor(page, "Partner feed").innerText()).match(/\d{1,2}\.\d{1,2}\.\d{4}/)?.[0] ?? "";
+      expect(expiryDateBefore).not.toBe("");
+      await rowFor(page, "Partner feed").getByRole("button", { name: DE_SETTINGS.apiKeys.renew }).click();
+      const renewDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.renewDialog.title });
+      await expect(renewDialog).toBeVisible();
+      await expect(renewDialog.getByRole("radio", { name: DE_SETTINGS.apiKeys.renewDialog.graceDays_other.replace("{{count}}", "7") })).toBeChecked();
+      await renewDialog.getByRole("radio", { name: DE_SETTINGS.apiKeys.renewDialog.graceDays_other.replace("{{count}}", "14") }).click();
+      await testInfo.attach(`api-key-renew-dialog-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      await renewDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.renewDialog.submit }).click();
+
+      const tokenDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title });
+      await expect(tokenDialog.getByLabel(DE_SETTINGS.apiKeys.createdDialog.label)).toHaveValue(NEW_KEY_TOKEN);
+      await tokenDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
+      expect(calls).toContainEqual({ method: "POST", path: "/api/tenant-api-keys/key-soon/renew" });
+      expect(bodies[0]).toEqual(expect.objectContaining({ gracePeriodDays: 14 }));
+      const partnerRows = page.locator('[data-table-row="true"]').filter({ hasText: "Partner feed" });
+      await expect(partnerRows).toHaveCount(2);
+      // The replaced key keeps its original expiry (never extended), is marked "Ersetzt", drops its warning, badge and Renew action.
+      const replacedRow = partnerRows.filter({ hasText: "acp_live_3f9a2c1b" });
+      await expect(replacedRow).toContainText(DE_SETTINGS.apiKeys.replaced);
+      await expect(replacedRow).toContainText(expiryDateBefore);
+      await expect(replacedRow).not.toContainText("Läuft in");
+      await expect(replacedRow.getByRole("button", { name: DE_SETTINGS.apiKeys.renew })).toHaveCount(0);
+      await expect(banner).toHaveText(DE_SETTINGS.apiKeys.expiryBanner_one.replace("{{count}}", "1"));
+      await testInfo.attach(`api-key-renewed-listed-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+
+    test(`shows the error and keeps the dialog open when renewing fails (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockSettingsBootstrap(page);
+      await mockApiKeys(page, [seededKey]);
+      await page.route(/\/api\/tenant-api-keys\/[^/]+\/renew$/, async (route) => {
+        await route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "API_KEY_NOT_RENEWABLE", message: "Only active API keys can be renewed." }),
+        });
+      });
+
+      await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+      await expect(page.getByTestId("api-key-expiry-banner")).toHaveCount(0);
+      await rowFor(page, "Warehouse BI").getByRole("button", { name: DE_SETTINGS.apiKeys.renew }).click();
+      const renewDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.renewDialog.title });
+      await renewDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.renewDialog.submit }).click();
+      await expect(renewDialog.getByRole("alert")).toBeVisible();
+      await testInfo.attach(`api-key-renew-error-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
       });

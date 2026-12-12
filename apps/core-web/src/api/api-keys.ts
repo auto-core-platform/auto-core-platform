@@ -124,3 +124,29 @@ export function useRevokeTenantApiKey() {
     },
   })
 }
+
+export type RenewTenantApiKeyPayload = components['schemas']['RenewTenantApiKeyDto']
+
+export function useRenewTenantApiKey() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: ['tenant-api-keys', 'renew'],
+    mutationFn: async ({ id, payload }: { id: string; payload: RenewTenantApiKeyPayload }) => {
+      const response = await fetchWithAuth(`/api/tenant-api-keys/${id}/renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      if (!response.ok) {
+        await throwHttpError(response, 'Failed to renew API key')
+      }
+
+      return response.json() as Promise<TenantApiKeyCreated>
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: tenantApiKeyKeys.all })
+    },
+  })
+}

@@ -25,6 +25,7 @@ import {
   TenantApiKeyRequestPageResponseDto,
   TenantApiKeyResponseDto,
   type CreateTenantApiKeyDto,
+  type RenewTenantApiKeyDto,
   type ListTenantApiKeyRequestsQueryDto,
   type TenantApiKeyStatus,
 } from './dto/tenant-api-key.dto.js';
@@ -51,6 +52,7 @@ type TenantApiKeyRow = {
   last_used_at: Date | null;
   expires_at: Date | null;
   revoked_at: Date | null;
+  replaced_by_key_id: string | null;
   created_by: { email: string } | null;
 };
 
@@ -139,14 +141,7 @@ export class TenantApiKeyService {
       dto.scopes,
     );
 
-    const pepper = resolveApiKeyPepper();
-    if (!pepper) {
-      throw new ServiceUnavailableException({
-        code: 'API_KEYS_NOT_CONFIGURED',
-        message: 'API keys are not configured for this environment.',
-      });
-    }
-
+    const pepper = requirePepper();
     const expiresAt = parseExpiry(dto.expiresAt, now);
     const credentials = createApiKeyCredentials();
     const secretHash = await hashApiKeySecret(
@@ -179,6 +174,131 @@ export class TenantApiKeyService {
           actorUserId,
           source: TENANT_API_KEY_AUDIT_SOURCE,
           after: auditSnapshot(row),
+        },
+        tx,
+      );
+
+      return row;
+    });
+
+    return { ...toResponse(created, now), token: credentials.token };
+  }
+
+  /**
+   * Replaces an active key: a new key with the same name and scopes is issued, and the old key keeps
+   * working for the grace period (it never lives longer than before). Both changes and the audit
+   * entries commit together, scoped to the caller's tenant.
+   */
+  async renew(
+    id: string,
+    dto: RenewTenantApiKeyDto,
+    now: Date = new Date(),
+  ): Promise<TenantApiKeyCreatedResponseDto> {
+    const { tenantId, actorUserId, access } =
+      await this.assertKeyManager('api_key.create');
+    if (!access.permissions.has('api_key.revoke')) {
+      throw new ForbiddenException(KEY_MANAGER_DENIED_MESSAGE);
+    }
+
+    const existing = await this.prisma.tenantApiKey.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: CREATOR_INCLUDE,
+    });
+    if (!existing) {
+      throw new NotFoundException('API key not found.');
+    }
+    if (statusOf(existing, now) !== 'ACTIVE' || existing.replaced_by_key_id) {
+      throw new BadRequestException({
+        code: 'API_KEY_NOT_RENEWABLE',
+        message: 'Only active API keys can be renewed.',
+      });
+    }
+
+    await this.assertWriteScopesGrantable(
+      tenantId,
+      actorUserId,
+      access,
+      existing.scopes,
+    );
+
+    const pepper = requirePepper();
+    const expiresAt = parseExpiry(dto.expiresAt, now);
+    const graceEnd = new Date(now.getTime() + dto.gracePeriodDays * DAY_MS);
+    const oldExpiresAt =
+      existing.expires_at && existing.expires_at < graceEnd
+        ? existing.expires_at
+        : graceEnd;
+    const credentials = createApiKeyCredentials();
+    const secretHash = await hashApiKeySecret(
+      credentials.keyId,
+      credentials.secret,
+      pepper,
+    );
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.tenantApiKey.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          revoked_at: null,
+          replaced_by_key_id: null,
+        },
+        data: {
+          expires_at: oldExpiresAt,
+          replaced_by_key_id: credentials.keyId,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new BadRequestException({
+          code: 'API_KEY_NOT_RENEWABLE',
+          message: 'Only active API keys can be renewed.',
+        });
+      }
+
+      const row = await tx.tenantApiKey.create({
+        data: {
+          id: credentials.keyId,
+          tenant_id: tenantId,
+          name: existing.name,
+          key_prefix: buildApiKeyDisplayPrefix(credentials.keyId),
+          secret_hash: secretHash,
+          hash_version: API_KEY_HASH_VERSION,
+          scopes: [...existing.scopes],
+          created_by_user_id: actorUserId,
+          expires_at: expiresAt,
+        },
+        include: CREATOR_INCLUDE,
+      });
+
+      await this.audit.recordTenantMutation(
+        {
+          entityType: TENANT_API_KEY_AUDIT_ENTITY_TYPE,
+          entityId: id,
+          action: AuditLogAction.UPDATE,
+          actorUserId,
+          source: TENANT_API_KEY_AUDIT_SOURCE,
+          before: { expiresAt: existing.expires_at?.toISOString() ?? null },
+          after: {
+            expiresAt: oldExpiresAt.toISOString(),
+            renewedByKeyId: row.id,
+          },
+          diff: {
+            expiresAt: {
+              before: existing.expires_at?.toISOString() ?? null,
+              after: oldExpiresAt.toISOString(),
+            },
+          },
+        },
+        tx,
+      );
+      await this.audit.recordTenantMutation(
+        {
+          entityType: TENANT_API_KEY_AUDIT_ENTITY_TYPE,
+          entityId: row.id,
+          action: AuditLogAction.CREATE,
+          actorUserId,
+          source: TENANT_API_KEY_AUDIT_SOURCE,
+          after: { ...auditSnapshot(row), renewsKeyId: id },
         },
         tx,
       );
@@ -328,6 +448,19 @@ export class TenantApiKeyService {
   }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function requirePepper(): Buffer {
+  const pepper = resolveApiKeyPepper();
+  if (!pepper) {
+    throw new ServiceUnavailableException({
+      code: 'API_KEYS_NOT_CONFIGURED',
+      message: 'API keys are not configured for this environment.',
+    });
+  }
+  return pepper;
+}
+
 function parseExpiry(value: string | undefined, now: Date): Date | null {
   if (value === undefined) {
     return null;
@@ -392,6 +525,7 @@ function toResponse(row: TenantApiKeyRow, now: Date): TenantApiKeyResponseDto {
     lastUsedAt: row.last_used_at,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
+    replacedByKeyId: row.replaced_by_key_id,
   };
 }
 
