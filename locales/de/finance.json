@@ -192,7 +192,8 @@
     "lockHintLabel": "Hinweis zur Periodensperre",
     "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Das Sperrdatum legen Sie in den Finanz-Einstellungen fest.",
     "lockSettingsLink": "Sperrdatum einstellen",
-    "pageHintLabel": "Hinweis zur Seite"
+    "pageHintLabel": "Hinweis zur Seite",
+    "lockDateOnly": "Sperrdatum: {{date}}"
   },
   "creditNotes": {
     "list": {

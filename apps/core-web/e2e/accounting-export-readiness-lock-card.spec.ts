@@ -26,6 +26,7 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
       expect(failedResponses, 'failed API responses').toEqual([]);
       expect(consoleErrors, 'console errors').toEqual([]);
 
+      await summary.scrollIntoViewIfNeeded();
       await testInfo.attach(`readiness-lock-card-locked-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -34,7 +35,9 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
   }
 
   test('AUT-1307: no lock date shows "Nicht gesperrt" and "Kein Sperrdatum gesetzt"', async ({ page }, testInfo) => {
-    await mockAccountingReadinessPage(page, undefined, { response: { periodClosed: false, lockDate: null } });
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, undefined, {
+      response: { periodClosed: false, lockDate: null },
+    });
 
     await page.goto('/finance/accounting-export-readiness');
     await page.waitForLoadState('networkidle');
@@ -43,9 +46,33 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
     await expect(summary.getByText('Nicht gesperrt')).toBeVisible();
     await expect(summary.getByText('Kein Sperrdatum gesetzt')).toBeVisible();
 
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
+
     await testInfo.attach('readiness-lock-card-not-locked-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+});
+
+test('AUT-1307: lock date set but period still open shows "Nicht gesperrt" and "Sperrdatum: ..."', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await mockAccountingReadinessPage(page, undefined, {
+    response: { periodClosed: false, lockDate: '2026-10-31T00:00:00.000Z' },
+  });
+
+  await page.goto('/finance/accounting-export-readiness');
+  await page.waitForLoadState('networkidle');
+
+  const summary = page.getByRole('region', { name: 'Zusammenfassung Bereitschaft' });
+  await expect(summary.getByText('Nicht gesperrt')).toBeVisible();
+  await expect(summary.getByText('Sperrdatum: 31. Okt. 2026')).toBeVisible();
+  await expect(summary.getByText(/^Gesperrt bis/)).toHaveCount(0);
+
+  await summary.scrollIntoViewIfNeeded();
+  await testInfo.attach('readiness-lock-card-open-with-lock-date-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
   });
 });

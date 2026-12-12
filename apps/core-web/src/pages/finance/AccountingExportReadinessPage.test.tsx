@@ -167,25 +167,27 @@ describe('AccountingExportReadinessPage', () => {
     expect((await screen.findAllByText(deFinance.accountingExportReadiness.pageHint)).length).toBeGreaterThan(0)
   })
 
-  it('AUT-1307: WHEN a lock date is set THEN the card says "Gesperrt" with the date and links to the settings', () => {
-    mockReadiness({ data: { ...readinessResponse, periodClosed: true, lockDate: '2026-03-31T00:00:00.000Z' } })
-    renderPage()
+  it.each([
+    ['locked', true, '2026-03-31T00:00:00.000Z', 'lockLocked', 'Gesperrt bis 31. März 2026'],
+    ['open with a lock date', false, '2026-02-28T00:00:00.000Z', 'lockNotLocked', 'Sperrdatum: 28. Feb. 2026'],
+    ['no lock date', false, null, 'lockNotLocked', deFinance.accountingExportReadiness.lockNoDate],
+  ] as const)(
+    'AUT-1307: WHEN the period is %s THEN the card states status and lock date without contradiction',
+    (_state, periodClosed, lockDate, statusKey, detail) => {
+      mockReadiness({ data: { ...readinessResponse, periodClosed, lockDate } })
+      renderPage()
 
-    const card = screen.getByText(deFinance.accountingExportReadiness.lockTitle).closest('div[class*="rounded"]') as HTMLElement
-    expect(within(card).getByText(deFinance.accountingExportReadiness.lockLocked)).toBeInTheDocument()
-    expect(within(card).getByText('Gesperrt bis 31. März 2026')).toBeInTheDocument()
-    expect(
-      within(card).getByRole('link', { name: deFinance.accountingExportReadiness.lockSettingsLink }),
-    ).toHaveAttribute('href', `${APP_ROUTE_PATHS.settings}/finance`)
-  })
-
-  it('AUT-1307: WHEN no lock date is set THEN the card says "Nicht gesperrt" and that no lock date is set', () => {
-    mockReadiness({ data: { ...readinessResponse, periodClosed: false, lockDate: null } })
-    renderPage()
-
-    expect(screen.getByText(deFinance.accountingExportReadiness.lockNotLocked)).toBeInTheDocument()
-    expect(screen.getByText(deFinance.accountingExportReadiness.lockNoDate)).toBeInTheDocument()
-  })
+      const summary = screen.getByRole('region', { name: deFinance.accountingExportReadiness.summaryRegion })
+      expect(within(summary).getByText(deFinance.accountingExportReadiness[statusKey])).toBeInTheDocument()
+      expect(within(summary).getByText(detail)).toBeInTheDocument()
+      expect(Boolean(within(summary).queryByText(/^Gesperrt bis/))).toBe(periodClosed)
+      expect(
+        within(summary).getByRole('link', { name: deFinance.accountingExportReadiness.lockSettingsLink }),
+      ).toHaveAttribute('href', `${APP_ROUTE_PATHS.settings}/finance`)
+      const rule = within(summary).queryByText(deFinance.accountingExportReadiness.lockExportRule)
+      expect(Boolean(rule)).toBe(!periodClosed)
+    },
+  )
 
   it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
     mockReadiness({

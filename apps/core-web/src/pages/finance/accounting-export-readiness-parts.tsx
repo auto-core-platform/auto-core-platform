@@ -212,11 +212,14 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
       ? t('accountingExportReadiness.lockLocked')
       : t('accountingExportReadiness.lockNotLocked')
     : undefined
+  const lockDateText = response?.lockDate ? formatDateShort(response.lockDate, { timeZone: 'UTC' }) : ''
   const lockDetail = !response
     ? undefined
-    : response.lockDate
-      ? t('accountingExportReadiness.lockUntil', { date: formatDateShort(response.lockDate, { timeZone: 'UTC' }) })
-      : t('accountingExportReadiness.lockNoDate')
+    : !response.lockDate
+      ? t('accountingExportReadiness.lockNoDate')
+      : response.periodClosed
+        ? t('accountingExportReadiness.lockUntil', { date: lockDateText })
+        : t('accountingExportReadiness.lockDateOnly', { date: lockDateText })
 
   const grossDetail = (amount: string | undefined) =>
     amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
@@ -241,12 +244,14 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
         footer={
           response ? (
             <div className="mt-1 space-y-1 text-sm text-muted-foreground">
-              <p className="flex items-center gap-1">
-                <span>{t('accountingExportReadiness.lockExportRule')}</span>
-                <InfoHint label={t('accountingExportReadiness.lockHintLabel')}>
-                  {t('accountingExportReadiness.lockExportRuleHint')}
-                </InfoHint>
-              </p>
+              {response.periodClosed ? null : (
+                <p className="flex items-center gap-1">
+                  <span>{t('accountingExportReadiness.lockExportRule')}</span>
+                  <InfoHint label={t('accountingExportReadiness.lockHintLabel')}>
+                    {t('accountingExportReadiness.lockExportRuleHint')}
+                  </InfoHint>
+                </p>
+              )}
               <Link
                 to={`${APP_ROUTE_PATHS.settings}/finance`}
                 className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 sm:min-h-0"

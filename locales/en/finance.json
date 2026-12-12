@@ -192,7 +192,8 @@
     "lockHintLabel": "Period lock info",
     "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
     "lockSettingsLink": "Set lock date",
-    "pageHintLabel": "Page info"
+    "pageHintLabel": "Page info",
+    "lockDateOnly": "Lock date: {{date}}"
   },
   "creditNotes": {
     "list": {
