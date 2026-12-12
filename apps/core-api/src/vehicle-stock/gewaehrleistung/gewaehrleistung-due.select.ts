@@ -4,8 +4,11 @@ import {
   type FollowUpStandFilter,
 } from '../../follow-up/follow-up.status.js';
 
-/** Prisma select for gewaehrleistung-due rows (REST + MCP). */
-export const gewaehrleistungDueSaleSelect = {
+/**
+ * The one select of the Gewährleistung-due list (REST and MCP): sale, vehicle and the customer fields the list shows.
+ * The MCP mapper whitelists its output, so phone and email never leave through MCP.
+ */
+export const gewaehrleistungDueRowSelect = {
   id: true,
   sale_number: true,
   vehicle_id: true,
@@ -14,6 +17,7 @@ export const gewaehrleistungDueSaleSelect = {
   gewaehrleistung_ends_on: true,
   presumption_ends_on: true,
   gewaehrleistung_rule_version: true,
+  site: { select: { id: true, name: true } },
   vehicle: {
     select: {
       id: true,
@@ -28,23 +32,6 @@ export const gewaehrleistungDueSaleSelect = {
     select: {
       id: true,
       type: true,
-      first_name: true,
-      last_name: true,
-      company_name: true,
-    },
-  },
-} satisfies Prisma.VehicleSaleSelect;
-
-/**
- * REST row of both lists: the shared select without the MCP-only `customer.type`, plus the contact fields the list
- * shows (AUT-1765). The MCP select stays free of phone and email.
- */
-export const gewaehrleistungDueRowSelect = {
-  ...gewaehrleistungDueSaleSelect,
-  site: { select: { id: true, name: true } },
-  customer: {
-    select: {
-      id: true,
       first_name: true,
       last_name: true,
       company_name: true,

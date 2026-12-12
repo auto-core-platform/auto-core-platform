@@ -104,11 +104,34 @@ async function mockReports(page: import('@playwright/test').Page) {
   );
 }
 
+test('reports page: Langsteher-Schnellfilter vor disjunkten Klassen, Datum fehlt zählt mit (AUT-1738)', async ({ page }, testInfo) => {
+  const errors = trackFlowErrors(page);
+  await mockReports(page);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+    route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        data: [AGE_ROW],
+        meta: { total: 11, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        summary: { ...AGE_SUMMARY, over_90_count: 3, bucket_counts: { '0_30': 4, '31_60': 1, '61_90': 1, '91_180': 2, over_180: 1, missing_date: 2 } },
+      }),
+    }),
+  );
+  await page.goto('/vehicle-stock/reports');
+  await expect(page.getByRole('button', { name: 'Alle (11)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Langsteher > 90 Tage (3)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Datum fehlt (2)' })).toBeVisible();
+  await testInfo.attach('vehicle-stock-reports-age-buckets-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await testInfo.attach('vehicle-stock-reports-age-buckets-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});
+
 test('reports page: Über-90-Filter und Seite bleiben nach Zurück aus dem Fahrzeugdetail erhalten', async ({ page }, testInfo) => {
   const errors = trackFlowErrors(page);
   await mockReports(page);
   await page.goto('/vehicle-stock/reports');
-  const over90 = page.getByRole('button', { name: /Über 90 Tage/ });
+  const over90 = page.getByRole('button', { name: /Langsteher > 90 Tage/ });
   await over90.click();
   await expect(page).toHaveURL(/bucket=over_90/);
   await page.getByRole('button', { name: /Weiter/ }).click();

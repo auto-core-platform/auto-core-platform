@@ -136,6 +136,9 @@ export class GewaehrleistungDueCustomerDto {
   @ApiProperty()
   id!: string;
 
+  @ApiProperty({ enum: ['COMPANY', 'PRIVATE'] })
+  type!: 'COMPANY' | 'PRIVATE';
+
   @ApiProperty({ type: String, nullable: true })
   first_name!: string | null;
 

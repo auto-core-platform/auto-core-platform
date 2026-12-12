@@ -19,8 +19,8 @@ import {
   dueScopeName,
   FollowUpRowDialog,
   SiteFilter,
+  useDueWindowParam,
   WindowSelect,
-  type DueWindow,
 } from './gewaehrleistung-due-controls'
 import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
@@ -34,7 +34,7 @@ export default function GewaehrleistungDueList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const navigate = useNavigate()
-  const [windowDays, setWindowDays] = useState<DueWindow>(30)
+  const [windowDays, setWindowDays] = useDueWindowParam()
   const [stand, setStand] = useState<GewaehrleistungFollowUpStand>('ACTIVE')
   const [siteFilter, setSiteFilter] = useState('')
   const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)

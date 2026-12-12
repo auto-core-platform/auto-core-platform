@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { buildDataTableCsvFromDom, getDataTableCsvFileName } from './data-table-csv'
+import { EmptyValue } from '@/components/ui/empty-value'
 import { DataTablePendingIcon } from './data-table-states'
 
 registerGermanUiForTests()
@@ -26,6 +27,10 @@ function exportCell(cell: React.ReactNode): string[] {
 
 describe('buildDataTableCsvFromDom companion text', () => {
   afterEach(cleanup)
+
+  it('WHEN a cell shows the empty-value dash THEN the CSV cell is empty (AUT-1763)', () => {
+    expect(exportCell(<EmptyValue />)).toEqual(['Summe'])
+  })
 
   it.each(['sr-only', 'sm:hidden', 'md:hidden', 'lg:hidden', 'xl:hidden'])(
     'WHEN a cell has a %s companion THEN the CSV keeps the visible text and leaves the companion out',

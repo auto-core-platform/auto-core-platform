@@ -17,6 +17,14 @@ export const VEHICLE_PARTY_ROLES: VehiclePartyRole[] = [
   'PREVIOUS_OWNER',
 ]
 
+/** Roles that can be added or ended under Beteiligte; the Halter is changed via "Halter wechseln", PREVIOUS_OWNER needs an end date. */
+export const MANUAL_PARTY_ROLES: VehiclePartyRole[] = VEHICLE_PARTY_ROLES.filter((role) => role !== 'OWNER' && role !== 'PREVIOUS_OWNER')
+
+/** An active Halter row is ended only by changing the Halter. */
+export function canEndVehicleParty(party: VehiclePartyResponse): boolean {
+  return party.role !== 'OWNER'
+}
+
 export { canManageVehicleParties } from '@/features/actions/action-role-predicates'
 
 export function formatVehiclePartyRole(role: VehiclePartyRole): string {

@@ -251,7 +251,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         className="space-y-4"
                     >
                         <VehicleCustomerField
-                            fixedCustomer={defaultCustomer}
+                            fixedCustomer={defaultCustomer ?? vehicle?.customer ?? undefined}
                             value={selectedCustomer}
                             onChange={setSelectedCustomer}
                         />

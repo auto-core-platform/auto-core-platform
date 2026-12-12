@@ -58,19 +58,7 @@ import {
 } from './vehicle-reservation.js';
 import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
-import type { GewaehrleistungDueListQueryDto } from './dto/gewaehrleistung-due-list.dto.js';
-import {
-  resolveGewaehrleistungDueWindow,
-  viennaIsoDay,
-} from './gewaehrleistung/gewaehrleistung-status.js';
-import { attachFollowUpState } from './gewaehrleistung/gewaehrleistung-due-follow-up.js';
-import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung/gewaehrleistung-due-sites.js';
-import {
-  GEWAEHRLEISTUNG_DUE_ORDER_BY,
-  gewaehrleistungDueRowSelect,
-  gewaehrleistungDueUnpagedMeta,
-  gewaehrleistungDueWhere,
-} from './gewaehrleistung/gewaehrleistung-due.select.js';
+import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
 
 const STOCK_SORT_WHITELIST = [
@@ -617,40 +605,6 @@ export class VehicleStockQueryService {
           vehicleStockCursorWhere(params, tenantId, siteId),
         ),
     );
-  }
-
-  async listGewaehrleistungDue(query: GewaehrleistungDueListQueryDto) {
-    const [tenantId, siteId] = await Promise.all([
-      this.tenantContext.getTenantId(),
-      this.siteContext.getSiteId(),
-    ]);
-    const { windowStart, windowEnd } = resolveGewaehrleistungDueWindow(
-      viennaIsoDay(new Date()),
-      query,
-    );
-    const siteIds = resolveGewaehrleistungDueSiteIds(
-      query.siteId,
-      siteId,
-      query.siteId === undefined
-        ? []
-        : await this.siteContext.listAuthorizedSiteIds(),
-    );
-
-    const data = await this.prisma.vehicleSale.findMany({
-      where: gewaehrleistungDueWhere(
-        tenantId,
-        siteIds,
-        { windowStart, windowEnd },
-        query.followUpStand,
-      ),
-      select: gewaehrleistungDueRowSelect,
-      orderBy: GEWAEHRLEISTUNG_DUE_ORDER_BY,
-    });
-
-    return {
-      data: await attachFollowUpState(this.prisma, { tenantId, siteIds }, data),
-      meta: gewaehrleistungDueUnpagedMeta(data.length),
-    };
   }
 
   private async countDrafts(

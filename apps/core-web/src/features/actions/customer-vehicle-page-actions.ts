@@ -3,7 +3,7 @@ import { useEndVehicleParty, type VehiclePartyResponse } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowLeft, Download, FileText, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
+import { ArrowLeft, Copy, Download, FileText, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
 import type { Vehicle } from '@/api/types'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
@@ -160,6 +160,23 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     run: (_record, { navigate }) => { navigate(-1) },
   }
 
+  const copyVin: EntityActionDefinition<{ vin: string }, undefined> = {
+    id: ids.vehicleCopyVin,
+    kind: 'run',
+    label: t('detail.copyVinAria'),
+    icon: Copy,
+    isAllowed: canOpenVehicle,
+    isEnabled: ({ vin }) => vin.length > 0,
+    run: async ({ vin }) => {
+      try {
+        await navigator.clipboard.writeText(vin)
+        toast.success(t('detail.vinCopied'))
+      } catch {
+        toast.error(t('detail.vinCopyFailed'))
+      }
+    },
+  }
+
   const newEstimate: EntityActionDefinition<VehicleEstimateTarget, RecordActionNavigation> = {
     id: ids.vehicleNewEstimate,
     kind: 'navigate',
@@ -179,6 +196,7 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     addParty: dialogAction(ids.vehicleAddParty, t('parties.add'), vehiclePath, canManageVehicleParties, Plus),
     addNotice: dialogAction(ids.vehicleNoticeAdd, t('notices.add'), vehiclePath, canManageVehicleParties, Plus),
     back,
+    copyVin,
   }
 }
 

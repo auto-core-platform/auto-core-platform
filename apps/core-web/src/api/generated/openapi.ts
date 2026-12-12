@@ -15674,6 +15674,8 @@ export interface components {
         };
         GewaehrleistungDueCustomerDto: {
             id: string;
+            /** @enum {string} */
+            type: "COMPANY" | "PRIVATE";
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
@@ -30400,7 +30402,7 @@ export interface operations {
     VehicleStockController_stockAgeReport: {
         parameters: {
             query?: {
-                bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90";
+                bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 limit?: number;
                 page?: number;
