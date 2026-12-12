@@ -3,6 +3,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import { createMockVehicleStockRow } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 
 /** AUT-1699: the vehicle journal shows date, translated type, linked document and the cost-basis sum. */
 const VEHICLE_ID = 'veh-ledger-1'
@@ -33,6 +35,14 @@ for (const width of [1280, 375]) {
         }),
       }),
     )
+    const errors = trackErrors(page)
+    await ensureDefaultScopeContextHandshake(page)
+    const ok = (body: unknown) => (route: { fulfill: (o: object) => Promise<void> }) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), ok([]))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), ok({ data: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), ok({ data: [], open_count: 0 }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), ok({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 0, totalPages: 0 } }))
     await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
 
     const total = page.getByTestId('ledger-total')
@@ -44,6 +54,7 @@ for (const width of [1280, 375]) {
     await expect(page.getByRole('link', { name: 'WA-2026-0007' })).toHaveAttribute('href', '/workshop/orders/wo1')
     await expect(total).toContainText('9.648,00')
     await total.scrollIntoViewIfNeeded()
+    expect(errors, 'no console or network errors in the flow').toEqual([])
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
     await testInfo.attach(`vehicle-ledger-journal-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })

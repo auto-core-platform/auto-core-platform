@@ -127,7 +127,7 @@ function LedgerReceiptCell({ entry, vehicle }: { entry: VehicleLedgerEntry; vehi
   const receipt = ledgerReceipt(entry, vehicle)
   if (!receipt) return <>–</>
   return (
-    <Link to={receipt.to} className="min-h-11 inline-flex items-center underline underline-offset-2 sm:min-h-0">
+    <Link to={receipt.to} className="min-h-11 inline-flex items-center whitespace-nowrap underline underline-offset-2 sm:min-h-0">
       {receipt.label}
     </Link>
   )
