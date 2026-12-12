@@ -112,7 +112,7 @@ export function useGewaehrleistungDueList(
 export type VehicleGewaehrleistungDueRow = GewaehrleistungDueRow
 
 export type VehicleStockAgeReportRow = components['schemas']['VehicleStockAgeReportRowDto']
-export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket'], null> | 'over_90'
+export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket'], null> | 'over_90' | 'missing_date'
 export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string

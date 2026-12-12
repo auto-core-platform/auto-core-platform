@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -11,7 +11,7 @@ import { canAll } from '@/access/access'
 import type { GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
 import { useDueColumns } from './gewaehrleistung-due-columns'
-import { dueEmptyKey, FollowUpRowDialog, parseDaysParam, WindowSelect, type DueWindow } from './gewaehrleistung-due-controls'
+import { dueEmptyKey, FollowUpRowDialog, useDueWindowParam, WindowSelect } from './gewaehrleistung-due-controls'
 import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
 // The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
@@ -23,8 +23,7 @@ export default function GewaehrleistungDueList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [windowDays, setWindowDays] = useState<DueWindow>(() => parseDaysParam(searchParams.get('days')))
+  const [windowDays, setWindowDays] = useDueWindowParam()
   const [stand, setStand] = useState<GewaehrleistungFollowUpStand>('ACTIVE')
   const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)
   const canFollowUp = canAll(useAccess(), ['vehicle.update'])

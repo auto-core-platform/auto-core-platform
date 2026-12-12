@@ -349,7 +349,8 @@
       "61_90": "61–90 days",
       "91_180": "91–180 days",
       "over_180": "Over 180 days",
-      "over_90": "Over 90 days"
+      "over_90": "Slow movers > 90 days",
+      "missing_date": "Date missing"
     },
     "stockStatus": {
       "IN_STOCK": "In stock",
