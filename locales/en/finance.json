@@ -1131,7 +1131,6 @@
     "customerEmpty": "No customer found.",
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
-    "loading": "Loading…",
     "empty": "No open items.",
     "total": "Total open: {{amount}}",
     "loadFailed": "Could not load open items.",

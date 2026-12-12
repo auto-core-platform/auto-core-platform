@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -403,6 +404,53 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-error-de-375')
   })
+
+  for (const width of [375, 1280]) {
+    test(`WHEN the list API fails THEN "Erneut versuchen" reloads with the same filter without a page reload (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = watchErrors(page)
+      let fail = true
+      let releaseLoad: () => void = () => {}
+      const gate = new Promise<void>((resolve) => {
+        releaseLoad = resolve
+      })
+      const urls: string[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), async (route) => {
+        const url = new URL(route.request().url())
+        urls.push(url.search)
+        if (fail) {
+          await route.fulfill({ status: 400, contentType: 'application/json', body: '{}' })
+          return
+        }
+        await gate
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list(ITEMS, url.searchParams)) })
+      })
+      await page.goto('/finance/legacy-open-items?overdue=true')
+      await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeVisible()
+      await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+      await attach(page, testInfo, `legacy-open-items-error-retry-de-${width}`)
+
+      // The one intentional failure is expected; everything after the retry must be clean.
+      errors.length = 0
+      await page.evaluate(() => {
+        ;(window as unknown as { __noReload: boolean }).__noReload = true
+      })
+      fail = false
+      await page.getByRole('button', { name: deCommon.actions.retry }).click()
+      const skeleton = page.getByTestId('legacy-open-items-skeleton')
+      await expect(skeleton).toBeVisible()
+      if (width >= 1024) await expect(skeleton.locator('tbody tr').first()).toBeVisible()
+      else await expect(skeleton.locator('.space-y-2').first()).toBeVisible()
+      await attach(page, testInfo, `legacy-open-items-skeleton-de-${width}`)
+      releaseLoad()
+      await expect(page.getByTestId(width >= 1024 ? 'legacy-open-item-row' : 'legacy-open-item-card')).toHaveCount(1)
+      await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeHidden()
+      expect(urls.at(-1)).toContain('overdue=true')
+      expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `legacy-open-items-retry-loaded-de-${width}`)
+    })
+  }
 
   test('opens from Cmd+K', async ({ page }, testInfo) => {
     await mockOpenItems(page)
