@@ -2501,6 +2501,23 @@
         "PERMANENT_FAILURE": "Dauerhafter Fehler",
         "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
       }
+    },
+    "ping": {
+      "label": "Letztes Testergebnis",
+      "outcome": {
+        "DELIVERED": "Zugestellt (HTTP {{status}})",
+        "DELIVERED_NOSTATUS": "Zugestellt",
+        "NETWORK_ERROR": "Nicht erreichbar (Netz/DNS/Zertifikat) – Adresse prüfen.",
+        "TIMEOUT": "Keine Antwort (Zeitüberschreitung) – Partner prüfen.",
+        "BLOCKED_TARGET": "Ziel nicht öffentlich – HTTPS-Adresse verwenden.",
+        "REDIRECT_NOT_FOLLOWED": "Weiterleitung ({{status}}) – endgültige URL eintragen.",
+        "PAYLOAD_TOO_LARGE": "Nachricht zu groß – Support kontaktieren.",
+        "HTTP_ERROR": "Partner antwortet {{status}} – Antwort prüfen.",
+        "HTTP_401": "Partner antwortet 401 – Signatur/Secret prüfen.",
+        "HTTP_403": "Partner antwortet 403 – Zugriff prüfen.",
+        "HTTP_404": "Partner antwortet 404 – URL prüfen.",
+        "HTTP_5XX": "Partner antwortet {{status}} – später erneut testen."
+      }
     }
   },
   "scopeNote": {
