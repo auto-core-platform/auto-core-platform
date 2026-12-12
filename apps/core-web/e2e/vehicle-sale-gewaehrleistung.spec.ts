@@ -185,7 +185,7 @@ test.describe('Vehicle sale shortening with handover date and missing first regi
     await expect(page.getByText(DE_VEHICLE_STOCK.sale.saveStatus.error)).toBeVisible();
     await page.getByRole('textbox', { name: deVehicleStock.sale.warranty.firstRegistrationLabel }).fill('02.01.2020');
 
-    await expect(page.getByText(DE_VEHICLE_STOCK.sale.saveStatus.saved)).toBeVisible();
+    await expect(page.getByText(deVehicleStock.sale.saveStatus.saved)).toBeVisible();
     expect(salePatches).toHaveLength(2);
     expect(salePatches[1]).toMatchObject({ gewaehrleistung_shortened_negotiated: true });
     await testInfo.attach('sale-shortening-saved-after-registration-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
