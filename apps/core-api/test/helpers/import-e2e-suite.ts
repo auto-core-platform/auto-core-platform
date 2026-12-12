@@ -198,6 +198,16 @@ export function createImportTestClient(
     rows: Record<string, string>[],
     role: Extract<TenantMemberRole, 'SALES' | 'TECH'>,
   ): Promise<void> {
+    const rowsUrl = `/api/imports/${jobId}/rows`;
+    // Tenant admin: valid query params are accepted, malformed ones are a 400.
+    await request(suite.app.getHttpServer())
+      .get(`${rowsUrl}?limit=50&page=1&action=CREATE&hasErrors=true`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    await request(suite.app.getHttpServer())
+      .get(`${rowsUrl}?limit=abc`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
     await suite.prisma.tenantMember.updateMany({
       where: { tenant_id: suite.tenant.tenantId },
       data: { role },
@@ -211,6 +221,17 @@ export function createImportTestClient(
       .post(`/api/imports/${jobId}/apply`)
       .set('Authorization', `Bearer ${restrictedToken}`)
       .expect(403);
+    for (const query of ['', '?limit=50&page=1&action=CREATE&hasErrors=true']) {
+      await request(suite.app.getHttpServer())
+        .get(`${rowsUrl}${query}`)
+        .set('Authorization', `Bearer ${restrictedToken}`)
+        .expect(403);
+    }
+    // Validation runs in the controller before the role check: 400 wins over 403.
+    await request(suite.app.getHttpServer())
+      .get(`${rowsUrl}?limit=abc`)
+      .set('Authorization', `Bearer ${restrictedToken}`)
+      .expect(400);
   }
 
   async function applyWithTotals(

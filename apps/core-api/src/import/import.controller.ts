@@ -312,8 +312,14 @@ export class ImportController {
 
   @Get(':id/rows')
   @ApiOperation({ summary: 'List dry-run rows for an import job' })
-  @ApiQuery({ name: 'page', required: false })
-  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'page', required: false, type: Number, minimum: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    minimum: 1,
+    maximum: 200,
+  })
   @ApiQuery({ name: 'action', required: false, enum: ImportRowAction })
   @ApiQuery({ name: 'hasErrors', required: false, type: Boolean })
   @ApiOkResponse({ type: ImportJobRowsResponseDto })
