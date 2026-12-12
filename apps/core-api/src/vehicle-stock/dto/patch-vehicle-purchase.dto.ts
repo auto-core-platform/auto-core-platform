@@ -11,6 +11,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { MaxVehiclePrice } from './vehicle-price-limit.js';
 import { Transform, Type } from 'class-transformer';
 import { VehiclePurchaseSellerType } from '@prisma/client';
 
@@ -121,6 +122,7 @@ export class PatchVehiclePurchaseDto {
   @IsOptional()
   @IsNumber()
   @Min(0.01)
+  @MaxVehiclePrice()
   purchase_price?: number;
 
   @ApiPropertyOptional()

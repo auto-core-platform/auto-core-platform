@@ -676,6 +676,7 @@
   "SALES_PICK_ORDER_CLOSED": "Ein fakturierter Auftrag kann nicht kommissioniert werden.",
   "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",
   "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
+  "VEHICLE_PRICE_TOO_LARGE": "Preis zu hoch (max. 9.999.999.999,99).",
   "PART_REQUEST_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
   "PURCHASE_INVOICE_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
   "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": "Preis zu hoch (max. {{max}}).",
