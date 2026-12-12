@@ -325,7 +325,7 @@ export default function VehicleStockReportsPage() {
   const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1, sort: '' })
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
-  const actionRecord = { tab, page, pageCount: totalPages }
+  const actionRecord = { tab, page, pageCount: totalPages, rangeInvalid }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
     exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
@@ -334,7 +334,7 @@ export default function VehicleStockReportsPage() {
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
-  usePublishVehicleStockReportsRecord(tab, page, totalPages)
+  usePublishVehicleStockReportsRecord(tab, page, totalPages, rangeInvalid)
 
   const siteHeader: ReportHeader[] = scope.columnHeader(t('reports.site')).map((label) => ({ label }))
   const siteCell = (siteId: string | null) => scope.columnCell(siteId, emDash)
@@ -487,7 +487,7 @@ function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sor
         {rangeField('from')}
         {rangeField('to')}
       </div>
-      {range.invalid ? <p className="text-sm text-muted-foreground">{t('reports.rangePrompt')}</p> : <>
+      {range.invalid ? null : <>
       <MarginTotalsCard totals={marginReport.isError ? undefined : marginReport.data?.totals} formatMoney={formatMoney} />
       <GuardedReportTable
         query={marginReport}

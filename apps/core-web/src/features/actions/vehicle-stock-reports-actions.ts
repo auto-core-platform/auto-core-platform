@@ -14,6 +14,8 @@ export type VehicleStockReportsActionRecord = {
   tab: VehicleStockReportTab
   page: number
   pageCount: number
+  /** Von/Bis of the margin report is empty or reversed: export and paging would act on a range that is not shown. */
+  rangeInvalid?: boolean
 }
 
 export type VehicleStockReportsActionContext = {
@@ -71,6 +73,7 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('reports.exportCsv'),
     icon: Download,
+    isEnabled: (record) => !record.rangeInvalid,
     run: (_record, { exportCsv: run }) => run(),
   })
   const showAge = reportsAction({
@@ -89,14 +92,14 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     id: ENTITY_ACTION_IDS.vehicleStockReportsPreviousPage,
     kind: 'run',
     label: t('reports.paginationPrev'),
-    isEnabled: (record) => record.page > 1,
+    isEnabled: (record) => record.page > 1 && !record.rangeInvalid,
     run: (_record, { changePage }) => changePage(-1),
   })
   const nextPage = reportsAction({
     id: ENTITY_ACTION_IDS.vehicleStockReportsNextPage,
     kind: 'run',
     label: t('reports.paginationNext'),
-    isEnabled: (record) => record.page < record.pageCount,
+    isEnabled: (record) => record.page < record.pageCount && !record.rangeInvalid,
     run: (_record, { changePage }) => changePage(1),
   })
   const bucketAction = (bucket: string, label: string) =>

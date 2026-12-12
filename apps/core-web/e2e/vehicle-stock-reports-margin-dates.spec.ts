@@ -49,6 +49,7 @@ for (const width of [375, 1280]) {
     await expect(page.getByLabel('Von', { exact: true })).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toHaveCount(0);
     expect(marginRequests.length).toBe(before);
+    await expect(page.getByRole('button', { name: 'CSV exportieren' })).toBeDisabled();
     await testInfo.attach(`margin-range-from-after-to-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
@@ -70,4 +71,16 @@ test('margin report: an emptied Bis shows "Zeitraum wählen" and sends no reques
   await page.getByLabel('Bis', { exact: true }).fill('01.07.2026');
   await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toBeVisible();
   await expect.poll(() => marginRequests.length).toBeGreaterThan(before);
+});
+
+test('margin report: a deep link with Von after Bis shows the field hint and sends no request', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  const marginRequests: string[] = [];
+  await mockVehicleStockReports(page, { onMarginRequest: (url) => marginRequests.push(url) });
+  await page.goto('/vehicle-stock/reports?tab=margin&from=2026-12-31&to=2026-01-01');
+  await expect(page.getByRole('alert').filter({ hasText: '„Von“ liegt nach „Bis“' })).toBeVisible();
+  await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'CSV exportieren' })).toBeDisabled();
+  expect(marginRequests).toHaveLength(0);
+  await testInfo.attach('margin-range-deep-link-from-after-to-de-375', { body: await page.screenshot(), contentType: 'image/png' });
 });

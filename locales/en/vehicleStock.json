@@ -315,7 +315,6 @@
     "to": "To",
     "rangeFromAfterTo": "“From” is after “To”",
     "rangeEmpty": "Pick a date",
-    "rangePrompt": "Check the date range",
     "page": "Page",
     "of": "of",
     "roles": {
