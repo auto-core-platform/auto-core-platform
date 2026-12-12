@@ -66,5 +66,31 @@ for (const viewport of VIEWPORTS) {
         contentType: 'image/png',
       })
     })
+
+    test(`WHEN login is opened THEN (AUT-2270) the root is one viewport tall and sign-in is reachable (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.route('**/src/lib/runtime-flags.ts*', async (route) => {
+        const response = await route.fetch()
+        let text = await response.text()
+        text = text.replace('import.meta.env.VITE_E2E_SKIP_AUTH === "true"', 'false')
+        text = text.replace("import.meta.env.VITE_E2E_SKIP_AUTH === 'true'", 'false')
+        await route.fulfill({ response, body: text })
+      })
+      await page.route('**/identitytoolkit.googleapis.com/**', (route) => route.abort())
+      await page.route('**/securetoken.googleapis.com/**', (route) => route.abort())
+      await page.goto('/login')
+
+      const signIn = page.getByRole('button', { name: DE_SHELL.login.signIn })
+      await expect(signIn).toBeVisible({ timeout: 10000 })
+      await signIn.scrollIntoViewIfNeeded()
+      const metrics = await page.locator('div.min-h-dvh').first().evaluate((el) => ({
+        minHeight: getComputedStyle(el).minHeight,
+        height: el.getBoundingClientRect().height,
+        overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }))
+      expect(metrics.minHeight).toBe(`${viewport.height}px`)
+      expect(metrics.height).toBeGreaterThanOrEqual(viewport.height)
+      expect(metrics.overflowX).toBeLessThanOrEqual(0)
+      await testInfo.attach(`dvh-login-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 }
