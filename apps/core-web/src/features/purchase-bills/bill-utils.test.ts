@@ -11,6 +11,7 @@ import {
   hasMissingUnitCost,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
+  summarizeReceiptInBill,
   getBillLineLimitError,
   calculateBillTotals,
   groupReceiptSummaries,
@@ -410,5 +411,19 @@ describe('getBillLineLimitError', () => {
       max: 99999.99,
     })
     expect(getBillLineLimitError({ ...manualLine, quantity: 99999, unitCost: 5000, taxRate: 20 })?.key).toBe('total')
+  })
+})
+
+describe('summarizeReceiptInBill', () => {
+  const line = (receiptId: string | undefined, quantity: number, unitCost: number): BillLine =>
+    ({ tempId: `${receiptId}-${quantity}`, source: 'receipt', receiptId, description: 'x', quantity, unitCost, taxRate: 20, taxCode: 'DOMESTIC' }) as BillLine
+
+  it('sums quantity, amount and lines of the given receipt only', () => {
+    const lines = [line('po-1', 6, 17), line('po-1', 2, 5), line('po-2', 9, 1)]
+    expect(summarizeReceiptInBill(lines, 'po-1')).toEqual({ lineCount: 2, quantity: 8, amount: 112 })
+  })
+
+  it('returns zeros when the receipt is not in the bill', () => {
+    expect(summarizeReceiptInBill([], 'po-1')).toEqual({ lineCount: 0, quantity: 0, amount: 0 })
   })
 })

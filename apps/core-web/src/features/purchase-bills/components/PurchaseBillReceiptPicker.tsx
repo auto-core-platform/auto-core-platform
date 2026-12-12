@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { summarizeReceiptInBill } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormModel }) {
@@ -38,6 +39,7 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
 
           {form.filteredReceiptSummaries.map((receipt) => {
             const isChecked = form.selectedReceiptIds.includes(receipt.id)
+            const inBill = isChecked ? summarizeReceiptInBill(form.lines, receipt.id) : null
             return (
               <label
                 key={receipt.id}
@@ -51,16 +53,23 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
                     }
                   />
                   <div className="flex flex-col">
-                    <span className="font-medium">{receipt.number}</span>
+                    <span className="font-medium">
+                      {t('purchaseBills.form.receiptOrder', { number: receipt.number })}
+                    </span>
                     <span className="text-xs text-muted-foreground">
-                      {t('shared.lineCountPending', {
-                        count: receipt.lineCount,
-                        qty: receipt.pendingQuantity,
-                      })}
+                      {inBill
+                        ? t('purchaseBills.form.receiptInBill', {
+                            count: inBill.lineCount,
+                            qty: inBill.quantity,
+                          })
+                        : t('shared.lineCountPending', {
+                            count: receipt.lineCount,
+                            qty: receipt.pendingQuantity,
+                          })}
                     </span>
                   </div>
                 </div>
-                <div className="text-sm font-medium">{formatCurrency(receipt.pendingAmount)}</div>
+                <div className="text-sm font-medium">{formatCurrency(inBill ? inBill.amount : receipt.pendingAmount)}</div>
               </label>
             )
           })}

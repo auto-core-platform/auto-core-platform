@@ -127,6 +127,16 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))
 }
 
+/** Quantity, net amount and line count a receipt contributes to the bill being edited. */
+export function summarizeReceiptInBill(lines: BillLine[], receiptId: string) {
+  const own = lines.filter((line) => line.receiptId === receiptId)
+  return {
+    lineCount: own.length,
+    quantity: own.reduce((sum, line) => sum + line.quantity, 0),
+    amount: own.reduce((sum, line) => sum + line.quantity * line.unitCost, 0),
+  }
+}
+
 function parseOrderUnitCost(value: string | undefined): number | undefined {
   if (value == null) return undefined
   const parsed = parseFloat(value)
