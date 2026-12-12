@@ -1,6 +1,7 @@
 {
   "generic": {
-    "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+    "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
+    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
   },
   "codes": {
     "ACCOUNTING_MAPPING_INCOMPLETE": "Die Buchhaltungszuordnung ist unvollständig.",

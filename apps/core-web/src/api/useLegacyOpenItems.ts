@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import type { components } from '@/api/generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -69,6 +70,7 @@ export function useLegacyOpenItemCustomerSummary(customerId: string, enabled: bo
 export async function fetchLegacyOpenItemsCsv(filter: LegacyOpenItemFilter): Promise<Blob> {
   const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/export?${buildLegacyOpenItemQuery(filter)}`, {
     headers: { Accept: 'text/csv', 'Accept-Language': i18n.language.startsWith('en') ? 'en' : 'de' },
+    timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
   })
   if (!response.ok) {
     await throwHttpError(response, i18n.t('finance:legacyOpenItems.exportFailed'))

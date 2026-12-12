@@ -3,12 +3,20 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createAppQueryClient, removeDomainQueries } from './query-client'
 import { mePermissionKeys } from './me-permissions'
+import { RequestTimeoutError } from './request-timeout'
 
 function forbidden() {
   return Object.assign(new Error('Forbidden'), { status: 403 })
 }
 
 describe('createAppQueryClient', () => {
+  it('WHEN a read times out THEN it is not retried, other failures are retried once', async () => {
+    const retry = createAppQueryClient().getDefaultOptions().queries?.retry as (count: number, error: unknown) => boolean
+    expect(retry(0, new RequestTimeoutError())).toBe(false)
+    expect(retry(0, new Error('boom'))).toBe(true)
+    expect(retry(1, new Error('boom'))).toBe(false)
+  })
+
   it('refetches the permissions once when API calls answer 403', async () => {
     const client = createAppQueryClient()
     const permissions = vi.fn().mockResolvedValue({ permissions: [] })

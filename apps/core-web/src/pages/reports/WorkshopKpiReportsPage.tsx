@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Button } from '@/components/ui/button'
+import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport, type WorkshopKpiReport } from '@/api/workshop-kpi-reports'
@@ -240,9 +241,11 @@ export default function WorkshopKpiReportsPage() {
         onCompareChange={setCompare}
       />
       {report.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
-        </p>
+        <DashboardCardError
+          showPlaceholder={false}
+          message={getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
+          onRetry={() => void report.refetch()}
+        />
       )}
       <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />

@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { authSessionKeys } from './auth-session'
+import { isRequestTimeoutError } from './request-timeout'
 import { mePermissionKeys, refetchMePermissions } from './me-permissions'
 
 function isForbidden(error: unknown): boolean {
@@ -31,7 +32,8 @@ export function createAppQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5, // 5 minutes
-        retry: 1,
+        // A timeout already waited the full limit: a second wait would double the time before the retry button shows.
+        retry: (failureCount, error) => failureCount < 1 && !isRequestTimeoutError(error),
       },
     },
   })
