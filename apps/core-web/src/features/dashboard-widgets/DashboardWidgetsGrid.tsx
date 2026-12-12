@@ -231,6 +231,12 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
+  const hiddenCount = widgets.length - visibleWidgets.length
+  const hiddenNote = hiddenCount > 0 ? (
+    <p className="text-sm text-muted-foreground" data-testid="widgets-hidden-note">
+      {t('dashboard.hiddenWidgets', { count: hiddenCount })}
+    </p>
+  ) : null
 
   if (isLoading) {
     return (
@@ -259,7 +265,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
 
-  if (widgets.length === 0) {
+  if (visibleWidgets.length === 0) {
     return (
       <>
       <Card>
@@ -273,6 +279,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
               {tw('dashboard.addWidget')}
             </Button>
           </div>
+          {hiddenNote}
         </CardContent>
       </Card>
       {picker}
@@ -319,6 +326,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         )
       })}
     </div>
+    {hiddenNote}
     {picker}
     </>
   )

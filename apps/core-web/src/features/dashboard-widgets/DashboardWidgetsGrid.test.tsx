@@ -99,6 +99,41 @@ describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
     expect(requestedUrls()).toEqual([])
   })
 
+  it('shows the empty state with the hidden count when only Pickerl widgets exist and the capability is off', () => {
+    mocks.capabilities = { nova: true, pickerl57a: false, kaufvertragAt: true, willhabenExport: true }
+    mocks.widgets = [widget('pickerl', '/vehicles/pickerl-due', { sourceKey: 'pickerl-due' })]
+
+    renderGrid()
+
+    expect(screen.getByText('Noch keine Widgets vorhanden.')).toBeInTheDocument()
+    expect(screen.getByTestId('widgets-hidden-note')).toHaveTextContent('1 Widget ist ausgeblendet, weil das Modul nicht aktiv ist.')
+    expect(requestedUrls()).toEqual([])
+  })
+
+  it('names the hidden count next to visible widgets', async () => {
+    mocks.capabilities = { nova: true, pickerl57a: false, kaufvertragAt: true, willhabenExport: true }
+    mocks.widgets = [
+      widget('a', '/vehicles'),
+      widget('p1', '/vehicles/pickerl-due', { sourceKey: 'pickerl-due' }),
+      widget('p2', '/vehicles/pickerl-due', { sourceKey: 'pickerl-due' }),
+    ]
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
+    expect(screen.getByTestId('widgets-hidden-note')).toHaveTextContent('2 Widgets sind ausgeblendet, weil das Modul nicht aktiv ist.')
+    expect(screen.queryByText('Noch keine Widgets vorhanden.')).not.toBeInTheDocument()
+  })
+
+  it('shows no hidden note when nothing is hidden', async () => {
+    mocks.widgets = [widget('a', '/vehicles')]
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
+    expect(screen.queryByTestId('widgets-hidden-note')).not.toBeInTheDocument()
+  })
+
   it('makes one request for widgets that need the same API URL', async () => {
     mocks.widgets = ['a', 'b', 'c', 'd', 'e'].map((id) => widget(id, '/vehicles'))
 
