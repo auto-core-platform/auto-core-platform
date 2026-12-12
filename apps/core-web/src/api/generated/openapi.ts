@@ -8159,6 +8159,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/margin-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate a sample retail price with the active rules (same logic as the price list import) */
+        post: operations["MarginRuleController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/margin-rules/{id}": {
         parameters: {
             query?: never;
@@ -18879,6 +18896,11 @@ export interface components {
             hasPartsCredential: boolean;
             /** @description Whether OEM labor credentials are configured in tenant secrets. */
             hasLaborCredential: boolean;
+            /**
+             * @description Minutes per AW for makes of this concern. Null falls back to the tenant default.
+             * @example 5
+             */
+            awMinutes?: number | null;
             /** @description Vehicle-make brands assigned to this OEM concern. */
             memberMakes: components["schemas"]["CatalogProviderMemberMakeDto"][];
         };
@@ -18929,6 +18951,11 @@ export interface components {
              *     ]
              */
             memberBrandIds: number[];
+            /**
+             * @description Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.
+             * @example 5
+             */
+            awMinutes?: number | null;
         };
         UpdateCatalogProviderSettingsDto: {
             /** @description Default vehicle identity adapter id. */
@@ -20037,6 +20064,42 @@ export interface components {
              */
             threshold_percent?: number;
         };
+        PreviewMarginRuleDto: {
+            /**
+             * @description Sample cost price (EK)
+             * @example 12.35
+             */
+            cost: number;
+            /**
+             * @description Sample supplier RRP (UVP)
+             * @example 24.9
+             */
+            rrp?: number;
+            /** @description Sample brand ID */
+            brand_id?: number;
+            /** @description Sample revenue group ID */
+            revenue_group_id?: number;
+        };
+        MarginRulePreviewResponseDto: {
+            /** @description Whether a rule matches the sample */
+            matched: boolean;
+            /** @description Cost used for the calculation, rounded to cents */
+            cost: number;
+            rule_id?: string | null;
+            rule_name?: string | null;
+            /**
+             * @description COST = cost plus markup, RRP = supplier UVP
+             * @enum {string|null}
+             */
+            basis?: "COST" | "RRP" | null;
+            markup_percent?: number | null;
+            /** @description Price before rounding */
+            raw_price?: number | null;
+            /** @enum {string|null} */
+            rounding?: "NONE" | "ROUND_90" | "ROUND_99" | "WHOLE_EURO" | null;
+            /** @description Final retail price after rounding */
+            retail_price?: number | null;
+        };
         /**
          * @description Price rounding strategy
          * @enum {string}
@@ -20400,6 +20463,13 @@ export interface components {
             metricCalculation?: "count" | "sum";
             metricField?: string;
         };
+        OnlineBookingSiteStatusDto: {
+            siteId: string;
+            name: string;
+            publicSlug: string | null;
+            /** @description True for the site the user is working in */
+            isActive: boolean;
+        };
         OnlineBookingRulesDto: {
             /** @description Earliest bookable slot, hours from now */
             minLeadHours: number;
@@ -20418,6 +20488,9 @@ export interface components {
             openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
+            siteName: string | null;
+            /** @description Booking link state of every site of the tenant; empty while online booking is off */
+            sites: components["schemas"]["OnlineBookingSiteStatusDto"][];
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
             emailDeliveryAvailable: boolean;
             /** @description Booking rules of the site; null while online booking is off or the site has no settings row */
@@ -20427,6 +20500,8 @@ export interface components {
             enabled?: boolean;
             /** @example werkstatt-wien */
             publicSlug?: string;
+            /** @description Creates the booking link of the active site if it has none */
+            createLink?: boolean;
             minLeadHours?: number;
             maxDaysAhead?: number;
             dailyOnlineCap?: number;
@@ -37290,6 +37365,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceJumpThresholdResponseDto"];
+                };
+            };
+        };
+    };
+    MarginRuleController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMarginRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarginRulePreviewResponseDto"];
                 };
             };
         };

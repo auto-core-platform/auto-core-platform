@@ -1,8 +1,13 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { MARGIN_RULE_ORDER } from './margin-rule.order.js';
 import { MarginRuleService } from './margin-rule.service.js';
 
 describe('MarginRuleService', () => {
@@ -61,6 +66,53 @@ describe('MarginRuleService', () => {
     });
   });
 
+  describe('preview', () => {
+    it('matches an active rule of the tenant and returns the calculation', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([
+        {
+          id: 'r1',
+          name: 'Kleinteile',
+          priority: 1,
+          brand_id: null,
+          revenue_group_id: null,
+          cost_min: null,
+          cost_max: new Prisma.Decimal(20),
+          markup_percent: new Prisma.Decimal(60),
+          use_supplier_rrp: false,
+          rounding: MarginRoundingStrategy.ROUND_90,
+          is_active: true,
+        },
+      ]);
+      const result = await service.preview({ cost: 12.35 });
+      expect(mockPrisma.marginRule.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', is_active: true },
+          orderBy: MARGIN_RULE_ORDER,
+        }),
+      );
+      expect(result).toMatchObject({
+        matched: true,
+        cost: 12.35,
+        rule_name: 'Kleinteile',
+        basis: 'COST',
+        markup_percent: 60,
+        rounding: 'ROUND_90',
+        retail_price: 19.9,
+      });
+      expect(result.raw_price).toBeCloseTo(19.76, 2);
+    });
+
+    it('reports no match when no rule applies', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([]);
+      const result = await service.preview({ cost: 12.35 });
+      expect(result).toMatchObject({
+        matched: false,
+        rule_name: null,
+        retail_price: null,
+      });
+    });
+  });
+
   describe('suggestRetail', () => {
     const rule = {
       id: 'rule-1',
@@ -113,6 +165,33 @@ describe('MarginRuleService', () => {
         where: { id: 'item-1', tenant_id: 'tenant-1' },
         select: { brand_id: true, revenue_group_id: true },
       });
+    });
+
+    it('names the rule whose price is shown for a cost just below a boundary', async () => {
+      mockPrisma.marginRule.findMany.mockResolvedValue([
+        {
+          ...rule,
+          id: 'a',
+          name: 'A',
+          priority: 0,
+          cost_max: new Prisma.Decimal('10.00'),
+          markup_percent: new Prisma.Decimal('50.00'),
+          rounding: MarginRoundingStrategy.NONE,
+        },
+        {
+          ...rule,
+          id: 'b',
+          name: 'B',
+          priority: 1,
+          cost_min: new Prisma.Decimal('10.00'),
+          cost_max: null,
+          markup_percent: new Prisma.Decimal('30.00'),
+          rounding: MarginRoundingStrategy.NONE,
+        },
+      ]);
+      // 9.996 rounds to 10.00 (cost_max is exclusive), so rule B applies to name and price.
+      const result = await service.suggestRetail({ cost_price: 9.996 });
+      expect(result).toEqual({ retail_price: 13, rule_name: 'B' });
     });
 
     it('returns no suggestion when no rule matches the cost', async () => {
@@ -208,7 +287,10 @@ describe('MarginRuleService', () => {
   describe('create', () => {
     it('creates a margin rule successfully with brand and revenue group', async () => {
       mockPrisma.brand.findFirst.mockResolvedValue({ id: 10, name: 'Bosch' });
-      mockPrisma.revenueGroup.findFirst.mockResolvedValue({ id: 20, name: 'Spare Parts' });
+      mockPrisma.revenueGroup.findFirst.mockResolvedValue({
+        id: 20,
+        name: 'Spare Parts',
+      });
 
       const createdRow = {
         id: 'rule-new',
@@ -527,7 +609,9 @@ describe('MarginRuleService', () => {
     it('throws NotFoundException if rule does not exist or belongs to another tenant', async () => {
       mockPrisma.marginRule.deleteMany.mockResolvedValue({ count: 0 });
 
-      await expect(service.delete('missing-rule')).rejects.toThrow(NotFoundException);
+      await expect(service.delete('missing-rule')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('throws ForbiddenException if non-admin (TECH) tries to delete', async () => {
@@ -537,7 +621,9 @@ describe('MarginRuleService', () => {
         role: 'TECH',
       });
 
-      await expect(service.delete('rule-1')).rejects.toThrow(ForbiddenException);
+      await expect(service.delete('rule-1')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 

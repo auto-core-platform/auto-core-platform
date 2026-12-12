@@ -914,6 +914,7 @@
   "bankReconciliation": {
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
+    "uploadFormatHint": "Format: camt.053 (XML) – im Online-Banking unter „Kontoauszug exportieren“",
     "uploading": "Wird hochgeladen…",
     "uploadCredits_one": "{{count}} Gutschrift zum Abgleich",
     "uploadCredits_other": "{{count}} Gutschriften zum Abgleich",
@@ -1134,7 +1135,6 @@
     "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
-    "loading": "Wird geladen…",
     "empty": "Keine offenen Posten.",
     "total": "Summe offen: {{amount}}",
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
