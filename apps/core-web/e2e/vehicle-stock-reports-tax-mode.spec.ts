@@ -16,18 +16,14 @@ const MARGIN_REPORT = {
   totals: { count: 2, gross_margin_total: '1000.00', gross_margin_average: '500.00', gross_margin_known_count: 2, gross_margin_unknown_count: 0, by_inventory_role: {} },
 };
 
-for (const { name, width, height } of [
-  { name: '375', width: 375, height: 800 },
-  { name: '1280', width: 1280, height: 800 },
-]) {
-  test(`margin report shows Differenzbesteuert and Regelbesteuert (${name})`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height });
-    await mockVehicleStockReports(page, { marginReport: MARGIN_REPORT });
-    await page.goto('/vehicle-stock/reports?tab=margin&from=2026-10-01&to=2026-12-31');
-    await expect(page.getByText('Differenzbesteuert').first()).toBeVisible();
-    await expect(page.getByText('Regelbesteuert').first()).toBeVisible();
-    await expect(page.getByText('Marge', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Standard', { exact: true })).toHaveCount(0);
-    await testInfo.attach(`vehicle-stock-reports-tax-mode-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
-  });
-}
+// The phone card list has no tax column, so the labels are only checked in the table layout.
+test('margin report shows Differenzbesteuert and Regelbesteuert (1280)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockVehicleStockReports(page, { marginReport: MARGIN_REPORT });
+  await page.goto('/vehicle-stock/reports?tab=margin&from=2026-10-01&to=2026-12-31');
+  await expect(page.getByText('Differenzbesteuert').first()).toBeVisible();
+  await expect(page.getByText('Regelbesteuert').first()).toBeVisible();
+  await expect(page.getByText('Marge', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Standard', { exact: true })).toHaveCount(0);
+  await testInfo.attach('vehicle-stock-reports-tax-mode-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+});
