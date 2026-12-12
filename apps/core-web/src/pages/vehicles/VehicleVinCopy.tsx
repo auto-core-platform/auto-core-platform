@@ -10,7 +10,7 @@ export function VehicleVinCopy({ vin }: { vin: string }) {
 
   return (
     <span className='inline-flex items-center gap-1'>
-      <span>{t('detail.vinLabel', { vin })}</span>
+      <span className='whitespace-nowrap'>{t('detail.vinLabel', { vin })}</span>
       <RegistryActionButton
         variant='ghost'
         size='icon'

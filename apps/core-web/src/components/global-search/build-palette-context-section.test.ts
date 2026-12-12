@@ -29,6 +29,7 @@ import {
 } from '@/features/interaction/undo-eligible-entry-store'
 import { triggerBlobDownload } from '@/lib/download'
 import { i18n } from '@/lib/i18n'
+import { toast } from 'sonner'
 import { buildPaletteContextSection } from './build-palette-context-section'
 
 vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
@@ -1197,5 +1198,48 @@ describe('vendor palette context (AUT-1835)', () => {
     expect(toggle?.label).toBe('Aktivieren')
     toggle!.onSelect()
     expect(onSetActive).toHaveBeenCalledWith('vendor-1', true)
+  })
+})
+
+describe('vehicle palette context: VIN copy (AUT-1761)', () => {
+  function vehicleSection(vin: string | null) {
+    const vehicle = { id: 'veh-1', make: 'Audi', model: 'A3', year: 2020, vin, plate: 'W-7741UA' } as never
+    return buildPaletteContextSection(
+      { entity: 'vehicle', id: 'veh-1' },
+      accessForRole('OWNER'),
+      '',
+      { vehicle },
+      translations,
+      { vehicle: { navigate: vi.fn(), t: translations.vehicles } } as never,
+    )
+  }
+
+  beforeEach(() => {
+    vi.spyOn(toast, 'success').mockImplementation(() => 1)
+    vi.spyOn(toast, 'error').mockImplementation(() => 1)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('offers VIN copy for a vehicle with a VIN, copies it and confirms with a toast', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const item = vehicleSection('WAUZZZ8V1KA123456')?.items.find((entry) => entry.id === ENTITY_ACTION_IDS.vehicleCopyVin)
+    expect(item?.label).toBe('FIN kopieren')
+    item!.onSelect()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('FIN kopiert.'))
+    expect(writeText).toHaveBeenCalledWith('WAUZZZ8V1KA123456')
+    vi.unstubAllGlobals()
+  })
+
+  it('reports a failed copy with an error toast', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    vehicleSection('WAUZZZ8V1KA123456')!.items.find((entry) => entry.id === ENTITY_ACTION_IDS.vehicleCopyVin)!.onSelect()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('FIN')))
+    vi.unstubAllGlobals()
+  })
+
+  it('does not offer VIN copy without a VIN', () => {
+    const ids = vehicleSection(null)?.items.map((entry) => entry.id) ?? []
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.vehicleCopyVin)
   })
 })

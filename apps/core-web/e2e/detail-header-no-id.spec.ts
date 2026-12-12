@@ -99,10 +99,13 @@ test.describe('Detail headers show business identifiers (AUT-1761)', () => {
     const copy = page.getByRole('button', { name: deVehicles.detail.copyVinAria })
     expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await copy.click()
-    await expect(page.getByText(deVehicles.detail.vinCopied)).toBeVisible()
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: deVehicles.detail.vinCopied })
+    await expect(toast).toBeVisible()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(VIN)
+    // Let the enter animation finish so the toast text is fully opaque and readable.
+    await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
     await testInfo.attach('aut-1761-vehicle-vin-copied-de-375', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
   })
