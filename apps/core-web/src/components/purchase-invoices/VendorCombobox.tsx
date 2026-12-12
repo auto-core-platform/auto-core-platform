@@ -29,12 +29,11 @@ interface VendorComboboxProps {
     /** Filter use: adds an entry that resets the vendor, shown with this label. */
     clearLabel?: string
     onClear?: () => void
-    id?: string
-    invalid?: boolean
-    describedBy?: string
+    /** Extra props for the trigger button (id, aria-invalid, aria-describedby ...). */
+    triggerProps?: React.ComponentProps<typeof Button>
 }
 
-export function VendorCombobox({ value, onChange, clearLabel, onClear, id, invalid, describedBy }: VendorComboboxProps) {
+export function VendorCombobox({ value, onChange, clearLabel, onClear, triggerProps }: VendorComboboxProps) {
   const { t } = useTranslation('finance')
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
@@ -56,14 +55,11 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear, id, inval
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          id={id}
+          {...triggerProps}
           role="combobox"
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={describedBy}
-          aria-required={id ? true : undefined}
           aria-expanded={open}
           aria-label={onClear ? clearLabel : undefined}
-          className={cn(onClear ? "h-11 w-full justify-between md:h-8 md:w-56" : "w-full justify-between", invalid && "border-destructive")}
+          className={cn(onClear ? "h-11 w-full justify-between md:h-8 md:w-56" : "w-full justify-between", triggerProps?.className)}
         >
           {selectedVendor ? selectedVendor.name : (onClear ? clearLabel : t('purchaseInvoices.vendorCombobox.placeholder'))}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />

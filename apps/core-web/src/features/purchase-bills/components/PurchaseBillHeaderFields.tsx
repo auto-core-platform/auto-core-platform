@@ -8,8 +8,19 @@ import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
+import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
 import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
+
+function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillFormErrorKey }) {
+  const { t } = useTranslation('finance')
+  if (!messageKey) return null
+  return (
+    <p id={id} role="alert" className="text-sm text-destructive">
+      {t(messageKey)}
+    </p>
+  )
+}
 
 const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
 
@@ -34,17 +45,17 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           {t('columns.vendor')}
         </Label>
         <VendorCombobox
-          id="vendor-combobox"
           value={form.vendorId}
           onChange={form.handleVendorChange}
-          invalid={Boolean(form.requiredErrors.vendor)}
-          describedBy={form.requiredErrors.vendor ? 'vendor-combobox-error' : undefined}
+          triggerProps={{
+            id: 'vendor-combobox',
+            'aria-required': true,
+            'aria-invalid': form.requiredErrors.vendor ? true : undefined,
+            'aria-describedby': form.requiredErrors.vendor ? 'vendor-combobox-error' : undefined,
+            className: 'aria-[invalid=true]:border-destructive',
+          }}
         />
-        {form.requiredErrors.vendor && (
-          <p id="vendor-combobox-error" role="alert" className="text-sm text-destructive">
-            {t(form.requiredErrors.vendor)}
-          </p>
-        )}
+        <FieldError id="vendor-combobox-error" messageKey={form.requiredErrors.vendor} />
       </div>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="space-y-2">
@@ -72,11 +83,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             className="aria-[invalid=true]:border-destructive"
             placeholder={t('purchaseBills.form.vendorBillPlaceholder')}
           />
-          {form.requiredErrors.number && (
-            <p id="vendorInvoiceNumber-error" role="alert" className="text-sm text-destructive">
-              {t(form.requiredErrors.number)}
-            </p>
-          )}
+          <FieldError id="vendorInvoiceNumber-error" messageKey={form.requiredErrors.number} />
           {duplicate && (
             <p
               id="vendorInvoiceNumber-duplicate"

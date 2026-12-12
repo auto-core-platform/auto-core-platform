@@ -119,6 +119,18 @@ function focusFirstRequiredField(errors: PurchaseBillRequiredErrors) {
   requestAnimationFrame(() => document.getElementById(REQUIRED_FIELD_FOCUS_IDS[first])?.focus())
 }
 
+function useRequiredFieldErrors(vendorId: string, vendorInvoiceNumber: string, linesCount: number) {
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+  const errors = getRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesCount)
+  return {
+    requiredErrors: submitAttempted ? errors : {},
+    handleInvalid: () => {
+      setSubmitAttempted(true)
+      focusFirstRequiredField(errors)
+    },
+  }
+}
+
 function isRequiredFieldError(key: PurchaseBillFormErrorKey) {
   return (
     key === 'purchaseBills.form.vendorRequired' ||
@@ -301,6 +313,28 @@ export function usePurchaseBillQuickEntry() {
   }
 }
 
+function checkBillBeforeSubmit(params: {
+  vendorId: string
+  vendorInvoiceNumber: string
+  invoiceDate: string
+  dueDate: string
+  lines: BillLine[]
+  onInvalid?: () => void
+}): boolean {
+  const { valid, errorKey } = validatePurchaseBillForm(
+    params.vendorId,
+    params.vendorInvoiceNumber,
+    params.lines.length,
+    hasMissingUnitCost(params.lines),
+    { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
+  )
+  if (valid || !errorKey) return true
+  // Required fields are marked at the field (AUT-1546); other errors keep the toast.
+  params.onInvalid?.()
+  if (!isRequiredFieldError(errorKey)) toast.error(i18n.t(errorKey, { ns: 'finance' }))
+  return false
+}
+
 export async function executeCreatePurchaseBillDraft(params: {
   vendorId: string
   vendorInvoiceNumber: string
@@ -314,19 +348,7 @@ export async function executeCreatePurchaseBillDraft(params: {
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
 }) {
-  const { valid, errorKey } = validatePurchaseBillForm(
-    params.vendorId,
-    params.vendorInvoiceNumber,
-    params.lines.length,
-    hasMissingUnitCost(params.lines),
-    { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
-  )
-  if (!valid && errorKey) {
-    // Required fields are marked at the field (AUT-1546); other errors keep the toast.
-    if (params.onInvalid) params.onInvalid()
-    if (!isRequiredFieldError(errorKey)) toast.error(i18n.t(errorKey, { ns: 'finance' }))
-    return
-  }
+  if (!checkBillBeforeSubmit(params)) return
 
   try {
     params.setIsCreating(true)
@@ -375,19 +397,7 @@ export async function executePostPurchaseBill(params: {
   setIsPosting: (val: boolean) => void
   onInvalid?: () => void
 }) {
-  const { valid, errorKey } = validatePurchaseBillForm(
-    params.vendorId,
-    params.vendorInvoiceNumber,
-    params.lines.length,
-    hasMissingUnitCost(params.lines),
-    { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
-  )
-  if (!valid && errorKey) {
-    // Required fields are marked at the field (AUT-1546); other errors keep the toast.
-    if (params.onInvalid) params.onInvalid()
-    if (!isRequiredFieldError(errorKey)) toast.error(i18n.t(errorKey, { ns: 'finance' }))
-    return
-  }
+  if (!checkBillBeforeSubmit(params)) return
 
   try {
     params.setIsPosting(true)
@@ -656,7 +666,6 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
   const [receiptFilter, setReceiptFilter] = useState('')
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
-  const [submitAttempted, setSubmitAttempted] = useState(false)
 
   const quickEntry = usePurchaseBillQuickEntry()
   const vendorData = usePurchaseBillVendorData(
@@ -760,17 +769,11 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     queueSave({ vendorId: nextVendorId, lines: [] }, true)
   }
 
-  const handleInvalid = () => {
-    setSubmitAttempted(true)
-    focusFirstRequiredField(getRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length))
-  }
-  const requiredErrors: PurchaseBillRequiredErrors = submitAttempted
-    ? getRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
-    : {}
+  const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
   const handleCreateDraft = () =>
     executeCreatePurchaseBillDraft({
-      onInvalid: handleInvalid,
+      onInvalid: required.handleInvalid,
       vendorId,
       vendorInvoiceNumber,
       invoiceDate,
@@ -801,7 +804,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
       abortInFlightSave,
       onSuccess,
       setIsPosting,
-      onInvalid: handleInvalid,
+      onInvalid: required.handleInvalid,
     })
   }
 
@@ -817,7 +820,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     isEdit,
     initialData,
     onCancel,
-    requiredErrors,
+    requiredErrors: required.requiredErrors,
     vendorId,
     vendorInvoiceNumber,
     setVendorInvoiceNumber,
