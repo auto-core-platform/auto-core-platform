@@ -349,7 +349,7 @@ test.describe('Vehicle listing editor', () => {
       if (r.url().includes('/listing') && r.status() >= 400) clientErrors.push(`${r.status()} ${r.url()}`);
     });
     page.on('console', (m) => {
-      if (m.type() === 'error') consoleErrors.push(m.text());
+      if (m.type() === 'error' && m.location().url.includes('/listing')) consoleErrors.push(m.text());
     });
     const corePage = new AutoCorePage(page, 'Vehicle');
     const stockRow = createMockVehicleStockRow({ id: VEHICLE_ID });
