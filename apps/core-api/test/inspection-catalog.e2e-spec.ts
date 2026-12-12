@@ -1,10 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import type { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AppModule } from '../src/app.module.js';
-import { InspectionCatalogService } from '../src/inspection-catalog/inspection-catalog.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { parseApiKeyToken } from '../src/public-api/api-keys/api-key-token.js';
 import {
@@ -596,12 +596,11 @@ describe('Inspection catalogue (e2e)', () => {
         });
       expect(await versionCount()).toBe(0);
 
-      type TxFn = (tx: Record<string, unknown>) => Promise<unknown>;
-      const original = basePrisma.$transaction.bind(basePrisma) as (
-        fn: TxFn,
-        ...rest: unknown[]
-      ) => Promise<unknown>;
-      const zeroRowImportUpdate = (tx: Record<string, unknown>) =>
+      type TxFn = (tx: Prisma.TransactionClient) => Promise<unknown>;
+      const original = basePrisma.client.$transaction.bind(
+        basePrisma.client,
+      ) as (fn: TxFn, ...rest: unknown[]) => Promise<unknown>;
+      const zeroRowImportUpdate = (tx: Prisma.TransactionClient) =>
         new Proxy(tx, {
           get: (target, prop) => {
             const value = Reflect.get(target, prop) as unknown;
@@ -616,23 +615,17 @@ describe('Inspection catalogue (e2e)', () => {
             });
           },
         });
-      const service = app.get<{ prisma: PrismaService }>(
-        InspectionCatalogService,
-      );
-      const restore = service.prisma;
-      service.prisma = new Proxy(restore, {
-        get: (target, prop) =>
-          prop === '$transaction'
-            ? (fn: TxFn, ...rest: unknown[]) =>
-                original((tx) => fn(zeroRowImportUpdate(tx)), ...rest)
-            : (Reflect.get(target, prop) as unknown),
-      });
+      const spy = jest
+        .spyOn(basePrisma.client, '$transaction')
+        .mockImplementation((fn, ...rest) =>
+          original((tx) => fn(zeroRowImportUpdate(tx)), ...rest),
+        );
 
       let response;
       try {
         response = await activateCatalogue(preview.body);
       } finally {
-        service.prisma = restore;
+        spy.mockRestore();
       }
 
       expect(response.status).toBe(409);
