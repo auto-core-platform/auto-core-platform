@@ -85,6 +85,19 @@ function getBookingForCell(
   )
 }
 
+/** Bar geometry of a day: `span` > 0 on the first visible day of a booking, with its visible length (>= 2). */
+function getBarForDay(booking: LeaveRequest | undefined, days: string[], date: string): { span: number } | undefined {
+  if (!booking) return undefined
+  const first = days[0]
+  const isStart = date === (booking.startOn > first ? booking.startOn : first)
+  if (!isStart) return { span: 0 }
+  const last = days[days.length - 1]
+  const end = booking.endOn < last ? booking.endOn : last
+  const length = days.indexOf(end) - days.indexOf(date) + 1
+  // A single short cell shows colour only; details come from the tooltip and the accessible name.
+  return { span: length >= 2 ? length : 0 }
+}
+
 export function TeamLeaveMonthGrid({
   month,
   employees,
@@ -182,6 +195,7 @@ export function TeamLeaveMonthGrid({
                 day={day}
                 today={today}
                 booking={getBooking(employee.id, day.date)}
+                bar={getBarForDay(getBooking(employee.id, day.date), days, day.date)}
                 canBook={canBook}
                 onEmptyCellClick={onEmptyCellClick}
                 onBookedCellClick={onBookedCellClick}

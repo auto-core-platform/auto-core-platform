@@ -88,7 +88,7 @@ describe('dashboard widget menu', () => {
     expect(screen.getByRole('menuitem', { name: 'Nach unten' })).not.toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('rejects an empty name when editing: error toast, dialog stays open, nothing saved', async () => {
+  it('rejects an empty name when editing: error at the field, dialog stays open, nothing saved', async () => {
     seed([{ id: 'a', name: 'Alpha' }])
     renderGrid()
 
@@ -96,7 +96,8 @@ describe('dashboard widget menu', () => {
     fireEvent.change(within(dialog).getByLabelText('Widget-Name'), { target: { value: '   ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
 
-    expect(toastMocks.error).toHaveBeenCalledWith('Bitte geben Sie einen Widget-Namen ein.')
+    expect(within(dialog).getByLabelText('Widget-Name')).toHaveAttribute('aria-invalid', 'true')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Bitte geben Sie einen Widget-Namen ein.')
     expect(screen.getByRole('dialog', { name: 'Widget bearbeiten' })).toBeInTheDocument()
     expect(stored().map((w) => w.name)).toEqual(['Alpha'])
   })

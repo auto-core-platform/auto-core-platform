@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 import {
   createMockAccountingExportPreview,
   createMockAccountingExportRun,
@@ -262,6 +265,60 @@ test.describe('Accounting export settings', () => {
     await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, 3, 1));
     await expect(page.getByRole('button', { name: 'Geschäftsjahr bis heute' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  for (const language of ['de', 'en'] as const) {
+    const copy = (language === 'de' ? DE_SETTINGS : enSettings).legalEntities.profile;
+    for (const system of [
+      { key: 'rzl', code: 'ACP-RZL-AT-EUR-1', format: 'RZL-FIBU-IMPORT-ACP-DRAFT-1' },
+      { key: 'bmd', code: 'ACP-BMD-AT-EUR-1', format: 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1' },
+    ] as const) {
+      test(`AUT-1310: profile shows the accounting system as a selection with read-only technical details (${system.key}, ${language})`, async ({ page }, testInfo) => {
+        const consoleErrors: string[] = [];
+        const failedResponses: string[] = [];
+        page.on('console', (message) => {
+          if (message.type() === 'error') consoleErrors.push(message.text());
+        });
+        page.on('response', (response) => {
+          if (response.url().includes('/api/') && response.status() >= 400) {
+            failedResponses.push(`${response.status()} ${response.url()}`);
+          }
+        });
+        await page.setViewportSize({ width: 375, height: 812 });
+        await page.addInitScript(
+          ({ key, value }) => window.localStorage.setItem(key, value),
+          { key: UI_LANGUAGE_STORAGE_KEY, value: language },
+        );
+        await ensureDefaultScopeContextHandshake(page);
+        await installAccountingExportMocks(page, { profileCode: system.code });
+        for (const path of ['/api/me/sites', '/api/saved-views']) {
+          await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+            route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+          );
+        }
+        await page.goto('/settings/finance?subtab=accounting-export');
+
+        const picker = page.locator('#profile-system');
+        await expect(picker).toHaveText(copy.system.options[system.key]);
+        expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect(page.locator('#profile-code')).toHaveCount(0);
+        await expect(page.locator('#profile-format-version')).toHaveCount(0);
+        if (system.key === 'bmd') {
+          await expect(
+            page.getByText(copy.unsupported.lead.replace('{{reason}}', copy.unsupported.bmd)),
+          ).toBeVisible();
+        }
+        await page.getByText(copy.technical.title).click();
+        await expect(page.getByTestId('profile-technical-details')).toContainText(system.code);
+        await expect(page.getByText(/serializer/i)).toHaveCount(0);
+        await testInfo.attach(`aut-1310-profile-system-${system.key}-${language}-375`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        });
+        expect(failedResponses).toEqual([]);
+        expect(consoleErrors).toEqual([]);
+      });
+    }
+  }
 
   test('403 preview shows scope message without leaking totals', async ({ page }) => {
     await installAccountingExportMocks(page, { previewStatus: 403 });

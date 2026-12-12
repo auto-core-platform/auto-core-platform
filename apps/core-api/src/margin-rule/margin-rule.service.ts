@@ -5,6 +5,15 @@ import {
 } from '@nestjs/common';
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { toMarginRuleItems } from './margin-rule-items.js';
+import {
+  findMatchingMarginRule,
+  retailFromCost,
+} from './retail-from-cost.util.js';
+import {
+  RetailSuggestionQueryDto,
+  RetailSuggestionResponseDto,
+} from './dto/retail-suggestion.dto.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import type { CreateMarginRuleDto } from './dto/create-margin-rule.dto.js';
@@ -58,6 +67,44 @@ export class MarginRuleService {
     });
 
     return rules.map((rule) => this.toResponseDto(rule));
+  }
+
+  /** Retail price suggested by the first matching active rule; same engine as the supplier import. */
+  async suggestRetail(
+    query: RetailSuggestionQueryDto,
+  ): Promise<RetailSuggestionResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const rules = await this.prisma.marginRule.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: { priority: 'asc' },
+    });
+    const items = toMarginRuleItems(rules);
+    const context = await this.suggestionContext(query, tenantId);
+    const matched = findMatchingMarginRule(query.cost_price, items, context);
+    const retail = retailFromCost(query.cost_price, null, items, context);
+    const ruleName =
+      rules.find((rule) => rule.id === matched?.id)?.name ?? null;
+    return {
+      retail_price: retail,
+      rule_name: retail === null ? null : ruleName,
+    };
+  }
+
+  /** Brand and revenue group for the rule match: explicit query values win, else the tenant's item. */
+  private async suggestionContext(
+    query: RetailSuggestionQueryDto,
+    tenantId: string,
+  ): Promise<{ brandId: number | null; revenueGroupId: number | null }> {
+    const item = query.item_id
+      ? await this.prisma.catalogItem.findFirst({
+          where: { id: query.item_id, tenant_id: tenantId },
+          select: { brand_id: true, revenue_group_id: true },
+        })
+      : null;
+    return {
+      brandId: query.brand_id ?? item?.brand_id ?? null,
+      revenueGroupId: query.revenue_group_id ?? item?.revenue_group_id ?? null,
+    };
   }
 
   async create(dto: CreateMarginRuleDto): Promise<MarginRuleResponseDto> {

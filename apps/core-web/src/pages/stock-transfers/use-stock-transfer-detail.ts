@@ -24,9 +24,10 @@ import {
   buildReceiveLines,
   buildReturnLines,
   buildShipLines,
+  findReceiveIssues,
   getTransferAccess,
 } from './stock-transfer-detail-logic'
-import type { TransferAccess } from './stock-transfer-detail-logic'
+import type { ReceiveLineIssues, TransferAccess } from './stock-transfer-detail-logic'
 import { buildMemberSiteIdSet, getLinesMissingShipSourceBins } from './stock-transfer-permissions'
 
 type QtyByLine = Record<string, string>
@@ -95,6 +96,10 @@ export function useTransferLabels(locations: StorageLocation[]) {
   return { locationLabelById }
 }
 
+function withoutIssue(issues: ReceiveLineIssues, lineId: string): ReceiveLineIssues {
+  return Object.fromEntries(Object.entries(issues).filter(([id]) => id !== lineId))
+}
+
 function lineSetter(update: Dispatch<SetStateAction<QtyByLine>>) {
   return (lineId: string, value: string) =>
     update((current) => ({ ...current, [lineId]: value }))
@@ -107,6 +112,7 @@ export function useTransferLineInputs() {
   const [returnQtyByLine, setReturnQtyByLine] = useState<QtyByLine>({})
   const [destLocationByLine, setDestLocationByLine] = useState<QtyByLine>({})
   const [sourceLocationByLine, setSourceLocationByLine] = useState<QtyByLine>({})
+  const [receiveIssues, setReceiveIssues] = useState<ReceiveLineIssues>({})
   const [lineError, setLineError] = useState<TransferLineError | null>(null)
 
   return {
@@ -118,9 +124,17 @@ export function useTransferLineInputs() {
     destLocationByLine,
     sourceLocationByLine,
     setApproveQty: lineSetter(setApproveQtyByLine),
-    setReceiveQty: lineSetter(setReceiveQtyByLine),
+    receiveIssues,
+    setReceiveIssues,
+    setReceiveQty: (lineId: string, value: string) => {
+      setReceiveQtyByLine((current) => ({ ...current, [lineId]: value }))
+      setReceiveIssues((current) => withoutIssue(current, lineId))
+    },
     setReturnQty: lineSetter(setReturnQtyByLine),
-    setDestLocation: lineSetter(setDestLocationByLine),
+    setDestLocation: (lineId: string, value: string) => {
+      setDestLocationByLine((current) => ({ ...current, [lineId]: value }))
+      setReceiveIssues((current) => withoutIssue(current, lineId))
+    },
     setSourceLocation: lineSetter(setSourceLocationByLine),
     clearReceiveQty: () => setReceiveQtyByLine({}),
   }
@@ -222,7 +236,9 @@ export function useFulfilmentActions(
         return
       }
       const lines = buildReceiveLines(transfer, inputs.receiveQtyByLine, inputs.destLocationByLine)
-      if (lines.length === 0) {
+      const issues = findReceiveIssues(transfer, inputs.receiveQtyByLine, inputs.destLocationByLine)
+      inputs.setReceiveIssues(issues)
+      if (lines.length === 0 || Object.values(issues).some((issue) => issue.dest)) {
         toast.error(t('inventory:stockTransfers.detail.toast.enterReceiveQty'))
         return
       }
