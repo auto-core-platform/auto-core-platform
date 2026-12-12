@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /** AUT-1500: labor lines lead with the description; placeholder codes ("AW") are hidden, real codes sit below. */
 const TASK_ID = '8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b'
@@ -69,11 +68,11 @@ for (const width of [375, 1280]) {
       await mockApis(page, [laborLine('l1', 'AW', 'Motoröl und Ölfilter wechseln', 0.6)])
       await new AutoCorePage(page, 'Mechanic').navigate(`/mechanic/tasks/${TASK_ID}`)
 
-      const card = page.locator('section, div').filter({ has: page.getByRole('heading', { name: deWorkshop.mechanic.taskDetail.labor.title }) }).last()
-      await expect(page.getByText('Motoröl und Ölfilter wechseln', { exact: true })).toBeVisible()
-      await expect(page.getByText('0,6 Std.', { exact: true })).toBeVisible()
+      const card = page.getByTestId('mechanic-labor-card')
+      await expect(card.getByText('Motoröl und Ölfilter wechseln', { exact: true })).toBeVisible()
+      await expect(card.getByText('0,6 Std.', { exact: true })).toBeVisible()
       await expect(card.getByText(/AW/)).toHaveCount(0)
-      await expect(page.getByText('0.6 Std.', { exact: true })).toHaveCount(0)
+      await expect(card.getByText('0.6 Std.', { exact: true })).toHaveCount(0)
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-labor-aw-hidden-de-${width}`, {
         body: await card.screenshot(),
@@ -86,13 +85,14 @@ for (const width of [375, 1280]) {
       await mockApis(page, [laborLine('l2', 'VW-1234', 'Bremsflüssigkeit wechseln', 1.5)])
       await new AutoCorePage(page, 'Mechanic').navigate(`/mechanic/tasks/${TASK_ID}`)
 
-      const description = page.getByText('Bremsflüssigkeit wechseln', { exact: true })
-      const code = page.getByText('VW-1234', { exact: true })
+      const card = page.getByTestId('mechanic-labor-card')
+      const description = card.getByText('Bremsflüssigkeit wechseln', { exact: true })
+      const code = card.getByText('VW-1234', { exact: true })
       await expect(description).toBeVisible()
       await expect(code).toBeVisible()
       const [descBox, codeBox] = [await description.boundingBox(), await code.boundingBox()]
       expect(codeBox!.y).toBeGreaterThan(descBox!.y)
-      await expect(page.getByText('1,5 Std.', { exact: true })).toBeVisible()
+      await expect(card.getByText('1,5 Std.', { exact: true })).toBeVisible()
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-labor-real-code-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),

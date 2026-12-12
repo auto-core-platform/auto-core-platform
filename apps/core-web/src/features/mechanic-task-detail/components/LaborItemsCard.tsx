@@ -19,7 +19,7 @@ export function LaborItemsCard({ laborItems }: { laborItems: LaborLine[] }) {
   if (laborItems.length === 0) return null
 
   return (
-    <Card>
+    <Card data-testid="mechanic-labor-card">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">{t('mechanic.taskDetail.labor.title')}</CardTitle>
       </CardHeader>
