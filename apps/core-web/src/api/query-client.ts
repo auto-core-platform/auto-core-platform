@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { authSessionKeys } from './auth-session'
+import { normalizeApiError } from './api-error'
 import { mePermissionKeys, refetchMePermissions } from './me-permissions'
 
 function isForbidden(error: unknown): boolean {
@@ -20,6 +21,13 @@ export function removeDomainQueries(client: QueryClient): void {
   })
 }
 
+/** Network and 5xx errors (and 408/429) are retried once; other 4xx answers will not change on a retry. */
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  const status = normalizeApiError(error)?.status
+  const retryable = status == null || status >= 500 || status === 408 || status === 429
+  return retryable && failureCount < 1
+}
+
 export function createAppQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
@@ -31,7 +39,7 @@ export function createAppQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5, // 5 minutes
-        retry: 1,
+        retry: shouldRetryQuery,
       },
     },
   })

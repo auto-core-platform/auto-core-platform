@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import type { TFunction } from 'i18next'
 import type { VoiceNoteState } from '../types'
+import { Textarea } from '@/components/ui/textarea'
 
 type VoiceNoteControlsProps = {
   voiceNoteState: VoiceNoteState
@@ -100,7 +101,7 @@ export function VoiceNoteControls({
       {voiceNoteState === 'draft-ready' && (
         <div className="mb-4 space-y-2 rounded-md border border-border p-3">
           <Label htmlFor="voice-note-draft">{t('mechanic.taskDetail.voiceNote.draftLabel')}</Label>
-          <textarea
+          <Textarea
             id="voice-note-draft"
             value={voiceDraftValue}
             onChange={(event) => onDraftChange(event.target.value)}
