@@ -142,7 +142,6 @@ describe('PurchaseBillsPage row context Delete', () => {
     renderPage()
 
     expect(screen.getByText(deFinance.purchaseBills.list.statusUnpaid)).toBeInTheDocument()
-    expect(deFinance.purchaseBills.list.statusUnpaid).toBe('Offen')
     // The toolbar quick filter keeps its own "Gebucht" label; the row badge must not.
     expect(within(screen.getByText('VB-006').closest('tr') as HTMLElement).queryByText('Gebucht')).not.toBeInTheDocument()
   })

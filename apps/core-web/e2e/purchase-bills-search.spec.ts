@@ -126,8 +126,12 @@ for (const viewport of [
       await mockSearchingApi(page)
       await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
       const row = rowLocator(page, viewport.width).filter({ hasText: 'ER-2026-0001' })
-      await expect(row.getByText('Offen', { exact: true })).toBeVisible()
+      const badge = row.getByText('Offen', { exact: true })
+      await expect(badge).toBeVisible()
       await expect(row.getByText('Gebucht')).toHaveCount(0)
+      // The table scrolls sideways and the phone list is long: bring the badge on screen so the image shows the THEN state.
+      await badge.scrollIntoViewIfNeeded()
+      await expect(badge).toBeInViewport()
       await attach(testInfo, `purchase-bills-status-open-list-de-${viewport.width}`, page)
 
       if (viewport.width >= 768) {
