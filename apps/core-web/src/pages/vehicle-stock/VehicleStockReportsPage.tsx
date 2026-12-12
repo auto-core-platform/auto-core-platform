@@ -354,7 +354,7 @@ export default function VehicleStockReportsPage() {
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
     resetFilters: () => update(tab === 'age'
       ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
-      : { ...yearToDateInputRange(), page: 1 }),
+      : { ...yearToDateInputRange(), seller: 'ALL', page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages, rangeInvalid)

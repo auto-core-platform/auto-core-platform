@@ -127,9 +127,9 @@ test.describe('Margin report by seller', () => {
     await page.goto(`/vehicle-stock/reports?tab=margin&seller=${OTHER_ID}`);
 
     await expect(page.getByRole('combobox', { name: deVehicleStock.seller.label })).toHaveValue(OTHER_ID);
-    await expect(page.getByText(deVehicleStock.reports.empty)).toBeVisible();
+    await expect(page.getByText(deVehicleStock.reports.emptyMargin)).toBeVisible();
     await expect(page.getByTestId('margin-seller-totals')).toHaveCount(0);
-    await page.getByText(deVehicleStock.reports.empty).scrollIntoViewIfNeeded();
+    await page.getByText(deVehicleStock.reports.emptyMargin).scrollIntoViewIfNeeded();
     await testInfo.attach('margin-report-seller-empty-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
