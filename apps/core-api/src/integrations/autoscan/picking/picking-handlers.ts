@@ -8,23 +8,27 @@ import {
 } from '../soap/scanner-operation-handler.js';
 import { serializeField, serializeGroup } from '../soap/soap-response.js';
 import { readString } from '../soap/soap-xml.js';
+import { parsePickInput, readListNumber } from './picking-input.js';
 import {
+  serializePickingLine,
   serializePickingList,
   serializePickingSummary,
 } from './picking-serializer.js';
 import { pickingTextsOf } from './picking-texts.js';
 import type { ScannerPickingReadService } from './picking-read.service.js';
+import type { ScannerPickingWriteService } from './picking-write.service.js';
 
 /** The one picking type this integration serves: the tyre hotel's `DepotOrder` (ADR-0044 section 14). */
 export const DEPOT_ORDER = 'DepotOrder';
 
 /**
- * The tyre hotel picking lists: discovery, detail and open. They read the day's assigned sets and book nothing;
- * the checkout per scan and the finish call follow in AUT-2443.
+ * The tyre hotel picking lists: discovery, detail and open read the day's assigned sets and book nothing. The scan
+ * of a label (`PickLineItem`) checks the assigned set out once (AUT-2443); `FinishPickingList` only acknowledges.
  */
 export function createPickingHandlers(
   runner: ScannerSiteRunner,
   reader: ScannerPickingReadService,
+  writer: ScannerPickingWriteService,
   locales: ScannerLocaleService,
 ): ScannerOperationHandler[] {
   const inSite = inStorageSite(runner);
@@ -79,6 +83,29 @@ export function createPickingHandlers(
             readString(call.request, 'Id');
           const list = await reader.open(target, number);
           return [serializePickingList(list, await textsOf(call))];
+        }),
+    },
+    {
+      operation: 'PickLineItem',
+      handle: (call) =>
+        inSite(call, async (target) => {
+          const line = await writer.pick(parsePickInput(call.request), target);
+          return [
+            serializePickingLine(line, (await textsOf(call)).unit()),
+            serializeGroup('RelatedLineItems', []),
+          ];
+        }),
+    },
+    {
+      operation: 'FinishPickingList',
+      handle: (call) =>
+        inSite(call, async (target) => {
+          // Every scan already posted its check-out: finishing books nothing and open lines stay available.
+          await reader.open(
+            target,
+            readListNumber(call.request, ['Id', 'Number']),
+          );
+          return [];
         }),
     },
   ];
