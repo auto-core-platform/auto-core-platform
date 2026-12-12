@@ -1,27 +1,31 @@
-import { test, expect, type Route } from '@playwright/test'
+import { test, expect } from '@playwright/test'
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 
-/** AUT-1729: the reports page has one name in the heading, the browser title and the route announcement. */
-const META = { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 }
-const json = (route: Route, body: unknown) =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+/** AUT-1729: the reports page has one name in the menu, the heading, the browser title and the route announcement. */
+const NAME = 'Fahrzeug-Auswertungen'
 
 test.describe('Vehicle stock reports name (AUT-1729)', () => {
-  test('heading, title and route announcement use the same name at 375px', async ({ page }, testInfo) => {
+  test('menu, heading, title and route announcement use the same name at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await ensureDefaultScopeContextHandshake(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => json(route, []))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => json(route, []))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-      json(route, { data: [], meta: META, summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} } }),
+    await mockVehicleStockReports(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
     await page.goto('/vehicle-stock/reports')
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fahrzeug-Auswertungen')
-    await expect(page.locator('p[aria-live="polite"]')).toHaveText('Navigiert zu Fahrzeug-Auswertungen')
-    await expect(page).toHaveTitle('Fahrzeug-Auswertungen - Auto Core')
-
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(NAME)
+    await expect(page.locator('p[aria-live="polite"]')).toHaveText(`Navigiert zu ${NAME}`)
+    await expect(page).toHaveTitle(`${NAME} - Auto Core`)
     await testInfo.attach('vehicle-reports-one-name-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('navigation', { name: deNav.phoneNav.aria }).getByRole('button', { name: deNav.phoneNav.more }).click()
+    const entry = page.getByRole('dialog').getByRole('link', { name: NAME, exact: true })
+    await entry.scrollIntoViewIfNeeded()
+    await expect(entry).toBeVisible()
+    await testInfo.attach('vehicle-reports-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

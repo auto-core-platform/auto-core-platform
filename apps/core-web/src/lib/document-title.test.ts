@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import deVehicleStock from '../../../../locales/de/vehicleStock.json'
+import enVehicleStock from '../../../../locales/en/vehicleStock.json'
 import { describe, expect, it } from 'vitest'
 import { changeUiLanguage, i18n } from '@/lib/i18n'
 import { APP_ROUTE_PATHS, LOGIN_PATH, MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -74,9 +75,9 @@ describe('route title table', () => {
     await changeUiLanguage('de')
   })
 
-  it('names the vehicle stock reports page the same in menu, heading, title and announcement (AUT-1729)', async () => {
-    const de = JSON.parse(readFileSync('../../locales/de/vehicleStock.json', 'utf8')).reports
-    const en = JSON.parse(readFileSync('../../locales/en/vehicleStock.json', 'utf8')).reports
+  it('names the vehicle stock reports page the same in heading, title and announcement (AUT-1729)', async () => {
+    const de = deVehicleStock.reports
+    const en = enVehicleStock.reports
     expect(getRouteSectionTitle('/vehicle-stock/reports')).toBe('Fahrzeug-Auswertungen')
     expect(getRouteSectionTitle('/vehicle-stock/reports')).toBe(de.title)
     expect(de.tabsAria).toBe(de.title)
