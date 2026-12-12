@@ -47,6 +47,7 @@ import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/i18n'
 import { saveSellerSnapshot } from './legal-entity-seller-save'
+import { getSourceCategoryLabel } from './source-category-label'
 import {
   validateSellerFields,
   type SellerFieldErrors,
@@ -604,7 +605,7 @@ export function LegalEntityAccountingProfileForm({
                   field === 'mapping_rules' && unmappedCategories.length > 0
                     ? t('legalEntities.profile.mappings.missingNamed', {
                         count: unmappedCategories.length,
-                        names: unmappedCategories.map((category) => category.label).join(', '),
+                        names: unmappedCategories.map((category) => getSourceCategoryLabel(category, t)).join(', '),
                       })
                     : formatProfileMissingField(field, t),
                 )
@@ -930,7 +931,7 @@ function AccountingMappingRuleCard({
   return (
     <li className="space-y-3 rounded-md border border-border p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-medium text-sm">{category.label}</span>
+        <span className="font-medium text-sm">{getSourceCategoryLabel(category, t)}</span>
         <span className="shrink-0 text-xs text-muted-foreground">
           {category.taxMode === 'MARGIN_SCHEME'
             ? t('legalEntities.profile.mappings.margin')
@@ -1029,7 +1030,7 @@ function AccountingMappingRulesList({
           const rule = findMappingRule(mappingRules, category)
           return (
             <TableRow key={`${category.key}:${category.taxMode}:${category.taxRate}`}>
-              <TableCell className="font-medium">{category.label}</TableCell>
+              <TableCell className="font-medium">{getSourceCategoryLabel(category, t)}</TableCell>
               <TableCell>
                 {category.taxMode === 'MARGIN_SCHEME'
                   ? t('legalEntities.profile.mappings.margin')
