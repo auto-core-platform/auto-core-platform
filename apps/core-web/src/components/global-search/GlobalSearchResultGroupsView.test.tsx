@@ -228,6 +228,7 @@ describe('SearchResults', () => {
   it('shows the no-match message only when nothing else is on offer', () => {
     renderResults()
     expect(screen.getByText(/Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „muster“/)).toBeInTheDocument()
+    expect(screen.getByText(/^Teilenummer, Bezeichnung, vollständigen Namen/)).toBeInTheDocument()
 
     cleanup()
     renderResults({ hasSections: true })

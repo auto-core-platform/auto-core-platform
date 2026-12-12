@@ -54,6 +54,15 @@ export class ListPlatformTenantsQueryDto {
   @IsBoolean()
   includeInactive?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Only inactive tenants when true (takes precedence over includeInactive)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => parseOptionalBoolean(value as unknown))
+  @IsBoolean()
+  onlyInactive?: boolean;
+
   @ApiPropertyOptional({ minimum: 1 })
   @IsOptional()
   @Transform(({ value }) => parseOptionalNumber(value as unknown))

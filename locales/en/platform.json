@@ -3,6 +3,12 @@
     "pageTitle": "Tenants",
     "pageDescription": "Manage platform tenants and onboarding state.",
     "createButton": "+ Tenant",
+    "statusFilter": {
+      "label": "Status",
+      "all": "All",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
     "searchPlaceholder": "Search tenants…",
     "loadFailed": "Failed to load tenants.",
     "retry": "Retry",
@@ -38,6 +44,7 @@
       "slug": "Short name (URL)",
       "slugHintLabel": "Short name hint",
       "slugHint": "Lowercase letters, digits and hyphens only (e.g. autohaus-gruber).",
+      "charsLeft": "{{count}} characters left",
       "slugInvalid": "Only lowercase a–z, digits and hyphens allowed.",
       "useSuggestedSlug": "Use {{slug}}",
       "status": "Status",

@@ -23552,6 +23552,15 @@
             }
           },
           {
+            "name": "onlyInactive",
+            "required": false,
+            "in": "query",
+            "description": "Only inactive tenants when true (takes precedence over includeInactive)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -32032,7 +32041,8 @@
             "description": "Unit of measure (pcs, l, m, kg, set)"
           },
           "warehouse_location": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "default_location": {
             "type": "string",
@@ -32381,7 +32391,8 @@
             "description": "Unit of measure (pcs, l, m, kg, set)"
           },
           "warehouse_location": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "default_location": {
             "type": "string",

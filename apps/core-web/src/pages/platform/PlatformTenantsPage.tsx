@@ -44,8 +44,11 @@ import { formatDateUtcMedium } from '@/lib/format/display'
 import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { TenantSlugField } from './TenantSlugField'
+import { TenantCharsLeft } from './TenantCharsLeft'
+import { TENANT_NAME_MAX_LENGTH } from './tenant-slug'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
+import { TenantStatusFilter } from './TenantStatusFilter'
 import { useTenantList } from './useTenantList'
 
 type TenantFormState = {
@@ -143,6 +146,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     setPagination,
     handleGlobalFilterChange,
     tableState,
+    status,
+    setStatus,
+    statusCounts,
     onlyOpenSetup,
     toggleOnlyOpenSetup,
     loadedTenants,
@@ -183,8 +189,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.name')} />,
         cell: ({ row }) => (
           <div>
-            <div className='font-medium' data-csv-part='name'>{row.original.name}</div>
-            <div className='text-xs text-muted-foreground' data-csv-part='slug'>{row.original.slug}</div>
+            <div className='max-w-[70vw] truncate font-medium sm:max-w-md lg:max-w-xs' title={row.original.name} data-csv-part='name'>{row.original.name}</div>
+            <div className='max-w-[70vw] truncate text-xs text-muted-foreground sm:max-w-md lg:max-w-xs' title={row.original.slug} data-csv-part='slug'>{row.original.slug}</div>
           </div>
         ),
       },
@@ -342,11 +348,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
         toolbarFilters={
-          <OnboardingOpenFilter
-            active={onlyOpenSetup}
-            onToggle={toggleOnlyOpenSetup}
-            checkedLimit={checkedLimit}
-          />
+          <>
+            <TenantStatusFilter value={status} counts={statusCounts} onChange={setStatus} />
+            <OnboardingOpenFilter
+              active={onlyOpenSetup}
+              onToggle={toggleOnlyOpenSetup}
+              checkedLimit={checkedLimit}
+            />
+          </>
         }
         setPagination={setPagination}
         setGlobalFilter={handleGlobalFilterChange}
@@ -399,8 +408,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                     ...previous,
                     name: event.target.value,
                   }))}
+                  maxLength={TENANT_NAME_MAX_LENGTH}
+                  aria-describedby='tenant-edit-name-count'
                   required
                 />
+                <TenantCharsLeft id='tenant-edit-name-count' length={editFormState.name.length} max={TENANT_NAME_MAX_LENGTH} />
               </div>
 
               <TenantSlugField

@@ -323,6 +323,13 @@
       "cancelFailed": "Failed to cancel leave booking"
     },
     "holidaysMissingOpenDays": "No holidays set for {{year}} – holidays show as open days.",
+    "bookedToast": {
+      "message": "Leave booked: {{name}}, {{range}} ({{charged}})",
+      "show": "Show",
+      "undo": "Undo",
+      "undone": "Booking cancelled",
+      "undoFailed": "Cancelling failed"
+    },
     "bookingSheet": {
       "viewTitle": "Leave booking",
       "bookTitle": "Book leave",

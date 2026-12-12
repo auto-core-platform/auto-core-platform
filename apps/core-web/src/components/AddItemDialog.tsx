@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label"
 import { INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID } from "@/components/global-search/global-search-quick-actions-data"
 import { useActionParamOpen } from "@/features/actions/use-action-dialog-param"
 import { RetailSuggestion } from "@/components/inventory/RetailSuggestion"
+import { PriceMarginHint } from "@/components/inventory/PriceMarginHint"
 import { parseDecimalInput } from "@/lib/decimal-input"
 import { BrandCombobox } from "@/components/BrandCombobox"
 import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
@@ -220,6 +221,7 @@ export function AddItemDialog({
                                 {renderError("retail_price")}
                             </div>
                         </div>
+                        <PriceMarginHint costText={values.cost_price} retailText={values.retail_price} />
                         <RetailSuggestion
                             costText={values.cost_price}
                             brandId={selectedBrandId}
