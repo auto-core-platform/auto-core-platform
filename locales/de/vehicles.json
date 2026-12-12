@@ -377,9 +377,7 @@
     "noInspectionRecorded": "Keine Begutachtung erfasst — bitte letzte Plakette erfassen.",
     "missingFirstRegistration": "Erstzulassung fehlt",
     "columns": {
-      "inspected": "Begutachtet",
       "sticker": "Plakette",
-      "source": "Quelle",
       "station": "Prüfstelle"
     },
     "empty": "Noch keine Begutachtung erfasst.",
