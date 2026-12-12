@@ -1,8 +1,24 @@
 import * as React from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { type ListPlatformTenantsOptions, type PlatformTenant, usePlatformTenants } from '@/api/platform-tenants'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { isOnboardingOpen } from './PlatformTenantOnboarding'
+
+export const TENANT_STATUS_FILTERS = ['all', 'active', 'inactive'] as const
+export type TenantStatusFilter = (typeof TENANT_STATUS_FILTERS)[number]
+const DEFAULT_STATUS_FILTER: TenantStatusFilter = 'active'
+const STATUS_PARAM = 'status'
+
+/** A hand-edited or old link with an unknown status shows the default instead of an empty list. */
+export function parseTenantStatusFilter(value: string | null): TenantStatusFilter {
+  return TENANT_STATUS_FILTERS.find((candidate) => candidate === value) ?? DEFAULT_STATUS_FILTER
+}
+
+function statusListOptions(status: TenantStatusFilter): Pick<ListPlatformTenantsOptions, 'includeInactive' | 'onlyInactive'> {
+  if (status === 'inactive') return { onlyInactive: true }
+  return status === 'all' ? { includeInactive: true } : {}
+}
 
 const TENANT_SORT_FIELDS = ['name', 'slug', 'memberCount', 'isActive', 'createdAt'] as const
 
@@ -23,12 +39,13 @@ function toTenantListOptions(
     sortDirection?: 'asc' | 'desc'
   },
   onlyOpenSetup: boolean,
+  status: TenantStatusFilter,
 ): ListPlatformTenantsOptions {
   if (onlyOpenSetup) {
     // The newest tenants are the ones most likely still in setup, so the capped fetch always starts with them.
     // The sort the user picked is applied to the loaded rows (see pageOpenSetupTenants).
     return {
-      includeInactive: true,
+      ...statusListOptions(status),
       search: params.search,
       page: 1,
       limit: OPEN_SETUP_FETCH_LIMIT,
@@ -39,7 +56,7 @@ function toTenantListOptions(
   const sort = isTenantSortField(params.sortField)
     ? { sortField: params.sortField, sortDirection: params.sortDirection }
     : {}
-  return { includeInactive: true, search: params.search, page: params.page, limit: params.pageSize, ...sort }
+  return { ...statusListOptions(status), search: params.search, page: params.page, limit: params.pageSize, ...sort }
 }
 
 const TENANT_COMPARATORS: Record<(typeof TENANT_SORT_FIELDS)[number], (a: PlatformTenant, b: PlatformTenant) => number> = {
@@ -70,6 +87,39 @@ export function pageOpenSetupTenants(
   return { rows: open.slice(start, start + pageSize), pageCount }
 }
 
+/** Status filter kept in the URL (`?status=`); the default is not written. */
+function useTenantStatusFilter(resetPage: () => void) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const status = parseTenantStatusFilter(searchParams.get(STATUS_PARAM))
+  const setStatus = React.useCallback(
+    (next: TenantStatusFilter) => {
+      setSearchParams(
+        (previous) => {
+          const params = new URLSearchParams(previous)
+          if (next === DEFAULT_STATUS_FILTER) params.delete(STATUS_PARAM)
+          else params.set(STATUS_PARAM, next)
+          params.delete('page')
+          return params
+        },
+        { replace: true },
+      )
+      resetPage()
+    },
+    [resetPage, setSearchParams],
+  )
+  return { status, setStatus }
+}
+
+/** Matches per status for the current search; inactive is the rest of all. */
+function useTenantStatusCounts(search: string | undefined) {
+  const all = usePlatformTenants({ includeInactive: true, search, page: 1, limit: 1 })
+  const active = usePlatformTenants({ search, page: 1, limit: 1 })
+  const total = all.data?.meta.total
+  const activeTotal = active.data?.meta.total
+  if (total === undefined || activeTotal === undefined) return undefined
+  return { all: total, active: activeTotal, inactive: Math.max(0, total - activeTotal) }
+}
+
 /** Search, sort and paging of the tenant list, plus the "setup open" filter. */
 export function useTenantList() {
   const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -81,6 +131,9 @@ export function useTenantList() {
     },
     [setGlobalFilter, setPagination],
   )
+  const resetPage = React.useCallback(() => setPagination((previous) => ({ ...previous, pageIndex: 0 })), [setPagination])
+  const { status, setStatus } = useTenantStatusFilter(resetPage)
+  const statusCounts = useTenantStatusCounts(queryParams.search)
   const [onlyOpenSetup, setOnlyOpenSetup] = React.useState(false)
   // The filter changes the page count: start at page one, not on a page that may no longer exist.
   const toggleOnlyOpenSetup = React.useCallback(() => {
@@ -88,7 +141,7 @@ export function useTenantList() {
     setPagination((previous) => ({ ...previous, pageIndex: 0 }))
   }, [setPagination])
   const { data: responseData, error, isLoading, refetch } = usePlatformTenants(
-    toTenantListOptions(queryParams, onlyOpenSetup),
+    toTenantListOptions(queryParams, onlyOpenSetup, status),
   )
   const loadedTenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
   const { tenants, pageCount } = React.useMemo(() => {
@@ -104,6 +157,9 @@ export function useTenantList() {
     setPagination,
     handleGlobalFilterChange,
     tableState,
+    status,
+    setStatus,
+    statusCounts,
     onlyOpenSetup,
     toggleOnlyOpenSetup,
     loadedTenants,

@@ -516,7 +516,7 @@
       "deleteConfirm": "Diese Eingangsrechnung wirklich löschen?",
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
-      "statusUnpaid": "Unbezahlt",
+      "statusUnpaid": "Offen",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
       "vendorFilterAll": "Alle Lieferanten"
@@ -577,6 +577,11 @@
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "ofDelivered": "von {{max}}",
+      "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",
+      "overDelivery": "+{{excess}} über Lieferung ({{max}})",
+      "overDeliveryHint": "Lieferant berechnet mehr als geliefert. Reklamation oder Wareneingang nachbuchen?",
+      "overDeliveryHintLabel": "Hinweis zur Mehrmenge",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",

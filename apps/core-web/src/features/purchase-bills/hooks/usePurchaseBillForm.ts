@@ -20,6 +20,7 @@ import {
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
+  hasOverDelivery,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   calculateBillTotals,
@@ -60,6 +61,7 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.atLeastOneLine'
   | 'purchaseBills.form.unitCostRequired'
   | 'purchaseBills.form.dueBeforeInvoiceDate'
+  | 'purchaseBills.form.overDeliveryBlocked'
 
 export function validatePurchaseBillForm(
   vendorId: string,
@@ -67,6 +69,7 @@ export function validatePurchaseBillForm(
   linesCount: number,
   hasMissingUnitCost = false,
   dates?: { invoiceDate: string; dueDate: string },
+  hasOverDelivery = false,
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorRequired' }
@@ -82,6 +85,9 @@ export function validatePurchaseBillForm(
   }
   if (hasMissingUnitCost) {
     return { valid: false, errorKey: 'purchaseBills.form.unitCostRequired' }
+  }
+  if (hasOverDelivery) {
+    return { valid: false, errorKey: 'purchaseBills.form.overDeliveryBlocked' }
   }
   return { valid: true }
 }
@@ -278,6 +284,7 @@ export async function executeCreatePurchaseBillDraft(params: {
     params.lines.length,
     hasMissingUnitCost(params.lines),
     { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
+    hasOverDelivery(params.lines),
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -336,6 +343,7 @@ export async function executePostPurchaseBill(params: {
     params.lines.length,
     hasMissingUnitCost(params.lines),
     { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
+    hasOverDelivery(params.lines),
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))

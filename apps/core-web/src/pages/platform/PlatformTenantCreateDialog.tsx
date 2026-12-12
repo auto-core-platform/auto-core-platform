@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { TenantCharsLeft } from './TenantCharsLeft'
+import { TENANT_NAME_MAX_LENGTH } from './tenant-slug'
 import { Label } from '@/components/ui/label'
 import { TenantSlugField } from './TenantSlugField'
 import type { SlugTaken } from './tenant-slug-taken'
@@ -57,8 +59,11 @@ export function PlatformTenantCreateDialog(props: Props) {
               id='tenant-name'
               value={form.name}
               onChange={(event) => onFormChange({ name: event.target.value })}
+              maxLength={TENANT_NAME_MAX_LENGTH}
+              aria-describedby='tenant-name-count'
               required
             />
+            <TenantCharsLeft id='tenant-name-count' length={form.name.length} max={TENANT_NAME_MAX_LENGTH} />
           </div>
 
           <TenantSlugField

@@ -2527,6 +2527,10 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_NAME_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "PLATFORM_TENANT_NOT_FOUND": {
       "public": true,
       "params": []
@@ -2545,6 +2549,10 @@
         "existingTenantName",
         "suggestedSlug"
       ]
+    },
+    "PLATFORM_TENANT_SLUG_TOO_LONG": {
+      "public": true,
+      "params": []
     },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,

@@ -93,7 +93,6 @@ describe('useTaskLifecycle', () => {
     const { result } = setupHook()
 
     expect(result.current.pauseDialogOpen).toBe(false)
-    expect(result.current.selectedPauseReason).toBe('WAITING_PARTS')
     expect(result.current.switchDialogOpen).toBe(false)
     expect(result.current.selectedSwitchReason).toBe('SWITCHED_TO_HIGHER_PRIORITY')
     expect(result.current.switchRetrying).toBe(false)
@@ -197,17 +196,16 @@ describe('useTaskLifecycle', () => {
 
       act(() => {
         result.current.setPauseDialogOpen(true)
-        result.current.setSelectedPauseReason('OTHER')
       })
 
       await act(async () => {
-        await result.current.handlePauseConfirm()
+        await result.current.handlePauseConfirm('OTHER', 'Bühne belegt')
       })
 
       expect(mockCancelPendingSave).toHaveBeenCalled()
       expect(mockPauseMutateAsync).toHaveBeenCalledWith({
         taskId: TASK_ID,
-        payload: { pauseReason: 'OTHER' },
+        payload: { pauseReason: 'OTHER', pauseNote: 'Bühne belegt' },
       })
       expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskPaused)
       expect(result.current.pauseDialogOpen).toBe(false)
@@ -222,7 +220,7 @@ describe('useTaskLifecycle', () => {
       })
 
       await act(async () => {
-        await result.current.handlePauseConfirm()
+        await result.current.handlePauseConfirm('WAITING_PARTS')
       })
 
       expect(mockCancelPendingSave).toHaveBeenCalled()
@@ -242,7 +240,7 @@ describe('useTaskLifecycle', () => {
       })
 
       await act(async () => {
-        await result.current.handlePauseConfirm()
+        await result.current.handlePauseConfirm('WAITING_PARTS')
       })
 
       expect(toast.error).toHaveBeenCalledWith(http409)

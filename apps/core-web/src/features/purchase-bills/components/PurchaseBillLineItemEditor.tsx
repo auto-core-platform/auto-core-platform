@@ -17,9 +17,10 @@ import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { formatCurrency } from '@/lib/utils'
+import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getBillLineLimitError, parseNumber } from '../bill-utils'
+import { getBillLineLimitError, getOverDelivery, parseNumber } from '../bill-utils'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
@@ -124,6 +125,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               const lineTax = lineNet * (line.taxRate / 100)
               const lineTotal = lineNet + lineTax
               const limitError = getBillLineLimitError(line)
+              const overDelivery = getOverDelivery(line)
               return (
                 <TableRow
                   key={line.tempId}
@@ -152,10 +154,30 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                       aria-label={t('columns.qty')}
                       className="@max-3xl:min-h-11"
                       value={line.quantity}
+                      aria-invalid={overDelivery !== null}
+                      className="aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>
                         form.updateLine(line.tempId, { quantity: parseNumber(event.target.value) })
                       }
                     />
+                    {typeof line.maxQuantity === 'number' && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t('purchaseBills.form.ofDelivered', { max: formatNumber(line.maxQuantity) })}
+                      </p>
+                    )}
+                    {overDelivery && (
+                      <div className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
+                        <p role="alert" data-testid="over-delivery">
+                          {t('purchaseBills.form.overDelivery', {
+                            max: formatNumber(overDelivery.max),
+                            excess: formatNumber(overDelivery.excess),
+                          })}
+                        </p>
+                        <InfoHint label={t('purchaseBills.form.overDeliveryHintLabel')}>
+                          {t('purchaseBills.form.overDeliveryHint')}
+                        </InfoHint>
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell data-label={t('columns.unitCost')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                     <Input

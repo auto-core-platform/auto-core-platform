@@ -31,6 +31,15 @@ describe('WorkshopOrderProgress', () => {
     expect(screen.getByTestId('order-card-paused-o1').textContent).toBe('Pausiert: wartet auf Teile')
   })
 
+  it('shows the note of an OTHER pause', () => {
+    render(
+      <WorkshopOrderProgress
+        order={order([task({ status: 'PAUSED', pauseReason: 'OTHER', pauseNote: 'Bühne belegt' })])}
+      />,
+    )
+    expect(screen.getByTestId('order-card-paused-o1').textContent).toBe('Pausiert: Sonstiges: Bühne belegt')
+  })
+
   it('expands the task list', () => {
     render(<WorkshopOrderProgress order={order([task({})])} />)
     expect(screen.queryByText('Ölservice')).toBeNull()

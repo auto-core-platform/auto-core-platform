@@ -43,6 +43,7 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
                   <span className="font-medium">{t(`accountingExportReadiness.blockers.${blocker.code}`)}</span>
                   <div
                     role="presentation"
+                    data-csv-skip
                     onClick={(event) => event.stopPropagation()}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
@@ -55,7 +56,9 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
                     <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
                   </details>
                   </div>
-                  <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
+                  <span data-csv-skip>
+                    <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
+                  </span>
                 </li>
               ))}
             </ul>

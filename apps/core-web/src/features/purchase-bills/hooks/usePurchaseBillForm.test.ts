@@ -43,6 +43,13 @@ describe('validatePurchaseBillForm unit cost', () => {
     })
     expect(validatePurchaseBillForm('v', 'INV-1', 1, false)).toEqual({ valid: true })
   })
+
+  it('blocks posting while a receipt line is over the delivered quantity (AUT-1547)', () => {
+    expect(validatePurchaseBillForm('v', 'INV-1', 1, false, undefined, true)).toEqual({
+      valid: false,
+      errorKey: 'purchaseBills.form.overDeliveryBlocked',
+    })
+  })
 })
 
 describe('useBillPaymentTerms (AUT-1537)', () => {

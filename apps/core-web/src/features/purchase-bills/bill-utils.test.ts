@@ -12,6 +12,8 @@ import {
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   getBillLineLimitError,
+  getOverDelivery,
+  hasOverDelivery,
   calculateBillTotals,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -288,12 +290,20 @@ describe('buildInvoiceItems', () => {
 })
 
 describe('applyBillLineUpdates', () => {
-  it('clamps quantity to maxQuantity when present', () => {
+  it('keeps a quantity above maxQuantity so it can be flagged (AUT-1547)', () => {
     const next = applyBillLineUpdates(
-      { ...manualLine, maxQuantity: 2, quantity: 1 },
-      { quantity: 9 },
+      { ...manualLine, maxQuantity: 6, quantity: 6 },
+      { quantity: 10 },
     )
-    expect(next.quantity).toBe(2)
+    expect(next.quantity).toBe(10)
+    expect(getOverDelivery(next)).toEqual({ max: 6, excess: 4 })
+    expect(hasOverDelivery([next])).toBe(true)
+  })
+
+  it('reports no over-delivery within or without maxQuantity', () => {
+    expect(getOverDelivery({ ...manualLine, maxQuantity: 6, quantity: 6 })).toBeNull()
+    expect(getOverDelivery({ ...manualLine, quantity: 50 })).toBeNull()
+    expect(hasOverDelivery([manualLine])).toBe(false)
   })
 
   it('does not allow negative quantity, unit cost, or tax rate', () => {

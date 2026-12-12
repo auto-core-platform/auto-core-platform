@@ -1,3 +1,7 @@
+/** Same limits as PLATFORM_TENANT_*_MAX_LENGTH in core-api. */
+export const TENANT_NAME_MAX_LENGTH = 120
+export const TENANT_SLUG_MAX_LENGTH = 63
+
 /** HTML `pattern` attribute (implicitly anchored); uppercase is accepted because submit lowercases the slug. */
 export const TENANT_SLUG_INPUT_PATTERN = '[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*'
 
