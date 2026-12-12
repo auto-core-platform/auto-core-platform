@@ -39,6 +39,7 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let tenant: TestTenantResult;
+  let otherTenant: TestTenantResult | undefined;
   let siteId: string;
   let branchSiteId: string;
   let customerId: string;
@@ -284,6 +285,9 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441)', () => {
 
   afterAll(async () => {
     app.get(TyreStorageClock).setOverride(null);
+    if (otherTenant) {
+      await cleanupTestTenantGraph(prisma, otherTenant.tenantId);
+    }
     await cleanupTestTenantGraph(prisma, tenant.tenantId);
     await teardownTestApp(app, prisma);
   });
@@ -600,5 +604,128 @@ describe('autoscan tyre hotel picking lists (e2e, AUT-2441)', () => {
         (await call(disabled, operation, fields))['StatusCode'],
       ]).toEqual([operation, 'A30903']);
     }
+  });
+
+  it("11: tenant scope: another tenant's assigned sets never appear and its list number opens nothing", async () => {
+    const mine = await book({ day: FRIDAY, rack: 'RACK-A' });
+
+    // A second tenant with the same warehouse code and a booking on the same day.
+    const other = await createTestTenant(prisma, 'autoscan-picking-other');
+    otherTenant = other;
+    const otp = createTenantAwarePrisma(prisma, other.tenantId);
+    const otherSiteId = await resolveTestMainSiteId(prisma, other.tenantId);
+    await otp.workshopOpeningHour.updateMany({
+      where: { tenant_id: other.tenantId, site_id: otherSiteId },
+      data: { is_closed: false },
+    });
+    const warehouse = await otp.storageLocation.create({
+      data: {
+        tenant_id: other.tenantId,
+        site_id: otherSiteId,
+        code: 'WH-1',
+        name: 'Other tyre hotel',
+        type: 'warehouse',
+      },
+    });
+    const rack = await otp.storageLocation.create({
+      data: {
+        tenant_id: other.tenantId,
+        site_id: otherSiteId,
+        code: 'RACK-A',
+        name: 'Other rack',
+        type: 'customer_storage',
+        parent_id: warehouse.id,
+      },
+    });
+    const otherCustomer = await otp.customer.create({
+      data: {
+        tenant_id: other.tenantId,
+        first_name: 'Other',
+        last_name: 'Customer',
+        type: 'PRIVATE',
+      },
+    });
+    const otherVehicle = await otp.vehicle.create({
+      data: {
+        tenant_id: other.tenantId,
+        customer_id: otherCustomer.id,
+        make: 'VW',
+        model: 'Polo',
+        year: 2021,
+        plate: 'W-OTHER-1',
+        inventory_role: 'CUSTOMER',
+      },
+    });
+    const otherScanner = await seedScannerIntegration(prisma, other, {
+      modules: ['DEPOT_ORDER'],
+    });
+    await mapScannerStorage(prisma, other, otherScanner, {
+      storageCode: 'TYRES',
+      siteId: otherSiteId,
+    });
+    const otherUserId = await linkScannerUser(prisma, other, otherScanner, {
+      role: 'ADMIN',
+      siteId: otherSiteId,
+    });
+    const otherOrder = await otp.workshopOrder.create({
+      data: {
+        tenant_id: other.tenantId,
+        site_id: otherSiteId,
+        order_number: `PK-OTHER-${randomUUID().slice(0, 8)}`,
+        status: 'SCHEDULED',
+        customer_id: otherCustomer.id,
+        vehicle_id: otherVehicle.id,
+        odometer: 1000,
+        fuel_level: 50,
+        scheduled_start_at: at(FRIDAY, '09:00'),
+      },
+    });
+    const otherSet = await otp.tyreSet.create({
+      data: {
+        number: testTyreSetNumber(),
+        tenant_id: other.tenantId,
+        customer_id: otherCustomer.id,
+        vehicle_id: otherVehicle.id,
+        site_id: otherSiteId,
+        location_id: rack.id,
+        bin_label: 'B1',
+        label: 'Other winter set',
+        season: 'WINTER',
+        status: 'IN_STORAGE',
+      },
+    });
+    const otherAssignment = await otp.tyreSetOutboundAssignment.create({
+      data: {
+        tenant_id: other.tenantId,
+        site_id: otherSiteId,
+        vehicle_id: otherVehicle.id,
+        tyre_set_id: otherSet.id,
+        workshop_order_id: otherOrder.id,
+        assigned_by_user_id: otherUserId,
+        assigned_at: at('2026-12-01', '08:00'),
+      },
+    });
+
+    const number = numberOf(FRIDAY, 'WH-1');
+    const ownIds = linesOf(await initOf(number)).map((l) => l['Id']);
+    expect(ownIds).toContain(mine.assignment.id);
+    expect(ownIds).not.toContain(otherAssignment.id);
+    const detail = await call(admin, 'GetPickingLists', {});
+    expect(
+      asList<Record<string, any>>(detail['PickingLists']?.PickingList)
+        .flatMap(linesOf)
+        .map((l) => l['Id']),
+    ).not.toContain(otherAssignment.id);
+
+    // The other tenant's scanner sees only its own line under the same list number.
+    const asOther = { ...otherScanner, userId: otherUserId };
+    const otherRows = await summaries('TYRES', asOther);
+    expect(otherRows.map((s) => s['Number'])).toEqual([number]);
+    expect(otherRows[0]['TargetQuantity']).toBe('1.000');
+    const opened = await call(asOther, 'InitPickingList', { Number: number });
+    expect(opened['StatusCode']).toBe('0');
+    expect(linesOf(opened['PickingList']).map((l) => l['Id'])).toEqual([
+      otherAssignment.id,
+    ]);
   });
 });
