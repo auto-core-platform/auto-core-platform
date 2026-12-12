@@ -27,16 +27,21 @@ export function useRemoveInvoiceLineWithUndo(editor: LineEditor) {
       removeItem(index)
       setPendingUndos((count) => count + 1)
       let closed = false
+      // sonner reports a timeout or a dismiss, but not a click on the action button.
+      const close = () => {
+        if (closed) return
+        closed = true
+        setPendingUndos((count) => Math.max(0, count - 1))
+      }
       toastSuccessWithUndo(
         t('invoiceEditor.lineItemsTable.lineRemoved'),
         t('invoiceEditor.lineItemsTable.undoRemoveLine'),
-        () => restoreItem(removed, index),
-        undefined,
         () => {
-          if (closed) return
-          closed = true
-          setPendingUndos((count) => Math.max(0, count - 1))
+          restoreItem(removed, index)
+          close()
         },
+        undefined,
+        close,
       )
     },
     [items, removeItem, restoreItem, t],

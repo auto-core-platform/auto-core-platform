@@ -53,4 +53,15 @@ describe('useRemoveInvoiceLineWithUndo', () => {
     act(() => secondClose())
     expect(result.current.hasPendingUndo).toBe(false)
   })
+
+  it('ends the pending state when Undo is clicked, which sonner does not report as a close', () => {
+    const items = [line('a'), line('b')]
+    const restoreItem = vi.fn()
+    const { result } = renderHook(() => useRemoveInvoiceLineWithUndo({ items, removeItem: vi.fn(), restoreItem }))
+    act(() => result.current.removeItemWithUndo(1))
+    expect(result.current.hasPendingUndo).toBe(true)
+    act(() => toastSuccessWithUndo.mock.calls[0][2]())
+    expect(restoreItem).toHaveBeenCalledWith(items[1], 1)
+    expect(result.current.hasPendingUndo).toBe(false)
+  })
 })
