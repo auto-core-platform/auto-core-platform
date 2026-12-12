@@ -241,6 +241,7 @@ describe('Vehicle stock trading (e2e)', () => {
         '61_90': expect.any(Number),
         '91_180': expect.any(Number),
         over_180: expect.any(Number),
+        missing_date: expect.any(Number),
       },
       totals: {
         count: expect.any(Number),
