@@ -371,6 +371,25 @@ describe('SalesService', () => {
       expect(tx.invoice.updateMany).not.toHaveBeenCalled();
     });
 
+    it('AUT-2424: returns 404 on finalize of a draft of another location and allocates no number', async () => {
+      mockPrisma.invoice.findFirst.mockResolvedValue(null);
+
+      await expect(service.finalize('inv-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'inv-1',
+            tenant_id: 'tenant-1',
+            site_id: { in: ['site-1'] },
+          },
+        }),
+      );
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+    });
+
     it('re-checks stored lines on finalize', async () => {
       const draft = {
         id: 'inv-1',

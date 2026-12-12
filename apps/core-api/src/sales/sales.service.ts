@@ -131,8 +131,9 @@ export class SalesService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authUser = this.tenantContext.getAuthenticatedUser?.();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
       include: { items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
 
