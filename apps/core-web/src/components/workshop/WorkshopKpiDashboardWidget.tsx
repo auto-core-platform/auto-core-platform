@@ -9,7 +9,7 @@ import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { formatPercent } from '@/lib/format'
+import { formatCurrency, formatHours, formatNumber, formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { workshopKpiReportPath } from '@/pages/reports/workshop-kpi-url'
 
@@ -38,6 +38,18 @@ function percentage(value: string | null | undefined) {
   return value == null ? '—' : formatPercent(Number(value))
 }
 
+function amount(value: string | null | undefined) {
+  return value == null ? '—' : formatCurrency(Number(value))
+}
+
+function hours(value: string | null | undefined) {
+  return value == null ? '—' : formatHours(Number(value))
+}
+
+function count(value: number | null | undefined) {
+  return value == null ? '—' : formatNumber(value)
+}
+
 type KpiQuery = ReturnType<typeof useWorkshopKpiReport>
 type KpiLinks = { current: string; previous: string }
 
@@ -52,9 +64,9 @@ function KpiMetric({
   links,
 }: {
   label: string
-  value: string | null | undefined
+  value: string
   previous: KpiQuery
-  previousValue: string | null | undefined
+  previousValue: string
   day: number
   links: KpiLinks
 }) {
@@ -64,11 +76,11 @@ function KpiMetric({
       <p className="text-muted-foreground">{label}</p>
       <p className="font-semibold">
         <Link to={links.current} className={VALUE_LINK}>
-          {percentage(value)}
+          {value}
         </Link>{' '}
         {previous.isError ? null : (
           <Link to={links.previous} className={`text-xs font-normal text-muted-foreground ${VALUE_LINK}`}>
-            {t('kpi.previousMonth', { day, value: percentage(previousValue) })}
+            {t('kpi.previousMonth', { day, value: previousValue })}
           </Link>
         )}
       </p>
@@ -76,7 +88,7 @@ function KpiMetric({
   )
 }
 
-function WorkshopKpiBody({ current, previous, day, links }: { current: KpiQuery; previous: KpiQuery; day: number; links: KpiLinks }) {
+function WorkshopKpiBody({ current, previous, day, links, showRevenue }: { current: KpiQuery; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean }) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -97,17 +109,43 @@ function WorkshopKpiBody({ current, previous, day, links }: { current: KpiQuery;
         <div className="grid grid-cols-2 gap-3 text-sm">
           <KpiMetric
             label={t('kpi.utilisation')}
-            value={current.data.totals.utilisation_percent}
+            value={percentage(current.data.totals.utilisation_percent)}
             previous={previous}
-            previousValue={previous.data?.totals.utilisation_percent}
+            previousValue={percentage(previous.data?.totals.utilisation_percent)}
             day={day}
             links={links}
           />
           <KpiMetric
             label={t('kpi.productivity')}
-            value={current.data.totals.productivity_percent}
+            value={percentage(current.data.totals.productivity_percent)}
             previous={previous}
-            previousValue={previous.data?.totals.productivity_percent}
+            previousValue={percentage(previous.data?.totals.productivity_percent)}
+            day={day}
+            links={links}
+          />
+          {showRevenue ? (
+            <KpiMetric
+              label={t('kpi.laborRevenue')}
+              value={amount(current.data.totals.labor_net_revenue)}
+              previous={previous}
+              previousValue={amount(previous.data?.totals.labor_net_revenue)}
+              day={day}
+              links={links}
+            />
+          ) : null}
+          <KpiMetric
+            label={t('kpi.soldHours')}
+            value={hours(current.data.totals.sold_hours)}
+            previous={previous}
+            previousValue={hours(previous.data?.totals.sold_hours)}
+            day={day}
+            links={links}
+          />
+          <KpiMetric
+            label={t('kpi.closedOrders')}
+            value={count(current.data.totals.closed_orders)}
+            previous={previous}
+            previousValue={count(previous.data?.totals.closed_orders)}
             day={day}
             links={links}
           />
@@ -136,7 +174,9 @@ export function WorkshopKpiDashboardWidget() {
   const sites = useMySites()
   const session = useAuthSession()
   const siteId = session.data?.activeSiteId ?? sites.data?.[0]?.id ?? ''
-  const canReadReport = can(useAccess(), 'report.workshop_kpi.read')
+  const access = useAccess()
+  const canReadReport = can(access, 'report.workshop_kpi.read')
+  const showRevenue = can(access, 'report.revenue.read')
   const ranges = kpiComparisonRanges(new Date())
   const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
   const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
@@ -156,7 +196,7 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle>{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} />
+        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} showRevenue={showRevenue} />
         <Link
           to={links.current}
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
