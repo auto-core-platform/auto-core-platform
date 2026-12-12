@@ -8,6 +8,7 @@ import {
 import { StockTransferStatus } from '@prisma/client';
 import type { Page } from 'playwright';
 import { loadTenantDefaultLocale } from '../common/i18n/customer-document-language.js';
+import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
 import { PlaywrightBrowserService } from '../common/index.js';
 import { installPdfRendererRequestGuard } from '../common/pdf/pdf-page-request-guard.js';
 import {
@@ -98,7 +99,10 @@ export class StockTransferDocumentService {
 
     const locale = await loadTenantDefaultLocale(this.prisma, access.tenantId);
     const quantity = (line: (typeof transfer.lines)[number]) =>
-      kind === 'packing-slip' ? line.approved_qty : line.shipped_qty;
+      kind === 'packing-slip' &&
+      transfer.status === StockTransferStatus.APPROVED
+        ? line.approved_qty
+        : line.shipped_qty;
     const html = buildStockTransferDocumentHtml(
       {
         kind,
@@ -122,7 +126,12 @@ export class StockTransferDocumentService {
     const title = stockTransferDocumentTitle(kind, locale);
     const pdf = await this.renderPdf(
       html,
-      `${escapeHtml(title)} ${escapeHtml(transfer.transfer_number)}`,
+      escapeHtml(
+        createPdfTranslator(locale)('stockTransfer.footer', {
+          title,
+          number: transfer.transfer_number,
+        }),
+      ),
       locale,
     );
     return {

@@ -4,6 +4,7 @@ import { countStockTransferActionStatements } from './helpers/stock-transfer-sta
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { PlaywrightBrowserService } from '../src/common/index.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
@@ -809,6 +810,42 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     expect(await onHandAt(mainBinId)).toBe(0);
   });
 
+  async function memberToken(role: 'SALES' | 'TECH', siteIds: string[]) {
+    const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+    const firebaseUid = `e2e-member-${unique}`;
+    const email = `member-${unique}@example.com`;
+    const user = await prisma.user.create({
+      data: {
+        firebaseUid,
+        email,
+        active_tenant_id: tenant.tenantId,
+        memberships: {
+          create: { tenant_id: tenant.tenantId, role, is_active: true },
+        },
+      },
+      select: { id: true },
+    });
+    for (const siteId of siteIds) {
+      await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          site_id: siteId,
+          is_active: true,
+        },
+      });
+    }
+    return authService.createTestToken({
+      sub: firebaseUid,
+      email,
+      tenantId: tenant.tenantId,
+      role,
+    });
+  }
+
   describe('history (GET /api/stock-transfers/:id/history, AUT-1681)', () => {
     const UUID =
       /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -824,42 +861,6 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       await prisma.user.update({
         where: { email: tenant.email },
         data: { firstName: 'Anna', lastName: 'Huber' },
-      });
-    }
-
-    async function memberToken(role: 'SALES', siteIds: string[]) {
-      const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-      const firebaseUid = `e2e-hist-${unique}`;
-      const email = `hist-${unique}@example.com`;
-      const user = await prisma.user.create({
-        data: {
-          firebaseUid,
-          email,
-          active_tenant_id: tenant.tenantId,
-          memberships: {
-            create: { tenant_id: tenant.tenantId, role, is_active: true },
-          },
-        },
-        select: { id: true },
-      });
-      for (const siteId of siteIds) {
-        await createTenantAwarePrisma(
-          prisma,
-          tenant.tenantId,
-        ).siteMembership.create({
-          data: {
-            tenant_id: tenant.tenantId,
-            user_id: user.id,
-            site_id: siteId,
-            is_active: true,
-          },
-        });
-      }
-      return authService.createTestToken({
-        sub: firebaseUid,
-        email,
-        tenantId: tenant.tenantId,
-        role,
       });
     }
 
@@ -1007,6 +1008,105 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     });
   });
 
+  describe('documents (GET /api/stock-transfers/:id/document/:kind, AUT-1684)', () => {
+    let browser: PlaywrightBrowserService;
+    let getBrowser: jest.SpyInstance;
+
+    beforeEach(() => {
+      browser = app.get(PlaywrightBrowserService);
+      const page = {
+        route: jest.fn().mockResolvedValue(undefined),
+        setContent: jest.fn().mockResolvedValue(undefined),
+        pdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4 fake')),
+        close: jest.fn().mockResolvedValue(undefined),
+      };
+      getBrowser = jest
+        .spyOn(browser, 'getBrowser')
+        .mockResolvedValue({ newPage: () => Promise.resolve(page) });
+    });
+
+    afterEach(() => {
+      getBrowser.mockRestore();
+    });
+
+    function getDocument(
+      transferId: string,
+      kind: string,
+      authToken: string = token(),
+    ) {
+      return request(app.getHttpServer())
+        .get(`/api/stock-transfers/${transferId}/document/${kind}`)
+        .set('Authorization', `Bearer ${authToken}`);
+    }
+
+    async function createApprovedTransfer(): Promise<string> {
+      const transferId = await createRequestedTransfer(1, [mainBinId]);
+      await postAction(transferId, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      return transferId;
+    }
+
+    it('WHEN a from-site member asks for the packing slip of an approved transfer THEN a PDF is returned', async () => {
+      const transferId = await createApprovedTransfer();
+      const res = await getDocument(transferId, 'packing-slip').expect(200);
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect(res.headers['content-disposition']).toContain('packing-slip-');
+    });
+
+    it('WHEN the caller is a member of neither site THEN the document answers 404', async () => {
+      const transferId = await createApprovedTransfer();
+      const main = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).site.findFirstOrThrow({
+        where: { id: mainSiteId },
+        select: { legal_entity_id: true },
+      });
+      const third = await runWithTenantContext(tenant.tenantId, () =>
+        siteService.createSite({
+          legalEntityId: main.legal_entity_id,
+          code: 'THR',
+          name: 'Third site',
+        }),
+      );
+      await getDocument(
+        transferId,
+        'packing-slip',
+        await memberToken('SALES', [third.id]),
+      ).expect(404);
+    });
+
+    it('WHEN the caller is a to-site-only member THEN the delivery note is 200 and the packing slip 403', async () => {
+      const { transferId } = await shipMainToGrz(2);
+      const grzOnly = await memberToken('SALES', [grzSiteId]);
+      await getDocument(transferId, 'delivery-note', grzOnly).expect(200);
+      await getDocument(transferId, 'packing-slip', grzOnly).expect(403);
+    });
+
+    it('WHEN a TECH member asks for a document THEN 403', async () => {
+      const transferId = await createApprovedTransfer();
+      await getDocument(
+        transferId,
+        'packing-slip',
+        await memberToken('TECH', [mainSiteId, grzSiteId]),
+      ).expect(403);
+    });
+
+    it('WHEN the status does not allow the document THEN 400', async () => {
+      const requested = await createRequestedTransfer(1, [mainBinId]);
+      await getDocument(requested, 'packing-slip').expect(400);
+      await getDocument(requested, 'delivery-note').expect(400);
+      const approved = await createApprovedTransfer();
+      await getDocument(approved, 'delivery-note').expect(400);
+    });
+
+    it('WHEN the kind is unknown THEN 400', async () => {
+      const transferId = await createApprovedTransfer();
+      await getDocument(transferId, 'invoice').expect(400);
+    });
+  });
+
   describe('to-site-only member (AUT-466 review)', () => {
     // A user with membership on GRZ only: receive and return both settle
     // against the MAIN in-transit location, which this caller cannot see.
@@ -1104,7 +1204,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         availableByBin: [{ locationId: mainBinId, code: 'BIN-A1', qty: '5' }],
       });
 
-      const asDestination = await getDetail(transferId, grzOnlyToken).expect(200);
+      const asDestination = await getDetail(transferId, grzOnlyToken).expect(
+        200,
+      );
       expect(asDestination.body.lines[0]).toMatchObject({
         availableQty: null,
         availableByBin: null,

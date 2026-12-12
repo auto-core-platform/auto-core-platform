@@ -101,6 +101,22 @@ describe('StockTransferDocumentService', () => {
     expect(html).not.toContain('A-07');
   });
 
+  it('limits the lookup to the tenant and to the caller sites', async () => {
+    const { service, findFirst } = build({
+      found: transfer(StockTransferStatus.SHIPPED),
+      sites: [FROM, TO],
+    });
+    await service.render('t1', 'delivery-note');
+    expect(findFirst.mock.calls[0][0].where).toEqual({
+      id: 't1',
+      tenant_id: 'tenant-1',
+      OR: [
+        { from_site_id: { in: [FROM, TO] } },
+        { to_site_id: { in: [FROM, TO] } },
+      ],
+    });
+  });
+
   it('404s without membership on either site', async () => {
     const { service } = build({ found: null, sites: ['other'] });
     await expect(service.render('t1', 'packing-slip')).rejects.toBeInstanceOf(
@@ -118,20 +134,27 @@ describe('StockTransferDocumentService', () => {
     );
   });
 
-  it('rejects a document the status does not allow', async () => {
-    const { service } = build({
-      found: transfer(StockTransferStatus.APPROVED),
-      sites: [FROM],
-    });
-    await expect(service.render('t1', 'delivery-note')).rejects.toBeInstanceOf(
-      BadRequestException,
+  it.each([
+    ['packing-slip', StockTransferStatus.REQUESTED],
+    ['packing-slip', StockTransferStatus.COMPLETED],
+    ['delivery-note', StockTransferStatus.APPROVED],
+  ] as const)(
+    'rejects the %s for a transfer in status %s',
+    async (kind, status) => {
+      const { service } = build({ found: transfer(status), sites: [FROM] });
+      await expect(service.render('t1', kind)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    },
+  );
+
+  it('prints shipped quantities on the packing slip once shipped', async () => {
+    const shipped = transfer(StockTransferStatus.SHIPPED);
+    shipped.lines[0].shipped_qty = new Prisma.Decimal(1);
+    const { service, page } = build({ found: shipped, sites: [FROM] });
+    await service.render('t1', 'packing-slip');
+    expect(page.setContent.mock.calls[0][0] as string).toContain(
+      '<td class="num">1</td>',
     );
-    const requested = build({
-      found: transfer(StockTransferStatus.REQUESTED),
-      sites: [FROM],
-    });
-    await expect(
-      requested.service.render('t1', 'packing-slip'),
-    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
