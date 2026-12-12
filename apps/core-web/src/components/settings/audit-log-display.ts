@@ -26,8 +26,12 @@ export function auditEntityTypeLabel(t: AuditT, entityType: string): string {
   return t(`auditEntityType.${key}`, { defaultValue: entityType })
 }
 
-export function auditFieldLabel(t: AuditT, field: string): string {
-  return t(`auditField.${toSnake(field)}`, { defaultValue: field })
+/** Entity-specific labels (`auditFieldByEntity`) win over the generic `auditField` ones. */
+export function auditFieldLabel(t: AuditT, field: string, entityType?: string): string {
+  const key = toSnake(field)
+  const entityKey = (entityType ?? '').replace(/[^A-Za-z0-9]/g, '').toLowerCase()
+  const specific = entityKey ? t(`auditFieldByEntity.${entityKey}.${key}`, { defaultValue: '' }) : ''
+  return specific || t(`auditField.${key}`, { defaultValue: field })
 }
 
 export function auditActorTypeLabel(t: AuditT, actorType: string): string {
@@ -87,7 +91,7 @@ export function useAuditLabels() {
   return React.useMemo(
     () => ({
       entityType: (entityType: string) => auditEntityTypeLabel(t, entityType),
-      field: (field: string) => auditFieldLabel(t, field),
+      field: (field: string, entityType?: string) => auditFieldLabel(t, field, entityType),
       actorType: (actorType: string) => auditActorTypeLabel(t, actorType),
       value: (value: unknown) => formatAuditValue(t, value),
     }),

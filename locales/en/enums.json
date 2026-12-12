@@ -637,7 +637,7 @@
     "margin_vat_cents": "Margin VAT",
     "password": "Password",
     "api_key": "API key",
-    "type": "Customer type",
+    "type": "Type",
     "vat_id": "VAT ID",
     "address_street": "Street",
     "address_city": "City",
@@ -726,5 +726,10 @@
   "auditValue": {
     "yes": "Yes",
     "no": "No"
+  },
+  "auditFieldByEntity": {
+    "customer": {
+      "type": "Customer type"
+    }
   }
 }

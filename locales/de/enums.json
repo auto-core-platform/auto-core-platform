@@ -637,7 +637,7 @@
     "margin_vat_cents": "Margenumsatzsteuer",
     "password": "Passwort",
     "api_key": "API-Schlüssel",
-    "type": "Kundentyp",
+    "type": "Typ",
     "vat_id": "UID-Nummer",
     "address_street": "Straße",
     "address_city": "Ort",
@@ -726,5 +726,10 @@
   "auditValue": {
     "yes": "Ja",
     "no": "Nein"
+  },
+  "auditFieldByEntity": {
+    "customer": {
+      "type": "Kundentyp"
+    }
   }
 }

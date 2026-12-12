@@ -33,7 +33,7 @@ import {
 
 const DEFAULT_TIMEZONE = 'Europe/Vienna'
 
-function DiffTable({ rows }: { rows: AuditDiffRow[] }) {
+function DiffTable({ rows, entityType }: { rows: AuditDiffRow[]; entityType: string }) {
   const { t } = useTranslation('settings')
   const labels = useAuditLabels()
   return (
@@ -49,7 +49,7 @@ function DiffTable({ rows }: { rows: AuditDiffRow[] }) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.field} className="border-t border-border align-top">
-              <td className="px-2 py-1.5 font-medium text-foreground">{labels.field(row.field)}</td>
+              <td className="px-2 py-1.5 font-medium text-foreground">{labels.field(row.field, entityType)}</td>
               <td className="px-2 py-1.5 break-words text-muted-foreground">{labels.value(row.before)}</td>
               <td className="px-2 py-1.5 break-words text-foreground">{labels.value(row.after)}</td>
             </tr>
@@ -82,7 +82,7 @@ function SelectedLogChanges({ log }: { log: AuditLog }) {
     <div className="space-y-3">
       <span className="text-xs font-semibold text-foreground">{t('auditLogs.sheet.modifiedFields')}</span>
       {rows.length > 0 ? (
-        <DiffTable rows={rows} />
+        <DiffTable rows={rows} entityType={log.entityType} />
       ) : (
         <p className="text-xs text-muted-foreground">{t('auditLogs.sheet.noVisibleChanges')}</p>
       )}
@@ -91,7 +91,7 @@ function SelectedLogChanges({ log }: { log: AuditLog }) {
           <summary className="cursor-pointer py-2 text-muted-foreground max-sm:min-h-11">
             {t('auditLogs.sheet.technicalFields', { count: technical.length })}
           </summary>
-          <DiffTable rows={technical} />
+          <DiffTable rows={technical} entityType={log.entityType} />
         </details>
       )}
       <details className="text-xs">
@@ -249,7 +249,7 @@ export function AuditLogsTab() {
             <div className="flex flex-wrap gap-1 max-w-[220px]">
               {fields.slice(0, 3).map((field) => (
                 <Badge key={field} variant="secondary" className="text-xs px-1.5 py-0">
-                  {labels.field(field)}
+                  {labels.field(field, row.original.entityType)}
                 </Badge>
               ))}
               {fields.length > 3 && (
@@ -369,7 +369,7 @@ export function AuditLogsTab() {
                   <ShieldAlert className="h-4 w-4 shrink-0 text-warning mt-0.5" />
                   <div>
                     <span className="font-medium">{t('auditLogs.sheet.redactedTitle')}</span>{' '}
-                    {selectedLog.redactedFields.map((field) => labels.field(field)).join(", ")}
+                    {selectedLog.redactedFields.map((field) => labels.field(field, selectedLog.entityType)).join(", ")}
                   </div>
                 </div>
               )}

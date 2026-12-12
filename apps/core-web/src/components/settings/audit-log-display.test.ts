@@ -39,6 +39,14 @@ describe('audit log display helpers', () => {
     expect(auditEntityTypeLabel(tEn, 'VehicleSale')).toBe('Vehicle sale')
   })
 
+  it('labels the generic `type` field per entity without leaking the Customer label', () => {
+    expect(auditFieldLabel(t, 'type', 'Customer')).toBe('Kundentyp')
+    expect(auditFieldLabel(t, 'type', 'StorageLocation')).toBe('Typ')
+    expect(auditFieldLabel(t, 'type')).toBe('Typ')
+    const tEn = instance.getFixedT('en', 'enums')
+    expect(auditFieldLabel(tEn, 'type', 'WorkshopTaskLineItem')).toBe('Type')
+  })
+
   it('translates actor types', () => {
     expect(auditActorTypeLabel(t, 'USER')).toBe('Benutzer')
     expect(auditActorTypeLabel(t, 'API_KEY')).toBe('API-Schlüssel')
