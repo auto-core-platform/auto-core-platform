@@ -27,8 +27,6 @@ export type MockReadinessOptions = {
   onRequest?: (params: URLSearchParams) => void;
   /** Serves the documents filtered/sorted/paged like the API; default true. */
   applyQuery?: boolean;
-  /** Only serves documents inside the requested dateFrom/dateTo like the API; default false. */
-  filterByPeriod?: boolean;
   /** Signs in as this role (default: keep the harness default session) and sets the UI language. */
   session?: { role: string; locale?: string };
   /** Legal entity served by `/api/legal-entities`; default `le-1` "Werkstatt GmbH". */
@@ -107,10 +105,7 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
     options.onRequest?.(url.searchParams);
     const limit = Number(url.searchParams.get('limit') ?? 25);
     const current = Number(url.searchParams.get('page') ?? 1);
-    const inPeriod = options.filterByPeriod
-      ? rows.filter((row) => row.date >= (url.searchParams.get('dateFrom') ?? '') && row.date <= (url.searchParams.get('dateTo') ?? ''))
-      : rows;
-    const matching = options.applyQuery === false ? inPeriod : applyQuery(inPeriod, url.searchParams);
+    const matching = options.applyQuery === false ? rows : applyQuery(rows, url.searchParams);
     const blocked = rows.filter((row) => row.status === 'BLOCKED').length;
     return route.fulfill({
       status: 200,

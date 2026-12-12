@@ -105,15 +105,10 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
   const navigate = useNavigate()
   const columns = useReadinessColumns(state.legalEntityId)
   const { readiness, resetToFirstPage, filters } = state
-  const entityName = state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name
-  const csvFileName = [
-    'exportbereitschaft',
-    slugifyFileNamePart(entityName),
-    state.period.dateFrom,
-    state.period.dateTo,
-  ]
-    .filter(Boolean)
-    .join('_')
+  const csvFileName = readinessCsvFileName(
+    state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name,
+    state.period,
+  )
   const response = readiness.data
   const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
   const { emptyState, resetAction } = useReadinessEmptyState(
@@ -121,15 +116,7 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
     !readiness.isLoading && (response?.data.length ?? 0) === 0,
   )
 
-  if (readiness.error) {
-    return (
-      <Alert variant="destructive" className="mb-6">
-        <AlertDescription>
-          {getErrorMessage(readiness.error, t('apiErrors.accounting.readinessLoadFailed', { ns: 'common' }))}
-        </AlertDescription>
-      </Alert>
-    )
-  }
+  if (readiness.error) return <ReadinessLoadError error={readiness.error} />
 
   return (
     <>
@@ -161,5 +148,20 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
       />
       {resetAction}
     </>
+  )
+}
+
+function readinessCsvFileName(entityName: string | undefined, period: { dateFrom: string; dateTo: string }) {
+  return ['exportbereitschaft', slugifyFileNamePart(entityName), period.dateFrom, period.dateTo].filter(Boolean).join('_')
+}
+
+function ReadinessLoadError({ error }: { error: unknown }) {
+  const { t } = useTranslation('finance')
+  return (
+    <Alert variant="destructive" className="mb-6">
+      <AlertDescription>
+        {getErrorMessage(error, t('apiErrors.accounting.readinessLoadFailed', { ns: 'common' }))}
+      </AlertDescription>
+    </Alert>
   )
 }
