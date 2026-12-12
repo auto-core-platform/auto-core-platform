@@ -1455,11 +1455,12 @@
         "fiscalYearStartMonth": "Beginn des Geschäftsjahres (Monat)",
         "chart": "Kontenplan",
         "profileCode": "Profilcode",
-        "formatVersion": "Formatversion"
+        "formatVersion": "Formatversion",
+        "system": "Buchhaltungssystem"
       },
       "datev": {
         "title": "DATEV-Export aktiviert",
-        "description": "Steuert nur den CSV-Export (AUT-307). Blockiert die Rechnungsausstellung nicht."
+        "description": "Steuert nur den CSV-Export. Blockiert die Rechnungsausstellung nicht."
       },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
@@ -1471,9 +1472,8 @@
         "steuercode10": "Steuercode 10 %",
         "enabledTitle": "RZL-Export aktiviert",
         "released": "In dieser Umgebung freigegeben. Steuert nur den CSV-Export; blockiert die Rechnungsausstellung nicht.",
-        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import validiert ist (AUT-368)."
+        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import geprüft ist."
       },
-      "unsupportedSerializer": "Die Aktivierung des Exportprofils ist nur für unterstützte Serializer-Profile verfügbar.",
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
         "description": "Ordnen Sie jeder verrechenbaren Quellkategorie ein Erlöskonto zu. Vorgeschlagene Konten aus den Erlösgruppen werden nur im Editor vorbefüllt.",
@@ -1491,7 +1491,27 @@
         "rowMissing": "Fehlt",
         "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}"
       },
-      "version": "Profilversion: {{version}}"
+      "version": "Profilversion: {{version}}",
+      "system": {
+        "placeholder": "System wählen",
+        "options": {
+          "datev": "DATEV (Deutschland)",
+          "rzl": "RZL (Österreich)",
+          "bmd": "BMD (Österreich)"
+        },
+        "other": "Anderes Profil (nicht unterstützt)"
+      },
+      "technical": {
+        "title": "Technische Details"
+      },
+      "unsupported": {
+        "lead": "Dieses Profil kann noch nicht exportieren, weil {{reason}}.",
+        "none": "noch kein Buchhaltungssystem gewählt ist",
+        "bmd": "der BMD-Export in dieser Umgebung noch nicht freigegeben ist",
+        "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
+        "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
+        "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      }
     },
     "shopSupplies": {
       "title": "Kleinmaterial-Pauschale",

@@ -1455,11 +1455,12 @@
         "fiscalYearStartMonth": "Fiscal year start month",
         "chart": "Chart",
         "profileCode": "Profile code",
-        "formatVersion": "Format version"
+        "formatVersion": "Format version",
+        "system": "Accounting system"
       },
       "datev": {
         "title": "DATEV export enabled",
-        "description": "Gates CSV export only (AUT-307). Does not block invoice issuance."
+        "description": "Gates CSV export only. Does not block invoice issuance."
       },
       "rzl": {
         "title": "RZL export configuration",
@@ -1471,9 +1472,8 @@
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
         "released": "Released in this environment. Gates CSV export only; does not block invoice issuance.",
-        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is validated (AUT-368)."
+        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is checked."
       },
-      "unsupportedSerializer": "Export profile activation is available only for supported serializer profiles.",
       "mappings": {
         "title": "Source category mappings",
         "description": "Map each billable source category to a revenue account. Suggested accounts from revenue groups are prefilled only in the editor.",
@@ -1491,7 +1491,27 @@
         "rowMissing": "Missing",
         "missingNamed": "No revenue account ({{count}}): {{names}}"
       },
-      "version": "Profile version: {{version}}"
+      "version": "Profile version: {{version}}",
+      "system": {
+        "placeholder": "Select system",
+        "options": {
+          "datev": "DATEV (Germany)",
+          "rzl": "RZL (Austria)",
+          "bmd": "BMD (Austria)"
+        },
+        "other": "Other profile (not supported)"
+      },
+      "technical": {
+        "title": "Technical details"
+      },
+      "unsupported": {
+        "lead": "This profile cannot export yet because {{reason}}.",
+        "none": "no accounting system is selected",
+        "bmd": "BMD export is not released in this environment yet",
+        "countryDatev": "DATEV is only available for legal entities in Germany",
+        "countryRzl": "RZL is only available for legal entities in Austria",
+        "unknown": "this accounting system is not supported. Choose DATEV, RZL or BMD"
+      }
     },
     "shopSupplies": {
       "title": "Shop supplies surcharge",
