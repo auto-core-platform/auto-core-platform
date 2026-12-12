@@ -10,23 +10,33 @@ import {
   visibleChangedFields,
 } from './audit-log-display'
 import deEnums from '../../../../../locales/de/enums.json'
+import enEnums from '../../../../../locales/en/enums.json'
 
 const instance = i18n.createInstance()
-await instance.init({ lng: 'de', ns: ['enums'], defaultNS: 'enums', resources: { de: { enums: deEnums } } })
+await instance.init({ lng: 'de', ns: ['enums'], defaultNS: 'enums', resources: { de: { enums: deEnums }, en: { enums: enEnums } } })
 const t = instance.getFixedT('de', 'enums')
 
 describe('audit log display helpers', () => {
   it('translates entity types and falls back to a readable name', () => {
     expect(auditEntityTypeLabel(t, 'VehicleSale')).toBe('Fahrzeugverkauf')
     expect(auditEntityTypeLabel(t, 'CATALOG_ITEM')).toBe('Katalogartikel')
-    expect(auditEntityTypeLabel(t, 'SomeNewModel')).toBe('Some new model')
+    expect(auditEntityTypeLabel(t, 'SomeNewModel')).toBe('SomeNewModel')
   })
 
   it('translates fields (snake and camel case) and falls back for unknown ones', () => {
     expect(auditFieldLabel(t, 'phone')).toBe('Telefon')
     expect(auditFieldLabel(t, 'customer_id')).toBe('Kunde')
     expect(auditFieldLabel(t, 'firstName')).toBe('Vorname')
-    expect(auditFieldLabel(t, 'warranty_end_date')).toBe('Warranty end date')
+    expect(auditFieldLabel(t, 'address_street')).toBe('Straße')
+    expect(auditFieldLabel(t, 'vat_id')).toBe('UID-Nummer')
+    expect(auditFieldLabel(t, 'brand_new_column')).toBe('brand_new_column')
+  })
+
+  it('translates fields in English too', () => {
+    const tEn = instance.getFixedT('en', 'enums')
+    expect(auditFieldLabel(tEn, 'phone')).toBe('Phone')
+    expect(auditFieldLabel(tEn, 'address_city')).toBe('City')
+    expect(auditEntityTypeLabel(tEn, 'VehicleSale')).toBe('Vehicle sale')
   })
 
   it('translates actor types', () => {

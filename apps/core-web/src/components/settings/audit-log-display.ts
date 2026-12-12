@@ -8,7 +8,7 @@ type AuditT = TFunction<'enums'>
 
 const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot)$/i
 
-/** `phone_digits` and `phoneDigits` both become `phonedigits`-style keys via snake_case. */
+/** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {
   return field
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
@@ -20,22 +20,18 @@ export function isTechnicalAuditField(field: string): boolean {
   return TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
 }
 
-function humanize(raw: string): string {
-  const words = toSnake(raw).split('_').filter(Boolean).join(' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
+/** Unmapped names are shown as-is (language-neutral) instead of invented English words. */
 export function auditEntityTypeLabel(t: AuditT, entityType: string): string {
   const key = entityType.replace(/[^A-Za-z0-9]/g, '').toLowerCase()
-  return t(`auditEntityType.${key}`, { defaultValue: humanize(entityType) })
+  return t(`auditEntityType.${key}`, { defaultValue: entityType })
 }
 
 export function auditFieldLabel(t: AuditT, field: string): string {
-  return t(`auditField.${toSnake(field)}`, { defaultValue: humanize(field) })
+  return t(`auditField.${toSnake(field)}`, { defaultValue: field })
 }
 
 export function auditActorTypeLabel(t: AuditT, actorType: string): string {
-  return t(`auditActorType.${actorType.toLowerCase()}`, { defaultValue: humanize(actorType) })
+  return t(`auditActorType.${actorType.toLowerCase()}`, { defaultValue: actorType })
 }
 
 export function formatAuditTimestamp(timestamp: string, timezone: string): string {
