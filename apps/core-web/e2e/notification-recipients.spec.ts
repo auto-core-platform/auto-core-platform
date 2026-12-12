@@ -8,6 +8,8 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 const EVENTS = ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_TASK_WAITING_CUSTOMER', 'WORKSHOP_PART_REQUESTED', 'WORKSHOP_PARTS_READY'] as const;
 
 async function mockPush(page: Page, receivableEvents: readonly string[], enabledEvents: string[] = []) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
   await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/devices'), (route) => route.fulfill(json([])));
   await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), (route) => {
     if (route.request().method() === 'PUT') return route.fulfill(json(route.request().postDataJSON()));
@@ -20,20 +22,63 @@ async function expectNoOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+async function expectTapTargets(page: Page) {
+  const small = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('main label[for^="push-event-"]'))
+      .filter((element) => element.getBoundingClientRect().height < 43.5)
+      .map((element) => element.textContent?.trim() ?? ''),
+  );
+  expect(small).toEqual([]);
+}
+
 test.describe('Notification recipients (AUT-2213)', () => {
+  let problems: string[] = [];
+
+  test.beforeEach(({ page }) => {
+    problems = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+  });
+
+  test.afterEach(() => {
+    expect(problems).toEqual([]);
+  });
+
   test('service advisor: every event names its recipients and can be switched on', async ({ page }, testInfo) => {
     await mockPush(page, EVENTS);
     await new AutoCorePage(page, '').navigate('/settings/notifications');
 
     const t = deSettings.notifications;
-    await page.getByRole('button', { name: t.infoLabel }).first().click();
+    await expect(page.getByText(t.events.notRecipient)).toHaveCount(0);
+    const hints = page.getByRole('button', { name: t.infoLabel });
+    await hints.first().click();
     await expect(page.getByText(t.events.info)).toBeVisible();
     await page.keyboard.press('Escape');
     for (const event of EVENTS) {
       await expect(page.getByRole('checkbox', { name: new RegExp(t.events[event].label) })).toBeEnabled();
     }
-    await expect(page.getByText(t.events.notRecipient)).toHaveCount(0);
     await testInfo.attach('notification-recipients-advisor-de', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('both info hints show their text (events, quiet hours)', async ({ page }, testInfo) => {
+    await mockPush(page, EVENTS);
+    await new AutoCorePage(page, '').navigate('/settings/notifications');
+
+    const t = deSettings.notifications;
+    const hints = page.getByRole('button', { name: t.infoLabel });
+    await hints.nth(0).click();
+    await expect(page.getByText(t.events.info)).toBeVisible();
+    await testInfo.attach('notification-hint-events-de', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.keyboard.press('Escape');
+    await hints.nth(1).click();
+    await expect(page.getByText(t.quietHours.info)).toBeVisible();
+    await testInfo.attach('notification-hint-quiet-hours-de', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('accounting without an employee record: all events locked with the reason', async ({ page }, testInfo) => {
@@ -44,19 +89,21 @@ test.describe('Notification recipients (AUT-2213)', () => {
     for (const event of EVENTS) {
       await expect(page.getByRole('checkbox', { name: new RegExp(t.events[event].label) })).toBeDisabled();
     }
-    await expect(page.getByText(t.events.notRecipient)).toHaveCount(EVENTS.length);
+    await expect(page.getByText(t.events.notRecipient)).toHaveCount(1);
     await testInfo.attach('notification-recipients-accounting-de', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('parts clerk: only the part request is open, at phone width', async ({ page }, testInfo) => {
+  test('parts clerk: the waiting-customer event is locked, at phone width', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await mockPush(page, ['WORKSHOP_PART_REQUESTED']);
+    await mockPush(page, ['WORKSHOP_PART_REQUESTED', 'CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']);
     await new AutoCorePage(page, '').navigate('/settings/notifications');
 
     const t = deSettings.notifications;
     await expect(page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_PART_REQUESTED.label) })).toBeEnabled();
-    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_TASK_WAITING_CUSTOMER.label) })).toBeDisabled();
+    await expect(page.getByText(t.events.notRecipient)).toHaveCount(1);
     await expectNoOverflow(page);
+    await expectTapTargets(page);
     await testInfo.attach('notification-recipients-parts-clerk-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
@@ -68,6 +115,7 @@ test.describe('Notification recipients (AUT-2213)', () => {
     const t = enSettings.notifications;
     await expect(page.getByText(t.events.notRecipient).first()).toBeVisible();
     await expect(page.getByText('To: Service advisors and parts clerks at the order site')).toBeVisible();
+    await expect(page.getByText(t.events.notRecipient)).toHaveCount(1);
     await testInfo.attach('notification-recipients-accounting-en', { body: await page.screenshot(), contentType: 'image/png' });
   });
 

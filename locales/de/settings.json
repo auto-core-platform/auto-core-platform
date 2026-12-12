@@ -2147,7 +2147,7 @@
         "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker"
       },
       "recipientsLine": "An: {{who}} am Auftragsstandort",
-      "notRecipient": "Nicht für Sie: Rolle im Mitarbeiter-Eintrag fehlt."
+      "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht."
     },
     "quietHours": {
       "title": "Ruhezeiten",

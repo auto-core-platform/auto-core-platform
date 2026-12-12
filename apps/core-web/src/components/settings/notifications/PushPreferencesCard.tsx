@@ -54,6 +54,8 @@ export function PushPreferencesCard() {
     return save({ ...data, enabledEvents })
   }
 
+  const anyLocked = PUSH_USER_EVENT_TYPES.some((event) => !(data?.receivableEvents?.includes(event) ?? true))
+
   const startMin = timeToMinutes(start)
   const endMin = timeToMinutes(end)
   const quietValid = !quietOn || (startMin !== null && endMin !== null && startMin !== endMin)
@@ -76,7 +78,8 @@ export function PushPreferencesCard() {
             <InfoHint label={t('notifications.infoLabel')}>{t('notifications.events.info')}</InfoHint>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-2">
+          {anyLocked ? <p className="text-sm text-muted-foreground">{t('notifications.events.notRecipient')}</p> : null}
           {PUSH_USER_EVENT_TYPES.map((event) => (
             <PushEventRow
               key={event}

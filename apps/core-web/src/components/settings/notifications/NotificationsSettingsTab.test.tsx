@@ -129,7 +129,7 @@ describe('NotificationsSettingsTab', () => {
     expect(
       screen.getByText(t.events.recipientsLine.replace('{{who}}', t.events.recipients.CUSTOMER_ESTIMATE_DECIDED)),
     ).toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(t.events.notRecipient))).not.toBeInTheDocument()
+    expect(screen.queryByText(t.events.notRecipient)).not.toBeInTheDocument()
   })
 
   it('locks an event with the reason when the user is not among its recipients', () => {
@@ -138,14 +138,14 @@ describe('NotificationsSettingsTab', () => {
 
     expect(screen.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).toBeEnabled()
     expect(screen.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_TASK_WAITING_CUSTOMER.label) })).toBeDisabled()
-    expect(screen.getAllByText(new RegExp(t.events.notRecipient))).toHaveLength(1)
+    expect(screen.getAllByText(t.events.notRecipient)).toHaveLength(1)
   })
 
   it('locks every event for a user without an employee record', () => {
     mocks.preferences.receivableEvents = []
     renderTab()
 
-    expect(screen.getAllByText(new RegExp(t.events.notRecipient))).toHaveLength(2)
+    expect(screen.getAllByText(t.events.notRecipient)).toHaveLength(1)
   })
 
   it('keeps an already saved event removable when the role no longer matches', () => {

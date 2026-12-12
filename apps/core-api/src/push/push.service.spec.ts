@@ -212,15 +212,34 @@ describe('PushService', () => {
   });
 
   it.each([
-    ['SERVICE_ADVISOR', 4],
-    ['PARTS_CLERK', 3],
-    ['MECHANIC', 2],
-  ])('lists the receivable events for an employee with role %s', async (role, count) => {
-    const { service, prisma } = setup();
-    prisma.employee.findFirst.mockResolvedValue({ role });
-    const result = await service.getPreferences();
-    expect(result.receivableEvents).toHaveLength(count);
-  });
+    [
+      'SERVICE_ADVISOR',
+      [
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_TASK_WAITING_CUSTOMER',
+        'WORKSHOP_PART_REQUESTED',
+        'WORKSHOP_PARTS_READY',
+      ],
+    ],
+    [
+      'PARTS_CLERK',
+      [
+        'WORKSHOP_PART_REQUESTED',
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_PARTS_READY',
+      ],
+    ],
+    ['MECHANIC', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
+    ['ACCOUNTING', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
+  ])(
+    'lists exactly the receivable events for an employee with role %s',
+    async (role, events) => {
+      const { service, prisma } = setup();
+      prisma.employee.findFirst.mockResolvedValue({ role });
+      const result = await service.getPreferences();
+      expect(result.receivableEvents).toEqual(events);
+    },
+  );
 
   it('refuses quiet hours with only one end', async () => {
     const { service, prisma } = setup();

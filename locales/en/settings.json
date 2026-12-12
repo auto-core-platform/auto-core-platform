@@ -2147,7 +2147,7 @@
         "WORKSHOP_PARTS_READY": "Service advisors and the assigned mechanic"
       },
       "recipientsLine": "To: {{who}} at the order site",
-      "notRecipient": "Not for you: your employee role does not match."
+      "notRecipient": "Greyed-out events do not reach your employee role."
     },
     "quietHours": {
       "title": "Quiet hours",
