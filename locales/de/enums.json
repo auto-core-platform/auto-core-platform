@@ -68,6 +68,7 @@
     "BLOCKED_INVOICING": "Rechnungssperre",
     "BLOCKED_ALL": "Vollsperre",
     "READY": "Bereit",
+    "READINESS_INCOMPLETE": "Unvollständig",
     "SHORTAGE": "Fehlmenge",
     "WAITING": "Wartend",
     "NO_PARTS": "Keine Teile",
