@@ -6,7 +6,9 @@ describe('assertUiAuditSeedAllowed', () => {
   it.each(['test', 'development', undefined, ''])(
     'allows NODE_ENV=%p with a local database',
     (nodeEnv) => {
-      expect(() => assertUiAuditSeedAllowed(nodeEnv, local)).not.toThrow();
+      expect(() =>
+        assertUiAuditSeedAllowed(nodeEnv, { DATABASE_URL: local }),
+      ).not.toThrow();
     },
   );
 
@@ -15,7 +17,9 @@ describe('assertUiAuditSeedAllowed', () => {
     'postgresql://app:pw@[::1]:5432/db',
     'postgresql://app:pw@host.docker.internal:5432/db',
   ])('allows the local database %s', (url) => {
-    expect(() => assertUiAuditSeedAllowed('development', url)).not.toThrow();
+    expect(() =>
+      assertUiAuditSeedAllowed('development', { DATABASE_URL: url }),
+    ).not.toThrow();
   });
 
   it.each([
@@ -27,12 +31,49 @@ describe('assertUiAuditSeedAllowed', () => {
     '',
     undefined,
   ])('refuses the non-local or missing database %p', (url) => {
-    expect(() => assertUiAuditSeedAllowed('development', url)).toThrow(
+    expect(() =>
+      assertUiAuditSeedAllowed('development', { DATABASE_URL: url }),
+    ).toThrow(/local database/);
+  });
+
+  it.each([
+    {
+      name: 'local direct URL and remote pooled URL',
+      env: {
+        DATABASE_URL: local,
+        DATABASE_URL_POOLED: 'postgresql://app:pw@db.example.com:5432/db',
+      },
+    },
+    {
+      name: 'localhost URL with a ?host= socket override',
+      env: {
+        DATABASE_URL:
+          'postgresql://app:pw@localhost/db?host=/cloudsql/project:region:instance',
+      },
+    },
+    {
+      name: 'localhost URL with ?hostaddr=',
+      env: { DATABASE_URL: `${local}?hostaddr=10.0.0.5` },
+    },
+    { name: 'only a pooled URL', env: { DATABASE_URL_POOLED: local } },
+  ])('refuses $name', ({ env }) => {
+    expect(() => assertUiAuditSeedAllowed('development', env)).toThrow(
       /local database/,
     );
   });
 
+  it('allows a local direct and a local pooled URL', () => {
+    expect(() =>
+      assertUiAuditSeedAllowed('development', {
+        DATABASE_URL: local,
+        DATABASE_URL_POOLED: 'postgresql://app:pw@127.0.0.1:6432/db',
+      }),
+    ).not.toThrow();
+  });
+
   it.each(['production', 'staging'])('refuses NODE_ENV=%s', (nodeEnv) => {
-    expect(() => assertUiAuditSeedAllowed(nodeEnv, local)).toThrow(/NODE_ENV/);
+    expect(() =>
+      assertUiAuditSeedAllowed(nodeEnv, { DATABASE_URL: local }),
+    ).toThrow(/NODE_ENV/);
   });
 });

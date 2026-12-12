@@ -8,6 +8,8 @@ type OrderRow = { id: string; status: SalesOrderStatus };
 type InvoiceRow = { id: string; status: InvoiceStatus };
 type NoteRow = { id: string; status: string; version: number };
 
+const NOW = new Date('2026-12-06T10:00:00.000Z');
+
 const master = {
   customers: new Proxy({}, { get: (_t, key) => `customer-${String(key)}` }),
 } as unknown as UiAuditMasterData;
@@ -91,7 +93,7 @@ describe('seedUiAuditSales: overdue invoice (AUT-1277)', () => {
   it('dates the draft back before finalize so snapshot, PDF and list share one due date', async () => {
     const { ctx, sales, prisma } = buildContext({ customerTerms: 30 });
 
-    await seedUiAuditSales(ctx, master);
+    await seedUiAuditSales(ctx, master, NOW);
 
     // Overdue by 14 days with a 30-day term: only the invoice date moves, never the due date.
     const update = prisma.invoice.updateMany.mock.calls.find(
@@ -101,7 +103,7 @@ describe('seedUiAuditSales: overdue invoice (AUT-1277)', () => {
       date: expect.any(Date),
     });
     expect(update.data.date.getTime()).toBe(
-      overdueInvoiceDate(30, 14).getTime(),
+      overdueInvoiceDate(30, 14, NOW).getTime(),
     );
     expect(update.data).not.toHaveProperty('due_date');
     // Exactly one invoice (UIA-SO-07) is backdated, and its finalize follows the backdate.
@@ -117,11 +119,11 @@ describe('seedUiAuditSales: overdue invoice (AUT-1277)', () => {
   it('falls back to the legal entity payment term when the customer has none', async () => {
     const { ctx, prisma } = buildContext({ customerTerms: null });
 
-    await seedUiAuditSales(ctx, master);
+    await seedUiAuditSales(ctx, master, NOW);
 
     const update = prisma.invoice.updateMany.mock.calls[0][0];
     expect(update.data.date.getTime()).toBe(
-      overdueInvoiceDate(14, 14).getTime(),
+      overdueInvoiceDate(14, 14, NOW).getTime(),
     );
   });
 });

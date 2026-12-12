@@ -155,6 +155,7 @@ const COMPLETED_PATH = [
 export async function seedUiAuditSales(
   ctx: UiAuditSeedContext,
   master: UiAuditMasterData,
+  now = new Date(),
 ): Promise<void> {
   let created = 0;
   let completed = 0;
@@ -174,6 +175,7 @@ export async function seedUiAuditSales(
       master,
       spec,
       existing?.id,
+      now,
     );
     if (!existing) created += 1;
     else if (advanced) completed += 1;
@@ -197,6 +199,7 @@ async function createOrContinueSalesOrder(
   master: UiAuditMasterData,
   spec: SalesOrderSpec,
   existingOrderId?: string,
+  now = new Date(),
 ): Promise<boolean> {
   const orderId =
     existingOrderId ?? (await createSalesOrder(ctx, master, spec));
@@ -204,7 +207,7 @@ async function createOrContinueSalesOrder(
   if (!spec.outcome.startsWith('INVOICE') && spec.outcome !== 'CREDITED') {
     return advanced;
   }
-  advanced = (await ensureInvoice(ctx, orderId, spec)) || advanced;
+  advanced = (await ensureInvoice(ctx, orderId, spec, now)) || advanced;
   if (spec.outcome === 'CREDITED') {
     const invoice = await ctx.prisma.invoice.findFirstOrThrow({
       where: { tenant_id: ctx.tenantId, sales_order_id: orderId },
@@ -275,6 +278,7 @@ async function ensureInvoice(
   ctx: UiAuditSeedContext,
   orderId: string,
   spec: SalesOrderSpec,
+  now: Date,
 ): Promise<boolean> {
   let advanced = false;
   let invoice = await ctx.prisma.invoice.findFirst({
@@ -295,7 +299,7 @@ async function ensureInvoice(
     return advanced;
   }
   if (spec.outcome === 'INVOICE_OVERDUE') {
-    await backdateDraftInvoice(ctx, invoice.id);
+    await backdateDraftInvoice(ctx, invoice.id, now);
   }
   await service(ctx, SalesService).finalize(invoice.id);
   return true;
@@ -336,6 +340,7 @@ const OVERDUE_DAYS = 14;
 async function backdateDraftInvoice(
   ctx: UiAuditSeedContext,
   invoiceId: string,
+  now: Date,
 ): Promise<void> {
   const invoice = await ctx.prisma.invoice.findFirst({
     where: { id: invoiceId, tenant_id: ctx.tenantId },
@@ -356,6 +361,6 @@ async function backdateDraftInvoice(
       tenant_id: ctx.tenantId,
       status: InvoiceStatus.DRAFT,
     },
-    data: { date: overdueInvoiceDate(paymentDays, OVERDUE_DAYS) },
+    data: { date: overdueInvoiceDate(paymentDays, OVERDUE_DAYS, now) },
   });
 }

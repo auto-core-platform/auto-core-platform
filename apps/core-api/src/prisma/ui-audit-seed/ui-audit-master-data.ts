@@ -160,9 +160,12 @@ export type UiAuditMasterData = {
   bays: { main: string[]; graz: string[] };
   mechanicEmployeeId: string;
   advisorEmployeeId: string;
-  /** Employees this seed owns (mechanic, advisor, two more); only they get demo clock times. */
+  /** Employees this seed owns (mechanic, advisor, three more); only they get demo clock times. */
   seedEmployeeIds: string[];
 };
+
+/** The Graz mechanic: created here so HR clock times cover him, planned in the labor step. */
+export const UI_AUDIT_GRAZ_MECHANIC = 'Stefan Wallner';
 
 const MAIN_BAYS = ['Bühne 1', 'Bühne 2', 'Achsmessstand'];
 const GRAZ_BAYS = ['Bühne G1'];
@@ -186,6 +189,10 @@ export async function seedUiAuditMasterData(
   const partsClerkId = await ensureEmployee(ctx, {
     name: 'Petra Zach',
     role: EmployeeRole.PARTS_CLERK,
+  });
+  const grazMechanicId = await ensureEmployee(ctx, {
+    name: UI_AUDIT_GRAZ_MECHANIC,
+    role: EmployeeRole.MECHANIC,
   });
 
   const customers = {} as Record<UiAuditCustomerKey, string>;
@@ -214,6 +221,7 @@ export async function seedUiAuditMasterData(
       advisorEmployeeId,
       mechanicTwoId,
       partsClerkId,
+      grazMechanicId,
     ],
   };
 }

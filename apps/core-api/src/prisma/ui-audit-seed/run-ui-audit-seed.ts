@@ -23,7 +23,7 @@ import type { INestApplication } from '@nestjs/common';
 import { assertUiAuditSeedAllowed } from './ui-audit-env-guard.js';
 
 // Before anything is loaded or written: only a local database and NODE_ENV test/development (AUT-1277).
-assertUiAuditSeedAllowed(process.env.NODE_ENV, process.env.DATABASE_URL);
+assertUiAuditSeedAllowed(process.env.NODE_ENV, process.env);
 
 // Sent, approved and declined estimates need the send path. The seed never emails the customer
 // (notifyCustomerByEmail stays false); the flag only unlocks the state transition in this process.

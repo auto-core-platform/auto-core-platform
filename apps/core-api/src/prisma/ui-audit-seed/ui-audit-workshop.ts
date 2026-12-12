@@ -382,7 +382,12 @@ export async function seedUiAuditWorkshop(
     if (existing) {
       orderIds[spec.key] = existing.id;
       // Idempotent per record: an order whose run stopped before the invoice is finished now.
-      if (spec.invoice && (await finishInvoice(ctx, existing.id))) {
+      if (
+        spec.invoice &&
+        (await runAs(ctx, ctx.sites[spec.site], () =>
+          finishInvoice(ctx, existing.id),
+        ))
+      ) {
         completed += 1;
       }
       continue;
