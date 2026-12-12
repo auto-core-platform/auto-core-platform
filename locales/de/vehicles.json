@@ -582,6 +582,13 @@
       "DISMISSED": "Verworfen"
     },
     "emptyState": "Keine Fälle für diese Filter.",
+    "emptyFor": "Keine offenen Aktionen für {{scope}}.",
+    "resetFilters": "Filter zurücksetzen",
+    "scope": {
+      "make": "Marke ‚{{value}}‘",
+      "code": "Code ‚{{value}}‘",
+      "search": "Suche ‚{{value}}‘"
+    },
     "moreActions": "{{shown}} von {{total}} Aktionen angezeigt. Mit Suche oder Code eingrenzen.",
     "due": {
       "on": "Fällig am {{date}}",

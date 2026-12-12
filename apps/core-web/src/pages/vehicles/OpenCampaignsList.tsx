@@ -297,6 +297,14 @@ function useCampaignFilters() {
     onCode: setFilter(setCode),
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
+    onReset: () => {
+      setSearch('')
+      setCode('')
+      setMake('')
+      setActionRef(undefined)
+      setState(undefined)
+      setPage(1)
+    },
   }
 }
 
@@ -311,12 +319,16 @@ function CampaignsStatus({
   isLoading,
   isEmpty,
   filtered,
+  scope,
+  onReset,
   onRetry,
 }: {
   isError: boolean
   isLoading: boolean
   isEmpty: boolean
   filtered: boolean
+  scope: string
+  onReset: () => void
   onRetry: () => void
 }) {
   const { t } = useTranslation('vehicles')
@@ -329,11 +341,36 @@ function CampaignsStatus({
       </p>
     )
   }
-  return isEmpty ? (
+  if (!isEmpty) return null
+  if (!filtered) {
+    return (
+      <Empty>
+        <EmptyDescription>{t('openCampaigns.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
     <Empty>
-      <EmptyDescription>{t(filtered ? 'openCampaigns.emptyState' : 'openCampaigns.empty')}</EmptyDescription>
+      <EmptyDescription>{scope ? t('openCampaigns.emptyFor', { scope }) : t('openCampaigns.emptyState')}</EmptyDescription>
+      <Button variant='outline' className='min-h-11' onClick={onReset}>
+        {t('openCampaigns.resetFilters')}
+      </Button>
     </Empty>
-  ) : null
+  )
+}
+
+/** Names the text filters (make, code, search) that produced an empty list. */
+function useEmptyScope(f: CampaignFilterState) {
+  const { t } = useTranslation('vehicles')
+  const makes = useOpenNoticeMakes().data ?? []
+  const makeLabel = makes.find((option) => option.key === f.make)?.label ?? f.make
+  return [
+    f.make && t('openCampaigns.scope.make', { value: makeLabel }),
+    f.code.trim() && t('openCampaigns.scope.code', { value: f.code.trim() }),
+    f.search.trim() && t('openCampaigns.scope.search', { value: f.search.trim() }),
+  ]
+    .filter(Boolean)
+    .join(' / ')
 }
 
 type CampaignFilterState = ReturnType<typeof useCampaignFilters>
@@ -371,6 +408,7 @@ export default function OpenCampaignsList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const f = useCampaignFilters()
+  const emptyScope = useEmptyScope(f)
   const query = useOpenVehicleNotices(f.filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
@@ -396,6 +434,8 @@ export default function OpenCampaignsList() {
         isLoading={query.isPending}
         isEmpty={query.isSuccess && rows.length === 0}
         filtered={isFiltered(f)}
+        scope={emptyScope}
+        onReset={f.onReset}
         onRetry={() => void query.refetch()}
       />
       <BulkPlanningBar planning={planning} state={state} />

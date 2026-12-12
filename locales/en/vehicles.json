@@ -582,6 +582,13 @@
       "DISMISSED": "Dismissed"
     },
     "emptyState": "No cases for these filters.",
+    "emptyFor": "No open campaigns for {{scope}}.",
+    "resetFilters": "Reset filters",
+    "scope": {
+      "make": "Make ‘{{value}}’",
+      "code": "Code ‘{{value}}’",
+      "search": "Search ‘{{value}}’"
+    },
     "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
     "due": {
       "on": "Due {{date}}",

@@ -200,6 +200,22 @@ describe('OpenCampaignsList', () => {
     expect(screen.getByText(deVehicles.openCampaigns.empty).textContent).toBe(deVehicles.openCampaigns.empty)
   })
 
+  it('names the active filters in the empty state and resets them', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList('/?code=SYN-9')
+    expect(
+      screen.getByText(deVehicles.openCampaigns.emptyFor.replace('{{scope}}', deVehicles.openCampaigns.scope.code.replace('{{value}}', 'SYN-9'))),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.openCampaigns.empty)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('')
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.resetFilters })).not.toBeInTheDocument()
+  })
+
   it('shows the error state', () => {
     mockQuery({ isError: true })
 
