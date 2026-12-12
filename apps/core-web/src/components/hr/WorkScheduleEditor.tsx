@@ -65,7 +65,10 @@ function ScheduleDayRow({
 
   return (
     <TableRow>
-      <TableCell className='text-sm'>{dayName}</TableCell>
+      <TableCell className='text-sm'>
+        <span aria-hidden className='sm:hidden'>{dayName.slice(0, 2)}</span>
+        <span className='max-sm:sr-only'>{dayName}</span>
+      </TableCell>
       <TableCell>
         <input
           type='checkbox'
@@ -90,7 +93,7 @@ function ScheduleDayRow({
           value={day.startTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { startTime: time })}
-          className='h-8 w-[120px]'
+          className='h-8 w-[52px] px-1 max-sm:text-sm sm:w-[84px] sm:px-1.5'
         />
       </TableCell>
       <TableCell>
@@ -99,7 +102,7 @@ function ScheduleDayRow({
           value={day.endTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { endTime: time })}
-          className='h-8 w-[120px]'
+          className='h-8 w-[52px] px-1 max-sm:text-sm sm:w-[84px] sm:px-1.5'
         />
       </TableCell>
       <TableCell>
@@ -112,7 +115,7 @@ function ScheduleDayRow({
           disabled={!day.isWorking}
           onChange={(event) =>
             onChange(day.weekday, { breakMinutes: Number(event.target.value) })}
-          className='h-8 w-[88px]'
+          className='h-8 w-[44px] px-0.5 sm:w-[64px] sm:px-1.5'
         />
       </TableCell>
     </TableRow>
@@ -139,14 +142,14 @@ function ScheduleDaysTable({
         </p>
       ) : null}
       <div className='rounded-md border'>
-        <Table>
+        <Table className='[&_td]:px-0.5 [&_th]:px-0.5 sm:[&_td]:px-1.5 sm:[&_th]:px-1.5'>
           <TableHeader>
             <TableRow>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.day')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.working')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.start')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.end')}</TableHead>
-              <TableHead className='text-xs uppercase'>{t('workSchedule.table.breakMin')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.day')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.working')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.start')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.end')}</TableHead>
+              <TableHead className='text-xs uppercase whitespace-normal'>{t('workSchedule.table.breakMin')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -417,7 +420,7 @@ export function WorkScheduleEditor({
       ) : null}
 
       {versionPanelOpen ? (
-        <div className='space-y-4 rounded-md border border-dashed p-4' data-testid='new-schedule-version'>
+        <div className='space-y-4 rounded-md border border-dashed p-2 sm:p-4' data-testid='new-schedule-version'>
           <div className='space-y-2'>
             <Label htmlFor='schedule-new-version-site'>{t('workSchedule.newVersionSite')}</Label>
             <select id='schedule-new-version-site' aria-label={t('workSchedule.newVersionSiteAria')} value={newVersionSiteId} onChange={(event) => setNewVersionSiteId(event.target.value)} className='h-10 rounded-md border px-3 text-base md:text-sm'>
