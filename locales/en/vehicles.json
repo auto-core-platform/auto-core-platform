@@ -377,9 +377,7 @@
     "noInspectionRecorded": "No inspection recorded — please record the last sticker.",
     "missingFirstRegistration": "First registration missing",
     "columns": {
-      "inspected": "Inspected",
       "sticker": "Sticker",
-      "source": "Source",
       "station": "Test station"
     },
     "empty": "No inspection recorded yet.",

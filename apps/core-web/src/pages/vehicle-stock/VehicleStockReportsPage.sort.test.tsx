@@ -33,6 +33,18 @@ const emptyMargin = {
   totals: { count: 0, gross_margin_total: '0.00', gross_margin_average: null, gross_margin_known_count: 0, by_inventory_role: {} },
 }
 
+const ageRow = {
+  id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2020, vin: 'WAUZZZ', plate: 'W-123AB', inventory_role: 'USED', stock_status: 'IN_STOCK',
+  days_in_stock: 95, missing_stock_in_date: false, stock_in_date: '2026-07-01T00:00:00.000Z', age_bucket: '91_180',
+  cost_basis: '12345.60', asking_price: '15000.00', asking_price_source: 'LISTING', calculated_profit: '181.07', location: 'Halle 1',
+}
+const marginRow = {
+  id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', invoice_id: 'inv-1', invoice_number: 'R-1', buyer_name: 'Max Muster', make: 'Audi', model: 'A4', year: 2020,
+  inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9500.00', cost_basis_snapshot: '10000.00',
+  gross_margin_eur: '-500.00', gross_margin_percent: '-5.00', days_to_sell: 40, margin_taxed: true,
+}
+const withRow = <T extends { data: unknown[] }>(report: T, row: unknown) => ({ ...report, data: [row] })
+
 const ageFilters = () => vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mock.lastCall![0]!
 const marginFilters = () => vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mock.lastCall![0]!
 
@@ -41,8 +53,8 @@ describe('VehicleStockReportsPage sorting and search', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({ data: emptyAge, isLoading: false } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
-    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({ data: emptyMargin, isLoading: false } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({ data: withRow(emptyAge, ageRow), isLoading: false } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({ data: withRow(emptyMargin, marginRow), isLoading: false } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
   })
 
   it('WHEN the cost basis header is clicked THEN the age report is requested highest first and the URL holds the sort', async () => {
@@ -86,7 +98,7 @@ describe('VehicleStockReportsPage sorting and search', () => {
     await waitFor(() => expect(marginFilters().sort).toBe('gross_margin_eur:desc'))
     fireEvent.click(screen.getByRole('button', { name: 'Sortieren nach Rohertrag' }))
     await waitFor(() => expect(marginFilters().sort).toBe('gross_margin_eur:asc'))
-    expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rohertrag %' })).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rohertrag % v. Umsatz' })).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rechnungsdatum' })).toBeInTheDocument()
   })
 
@@ -100,9 +112,29 @@ describe('VehicleStockReportsPage sorting and search', () => {
   })
 
   it('WHEN the search finds nothing THEN the empty state names the search', () => {
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({ data: emptyAge, isLoading: false } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
     renderPage('/vehicle-stock/reports?q=XYZ')
 
     expect(screen.getByText('Kein Fahrzeug passt zur Suche.')).toBeInTheDocument()
+  })
+
+  it('AUT-1735: WHEN the empty state reset is clicked THEN search and filters are cleared and the URL is clean', async () => {
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({ data: emptyAge, isLoading: false } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    renderPage('/vehicle-stock/reports?q=XYZ&bucket=over_180&inventory_role=NEW')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }))
+
+    await waitFor(() => expect(screen.getByTestId('url')).not.toHaveTextContent(/q=|bucket=|inventory_role=/))
+    expect(ageFilters().q).toBeUndefined()
+  })
+
+  it('AUT-1735: WHEN the margin empty state reset is clicked THEN the period returns to the year-to-date default', async () => {
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({ data: emptyMargin, isLoading: false } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    renderPage('/vehicle-stock/reports?tab=margin&from=2026-01-01&to=2026-01-31')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }))
+
+    await waitFor(() => expect(marginFilters().to).not.toBe('2026-01-31'))
   })
 
   it('WHEN the report request fails THEN the error with retry shows instead of the table and no raw keys show', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ariaSortFor, type ReportSort, type ReportSortDirection } from './vehicle-stock-report-sort'
 
-export type ReportHeader = { label: string; sortField?: string }
+export type ReportHeader = { label: string; sortField?: string; align?: 'right' }
 
 function SortIcon({ state }: { state: 'ascending' | 'descending' | 'none' }) {
   if (state === 'ascending') return <ArrowUp className="size-4" aria-hidden />
@@ -20,13 +20,14 @@ function SortIcon({ state }: { state: 'ascending' | 'descending' | 'none' }) {
 function ReportHead({ header, sort, onSort }: { header: ReportHeader; sort?: ReportSort; onSort?: (field: string) => void }) {
   const { t } = useTranslation('vehicleStock')
   const { label, sortField } = header
-  if (!sortField || !onSort) return <TableHead>{label}</TableHead>
+  const right = header.align === 'right'
+  if (!sortField || !onSort) return <TableHead className={right ? 'text-right' : undefined}>{label}</TableHead>
   const state = ariaSortFor(sort, sortField)
   return (
-    <TableHead aria-sort={state}>
+    <TableHead aria-sort={state} className={right ? 'text-right' : undefined}>
       <button
         type="button"
-        className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className={`${right ? '-mr-2' : '-ml-2'} inline-flex min-h-11 items-center gap-1 rounded-md px-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
         aria-label={t('reports.sortBy', { column: label })}
         onClick={() => onSort(sortField)}
       >
@@ -39,10 +40,10 @@ function ReportHead({ header, sort, onSort }: { header: ReportHeader; sort?: Rep
 
 export type ReportCell = string | ReactElement | { text: string; title: string }
 
-function ReportTableCell({ cell }: { cell: ReportCell }) {
+function ReportTableCell({ cell, align }: { cell: ReportCell; align?: 'right' }) {
   const isText = typeof cell === 'object' && 'text' in cell
   return (
-    <TableCell className="whitespace-nowrap" title={isText ? cell.title : undefined}>
+    <TableCell className={align === 'right' ? 'whitespace-nowrap text-right tabular-nums' : 'whitespace-nowrap'} title={isText ? cell.title : undefined}>
       {isText ? cell.text : cell}
     </TableCell>
   )
@@ -137,7 +138,7 @@ export function ReportTable({
         <TableBody>
           {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
             <TableRow key={index} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
-              {row.map((cell, cellIndex) => <ReportTableCell key={`${headers[cellIndex].label}-${index}`} cell={cell} />)}
+              {row.map((cell, cellIndex) => <ReportTableCell key={`${headers[cellIndex].label}-${index}`} cell={cell} align={headers[cellIndex].align} />)}
             </TableRow>
           ))}
         </TableBody>
@@ -174,11 +175,14 @@ export function ReportSearchField({ value, onChange }: { value: string; onChange
   )
 }
 
-export function ReportEmptyState({ searching }: { searching: boolean }) {
+/** Replaces the table when a report has no rows: text per tab and a way out (reset the filters / widen the period). */
+export function ReportEmptyState({ tab, searching, action }: { tab: 'age' | 'margin'; searching: boolean; action: ReactNode }) {
   const { t } = useTranslation('vehicleStock')
+  const text = tab === 'margin' ? t('reports.emptyMargin') : searching ? t('reports.searchNoResults') : t('reports.empty')
   return (
     <Empty className="p-6 md:p-6">
-      <EmptyDescription>{searching ? t('reports.searchNoResults') : t('reports.empty')}</EmptyDescription>
+      <EmptyDescription>{text}</EmptyDescription>
+      <div className="max-sm:[&_button]:min-h-11">{action}</div>
     </Empty>
   )
 }

@@ -221,6 +221,26 @@ describe('VehicleStockReportsPage', () => {
     const { container } = renderPage()
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Keine Fahrzeuge für diese Auswahl.')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Seite 1 von/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Weiter' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter zurücksetzen' })).toBeInTheDocument()
+  })
+
+  it('AUT-1735: WHEN the margin report has no sales THEN the tab text and a reset action replace the table and paging', () => {
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+      data: { data: [], meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 }, totals: undefined },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+
+    expect(screen.getByText('Keine abgerechneten Verkäufe im Zeitraum.')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Fahrzeuge für diese Auswahl.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Seite 1 von/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter zurücksetzen' })).toBeInTheDocument()
   })
 
   it('WHEN a vehicle has an asking price and calculated profit THEN both show with the price source as tooltip and the page sum', () => {
@@ -275,6 +295,19 @@ describe('VehicleStockReportsPage', () => {
     })
   })
 
+  it('shows every margin percent with one fixed decimal, right-aligned, and names the base in the header', () => {
+    mockMarginReport([
+      { ...marginSale, id: 's-a', sale_number: 'VS-A', gross_margin_percent: '15.46' },
+      { ...marginSale, id: 's-b', sale_number: 'VS-B', gross_margin_percent: '21.50' },
+    ])
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText(/^15,5\s%$/)).toHaveClass('text-right')
+    expect(table.getByText(/^21,5\s%$/)).toHaveClass('text-right')
+    expect(table.getByRole('button', { name: 'Sortieren nach Rohertrag % v. Umsatz' })).toBeInTheDocument()
+  })
+
   it('exports the exact visible invoiced margin rows as German semicolon CSV', async () => {
     mockMarginReport([marginSale], {
       gross_margin_total: '-500.00', gross_margin_average: '-500.00', gross_margin_known_count: 1,
@@ -288,7 +321,7 @@ describe('VehicleStockReportsPage', () => {
     expect(within(screen.getByRole('table')).getByText('Käufer')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('Max Muster')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getAllByText(/^-€\s500,00$/).length).toBeGreaterThanOrEqual(1)
-    expect(within(screen.getByRole('table')).getAllByText(/^-5\s%$/).length).toBeGreaterThanOrEqual(1)
+    expect(within(screen.getByRole('table')).getAllByText(/^-5,0\s%$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getByText('Gebraucht')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('Differenzbesteuert')).toBeInTheDocument()
 

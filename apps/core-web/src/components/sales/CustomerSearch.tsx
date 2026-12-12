@@ -20,7 +20,9 @@ import {
 import { useCustomers } from "@/api/customers"
 import type { Customer } from "@/api/types"
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
-import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
+import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
+
+const CUSTOMER_NAMESPACES = ['customers'] as const
 
 interface CustomerSearchProps {
     value?: Customer | null
@@ -29,6 +31,8 @@ interface CustomerSearchProps {
     pending?: boolean
     /** Id of a visible label element; names the combobox "<label> <visible button text>". */
     labelledBy?: string
+    /** Takes the focus when it mounts and marks itself as the dialog's initial focus target (AUT-1163). */
+    initialFocus?: boolean
 }
 
 const getCustomerName = (customer: Customer) => {
@@ -37,16 +41,44 @@ const getCustomerName = (customer: Customer) => {
 }
 
 export function CustomerSearch(props: CustomerSearchProps) {
-  return (
-    <LazyNamespaceContentGate namespaces={['customers']}>
-      <CustomerSearchLoaded {...props} />
-    </LazyNamespaceContentGate>
-  )
+  const { t } = useTranslation('common')
+  const { status, retry } = useLazyNamespaceBundleReady(CUSTOMER_NAMESPACES)
+
+  if (status === 'loading') {
+    return (
+      <p
+        className="text-sm text-muted-foreground outline-none"
+        data-dialog-autofocus={props.initialFocus ? true : undefined}
+        tabIndex={props.initialFocus ? -1 : undefined}
+      >
+        {t('shell.loading')}
+      </p>
+    )
+  }
+  if (status === 'failed') {
+    return <LocaleBundleLoadFailed onRetry={retry} />
+  }
+  if (status !== 'ready') {
+    return null
+  }
+
+  return <CustomerSearchLoaded {...props} />
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy }: CustomerSearchProps) {
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
   const { t } = useTranslation('customers')
   const buttonId = React.useId()
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  // The namespace gate can mount this after the dialog took its initial focus; claim it only if the user hasn't moved focus elsewhere.
+  React.useEffect(() => {
+    if (!initialFocus) return
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const active = document.activeElement
+    const dialog = trigger.closest('[role="dialog"]')
+    if (active && active !== document.body && active !== dialog) return
+    trigger.focus()
+  }, [initialFocus])
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const { data: customersResponse } = useCustomers({
@@ -67,8 +99,17 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy }: 
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          ref={triggerRef}
           variant="outline"
           role="combobox"
+          onKeyDown={(event) => {
+            // Typing on the focused trigger starts the search with that character instead of dropping it.
+            if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey || event.key === ' ') return
+            event.preventDefault()
+            setSearch(event.key)
+            setOpen(true)
+          }}
+          data-dialog-autofocus={initialFocus ? true : undefined}
           id={labelledBy ? buttonId : undefined}
           aria-labelledby={labelledBy ? `${labelledBy} ${buttonId}` : undefined}
           aria-expanded={open}
@@ -84,7 +125,17 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy }: 
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[300px] p-0">
+      <PopoverContent
+        className="w-[300px] p-0"
+        onOpenAutoFocus={(event) => {
+          // Radix selects the input text on focus, which would swallow a character typed on the trigger.
+          const input = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('input') : null
+          if (!input) return
+          event.preventDefault()
+          input.focus()
+          input.setSelectionRange(input.value.length, input.value.length)
+        }}
+      >
         <Command shouldFilter={false}>
           <CommandInput placeholder={t('search.searchPlaceholder')} value={search} onValueChange={setSearch} />
           <CommandList>

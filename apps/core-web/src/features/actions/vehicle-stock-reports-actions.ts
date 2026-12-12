@@ -25,6 +25,8 @@ export type VehicleStockReportsActionContext = {
   /** `ALL` or an age bucket key. */
   setBucket: (bucket: string) => void
   changePage: (delta: -1 | 1) => void
+  /** Clears the age filters and search, or returns the margin period to year-to-date. */
+  resetFilters: () => void
 }
 
 type ReportsAction = EntityActionDefinition<VehicleStockReportsActionRecord, VehicleStockReportsActionContext>
@@ -102,6 +104,12 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     isEnabled: (record) => record.page < record.pageCount && !record.rangeInvalid,
     run: (_record, { changePage }) => changePage(1),
   })
+  const resetFilters = reportsAction({
+    id: ENTITY_ACTION_IDS.vehicleStockReportsResetFilters,
+    kind: 'run',
+    label: t('reports.resetFilters'),
+    run: (_record, { resetFilters: run }) => run(),
+  })
   const bucketAction = (bucket: string, label: string) =>
     reportsAction({
       id: vehicleStockReportsBucketActionId(bucket),
@@ -115,7 +123,7 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     bucketAction(bucket, t(`reports.ageBuckets.${bucket}`)),
   )
 
-  return { stock, exportCsv, showAge, showMargin, previousPage, nextPage, bucketAll, buckets }
+  return { stock, exportCsv, showAge, showMargin, previousPage, nextPage, resetFilters, bucketAll, buckets }
 }
 
 export function listVehicleStockReportsActions(t: TFunction<'vehicleStock'>): ReportsAction[] {

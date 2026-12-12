@@ -151,7 +151,7 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByRole('button', { name: /bearbeiten|löschen/i })).not.toBeInTheDocument()
   })
 
-  it('WHEN a record was inspected on 2025-11-06 THEN the table shows 06.11.2025', () => {
+  it('WHEN a record was inspected on 2025-11-06 THEN the list shows 06.11.2025', () => {
     mockRecords.push({
       id: 'record-2',
       inspected_on: '2025-11-06',
@@ -170,6 +170,28 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByText('2025-11-06')).not.toBeInTheDocument()
   })
 
+  // AUT-1760: the long station name is shown in full in a stacked entry, not in a cut-off table column.
+  it('WHEN a record has a long station name THEN date, sticker, station and source are all shown', () => {
+    mockRecords.push({
+      id: 'record-3',
+      inspected_on: '2026-03-01T00:00:00.000Z',
+      plaketten_valid_until_month: 3,
+      plaketten_valid_until_year: 2028,
+      station_name: 'Prüfstelle Autohaus Mustermann Wien Nord',
+      source: 'EBV_IMPORTED',
+    })
+    render(
+      <MemoryRouter><VehiclePickerlSection vehicleId='vehicle-1' pickerlDue={null} /></MemoryRouter>,
+    )
+
+    const entry = screen.getByTestId('pickerl-record')
+    expect(entry).toHaveTextContent('01.03.2026')
+    expect(entry).toHaveTextContent('03/2028')
+    expect(entry).toHaveTextContent('Prüfstelle Autohaus Mustermann Wien Nord')
+    expect(entry).toHaveTextContent('EBV importiert')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
   // Regression: the records table showed a text row while loading instead of skeleton rows.
   it('WHEN the inspection records are loading THEN skeleton rows are shown instead of the text row', async () => {
     mockQuery.isLoading = true
@@ -177,7 +199,7 @@ describe('VehiclePickerlSection', () => {
       <MemoryRouter><VehiclePickerlSection vehicleId='vehicle-1' pickerlDue={unknownDue} /></MemoryRouter>,
     )
 
-    await waitFor(() => expect(container.querySelectorAll('tbody .animate-pulse').length).toBeGreaterThan(0))
+    await waitFor(() => expect(container.querySelectorAll('[data-testid="pickerl-records-loading"] .animate-pulse').length).toBeGreaterThan(0))
     expect(screen.queryByText('Noch keine Begutachtung erfasst.')).toBeNull()
   })
 
@@ -187,7 +209,7 @@ describe('VehiclePickerlSection', () => {
       <MemoryRouter><VehiclePickerlSection vehicleId='vehicle-1' pickerlDue={unknownDue} /></MemoryRouter>,
     )
 
-    expect(container.querySelector('tbody [data-slot="empty"]')).toBeNull()
+    expect(container.querySelector('[data-testid="pickerl-record"]')).toBeNull()
     expect(screen.queryByText('Noch keine Begutachtung erfasst.')).toBeNull()
   })
 

@@ -261,6 +261,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockReportsShowMargin: 'vehicleStockReports.showMargin',
   vehicleStockReportsPreviousPage: 'vehicleStockReports.previousPage',
   vehicleStockReportsNextPage: 'vehicleStockReports.nextPage',
+  vehicleStockReportsResetFilters: 'vehicleStockReports.resetFilters',
   vehicleStockReportsBucketAll: 'vehicleStockReports.bucketAll',
   vehicleStockReportsBucket030: 'vehicleStockReports.bucket030',
   vehicleStockReportsBucket3160: 'vehicleStockReports.bucket3160',

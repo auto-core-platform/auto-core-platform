@@ -1,15 +1,7 @@
 import { formatIsoDateOnly } from '@/lib/format/display'
 import { useTranslation } from 'react-i18next'
 import type { VehicleInspectionRecord } from '@/api/vehicle-inspection-records'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { TableSkeleton } from '@/components/ui/skeleton-presets'
+import { Skeleton } from '@/components/ui/skeleton'
 
 /** Imported records are evidence: the record table offers no edit or delete for them. */
 function PickerlSourceLabel({ source }: { source: string }) {
@@ -23,6 +15,7 @@ function PickerlSourceLabel({ source }: { source: string }) {
   return <>{t('pickerlSection.sourceManual')}</>
 }
 
+/** Stacked entries instead of a table: the card is a third of the page wide, so a four-column table cut "Prüfstelle" off. */
 export function PickerlRecordsTable({
   records,
   isLoading,
@@ -33,35 +26,35 @@ export function PickerlRecordsTable({
   emDash: string
 }) {
   const { t } = useTranslation('vehicles')
+  if (isLoading) {
+    return (
+      <div className='space-y-2' data-testid='pickerl-records-loading'>
+        <Skeleton className='h-4 w-full' />
+        <Skeleton className='h-4 w-2/3' />
+        <Skeleton className='h-4 w-full' />
+      </div>
+    )
+  }
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('pickerlSection.columns.inspected')}</TableHead>
-          <TableHead>{t('pickerlSection.columns.sticker')}</TableHead>
-          <TableHead>{t('pickerlSection.columns.source')}</TableHead>
-          <TableHead>{t('pickerlSection.columns.station')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {isLoading ? (
-          <TableSkeleton cols={4} rows={3} />
-        ) : (
-          records.map((record) => (
-            <TableRow key={record.id}>
-              <TableCell>{formatIsoDateOnly(String(record.inspected_on))}</TableCell>
-              <TableCell>
-                {String(record.plaketten_valid_until_month).padStart(2, '0')}/
-                {record.plaketten_valid_until_year}
-              </TableCell>
-              <TableCell>
-                <PickerlSourceLabel source={record.source} />
-              </TableCell>
-              <TableCell>{record.station_name ?? emDash}</TableCell>
-            </TableRow>
-          ))
-        )}
-      </TableBody>
-    </Table>
+    <ul className='divide-y text-sm' data-testid='pickerl-records'>
+      {records.map((record) => (
+        <li key={record.id} className='space-y-0.5 py-2' data-testid='pickerl-record'>
+          <div className='flex flex-wrap items-baseline justify-between gap-x-3'>
+            <span className='font-medium'>{formatIsoDateOnly(String(record.inspected_on))}</span>
+            <span>
+              <span className='text-muted-foreground'>{t('pickerlSection.columns.sticker')}: </span>
+              {String(record.plaketten_valid_until_month).padStart(2, '0')}/{record.plaketten_valid_until_year}
+            </span>
+          </div>
+          <div className='break-words'>
+            <span className='text-muted-foreground'>{t('pickerlSection.columns.station')}: </span>
+            {record.station_name ?? emDash}
+          </div>
+          <div className='break-words text-muted-foreground'>
+            <PickerlSourceLabel source={record.source} />
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }
