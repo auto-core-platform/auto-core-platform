@@ -37,6 +37,7 @@ import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
+import { Textarea } from '@/components/ui/textarea'
 
 function hrT(key: string): string {
   const t = i18n.getFixedT(i18n.language, 'hr') as (k: string) => string
@@ -398,7 +399,7 @@ function LeaveBookingForm({
 
       <div className='space-y-2'>
         <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>
-        <textarea
+        <Textarea
           id='leave-note'
           value={formState.note}
           onChange={(event) => {
