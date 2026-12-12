@@ -65,7 +65,7 @@ function RangeFilter({ definition, filters }: FilterInputProps) {
   const exact = filters.get(`${id}[eq]`) ?? filters.get(id)
   const isDate = definition.type === 'DATE'
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className={isDate ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'}>
       {(['gte', 'lte'] as const).map((operator) => {
         const name = `${id}[${operator}]`
         const label = operator === 'gte' ? t('customFields.list.from') : t('customFields.list.to')

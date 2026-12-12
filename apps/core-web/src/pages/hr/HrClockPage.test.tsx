@@ -819,7 +819,7 @@ describe('HrClockPage page states and side effects', () => {
     setupMocks('ADMIN')
     renderPage()
 
-    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-08-20' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '20.08.2026' } })
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
     expect(apiMocks.useTeamLeave).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
   })
@@ -902,7 +902,7 @@ describe('HrClockPage page states and side effects', () => {
     renderPage(`/hr/clock?employee=${secondEmployee.id}&day=2026-12-05`)
 
     expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(secondEmployee.id)
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-12-05')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('05.12.2026')
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-12-05', '2026-12-05')
   })
 
@@ -919,7 +919,7 @@ describe('HrClockPage page states and side effects', () => {
     renderPage(url)
 
     expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(linkedEmployee.id)
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('23.08.2026')
   })
 
   it('AUT-1385: WHEN employee and day are changed THEN both are written to the URL', () => {
@@ -927,7 +927,7 @@ describe('HrClockPage page states and side effects', () => {
     renderPage()
 
     fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
-    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-12-05' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '05.12.2026' } })
 
     const search = new URLSearchParams(screen.getByTestId('location-search').textContent ?? '')
     expect(search.get('employee')).toBe(secondEmployee.id)
@@ -957,6 +957,6 @@ describe('HrClockPage page states and side effects', () => {
     expect(search.get('employee')).toBe(secondEmployee.id)
     expect(search.get('day')).toBe('2026-08-20')
     expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(secondEmployee.id)
-    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-20')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('20.08.2026')
   })
 })

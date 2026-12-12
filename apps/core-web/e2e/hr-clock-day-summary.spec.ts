@@ -141,6 +141,7 @@ for (const viewport of [
       await field.fill('06.12.2026')
       await page.getByRole('button', { name: 'Vortag' }).click()
       await expect(field).toHaveValue('05.12.2026')
+      await expect(page).toHaveURL(/day=2026-12-05/)
       await expect.poll(() => requests).toContain(`day=2026-12-05&employeeId=${EMPLOYEE_ID}`)
       const manager = page.getByTestId('attendance-day-summary').last()
       await expect(manager.getByTestId('summary-work')).toContainText('9:10 h')
