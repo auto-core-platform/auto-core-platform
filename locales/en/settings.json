@@ -1795,6 +1795,7 @@
       "fileLabel": "CSV file",
       "fileSummary": "{{name}} ({{columns}} columns)",
       "directUploadHint": "Files over 30 MiB are uploaded directly to storage when the dry-run starts; progress is shown there.",
+      "encodingConverted": "File was Windows-1252; characters were converted.",
       "tooLarge": "The file is too large. The maximum is {{max}} MiB.",
       "back": "Back",
       "continue": "Continue"
