@@ -170,14 +170,27 @@ function UnevenWearHint({ show }: { show: boolean }) {
   return <p data-testid="tyre-uneven-wear" className="text-center text-sm text-muted-foreground">{t('tyreReport.unevenWear')}</p>
 }
 
+/** True when every wheel has the set's worst status: the set-level badge already says it, so wheels skip their own label. */
+function wheelsShareSetStatus(measurement: TyreReportMeasurement): boolean {
+  const { worstStatus, wheels } = measurement
+  return Boolean(worstStatus) && wheels.length > 0 && wheels.every((wheel) => wheel.evaluation.status === worstStatus)
+}
+
+/** GOOD is an icon only; a status the set badge already names is an icon too. */
+function isIconOnlyStatus(statusKey: string, hideStatusLabel: boolean): boolean {
+  return statusKey === 'GOOD' || hideStatusLabel
+}
+
 function TyreWheelCard({
   wheel,
   metadataFields,
   photoUrl,
+  hideStatusLabel = false,
 }: {
   wheel: Wheel
   metadataFields: MetadataEntry[]
   photoUrl?: string
+  hideStatusLabel?: boolean
 }) {
   const { t } = useTranslation('workshop')
   const { t: tEnums } = useTranslation('enums')
@@ -198,7 +211,7 @@ function TyreWheelCard({
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{position}</h3>
         <span className="inline-flex items-center gap-1">
-          {statusKey === 'GOOD' ? (
+          {isIconOnlyStatus(statusKey, hideStatusLabel) ? (
             <Icon className="h-4 w-4" aria-label={statusLabel} />
           ) : (
             <>
@@ -259,6 +272,7 @@ export function TyreReport({ measurement, mediaUrls = {} }: { measurement: TyreR
   const { t } = useTranslation('workshop')
   const { t: tEnums } = useTranslation('enums')
   const { setFields, wheelFields } = splitSetAndWheelMetadata(measurement.wheels, t)
+  const sharedStatus = wheelsShareSetStatus(measurement)
 
   return (
     <div className="@container min-w-0 space-y-4">
@@ -298,6 +312,7 @@ export function TyreReport({ measurement, mediaUrls = {} }: { measurement: TyreR
                 wheel={wheel}
                 metadataFields={wheelFields[index] ?? []}
                 photoUrl={mediaKey ? mediaUrls[mediaKey] : undefined}
+                hideStatusLabel={sharedStatus}
               />
             </div>
           )

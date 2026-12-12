@@ -15,7 +15,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { VehicleRegulatorySection, type VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
 import {
   useLocalizedCopy,
-  REGISTRATION_CERTIFICATE_HELP,
   VEHICLE_REGULATORY_FIELDS,
 } from '@/components/vehicles/vehicle-regulatory-copy'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
@@ -40,7 +39,6 @@ function RegistrationCertificateField({
       <div className="text-xs text-muted-foreground">
         {localized(VEHICLE_REGULATORY_FIELDS.registrationCertificate)}
       </div>
-      <p className="text-xs text-muted-foreground mb-1">{localized(REGISTRATION_CERTIFICATE_HELP)}</p>
       <InlineEdit
         value={value}
         placeholder={t('stockDetail.certificatePlaceholder')}

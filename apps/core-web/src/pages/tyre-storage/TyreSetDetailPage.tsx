@@ -242,7 +242,6 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
     | 'tyreStorage.detail.location'
     | 'tyreStorage.detail.storedSince'
     | 'tyreStorage.detail.plannedSwap'
-    | 'tyreStorage.detail.dimension'
     | 'tyreStorage.detail.checkedOutAt'
     | 'tyreStorage.detail.disposedAt'
 
@@ -288,7 +287,6 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
             </p>
           ) : null}
           <p>{fieldDate('tyreStorage.detail.plannedSwap', tyreSet.plannedSwapOn)}</p>
-          <p>{field('tyreStorage.detail.dimension', tyreSet.dimension)}</p>
         </CardContent>
       </Card>
       <Card>

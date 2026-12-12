@@ -42,7 +42,7 @@ describe('lazy namespace gates (production-like i18n)', () => {
 
       expect(document.body.textContent).not.toMatch(/\bkpi\./)
       await screen.findByText('Werkstatt diesen Monat')
-      expect(screen.getByText('Zum Workshop-Bericht')).toBeInTheDocument()
+      expect(screen.getByText('Zum Werkstatt-Bericht')).toBeInTheDocument()
     })
 
     it('renders English KPI copy, not raw keys', async () => {

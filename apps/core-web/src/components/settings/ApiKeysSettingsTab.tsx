@@ -15,6 +15,7 @@ import {
 } from '@/api/api-keys'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
+import { ApiKeyRequestsDialog } from '@/components/settings/ApiKeyRequestsDialog'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -109,6 +110,7 @@ export function ApiKeysSettingsTab() {
   const [createdKey, setCreatedKey] = React.useState<TenantApiKeyCreated | null>(null)
   const [revokeTarget, setRevokeTarget] = React.useState<TenantApiKey | null>(null)
   const [renewTarget, setRenewTarget] = React.useState<TenantApiKey | null>(null)
+  const [requestsTarget, setRequestsTarget] = React.useState<TenantApiKey | null>(null)
 
   const keys = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
@@ -214,19 +216,23 @@ export function ApiKeysSettingsTab() {
       {
         id: 'actions',
         header: '',
-        cell: ({ row }) =>
-          row.original.status === 'ACTIVE' ? (
-            <div className='flex flex-wrap gap-2'>
-              {row.original.replacedByKeyId ? null : (
-                <Button variant='outline' size='sm' onClick={() => setRenewTarget(row.original)}>
-                  {t('apiKeys.renew')}
-                </Button>
-              )}
-              <Button variant='outline' size='sm' onClick={() => setRevokeTarget(row.original)}>
+        cell: ({ row }) => (
+          <div className='flex flex-wrap gap-2'>
+            {row.original.status === 'ACTIVE' && !row.original.replacedByKeyId ? (
+              <Button variant='outline' size='sm' className='min-h-11' onClick={() => setRenewTarget(row.original)}>
+                {t('apiKeys.renew')}
+              </Button>
+            ) : null}
+            <Button variant='outline' size='sm' className='min-h-11' onClick={() => setRequestsTarget(row.original)}>
+              {t('apiKeys.requestsButton')}
+            </Button>
+            {row.original.status === 'ACTIVE' ? (
+              <Button variant='outline' size='sm' className='min-h-11' onClick={() => setRevokeTarget(row.original)}>
                 {t('apiKeys.revoke')}
               </Button>
-            </div>
-          ) : null,
+            ) : null}
+          </div>
+        ),
       },
     ],
     [t],
@@ -330,6 +336,8 @@ export function ApiKeysSettingsTab() {
         setPagination={setPagination}
         {...tableState}
       />
+
+      <ApiKeyRequestsDialog apiKey={requestsTarget} onClose={() => setRequestsTarget(null)} />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>

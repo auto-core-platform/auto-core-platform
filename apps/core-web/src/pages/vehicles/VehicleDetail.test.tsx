@@ -181,6 +181,15 @@ describe('VehicleDetail', () => {
 
   afterEach(() => cleanup())
 
+  it('offers the change history of the vehicle to a role with audit.read', () => {
+    renderVehicle()
+
+    expect(screen.getByTestId('audit-history-link')).toHaveAttribute(
+      'href',
+      '/settings/audit-logs?auditEntityType=Vehicle&auditEntityId=veh-12345678-abcd',
+    )
+  })
+
   it.each(['legacy_system:company_a', 'legacy_system:company_b'])('shows a single legacy vehicle number with its source %s as read-only text', (source_system) => {
     renderVehicle({ legacy_ids: [{ source_system, external_id: '00123' }] })
 

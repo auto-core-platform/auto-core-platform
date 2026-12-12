@@ -65,8 +65,13 @@ function createHarness(
     updateMany: jest.fn(),
   };
   const transactionClient = { tenantApiKey };
+  const agentActionLog = {
+    findMany: jest.fn().mockResolvedValue([]),
+    count: jest.fn().mockResolvedValue(0),
+  };
   const prisma = {
     tenantApiKey,
+    agentActionLog,
     tenantMember: {
       findFirst: jest
         .fn()
@@ -103,7 +108,7 @@ function createHarness(
     audit as never,
     new PermissionResolver(prisma as never),
   );
-  return { service, prisma, tenantApiKey, transactionClient, audit };
+  return { service, prisma, tenantApiKey, agentActionLog, transactionClient, audit };
 }
 
 describe('TenantApiKeyService', () => {
@@ -118,6 +123,97 @@ describe('TenantApiKeyService', () => {
   afterEach(() => {
     restoreEnv('API_KEY_PEPPER', originalPepper);
     restoreEnv('NODE_ENV', originalNodeEnv);
+  });
+
+  describe('listRequests', () => {
+    it('returns executed and refused requests of one key, tenant-scoped and newest first', async () => {
+      const { service, tenantApiKey, agentActionLog } = createHarness(ownerUser('ADMIN'));
+      tenantApiKey.findFirst.mockResolvedValue({ id: KEY_ID });
+      agentActionLog.findMany.mockResolvedValue([
+        {
+          id: 'log-2',
+          created_at: new Date('2026-10-09T09:00:00.000Z'),
+          status: 'REFUSED',
+          input_summary_json: { method: 'GET', route: '/api/public/v1/vehicles', scope: 'vehicles:read' },
+          result_summary_json: { httpStatus: 403, reason: 'missing_scope' },
+        },
+        {
+          id: 'log-1',
+          created_at: new Date('2026-10-09T08:00:00.000Z'),
+          status: 'EXECUTED',
+          input_summary_json: null,
+          result_summary_json: null,
+        },
+      ]);
+      agentActionLog.count.mockResolvedValue(12);
+
+      const result = await service.listRequests(KEY_ID, { page: 2, pageSize: 5 });
+
+      expect(tenantApiKey.findFirst).toHaveBeenCalledWith({
+        where: { id: KEY_ID, tenant_id: TENANT_ID },
+        select: { id: true },
+      });
+      expect(agentActionLog.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID, actor_type: 'API_KEY', api_key_id: KEY_ID },
+        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+        skip: 5,
+        take: 5,
+      });
+      expect(result).toEqual({
+        total: 12,
+        page: 2,
+        pageSize: 5,
+        data: [
+          {
+            id: 'log-2',
+            createdAt: new Date('2026-10-09T09:00:00.000Z'),
+            method: 'GET',
+            route: '/api/public/v1/vehicles',
+            scope: 'vehicles:read',
+            httpStatus: 403,
+            outcome: 'REFUSED',
+            reason: 'missing_scope',
+          },
+          {
+            id: 'log-1',
+            createdAt: new Date('2026-10-09T08:00:00.000Z'),
+            method: null,
+            route: null,
+            scope: null,
+            httpStatus: null,
+            outcome: 'EXECUTED',
+            reason: null,
+          },
+        ],
+      });
+    });
+
+    it('returns an empty page for a key without requests', async () => {
+      const { service, tenantApiKey } = createHarness(ownerUser());
+      tenantApiKey.findFirst.mockResolvedValue({ id: KEY_ID });
+
+      await expect(service.listRequests(KEY_ID, {})).resolves.toEqual({
+        data: [],
+        total: 0,
+        page: 1,
+        pageSize: 10,
+      });
+    });
+
+    it('answers 404 for a key of another tenant', async () => {
+      const { service, tenantApiKey, agentActionLog } = createHarness(ownerUser());
+      tenantApiKey.findFirst.mockResolvedValue(null);
+
+      await expect(service.listRequests(KEY_ID, {})).rejects.toBeInstanceOf(NotFoundException);
+      expect(agentActionLog.findMany).not.toHaveBeenCalled();
+    });
+
+    it.each(['TECH', 'SALES'])('denies %s before reading the log', async (role) => {
+      const { service, agentActionLog } = createHarness(ownerUser(role));
+
+      await expect(service.listRequests(KEY_ID, {})).rejects.toBeInstanceOf(ForbiddenException);
+      expect(agentActionLog.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('role gate (OWNER and ADMIN only)', () => {

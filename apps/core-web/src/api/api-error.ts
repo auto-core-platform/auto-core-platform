@@ -1,6 +1,7 @@
 import { i18n } from '@/lib/i18n'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
+import { isRequestTimeoutError } from './request-timeout'
 import {
   PUBLIC_API_ERROR_CODE_PARAMS,
   type PublicApiErrorCode,
@@ -181,6 +182,7 @@ export function getErrorMessage(
   fallbackMessage?: string,
   interpolate?: Record<string, string | undefined>,
 ): string {
+  if (isRequestTimeoutError(error)) return i18n.t('errors:generic.requestTimeout')
   const normalized = normalizeApiError(error)
   const code = normalized?.code
   const domainCopy = normalized?.code

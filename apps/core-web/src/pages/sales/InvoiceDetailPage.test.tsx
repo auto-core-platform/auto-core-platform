@@ -278,6 +278,23 @@ describe('InvoiceDetailPage credit notes read scope (AUT-911)', () => {
   })
 
   it.each([
+    { role: 'ADMIN' as const, shown: true },
+    { role: 'ACCOUNTING' as const, shown: false },
+    { role: 'SALES' as const, shown: false },
+  ])('shows the change history link of the invoice for $role: $shown', ({ role, shown }) => {
+    mockActiveRole = role
+    renderPage(makeInvoice({ status: 'FINALIZED' }))
+
+    expect(screen.queryByTestId('audit-history-link') !== null).toBe(shown)
+    if (shown) {
+      expect(screen.getByTestId('audit-history-link')).toHaveAttribute(
+        'href',
+        '/settings/audit-logs?auditEntityType=Invoice&auditEntityId=inv-1',
+      )
+    }
+  })
+
+  it.each([
     { role: 'SALES' as const, listShown: true, createShown: false },
     { role: 'OWNER' as const, listShown: true, createShown: true },
     { role: 'ADMIN' as const, listShown: true, createShown: true },

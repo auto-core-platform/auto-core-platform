@@ -9,10 +9,11 @@ const TODAY = '2026-12-06'
 /** Totals differ per month so a range mismatch between card and report is visible. */
 const totalsFor = (from: string) => ({
   key: 'total', period: 'x', mechanic_id: null, mechanic_name: null, available_hours: '102.00', clocked_hours: '84.92',
-  sold_hours: '80.00', labor_net_revenue: '1000.00', parts_net_revenue: '100.00',
+  sold_hours: from.startsWith('2026-12') ? '92.20' : '455.80',
+  labor_net_revenue: from.startsWith('2026-12') ? '11801.60' : '58342.40', parts_net_revenue: '100.00',
   utilisation_percent: from.startsWith('2026-12') ? '83.30' : '12.50',
   productivity_percent: from.startsWith('2026-12') ? '94.20' : '45.10',
-  closed_orders: 3, average_net_revenue_per_order: '366.67', open_labor_entry_count: 0,
+  closed_orders: from.startsWith('2026-12') ? 8 : 27, average_net_revenue_per_order: '366.67', open_labor_entry_count: 0,
 })
 
 export const kpiReport = (from: string, to: string, groupBy: string) => ({

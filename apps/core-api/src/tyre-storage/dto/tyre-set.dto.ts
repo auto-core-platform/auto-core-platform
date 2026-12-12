@@ -19,6 +19,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -174,6 +175,14 @@ export class CreateTyreSetDto {
   @IsInt()
   @Min(0)
   odometer?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  billStorageFee?: boolean;
 }
 
 export class UpdateTyreSetDto {
@@ -312,6 +321,14 @@ export class TyreSetLocationActionDto {
   @IsOptional()
   @IsDateString()
   occurredAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  billStorageFee?: boolean;
 }
 
 export class TyreSetEventResponseDto {
@@ -422,6 +439,14 @@ export class TyreSetResponseDto {
 
   @ApiPropertyOptional({ nullable: true, type: String })
   binLabel!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '2026-W',
+    description: 'Storage season the fee was put on an order for.',
+  })
+  storageFeePeriod?: string | null;
 
   @ApiPropertyOptional({ type: [TyreSetEventResponseDto] })
   events?: TyreSetEventResponseDto[];
@@ -535,6 +560,31 @@ export class UpdateTyreStorageSettingsDto {
   @Min(1)
   @Max(10)
   prepareLeadWorkingDays?: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    minimum: 1,
+    maximum: 1000000,
+    description:
+      'Net storage fee per season in cents; null removes the fee. Omission keeps the saved value.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  storageFeeCents?: number | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    maxLength: 120,
+    description: 'Text of the fee position on the order.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  storageFeeDescription?: string | null;
 }
 
 export class TyreStorageSettingsResponseDto {
@@ -575,4 +625,19 @@ export class TyreStorageSettingsResponseDto {
 
   @ApiProperty({ minimum: 1, maximum: 10 })
   prepareLeadWorkingDays!: number;
+
+  @ApiProperty({ nullable: true, type: Number })
+  storageFeeCents!: number | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  storageFeeDescription!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '2026-W',
+    description:
+      'Storage season a fee billed today belongs to; null while no fee is configured.',
+  })
+  storageFeeCurrentPeriod!: string | null;
 }
