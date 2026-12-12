@@ -808,13 +808,14 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     })
   }
 
-  const isPending =
-    createMutation.isPending ||
-    updateMutation.isPending ||
-    postMutation.isPending ||
-    deleteLineMutation.isPending ||
-    isPosting ||
-    isCreating
+  const isPending = [
+    createMutation.isPending,
+    updateMutation.isPending,
+    postMutation.isPending,
+    deleteLineMutation.isPending,
+    isPosting,
+    isCreating,
+  ].some(Boolean)
 
   return {
     isEdit,

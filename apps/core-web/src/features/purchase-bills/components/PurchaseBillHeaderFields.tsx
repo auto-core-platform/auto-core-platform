@@ -24,6 +24,29 @@ function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillF
 
 const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
 
+function PurchaseBillVendorField({ form }: { form: PurchaseBillFormModel }) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="space-y-2 max-w-md">
+      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL}>
+        {t('columns.vendor')}
+      </Label>
+      <VendorCombobox
+        value={form.vendorId}
+        onChange={form.handleVendorChange}
+        triggerProps={{
+          id: 'vendor-combobox',
+          'aria-required': true,
+          'aria-invalid': form.requiredErrors.vendor ? true : undefined,
+          'aria-describedby': form.requiredErrors.vendor ? 'vendor-combobox-error' : undefined,
+          className: 'aria-[invalid=true]:border-destructive',
+        }}
+      />
+      <FieldError id="vendor-combobox-error" messageKey={form.requiredErrors.vendor} />
+    </div>
+  )
+}
+
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   useEffect(() => {
@@ -40,23 +63,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   return (
     <>
-      <div className="space-y-2 max-w-md">
-        <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL}>
-          {t('columns.vendor')}
-        </Label>
-        <VendorCombobox
-          value={form.vendorId}
-          onChange={form.handleVendorChange}
-          triggerProps={{
-            id: 'vendor-combobox',
-            'aria-required': true,
-            'aria-invalid': form.requiredErrors.vendor ? true : undefined,
-            'aria-describedby': form.requiredErrors.vendor ? 'vendor-combobox-error' : undefined,
-            className: 'aria-[invalid=true]:border-destructive',
-          }}
-        />
-        <FieldError id="vendor-combobox-error" messageKey={form.requiredErrors.vendor} />
-      </div>
+      <PurchaseBillVendorField form={form} />
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="space-y-2">
           <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL}>
