@@ -22,7 +22,7 @@
       "year": "Year",
       "vin": "VIN",
       "plate": "Plate",
-      "customer": "Customer"
+      "customer": "Owner"
     },
     "kind": {
       "label": "Vehicle type",
@@ -45,9 +45,9 @@
     "updateFailed": "Failed to update vehicle",
     "requiredText": "Value must not be empty.",
     "invalidYear": "Year must be a valid number between 1900 and 2100.",
-    "customerUpdated": "Vehicle customer updated",
-    "customerUpdateFailed": "Failed to update vehicle customer",
-    "serviceOrderNeedsCustomer": "Assign a customer to this vehicle before creating a service order.",
+    "customerUpdated": "Owner updated",
+    "customerUpdateFailed": "Failed to update owner",
+    "serviceOrderNeedsCustomer": "Assign an owner to this vehicle before creating a service order.",
     "editVehicle": "Edit Vehicle",
     "serviceOrder": "Service Order",
     "vehicleInfo": "Vehicle Info",
@@ -83,8 +83,8 @@
       "openServiceOrder": "Open Service order {{number}}",
       "openInvoice": "Open invoice {{number}}"
     },
-    "customer": "Customer",
-    "changeCustomer": "Change Customer",
+    "customer": "Owner",
+    "changeCustomer": "Change owner",
     "tabs": {
       "activeOrders": "Active Orders",
       "invoiceHistory": "Invoice History",
@@ -121,7 +121,11 @@
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
-    "idLabel": "ID: {{id}}",
+    "untitled": "Vehicle",
+    "vinLabel": "VIN: {{vin}}",
+    "copyVinAria": "Copy VIN",
+    "vinCopied": "VIN copied.",
+    "vinCopyFailed": "Could not copy VIN.",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
     "fieldLabels": {
       "make": "Make",
@@ -269,7 +273,11 @@
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
-    "description": "Vehicle sales with warranty periods ending soon.",
+    "description": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
+    "warrantyEndsInfoAria": "Explain base period",
+    "warrantyEndsInfo": "Base period: statutory warranty period from handover. Until then the customer can report defects.",
+    "presumptionEndsInfoAria": "Explain presumption period",
+    "presumptionEndsInfo": "Presumption period: until then a defect is presumed to have existed at handover. Offer a check and document defects before it ends.",
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
@@ -346,8 +354,8 @@
     "yearHint": "Required. Taken from the first registration if entered.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
-    "customer": "Customer",
-    "customerOptional": "Customer (optional)",
+    "customer": "Owner",
+    "customerOptional": "Owner (optional)",
     "create": "Create vehicle",
     "saveChanges": "Save changes",
     "created": "Vehicle created",
@@ -456,7 +464,6 @@
   },
   "parties": {
     "title": "Parties",
-    "subtitle": "Owner, driver, bill-to and other parties with their validity period.",
     "add": "Add party",
     "end": "End",
     "empty": "No active parties.",
@@ -480,7 +487,7 @@
       "role": "Role",
       "customer": "Customer",
       "validFrom": "Valid from",
-      "validFromHint": "Leave empty for today. Owner, bill-to and leasing can only start from today.",
+      "validFromHint": "Leave empty for today. Bill-to and leasing can only start from today.",
       "save": "Add",
       "cancel": "Cancel",
       "customerRequired": "Please select a customer."

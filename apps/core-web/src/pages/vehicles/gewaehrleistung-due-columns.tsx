@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { InfoHint } from '@/components/ui/info-hint'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
 import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
@@ -83,7 +84,12 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
     {
       accessorKey: 'warrantyEnds',
       meta: { mobile: 'details' },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.warrantyEnds')} />,
+      header: ({ column }) => (
+        <div className="flex items-center gap-1">
+          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.warrantyEnds')} />
+          <InfoHint label={t('gewaehrleistungDue.warrantyEndsInfoAria')}>{t('gewaehrleistungDue.warrantyEndsInfo')}</InfoHint>
+        </div>
+      ),
       cell: ({ row }) => row.original.warrantyEndsLabel,
     },
     {
@@ -105,7 +111,12 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       accessorKey: 'presumptionEnds',
       meta: { mobile: 'trailing' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.presumptionEnds')} />
+        <div className="flex items-center gap-1">
+          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.presumptionEnds')} />
+          <InfoHint label={t('gewaehrleistungDue.presumptionEndsInfoAria')}>
+            {t('gewaehrleistungDue.presumptionEndsInfo')}
+          </InfoHint>
+        </div>
       ),
       cell: ({ row }) =>
         row.original.presumptionEnds ? (

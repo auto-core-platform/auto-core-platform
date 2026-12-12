@@ -106,7 +106,7 @@
     },
     "contactInformation": "Contact Information",
     "invoiceHint": "Invoices are created from sales orders.",
-    "idLabel": "ID: {{id}}",
+    "phoneLabel": "Phone: {{phone}}",
     "notAvailable": "N/A",
     "selectVehicleTitle": "Select Vehicle",
     "vehicleSummary": "VIN: {{vin}} | Plate: {{plate}}",

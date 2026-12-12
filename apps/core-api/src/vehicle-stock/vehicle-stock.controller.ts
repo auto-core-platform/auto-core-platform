@@ -43,6 +43,7 @@ import {
 } from './dto/gewaehrleistung-due-list.dto.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
+import { GewaehrleistungDueListReadService } from './gewaehrleistung/gewaehrleistung-due-list.read.js';
 import { GewaehrleistungDueCursorListService } from './gewaehrleistung/gewaehrleistung-due-cursor-list.service.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
@@ -69,6 +70,7 @@ export class VehicleStockController {
     private readonly costs: VehicleCostService,
     private readonly reports: VehicleStockReportsService,
     private readonly gewaehrleistungDueCursorList: GewaehrleistungDueCursorListService,
+    private readonly gewaehrleistungDueList: GewaehrleistungDueListReadService,
     private readonly gewaehrleistungDueContact: GewaehrleistungDueContactService,
     private readonly tenantContext: TenantContextService,
   ) {}
@@ -216,7 +218,7 @@ export class VehicleStockController {
         scopeContext,
       );
     }
-    const list = await this.stock.listGewaehrleistungDue(query);
+    const list = await this.gewaehrleistungDueList.list(query);
     return {
       ...list,
       data: await this.gewaehrleistungDueContact.withPhoneConsent(
