@@ -75,6 +75,7 @@ import {
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Textarea } from '@/components/ui/textarea'
 
 function resolveReceivedPurchaseId(
   purchases: Array<{ id: string; status: string }> | undefined,
@@ -631,7 +632,7 @@ export default function VehicleListingEditorPage() {
             </h2>
             <div>
               <Label htmlFor="listing-description">{t('listing.fields.description')}</Label>
-              <textarea
+              <Textarea
                 id="listing-description"
                 className="mt-1 min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                 value={draft.description}
@@ -721,7 +722,7 @@ export default function VehicleListingEditorPage() {
               <Label htmlFor="listing-equipment-free-text">
                 {t('listing.fields.equipmentFreeText')}
               </Label>
-              <textarea
+              <Textarea
                 id="listing-equipment-free-text"
                 className="mt-1 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                 value={draft.equipment_free_text}
