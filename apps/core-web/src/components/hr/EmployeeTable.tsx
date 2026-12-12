@@ -20,6 +20,7 @@ import { useEmployeeAccounts } from '@/components/hr/employee-account'
 import { matchesEmployeeSearch } from '@/components/hr/employee-search'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
+import { useEmployeeDetailParam } from '@/components/hr/use-employee-detail-param'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -49,6 +50,8 @@ import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-l
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
+import { EmployeeDuplicateHint } from '@/components/hr/EmployeeDuplicateHint'
+import { useEmployeeDuplicate } from '@/components/hr/useEmployeeDuplicate'
 import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
 import {
   defaultFormState,
@@ -241,7 +244,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const patchLeaveBalanceMutation = usePatchLeaveBalance()
   const [formState, setFormState] = React.useState<EmployeeFormState>(defaultFormState)
   const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
-  const [sheetOpen, setSheetOpen] = React.useState(false)
+  const { employeeId: detailId, openEmployee, closeEmployee } = useEmployeeDetailParam()
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
@@ -298,6 +301,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const {
     runUpdate,
     handleCreate,
+    nameError,
+    clearNameError,
     handleDelete,
     handleSaveAllowanceDays,
     handleSaveCarryover,
@@ -352,15 +357,38 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
 
-  const openDetails = React.useCallback(
+  const showDetails = React.useCallback(
     (employee: Employee) => {
       setSelectedEmployee(employee)
       setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
       setSheetAllowanceDays('')
-      setSheetOpen(true)
     },
     [setCarryoverDays, setSelectedEmployee],
   )
+  const openDetails = React.useCallback(
+    (employee: Employee) => {
+      showDetails(employee)
+      openEmployee(employee.id)
+    },
+    [openEmployee, showDetails],
+  )
+  // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
+  const listLoaded = responseData !== undefined
+  React.useEffect(() => {
+    if (!detailId || !listLoaded || selectedSnapshot?.id === detailId) return
+    const linked = employees.find((employee) => employee.id === detailId)
+    if (linked) showDetails(linked)
+    else closeEmployee()
+  }, [closeEmployee, detailId, employees, listLoaded, selectedSnapshot?.id, showDetails])
+
+  const { duplicate, openDuplicate, reactivateDuplicate } = useEmployeeDuplicate({
+    createOpen,
+    name: formState.name,
+    onCreateOpenChange,
+    openDetails,
+    runUpdate,
+    resetForm: () => setFormState(defaultFormState),
+  })
 
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
@@ -542,7 +570,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
             <DialogDescription>{t('employees.createDialog.description')}</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className='space-y-4'>
+          <form onSubmit={handleCreate} noValidate className='space-y-4'>
             <div className='space-y-2'>
               <Label htmlFor='employee-name'>{t('employees.createDialog.name')}</Label>
               <Input
@@ -550,10 +578,19 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 value={formState.name}
                 onChange={(event) => {
                   setFormState((previous) => ({ ...previous, name: event.target.value }))
+                  if (nameError) clearNameError()
                 }}
                 placeholder={t('employees.createDialog.namePlaceholder')}
-                required
+                aria-required='true'
+                aria-invalid={nameError ? true : undefined}
+                className={nameError ? 'border-destructive' : undefined}
+                aria-describedby={nameError ? 'employee-name-error' : undefined}
               />
+              {nameError ? (
+                <p id='employee-name-error' role='alert' className='text-sm text-destructive'>
+                  {nameError}
+                </p>
+              ) : null}
             </div>
 
             <div className='space-y-2'>
@@ -649,12 +686,25 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               />
             </div>
 
+            {duplicate && (
+              <EmployeeDuplicateHint
+                duplicate={duplicate}
+                busy={updateMutation.isPending}
+                onOpen={openDuplicate}
+                onReactivate={reactivateDuplicate}
+              />
+            )}
+
             <DialogFooter>
               <Button type='button' variant='outline' onClick={() => onCreateOpenChange(false)}>
                 {t('common:actions.cancel')}
               </Button>
-              <Button type='submit' disabled={createMutation.isPending}>
-                {createMutation.isPending ? t('employees.createDialog.saving') : t('employees.createDialog.create')}
+              <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
+                {createMutation.isPending
+                  ? t('employees.createDialog.saving')
+                  : duplicate
+                    ? t('employees.createDialog.createAnyway')
+                    : t('employees.createDialog.create')}
               </Button>
             </DialogFooter>
           </form>
@@ -662,8 +712,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       </Dialog>
 
       <EmployeeDetailSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        open={detailId !== null && selectedEmployee?.id === detailId}
+        onOpenChange={(open) => { if (!open) closeEmployee() }}
         employee={selectedEmployee}
         canEdit={hasHrEditAccess}
         canEditMaster={hasHrEditAccess && canUpdateEmployee}

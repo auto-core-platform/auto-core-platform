@@ -1529,7 +1529,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityType, entityId, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId",
             "schema": {
               "type": "string"
             }
@@ -1585,6 +1585,29 @@
           }
         },
         "summary": "List tenant audit logs",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
+    "/api/audit-logs/entity-types": {
+      "get": {
+        "description": "Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.",
+        "operationId": "AuditController_findEntityTypes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Entity types with audit entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEntityTypeListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List audited entity types",
         "tags": [
           "Audit Logs"
         ]
@@ -7120,6 +7143,46 @@
         },
         "responses": {
           "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/revenue-groups/{id}": {
+      "patch": {
+        "operationId": "FinanceController_updateRevenueGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRevenueGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
             "description": "",
             "content": {
               "application/json": {
@@ -26940,6 +27003,38 @@
         ]
       }
     },
+    "/api/margin-rules/preview": {
+      "post": {
+        "operationId": "MarginRuleController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMarginRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarginRulePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Calculate a sample retail price with the active rules (same logic as the price list import)",
+        "tags": [
+          "margin-rules"
+        ]
+      }
+    },
     "/api/margin-rules/{id}": {
       "put": {
         "operationId": "MarginRuleController_update",
@@ -32245,6 +32340,11 @@
             "type": "string",
             "description": "Target entity record ID"
           },
+          "entityLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable record name stored with the entry (customer name, document number, plate)"
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -32405,6 +32505,21 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AuditEntityTypeListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Entity types that have audit entries in this tenant",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "PurchaseOrderItemDto": {
@@ -39779,6 +39894,17 @@
           },
           "is_default": {
             "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "catalog_item_count": {
+            "type": "number",
+            "description": "Articles assigned to this group"
+          },
+          "margin_rule_count": {
+            "type": "number",
+            "description": "Margin rules that use this group"
           }
         },
         "required": [
@@ -39786,7 +39912,10 @@
           "name",
           "tax_rate",
           "account_number",
-          "is_default"
+          "is_default",
+          "is_active",
+          "catalog_item_count",
+          "margin_rule_count"
         ]
       },
       "CreateRevenueGroupDto": {
@@ -39813,6 +39942,20 @@
           "tax_rate",
           "account_number"
         ]
+      },
+      "UpdateRevenueGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        }
       },
       "RevenueAnalyticsSliceDto": {
         "type": "object",
@@ -62766,6 +62909,12 @@
             "type": "boolean",
             "description": "Whether OEM labor credentials are configured in tenant secrets."
           },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for makes of this concern. Null falls back to the tenant default.",
+            "nullable": true,
+            "example": 5
+          },
           "memberMakes": {
             "description": "Vehicle-make brands assigned to this OEM concern.",
             "type": "array",
@@ -62881,6 +63030,12 @@
             "items": {
               "type": "number"
             }
+          },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
+            "nullable": true,
+            "example": 5
           }
         },
         "required": [
@@ -66269,6 +66424,90 @@
             "example": 20
           }
         }
+      },
+      "PreviewMarginRuleDto": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number",
+            "description": "Sample cost price (EK)",
+            "example": 12.35
+          },
+          "rrp": {
+            "type": "number",
+            "description": "Sample supplier RRP (UVP)",
+            "example": 24.9
+          },
+          "brand_id": {
+            "type": "number",
+            "description": "Sample brand ID"
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "description": "Sample revenue group ID"
+          }
+        },
+        "required": [
+          "cost"
+        ]
+      },
+      "MarginRulePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "matched": {
+            "type": "boolean",
+            "description": "Whether a rule matches the sample"
+          },
+          "cost": {
+            "type": "number",
+            "description": "Cost used for the calculation, rounded to cents"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "COST",
+              "RRP"
+            ],
+            "nullable": true,
+            "description": "COST = cost plus markup, RRP = supplier UVP"
+          },
+          "markup_percent": {
+            "type": "number",
+            "nullable": true
+          },
+          "raw_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Price before rounding"
+          },
+          "rounding": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ROUND_90",
+              "ROUND_99",
+              "WHOLE_EURO"
+            ],
+            "nullable": true
+          },
+          "retail_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final retail price after rounding"
+          }
+        },
+        "required": [
+          "matched",
+          "cost"
+        ]
       },
       "MarginRoundingStrategy": {
         "type": "string",

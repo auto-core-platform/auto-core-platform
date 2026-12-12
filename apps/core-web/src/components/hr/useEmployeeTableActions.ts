@@ -9,6 +9,7 @@ import type {
   useUpdateEmployee,
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
+import { ClientValidationError } from '@/api/api-error'
 import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { approxLeaveDays, daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
@@ -44,7 +45,7 @@ export function parseAnnualLeaveDaysFromForm(annualLeaveDays: string): number | 
   }
   const parsedDays = Number(normalizedDays)
   if (!Number.isFinite(parsedDays) || parsedDays < 0) {
-    throw new Error(hrT('employees.validation.leaveDaysNonNegative'))
+    throw new ClientValidationError(hrT('employees.validation.leaveDaysNonNegative'))
   }
   return parsedDays
 }
@@ -52,7 +53,7 @@ export function parseAnnualLeaveDaysFromForm(annualLeaveDays: string): number | 
 export function parseAllowanceDays(allowanceDays: string): number {
   const parsed = Number(allowanceDays.trim())
   if (!Number.isFinite(parsed) || parsed < 0) {
-    throw new Error(hrT('employees.validation.leaveDaysNonNegative'))
+    throw new ClientValidationError(hrT('employees.validation.leaveDaysNonNegative'))
   }
   return parsed
 }
@@ -60,7 +61,7 @@ export function parseAllowanceDays(allowanceDays: string): number {
 export function parseCarryoverDays(carryover: string): number {
   const parsed = Number(carryover.trim())
   if (!carryover.trim() || !Number.isFinite(parsed) || parsed < 0) {
-    throw new Error(hrT('employees.validation.carryoverNonNegative'))
+    throw new ClientValidationError(hrT('employees.validation.carryoverNonNegative'))
   }
   return parsed
 }
@@ -90,12 +91,12 @@ export function validateAndBuildCreatePayload(
 ) {
   const normalizedName = formState.name.trim()
   if (!normalizedName) {
-    throw new Error(hrT('employees.validation.nameRequired'))
+    throw new ClientValidationError(hrT('employees.validation.nameRequired'), 'name')
   }
 
   const parsedSortOrder = Number(formState.sortOrder)
   if (!Number.isInteger(parsedSortOrder) || parsedSortOrder < 0) {
-    throw new Error(hrT('employees.validation.sortOrderNonNegative'))
+    throw new ClientValidationError(hrT('employees.validation.sortOrderNonNegative'))
   }
 
   const parsedAnnualLeaveDays = hasHrEditAccess ? parseAnnualLeaveDaysFromForm(formState.annualLeaveDays) : undefined
@@ -216,15 +217,22 @@ export function useEmployeeTableActions({
     [updateMutation],
   )
 
+  const [nameError, setNameError] = React.useState<string | null>(null)
+
   const handleCreate = React.useCallback(
     async (event?: React.SyntheticEvent) => {
       event?.preventDefault()
 
+      setNameError(null)
       let payload: ReturnType<typeof validateAndBuildCreatePayload>
       try {
         payload = validateAndBuildCreatePayload(formState, hasHrEditAccess)
       } catch (error: unknown) {
-        toast.error(getErrorMessage(error, hrT('employees.toast.createFailed')))
+        if (error instanceof ClientValidationError && error.field === 'name') {
+          setNameError(getErrorMessage(error))
+        } else {
+          toast.error(getErrorMessage(error, hrT('employees.toast.createFailed')))
+        }
         return
       }
 
@@ -462,6 +470,8 @@ export function useEmployeeTableActions({
     accountError,
     handleSaveMaster,
     handleCreate,
+    nameError,
+    clearNameError: () => setNameError(null),
     handleDelete,
     handleDeactivate,
     handleSaveAllowanceDays,

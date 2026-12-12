@@ -492,7 +492,14 @@ export class InventoryItemMutationsService {
 
     if (dto.revenue_group_id) {
       const group = await this.prisma.revenueGroup.findFirst({
-        where: { id: dto.revenue_group_id, tenant_id: tenantId },
+        where: {
+          id: dto.revenue_group_id,
+          tenant_id: tenantId,
+          // A deactivated group stays on the articles that already use it but cannot be newly assigned.
+          ...(dto.revenue_group_id === existing.revenue_group_id
+            ? {}
+            : { is_active: true }),
+        },
         select: { id: true },
       });
       if (!group) {

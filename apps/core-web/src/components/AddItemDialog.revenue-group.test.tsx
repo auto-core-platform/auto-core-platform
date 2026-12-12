@@ -9,8 +9,9 @@ import { AddItemDialog } from './AddItemDialog'
 vi.mock('@/api/useFinance', () => ({
   useRevenueGroups: () => ({
     data: [
-      { id: 1, name: 'Teile', tax_rate: 20, is_default: true },
-      { id: 2, name: 'Reifen', tax_rate: 20, is_default: false },
+      { id: 1, name: 'Teile', tax_rate: 20, is_default: true, is_active: true },
+      { id: 2, name: 'Reifen', tax_rate: 20, is_default: false, is_active: true },
+      { id: 3, name: 'Altgruppe', tax_rate: 20, is_default: false, is_active: false },
     ],
     isLoading: false,
     isError: false,
@@ -62,5 +63,11 @@ describe('AddItemDialog revenue group (AUT-2170)', () => {
       errors: {},
     } as AddItemDraft)
     expect(select()).toHaveTextContent('Reifen (20 %)')
+  })
+  it('does not offer a deactivated group (AUT-2169)', async () => {
+    renderDialog()
+    fireEvent.click(select())
+    await screen.findByRole('option', { name: 'Reifen (20 %)' })
+    expect(screen.queryByRole('option', { name: /Altgruppe/ })).not.toBeInTheDocument()
   })
 })

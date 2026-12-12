@@ -543,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/entity-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audited entity types
+         * @description Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.
+         */
+        get: operations["AuditController_findEntityTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -2241,6 +2261,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/finance/revenue-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
     "/api/finance/analytics/revenue-by-group": {
@@ -8159,6 +8195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/margin-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate a sample retail price with the active rules (same logic as the price list import) */
+        post: operations["MarginRuleController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/margin-rules/{id}": {
         parameters: {
             query?: never;
@@ -9878,6 +9931,8 @@ export interface components {
             entityType: string;
             /** @description Target entity record ID */
             entityId: string;
+            /** @description Human-readable record name stored with the entry (customer name, document number, plate) */
+            entityLabel?: string | null;
             /**
              * @description Mutation action type
              * @enum {string}
@@ -9953,6 +10008,10 @@ export interface components {
             data: components["schemas"]["AuditLogResponseDto"][];
             /** @description Pagination metadata */
             meta: components["schemas"]["AuditLogPaginationMetaDto"];
+        };
+        AuditEntityTypeListResponseDto: {
+            /** @description Entity types that have audit entries in this tenant */
+            data: string[];
         };
         PurchaseOrderItemDto: {
             /**
@@ -12127,6 +12186,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default: boolean;
+            is_active: boolean;
+            /** @description Articles assigned to this group */
+            catalog_item_count: number;
+            /** @description Margin rules that use this group */
+            margin_rule_count: number;
         };
         CreateRevenueGroupDto: {
             name: string;
@@ -12134,6 +12198,11 @@ export interface components {
             tax_rate: number;
             account_number: string;
             is_default?: boolean;
+        };
+        UpdateRevenueGroupDto: {
+            name?: string;
+            account_number?: string;
+            is_active?: boolean;
         };
         RevenueAnalyticsSliceDto: {
             name: string;
@@ -18884,6 +18953,11 @@ export interface components {
             hasPartsCredential: boolean;
             /** @description Whether OEM labor credentials are configured in tenant secrets. */
             hasLaborCredential: boolean;
+            /**
+             * @description Minutes per AW for makes of this concern. Null falls back to the tenant default.
+             * @example 5
+             */
+            awMinutes?: number | null;
             /** @description Vehicle-make brands assigned to this OEM concern. */
             memberMakes: components["schemas"]["CatalogProviderMemberMakeDto"][];
         };
@@ -18934,6 +19008,11 @@ export interface components {
              *     ]
              */
             memberBrandIds: number[];
+            /**
+             * @description Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.
+             * @example 5
+             */
+            awMinutes?: number | null;
         };
         UpdateCatalogProviderSettingsDto: {
             /** @description Default vehicle identity adapter id. */
@@ -20041,6 +20120,42 @@ export interface components {
              * @example 20
              */
             threshold_percent?: number;
+        };
+        PreviewMarginRuleDto: {
+            /**
+             * @description Sample cost price (EK)
+             * @example 12.35
+             */
+            cost: number;
+            /**
+             * @description Sample supplier RRP (UVP)
+             * @example 24.9
+             */
+            rrp?: number;
+            /** @description Sample brand ID */
+            brand_id?: number;
+            /** @description Sample revenue group ID */
+            revenue_group_id?: number;
+        };
+        MarginRulePreviewResponseDto: {
+            /** @description Whether a rule matches the sample */
+            matched: boolean;
+            /** @description Cost used for the calculation, rounded to cents */
+            cost: number;
+            rule_id?: string | null;
+            rule_name?: string | null;
+            /**
+             * @description COST = cost plus markup, RRP = supplier UVP
+             * @enum {string|null}
+             */
+            basis?: "COST" | "RRP" | null;
+            markup_percent?: number | null;
+            /** @description Price before rounding */
+            raw_price?: number | null;
+            /** @enum {string|null} */
+            rounding?: "NONE" | "ROUND_90" | "ROUND_99" | "WHOLE_EURO" | null;
+            /** @description Final retail price after rounding */
+            retail_price?: number | null;
         };
         /**
          * @description Price rounding strategy
@@ -22533,7 +22648,7 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId */
                 search?: string;
                 /** @description Sort direction (default: desc) */
                 sortDirection?: "asc" | "desc";
@@ -22555,6 +22670,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLogListResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_findEntityTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entity types with audit entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntityTypeListResponseDto"];
                 };
             };
         };
@@ -25792,6 +25927,31 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                };
+            };
+        };
+    };
+    FinanceController_updateRevenueGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRevenueGroupDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37311,6 +37471,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceJumpThresholdResponseDto"];
+                };
+            };
+        };
+    };
+    MarginRuleController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMarginRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarginRulePreviewResponseDto"];
                 };
             };
         };

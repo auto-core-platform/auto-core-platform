@@ -49,6 +49,8 @@ export default function LegacyOpenItemsPage() {
         data={list.data}
         isPending={list.isPending}
         isError={list.isError}
+        isRetrying={list.isFetching}
+        onRetry={() => void list.refetch()}
         page={state.page}
         onPageChange={state.setPage}
       />

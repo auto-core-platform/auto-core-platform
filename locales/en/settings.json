@@ -114,7 +114,9 @@
     "webhooks": "Webhooks"
   },
   "employees": {
-    "createButton": "+ Employee"
+    "movedHint": "Manage employees under HR.",
+    "movedHintNoAccess": "Employees are managed under HR.",
+    "openHr": "Go to HR"
   },
   "finance": {
     "subTabs": {
@@ -206,7 +208,11 @@
       "created": "Revenue group created",
       "createFailed": "Failed to create revenue group",
       "createdHint": "Assign an account in the accounting profile.",
-      "assign": "Assign account"
+      "assign": "Assign account",
+      "updated": "Revenue group saved",
+      "updateFailed": "Revenue group could not be saved",
+      "deactivated": "Revenue group deactivated",
+      "activated": "Revenue group activated"
     },
     "table": {
       "name": "Name",
@@ -217,11 +223,28 @@
       "invalidRate": "Invalid rate",
       "assignment": "Assignment",
       "assigned": "Assigned",
-      "missingAt": "Missing at {{entity}}"
+      "missingAt": "Missing at {{entity}}",
+      "actions": "Actions",
+      "editAria": "Edit {{name}}",
+      "deactivateAria": "Deactivate {{name}}",
+      "activate": "Activate",
+      "inactiveBadge": "Inactive"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
-    "introHintLabel": "Assignment hint"
+    "introHintLabel": "Assignment hint",
+    "editDialog": {
+      "title": "Edit revenue group",
+      "save": "Save",
+      "taxRateHintLabel": "Tax rate note",
+      "taxRateHint": "The tax rate is fixed. For a changed rate, create a new group and deactivate this one; existing invoices keep their rate."
+    },
+    "deactivate": {
+      "title": "Deactivate \"{{name}}\"?",
+      "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
+      "cancel": "Cancel",
+      "confirm": "Deactivate"
+    }
   },
   "brands": {
     "addDialog": {
@@ -443,6 +466,23 @@
     "conflict": {
       "shadowed": "Covered by \"{{name}}\"",
       "sharedPriority": "Same priority: order unclear"
+    },
+    "preview": {
+      "title": "Sample calculation",
+      "cost": "Cost price (€)",
+      "rrp": "RRP (optional)",
+      "brand": "Brand (optional)",
+      "revenueGroup": "Revenue group (optional)",
+      "submit": "Calculate",
+      "info": "Uses the active rules like the price list import. The sample saves nothing.",
+      "infoAria": "Show sample hint",
+      "costInvalid": "Enter a cost price above 0.",
+      "failed": "Could not calculate the sample",
+      "resultLabel": "Sample result",
+      "resultNoRule": "No rule applies.",
+      "resultNoPrice": "Rule “{{name}}” applies – no RRP, no price.",
+      "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} → rounded ({{rounding}}) {{retail}}",
+      "resultRrp": "Rule “{{name}}” applies: RRP {{raw}} → rounded ({{rounding}}) {{retail}}"
     }
   },
   "apiKeys": {
@@ -686,7 +726,6 @@
       "delete": "Delete",
       "create": "Create",
       "entityType": "Filter by entity type",
-      "entityTypePlaceholder": "Entity type",
       "entityId": "Filter by entity ID",
       "entityIdPlaceholder": "Entity ID",
       "actor": "Actor",
@@ -699,9 +738,10 @@
         "week": "7 days",
         "month": "Month"
       },
-      "clearRange": "Clear period"
+      "clearRange": "Clear period",
+      "allEntityTypes": "All entity types"
     },
-    "searchPlaceholder": "Entity, ID, actor, request ID",
+    "searchPlaceholder": "Name, no., actor, request ID",
     "entityDeleted": "deleted",
     "columns": {
       "timestamp": "Timestamp",
@@ -732,6 +772,92 @@
         "before": "Before",
         "after": "After"
       }
+    },
+    "entityTypes": {
+      "AccountingExport": "Accounting export",
+      "AgentPolicyRule": "Agent rule",
+      "BankTransaction": "Bank transaction",
+      "Bay": "Bay",
+      "Brand": "Brand",
+      "CATALOG_ITEM": "Catalog item",
+      "CUSTOMER": "Customer",
+      "CatalogItem": "Catalog item",
+      "CatalogOemConcern": "OEM concern",
+      "CatalogProviderSettings": "Catalog provider",
+      "CostBearerPayer": "Cost bearer",
+      "CustomFieldDefinition": "Custom field",
+      "Customer": "Customer",
+      "CustomerConsent": "Customer consent",
+      "CustomerNote": "Customer note",
+      "DocumentBrandAsset": "Document branding",
+      "DunningLevel": "Dunning level",
+      "Employee": "Employee",
+      "EmployeeLeaveBalance": "Leave balance",
+      "EmployeeWorkSchedule": "Work schedule",
+      "FinanceSettings": "Finance settings",
+      "FollowUpEntry": "Follow-up",
+      "INVENTORY_COUNT": "Inventory count",
+      "ImportJob": "Data import",
+      "Invoice": "Invoice",
+      "InvoiceItem": "Invoice item",
+      "LaborCategory": "Labor category",
+      "LaborEntry": "Labor entry",
+      "LaborPriceGroup": "Labor price group",
+      "LaborRate": "Labor rate",
+      "LeaveRequest": "Leave request",
+      "LegacyDocument": "Legacy document",
+      "LegalEntity": "Legal entity",
+      "LoanerBooking": "Loaner booking",
+      "LoanerVehicle": "Loaner vehicle",
+      "NotificationOutbox": "Notification",
+      "PartsRequisition": "Parts requisition",
+      "PartsRequisitionLine": "Requisition line",
+      "PartsReservation": "Parts reservation",
+      "PickerlContactLog": "Inspection contact",
+      "PickerlHiddenVehicle": "Inspection hidden",
+      "PurchaseInvoice": "Purchase invoice",
+      "PurchaseInvoiceItem": "Purchase invoice item",
+      "PurchaseInvoiceLine": "Purchase invoice line",
+      "PurchaseInvoicePayment": "Purchase invoice payment",
+      "PurchaseOrder": "Purchase order",
+      "PurchaseOrderItem": "Purchase order item",
+      "RevenueGroup": "Revenue group",
+      "SUPPLIER_PRICE_LIST": "Supplier price list",
+      "SalesOrder": "Sales order",
+      "SalesOrderItem": "Sales order item",
+      "ScannerIntegration": "Scanner integration",
+      "Site": "Site",
+      "SiteMembership": "Site membership",
+      "StockTransfer": "Stock transfer",
+      "StorageLocation": "Storage location",
+      "TYRE_SET": "Tyre set",
+      "Tenant": "Tenant",
+      "TenantApiKey": "API key",
+      "TenantMember": "User",
+      "VEHICLE": "Vehicle",
+      "Vehicle": "Vehicle",
+      "VehicleInspectionRecord": "Vehicle inspection",
+      "VehicleLedgerEntry": "Vehicle ledger entry",
+      "VehicleMakeAlias": "Make alias",
+      "VehicleMedia": "Vehicle media",
+      "VehicleNotice": "Vehicle notice",
+      "VehiclePurchase": "Vehicle purchase",
+      "VehicleReservation": "Vehicle reservation",
+      "VehicleSale": "Vehicle sale",
+      "Vendor": "Supplier",
+      "WarrantyClaim": "Warranty claim",
+      "WebhookEndpoint": "Webhook",
+      "WorkshopCheckIn": "Workshop check-in",
+      "WorkshopEstimate": "Estimate",
+      "WorkshopEstimateApproval": "Estimate approval",
+      "WorkshopEstimateOverrun": "Estimate overrun",
+      "WorkshopEstimateVersion": "Estimate version",
+      "WorkshopHoliday": "Holiday",
+      "WorkshopMedia": "Workshop media",
+      "WorkshopOpeningHour": "Opening hours",
+      "WorkshopOrder": "Workshop order",
+      "WorkshopTask": "Workshop task",
+      "WorkshopTaskLineItem": "Task line item"
     }
   },
   "vehicleData": {
@@ -745,13 +871,15 @@
       "defaultLaborCategory": "Default labor category",
       "selectLaborCategory": "Select labor category",
       "awMinutes": "AW minutes",
-      "awMinutesHint": "Minutes per Arbeitswert when converting external labor catalog hits to hours.",
+      "awMinutesHint": "Minutes per AW (Arbeitswert) for catalog labor lines without an hours value. Applies to makes whose OEM concern has no value of its own.",
       "notConfigured": "Not configured",
       "badges": {
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
       },
+      "awMinutesInfoAria": "About AW minutes",
+      "awExample": "1 AW = {{minutes}} min → {{aw}} AW = {{hours}} h",
       "dependentIdentity": "Without an identity adapter, catalog search in orders is unavailable.",
       "adapterNames": {
         "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
@@ -763,7 +891,9 @@
       "title": "OEM concerns",
       "partsCredential": "OEM parts credentials",
       "laborCredential": "OEM labor credentials",
-      "memberMakesAria": "{{concern}} member makes"
+      "memberMakesAria": "{{concern}} member makes",
+      "awMinutes": "AW minutes",
+      "awMinutesPlaceholder": "Default ({{minutes}})"
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",
