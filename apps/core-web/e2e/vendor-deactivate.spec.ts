@@ -186,16 +186,10 @@ for (const width of [1280, 375]) {
       await mockVehiclePurchaseBase(page)
       await new AutoCorePage(page, deVehicleStock.purchase.title).navigate('/vehicle-stock/purchases/new')
 
-      const picker = page.locator('select').filter({ hasText: deVehicleStock.purchase.selectVendor })
-      await expect(picker.locator('option', { hasText: 'Aktiv Teile GmbH' })).toHaveCount(1)
-      await expect(picker.locator('option', { hasText: 'Ehemals Parts Direct' })).toHaveCount(0)
-      // Render the native option list inline so the screenshot shows which suppliers are offered.
-      await picker.evaluate((el: HTMLSelectElement) => {
-        el.size = el.options.length
-        el.style.height = 'auto'
-      })
-      // Every option must be fully visible in the screenshot (nothing clipped).
-      expect(await picker.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+      await page.getByRole('combobox', { name: deVehicleStock.purchase.vendor, exact: true }).click()
+      const list = page.getByRole('listbox')
+      await expect(list.getByRole('option', { name: 'Aktiv Teile GmbH' })).toHaveCount(1)
+      await expect(list.getByRole('option', { name: 'Ehemals Parts Direct' })).toHaveCount(0)
       await attach(page, testInfo, `vehicle-purchase-vendor-picker-without-inactive-de-${width}`)
       expect(errors).toEqual([])
     })
@@ -211,8 +205,7 @@ for (const width of [1280, 375]) {
       )
       await new AutoCorePage(page, deVehicleStock.purchase.title).navigate('/vehicle-stock/purchases/purchase-inactive')
 
-      const picker = page.locator('select').filter({ hasText: deVehicleStock.purchase.selectVendor })
-      await expect(picker.locator('option:checked')).toHaveText('Ehemals Parts Direct')
+      await expect(page.getByRole('combobox', { name: deVehicleStock.purchase.vendor, exact: true })).toHaveText('Ehemals Parts Direct')
       await attach(page, testInfo, `vehicle-purchase-inactive-vendor-kept-de-${width}`)
       expect(errors).toEqual([])
     })
