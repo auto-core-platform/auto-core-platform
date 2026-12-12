@@ -518,7 +518,31 @@
       "revoked": "API-Schlüssel widerrufen",
       "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden"
     },
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "requestsButton": "Zugriffe",
+    "requests": {
+      "title": "Zugriffe: {{name}}",
+      "a11y": "Alle Anfragen mit diesem Schlüssel, auch abgewiesene.",
+      "empty": "Noch keine Zugriffe.",
+      "loadFailed": "Zugriffe konnten nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}} von {{count}}",
+      "noScope": "Kein Bereich",
+      "outcomes": {
+        "EXECUTED": "Ausgeführt",
+        "REFUSED": "Abgewiesen",
+        "FAILED": "Fehlgeschlagen"
+      },
+      "reasons": {
+        "revoked_or_expired": "Widerrufen oder abgelaufen",
+        "unmapped_endpoint": "Route nicht freigegeben",
+        "rate_limited": "Zu viele Anfragen",
+        "write_disabled": "Schreibzugriff aus",
+        "missing_scope": "Bereich fehlt"
+      }
+    }
   },
   "scanner": {
     "infoLabel": "Hinweise zu autoscan",
@@ -729,6 +753,12 @@
         "identity": "Identitäts-Zugangsdaten konfiguriert",
         "parts": "Aftermarket-Teile-Zugangsdaten konfiguriert",
         "labor": "Aftermarket-Arbeits-Zugangsdaten konfiguriert"
+      },
+      "dependentIdentity": "Ohne Identitäts-Adapter ist im Auftrag keine Katalogsuche möglich.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo-Fahrzeugidentität (Testdaten)",
+        "sandbox-aftermarket-parts": "Demo-Teilekatalog (Testdaten)",
+        "sandbox-aftermarket-labor": "Demo-Arbeitskatalog (Testdaten)"
       }
     },
     "oemConcerns": {
@@ -1141,7 +1171,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leer lassen, um aktuellen Wert zu behalten. Zugangsdaten werden verschlüsselt gespeichert und nie zurückgegeben.",
     "credentialInfoAria": "Hinweis zu Zugangsdaten anzeigen",
-    "credentialNotConfigured": "Nicht konfiguriert",
     "showCredential": "Zugangsdaten anzeigen",
     "overwriteConfirm": "Die aktuell konfigurierten Google-Zugangsdaten überschreiben?",
     "saving": "Wird gespeichert…",
@@ -1149,7 +1178,8 @@
     "toast": {
       "saved": "Einstellungen zur Sprachübersetzung gespeichert",
       "saveFailed": "Einstellungen zur Sprachübersetzung konnten nicht gespeichert werden"
-    }
+    },
+    "dependentFeatures": "Ohne Google-Zugang sind keine Sprachnotizen der Mechaniker möglich."
   },
   "sites": {
     "columns": {
@@ -2546,5 +2576,23 @@
       "failed": "Übernahme fehlgeschlagen"
     },
     "hintLabel": "Hinweis zur Übernahme"
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Nicht konfiguriert",
+      "configured": "Eingerichtet, nicht getestet",
+      "connected": "Verbunden",
+      "error": "Fehler"
+    },
+    "test": "Verbindung testen",
+    "testing": "Teste …",
+    "saveFirst": "Erst speichern, dann testen.",
+    "result": {
+      "adapter_unknown": "Adapter nicht verfügbar. Bitte neu wählen.",
+      "credential_invalid": "Zugangsdaten unlesbar. Bitte neu eintragen.",
+      "project_id_missing": "Google-Projekt-ID fehlt.",
+      "provider_rejected": "Google lehnt die Zugangsdaten ab.",
+      "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
+    }
   }
 }

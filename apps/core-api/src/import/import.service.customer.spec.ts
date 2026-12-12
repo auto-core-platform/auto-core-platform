@@ -168,15 +168,18 @@ describe('ImportService customer import (characterization)', () => {
       });
     });
 
-    it('fills missing names with a dash for private customers', async () => {
+    it('rejects rows without any name with IMPORT_CUSTOMER_NAME_REQUIRED', async () => {
       const text = csvOf(withCells({ [COL.externalId]: 'K-3' }));
 
       const [row] = await dryRunRows(text);
 
-      expect(row.normalized_json).toMatchObject({
-        type: 'PRIVATE',
-        first_name: '-',
-        last_name: '-',
+      expect(row).toMatchObject({
+        row_no: 1,
+        action: ImportRowAction.ERROR,
+        errors_json: [
+          expect.objectContaining({ code: 'IMPORT_CUSTOMER_NAME_REQUIRED' }),
+        ],
+        normalized_json: Prisma.JsonNull,
       });
     });
 

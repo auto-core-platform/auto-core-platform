@@ -16553,6 +16553,27 @@
         ]
       }
     },
+    "/api/voice-translation/settings/test-connection": {
+      "post": {
+        "operationId": "VoiceTranslationController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationTestResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "voice-translation"
+        ]
+      }
+    },
     "/api/voice-translation/transcribe": {
       "post": {
         "operationId": "VoiceTranslationController_transcribe",
@@ -24033,6 +24054,27 @@
         ]
       }
     },
+    "/api/settings/catalog-providers/test-connection": {
+      "post": {
+        "operationId": "CatalogProviderSettingsController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProviderTestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/imports": {
       "post": {
         "operationId": "ImportController_createDryRun",
@@ -28547,6 +28589,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantApiKeyCreatedResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-api-keys"
+        ]
+      }
+    },
+    "/api/tenant-api-keys/{id}/requests": {
+      "get": {
+        "operationId": "TenantApiKeyController_listRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApiKeyRequestPageResponseDto"
                 }
               }
             }
@@ -53670,6 +53763,33 @@
           }
         }
       },
+      "IntegrationTestResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).",
+            "example": "ok"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "checkedAt"
+        ]
+      },
       "VoiceTranscriptResponseDto": {
         "type": "object",
         "properties": {
@@ -62693,6 +62813,60 @@
           }
         }
       },
+      "CatalogAdapterTestCheckDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "partsAftermarket",
+              "laborAftermarket"
+            ]
+          },
+          "adapterId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "example": "ok"
+          }
+        },
+        "required": [
+          "slot",
+          "adapterId",
+          "status",
+          "code"
+        ]
+      },
+      "CatalogProviderTestResponseDto": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogAdapterTestCheckDto"
+            }
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checks",
+          "checkedAt"
+        ]
+      },
       "ImportEntityType": {
         "type": "string",
         "enum": [
@@ -68844,6 +69018,87 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "TenantApiKeyRequestEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "example": "GET"
+          },
+          "route": {
+            "type": "string",
+            "nullable": true,
+            "example": "/api/public/v1/customers",
+            "description": "Route template, never the raw URL or query string."
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true,
+            "example": "customers:read"
+          },
+          "httpStatus": {
+            "type": "number",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "EXECUTED",
+              "REFUSED",
+              "FAILED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "method",
+          "route",
+          "scope",
+          "httpStatus",
+          "outcome",
+          "reason"
+        ]
+      },
+      "TenantApiKeyRequestPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantApiKeyRequestEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "WebhookEndpointListItemDto": {

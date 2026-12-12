@@ -598,6 +598,97 @@ describe('Dry-run support on state-changing endpoints (e2e)', () => {
     });
   });
 
+  describe('Dry-run flag parsing is fail-closed', () => {
+    const payload = (tag: string) => ({
+      type: 'PRIVATE',
+      first_name: 'Flag',
+      last_name: tag,
+      email: `dryrun-flag-${tag}-${Date.now()}@example.com`,
+    });
+
+    it('POST /customers?dry_run=True dry-runs and persists no row', async () => {
+      const body = payload('upper');
+      const res = await request(app.getHttpServer())
+        .post('/api/customers?dry_run=True')
+        .set('Authorization', adminHeaderA)
+        .send(body)
+        .expect(201);
+
+      expect(res.body.dry_run).toBe(true);
+      expect(
+        await prismaA.customer.count({ where: { email: body.email, tenant_id: tenantA } }),
+      ).toBe(0);
+    });
+
+    it('POST /customers with X-Dry-Run: 1 dry-runs and persists no row', async () => {
+      const body = payload('hdr');
+      const res = await request(app.getHttpServer())
+        .post('/api/customers')
+        .set('Authorization', adminHeaderA)
+        .set('X-Dry-Run', '1')
+        .send(body)
+        .expect(201);
+
+      expect(res.body.dry_run).toBe(true);
+      expect(
+        await prismaA.customer.count({ where: { email: body.email, tenant_id: tenantA } }),
+      ).toBe(0);
+    });
+
+    it.each([
+      ['?dry_run=yes', '/api/customers?dry_run=yes', undefined],
+      ['?dry_run=true&dry_run=false', '/api/customers?dry_run=true&dry_run=false', undefined],
+      ['X-Dry-Run: true, true', '/api/customers', 'true, true'],
+    ])('rejects %s with 400 DRY_RUN_FLAG_INVALID and persists no row', async (_n, url, header) => {
+      const body = payload('bad');
+      const req = request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', adminHeaderA);
+      if (header) req.set('X-Dry-Run', header);
+      const res = await req.send(body).expect(400);
+
+      expect(res.body.code).toBe('DRY_RUN_FLAG_INVALID');
+      expect(
+        await prismaA.customer.count({ where: { email: body.email, tenant_id: tenantA } }),
+      ).toBe(0);
+    });
+
+    it('rejects ?dry_run=true with X-Dry-Run: false', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/customers?dry_run=true')
+        .set('Authorization', adminHeaderA)
+        .set('X-Dry-Run', 'false')
+        .send(payload('conflict'))
+        .expect(400);
+
+      expect(res.body.code).toBe('DRY_RUN_FLAG_INVALID');
+    });
+
+    it('?dry_run=0 performs a real write without dry-run fields', async () => {
+      const body = payload('zero');
+      const res = await request(app.getHttpServer())
+        .post('/api/customers?dry_run=0')
+        .set('Authorization', adminHeaderA)
+        .send(body)
+        .expect(201);
+
+      expect(res.body.dry_run).toBeUndefined();
+      expect(
+        await prismaA.customer.count({ where: { email: body.email, tenant_id: tenantA } }),
+      ).toBe(1);
+    });
+
+    it('?dry_run=1 on an unsupported endpoint returns 400 DRY_RUN_NOT_SUPPORTED', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/brands?dry_run=1')
+        .set('Authorization', adminHeaderA)
+        .send({})
+        .expect(400);
+
+      expect(res.body.code).toBe('DRY_RUN_NOT_SUPPORTED');
+    });
+  });
+
   describe('Live non-dry-run behavior unchanged', () => {
     it('persists data and does not return dry-run fields when dry_run flag is omitted', async () => {
       const email = `live-cust-${Date.now()}@example.com`;

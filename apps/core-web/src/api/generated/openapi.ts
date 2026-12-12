@@ -5023,6 +5023,22 @@ export interface paths {
         patch: operations["VoiceTranslationController_updateSettings"];
         trace?: never;
     };
+    "/api/voice-translation/settings/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VoiceTranslationController_testConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/voice-translation/transcribe": {
         parameters: {
             query?: never;
@@ -7298,6 +7314,22 @@ export interface paths {
         patch: operations["CatalogProviderSettingsController_updateSettings"];
         trace?: never;
     };
+    "/api/settings/catalog-providers/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CatalogProviderSettingsController_testConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -8732,6 +8764,22 @@ export interface paths {
         get: operations["TenantApiKeyController_list"];
         put?: never;
         post: operations["TenantApiKeyController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-api-keys/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantApiKeyController_listRequests"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16148,6 +16196,17 @@ export interface components {
             /** @description Google service account JSON credentials. The API stores this encrypted and never returns the raw value. */
             googleServiceAccountJson?: string | null;
         };
+        IntegrationTestResultDto: {
+            /** @enum {string} */
+            status: "ok" | "not_configured" | "error";
+            /**
+             * @description Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).
+             * @example ok
+             */
+            code: string;
+            /** Format: date-time */
+            checkedAt: string;
+        };
         VoiceTranscriptResponseDto: {
             /** @description Recognized speech, ready to be edited before interpret. */
             transcript: string;
@@ -18878,6 +18937,20 @@ export interface components {
             /** @description OEM concern member-make assignments to upsert. */
             oemConcerns?: components["schemas"]["UpdateCatalogProviderOemConcernDto"][];
         };
+        CatalogAdapterTestCheckDto: {
+            /** @enum {string} */
+            slot: "identity" | "partsAftermarket" | "laborAftermarket";
+            adapterId: string | null;
+            /** @enum {string} */
+            status: "ok" | "not_configured" | "error";
+            /** @example ok */
+            code: string;
+        };
+        CatalogProviderTestResponseDto: {
+            checks: components["schemas"]["CatalogAdapterTestCheckDto"][];
+            /** Format: date-time */
+            checkedAt: string;
+        };
         /** @enum {string} */
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
         /** @enum {string} */
@@ -20849,6 +20922,31 @@ export interface components {
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        TenantApiKeyRequestEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example GET */
+            method: string | null;
+            /**
+             * @description Route template, never the raw URL or query string.
+             * @example /api/public/v1/customers
+             */
+            route: string | null;
+            /** @example customers:read */
+            scope: string | null;
+            httpStatus: number | null;
+            /** @enum {string} */
+            outcome: "EXECUTED" | "REFUSED" | "FAILED";
+            reason: string | null;
+        };
+        TenantApiKeyRequestPageResponseDto: {
+            data: components["schemas"]["TenantApiKeyRequestEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         WebhookEndpointListItemDto: {
             /** Format: uuid */
@@ -31025,6 +31123,25 @@ export interface operations {
             };
         };
     };
+    VoiceTranslationController_testConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationTestResultDto"];
+                };
+            };
+        };
+    };
     VoiceTranslationController_transcribe: {
         parameters: {
             query?: never;
@@ -35519,6 +35636,25 @@ export interface operations {
             };
         };
     };
+    CatalogProviderSettingsController_testConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProviderTestResponseDto"];
+                };
+            };
+        };
+    };
     ImportController_listJobs: {
         parameters: {
             query?: {
@@ -38384,6 +38520,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantApiKeyCreatedResponseDto"];
+                };
+            };
+        };
+    };
+    TenantApiKeyController_listRequests: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantApiKeyRequestPageResponseDto"];
                 };
             };
         };
