@@ -328,6 +328,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PART_REQUEST_QTY_TOO_LARGE',
   // AUT-1686: stock transfer quantity cap (Decimal(10,3)). The create dialog shows the message at the field.
   'STOCK_TRANSFER_QTY_TOO_LARGE',
+  // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
+  'VEHICLE_PRICE_TOO_LARGE',
   'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
