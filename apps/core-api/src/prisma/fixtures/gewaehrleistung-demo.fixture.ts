@@ -1,3 +1,4 @@
+import { withPhoneDigits } from '../../customer/customer-phone.util.js';
 import { normalizePlate } from '../../vehicle/vehicle-plate.util.js';
 import {
   CustomerType,
@@ -56,7 +57,7 @@ function createDemoCustomer(
 ) {
   const isB2b = demoCase.endsInDays === null;
   return prisma.customer.create({
-    data: {
+    data: withPhoneDigits({
       tenant_id: tenantId,
       type: isB2b ? CustomerType.COMPANY : CustomerType.PRIVATE,
       ...(isB2b
@@ -72,7 +73,7 @@ function createDemoCustomer(
       address_zip: '1010',
       address_city: 'Vienna',
       address_country: 'AT',
-    },
+    }),
   });
 }
 
