@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
 import type { PurchaseOrder, PurchaseReceipt } from "./types";
@@ -131,7 +132,7 @@ export function useSendPurchaseOrder() {
 }
 
 export async function fetchPurchaseOrderPdf(id: string, language: "de" | "en"): Promise<Blob> {
-  const res = await fetchWithAuth(`${PO_API}/${id}/pdf?language=${language}`);
+  const res = await fetchWithAuth(`${PO_API}/${id}/pdf?language=${language}`, { timeoutMs: EXPORT_REQUEST_TIMEOUT_MS });
   if (!res.ok) {
     await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.pdfFailed"));
   }

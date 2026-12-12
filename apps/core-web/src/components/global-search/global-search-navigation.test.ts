@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
@@ -14,6 +14,7 @@ const hrefs = (section: { items: { href: string }[] }) => section.items.map((ite
 
 describe('global search navigation targets', () => {
   beforeAll(() => ensureNamespaceLoaded('settings'))
+  afterEach(() => vi.unstubAllEnvs())
 
   it.each([true, false, null])('matches Pickerl navigation to the capability %s', (enabled) => {
     const capabilities = enabled === null ? null : { nova: true, pickerl57a: enabled, kaufvertragAt: true, willhabenExport: true }
@@ -43,6 +44,13 @@ describe('global search navigation targets', () => {
     const dashboard = getNavigationSection(context('SALES')).items.find((item) => item.href === '/dashboard')
 
     expect(dashboard).toMatchObject({ label: 'Dashboard', description: 'Übersicht' })
+  })
+
+  it('labels the agent supervision entry like the sidebar and page heading (AUT-1247)', () => {
+    vi.stubEnv('VITE_FEATURE_AGENT_SUPERVISION', 'true')
+    const entry = getNavigationSection(context('ADMIN')).items.find((item) => item.href === '/agent/supervision')
+
+    expect(entry?.label).toBe('Agentenüberwachung')
   })
 
   it('deep links settings tabs and hides the admin-only ones from other roles', () => {

@@ -218,9 +218,48 @@ function DashboardWidgetCard({
   )
 }
 
-export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
+/** Pickerl widgets need the `pickerl57a` capability. Hidden is only stated once the capabilities are known. */
+function useVisibleWidgets(widgets: DashboardWidget[]) {
+  const sessionQuery = useAuthSession()
+  const capabilities = selectEffectiveCapabilities(sessionQuery.data)
+  const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
+  const hiddenCount = capabilities ? widgets.length - visibleWidgets.length : 0
+  return { visibleWidgets, hiddenCount, sessionPending: sessionQuery.isPending }
+}
+
+function HiddenWidgetsNote({ count }: { count: number }) {
+  const { t } = useTranslation('common')
+  if (count <= 0) return null
+  return (
+    <p className="mt-3 text-sm text-muted-foreground" data-testid="widgets-hidden-note">
+      {t('dashboard.hiddenWidgets', { count })}
+    </p>
+  )
+}
+
+function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: () => void }) {
   const { t } = useTranslation('common')
   const { t: tw } = useTranslation('workshop')
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
+            <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
+          </div>
+          <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={onAdd}>
+            {tw('dashboard.addWidget')}
+          </Button>
+        </div>
+        <HiddenWidgetsNote count={hiddenCount} />
+      </CardContent>
+    </Card>
+  )
+}
+
+export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
+  const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { widgets, addWidget, storageKey, isLoading, isError, reload } = useDashboardWidgets()
   const removeWidget = useRemoveWidgetWithUndo()
@@ -229,10 +268,9 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
-  const capabilities = selectEffectiveCapabilities(useAuthSession().data)
-  const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
+  const { visibleWidgets, hiddenCount, sessionPending } = useVisibleWidgets(widgets)
 
-  if (isLoading) {
+  if (isLoading || sessionPending) {
     return (
       <Card>
         <CardContent className="pt-6">
@@ -259,23 +297,11 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
 
-  if (widgets.length === 0) {
+  if (visibleWidgets.length === 0) {
     return (
       <>
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5">
-              <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
-              <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
-            </div>
-            <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={() => setPickerOpen(true)}>
-              {tw('dashboard.addWidget')}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-      {picker}
+        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
+        {picker}
       </>
     )
   }
@@ -319,6 +345,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         )
       })}
     </div>
+    <HiddenWidgetsNote count={hiddenCount} />
     {picker}
     </>
   )

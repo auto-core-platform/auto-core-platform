@@ -2,6 +2,7 @@ import { firebaseAuth } from '@/lib/firebase'
 import { getE2ETestToken, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
 import { reportIfActiveSiteRequired } from './active-site-required'
+import { RequestTimeoutError, requestTimeoutMs } from './request-timeout'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '')
 
@@ -88,21 +89,40 @@ export function resolveApiUrl(input: RequestInfo | URL): RequestInfo | URL {
   return input
 }
 
-export async function fetchWithAuth(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+export type FetchWithAuthInit = RequestInit & {
+  /** Overrides the default timeout (reads: 20 s, mutations: none); `null` waits without limit. */
+  timeoutMs?: number | null
+}
+
+export async function fetchWithAuth(input: RequestInfo | URL, init?: FetchWithAuthInit): Promise<Response> {
   throwIfAborted(init?.signal)
   const startedInGeneration = getClientSessionGeneration()
 
+  const { timeoutMs, ...requestInit } = init ?? {}
   const resolvedInput = resolveApiUrl(input)
   const signals: AbortSignal[] = []
+  let readTimeout: AbortSignal | undefined
   if (requestTargetsAuthMe(resolvedInput)) {
     signals.push(AbortSignal.timeout(AUTH_SESSION_FETCH_TIMEOUT_MS))
+  } else {
+    const limit = requestTimeoutMs(requestInit.method, timeoutMs)
+    if (limit !== null) {
+      readTimeout = AbortSignal.timeout(limit)
+      signals.push(readTimeout)
+    }
   }
   if (init?.signal) {
     signals.push(init.signal)
   }
   const requestSignal = mergeAbortSignals(signals)
 
-  const headers = new Headers(init?.headers)
+  /** Only our own timeout becomes REQUEST_TIMEOUT; a cancel by the caller stays an abort. */
+  const rethrowTimeout = (error: unknown): never => {
+    if (readTimeout?.aborted && !init?.signal?.aborted) throw new RequestTimeoutError({ cause: error })
+    throw error
+  }
+
+  const headers = new Headers(requestInit.headers)
 
   const testToken = isE2ETestTokenAuthEnabled() ? getE2ETestToken() : null
   if (testToken) {
@@ -110,7 +130,7 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: RequestInit
   } else {
     const currentUser = firebaseAuth?.currentUser
     if (currentUser) {
-      const idToken = await awaitWithAbortSignal(currentUser.getIdToken(), requestSignal)
+      const idToken = await awaitWithAbortSignal(currentUser.getIdToken(), requestSignal).catch(rethrowTimeout)
       headers.set('Authorization', `Bearer ${idToken}`)
     }
   }
@@ -118,12 +138,12 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: RequestInit
   throwIfAborted(requestSignal)
 
   const config: RequestInit = {
-    ...init,
+    ...requestInit,
     headers,
     signal: requestSignal,
   }
 
-  const response = await fetch(resolvedInput, config)
+  const response = await fetch(resolvedInput, config).catch(rethrowTimeout)
   void reportIfActiveSiteRequired(response, startedInGeneration)
   return response
 }
