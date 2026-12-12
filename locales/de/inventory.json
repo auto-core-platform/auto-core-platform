@@ -688,7 +688,8 @@
       "sourceBinAria": "Quell-Lagerplatz für {{sku}}",
       "availableAtSource": "Quelle: {{qty}} Stk.",
       "availableAtDest": "Ziel: {{qty}} Stk.",
-      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar"
+      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar",
+      "qtyAboveMax": "Menge höchstens 9.999.999,999"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",

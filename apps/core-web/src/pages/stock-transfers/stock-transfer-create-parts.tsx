@@ -5,6 +5,9 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { exceedsAvailable } from './stock-transfer-availability'
 
+/** Largest quantity the API accepts per line (Decimal(10,3)). */
+export const TRANSFER_MAX_QTY = 9_999_999.999
+
 export type DraftLine = {
   catalogItemId: string
   sku: string
@@ -36,6 +39,9 @@ export function toTransferPayloadLines(lines: DraftLine[], showSourceBin: boolea
     const requestedQty = Number(line.requestedQty)
     if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
       throw new Error(t('inventory:stockTransfers.create.invalidQuantityForSku', { sku: line.sku }))
+    }
+    if (requestedQty > TRANSFER_MAX_QTY) {
+      throw new Error(t('inventory:stockTransfers.create.qtyAboveMax'))
     }
 
     return {
@@ -207,11 +213,17 @@ export function DraftLineRow({
         <Input
           type="number"
           min="0.001"
+          max={TRANSFER_MAX_QTY}
           step="0.001"
           value={line.requestedQty}
           onChange={(event) => onChange({ requestedQty: event.target.value })}
           aria-label={t('inventory:stockTransfers.create.requestedQtyAria', { sku: line.sku })}
         />
+        {Number(line.requestedQty) > TRANSFER_MAX_QTY ? (
+          <p role="alert" data-testid={`qty-max-${line.sku}`} className="text-xs text-destructive">
+            {t('inventory:stockTransfers.create.qtyAboveMax')}
+          </p>
+        ) : null}
         {exceedsAvailable(line.requestedQty, available) ? (
           <p role="status" data-testid={`qty-warning-${line.sku}`} className="text-xs text-warning">
             {t('inventory:stockTransfers.create.qtyExceedsAvailable', { qty: available })}

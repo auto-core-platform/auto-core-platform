@@ -11,11 +11,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { STOCK_TRANSFER_MAX_QTY } from '../stock-transfer.constants.js';
 
 export class CreateStockTransferLineDto {
   @ApiProperty()
@@ -25,6 +27,7 @@ export class CreateStockTransferLineDto {
   @ApiProperty({ example: 5 })
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
   requestedQty!: number;
 
   @ApiPropertyOptional()
@@ -60,6 +63,7 @@ export class ApproveStockTransferLineDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
+  @Max(STOCK_TRANSFER_MAX_QTY)
   approvedQty?: number;
 
   @ApiPropertyOptional()
@@ -146,6 +150,7 @@ export class ReceiveStockTransferLineDto {
   @ApiProperty()
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
   receiveQty!: number;
 
   @ApiProperty()
@@ -182,6 +187,7 @@ export class ReturnStockTransferLineDto {
   @ApiProperty()
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
   returnQty!: number;
 }
 
