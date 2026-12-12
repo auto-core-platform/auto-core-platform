@@ -12021,6 +12021,7 @@ export interface components {
             make: string;
             model: string;
             plate: string | null;
+            vin: string | null;
         };
         CustomerVehiclePartyDto: {
             id: string;

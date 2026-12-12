@@ -39111,13 +39111,18 @@
           "plate": {
             "type": "string",
             "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "make",
           "model",
-          "plate"
+          "plate",
+          "vin"
         ]
       },
       "CustomerVehiclePartyDto": {
