@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { resolveEmployeeParam, useSearchParamValue, useDaySelection } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -37,7 +38,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
+import { DayStepper } from '@/components/ui/day-stepper'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
@@ -197,7 +198,7 @@ function ManagerAttendanceSection({
   employeeNames,
   onSelectEmployee,
 }: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
-  const [selectedDay, setSelectedDay] = useState(today)
+  const { selectedDay, setSelectedDay, selectEmployeeAndDay } = useDaySelection(today)
   const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
@@ -330,10 +331,7 @@ function ManagerAttendanceSection({
         today={today}
         timezone={timezone}
         employeeNames={employeeNames}
-        onReview={(employeeId, day) => {
-          onSelectEmployee(employeeId)
-          setSelectedDay(day)
-        }}
+        onReview={selectEmployeeAndDay}
       />
 
       {employeeNames.get(selectedEmployeeId) ? (
@@ -344,13 +342,7 @@ function ManagerAttendanceSection({
 
       <div className='space-y-1'>
         <label htmlFor='attendance-day' className='text-sm font-medium'>{t('clock.attendanceDay')}</label>
-        <Input
-          id='attendance-day'
-          type='date'
-          value={selectedDay}
-          onChange={(event) => setSelectedDay(event.target.value)}
-          className='w-fit'
-        />
+        <DayStepper id='attendance-day' value={selectedDay} today={today} onChange={setSelectedDay} />
       </div>
 
       <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
@@ -440,8 +432,12 @@ function useClockEmployeeOptions(me: HrMeResponse | undefined) {
 }
 
 function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly EmployeeOption[]) {
-  const [selectedEmployeeIdState, setSelectedEmployeeId] = useState<string | null>(null)
-  const selectedEmployeeId = selectedEmployeeIdState ?? (meEmployeeId || employeeOptions[0]?.id || '')
+  const [employeeParam, setSelectedEmployeeId] = useSearchParamValue('employee')
+  const selectedEmployeeId = resolveEmployeeParam(
+    employeeParam,
+    employeeOptions,
+    meEmployeeId || employeeOptions[0]?.id || '',
+  )
 
   return { selectedEmployeeId, setSelectedEmployeeId }
 }

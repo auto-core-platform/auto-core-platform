@@ -1,4 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  INTEGRATION_TEST_STATUSES,
+  type IntegrationTestStatus,
+} from '../../common/dto/integration-test-result.dto.js';
 import { CatalogOemConcernCode } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -49,6 +53,15 @@ export class CatalogProviderOemConcernResponseDto {
       'Whether OEM labor credentials are configured in tenant secrets.',
   })
   hasLaborCredential!: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Minutes per AW for makes of this concern. Null falls back to the tenant default.',
+    nullable: true,
+    type: Number,
+    example: 5,
+  })
+  awMinutes!: number | null;
 
   @ApiProperty({
     type: [CatalogProviderMemberMakeDto],
@@ -162,6 +175,18 @@ export class UpdateCatalogProviderOemConcernDto {
   @IsInt({ each: true })
   @Min(1, { each: true })
   memberBrandIds!: number[];
+
+  @ApiPropertyOptional({
+    description:
+      'Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.',
+    nullable: true,
+    type: Number,
+    example: 5,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  awMinutes?: number | null;
 }
 
 export class UpdateCatalogProviderSettingsDto {
@@ -220,4 +245,33 @@ export class UpdateCatalogProviderSettingsDto {
   @ValidateNested({ each: true })
   @Type(() => UpdateCatalogProviderOemConcernDto)
   oemConcerns?: UpdateCatalogProviderOemConcernDto[];
+}
+
+export const CATALOG_ADAPTER_SLOTS = [
+  'identity',
+  'partsAftermarket',
+  'laborAftermarket',
+] as const;
+export type CatalogAdapterSlot = (typeof CATALOG_ADAPTER_SLOTS)[number];
+
+export class CatalogAdapterTestCheckDto {
+  @ApiProperty({ enum: CATALOG_ADAPTER_SLOTS })
+  slot!: CatalogAdapterSlot;
+
+  @ApiProperty({ nullable: true, type: String })
+  adapterId!: string | null;
+
+  @ApiProperty({ enum: INTEGRATION_TEST_STATUSES })
+  status!: IntegrationTestStatus;
+
+  @ApiProperty({ example: 'ok' })
+  code!: string;
+}
+
+export class CatalogProviderTestResponseDto {
+  @ApiProperty({ type: [CatalogAdapterTestCheckDto] })
+  checks!: CatalogAdapterTestCheckDto[];
+
+  @ApiProperty()
+  checkedAt!: Date;
 }

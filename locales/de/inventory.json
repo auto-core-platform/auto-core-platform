@@ -11,6 +11,7 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "cancelTransfer": "Umlagerung stornieren",
+    "cancelTransferTrigger": "Stornieren",
     "keepRequest": "Anfrage behalten",
     "keepTransfer": "Umlagerung behalten",
     "receiveStock": "Empfangen",
@@ -96,7 +97,6 @@
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
-    "idLabel": "ID: {{id}}",
     "skuLockedHint": "Die SKU bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
     "brand": "Marke",
     "selectBrand": "Marke wählen",
@@ -539,7 +539,9 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen",
+        "lines": "Teile",
+        "linesMore": "+{{count}} weitere",
+        "linesAll": "Alle Teile",
         "receiptProgress": "Empfang"
       },
       "partialApproval": "Teilmenge"
@@ -576,6 +578,8 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
+      "receiveQtyRequired": "Menge fehlt",
+      "destinationBinRequired": "Lagerplatz wählen",
       "destinationFixed": "Ziel festgelegt",
       "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
       "destinationFixedAria": "Hinweis zum festgelegten Ziel-Lagerplatz",
@@ -594,7 +598,13 @@
       "rejectDialog": {
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
-        "reasonOptional": "Grund (optional)"
+        "reason": "Grund",
+        "reasonQuickLabel": "Schnellauswahl",
+        "quickReasons": {
+          "outOfStock": "Nicht vorrätig",
+          "needed": "Selbst benötigt",
+          "wrongPart": "Falsches Teil"
+        }
       },
       "returnDialog": {
         "title": "Nicht empfangene Ware zurückbuchen?",
@@ -673,6 +683,7 @@
       "addParts": "Teile hinzufügen",
       "searchPartsPlaceholder": "Nach SKU oder Bezeichnung suchen…",
       "noMatchingParts": "Keine passenden Teile.",
+      "partResultsAria": "Trefferliste",
       "partAlreadyAdded": "Teil ist bereits in dieser Anfrage",
       "swapSites": "Standorte tauschen",
       "selectBothSites": "Bitte wählen Sie Quell- und Zielstandort",
@@ -730,7 +741,9 @@
         "new": "Nicht eingelagert",
         "inStorage": "Eingelagert",
         "onVehicle": "Am Fahrzeug",
-        "disposed": "Entsorgt"
+        "disposed": "Entsorgt",
+        "fee": "Gebühr",
+        "feeOpen": "Gebühr offen"
       },
       "columns": {
         "number": "Nummer",
@@ -1006,6 +1019,9 @@
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
     },
+    "fee": {
+      "option": "Einlagerungsgebühr {{amount}} auf Auftrag"
+    },
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
       "confirm": "Trotzdem belegen",
@@ -1064,5 +1080,16 @@
     "none": "Keine Erlösgruppe",
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Erlösgruppen konnten nicht geladen werden."
+  },
+  "priceMargin": {
+    "figures": "Aufschlag {{markup}} · Marge {{margin}}",
+    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis."
+  },
+  "retailSuggestion": {
+    "text": "VK laut Regel „{{rule}}“: {{price}}",
+    "apply": "Übernehmen",
+    "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}}) – mit dem Wareneingang anpassen",
+    "receiveApplied": "Verkaufspreis angepasst",
+    "receiveFailed": "Wareneingang gebucht, Verkaufspreis konnte nicht angepasst werden"
   }
 }

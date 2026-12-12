@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AttendanceEventSource, AttendanceEventType } from '@prisma/client';
+import {
+  AttendanceEventSource,
+  AttendanceEventType,
+  Prisma,
+} from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -615,6 +619,158 @@ describe('HrAttendanceService', () => {
           }
         },
       );
+    });
+  });
+
+  describe('serializable retry (AUT-2237)', () => {
+    const p2034 = () =>
+      new Prisma.PrismaClientKnownRequestError('write conflict', {
+        code: 'P2034',
+        clientVersion: '7.0.0',
+      });
+    const row = (type: AttendanceEventType) => ({
+      id: 'evt-r',
+      tenant_id: 'tenant-1',
+      employee_id: 'emp-1',
+      type,
+      source: AttendanceEventSource.SELF,
+      occurred_at: new Date(),
+      note: null,
+      createdAt: new Date(),
+    });
+
+    /** Runs the body on every attempt, then aborts the first `failures` attempts with P2034. */
+    function failTransaction(failures: number) {
+      let calls = 0;
+      prisma.$transaction.mockImplementation(
+        async (cb: (tx: any) => Promise<any>) => {
+          calls++;
+          const result = await cb(prisma);
+          if (calls <= failures) {
+            throw p2034();
+          }
+          return result;
+        },
+      );
+    }
+
+    it('punchMe retries after P2034 and succeeds', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_IN),
+      );
+      failTransaction(1);
+
+      const result = await service.punchMe(AttendanceEventType.CLOCK_IN);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(result.event.id).toBe('evt-r');
+    });
+
+    it('punchMe returns the business error of the second attempt', async () => {
+      prisma.attendanceEvent.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ type: AttendanceEventType.CLOCK_IN });
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_IN),
+      );
+      failTransaction(1);
+
+      await expect(
+        service.punchMe(AttendanceEventType.CLOCK_IN),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    });
+
+    it('punchMe answers 409 after three P2034 attempts', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_IN),
+      );
+      failTransaction(3);
+
+      await expect(
+        service.punchMe(AttendanceEventType.CLOCK_IN),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(3);
+    });
+
+    it('punchMe emits realtime events only for the successful attempt', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_OUT),
+      );
+      prisma.laborEntry.findMany
+        .mockResolvedValueOnce([{ id: 'le-a', workshop_task_id: 'task-a' }])
+        .mockResolvedValueOnce([{ id: 'le-b', workshop_task_id: 'task-b' }]);
+      failTransaction(1);
+
+      await service.punchMe(AttendanceEventType.CLOCK_OUT);
+
+      expect(realtime.emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(realtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: 'task-b',
+      });
+    });
+
+    it('punchMe does not retry non-retryable errors', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+
+      await expect(
+        service.punchMe(AttendanceEventType.CLOCK_IN),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('punchEmployee retries after P2034 and succeeds', async () => {
+      prisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        is_active: true,
+      });
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.attendanceEvent.findMany.mockResolvedValue([]);
+      prisma.attendanceEvent.create.mockResolvedValue({
+        ...row(AttendanceEventType.CLOCK_IN),
+        id: 'evt-mgr-r',
+        employee_id: 'emp-2',
+        source: AttendanceEventSource.MANAGER,
+      });
+      failTransaction(1);
+
+      const result = await service.punchEmployee({
+        employeeId: 'emp-2',
+        type: AttendanceEventType.CLOCK_IN,
+      });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(result.event.id).toBe('evt-mgr-r');
+    });
+
+    it('punchEmployee answers 409 after three P2034 attempts', async () => {
+      prisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        is_active: true,
+      });
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.attendanceEvent.findMany.mockResolvedValue([]);
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_IN),
+      );
+      failTransaction(3);
+
+      await expect(
+        service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(3);
     });
   });
 

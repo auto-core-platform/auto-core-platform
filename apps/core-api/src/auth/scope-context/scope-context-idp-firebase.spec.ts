@@ -6,8 +6,12 @@ import {
 import { JwtService } from '@nestjs/jwt';
 
 const verifyIdToken = jest.fn<() => Promise<unknown>>();
+const revokeRefreshTokens = jest.fn<(sub: string) => Promise<void>>();
 
-const getFirebaseAdminAuth = jest.fn(() => ({ verifyIdToken }));
+const getFirebaseAdminAuth = jest.fn(() => ({
+  verifyIdToken,
+  revokeRefreshTokens,
+}));
 
 jest.unstable_mockModule('../firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
@@ -85,6 +89,7 @@ describe('selectScopeContextIdpAdapter (AUT-1234)', () => {
   beforeEach(() => {
     process.env.TEST_JWT_SECRET = TEST_SECRET;
     verifyIdToken.mockReset();
+    revokeRefreshTokens.mockReset();
     getFirebaseAdminAuth.mockClear();
   });
 
@@ -124,5 +129,39 @@ describe('selectScopeContextIdpAdapter (AUT-1234)', () => {
       adapter.verifyIdTokenWithRevocation(localTestFixtureToken()),
     ).resolves.toMatchObject({ sub: 'local-user' });
     expect(verifyIdToken).not.toHaveBeenCalled();
+  });
+
+  it('revokes refresh tokens at Firebase in production (AUT-1269)', async () => {
+    revokeRefreshTokens.mockResolvedValue(undefined);
+    const adapter = selectScopeContextIdpAdapter(
+      'production',
+      new JwtService(),
+    );
+
+    await adapter.revokeRefreshTokens('local-user');
+
+    expect(revokeRefreshTokens).toHaveBeenCalledWith('local-user');
+  });
+
+  it('maps a Firebase revoke failure to 503 in production (AUT-1269)', async () => {
+    revokeRefreshTokens.mockRejectedValue(new Error('ETIMEDOUT'));
+    const adapter = selectScopeContextIdpAdapter(
+      'production',
+      new JwtService(),
+    );
+
+    await expect(adapter.revokeRefreshTokens('local-user')).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('skips Firebase on revoke when NODE_ENV=test with a test JWT secret (AUT-1269)', async () => {
+    const adapter = selectScopeContextIdpAdapter('test', new JwtService());
+
+    await expect(adapter.revokeRefreshTokens('local-user')).resolves.toBe(
+      undefined,
+    );
+    expect(revokeRefreshTokens).not.toHaveBeenCalled();
+    expect(getFirebaseAdminAuth).not.toHaveBeenCalled();
   });
 });

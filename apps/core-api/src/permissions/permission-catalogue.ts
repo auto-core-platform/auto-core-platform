@@ -195,6 +195,11 @@ const DEFINITIONS = [
   ],
   ['finance.revenue_group.read', 'Erlösgruppen ansehen', 'View revenue groups'],
   [
+    'finance.revenue_group.update',
+    'Erlösgruppe bearbeiten',
+    'Edit revenue group',
+  ],
+  [
     'finance.settings.read',
     'Finanzeinstellungen ansehen',
     'View finance settings',
@@ -453,6 +458,11 @@ const DEFINITIONS = [
   ['member.invite', 'Mitglied einladen', 'Invite member'],
   ['member.read', 'Mitglieder ansehen', 'View members'],
   ['member.update', 'Mitglied ändern', 'Edit member'],
+  [
+    'notification.defaults.manage',
+    'Benachrichtigungs-Standards je Rolle verwalten',
+    'Manage notification defaults per role',
+  ],
   [
     'notification.outbox.replay',
     'Fehlgeschlagene Benachrichtigungen wiederholen',

@@ -64,7 +64,7 @@ async function openDeactivate(page: Page) {
     await row.getByRole('cell').last().click({ button: 'right' })
   } else {
     // Phone list: the row actions dropdown.
-    await page.getByRole('listitem').filter({ hasText: 'Bühne 1' }).getByRole('button', { name: /Zeilenaktionen/ }).click()
+    await page.getByRole('listitem').filter({ hasText: 'Bühne 1' }).getByRole('button', { name: /Aktionen für Bühne 1/ }).click()
   }
   await page
     .getByRole('menuitem', { name: DE_SETTINGS.legalEntities.table.deactivate, exact: true })

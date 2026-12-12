@@ -158,6 +158,14 @@ export class BoardTaskDto {
   })
   pauseReason?: LaborPauseReason | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Short note the mechanic gave for an OTHER pause.',
+  })
+  pauseNote?: string | null;
+
   @ApiProperty({ type: [BoardLineItemDto] })
   lineItems!: BoardLineItemDto[];
 }

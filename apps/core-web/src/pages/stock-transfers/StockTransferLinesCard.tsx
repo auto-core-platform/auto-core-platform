@@ -32,6 +32,7 @@ import { buildShipSourceOptions, pickDefaultShipSource } from './ship-source-opt
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import { outstandingQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
+import { useReceivePrefill } from './use-receive-prefill'
 
 type TransferLine = StockTransfer['lines'][number]
 type InventoryT = TFunction<'inventory'>
@@ -245,44 +246,75 @@ function ApprovedQtyCell({ line, ctx }: LineProps) {
   )
 }
 
+function FieldError({ text }: { text: string | null }) {
+  if (!text) return null
+  return (
+    <p role="alert" className="text-xs text-destructive">
+      {text}
+    </p>
+  )
+}
+
+function ReceiveDestination({ line, ctx, invalid }: LineProps & { invalid: boolean }) {
+  const { t } = useTranslation(['inventory'])
+  const { bins, inputs } = ctx
+  if (line.destLocationId) {
+    return (
+      <div className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground lg:min-h-8">
+        <span>{t('inventory:stockTransfers.detail.destinationFixed')}</span>
+        <InfoHint label={t('inventory:stockTransfers.detail.destinationFixedAria')}>
+          {t('inventory:stockTransfers.detail.destinationFixedHint')}
+        </InfoHint>
+      </div>
+    )
+  }
+  return (
+    <Select
+      value={inputs.destLocationByLine[line.id]}
+      onValueChange={(value) => inputs.setDestLocation(line.id, value)}
+    >
+      <SelectTrigger className="h-11 w-full lg:h-8" aria-invalid={invalid || undefined}>
+        <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
+      </SelectTrigger>
+      <SelectContent>{binOptions(t, bins)}</SelectContent>
+    </Select>
+  )
+}
+
+/** Receive quantity and bin, pre-filled with the open quantity and the article's default bin (AUT-1283). */
+function ReceiveFields({ line, ctx }: LineProps) {
+  const { t } = useTranslation(['inventory'])
+  const { bins, inputs } = ctx
+  const issue = inputs.receiveIssues[line.id]
+  useReceivePrefill(line, bins, inputs)
+
+  return (
+    <div className="space-y-2">
+      <Input
+        className="h-11 lg:h-9"
+        type="number"
+        min="0.001"
+        step="0.001"
+        placeholder={t('inventory:stockTransfers.detail.receiveQtyPlaceholder')}
+        aria-invalid={issue?.qty || undefined}
+        value={inputs.receiveQtyByLine[line.id] ?? ''}
+        onChange={(event) => inputs.setReceiveQty(line.id, event.target.value)}
+      />
+      <FieldError text={issue?.qty ? t('inventory:stockTransfers.detail.receiveQtyRequired') : null} />
+      <ReceiveDestination line={line} ctx={ctx} invalid={Boolean(issue?.dest)} />
+      <FieldError text={issue?.dest ? t('inventory:stockTransfers.detail.destinationBinRequired') : null} />
+    </div>
+  )
+}
+
 function ReceiveReturnControls({ line, ctx }: LineProps) {
   const { t } = useTranslation(['inventory'])
-  const { access, bins, inputs } = ctx
+  const { access, inputs } = ctx
   const actions = lineActionsFor(line, access)
 
   return (
     <>
-      {actions.receive ? (
-        <div className="space-y-2">
-          <Input
-            className="h-11 lg:h-9"
-            type="number"
-            min="0.001"
-            step="0.001"
-            placeholder={t('inventory:stockTransfers.detail.receiveQtyPlaceholder')}
-            value={inputs.receiveQtyByLine[line.id] ?? ''}
-            onChange={(event) => inputs.setReceiveQty(line.id, event.target.value)}
-          />
-          {line.destLocationId ? (
-            <div className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground lg:min-h-8">
-              <span>{t('inventory:stockTransfers.detail.destinationFixed')}</span>
-              <InfoHint label={t('inventory:stockTransfers.detail.destinationFixedAria')}>
-                {t('inventory:stockTransfers.detail.destinationFixedHint')}
-              </InfoHint>
-            </div>
-          ) : (
-            <Select
-              value={inputs.destLocationByLine[line.id]}
-              onValueChange={(value) => inputs.setDestLocation(line.id, value)}
-            >
-              <SelectTrigger className="h-11 w-full lg:h-8">
-                <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
-              </SelectTrigger>
-              <SelectContent>{binOptions(t, bins)}</SelectContent>
-            </Select>
-          )}
-        </div>
-      ) : null}
+      {actions.receive ? <ReceiveFields line={line} ctx={ctx} /> : null}
       {actions.returnQty ? (
         <div className="mt-3 space-y-1 border-t border-dashed pt-2">
           <p className="text-xs font-medium text-muted-foreground">

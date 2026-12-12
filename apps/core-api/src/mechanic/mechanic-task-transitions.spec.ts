@@ -42,8 +42,10 @@ describe('mechanic-task-transitions', () => {
       ).toBe(WorkshopTaskStatus.PAUSED);
     });
 
-    it('maps OTHER to null', () => {
-      expect(pauseReasonToTaskStatus(LaborPauseReason.OTHER)).toBeNull();
+    it('maps OTHER to PAUSED', () => {
+      expect(pauseReasonToTaskStatus(LaborPauseReason.OTHER)).toBe(
+        WorkshopTaskStatus.PAUSED,
+      );
     });
 
     it('maps AUTO_SHIFT_CLOSE to null', () => {

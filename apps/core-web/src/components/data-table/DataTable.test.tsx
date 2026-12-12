@@ -947,10 +947,10 @@ describe('DataTable Export CSV', () => {
     )
   })
 
-  it('downloads as export.csv unless a file name is given', () => {
+  it('downloads as page title plus date instead of export.csv unless a file name is given', () => {
     const { unmount } = render(<PagedPartHarness rowCount={1} />)
     clickExportCsv()
-    expect(triggerBlobDownload).toHaveBeenLastCalledWith(expect.any(Blob), 'export.csv')
+    expect(triggerBlobDownload).toHaveBeenLastCalledWith(expect.any(Blob), expect.stringMatching(/^[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/))
     unmount()
 
     render(<PagedPartHarness rowCount={1} csvFileName="parts.csv" />)

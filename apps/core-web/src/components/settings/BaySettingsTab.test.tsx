@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBays } from '@/api/bays'
 import deSettings from '../../../../../locales/de/settings.json'
 import { BaySettingsTab } from './BaySettingsTab'
+
+const deleteBay = vi.hoisted(() => vi.fn())
 
 const access = vi.hoisted(() => ({ role: 'ADMIN' as string }))
 vi.mock('@/access/use-access', async () => {
@@ -22,7 +24,7 @@ vi.mock('@/api/bays', () => ({
   useCreateBay: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateBay: () => ({ mutateAsync: vi.fn(), isPending: false }),
   fetchBayDeactivationImpact: vi.fn(),
-  useDeleteBay: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteBay: () => ({ mutateAsync: deleteBay, isPending: false }),
 }))
 
 describe('BaySettingsTab', () => {
@@ -80,11 +82,58 @@ describe('BaySettingsTab', () => {
     expect(screen.getByText(deSettings.bays.inactive)).toBeInTheDocument()
   })
 
+  const twoBays = {
+    data: {
+      data: [
+        { id: 'bay-1', name: 'Bühne 1', isActive: true, sortOrder: 1 },
+        { id: 'bay-2', name: 'Bühne 2', isActive: false, sortOrder: 2 },
+      ],
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    },
+    isLoading: false,
+  } as never
+
+  async function openRowMenu(name: string) {
+    vi.mocked(useBays).mockReturnValue(twoBays)
+    render(
+      <MemoryRouter>
+        <BaySettingsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.keyDown(screen.getAllByRole('button', { name: new RegExp('Aktionen für ' + name) })[0], { key: 'Enter' })
+  }
+
+  // AUT-2151
+  it('WHEN the actions of an active bay are opened THEN only Deaktivieren is offered, no Löschen', async () => {
+    await openRowMenu('Bühne 1')
+    expect(await screen.findByRole('menuitem', { name: deSettings.legalEntities.table.deactivate })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: deSettings.bays.delete })).not.toBeInTheDocument()
+  })
+
+  it('WHEN Löschen of an inactive bay is chosen THEN a confirmation comes first and cancelling deletes nothing, confirming deletes', async () => {
+    deleteBay.mockResolvedValue({ id: 'bay-2', deleted: true })
+    await openRowMenu('Bühne 2')
+    fireEvent.click(await screen.findByRole('menuitem', { name: deSettings.bays.delete }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: deSettings.bays.deleteConfirm.title })
+    expect(deleteBay).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(deleteBay).not.toHaveBeenCalled()
+
+    fireEvent.keyDown((await screen.findAllByRole('button', { name: /Aktionen für Bühne 2/ }))[0], { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: deSettings.bays.delete }))
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: deSettings.bays.deleteConfirm.confirm }),
+    )
+    await waitFor(() => expect(deleteBay).toHaveBeenCalledWith('bay-2'))
+  })
+
   describe('update and delete permissions (AUT-2142)', () => {
-    const bayRows = () =>
+    const bayRows = (isActive = true) =>
       vi.mocked(useBays).mockReturnValue({
         data: {
-          data: [{ id: 'bay-1', name: 'Bühne 1', isActive: true, sortOrder: 1 }],
+          data: [{ id: 'bay-1', name: 'Bühne 1', isActive, sortOrder: 1 }],
           meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
         },
         isLoading: false,
@@ -97,14 +146,14 @@ describe('BaySettingsTab', () => {
         </MemoryRouter>,
       )
 
-    it('WHEN the member holds bay.update and bay.delete THEN the name is inline editable and both row actions show', () => {
+    it('WHEN the member holds bay.update and bay.delete THEN the name is inline editable and an inactive bay shows Reaktivieren and Löschen', () => {
       access.role = 'ADMIN'
-      bayRows()
+      bayRows(false)
       renderTab()
-      expect(screen.getByRole('button', { name: /Bühne 1/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Bühne 1/ })).toBeInTheDocument()
       fireEvent.contextMenu(screen.getByText('Bühne 1').closest('tr')!)
       expect(screen.getByText(deSettings.bays.delete)).toBeInTheDocument()
-      expect(screen.getByText(deSettings.legalEntities.table.deactivate)).toBeInTheDocument()
+      expect(screen.getByText(deSettings.legalEntities.table.reactivate)).toBeInTheDocument()
     })
 
     it('WHEN the member holds neither bay.update nor bay.delete THEN the name is read-only and no row action shows', () => {
@@ -112,7 +161,7 @@ describe('BaySettingsTab', () => {
       bayRows()
       renderTab()
       expect(screen.getByText('Bühne 1')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Bühne 1/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Bühne 1/ })).not.toBeInTheDocument()
       fireEvent.contextMenu(screen.getByText('Bühne 1').closest('tr')!)
       expect(screen.queryByText(deSettings.bays.delete)).not.toBeInTheDocument()
       expect(screen.queryByText(deSettings.legalEntities.table.deactivate)).not.toBeInTheDocument()

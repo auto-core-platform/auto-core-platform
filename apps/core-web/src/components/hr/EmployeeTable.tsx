@@ -1,5 +1,4 @@
 import * as React from 'react'
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Pencil } from 'lucide-react'
@@ -17,9 +16,11 @@ import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell } from '@/components/hr/EmployeeAccountField'
-import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
+import { useEmployeeAccounts } from '@/components/hr/employee-account'
+import { matchesEmployeeSearch } from '@/components/hr/employee-search'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
+import { useEmployeeDetailParam } from '@/components/hr/use-employee-detail-param'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -42,6 +43,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -49,6 +51,8 @@ import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-l
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
+import { EmployeeDuplicateHint } from '@/components/hr/EmployeeDuplicateHint'
+import { useEmployeeDuplicate } from '@/components/hr/useEmployeeDuplicate'
 import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
 import {
   defaultFormState,
@@ -60,6 +64,8 @@ import {
   scheduleAverageWorkdayMinutes,
 } from '@/lib/hr-leave-minutes'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { createHrEmployeeDeactivateAction } from '@/features/actions/hr-actions'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 
@@ -71,33 +77,6 @@ type EmployeeTableProps = {
 
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
-}
-
-function matchesEmployeeSearch(
-  employee: Employee,
-  term: string,
-  t: TFunction<'hr'>,
-  accountLabels: Map<string, string>,
-) {
-  if (!term) return true
-
-  const haystack = [
-    employee.name,
-    employee.role,
-    formatRoleLabel(employee.role, t),
-    employee.isActive ? t('employees.yes') : t('employees.no'),
-    String(employee.sortOrder),
-    employee.motherLanguageCode ?? '',
-    getLanguageLabel(employee.motherLanguageCode, t),
-    employee.hiredOn ?? t('employees.notSet'),
-    ...[employee.annualLeaveMinutes, employee.remainingLeaveMinutes].flatMap((minutes) => {
-      const days = leaveDaysInputValue(minutes, employee.averageWorkdayMinutes)
-      return [days, days.replace('.', ',')]
-    }),
-    employee.userId ? (employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')) : t('employees.notLinked'),
-  ]
-
-  return haystack.some((entry) => entry.toLowerCase().includes(term))
 }
 
 function leaveDaysOf(employee: Employee, field: 'annualLeaveMinutes' | 'remainingLeaveMinutes') {
@@ -266,7 +245,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const patchLeaveBalanceMutation = usePatchLeaveBalance()
   const [formState, setFormState] = React.useState<EmployeeFormState>(defaultFormState)
   const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
-  const [sheetOpen, setSheetOpen] = React.useState(false)
+  const { employeeId: detailId, openEmployee, closeEmployee } = useEmployeeDetailParam()
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
@@ -320,9 +299,37 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const pageStart = (currentPage - 1) * pageSize
   const pagedEmployees = sortedEmployees.slice(pageStart, pageStart + pageSize)
 
+  const [setupEmployeeId, setSetupEmployeeId] = React.useState<string | null>(null)
+  const showDetails = React.useCallback(
+    (employee: Employee) => {
+      setSelectedEmployee(employee)
+      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
+      setSheetAllowanceDays('')
+    },
+    [setCarryoverDays, setSelectedEmployee],
+  )
+  const openDetails = React.useCallback(
+    (employee: Employee) => {
+      showDetails(employee)
+      setSetupEmployeeId(null)
+      openEmployee(employee.id)
+    },
+    [openEmployee, showDetails],
+  )
+
+  const handleCreated = React.useCallback(
+    (employee: Employee) => {
+      openDetails(employee)
+      setSetupEmployeeId(employee.id)
+    },
+    [openDetails],
+  )
+
   const {
     runUpdate,
     handleCreate,
+    nameError,
+    clearNameError,
     handleDelete,
     handleSaveAllowanceDays,
     handleSaveCarryover,
@@ -341,11 +348,36 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     formState,
     setFormState,
     onCreateOpenChange,
+    onCreated: handleCreated,
     sheetAllowanceDays,
     sheetAvgMinutes,
     carryoverDays,
     setCarryoverDays,
   })
+
+  const deactivateAction = React.useMemo(() => createHrEmployeeDeactivateAction(t), [t])
+  const deactivateDefinitions = React.useMemo(() => [deactivateAction], [deactivateAction])
+  const deactivateContext = React.useMemo(
+    () => ({
+      onDeactivate: (employeeId: string) => {
+        const employee = employees.find((candidate) => candidate.id === employeeId)
+        if (employee) setDeactivateTarget(employee)
+      },
+    }),
+    [employees],
+  )
+  const deactivateRecords = React.useMemo(
+    () => pagedEmployees.map(({ id, isActive }) => ({ id, isActive })),
+    [pagedEmployees],
+  )
+  usePublishMountedRecordActions(
+    'hr_employee',
+    deactivateRecords,
+    deactivateDefinitions,
+    deactivateContext,
+    access,
+    t('layout.tabs.employees'),
+  )
 
   const handleSaveLeave = React.useCallback(async () => {
     if (!(await handleSaveAllowanceDays())) return
@@ -353,15 +385,23 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
 
-  const openDetails = React.useCallback(
-    (employee: Employee) => {
-      setSelectedEmployee(employee)
-      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
-      setSheetAllowanceDays('')
-      setSheetOpen(true)
-    },
-    [setCarryoverDays, setSelectedEmployee],
-  )
+  // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
+  const listLoaded = responseData !== undefined
+  React.useEffect(() => {
+    if (!detailId || !listLoaded || selectedSnapshot?.id === detailId) return
+    const linked = employees.find((employee) => employee.id === detailId)
+    if (linked) showDetails(linked)
+    else closeEmployee()
+  }, [closeEmployee, detailId, employees, listLoaded, selectedSnapshot?.id, showDetails])
+
+  const { duplicate, openDuplicate, reactivateDuplicate } = useEmployeeDuplicate({
+    createOpen,
+    name: formState.name,
+    onCreateOpenChange,
+    openDetails,
+    runUpdate,
+    resetForm: () => setFormState(defaultFormState),
+  })
 
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
@@ -543,7 +583,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
             <DialogDescription>{t('employees.createDialog.description')}</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className='space-y-4'>
+          <form onSubmit={handleCreate} noValidate className='space-y-4'>
             <div className='space-y-2'>
               <Label htmlFor='employee-name'>{t('employees.createDialog.name')}</Label>
               <Input
@@ -551,10 +591,19 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 value={formState.name}
                 onChange={(event) => {
                   setFormState((previous) => ({ ...previous, name: event.target.value }))
+                  if (nameError) clearNameError()
                 }}
                 placeholder={t('employees.createDialog.namePlaceholder')}
-                required
+                aria-required='true'
+                aria-invalid={nameError ? true : undefined}
+                className={nameError ? 'border-destructive' : undefined}
+                aria-describedby={nameError ? 'employee-name-error' : undefined}
               />
+              {nameError ? (
+                <p id='employee-name-error' role='alert' className='text-sm text-destructive'>
+                  {nameError}
+                </p>
+              ) : null}
             </div>
 
             <div className='space-y-2'>
@@ -620,13 +669,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
 
             <div className='space-y-2'>
               <Label htmlFor='employee-hired-on'>{t('employees.createDialog.hireDate')}</Label>
-              <Input
+              <DateField
                 id='employee-hired-on'
-                type='date'
                 value={formState.hiredOn}
                 disabled={!hasHrEditAccess}
-                onChange={(event) => {
-                  setFormState((previous) => ({ ...previous, hiredOn: event.target.value }))
+                onChange={(hiredOn) => {
+                  setFormState((previous) => ({ ...previous, hiredOn }))
                 }}
               />
             </div>
@@ -650,12 +698,25 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               />
             </div>
 
+            {duplicate && (
+              <EmployeeDuplicateHint
+                duplicate={duplicate}
+                busy={updateMutation.isPending}
+                onOpen={openDuplicate}
+                onReactivate={reactivateDuplicate}
+              />
+            )}
+
             <DialogFooter>
               <Button type='button' variant='outline' onClick={() => onCreateOpenChange(false)}>
                 {t('common:actions.cancel')}
               </Button>
-              <Button type='submit' disabled={createMutation.isPending}>
-                {createMutation.isPending ? t('employees.createDialog.saving') : t('employees.createDialog.create')}
+              <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
+                {createMutation.isPending
+                  ? t('employees.createDialog.saving')
+                  : duplicate
+                    ? t('employees.createDialog.createAnyway')
+                    : t('employees.createDialog.create')}
               </Button>
             </DialogFooter>
           </form>
@@ -663,9 +724,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       </Dialog>
 
       <EmployeeDetailSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        open={detailId !== null && selectedEmployee?.id === detailId}
+        onOpenChange={(open) => { if (!open) closeEmployee() }}
         employee={selectedEmployee}
+        showSetup={selectedEmployee?.id === setupEmployeeId}
         canEdit={hasHrEditAccess}
         canEditMaster={hasHrEditAccess && canUpdateEmployee}
         accounts={accounts}

@@ -2,11 +2,12 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
-import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import { DE_INVENTORY } from './helpers/de-inventory'
 import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { watchForErrors } from './utils/hr-employee-mocks'
@@ -236,7 +237,7 @@ test.describe('Stock Transfers — destination-only request and cancel', () => {
     await page.getByRole('option', { name: /München/ }).click()
 
     await page.getByLabel(DE_INVENTORY.stockTransfers.create.addParts).fill('FILTER')
-    await page.getByRole('button', { name: 'FILTER-01' }).click()
+    await page.getByRole('option', { name: 'FILTER-01' }).click()
 
     await expect(page.getByLabel(DE_INVENTORY.stockTransfers.create.sourceBinOptional)).toHaveCount(0)
 
@@ -248,7 +249,7 @@ test.describe('Stock Transfers — destination-only request and cancel', () => {
       DE_STATUS.REQUESTED,
     )
 
-    await page.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true }).click()
+    await page.getByRole('button', { name: DE_INVENTORY.actions.cancelTransferTrigger, exact: true }).click()
     await page.getByLabel(DE_INVENTORY.stockTransfers.detail.cancelDialog.reasonOptional).fill('No longer needed')
     await page.getByRole('button', { name: DE_INVENTORY.actions.cancelTransfer }).click()
 
@@ -311,7 +312,7 @@ test.describe('Stock Transfers — cancel follows the requester, not the Firebas
 
   test('WHEN the requester opens an own REQUESTED transfer THEN Stornieren is offered', async ({ page }, testInfo) => {
     await openDetail(page, destinationOnlyTransfer('transfer-own-1', true))
-    await expect(page.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.cancelTransferTrigger, exact: true })).toBeVisible()
     await testInfo.attach('stock-transfer-own-request-cancel-offered-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -320,7 +321,7 @@ test.describe('Stock Transfers — cancel follows the requester, not the Firebas
 
   test('WHEN a destination member opens a foreign REQUESTED transfer THEN no cancel action is offered', async ({ page }, testInfo) => {
     await openDetail(page, destinationOnlyTransfer('transfer-foreign-1', false))
-    await expect(page.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.cancelTransferTrigger, exact: true })).toHaveCount(0)
     await testInfo.attach('stock-transfer-foreign-request-no-cancel-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -489,7 +490,7 @@ test.describe('Stock Transfers — MAIN <-> GRZ (AUT-466)', () => {
     await page.getByRole('option', { name: /Vienna Workshop \(MAIN\)/ }).click()
 
     await page.getByLabel(DE_INVENTORY.stockTransfers.create.addParts).fill('FILTER')
-    await page.getByRole('button', { name: 'FILTER-01' }).click()
+    await page.getByRole('option', { name: 'FILTER-01' }).click()
 
     const sourceBinLabel = DE_INVENTORY.stockTransfers.create.sourceBinAria.replace(
       '{{sku}}',
@@ -538,7 +539,7 @@ test.describe('Stock Transfers — MAIN <-> GRZ (AUT-466)', () => {
     await page.getByRole('option', { name: /Graz Workshop \(GRZ\)/ }).click()
 
     await page.getByLabel(DE_INVENTORY.stockTransfers.create.addParts).fill('FILTER')
-    await page.getByRole('button', { name: 'FILTER-01' }).click()
+    await page.getByRole('option', { name: 'FILTER-01' }).click()
 
     await expect(
       page.getByLabel(DE_INVENTORY.stockTransfers.create.sourceBinAria.replace('{{sku}}', 'FILTER-01')),
@@ -684,11 +685,30 @@ const DEFAULT_PART_ITEMS: PartLabelItem[] = [
   { id: 'catalog-2', sku: 'BRAKE-02', name: 'Brake Pad' },
 ]
 
+/** The article detail the receive form reads its default bins from (AUT-1283). */
+async function routeItemDefaultBins(page: Page, defaultBinIds: string[] = []) {
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}`), (route) =>
+    route.fulfill({
+      json: {
+        ...createMockInventoryItem({ id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' }),
+        default_locations: defaultBinIds.map((id) => ({ warehouse_root_id: null, location_id: id })),
+      },
+    }),
+  )
+}
+
 async function routeTransferDetail(
   page: Page,
   transfer: ReturnType<typeof createMockStockTransfer>,
-  options: { locations?: unknown[]; activeSiteId?: string; items?: unknown[]; history?: unknown[] | 'error' } = {},
+  options: {
+    locations?: unknown[]
+    activeSiteId?: string
+    items?: unknown[]
+    history?: unknown[] | 'error'
+    defaultBinIds?: string[]
+  } = {},
 ) {
+  await routeItemDefaultBins(page, options.defaultBinIds)
   if (options.activeSiteId) {
     await page.addInitScript(
       (siteId) => window.localStorage.setItem('e2e-active-site-id', siteId),
@@ -878,6 +898,62 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
         await expectRowControlsUsable(page, row)
       })
     }
+  })
+})
+
+/** AUT-1283: the receive form is pre-filled for the normal case and flags missing values at the field. */
+test.describe('Stock Transfer receive form (AUT-1283)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  const openLine = () => ({ destLocationId: null, toBinCode: null, toBinName: null })
+  const shippedWithoutBin = () => {
+    const transfer = binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '0.000' })
+    return { ...transfer, lines: transfer.lines.map((line) => ({ ...line, ...openLine() })) }
+  }
+
+  test('WHEN the receive form opens THEN quantity is pre-filled and the default bin is chosen, and one click receives everything', async ({
+    page,
+  }, testInfo) => {
+    const receiveBodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/receive`), async (route) => {
+      receiveBodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '4.000' }) })
+    })
+    await routeTransferDetail(page, shippedWithoutBin(), {
+      locations: QA_BINS,
+      activeSiteId: GRZ_SITE_ID,
+      defaultBinIds: [DEST_BIN_UUID],
+    })
+
+    const row = page.locator('[data-table-row="true"]')
+    await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toHaveValue('4')
+    await expect(row.getByRole('combobox')).toContainText(DEST_BIN.code)
+    await testInfo.attach('stock-transfer-receive-prefilled-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true }).click()
+    await expect.poll(() => receiveBodies.length).toBe(1)
+    expect(receiveBodies[0]).toMatchObject({ lines: [{ id: 'line-1', receiveQty: 4, destLocationId: DEST_BIN_UUID }] })
+  })
+
+  test('WHEN no default bin exists and receive is clicked THEN the bin field is flagged, not only a toast', async ({
+    page,
+  }, testInfo) => {
+    await routeTransferDetail(page, shippedWithoutBin(), { locations: QA_BINS, activeSiteId: GRZ_SITE_ID })
+
+    const row = page.locator('[data-table-row="true"]')
+    await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toHaveValue('4')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true }).click()
+
+    await expect(row.getByRole('combobox')).toHaveAttribute('aria-invalid', 'true')
+    await expect(row.getByRole('alert')).toHaveText(detailCopy.destinationBinRequired)
+    await row.getByRole('alert').scrollIntoViewIfNeeded()
+    await testInfo.attach('stock-transfer-receive-bin-missing-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 })
 
@@ -1493,7 +1569,7 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
     const palette = page.getByRole('dialog')
     await expect(palette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
     const shipOption = palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.ship) })
-    const cancelOption = palette.getByRole('option', { name: new RegExp(DE_COMMON_ACTIONS.cancel) })
+    const cancelOption = palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.cancelTransferTrigger) })
     await expect(shipOption).toBeDisabled()
     await expect(cancelOption).toBeEnabled()
     await testInfo.attach('stock-transfer-cmdk-de-1280', {
@@ -1515,7 +1591,7 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
     const narrowPalette = page.getByRole('dialog')
     await expect(narrowPalette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
     await expect(narrowPalette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.ship) })).toBeDisabled()
-    const narrowCancel = narrowPalette.getByRole('option', { name: new RegExp(DE_COMMON_ACTIONS.cancel) })
+    const narrowCancel = narrowPalette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.cancelTransferTrigger) })
     await expect(narrowCancel).toBeEnabled()
     await testInfo.attach('stock-transfer-cmdk-de-375', {
       body: await page.screenshot(),
@@ -1584,7 +1660,7 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
     await expect(palette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
     await expect(palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.approve) })).toHaveCount(0)
     await expect(palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.reject) })).toHaveCount(0)
-    await expect(palette.getByRole('option', { name: new RegExp(DE_COMMON_ACTIONS.cancel) })).toBeVisible()
+    await expect(palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.cancelTransferTrigger) })).toBeVisible()
     await testInfo.attach('stock-transfer-cmdk-sales-denied-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -2209,6 +2285,7 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
         ),
       })
     })
+    await routeItemDefaultBins(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(QA_BINS) })
     })
@@ -2376,5 +2453,129 @@ test.describe('Stock Transfer action errors name the position (AUT-1674)', () =>
         })
       })
     }
+  }
+})
+
+test.describe('Stock transfer reject needs a reason (AUT-1683)', () => {
+  const rejectCopy = detailCopy.rejectDialog
+
+  for (const { width, height } of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`WHEN a request is rejected without and then with a reason THEN confirm stays off until a reason exists and the trimmed reason is sent (${width}px)`, async ({
+      page,
+    }, testInfo) => {
+      const flowErrors = collectFlowErrors(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      })
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}/stock-by-location`),
+        async (route) => {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+        },
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}`), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockInventoryItem({ id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' })),
+        })
+      })
+      await page.setViewportSize({ width, height })
+      await routeTransferDetail(page, shortStockRequest(), { activeSiteId: MAIN_SITE_ID })
+
+      // The header offers Stornieren (not Abbrechen) next to Ablehnen.
+      await expect(
+        page.getByRole('button', { name: DE_INVENTORY.actions.cancelTransferTrigger, exact: true }),
+      ).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Abbrechen', exact: true })).toHaveCount(0)
+
+      let rejectBody: Record<string, unknown> | null = null
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/reject`), async (route) => {
+        rejectBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(shortStockRequest()) })
+      })
+
+      await page.getByRole('button', { name: DE_INVENTORY.actions.reject, exact: true }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText(rejectCopy.title)
+      const confirm = dialog.getByRole('button', { name: DE_INVENTORY.actions.reject, exact: true })
+      await expect(confirm).toBeDisabled()
+      if (width < 768) expect(await controlsShorterThan44(dialog)).toEqual([])
+      await testInfo.attach(`transfer-reject-no-reason-disabled-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(rejectBody).toBeNull()
+
+      await dialog.getByRole('radio', { name: rejectCopy.quickReasons.wrongPart }).click()
+      await expect(dialog.getByLabel(rejectCopy.reason)).toHaveValue(rejectCopy.quickReasons.wrongPart)
+      await dialog.getByLabel(rejectCopy.reason).fill(`  ${rejectCopy.quickReasons.wrongPart}, Nr. prüfen `)
+      await expect(confirm).toBeEnabled()
+      await testInfo.attach(`transfer-reject-with-reason-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await confirm.click()
+
+      await expect.poll(() => rejectBody).toEqual({
+        expectedVersion: 1,
+        reason: `${rejectCopy.quickReasons.wrongPart}, Nr. prüfen`,
+      })
+      expect(flowErrors).toEqual([])
+    })
+  }
+
+  test('WHEN the server answers STOCK_TRANSFER_REJECT_REASON_REQUIRED THEN the German error text is shown (1280px)', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await routeTransferDetail(page, shortStockRequest(), { activeSiteId: MAIN_SITE_ID })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/reject`), async (route) => {
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        body: JSON.stringify({ statusCode: 422, message: 'x', code: 'STOCK_TRANSFER_REJECT_REASON_REQUIRED' }),
+      })
+    })
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.reject, exact: true }).click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByLabel(rejectCopy.reason).fill('Nicht vorrätig')
+    await dialog.getByRole('button', { name: DE_INVENTORY.actions.reject, exact: true }).click()
+
+    const toast = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: deErrors.codes.STOCK_TRANSFER_REJECT_REASON_REQUIRED })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
+    await testInfo.attach('transfer-reject-reason-required-error-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+  })
+
+  for (const { width, height } of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`WHEN the requesting site opens a rejected transfer THEN the reject reason is shown (${width}px)`, async ({
+      page,
+    }, testInfo) => {
+      const reason = 'Falsches Teil, Nr. prüfen'
+      await page.setViewportSize({ width, height })
+      await routeTransferDetail(page, { ...shortStockRequest(), status: 'REJECTED', rejectReason: reason }, { activeSiteId: GRZ_SITE_ID })
+
+      const label = page.getByText(detailCopy.rejectReason, { exact: true })
+      await expect(label).toBeVisible()
+      await expect(page.getByText(reason, { exact: true })).toBeVisible()
+      await label.scrollIntoViewIfNeeded()
+      await testInfo.attach(`transfer-rejected-reason-shown-de-${width}`, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+    })
   }
 })

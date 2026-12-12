@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -51,6 +52,7 @@ describe('useImportDownloads', () => {
 
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/imports/job-1/errors.csv', {
       headers: { Accept: 'text/csv', 'Accept-Language': language },
+      timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
     })
   })
 
@@ -63,6 +65,7 @@ describe('useImportDownloads', () => {
 
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/imports/job-1/errors.csv', {
       headers: { Accept: 'text/csv', 'Accept-Language': 'en' },
+      timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
     })
   })
 

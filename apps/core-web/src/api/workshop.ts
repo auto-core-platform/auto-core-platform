@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
-import { can } from '@/access/access'
+import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
@@ -1052,11 +1052,14 @@ export const boardKeys = {
   active: (date?: string) => (date ? ([...workshopKeys.boardActive(), date] as const) : workshopKeys.boardActive()),
 }
 
-/** Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty. */
+/**
+ * Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty.
+ * Mechanic-mode sessions (TECH) may only call @MechanicAccessible endpoints, so they never request it either (AUT-1496).
+ */
 export function useWorkshopResources(date?: string) {
   const access = useAccess()
   return useQuery<WorkshopResourcesResponse>({
-    enabled: can(access, 'workshop.board.read'),
+    enabled: can(access, 'workshop.board.read') && !isMechanicProfile(access),
     queryKey: boardKeys.resources(date),
     queryFn: async () => {
       const query = date ? `?date=${encodeURIComponent(date)}` : ''

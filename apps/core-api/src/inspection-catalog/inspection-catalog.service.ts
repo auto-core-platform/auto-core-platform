@@ -31,6 +31,7 @@ import {
   unknownCode,
   workshopInspectionNotFound,
 } from './inspection-catalog.errors.js';
+import { acquireCatalogueActivationLock } from './inspection-catalog-activation-lock.js';
 import { InspectionCatalogueActivateConflictSignal } from './inspection-catalog-activate.signals.js';
 import {
   resolveBuiltinManifestReference,
@@ -166,6 +167,12 @@ export class InspectionCatalogService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await acquireCatalogueActivationLock(
+          tx,
+          tenantId,
+          siteId,
+          manifest.source_kind,
+        );
         const locked = await tx.inspectionCatalogueImport.findFirst({
           where: {
             id: importId,
@@ -277,7 +284,7 @@ export class InspectionCatalogService {
           });
         }
 
-        await tx.inspectionCatalogueImport.updateMany({
+        const updated = await tx.inspectionCatalogueImport.updateMany({
           where: { id: importId, tenant_id: tenantId, version: dto.version },
           data: {
             state: 'ACTIVATED',
@@ -287,6 +294,15 @@ export class InspectionCatalogService {
             version: { increment: 1 },
           },
         });
+        if (updated.count !== 1) {
+          throw new InspectionCatalogueActivateConflictSignal({
+            tenantId,
+            siteId,
+            importId,
+            actorUserId: user.id,
+            manifestDigest: importRow.manifest_digest ?? undefined,
+          });
+        }
 
         await this.appendSupportEvent(
           {

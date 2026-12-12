@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
@@ -177,6 +178,54 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
   });
 });
 
+test.describe('Inventory — empty location (AUT-1470)', () => {
+  test('WHEN an item has no stock location THEN Lagerort and Standardplatz show the same empty value and no "N/A"', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [
+        createMockInventoryItem({
+          id: 'item-hel',
+          sku: 'AF-1012-HEL',
+          name: 'Luftfilter',
+          quantity_available: 0,
+          status: 'OUT_OF_STOCK',
+          warehouse_location: null,
+          default_location: null,
+        }),
+      ],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups', '/api/brands']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+
+    await page.goto('/inventory');
+
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'AF-1012-HEL' });
+    await expect(row).toBeVisible();
+    await expect(row.getByText(DE_INVENTORY.partsList.notAvailable, { exact: true })).toHaveCount(2);
+    await expect(row.getByText('N/A', { exact: true })).toHaveCount(0);
+    await testInfo.attach('aut-1470-empty-location-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: DE_COMMON.dataTable.exportCsv }).click();
+    const download = await downloadPromise;
+    const csv = readFileSync((await download.path())!, 'utf8').replace(/^\uFEFF/, '');
+    const [header, line] = csv.split('\r\n').filter(Boolean).map((record) => record.split(';'));
+    const empty = DE_INVENTORY.partsList.notAvailable;
+    expect(line[header.indexOf(DE_INVENTORY.partsList.columns.storageLocation)]).toBe(empty);
+    expect(line[header.indexOf(DE_INVENTORY.partsList.columns.defaultLocation)]).toBe(empty);
+    expect(csv).not.toContain('N/A');
+    expect(errors, 'console, page and network errors').toEqual([]);
+  });
+});
+
 /**
  * AUT-1458: the brand picker in "Lagerartikel anlegen" lives in the `settings` namespace, which the
  * inventory route does not load. Fresh page loads must still show translated copy, never raw keys.
@@ -265,6 +314,9 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
     await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
       route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) =>
+      route.fulfill({ json: { retail_price: null, rule_name: null } }),
     );
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
@@ -1345,6 +1397,9 @@ test.describe('Inventory — create item keeps entries on error (AUT-1460)', () 
     const flowErrors = trackFlowErrors(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
       route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) =>
+      route.fulfill({ json: { retail_price: null, rule_name: null } }),
     );
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));

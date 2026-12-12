@@ -160,7 +160,12 @@ export type UiAuditMasterData = {
   bays: { main: string[]; graz: string[] };
   mechanicEmployeeId: string;
   advisorEmployeeId: string;
+  /** Employees this seed owns (mechanic, advisor, three more); only they get demo clock times. */
+  seedEmployeeIds: string[];
 };
+
+/** The Graz mechanic: created here so HR clock times cover him, planned in the labor step. */
+export const UI_AUDIT_GRAZ_MECHANIC = 'Stefan Wallner';
 
 const MAIN_BAYS = ['Bühne 1', 'Bühne 2', 'Achsmessstand'];
 const GRAZ_BAYS = ['Bühne G1'];
@@ -177,13 +182,17 @@ export async function seedUiAuditMasterData(
     name: 'Sabine Kern',
     role: EmployeeRole.SERVICE_ADVISOR,
   });
-  await ensureEmployee(ctx, {
+  const mechanicTwoId = await ensureEmployee(ctx, {
     name: 'Florian Brandl',
     role: EmployeeRole.MECHANIC,
   });
-  await ensureEmployee(ctx, {
+  const partsClerkId = await ensureEmployee(ctx, {
     name: 'Petra Zach',
     role: EmployeeRole.PARTS_CLERK,
+  });
+  const grazMechanicId = await ensureEmployee(ctx, {
+    name: UI_AUDIT_GRAZ_MECHANIC,
+    role: EmployeeRole.MECHANIC,
   });
 
   const customers = {} as Record<UiAuditCustomerKey, string>;
@@ -201,34 +210,54 @@ export async function seedUiAuditMasterData(
   ctx.log(
     `master data: ${CUSTOMERS.length} customers, ${VEHICLES.length} vehicles, ${MAIN_BAYS.length + GRAZ_BAYS.length} bays`,
   );
-  return { customers, vehicles, bays, mechanicEmployeeId, advisorEmployeeId };
+  return {
+    customers,
+    vehicles,
+    bays,
+    mechanicEmployeeId,
+    advisorEmployeeId,
+    seedEmployeeIds: [
+      mechanicEmployeeId,
+      advisorEmployeeId,
+      mechanicTwoId,
+      partsClerkId,
+      grazMechanicId,
+    ],
+  };
 }
 
-async function upsertBays(
+export async function upsertBays(
   ctx: UiAuditSeedContext,
   siteId: string,
   names: string[],
 ): Promise<string[]> {
   const ids: string[] = [];
   for (const [index, name] of names.entries()) {
-    const bay = await ctx.prisma.bay.upsert({
-      where: {
-        tenant_id_site_id_name: {
+    // Read first: an unconditional upsert-update writes an audit_logs row on every re-run.
+    const existing = await ctx.prisma.bay.findFirst({
+      where: { tenant_id: ctx.tenantId, site_id: siteId, name },
+      select: { id: true, is_active: true },
+    });
+    if (!existing) {
+      const created = await ctx.prisma.bay.create({
+        data: {
           tenant_id: ctx.tenantId,
           site_id: siteId,
           name,
+          sort_order: index,
         },
-      },
-      update: { is_active: true },
-      create: {
-        tenant_id: ctx.tenantId,
-        site_id: siteId,
-        name,
-        sort_order: index,
-      },
-      select: { id: true },
-    });
-    ids.push(bay.id);
+        select: { id: true },
+      });
+      ids.push(created.id);
+      continue;
+    }
+    if (!existing.is_active) {
+      await ctx.prisma.bay.update({
+        where: { id: existing.id },
+        data: { is_active: true },
+      });
+    }
+    ids.push(existing.id);
   }
   return ids;
 }

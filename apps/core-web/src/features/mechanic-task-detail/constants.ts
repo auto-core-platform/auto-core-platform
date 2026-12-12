@@ -4,6 +4,7 @@ export const DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS = 750
 export const MEDIA_UPLOAD_DONE_RESET_MS = 4000
 
 export const PAUSE_REASONS: PauseReason[] = ['WAITING_PARTS', 'WAITING_CUSTOMER', 'OTHER']
+export const PAUSE_NOTE_MAX_LENGTH = 200
 
 export const SWITCH_REASONS: SwitchReason[] = [
   'WAITING_PARTS',

@@ -443,6 +443,25 @@ describe('Workshop Board Assign (e2e)', () => {
       },
     );
 
+    it.each(['ACCOUNTING'] as const)(
+      'rejects a %s token on the board read with 403 (pause notes stay hidden, AUT-1501)',
+      async (role) => {
+        const bearer = await createMemberBearer(
+          app.get<PrismaService>(PrismaService),
+          app.get<AuthService>(AuthService),
+          testTenantResult,
+          role,
+        );
+
+        const res = await request(app.getHttpServer())
+          .get('/api/workshop/board/active')
+          .set('Authorization', bearer)
+          .expect(403);
+
+        expect(JSON.stringify(res.body)).not.toContain('pauseNote');
+      },
+    );
+
     it('needs no confirmation for a bay change', async () => {
       const started = await createStartedOrder();
 

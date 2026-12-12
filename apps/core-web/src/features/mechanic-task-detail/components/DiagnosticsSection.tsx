@@ -9,6 +9,7 @@ import { FINDING_NOTES_ID } from '../constants'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
 import { VoiceNoteControls } from './VoiceNoteControls'
+import { Textarea } from '@/components/ui/textarea'
 
 type DiagnosticsSectionProps = {
   notesValue: string
@@ -127,7 +128,7 @@ export function DiagnosticsSection({
           onAcceptDraft={onAcceptVoiceDraft}
           onDiscardDraft={onDiscardVoiceDraft}
         />
-        <textarea
+        <Textarea
           id={FINDING_NOTES_ID}
           value={notesValue}
           onChange={(event) => onNotesChange(event.target.value)}

@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { InventoryItemDetail } from '@/api/inventory'
 import { useUpdateInventoryItem } from '@/api/inventory'
+import { RetailSuggestion } from '@/components/inventory/RetailSuggestion'
+import { PriceMarginHint } from '@/components/inventory/PriceMarginHint'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { RevenueGroupSelect, useRevenueGroupChoice } from '@/components/inventory/RevenueGroupSelect'
@@ -38,6 +41,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
   const [unit, setUnit] = React.useState<string>(item.unit)
+  const [costText, setCostText] = React.useState(String(item.cost_price))
+  const [retailText, setRetailText] = React.useState(String(item.price))
   const storedGroupId = item.revenue_group_id ?? null
   const revenueGroup = useRevenueGroupChoice(open, storedGroupId)
   const { reset: resetRevenueGroup } = revenueGroup
@@ -46,10 +51,12 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
     if (open) {
       setBrandId(item.brand_id ?? undefined)
       setUnit(item.unit)
+      setCostText(String(item.cost_price))
+      setRetailText(String(item.price))
       resetRevenueGroup(storedGroupId)
       setErrors({})
     }
-  }, [item.brand_id, item.unit, storedGroupId, open, resetRevenueGroup])
+  }, [item.brand_id, item.unit, item.cost_price, item.price, storedGroupId, open, resetRevenueGroup])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -136,7 +143,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                   type="number"
                   step="0.01"
                   min="0"
-                  defaultValue={item.cost_price}
+                  value={costText}
+                  onChange={(event) => setCostText(event.target.value)}
                   required
                 />
               </div>
@@ -148,11 +156,20 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                   type="number"
                   step="0.01"
                   min="0"
-                  defaultValue={item.price}
+                  value={retailText}
+                  onChange={(event) => setRetailText(event.target.value)}
                   required
                 />
               </div>
             </div>
+            <PriceMarginHint costText={costText} retailText={retailText} />
+            <RetailSuggestion
+              costText={costText === String(item.cost_price) ? '' : costText}
+              brandId={brandId}
+              revenueGroupId={revenueGroup.value}
+              currentRetail={parseDecimalInput(retailText)}
+              onApply={(price) => setRetailText(String(price))}
+            />
           </div>
           <DialogFooter>
             <SubmitButtonPending

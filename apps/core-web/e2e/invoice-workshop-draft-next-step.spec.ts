@@ -82,3 +82,24 @@ for (const width of [375]) {
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
   })
 }
+
+/** AUT-1596: heading, breadcrumb and tab title show the draft number, never an ID fragment. */
+for (const width of [375, 1280]) {
+  test(`WHEN a workshop draft opens at ${width}px THEN heading, breadcrumb and tab title read the draft number`, async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width, height: 812 })
+    await openDraft(page)
+
+    const title = deSales.shared.invoiceDraftTitle.replace('{{number}}', 'RE-D-13')
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(title)).toBeVisible()
+    await expect(page).toHaveTitle(new RegExp(title))
+    await expect(page.getByText(/Rechnung inv-wd/)).toHaveCount(0)
+    expect(errors).toEqual([])
+
+    await testInfo.attach(`aut-1596-draft-title-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+}

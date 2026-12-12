@@ -30,6 +30,7 @@ import {
 } from './accounting-export-scope.js';
 import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
+import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../revenue-group.mapper.js';
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -175,7 +176,7 @@ export class AccountingExportReadinessService {
         select: { country_iso: true },
       }),
       this.prisma.revenueGroup.findMany({
-        where: { tenant_id: tenantId },
+        where: { tenant_id: tenantId, ...REVENUE_GROUPS_REQUIRING_MAPPING },
         orderBy: { id: 'asc' },
         select: {
           id: true,

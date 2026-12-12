@@ -61,9 +61,9 @@ To add a folder:
 
 ## Dark mode (AUT-659)
 
-`next-themes` sets the class `dark` on `<html>` (`AppThemeProvider`, storage key `acp-theme`, default `system`). The account menu (`NavUser`) offers Hell / Dunkel / System. Colours come from the tokens in `src/index.css`; the `.dark` block redefines them, so a component with tokens needs no `dark:` variants.
+`AppThemeProvider` sets the class `dark` on `<html>` (`AppThemeProvider`, storage key `acp-theme`, default `system`). The account menu (`NavUser`) offers Hell / Dunkel / System. Colours come from the tokens in `src/index.css`; the `.dark` block redefines them, so a component with tokens needs no `dark:` variants.
 
 - **Print and documents stay light:** `useForceLightTheme()` (used by print views such as the loaner booking protocol) and the `beforeprint` / `afterprint` listener of `AppThemeProvider` add `theme-light` to `<html>`; the light tokens are declared after the dark ones, so they win on the same element.
 - **Charts:** Recharts series use `var(--chart-1)` … `var(--chart-5)`; tooltip and legend use the popover and foreground tokens.
-- **Toasts:** `components/ui/sonner.tsx` reads the theme from `next-themes`.
+- **Toasts:** `components/ui/sonner.tsx` reads the theme from `useTheme`.
 - **Checks:** `e2e/dark-mode.spec.ts` (switch, reload, system, print, 375px), the dark block of `e2e/a11y-smoke.spec.ts` (axe contrast) and the `*-dark` baselines of `e2e/visual/pages.visual.spec.ts`.

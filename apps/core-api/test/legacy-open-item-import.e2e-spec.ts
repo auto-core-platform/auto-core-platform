@@ -244,6 +244,44 @@ describe('Legacy open item import (e2e)', () => {
     });
   });
 
+  it('hides settled items (remaining 0.00) by default; includeSettled shows them in list, total and CSV, customer summary stays whole', async () => {
+    await importSnapshot([
+      ...SNAPSHOT(),
+      item({
+        external_id: 'OI009',
+        doc_no: 'OLD-SETTLED',
+        original_amount: '40.00',
+        remaining_amount: '0.00',
+      }),
+    ]);
+
+    const hidden = (await get('').expect(200)).body;
+    expect(hidden.total).toBe(3);
+    expect(hidden.totals.remaining_amount).toBe('88.00');
+    expect(
+      hidden.items.map((entry: { doc_no: string }) => entry.doc_no),
+    ).not.toContain('OLD-SETTLED');
+
+    const shown = (await get('?includeSettled=true').expect(200)).body;
+    expect(shown.total).toBe(4);
+    expect(shown.totals.remaining_amount).toBe('88.00');
+    expect(
+      shown.items.map((entry: { doc_no: string }) => entry.doc_no),
+    ).toContain('OLD-SETTLED');
+
+    const csvHidden = (await get('/export').expect(200)).text;
+    expect(csvHidden).not.toContain('OLD-SETTLED');
+    const csvShown = (await get('/export?includeSettled=true').expect(200))
+      .text;
+    expect(csvShown).toContain('OLD-SETTLED');
+
+    const summary = (
+      await get(`/customers/${customerIds.C001}/summary`).expect(200)
+    ).body;
+    expect(summary.count).toBe(3);
+    expect(summary.net_open_amount).toBe('58.00');
+  });
+
   it('never treats a past-due credit as overdue in list, totals, CSV and summary', async () => {
     await importSnapshot([
       item(),

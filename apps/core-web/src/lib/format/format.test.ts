@@ -33,6 +33,10 @@ describe('lib/format (de-AT)', () => {
     expect(formatNumber(1234.5, { minimumFractionDigits: 1, maximumFractionDigits: 1 })).toBe('1.234,5')
   })
 
+  it('formats EUR currency with custom fraction digits', () => {
+    expect(formatCurrency('1.2345', 'EUR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })).toMatch(/€\s1,2345/)
+  })
+
   it('formats EUR currency', () => {
     expect(formatCurrency(1234.5)).toMatch(/1\.234,50/)
     expect(formatCurrency(1234.5)).toMatch(/€|EUR/)

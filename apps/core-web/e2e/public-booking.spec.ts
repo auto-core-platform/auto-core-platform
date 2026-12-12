@@ -237,6 +237,25 @@ test.describe('Public booking page /book/<slug>', () => {
     await attach(page, testInfo, 'booking-pinned-submit-de-375')
   })
 
+  for (const viewport of [{ label: '375', width: 375, height: 640 }, { label: '1280', width: 1280, height: 800 }]) {
+    test(`AUT-2270: booking root uses dvh, has no overflow and the submit action is reachable at ${viewport.label}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await mockBookingApi(page)
+      await page.goto(`/book/${SLUG}`)
+
+      const submit = page.getByRole('button', { name: deWorkshop.publicBooking.submit, exact: true })
+      await expect(submit).toBeVisible()
+      await submit.scrollIntoViewIfNeeded()
+      await expect(submit).toBeInViewport()
+      const root = page.locator('main.min-h-dvh')
+      await expect(root).toHaveCount(1)
+      const minHeight = await root.evaluate((el) => getComputedStyle(el).minHeight)
+      expect(minHeight).toBe(`${viewport.height}px`)
+      await expectNoHorizontalOverflow(page)
+      await attach(page, testInfo, `dvh-booking-form-de-${viewport.label}`)
+    })
+  }
+
   for (const [label, slug, options, key] of [
     ['an unknown slug', 'no-such-shop', {}, 'unknown-slug'],
     ['online booking switched off', SLUG, { profileStatus: 404 }, 'flag-off'],

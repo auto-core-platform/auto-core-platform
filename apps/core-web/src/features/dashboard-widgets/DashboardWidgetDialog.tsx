@@ -10,8 +10,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DashboardWidgetNameField, DuplicateWidgetHint } from '@/features/dashboard-widgets/DashboardWidgetNameField'
+import {
+  describeWidgetFilters,
+  hasIdenticalWidget,
+  presentationFromForm,
+  suggestedWidgetName,
+} from '@/features/dashboard-widgets/widget-filter-name'
 import { defaultBuiltInWidgetTitleKey, resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import type {
   DashboardWidget,
@@ -34,10 +40,14 @@ type DashboardWidgetDialogProps = {
   source: DashboardWidgetTableSource
   /** When set, the dialog edits this widget (prefilled); otherwise it creates a new one. */
   widget?: DashboardWidget
+  /** Create mode: the list URL the widget will store; its filters and search go into the suggested name. */
+  href?: string
+  /** Create mode: widgets already on the dashboard, to warn about an identical one. */
+  existingWidgets?: readonly DashboardWidget[]
   onSubmit: (values: DashboardWidgetFormValues) => void
 }
 
-export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSubmit }: DashboardWidgetDialogProps) {
+export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href, existingWidgets, onSubmit }: DashboardWidgetDialogProps) {
   const { t } = useTranslation('common')
   const isEdit = Boolean(widget)
 
@@ -46,6 +56,8 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
   const [groupByField, setGroupByField] = React.useState('')
   const [metricCalculation, setMetricCalculation] = React.useState<DashboardWidgetMetricCalculation>('count')
   const [metricField, setMetricField] = React.useState('')
+  const [nameInvalid, setNameInvalid] = React.useState(false)
+  const nameInputRef = React.useRef<HTMLInputElement>(null)
 
   const categoricalFields = React.useMemo(
     () => source.fields.filter((field) => field.type === 'categorical'),
@@ -57,9 +69,12 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
   )
 
   const builtInNameFor = React.useCallback(
-    (type: DashboardWidgetDisplayType, calculation: DashboardWidgetMetricCalculation) =>
-      t(defaultBuiltInWidgetTitleKey(type, calculation), { sourceLabel: t(source.labelKey) }),
-    [source.labelKey, t],
+    (type: DashboardWidgetDisplayType, calculation: DashboardWidgetMetricCalculation) => {
+      const sourceLabel = t(source.labelKey)
+      const title = t(defaultBuiltInWidgetTitleKey(type, calculation), { sourceLabel })
+      return suggestedWidgetName(type, sourceLabel, title, describeWidgetFilters(source, href, t))
+    },
+    [href, source, t],
   )
 
   const maybeAdoptBuiltInNameForSelection = React.useCallback(
@@ -82,6 +97,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
 
   React.useEffect(() => {
     if (!open) return
+    setNameInvalid(false)
     if (widget) {
       setDisplayType(widget.displayType)
       setGroupByField(widget.groupByField ?? categoricalFields[0]?.key ?? '')
@@ -98,6 +114,13 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
     setName(builtInNameFor('list', 'count'))
   }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields])
 
+  const isDuplicate = hasIdenticalWidget(
+    isEdit ? undefined : href,
+    existingWidgets,
+    source.sourceKey,
+    presentationFromForm(displayType, groupByField, metricCalculation, metricField),
+  )
+
   return (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent>
@@ -107,10 +130,15 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
       </DialogHeader>
 
       <div className="space-y-4">
-        <div className="space-y-2">
-          <label htmlFor="dashboard-widget-name" className="text-sm font-medium">{t('dashboard.widgetName')}</label>
-          <Input id="dashboard-widget-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t('dashboard.widgetNamePlaceholder')} />
-        </div>
+        <DashboardWidgetNameField
+          value={name}
+          invalid={nameInvalid}
+          inputRef={nameInputRef}
+          onChange={(value) => {
+            setName(value)
+            setNameInvalid(false)
+          }}
+        />
 
         <div className="space-y-2">
           <label htmlFor="dashboard-widget-display-type" className="text-sm font-medium">{t('dashboard.displayType')}</label>
@@ -192,6 +220,8 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
             ) : null}
           </div>
         ) : null}
+
+        <DuplicateWidgetHint visible={isDuplicate} />
       </div>
 
       <DialogFooter>
@@ -202,7 +232,8 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
           onClick={() => {
             const trimmedName = name.trim()
             if (!trimmedName) {
-              toast.error(t('dashboard.widgetNameRequired'))
+              setNameInvalid(true)
+              nameInputRef.current?.focus()
               return
             }
             if (displayType === 'donut' && !groupByField) {

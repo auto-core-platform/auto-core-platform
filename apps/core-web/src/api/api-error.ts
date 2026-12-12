@@ -1,6 +1,7 @@
 import { i18n } from '@/lib/i18n'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
+import { isRequestTimeoutError } from './request-timeout'
 import {
   PUBLIC_API_ERROR_CODE_PARAMS,
   type PublicApiErrorCode,
@@ -175,12 +176,27 @@ function translateErrorCode(
   })
 }
 
+/** Client-side validation failure: carries an already translated text that getErrorMessage returns as is. */
+export class ClientValidationError extends Error {
+  readonly userMessage: string
+  readonly field?: 'name'
+
+  constructor(userMessage: string, field?: 'name') {
+    super(userMessage)
+    this.name = 'ClientValidationError'
+    this.userMessage = userMessage
+    this.field = field
+  }
+}
+
 /** Translates structured API errors without displaying the server's diagnostic text. */
 export function getErrorMessage(
   error: unknown,
   fallbackMessage?: string,
   interpolate?: Record<string, string | undefined>,
 ): string {
+  if (error instanceof ClientValidationError) return error.userMessage
+  if (isRequestTimeoutError(error)) return i18n.t('errors:generic.requestTimeout')
   const normalized = normalizeApiError(error)
   const code = normalized?.code
   const domainCopy = normalized?.code

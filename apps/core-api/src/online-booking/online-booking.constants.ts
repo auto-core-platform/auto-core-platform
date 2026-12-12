@@ -8,6 +8,7 @@ export const ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN_CODE =
 export const ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND_CODE =
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND';
 export const ONLINE_BOOKING_SLUG_TAKEN_CODE = 'ONLINE_BOOKING_SLUG_TAKEN';
+export const ONLINE_BOOKING_SLUG_INVALID_CODE = 'ONLINE_BOOKING_SLUG_INVALID';
 
 /** Same body for an unknown slug, a disabled flag and an unknown type: nothing confirms that a slug exists (ADR-0041 F2). */
 export const ONLINE_BOOKING_NOT_FOUND = {

@@ -10,6 +10,7 @@ function setup() {
         active_site_id: null,
       }),
     },
+    employee: { findFirst: jest.fn().mockResolvedValue(null) },
     tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
     pushDevice: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -23,6 +24,7 @@ function setup() {
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    pushRoleDefault: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationOutbox: { count: jest.fn().mockResolvedValue(0) },
     $transaction: jest.fn((run: (tx: unknown) => unknown) => run(prisma)),
   };
@@ -128,6 +130,7 @@ describe('PushService', () => {
           tenant_id: 'tenant-1',
           user_id: 'user-1',
           enabled_events: ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY'],
+          customized: false,
         },
       ],
     ],
@@ -158,6 +161,24 @@ describe('PushService', () => {
     },
   );
 
+  it('a mechanic registering a device inherits the tenant MECHANIC default instead of getting a personal row (AUT-2214)', async () => {
+    const { service, prisma, tenantContext } = setup();
+    tenantContext.getAuthenticatedUser.mockReturnValue({
+      userId: 'uid-1',
+      role: 'TECH',
+    });
+    prisma.pushDevice.upsert.mockResolvedValue(device);
+    prisma.pushRoleDefault.findFirst.mockResolvedValue({ id: 'default-1' });
+
+    await service.registerDevice({ token: 't', platform: 'DESKTOP' } as never);
+
+    expect(prisma.pushPreference.createMany).not.toHaveBeenCalled();
+    expect(prisma.pushRoleDefault.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', role: 'MECHANIC' },
+      select: { id: true },
+    });
+  });
+
   it("revokes only the caller's own device, and answers 404 for anything else", async () => {
     const { service, prisma } = setup();
     await service.revokeDevice('device-1');
@@ -180,6 +201,7 @@ describe('PushService', () => {
   it('returns empty preferences by default and stores the quiet hours', async () => {
     const { service, prisma } = setup();
     await expect(service.getPreferences()).resolves.toEqual({
+      receivableEvents: [],
       enabledEvents: [],
       quietStartMin: null,
       quietEndMin: null,
@@ -197,17 +219,75 @@ describe('PushService', () => {
       create: {
         tenant_id: 'tenant-1',
         user_id: 'user-1',
+        customized: true,
         enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
         quiet_start_min: 1320,
         quiet_end_min: 360,
       },
       update: {
+        customized: true,
         enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
         quiet_start_min: 1320,
         quiet_end_min: 360,
       },
     });
   });
+
+  it('shows the role default as preselected until the person saved their own choice (AUT-2214)', async () => {
+    const { service, prisma } = setup();
+    prisma.employee.findFirst.mockResolvedValue({ role: 'SERVICE_ADVISOR' });
+    prisma.pushRoleDefault.findFirst.mockResolvedValue({
+      enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
+    });
+    await expect(service.getPreferences()).resolves.toMatchObject({
+      enabledEvents: ['CUSTOMER_ESTIMATE_DECIDED'],
+      quietStartMin: null,
+      quietEndMin: null,
+    });
+
+    // A saved personal choice, also an empty one, wins over the default.
+    prisma.pushPreference.findFirst.mockResolvedValue({
+      customized: true,
+      enabled_events: [],
+      quiet_start_min: null,
+      quiet_end_min: null,
+    });
+    await expect(service.getPreferences()).resolves.toMatchObject({
+      enabledEvents: [],
+      quietStartMin: null,
+      quietEndMin: null,
+    });
+  });
+
+  it.each([
+    [
+      'SERVICE_ADVISOR',
+      [
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_TASK_WAITING_CUSTOMER',
+        'WORKSHOP_PART_REQUESTED',
+        'WORKSHOP_PARTS_READY',
+      ],
+    ],
+    [
+      'PARTS_CLERK',
+      [
+        'WORKSHOP_PART_REQUESTED',
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_PARTS_READY',
+      ],
+    ],
+    ['MECHANIC', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
+    ['ACCOUNTING', ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY']],
+  ])(
+    'lists exactly the receivable events for an employee with role %s',
+    async (role, events) => {
+      const { service, prisma } = setup();
+      prisma.employee.findFirst.mockResolvedValue({ role });
+      const result = await service.getPreferences();
+      expect(result.receivableEvents).toEqual(events);
+    },
+  );
 
   it('refuses quiet hours with only one end', async () => {
     const { service, prisma } = setup();

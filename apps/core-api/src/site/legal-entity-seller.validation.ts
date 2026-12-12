@@ -45,6 +45,13 @@ export function normalizeUppercaseOptionalString(
   return normalized ? normalized.toUpperCase() : null;
 }
 
+/** Strips all whitespace and uppercases (UID, IBAN, BIC identifiers). */
+export function normalizeCompactIdentifier(
+  value: string | undefined | null,
+): string | null {
+  return normalizeUppercaseOptionalString(value?.replace(/\s+/g, ''));
+}
+
 const IBAN_LENGTH_BY_COUNTRY: Record<string, number> = {
   AT: 20,
   DE: 22,
@@ -188,14 +195,13 @@ export function buildLegalEntitySellerUpdateData(
     data.tax_number = normalizeOptionalString(dto.taxNumber);
   }
   if (dto.vatId !== undefined) {
-    data.vat_id = normalizeUppercaseOptionalString(dto.vatId);
+    data.vat_id = normalizeCompactIdentifier(dto.vatId);
   }
   if (dto.iban !== undefined) {
-    const compacted = normalizeOptionalString(dto.iban)?.replace(/\s+/g, '');
-    data.iban = compacted ? compacted.toUpperCase() : null;
+    data.iban = normalizeCompactIdentifier(dto.iban);
   }
   if (dto.bic !== undefined) {
-    data.bic = normalizeUppercaseOptionalString(dto.bic);
+    data.bic = normalizeCompactIdentifier(dto.bic);
   }
   if (dto.bankName !== undefined) {
     data.bank_name = normalizeOptionalString(dto.bankName);

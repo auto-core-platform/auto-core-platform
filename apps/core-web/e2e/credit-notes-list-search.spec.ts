@@ -121,4 +121,30 @@ test.describe('Credit note list search (AUT-1341)', () => {
       await attach(testInfo, 'credit-notes-search-empty-de-1280', page)
     })
   })
+
+  test('AUT-1343 WHEN a draft has no number THEN the list names it after invoice and customer, not an id', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShell(page)
+    await mockCursorList(page, {
+      path: '/api/credit-notes',
+      rows: [
+        createMockCreditNote({
+          id: 'b87e95e0-1111-4222-8333-444455556666',
+          creditNumber: null,
+          status: 'DRAFT',
+          originalInvoiceId: 'inv-7',
+          originalInvoiceNumber: 'RE-2026-0007',
+          customerName: 'Leitner Bau GmbH',
+        }),
+      ],
+      filterRows,
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Gutschriften').navigate('/finance/credit-notes')
+
+    await expect(page.getByText('Entwurf zu RE-2026-0007 · Leitner Bau GmbH').first()).toBeVisible()
+    await expect(page.getByText('b87e95e0')).toHaveCount(0)
+    expect(errors, 'console and network errors').toEqual([])
+    await attach(testInfo, 'credit-note-draft-title-list-de-375', page)
+  })
 })

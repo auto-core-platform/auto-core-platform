@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateField } from "@/components/ui/date-field"
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -55,6 +56,7 @@ import {
   type WarrantyClaimDecisionOutcome,
   type WarrantyClaimDecisionValues,
 } from "./WarrantyClaimDecisionDialog";
+import { Textarea } from '@/components/ui/textarea'
 
 type WarrantyClaimEditorProps = {
   orderId: string;
@@ -313,7 +315,7 @@ export function WarrantyClaimEditor({
 
           <div className="space-y-1.5">
             <Label htmlFor="warranty-claim-complaint">{t("warranty.editor.complaint")}</Label>
-            <textarea
+            <Textarea
               id="warranty-claim-complaint"
               className={TEXTAREA_CLASS_NAME}
               value={draft.complaint}
@@ -326,7 +328,7 @@ export function WarrantyClaimEditor({
 
           <div className="space-y-1.5">
             <Label htmlFor="warranty-claim-cause">{t("warranty.editor.cause")}</Label>
-            <textarea
+            <Textarea
               id="warranty-claim-cause"
               className={TEXTAREA_CLASS_NAME}
               value={draft.causeCorrection}
@@ -440,12 +442,11 @@ export function WarrantyClaimEditor({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="warranty-claim-decision-date">{t("warranty.editor.decisionDate")}</Label>
-              <Input
+              <DateField
                 id="warranty-claim-decision-date"
-                type="date"
                 value={draft.decisionDate}
                 disabled={metadataLocked}
-                onChange={(event) => updateDraft({ decisionDate: event.target.value })}
+                onChange={(decisionDate) => updateDraft({ decisionDate })}
               />
             </div>
             <div className="space-y-1.5">

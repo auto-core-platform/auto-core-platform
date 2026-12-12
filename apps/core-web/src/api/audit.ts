@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 
 export type AuditLog = components['schemas']['AuditLogResponseDto']
+export type AuditEntityTypeList = components['schemas']['AuditEntityTypeListResponseDto']
 export type AuditLogListResponse = components['schemas']['AuditLogListResponseDto']
 
 export type ListAuditLogsOptions = {
@@ -23,6 +24,7 @@ export const auditLogKeys = {
   all: ['audit-logs'] as const,
   lists: () => [...auditLogKeys.all, 'list'] as const,
   list: (options?: ListAuditLogsOptions) => [...auditLogKeys.lists(), options] as const,
+  entityTypes: () => [...auditLogKeys.all, 'entity-types'] as const,
 }
 
 export function useAuditLogs(options?: ListAuditLogsOptions) {
@@ -42,4 +44,12 @@ export function useAuditLogs(options?: ListAuditLogsOptions) {
       );
     },
   });
+}
+
+export function useAuditEntityTypes() {
+  return useQuery<AuditEntityTypeList, Error, string[]>({
+    queryKey: auditLogKeys.entityTypes(),
+    select: (response) => response.data,
+    queryFn: () => fetchJsonWithAuth('/api/audit-logs/entity-types', 'Failed to fetch audit entity types'),
+  })
 }

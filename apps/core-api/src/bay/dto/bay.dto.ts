@@ -143,11 +143,8 @@ export class BayDeleteResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiPropertyOptional()
-  isActive?: boolean;
-
-  @ApiPropertyOptional()
-  deleted?: boolean;
+  @ApiProperty({ example: true })
+  deleted!: true;
 }
 
 export class BayDeactivationImpactDto {

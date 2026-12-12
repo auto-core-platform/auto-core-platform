@@ -1361,6 +1361,43 @@ describe('MechanicExecutionService', () => {
       expect(pushNotifier.enqueueInTx).not.toHaveBeenCalled();
     });
 
+    it('pauses the task and stores the trimmed note for the OTHER pause reason', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock)
+        .mockResolvedValueOnce(makePausableTask())
+        .mockResolvedValueOnce(
+          makePausableTask({ status: WorkshopTaskStatus.PAUSED }),
+        );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue({
+        id: 'open-entry-1',
+      });
+      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      const taskUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+      (
+        mockPrisma.workshopTask as unknown as { updateMany: jest.Mock }
+      ).updateMany = taskUpdateMany;
+
+      await service.pauseTask(MECHANIC_ID, TASK_ID, {
+        pauseReason: LaborPauseReason.OTHER,
+        pauseNote: '  Bühne belegt  ',
+      });
+
+      expect(mockPrisma.laborEntry.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            pause_reason: LaborPauseReason.OTHER,
+            pause_note: 'Bühne belegt',
+          }),
+        }),
+      );
+      expect(taskUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: WorkshopTaskStatus.PAUSED },
+        }),
+      );
+    });
+
     it('writes no outbox row for the OTHER pause reason', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makePausableTask())

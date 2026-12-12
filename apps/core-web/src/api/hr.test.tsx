@@ -366,10 +366,26 @@ describe('HR mutations', () => {
       wrapper: createWrapper(createQueryClient()),
     })
 
-    await result.current.mutateAsync('leave-1')
+    await result.current.mutateAsync({ id: 'leave-1' })
 
     expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/hr/leave/leave-1/cancel', {
       method: 'POST',
+    })
+  })
+
+  it('sends the optional cancel reason as JSON body', async () => {
+    mocks.fetchWithAuth.mockResolvedValue(jsonResponse({}))
+
+    const { result } = renderHook(() => useCancelLeave(), {
+      wrapper: createWrapper(createQueryClient()),
+    })
+
+    await result.current.mutateAsync({ id: 'leave-1', reason: 'Termin verschoben' })
+
+    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/hr/leave/leave-1/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'Termin verschoben' }),
     })
   })
 

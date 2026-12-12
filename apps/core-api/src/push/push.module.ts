@@ -8,6 +8,8 @@ import {
   FirebasePushMessagingGateway,
   PushMessagingGateway,
 } from './push-messaging.gateway.js';
+import { PushDefaultsController } from './push-defaults.controller.js';
+import { PushDefaultsService } from './push-defaults.service.js';
 import { PushController } from './push.controller.js';
 import { PushNotifierService } from './push-notifier.service.js';
 import { PushService } from './push.service.js';
@@ -19,9 +21,10 @@ import { PushService } from './push.service.js';
  */
 @Module({
   imports: [PrismaModule, CommonModule, NotificationsModule],
-  controllers: [PushController],
+  controllers: [PushController, PushDefaultsController],
   providers: [
     PushService,
+    PushDefaultsService,
     PushNotifierService,
     PushDeliveryService,
     PushDeviceCleanupService,

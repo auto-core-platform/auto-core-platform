@@ -2,7 +2,7 @@
  * Hard-coded HUMAN_ONLY floors. These categories always require a human,
  * regardless of platform or tenant policy table content.
  */
-const HUMAN_ONLY_FLOOR_ACTION_TYPES = new Set([
+export const HUMAN_ONLY_FLOOR_ACTION_TYPES = new Set([
   'payment.record',
   'fiscal_receipt.sign',
   'fiscal_receipt.cancel',

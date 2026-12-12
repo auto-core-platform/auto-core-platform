@@ -158,7 +158,7 @@ describe('App authenticated unknown routes (AUT-222)', () => {
     renderAtPath('/hr')
 
     expect(
-      await screen.findByRole('heading', { name: deHr.employees.pageTitle }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: deHr.employees.createButton }, { timeout: 5000 }),
     ).toBeInTheDocument()
     expect(screen.getByText('ACP')).toBeInTheDocument()
   })

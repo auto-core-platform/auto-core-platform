@@ -229,7 +229,7 @@ describe('InvoiceDetailPage characterization: load states', () => {
   it('keeps a draft without a sales order on the detail page', () => {
     renderPage(makeInvoice({ status: 'DRAFT', invoice_number: null, id: 'inv-12345678-abcd' }))
     expect(screen.queryByText('Draft editor')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Rechnung inv-1234' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rechnung' })).toBeInTheDocument()
   })
 })
 

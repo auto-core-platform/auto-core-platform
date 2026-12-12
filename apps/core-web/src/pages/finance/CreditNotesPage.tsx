@@ -25,6 +25,7 @@ import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-s
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { creditNoteDisplayTitle } from './credit-note-title'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -54,8 +55,11 @@ function useCreditNoteColumns(t: TFunction<'finance'>) {
         ),
         cell: ({ row }) => (
           <div className="font-medium">
-            {row.original.creditNumber ??
-              t('shared.draftLabel', { id: row.original.id.slice(0, 8) })}
+            {creditNoteDisplayTitle(t, {
+              creditNumber: row.original.creditNumber,
+              invoiceNumber: row.original.originalInvoiceNumber,
+              customerName: row.original.customerName,
+            })}
           </div>
         ),
       },

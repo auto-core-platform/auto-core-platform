@@ -39,3 +39,8 @@ export function isPartialResult(widget: DashboardWidget, data: WidgetData): bool
   if (widget.displayType !== 'metric') return false
   return (widget.metricCalculation === 'sum' && Boolean(widget.metricField)) || widgetCount(data).isLowerBound
 }
+
+/** A metric over a complete empty result is a real zero ("0" or a zero amount), not "no data". */
+export function isZeroMetric(widget: DashboardWidget, data: WidgetData): boolean {
+  return widget.displayType === 'metric' && data.rows.length === 0 && !isTruncated(data)
+}

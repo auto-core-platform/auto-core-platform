@@ -314,12 +314,19 @@ function extractBankRef(
   return `DBIT-${bookingDate}-${amount}-${currency}-${entryIndex}`;
 }
 
-function extractRemitterName(txDtls: XmlNode | undefined): string | null {
+function extractRemitterName(
+  txDtls: XmlNode | undefined,
+  isCredit: boolean,
+): string | null {
+  // The counterparty is the debtor on incoming payments and the creditor on debits.
+  const [party, ultimateParty] = isCredit
+    ? ['Dbtr', 'UltmtDbtr']
+    : ['Cdtr', 'UltmtCdtr'];
   return (
-    pathText(txDtls, 'RltdPties', 'Dbtr', 'Nm') ??
-    pathText(txDtls, 'RltdPties', 'Dbtr', 'Pty', 'Nm') ??
-    pathText(txDtls, 'RltdPties', 'UltmtDbtr', 'Nm') ??
-    pathText(txDtls, 'RltdPties', 'UltmtDbtr', 'Pty', 'Nm')
+    pathText(txDtls, 'RltdPties', party, 'Nm') ??
+    pathText(txDtls, 'RltdPties', party, 'Pty', 'Nm') ??
+    pathText(txDtls, 'RltdPties', ultimateParty, 'Nm') ??
+    pathText(txDtls, 'RltdPties', ultimateParty, 'Pty', 'Nm')
   );
 }
 
@@ -408,7 +415,7 @@ function parseEntry(
     bookingDate,
     valueDate,
     bankRef,
-    remitterName: extractRemitterName(txDtls),
+    remitterName: extractRemitterName(txDtls, isCredit),
     remitterIban: extractRemitterIban(txDtls),
     referenceText: extractReferenceText(entry, txDtls),
   };

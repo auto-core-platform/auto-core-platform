@@ -32,18 +32,18 @@ export async function seedUiAuditHr(
   ctx: UiAuditSeedContext,
   master: UiAuditMasterData,
 ): Promise<void> {
+  // Only the employees this seed owns: real staff of the tenant are never punched (AUT-1277).
   const employees = await ctx.prisma.employee.findMany({
-    where: { tenant_id: ctx.tenantId, is_active: true },
+    where: {
+      tenant_id: ctx.tenantId,
+      is_active: true,
+      id: { in: master.seedEmployeeIds },
+    },
     select: { id: true, name: true },
     orderBy: { name: 'asc' },
   });
-  const marked = await ctx.prisma.attendanceEvent.count({
-    where: { tenant_id: ctx.tenantId, note: { startsWith: 'UIA-' } },
-  });
-  if (marked === 0) {
-    await seedClockTimes(ctx, employees);
-    ctx.log(`hr: clock times for ${employees.length} employees`);
-  }
+  const punched = await seedClockTimes(ctx, employees);
+  ctx.log(`hr: clock times for ${punched} of ${employees.length} employees`);
 
   await ensureWorkSchedules(ctx, employees);
   const leave = service(ctx, HrLeaveService);
@@ -88,13 +88,26 @@ export async function seedUiAuditHr(
   ctx.log(`hr: ${created} leave bookings created`);
 }
 
-/** Yesterday complete, today clocked in; today's punch is shifted or omitted so it is never in the future. */
+/**
+ * Yesterday complete, today clocked in; today's punch is shifted or omitted so it is never in the
+ * future. Idempotent per employee: one that already has a `UIA-` clock event is skipped, so a run
+ * that stopped halfway is completed by the next one. Returns the number of employees punched.
+ */
 async function seedClockTimes(
   ctx: UiAuditSeedContext,
   employees: { id: string }[],
-): Promise<void> {
+): Promise<number> {
   const attendance = service(ctx, HrAttendanceService);
+  let punched = 0;
   for (const [index, employee] of employees.entries()) {
+    const marked = await ctx.prisma.attendanceEvent.count({
+      where: {
+        tenant_id: ctx.tenantId,
+        employee_id: employee.id,
+        note: { startsWith: 'UIA-' },
+      },
+    });
+    if (marked > 0) continue;
     const minute = (index * 10) % 60;
     const punches: Punch[] = [
       { type: AttendanceEventType.CLOCK_IN, day: -1, hour: 7, minute },
@@ -115,7 +128,9 @@ async function seedClockTimes(
         note: 'UIA-ZE · Demo-Stempelzeit',
       });
     }
+    punched += 1;
   }
+  return punched;
 }
 
 /** Leave is charged against the work schedule, so every employee gets a Mon–Fri schedule. */

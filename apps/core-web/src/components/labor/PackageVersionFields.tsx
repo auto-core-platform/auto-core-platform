@@ -9,6 +9,7 @@ import {
   type PackageVersionForm,
 } from '@/components/settings/labor-package-model'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/utils'
@@ -41,8 +42,14 @@ export function PackageVersionFields({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field id="pv-from" type="date" label={t('labor.packages.validFrom')} value={form.validFrom} onChange={(e) => set({ validFrom: e.target.value })} />
-        <Field id="pv-to" type="date" label={t('labor.packages.validTo')} value={form.validTo} onChange={(e) => set({ validTo: e.target.value })} />
+        <div className="space-y-1">
+          <Label htmlFor="pv-from">{t('labor.packages.validFrom')}</Label>
+          <DateField id="pv-from" className="min-h-11" value={form.validFrom} onChange={(validFrom) => set({ validFrom })} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="pv-to">{t('labor.packages.validTo')}</Label>
+          <DateField id="pv-to" className="min-h-11" value={form.validTo} onChange={(validTo) => set({ validTo })} />
+        </div>
         <Field id="pv-price" inputMode="decimal" label={t('labor.packages.fixedPrice')} value={form.fixedPriceNet} onChange={(e) => set({ fixedPriceNet: e.target.value })} />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -44,7 +44,7 @@ describe("WarrantyClaimEditor: decisions", () => {
     fireEvent.click(screen.getByRole("button", { name: we.recordApproval }));
     const dialog = await screen.findByRole("dialog");
 
-    expect(within(dialog).getByLabelText(wd.date)).toHaveValue("2026-10-08");
+    expect(within(dialog).getByLabelText(wd.date)).toHaveValue('08.10.2026');
     expect(within(dialog).getByLabelText(wd.note)).toHaveValue("80% goodwill share");
     fireEvent.click(within(dialog).getByRole("button", { name: wd.approve }));
 

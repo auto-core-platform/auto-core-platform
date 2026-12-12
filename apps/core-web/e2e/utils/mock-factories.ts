@@ -560,6 +560,9 @@ type MockRevenueGroup = {
   tax_rate: number;
   account_number: string;
   is_default: boolean;
+  is_active: boolean;
+  catalog_item_count: number;
+  margin_rule_count: number;
 };
 
 export const createMockRevenueGroup = (
@@ -571,6 +574,9 @@ export const createMockRevenueGroup = (
   tax_rate: 25,
   account_number: '4000',
   is_default: true,
+  is_active: true,
+  catalog_item_count: 0,
+  margin_rule_count: 0,
   ...overrides,
 });
 
@@ -1231,6 +1237,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
 
 export type MockInvoiceDraftItem = {
   id: string
+  sku?: string | null
   description: string
   quantity: string
   unit_price: string
@@ -1240,9 +1247,11 @@ export type MockInvoiceDraftItem = {
 
 /** A DRAFT sales invoice as the editor loads it (`/api/sales/invoices/:id`). */
 export const createMockInvoiceDraft = (
-  overrides: Partial<{ id: string; items: MockInvoiceDraftItem[] }> = {},
+  overrides: Partial<{ id: string; draft_number: string; items: MockInvoiceDraftItem[] }> = {},
 ) => ({
   id: 'inv-draft-1',
+  invoice_number: null,
+  draft_number: 'RE-D-1',
   status: 'DRAFT',
   sales_order_id: 'so-draft-1',
   customer_id: 'cust-draft-1',

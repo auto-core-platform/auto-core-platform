@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { useMemo } from 'react'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
 import { infiniteListQueryOptions } from '@/lib/infinite-list-query'
@@ -113,6 +114,7 @@ export async function fetchReceivablesCsv(filter: ReceivablesFilter): Promise<Bl
   const query = receivablesFilterQuery(filter).toString()
   const response = await fetchWithAuth(`${RECEIVABLES_API}/export.csv${query ? `?${query}` : ''}`, {
     headers: { Accept: 'text/csv' },
+    timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
   })
   if (!response.ok) {
     await throwHttpError(response, i18n.t('finance:receivables.exportFailed'))

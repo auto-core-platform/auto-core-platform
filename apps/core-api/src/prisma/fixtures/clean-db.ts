@@ -437,6 +437,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'push_devices', clean: (p) => p.pushDevice.deleteMany() },
   {
+    table: 'push_role_defaults',
+    clean: (p) => p.pushRoleDefault.deleteMany(),
+  },
+  {
     table: 'push_preferences',
     clean: (p) => p.pushPreference.deleteMany(),
   },

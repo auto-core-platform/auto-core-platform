@@ -7,11 +7,14 @@ import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import HrEmployeesPage from '@/pages/hr/HrEmployeesPage'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { i18n } from '@/lib/i18n'
 import deHr from '../../../../../locales/de/hr.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { executeEntityAction, filterEntityActions } from './entity-action'
+import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import {
   createHrEmployeeActions,
+  createHrEmployeeDeactivateAction,
   createHrLeaveCancelAction,
   createHrLeavePageActions,
 } from './hr-actions'
@@ -46,9 +49,9 @@ describe('HR registry actions (AUT-708)', () => {
   })
 
   it.each([
-    { role: 'OWNER', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth', 'hrLeave.previousYear', 'hrLeave.nextYear'] },
-    { role: 'ADMIN', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth', 'hrLeave.previousYear', 'hrLeave.nextYear'] },
-    { role: 'SALES', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth', 'hrLeave.previousYear', 'hrLeave.nextYear'] },
+    { role: 'OWNER', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth', 'hrLeave.currentMonth', 'hrLeave.previousYear', 'hrLeave.nextYear'] },
+    { role: 'ADMIN', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth', 'hrLeave.currentMonth', 'hrLeave.previousYear', 'hrLeave.nextYear'] },
+    { role: 'SALES', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth', 'hrLeave.currentMonth', 'hrLeave.previousYear', 'hrLeave.nextYear'] },
     { role: 'TECH', expected: ['hrLeave.book', 'hrLeave.previousYear', 'hrLeave.nextYear'] },
     { role: null, expected: [] },
   ] as { role: FixtureRole | null; expected: string[] }[])('gates HR actions by role ($role)', ({ role, expected }) => {
@@ -85,26 +88,87 @@ describe('HR registry actions (AUT-708)', () => {
     })
   })
 
-  it('shows the registry confirm dialog before cancelling leave', () => {
+  it('names employee, period and days in the cancel question and passes the optional reason (AUT-1430)', async () => {
     const onCancel = vi.fn()
-    const cancelAction = createHrLeaveCancelAction(((key: string) => {
-      if (key === 'leave.cancel') return deHr.leave.cancel
-      if (key === 'leave.cancelConfirmTitle') return deHr.leave.cancelConfirmTitle
-      if (key === 'leave.cancelConfirmDescription') return deHr.leave.cancelConfirmDescription
-      return key
-    }) as TFunction<'hr'>)
+    const cancelAction = createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>)
+    const record = {
+      id: 'leave-1',
+      summary: {
+        employeeName: 'Thomas Brunner',
+        startOn: '2026-12-14',
+        endOn: '2026-12-18',
+        minutesCharged: 2400,
+        avgMinutesPerWorkday: 480,
+      },
+      canCancel: true,
+      canEdit: true,
+    }
 
     render(<EntityActionConfirmHost />)
 
     act(() => {
-      executeEntityAction(cancelAction, { id: 'leave-1', canCancel: true, canEdit: true }, { onCancel, onEdit: vi.fn() })
+      executeEntityAction(cancelAction, record, { onCancel, onEdit: vi.fn() })
     })
 
     expect(onCancel).not.toHaveBeenCalled()
-    expect(screen.getByRole('alertdialog')).toHaveTextContent(deHr.leave.cancelConfirmTitle)
-    expect(screen.getByRole('alertdialog')).toHaveTextContent(deHr.leave.cancelConfirmDescription)
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(deHr.leave.cancelConfirmTitle)
+    expect(dialog).toHaveTextContent(
+      'Urlaub von Thomas Brunner, 14.12.2026–18.12.2026 (5 Tage) stornieren? Die Tage werden dem Resturlaub gutgeschrieben.',
+    )
 
+    fireEvent.change(screen.getByLabelText(deHr.leave.cancelReasonLabel), { target: { value: '  Termin verschoben ' } })
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
-    expect(onCancel).toHaveBeenCalledWith('leave-1')
+    expect(onCancel).toHaveBeenCalledWith('leave-1', 'Termin verschoben')
+  })
+
+  it('cancels without a reason and shows minutes while the workday is unknown', () => {
+    const onCancel = vi.fn()
+    const cancelAction = createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>)
+
+    render(<EntityActionConfirmHost />)
+
+    act(() => {
+      executeEntityAction(
+        cancelAction,
+        {
+          id: 'leave-1',
+          summary: { employeeName: 'Anna', startOn: '2026-12-14', endOn: '2026-12-14', minutesCharged: 480, avgMinutesPerWorkday: 0 },
+          canCancel: true,
+          canEdit: true,
+        },
+        { onCancel, onEdit: vi.fn() },
+      )
+    })
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('(480 Min.)')
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
+    expect(onCancel).toHaveBeenCalledWith('leave-1', undefined)
+  })
+})
+
+describe('HR employee deactivate action (AUT-2263)', () => {
+  it('offers Deaktivieren to active employees for roles that may update employees', () => {
+    const action = createHrEmployeeDeactivateAction(hrT)
+    const onDeactivate = vi.fn()
+    expect(action.label).toBe('employees.deactivate')
+    expect(action.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(action.isAllowed(accessForRole('TECH'))).toBe(false)
+    expect(action.isAllowed(accessForRole(null))).toBe(false)
+    expect(action.isEnabled({ id: 'e1', isActive: true })).toBe(true)
+    expect(action.isEnabled({ id: 'e1', isActive: false })).toBe(false)
+    action.run({ id: 'e1', isActive: true }, { onDeactivate })
+    expect(onDeactivate).toHaveBeenCalledWith('e1')
+  })
+
+  it('is listed in the Cmd+K context of the focused employee row', () => {
+    const items = mapRegistryActionsToPalette(
+      [createHrEmployeeDeactivateAction(hrT)],
+      accessForRole('ADMIN'),
+      { id: 'e1', isActive: true },
+      { onDeactivate: vi.fn() },
+      () => 'desc',
+    )
+    expect(items.map((item) => item.id)).toEqual(['hrEmployee.deactivate'])
   })
 })

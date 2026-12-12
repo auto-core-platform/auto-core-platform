@@ -81,6 +81,7 @@ export function DataImportSettingsTab() {
             <DataImportUploadStep
               fileName={model.wizard.file?.name ?? null}
               columnCount={model.wizard.csvHeaders.length}
+              encodingConverted={model.wizard.encodingConverted}
               isDirectUpload={
                 model.wizard.file ? usesDirectImportUpload(model.wizard.file) : false
               }

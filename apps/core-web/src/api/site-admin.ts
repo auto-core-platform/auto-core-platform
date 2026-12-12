@@ -214,6 +214,7 @@ export const siteAdminKeys = {
   all: ['site-admin'] as const,
   legalEntities: () => [...siteAdminKeys.all, 'legal-entities'] as const,
   legalEntity: (id: string) => [...siteAdminKeys.all, 'legal-entity', id] as const,
+  accountingProfiles: () => [...siteAdminKeys.all, 'accounting-profile'] as const,
   accountingProfile: (legalEntityId: string) =>
     [...siteAdminKeys.all, 'accounting-profile', legalEntityId] as const,
   sites: (includeInactive = true) =>

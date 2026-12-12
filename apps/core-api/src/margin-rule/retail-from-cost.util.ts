@@ -112,45 +112,94 @@ export function findMatchingMarginRule(
   );
 }
 
+function roundCents(
+  value: number | null | undefined,
+): number | null | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(value * 100) / 100
+    : value;
+}
+
+export interface RetailCalculation {
+  /** Cost used for matching and pricing, rounded to whole cents. */
+  cost: number | null;
+  rule: MarginRuleItem | null;
+  /** RRP: price taken from the supplier UVP; COST: cost plus markup; null: no price. */
+  basis: 'RRP' | 'COST' | null;
+  /** Price before rounding (UVP or cost x (1 + markup)). */
+  rawPrice: number | null;
+  /** Final price after rounding, null if no price can be derived. */
+  retail: number | null;
+}
+
 /**
- * Pure calculation engine determining retail price from cost and optional supplier RRP
- * according to ordered margin rules and rounding strategies.
+ * Pure calculation engine with the matched rule and the unrounded intermediate result.
+ * Single source of truth for the price list import and the margin rule preview.
  *
  * Rules are matched in priority order (lowest integer priority first).
- * Returns null if no rule matches, if required cost is missing/non-positive,
+ * retail is null if no rule matches, if required cost is missing/non-positive,
  * or if a "use UVP" rule has no usable UVP and no fallback markup percent.
  */
+export function calculateRetail(
+  rawCost: number | null | undefined,
+  rrp: number | null | undefined,
+  rules: MarginRuleItem[],
+  context?: { brandId?: number | null; revenueGroupId?: number | null },
+): RetailCalculation {
+  // Costs are matched and priced at whole cents, like the price list import stores them.
+  const cost = roundCents(rawCost);
+  const rule = findMatchingMarginRule(cost, rules, context);
+  const none: RetailCalculation = {
+    cost: cost ?? null,
+    rule,
+    basis: null,
+    rawPrice: null,
+    retail: null,
+  };
+  if (!rule) {
+    return none;
+  }
+
+  const rounding = rule.rounding ?? 'NONE';
+
+  // RRP Mode: if use_supplier_rrp is true
+  if (rule.use_supplier_rrp) {
+    if (rrp != null && !Number.isNaN(rrp) && rrp > 0) {
+      return {
+        cost: cost ?? null,
+        rule,
+        basis: 'RRP',
+        rawPrice: rrp,
+        retail: roundPrice(rrp, rounding),
+      };
+    }
+    // If no usable UVP provided, fallback to markup_percent ONLY if explicitly defined
+    if (rule.markup_percent == null) {
+      return none;
+    }
+  }
+
+  // Markup Mode (or fallback from missing RRP with defined markup_percent)
+  if (cost == null || Number.isNaN(cost) || cost <= 0) {
+    return none;
+  }
+
+  const rawPrice = cost * (1 + (rule.markup_percent ?? 0) / 100);
+  return {
+    cost,
+    rule,
+    basis: 'COST',
+    rawPrice,
+    retail: roundPrice(rawPrice, rounding),
+  };
+}
+
+/** Retail price from cost and optional supplier RRP; null if no price can be derived. */
 export function retailFromCost(
   cost: number | null | undefined,
   rrp: number | null | undefined,
   rules: MarginRuleItem[],
   context?: { brandId?: number | null; revenueGroupId?: number | null },
 ): number | null {
-  const matchedRule = findMatchingMarginRule(cost, rules, context);
-  if (!matchedRule) {
-    return null;
-  }
-
-  const rounding = matchedRule.rounding ?? 'NONE';
-
-  // RRP Mode: if use_supplier_rrp is true
-  if (matchedRule.use_supplier_rrp) {
-    if (rrp != null && !Number.isNaN(rrp) && rrp > 0) {
-      return roundPrice(rrp, rounding);
-    }
-    // If no usable UVP provided, fallback to markup_percent ONLY if explicitly defined
-    if (matchedRule.markup_percent == null) {
-      return null;
-    }
-  }
-
-  // Markup Mode (or fallback from missing RRP with defined markup_percent)
-  if (cost == null || Number.isNaN(cost) || cost <= 0) {
-    return null;
-  }
-
-  const markupPercent = matchedRule.markup_percent ?? 0;
-  const rawRetail = cost * (1 + markupPercent / 100);
-
-  return roundPrice(rawRetail, rounding);
+  return calculateRetail(cost, rrp, rules, context).retail;
 }

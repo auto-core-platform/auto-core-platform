@@ -42,6 +42,62 @@ const ELIGIBLE_INVOICE_STATUSES: InvoiceStatus[] = [
   InvoiceStatus.PAID,
 ];
 
+/**
+ * Blocks a document whose booking-row text the profile's file cannot carry, so
+ * the serializer guards never throw during generate (AUT-2226).
+ */
+function rowTextIssue(
+  rows: AccountingExportBookingRow[],
+  rules: AccountingExportAllocationRules,
+): AccountingExportRuleIssue | null {
+  for (const row of rows) {
+    const fields = [
+      ['Document number', row.documentNumber],
+      ['Booking text', row.bookingText],
+      ['Original invoice number', row.originalInvoiceNumber],
+    ] as const;
+    for (const [label, value] of fields) {
+      if (value !== undefined && !rules.textRule(value)) {
+        return {
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          message: `${label} of ${row.documentNumber} cannot be written to the export file.`,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function withRowTextBlocker<
+  T extends {
+    id: string;
+    kind: AccountingExportDocumentKind;
+    number: string | null;
+    rows: AccountingExportBookingRow[];
+    blockers: AccountingExportBlocker[];
+  },
+>(candidate: T, rules: AccountingExportAllocationRules): T {
+  if (candidate.blockers.length > 0) {
+    return candidate;
+  }
+  const issue = rowTextIssue(candidate.rows, rules);
+  if (!issue) {
+    return candidate;
+  }
+  return {
+    ...candidate,
+    rows: [],
+    blockers: [
+      {
+        ...issue,
+        documentId: candidate.id,
+        documentKind: candidate.kind,
+        documentNumber: candidate.number,
+      },
+    ],
+  };
+}
+
 export function collectBlockersForInvoice(
   invoice: {
     id: string;
@@ -594,17 +650,20 @@ export async function loadAccountingExportCandidates(
       blockers.length > 0 ? [] : buildInvoiceRows(invoice, documentDate, rules);
 
     return withDocumentRounding(
-      {
-        id: invoice.id,
-        kind: 'INVOICE' as const,
-        number: invoice.invoice_number,
-        date: documentDate,
-        siteId: invoice.site_id ?? '',
-        snapshotHash: computeSnapshotHash(invoice.snapshot),
-        rows,
-        blockers,
-        ...documentFacts(invoice.snapshot, 1),
-      },
+      withRowTextBlocker(
+        {
+          id: invoice.id,
+          kind: 'INVOICE' as const,
+          number: invoice.invoice_number,
+          date: documentDate,
+          siteId: invoice.site_id ?? '',
+          snapshotHash: computeSnapshotHash(invoice.snapshot),
+          rows,
+          blockers,
+          ...documentFacts(invoice.snapshot, 1),
+        },
+        rules,
+      ),
       invoice.snapshot,
       rules,
     );
@@ -615,17 +674,20 @@ export async function loadAccountingExportCandidates(
     const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
 
     return withDocumentRounding(
-      {
-        id: creditNote.id,
-        kind: 'CREDIT_NOTE' as const,
-        number: creditNote.credit_number,
-        date: creditNote.date.toISOString().slice(0, 10),
-        siteId: creditNote.site_id,
-        snapshotHash: computeSnapshotHash(creditNote.snapshot),
-        rows,
-        blockers,
-        ...documentFacts(creditNote.snapshot, -1),
-      },
+      withRowTextBlocker(
+        {
+          id: creditNote.id,
+          kind: 'CREDIT_NOTE' as const,
+          number: creditNote.credit_number,
+          date: creditNote.date.toISOString().slice(0, 10),
+          siteId: creditNote.site_id,
+          snapshotHash: computeSnapshotHash(creditNote.snapshot),
+          rows,
+          blockers,
+          ...documentFacts(creditNote.snapshot, -1),
+        },
+        rules,
+      ),
       creditNote.snapshot,
       rules,
     );
@@ -656,24 +718,27 @@ export async function loadAccountingExportCandidates(
         rules.stockAdjustmentAccount,
       );
 
-      return {
-        id: tx.id,
-        kind: 'STOCK_ADJUSTMENT' as const,
-        number: `BV-${tx.seq}`,
-        date: documentDate,
-        siteId: tx.site_id,
-        inventoryItemId: tx.item_id,
-        snapshotHash: computeSnapshotHash({
+      return withRowTextBlocker(
+        {
           id: tx.id,
-          seq: tx.seq.toString(),
-          quantity: tx.quantity.toString(),
-          cost_basis: costBasis.toString(),
-          reason: tx.reason,
-          reversal_of_transaction_id: tx.reversal_of_transaction_id,
-        }),
-        rows,
-        blockers: [],
-      };
+          kind: 'STOCK_ADJUSTMENT' as const,
+          number: `BV-${tx.seq}`,
+          date: documentDate,
+          siteId: tx.site_id,
+          inventoryItemId: tx.item_id,
+          snapshotHash: computeSnapshotHash({
+            id: tx.id,
+            seq: tx.seq.toString(),
+            quantity: tx.quantity.toString(),
+            cost_basis: costBasis.toString(),
+            reason: tx.reason,
+            reversal_of_transaction_id: tx.reversal_of_transaction_id,
+          }),
+          rows,
+          blockers: [],
+        },
+        rules,
+      );
     });
 
   return [

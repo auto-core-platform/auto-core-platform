@@ -177,6 +177,13 @@ export function isDemoMutationAllowed(method: string, path: string): boolean {
   if (upperMethod === 'POST' && normalizedPath === '/api/search/stream') {
     return true;
   }
+  // Pure calculation of a sample price, writes nothing.
+  if (
+    upperMethod === 'POST' &&
+    normalizedPath === '/api/margin-rules/preview'
+  ) {
+    return true;
+  }
   return isDemoMutationPathAllowed(normalizedPath, upperMethod);
 }
 

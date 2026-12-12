@@ -9,6 +9,10 @@ import {
   pickClientSafeHttpErrorParams,
   pickClientSafeHttpErrorStructuredDetails,
 } from './client-safe-http-error-codes.js';
+import {
+  PUBLIC_ERROR_CODE_REGISTRY,
+  listPublicWireErrorCodes,
+} from './public-error-code-registry.js';
 
 const API_SRC_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -128,6 +132,28 @@ function thrownCustomFieldCodes(): string[] {
 
   scanDir(API_SRC_ROOT);
   return [...codes].sort();
+}
+
+/** Codes passed to a Nest HTTP exception as a `code: '…'` string literal. Codes thrown through constant objects are not scanned. */
+function thrownDomainCodes(): string[] {
+  const codes = new Set<string>();
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = resolve(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.name.endsWith('.ts') && !/\.(spec|test)\.ts$/.test(entry.name)) {
+        const source = readFileSync(full, 'utf8');
+        for (const m of source.matchAll(
+          /new\s+\w*Exception\(\s*\{[^}]{0,400}?code:\s*'([A-Z][A-Z0-9_]+)'/g,
+        )) {
+          codes.add(m[1]);
+        }
+      }
+    }
+  };
+  walk(API_SRC_ROOT);
+  return [...codes];
 }
 
 function readLocaleErrorTexts(language: 'de' | 'en'): Record<string, string> {
@@ -596,4 +622,63 @@ describe('PURCHASE_RECEIPT_EXCEEDS_REMAINING (AUT-1560)', () => {
       }),
     ).toEqual({ sku: 'SKU-1', remaining: '8' });
   });
+});
+
+// AUT-2261: a public registry code missing from the allowlist reaches the client as HTTP_<status>.
+describe('registry and allowlist consistency (AUT-2261)', () => {
+  it('lists every public registry code in CLIENT_SAFE_HTTP_ERROR_CODES and vice versa', () => {
+    const publicCodes = new Set(listPublicWireErrorCodes());
+    const missingFromAllowlist = [...publicCodes].filter(
+      (code) => !CLIENT_SAFE_HTTP_ERROR_CODES.has(code),
+    );
+    const missingFromRegistry = [...CLIENT_SAFE_HTTP_ERROR_CODES].filter(
+      (code) => !publicCodes.has(code),
+    );
+
+    expect(missingFromAllowlist).toEqual([]);
+    expect(missingFromRegistry).toEqual([]);
+  });
+
+  // Independent of the registry (the generator derives it from the allowlist): every domain code that a
+  // service throws through an HTTP exception must be allowlisted, unless it is a known internal gap.
+  it('allowlists every thrown domain code except the reviewed internal baseline', () => {
+    const baseline = new Set<string>(
+      (
+        JSON.parse(
+          readFileSync(
+            resolve(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json'),
+            'utf8',
+          ),
+        ) as { codes: string[] }
+      ).codes,
+    );
+    const unlisted = [
+      ...thrownDomainCodes().filter(
+        (code) => !CLIENT_SAFE_HTTP_ERROR_CODES.has(code),
+      ),
+    ].sort();
+
+    // PROVIDER_READ_FAILED is an upstream failure code that is masked on purpose.
+    const reviewedInternal = new Set([...baseline, 'PROVIDER_READ_FAILED']);
+
+    expect(unlisted.filter((code) => !reviewedInternal.has(code))).toEqual([]);
+  });
+
+  it.each([
+    'CREDIT_NOTE_REASON_REQUIRED',
+    'CREDIT_DATE_IN_FUTURE',
+    'CREDIT_QUANTITY_INVALID',
+    'VEHICLE_VIN_INVALID',
+    'ACCOUNTING_MAPPING_INCOMPLETE',
+  ])('exposes %s with its real code', (code) => {
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
+    expect(readWebPublicErrorCodes().has(code)).toBe(true);
+  });
+
+  it.each(['INVALID_CODES_JSON', 'STALE_CATALOG', 'UNKNOWN_CODE'])(
+    'keeps internal code %s masked',
+    (code) => {
+      expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(false);
+    },
+  );
 });

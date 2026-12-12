@@ -28,11 +28,15 @@ export type ListEmployeesOptions = {
   limit?: number
   /** Walk every page (API caps a page at 100) so long rosters are complete. */
   fetchAll?: boolean
+  /** Skip the request (e.g. while a dialog that needs the list is closed). */
+  enabled?: boolean
 }
 
 export const employeeKeys = {
   all: ['employees'] as const,
-  list: (options?: ListEmployeesOptions) => [...employeeKeys.all, 'list', options] as const,
+  // `enabled` only gates the request, so it stays out of the key and dialogs share the cached list.
+  list: (options?: ListEmployeesOptions) =>
+    [...employeeKeys.all, 'list', options && { ...options, enabled: undefined }] as const,
   detail: (id: string) => [...employeeKeys.all, 'detail', id] as const,
   openOrders: (id: string) => [...employeeKeys.all, 'open-orders', id] as const,
 }
@@ -43,6 +47,7 @@ export function useEmployees(options?: ListEmployeesOptions) {
     meta: EmployeesListResponse["meta"];
   }>({
     queryKey: employeeKeys.list(options),
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const fetchPage = (page: number | undefined) => fetchEmployeePage(options, page)
       const first = await fetchPage(options?.page)

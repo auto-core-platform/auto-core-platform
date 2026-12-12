@@ -55,6 +55,10 @@ export const ENTITY_ACTION_IDS = {
   vehiclePickerlExport: 'vehicle.pickerl.export',
   customerEditBillTo: 'customer.editBillTo',
   customerOpen: 'customer.open',
+  customerAuditHistory: 'customer.auditHistory',
+  vehicleAuditHistory: 'vehicle.auditHistory',
+  invoiceAuditHistory: 'invoice.auditHistory',
+  workOrderAuditHistory: 'workOrder.auditHistory',
   customerDelete: 'customer.delete',
   workOrderEditBillTo: 'workOrder.editBillTo',
   workOrderOpen: 'workOrder.open',
@@ -164,6 +168,8 @@ export const ENTITY_ACTION_IDS = {
   stockTransferSwitchSite: 'stockTransfer.switchSite',
   legacyOpenItemsExportCsv: 'legacyOpenItems.exportCsv',
   receivablesExportCsv: 'receivables.exportCsv',
+  accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
+  accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',
@@ -225,9 +231,11 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
   hrEmployeeCreate: 'hrEmployee.create',
+  hrEmployeeDeactivate: 'hrEmployee.deactivate',
   hrLeaveBook: 'hrLeave.book',
   hrLeavePreviousMonth: 'hrLeave.previousMonth',
   hrLeaveNextMonth: 'hrLeave.nextMonth',
+  hrLeaveCurrentMonth: 'hrLeave.currentMonth',
   hrLeaveEdit: 'hrLeave.edit',
   hrLeavePreviousYear: 'hrLeave.previousYear',
   hrLeaveNextYear: 'hrLeave.nextYear',
@@ -314,9 +322,19 @@ export function isRegisteredEntityActionId(id: string): boolean {
 
 export type EntityActionKind = 'run' | 'navigate' | 'dialog'
 
+/** Optional free-text field of a confirm dialog; its trimmed value reaches `run` as `input.reason`. */
+export type EntityActionConfirmReason = {
+  label: string
+  placeholder?: string
+  maxLength: number
+}
+
+export type EntityActionRunInput = { reason?: string }
+
 export type EntityActionConfirmPrompt = {
   title: string
   description: string
+  reason?: EntityActionConfirmReason
   confirmLabel?: string
   cancelLabel?: string
 }
@@ -366,7 +384,7 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   /** Why a disabled action cannot run; the page shows it as visible text (not yet used by the shared button or Cmd+K). */
   unavailableReason?: (record: TRecord) => string | undefined
   children?: EntityActionChildren<TRecord, TRunContext>
-  run: (record: TRecord, context: TRunContext) => void | Promise<void>
+  run: (record: TRecord, context: TRunContext, input?: EntityActionRunInput) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>
 
 export function resolveEntityActionChildren<TRecord, TRunContext>(
@@ -431,7 +449,7 @@ export function executeEntityAction<TRecord, TRunContext>(
     EntityActionDefinition<TRecord, TRunContext>,
     'confirm' | 'destructive'
   > & {
-    run?: (record: TRecord, context: TRunContext) => void | Promise<void>
+    run?: (record: TRecord, context: TRunContext, input?: EntityActionRunInput) => void | Promise<void>
   },
   record: TRecord,
   runContext: TRunContext,
@@ -451,8 +469,8 @@ export function executeEntityAction<TRecord, TRunContext>(
     requestEntityActionConfirm({
       ...prompt,
       destructive: definition.destructive,
-      onConfirm: () => {
-        void runner(record, runContext)
+      onConfirm: (reason) => {
+        void runner(record, runContext, reason ? { reason } : undefined)
       },
     })
     return

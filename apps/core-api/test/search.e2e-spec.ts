@@ -618,6 +618,7 @@ describe('Global search (e2e)', () => {
     const legacyItem = async (
       status: 'APPLIED' | 'DRAFT',
       docNo: string,
+      remaining = 120,
     ): Promise<string> => {
       const run = await prismaA.migrationRun.create({
         data: {
@@ -644,7 +645,7 @@ describe('Global search (e2e)', () => {
           net_total: 100,
           vat_total: 20,
           gross_total: 120,
-          remaining_amount: 120,
+          remaining_amount: remaining,
           payload_json: {},
           payload_sha256: '0'.repeat(64),
           retain_until: new Date(),
@@ -654,6 +655,7 @@ describe('Global search (e2e)', () => {
     };
     ids.legacy_open_item = await legacyItem('APPLIED', `OP-SRCH-${SUFFIX}`);
     ids.legacy_draft = await legacyItem('DRAFT', `OP-DRAFT-${SUFFIX}`);
+    ids.legacy_settled = await legacyItem('APPLIED', `OP-SETL-${SUFFIX}`, 0);
 
     const employee = await prismaA.employee.create({
       data: {
@@ -1147,6 +1149,25 @@ describe('Global search (e2e)', () => {
       });
       expect(draft[0].results).toEqual([]);
     });
+
+    it.each([
+      [
+        `OP-SRCH-${SUFFIX}`,
+        `/finance/legacy-open-items?search=OP-SRCH-${SUFFIX}`,
+      ],
+      [
+        `OP-SETL-${SUFFIX}`,
+        `/finance/legacy-open-items?search=OP-SETL-${SUFFIX}&settled=true`,
+      ],
+    ])(
+      'links legacy open item %s so the list shows it',
+      async (docNo, href) => {
+        const groups = await groupsFor(adminToken, docNo, {
+          types: 'legacy_open_item',
+        });
+        expect(groups[0].results.map((r) => r.href)).toEqual([href]);
+      },
+    );
 
     it('finds an invoice by a bare-digit number fragment', async () => {
       const groups = await groupsFor(adminToken, SUFFIX, { types: 'invoice' });

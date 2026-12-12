@@ -45,7 +45,7 @@ async function mockBill(page: Page, options: Options = {}) {
     await route.fulfill(json(released ? [{
       purchaseOrderItemId: 'poi-1', purchaseOrderId: 'po-1', purchaseOrderNumber: 'PO-2026-001',
       catalogItemId: 'cat-1', catalogItemName: 'Bremsbeläge vorne', quantityReceived: 2, quantityInvoiced: 2,
-      quantityPending: 0, lastUnitCost: 50,
+      quantityPending: 0, lastUnitCost: 50, unit: 'pcs',
     }] : []))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/cancel`), async (route) => {
@@ -140,7 +140,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await expect(page.locator('input[value="Bremsbeläge vorne"]')).toBeVisible()
     // supplier carried over, and the released receipt is selectable again
     await expect(page.getByRole('combobox').filter({ hasText: 'Teile GmbH' })).toBeVisible()
-    await expect(page.getByText('1 offener Wareneingang gefunden')).toBeVisible()
+    await expect(page.getByText('Gelieferte, noch nicht berechnete Ware: 1 Bestellung')).toBeVisible()
     expect(requests.copy).toBe(1)
     await testInfo.attach('purchase-bill-copied-as-draft-de', { body: await page.screenshot(), contentType: 'image/png' })
   })

@@ -128,16 +128,13 @@
     "noSiteAvailable": "No site assigned.",
     "sitesLoadFailed": "Sites not loaded."
   },
-  "glossaryHints": {
-    "sectionLabel": "Terms"
-  },
   "globalSearch": {
     "title": "Global Search",
     "description": "Jump to a part, customer, vehicle, job, or command.",
     "inputLabel": "Search parts, customers, vehicles, jobs, or commands",
     "placeholder": "Search parts, customers, vehicles, jobs…",
     "emptyNoMatch": "No parts, customers, vehicles, jobs, or commands match “{{query}}”.",
-    "emptyHint": "Try a full name (first and last), a plate, a VIN or an order number.",
+    "emptyHint": "Try a part number, a description, a full name, a plate, a VIN or an order number.",
     "emptyMechanic": "None of your tasks match “{{query}}”.",
     "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",
@@ -208,9 +205,18 @@
     "quickActions": {
       "navigate": "Navigate",
       "create": "Create",
+      "createKeywords": "new create add make",
       "createWorkOrder": {
         "label": "Create workshop order",
         "description": "Open intake for a new workshop order."
+      },
+      "createCustomer": {
+        "label": "Create customer",
+        "description": "Capture a new customer."
+      },
+      "createVehicle": {
+        "label": "Create vehicle",
+        "description": "Capture a new vehicle."
       },
       "createAppointment": {
         "label": "Create appointment",

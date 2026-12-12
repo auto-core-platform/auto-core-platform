@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   DiscountType,
@@ -8,6 +12,7 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
+import { SiteContextService as AuthorizedSiteContextService } from '../site/site-context.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
 import { AtpService } from '../inventory/atp.service.js';
@@ -102,6 +107,12 @@ describe('SalesService', () => {
           provide: SiteContextService,
           useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
         },
+        {
+          provide: AuthorizedSiteContextService,
+          useValue: {
+            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+          },
+        },
         InvoiceFinalizationService,
         { provide: StockMoveService, useValue: { moveWithinSite: jest.fn() } },
         {
@@ -137,6 +148,7 @@ describe('SalesService', () => {
   it('does not expose identity resolution state from invoice detail vehicles', async () => {
     mockPrisma.invoice.findFirst.mockResolvedValue({
       id: 'invoice-1',
+      items: [],
       vehicle: {
         id: 'vehicle-1',
         identity_resolution_generation: 'generation-1',
@@ -168,6 +180,7 @@ describe('SalesService', () => {
         include: expect.objectContaining({
           items: {
             orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            include: { catalog_item: { select: { sku: true } } },
           },
         }),
       }),
@@ -178,6 +191,24 @@ describe('SalesService', () => {
       'C',
       'B',
       'A',
+    ]);
+  });
+
+  it('AUT-1636: findOne returns the catalog part number of a line as sku, null for free lines', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'invoice-1',
+      vehicle: null,
+      items: [
+        { id: 'L1', catalog_item: { sku: 'OIL-1' } },
+        { id: 'L2', catalog_item: null },
+      ],
+    });
+
+    const result = await service.findOne('invoice-1');
+
+    expect(result.items).toEqual([
+      { id: 'L1', sku: 'OIL-1' },
+      { id: 'L2', sku: null },
     ]);
   });
 
@@ -286,6 +317,45 @@ describe('SalesService', () => {
       tx.invoice.updateMany.mockClear();
     });
 
+    it('AUT-2424: returns 404 for a draft of another location and changes nothing', async () => {
+      mockPrisma.invoice.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateDraft('inv-1', {
+          customerId: 'cust-1',
+          items: [{ ...line, description: 'Labor' }],
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'inv-1',
+            tenant_id: 'tenant-1',
+            site_id: { in: ['site-1'] },
+          },
+        }),
+      );
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2424: refuses a workshop draft on sales PATCH', async () => {
+      mockPrisma.invoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        status: InvoiceStatus.DRAFT,
+        workshop_order_id: 'wo-1',
+        items: [],
+      });
+
+      await expectCode(
+        service.updateDraft('inv-1', {
+          customerId: 'cust-1',
+          items: [{ ...line, description: 'Labor' }],
+        }),
+        'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
+      );
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
     it('rejects a whitespace-only description on PATCH', async () => {
       await expectCode(
         service.updateDraft('inv-1', {
@@ -319,6 +389,25 @@ describe('SalesService', () => {
         'INVOICE_TOTAL_NEGATIVE',
       );
       expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2424: returns 404 on finalize of a draft of another location and allocates no number', async () => {
+      mockPrisma.invoice.findFirst.mockResolvedValue(null);
+
+      await expect(service.finalize('inv-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'inv-1',
+            tenant_id: 'tenant-1',
+            site_id: { in: ['site-1'] },
+          },
+        }),
+      );
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
     });
 
     it('re-checks stored lines on finalize', async () => {

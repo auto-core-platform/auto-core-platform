@@ -357,3 +357,62 @@ describe('scope context (AUT-937 e2e)', () => {
 
   });
 });
+
+describe('scope context logout in test-JWT mode (AUT-1269 e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let authService: AuthService;
+  let tenant: TestTenantResult;
+
+  beforeAll(async () => {
+    // No SCOPE_CONTEXT_IDP_PORT override: NODE_ENV=test selects the real TestScopeContextIdpAdapter.
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(createGlobalValidationPipe());
+    app.useGlobalFilters(new GlobalExceptionFilter());
+    await app.init();
+    prisma = app.get(PrismaService);
+    authService = app.get(AuthService);
+  });
+
+  beforeEach(async () => {
+    tenant = await createTestTenant(prisma, 'scope-logout-test-jwt');
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await cleanupE2eTenantGraph(prisma, tenant.tenantId);
+  });
+
+  afterAll(async () => {
+    await teardownTestApp(app, prisma);
+  });
+
+  it('logout answers 204 without calling Firebase and ends the scope session', async () => {
+    const revokeSpy = jest.spyOn(getFirebaseAdminAuth(), 'revokeRefreshTokens');
+    const token = authService.createTestToken({
+      sub: tenant.firebaseUid,
+      email: tenant.email,
+      tenantId: tenant.tenantId,
+      role: 'ADMIN',
+      auth_time: 1_700_000_000,
+    });
+    const handshake = () =>
+      request(app.getHttpServer())
+        .post('/api/auth/scope-context')
+        .set('Authorization', `Bearer ${token}`);
+
+    await handshake().expect(HttpStatus.OK);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(HttpStatus.NO_CONTENT);
+
+    expect(revokeSpy).not.toHaveBeenCalled();
+    await handshake().expect(HttpStatus.UNAUTHORIZED);
+  });
+});

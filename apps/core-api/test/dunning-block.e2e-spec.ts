@@ -154,6 +154,61 @@ describe('Dunning block (e2e)', () => {
     });
   });
 
+  it('deletes a customer that has a dunning block, also with the flag off', async () => {
+    const mk = () =>
+      prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Block',
+          last_name: 'Delete',
+        },
+      });
+    const del = (id: string) =>
+      request(app.getHttpServer())
+        .delete(`/api/customers/${id}`)
+        .set('Authorization', admin);
+    const blocks = (id: string) =>
+      prisma.customerDunningBlock.count({ where: { customer_id: id } });
+
+    const first = await mk();
+    await customerBlock(first.id).send({ reason: 'OTHER' }).expect(200);
+    await del(first.id).expect(200);
+    expect(await blocks(first.id)).toBe(0);
+    expect(await prisma.customer.count({ where: { id: first.id } })).toBe(0);
+
+    const second = await mk();
+    await customerBlock(second.id).send({ reason: 'OTHER' }).expect(200);
+    await setDunning(prisma, tenantId, false);
+    try {
+      await del(second.id).expect(200);
+    } finally {
+      await setDunning(prisma, tenantId, true);
+    }
+    expect(await blocks(second.id)).toBe(0);
+    expect(await prisma.customer.count({ where: { id: second.id } })).toBe(0);
+  });
+
+  it('keeps a blocked customer with invoices undeletable', async () => {
+    const invoice = await fixture.invoice('DUN-DEL-INV');
+    const id = invoice.customer_id;
+    await customerBlock(id).send({ reason: 'OTHER' }).expect(200);
+    try {
+      const res = await request(app.getHttpServer())
+        .delete(`/api/customers/${id}`)
+        .set('Authorization', admin)
+        .expect(400);
+      expect(res.body).toMatchObject({
+        code: 'CUSTOMER_HAS_ACTIVE_REFERENCES',
+      });
+      expect(await prisma.customer.count({ where: { id } })).toBe(1);
+      expect(
+        await prisma.customerDunningBlock.count({ where: { customer_id: id } }),
+      ).toBe(1);
+    } finally {
+      await customerClear(id).expect(200);
+    }
+  });
+
   it('audits setting and clearing a customer block with before/after', async () => {
     const id = await customerId();
     await customerBlock(id)

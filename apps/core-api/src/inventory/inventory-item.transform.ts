@@ -130,7 +130,7 @@ export function transformInventoryListItem(
     status,
     quantity_available: available,
     unit: item.unit,
-    warehouse_location: eligibleStocks[0]?.location?.name || 'N/A',
+    warehouse_location: eligibleStocks[0]?.location?.name || null,
     default_location: pickListDefaultLocationName(item.defaultLocations),
     default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),

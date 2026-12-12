@@ -36,7 +36,8 @@ export function mechanicTaskPartsOpenConflict(
 /**
  * Maps a `LaborPauseReason` to the resulting `WorkshopTaskStatus` for that
  * task after the labor entry is closed. Returns `null` when the status
- * should remain unchanged (i.e. `OTHER` keeps the task `IN_PROGRESS`).
+ * should remain unchanged. `OTHER` pauses the task (AUT-1501), so it
+ * no longer shows as "in progress" while nobody works on it.
  *
  * ADR-0014 §4.3 pause-reason mapping table.
  */
@@ -51,7 +52,7 @@ export function pauseReasonToTaskStatus(
     case LaborPauseReason.SWITCHED_TO_HIGHER_PRIORITY:
       return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.OTHER:
-      return null; // task remains IN_PROGRESS
+      return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.AUTO_SHIFT_CLOSE:
       return null; // scheduler-only: no task status change
   }
@@ -62,6 +63,7 @@ export interface CloseLaborAndTransitionParams {
   openEntryId: string;
   taskId: string;
   pauseReason: LaborPauseReason;
+  pauseNote?: string | null;
   nextTaskStatus: WorkshopTaskStatus | null;
   taskLabel?: string;
 }
@@ -75,6 +77,7 @@ export async function closeLaborEntryAndTransitionTask(
   params: CloseLaborAndTransitionParams,
 ): Promise<void> {
   const { tenantId, openEntryId, taskId, pauseReason, nextTaskStatus } = params;
+  const pauseNote = params.pauseNote ?? null;
   const label = params.taskLabel ?? `Task ${taskId}`;
 
   const laborEntryUpdate = await tx.laborEntry.updateMany({
@@ -86,6 +89,7 @@ export async function closeLaborEntryAndTransitionTask(
     data: {
       ended_at: new Date(),
       pause_reason: pauseReason,
+      ...(pauseNote !== null ? { pause_note: pauseNote } : {}),
     },
   });
 

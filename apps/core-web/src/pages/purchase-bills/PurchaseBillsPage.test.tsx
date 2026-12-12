@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -131,6 +131,19 @@ describe('PurchaseBillsPage row context Delete', () => {
 
     expect(screen.getByText(deFinance.purchaseBills.list.statusPartiallyPaid)).toBeInTheDocument()
     expect(screen.getByText(/Offen.*60,00/)).toBeInTheDocument()
+  })
+
+  it('WHEN a posted bill is unpaid THEN the list shows Offen, not Unbezahlt or Gebucht', () => {
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill({ id: 'bill-open', vendor_invoice_number: 'VB-006', status: 'POSTED' })],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.purchaseBills.list.statusUnpaid)).toBeInTheDocument()
+    // The toolbar quick filter keeps its own "Gebucht" label; the row badge must not.
+    expect(within(screen.getByText('VB-006').closest('tr') as HTMLElement).queryByText('Gebucht')).not.toBeInTheDocument()
   })
 
   it('WHEN a bill is posted THEN the list shows its internal number next to the vendor number', () => {

@@ -23,6 +23,7 @@ describe('AuditService', () => {
     tenant_id: 'tenant-123',
     entity_type: 'Customer',
     entity_id: 'cust-1',
+    entity_label: 'Huber Hans',
     action: AuditLogAction.UPDATE,
     actor_user_id: 'user-1',
     actor_email: 'admin@example.com',
@@ -43,7 +44,11 @@ describe('AuditService', () => {
   beforeEach(async () => {
     prisma = {
       auditLog: {
-        findMany: jest.fn().mockResolvedValue([sampleAuditLog]),
+        findMany: jest.fn(({ where }: { where: { action?: unknown } }) =>
+          Promise.resolve(
+            where.action === AuditLogAction.DELETE ? [] : [sampleAuditLog],
+          ),
+        ),
         count: jest.fn().mockResolvedValue(1),
       },
     };
@@ -159,6 +164,49 @@ describe('AuditService', () => {
     ]);
   });
 
+  it('flags rows of a deleted entity from one batched DELETE lookup, whatever the page or action filter', async () => {
+    prisma.auditLog.findMany
+      .mockResolvedValueOnce([
+        sampleAuditLog,
+        { ...sampleAuditLog, id: 'audit-2', entity_id: 'other-1' },
+      ])
+      .mockResolvedValueOnce([
+        {
+          entity_type: sampleAuditLog.entity_type,
+          entity_id: sampleAuditLog.entity_id,
+        },
+      ]);
+
+    const result = await service.findAll({ action: AuditLogAction.UPDATE });
+
+    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.auditLog.findMany).toHaveBeenLastCalledWith({
+      where: {
+        tenant_id: 'tenant-123',
+        action: AuditLogAction.DELETE,
+        OR: [
+          {
+            entity_type: sampleAuditLog.entity_type,
+            entity_id: sampleAuditLog.entity_id,
+          },
+          { entity_type: sampleAuditLog.entity_type, entity_id: 'other-1' },
+        ],
+      },
+      select: { entity_type: true, entity_id: true },
+      distinct: ['entity_type', 'entity_id'],
+    });
+    expect(result.data.map((row) => row.entityDeleted)).toEqual([true, false]);
+  });
+
+  it('skips the DELETE lookup for an empty page', async () => {
+    prisma.auditLog.findMany.mockResolvedValueOnce([]);
+
+    const result = await service.findAll({});
+
+    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(1);
+    expect(result.data).toEqual([]);
+  });
+
   it('should apply filters for entityType, entityId, action, actorUserId, date ranges, and search', async () => {
     await service.findAll({
       page: 2,
@@ -187,6 +235,7 @@ describe('AuditService', () => {
           OR: [
             { entity_type: { contains: 'search-term', mode: 'insensitive' } },
             { entity_id: { contains: 'search-term', mode: 'insensitive' } },
+          { entity_label: { contains: 'search-term', mode: 'insensitive' } },
             { actor_email: { contains: 'search-term', mode: 'insensitive' } },
             { request_id: { contains: 'search-term', mode: 'insensitive' } },
           ],
@@ -194,6 +243,24 @@ describe('AuditService', () => {
         skip: 10,
         take: 10,
         orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+      }),
+    );
+  });
+
+  it('lists the distinct entity types of the tenant only', async () => {
+    prisma.auditLog.findMany.mockResolvedValue([
+      { entity_type: 'CUSTOMER' },
+      { entity_type: 'Customer' },
+      { entity_type: 'Invoice' },
+    ]);
+
+    await expect(service.findEntityTypes()).resolves.toEqual({
+      data: ['Customer', 'Invoice'],
+    });
+    expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-123' },
+        distinct: ['entity_type'],
       }),
     );
   });

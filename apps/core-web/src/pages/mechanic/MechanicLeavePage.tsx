@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { type LeaveRequest, useCancelLeave, useHrMe, useMyLeave } from '@/api/hr'
+import { leaveCancelDescription } from '@/features/actions/hr-actions'
 import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -25,6 +26,7 @@ import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
+import { ownAverageWorkday } from '@/pages/hr/leave-employees'
 import { RemainingLeaveBadge } from '@/pages/hr/RemainingLeaveBadge'
 import { canCancelOwnLeave, mergeLeaveBookings, sortLeaveNewestFirst } from './mechanic-leave'
 
@@ -62,12 +64,16 @@ function BookingCard({
 
 function CancelDialog({
   booking,
+  employeeName,
+  avgMinutesPerWorkday,
   isPending,
   onClose,
   onConfirm,
   t,
 }: {
   booking: LeaveRequest | null
+  employeeName: string
+  avgMinutesPerWorkday: number
   isPending: boolean
   onClose: () => void
   onConfirm: (booking: LeaveRequest) => void
@@ -78,7 +84,17 @@ function CancelDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('leave.cancelConfirmTitle')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('leave.cancelConfirmDescription')}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {booking
+              ? leaveCancelDescription(t, {
+                  employeeName: booking.employee?.name ?? employeeName,
+                  startOn: booking.startOn,
+                  endOn: booking.endOn,
+                  minutesCharged: booking.minutesCharged,
+                  avgMinutesPerWorkday,
+                })
+              : null}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className='min-h-11'>{t('leave.mechanic.keep')}</AlertDialogCancel>
@@ -160,7 +176,7 @@ function useMechanicLeave(t: TFunction<'hr'>) {
   const [toCancel, setToCancel] = useState<LeaveRequest | null>(null)
 
   const confirmCancel = (booking: LeaveRequest) =>
-    cancelLeave.mutate(booking.id, {
+    cancelLeave.mutate({ id: booking.id }, {
       onSuccess: () => {
         setToCancel(null)
         toast.success(t('leave.mechanic.cancelled'))
@@ -234,13 +250,15 @@ function MechanicLeaveContent() {
         <LeaveBookingSheet
           open={sheetOpen}
           onOpenChange={setSheetOpen}
-          employee={hrMe.data.employee}
+          employee={{ ...hrMe.data.employee, averageWorkdayMinutes: ownAverageWorkday(hrMe.data) }}
           employees={[]}
           timezone={leave.timezone}
         />
       ) : null}
       <CancelDialog
         booking={leave.toCancel}
+        employeeName={hrMe.data?.employee.name ?? t('leave.bookingSheet.employeeFallback')}
+        avgMinutesPerWorkday={hrMe.data?.averageWorkdayMinutes ?? 0}
         isPending={leave.isCancelling}
         onClose={() => leave.setToCancel(null)}
         onConfirm={leave.confirmCancel}

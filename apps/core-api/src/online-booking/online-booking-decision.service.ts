@@ -1,3 +1,4 @@
+import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
 import {
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
   WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
@@ -844,6 +845,11 @@ export class OnlineBookingDecisionService {
       throw customerCandidates(candidates);
     }
     const { first, last } = splitName(request.customer_name);
+    assertCustomerNamePresent({
+      type: 'PRIVATE',
+      first_name: request.customer_name.trim() ? first : '',
+      last_name: request.customer_name.trim() ? last : '',
+    });
     const created = await tx.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,

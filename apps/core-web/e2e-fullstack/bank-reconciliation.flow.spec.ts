@@ -105,6 +105,8 @@ test.describe('Bank reconciliation keyboard review flow (AUT-1004 Scenarios 2, 3
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
+    // Below lg the detail opens as a sheet after tapping the row (AUT-1330).
+    await firstOption.click()
     const confirmBtn = page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })
     const ignoreBtn = page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore })
     await confirmBtn.scrollIntoViewIfNeeded()

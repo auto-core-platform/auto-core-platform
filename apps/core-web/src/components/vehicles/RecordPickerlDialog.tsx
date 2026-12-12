@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCreateVehicleInspectionRecord, type CreateVehicleInspectionRecordDto } from '@/api/vehicle-inspection-records'
@@ -124,12 +125,7 @@ export function RecordPickerlDialog({
           <PickerlOpenOrder link={orderLink} />
           <div className='grid gap-2'>
             <Label htmlFor='pickerl-inspected-on'>{t('vehicles:recordPickerlDialog.inspectedOn')}</Label>
-            <Input
-              id='pickerl-inspected-on'
-              type='date'
-              value={inspectedOn}
-              onChange={(event) => setInspectedOn(event.target.value)}
-            />
+            <DateField id='pickerl-inspected-on' value={inspectedOn} onChange={setInspectedOn} />
           </div>
           <div className='grid grid-cols-2 gap-3'>
             <div className='grid gap-2'>

@@ -25,7 +25,7 @@ export default function HrLayout() {
 
   return (
     <div className='space-y-6'>
-      <PageHeader className='mb-0' title={t('layout.title')} description={t('layout.description')} />
+      <PageHeader className='mb-0' title={t('layout.title')} />
 
       <nav aria-label={t('layout.sectionsAria')} className='flex gap-1 border-b border-border'>
         {hrTabKeys.map((tab) => (

@@ -194,6 +194,66 @@ describe('ImportController', () => {
     });
   });
 
+  describe('listRows', () => {
+    it('forwards no filters unchanged when called without parameters', () => {
+      controller.listRows('job-1');
+
+      expect(mockImportService.listJobRows).toHaveBeenCalledWith('job-1', {
+        page: undefined,
+        limit: undefined,
+        action: undefined,
+        hasErrors: false,
+      });
+    });
+
+    it('forwards valid page, limit, action and hasErrors', () => {
+      controller.listRows('job-1', '2', '50', 'UPDATE', 'true');
+
+      expect(mockImportService.listJobRows).toHaveBeenCalledWith('job-1', {
+        page: 2,
+        limit: 50,
+        action: ImportRowAction.UPDATE,
+        hasErrors: true,
+      });
+    });
+
+    it.each(Object.values(ImportRowAction))('accepts action %s', (action) => {
+      controller.listRows('job-1', undefined, undefined, action);
+
+      expect(mockImportService.listJobRows).toHaveBeenCalledWith(
+        'job-1',
+        expect.objectContaining({ action }),
+      );
+    });
+
+    it.each(['abc', '0', '-1', '1.5', 'Infinity'])(
+      'rejects page=%s with 400',
+      (page) => {
+        expect(() => controller.listRows('job-1', page)).toThrow(
+          BadRequestException,
+        );
+        expect(mockImportService.listJobRows).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['abc', '0', '-1', '1.5', 'Infinity', '201'])(
+      'rejects limit=%s with 400',
+      (limit) => {
+        expect(() => controller.listRows('job-1', '1', limit)).toThrow(
+          BadRequestException,
+        );
+        expect(mockImportService.listJobRows).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects an unknown action with 400', () => {
+      expect(() =>
+        controller.listRows('job-1', undefined, undefined, 'FOO'),
+      ).toThrow(BadRequestException);
+      expect(mockImportService.listJobRows).not.toHaveBeenCalled();
+    });
+  });
+
   describe('listEntityTypes', () => {
     it('wraps the registry entries from the service in a data envelope', () => {
       const entries = [

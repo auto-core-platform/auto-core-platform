@@ -23,8 +23,27 @@ describe('TyreReport', () => {
       expect(screen.queryByText(label)).not.toBeInTheDocument()
       expect(within(wheel).getByLabelText(label)).toBeInTheDocument()
     } else {
-      expect(within(wheel).getByText(label)).toBeVisible()
+      expect(screen.getAllByText(label)).toHaveLength(1)
+      expect(within(wheel).queryByText(label)).not.toBeInTheDocument()
+      expect(within(wheel).getByLabelText(label)).toBeInTheDocument()
     }
+  })
+
+  it('labels each wheel when the wheels differ from the set status, so a single urgent wheel stands out', () => {
+    const [first, second] = measurement.wheels
+    const urgent = { ...first, evaluation: { ...first.evaluation, status: 'URGENT' as const } }
+    const good = { ...second, evaluation: { ...second.evaluation, status: 'GOOD' as const } }
+    render(<TyreReport measurement={{ ...measurement, worstStatus: 'URGENT', wheels: [urgent, good] }} />)
+    const urgentWheel = screen.getByRole('article', { name: 'Vorne links' })
+    expect(within(urgentWheel).getByText('Dringender Handlungsbedarf')).toBeVisible()
+    expect(urgentWheel).toHaveClass('text-destructive')
+    expect(within(screen.getByRole('article', { name: 'Vorne rechts' })).queryByText('Dringender Handlungsbedarf')).not.toBeInTheDocument()
+  })
+
+  it('shows an urgent set status once when every wheel is urgent', () => {
+    const wheels = measurement.wheels.map((wheel) => ({ ...wheel, evaluation: { ...wheel.evaluation, status: 'URGENT' as const } }))
+    render(<TyreReport measurement={{ ...measurement, worstStatus: 'URGENT', wheels }} />)
+    expect(screen.getAllByText('Dringender Handlungsbedarf')).toHaveLength(1)
   })
 
   it('highlights the minimum supplied by the server and translates reasons and DOT age', () => {

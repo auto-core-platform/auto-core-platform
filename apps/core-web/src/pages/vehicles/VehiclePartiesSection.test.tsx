@@ -120,25 +120,31 @@ describe('VehiclePartiesSection', () => {
     vi.clearAllMocks()
   })
 
-  it('shows the active OWNER as main contact and lists active parties by role', () => {
+  it('lists a different OWNER and the other active parties once each by role', () => {
     mockParties([activeOwner, activeDriver])
     renderSection()
 
-    // The main contact link and the owner's row in the active table both point at the owner.
-    const ownerLinks = screen.getAllByRole('link', { name: 'Erika Muster' })
-    expect(ownerLinks).toHaveLength(2)
-    expect(ownerLinks[0]).toHaveAttribute('href', '/customers/cust-owner')
-    expect(screen.queryByText(/Kein aktiver Halter hinterlegt/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Erika Muster' })).toHaveLength(1)
+    expect(screen.queryByText('Hauptkontakt')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Beispiel GmbH' })).toHaveAttribute('href', '/customers/cust-fleet')
     expect(screen.getByText('Fahrer')).toBeInTheDocument()
   })
 
-  it('falls back to the vehicle customer when no active OWNER party exists', () => {
+  it('does not repeat the vehicle customer as OWNER row, but keeps their other roles', () => {
+    const sameOwner = party({ id: 'p-same', customer_id: 'cust-vehicle', customer: { ...owner, id: 'cust-vehicle' } })
+    const sameDriver = party({ id: 'p-drv', role: 'DRIVER', customer_id: 'cust-vehicle', customer: { ...owner, id: 'cust-vehicle' } })
+    mockParties([sameOwner, sameDriver])
+    renderSection()
+
+    expect(screen.queryByText('Halter')).not.toBeInTheDocument()
+    expect(screen.getByText('Fahrer')).toBeInTheDocument()
+  })
+
+  it('shows no owner sentence when no active OWNER party exists', () => {
     mockParties([endedPreviousOwner])
     renderSection()
 
-    expect(screen.getByRole('link', { name: 'Vera Fallback' })).toBeInTheDocument()
-    expect(screen.getByText(/Kein aktiver Halter hinterlegt/)).toBeInTheDocument()
+    expect(screen.queryByText(/Kein aktiver Halter hinterlegt/)).not.toBeInTheDocument()
   })
 
   it('keeps ended parties, previous owners included, in the collapsible history', () => {

@@ -76,8 +76,8 @@ async function openSheet(page: Page, width: number, startOn = '2026-12-21', endO
   await page.setViewportSize({ width, height: 812 })
   await new AutoCorePage(page, '').navigate('/hr/leave')
   await page.getByRole('button', { name: '+ Urlaub' }).first().click()
-  await page.getByRole('dialog').getByLabel('Beginn').fill(startOn)
-  await page.getByRole('dialog').getByLabel('Ende').fill(endOn)
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Beginn', exact: true }).fill(startOn)
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Ende', exact: true }).fill(endOn)
 }
 
 /** Console errors, page errors and failed (>= 400) responses of the flow. */

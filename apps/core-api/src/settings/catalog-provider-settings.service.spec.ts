@@ -23,6 +23,7 @@ const mockPrisma = {
     update: jest.fn(),
   },
   catalogOemConcern: {
+    updateMany: jest.fn(),
     upsert: jest.fn(),
     findMany: jest.fn(),
     findFirst: jest.fn(),
@@ -88,6 +89,7 @@ describe('CatalogProviderSettingsService', () => {
         labor_adapter_id: SANDBOX_CATALOG_ADAPTER_IDS.OEM_STELLANTIS_LABOR,
         parts_credentials_secret_ref: null,
         labor_credentials_secret_ref: null,
+        aw_minutes: 5,
         memberMakes: [
           { brand: { id: 10, name: 'Peugeot' } },
           { brand: { id: 11, name: 'Citroën' } },
@@ -102,6 +104,7 @@ describe('CatalogProviderSettingsService', () => {
     expect(result.oemConcerns).toHaveLength(1);
     expect(result.oemConcerns[0]).toMatchObject({
       code: 'STELLANTIS',
+      awMinutes: 5,
     });
     expect(result.oemConcerns[0].memberMakes).toEqual([
       { id: 11, name: 'Citroën' },
@@ -248,6 +251,39 @@ describe('CatalogProviderSettingsService', () => {
     expect(mockPrisma.catalogOemConcernMake.upsert).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['sets the concern AW minutes', 5],
+    ['resets the concern AW minutes to the tenant default', null],
+  ])('%s', async (_name, awMinutes) => {
+    mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
+      id: 'settings-1',
+      tenant_id: tenantId,
+      defaultLaborCategory: null,
+      aw_minutes: 6,
+    });
+    mockPrisma.catalogProviderSettings.findFirstOrThrow.mockResolvedValue({
+      id: 'settings-1',
+      tenant_id: tenantId,
+      defaultLaborCategory: null,
+      aw_minutes: 6,
+      updatedAt: new Date('2026-08-28T00:00:00.000Z'),
+    });
+    mockPrisma.catalogOemConcernMake.findMany.mockResolvedValue([]);
+    mockPrisma.catalogOemConcern.findFirst.mockResolvedValue({
+      id: 'concern-stellantis',
+    });
+    mockPrisma.catalogOemConcern.findMany.mockResolvedValue([]);
+
+    await service.updateSettings({
+      oemConcerns: [{ code: 'STELLANTIS', memberBrandIds: [], awMinutes }],
+    });
+
+    expect(mockPrisma.catalogOemConcern.updateMany).toHaveBeenCalledWith({
+      where: { id: 'concern-stellantis', tenant_id: tenantId },
+      data: { aw_minutes: awMinutes },
+    });
+  });
+
   it('rejects assigning a make that belongs to another concern', async () => {
     mockPrisma.catalogOemConcern.upsert.mockResolvedValue({});
     mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
@@ -364,6 +400,93 @@ describe('CatalogProviderSettingsService', () => {
       }),
     ).rejects.toThrow(BadRequestException);
   });
+});
+
+describe('CatalogProviderSettingsService.testConnection', () => {
+  const service = new CatalogProviderSettingsService(
+    mockPrisma as unknown as PrismaService,
+    mockTenantContext as unknown as TenantContextService,
+  );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockTenantContext.getTenantId.mockResolvedValue(tenantId);
+  });
+
+  function stubSettings(overrides: Record<string, unknown>) {
+    mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
+      id: 'settings-1',
+      tenant_id: tenantId,
+      default_identity_adapter_id: null,
+      default_parts_aftermarket_adapter_id:
+        SANDBOX_CATALOG_ADAPTER_IDS.AFTERMARKET_PARTS,
+      default_labor_aftermarket_adapter_id: 'removed-adapter',
+      identity_credentials_secret_ref: 'secret://never-returned',
+      defaultLaborCategory: null,
+      ...overrides,
+    });
+  }
+
+  it('reports each slot and scopes the lookup to the tenant without leaking credentials', async () => {
+    stubSettings({});
+
+    const result = await service.testConnection();
+
+    expect(
+      mockPrisma.catalogProviderSettings.findFirst.mock.calls[0][0].where,
+    ).toEqual({ tenant_id: tenantId });
+    expect(result.checks).toEqual([
+      {
+        slot: 'identity',
+        adapterId: null,
+        status: 'not_configured',
+        code: 'not_configured',
+      },
+      {
+        slot: 'partsAftermarket',
+        adapterId: SANDBOX_CATALOG_ADAPTER_IDS.AFTERMARKET_PARTS,
+        status: 'ok',
+        code: 'ok',
+      },
+      {
+        slot: 'laborAftermarket',
+        adapterId: 'removed-adapter',
+        status: 'error',
+        code: 'adapter_unknown',
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('secret://');
+  });
+});
+
+describe('CatalogProviderSettingsController test-connection auth', () => {
+  it.each(['SALES', 'TECH', 'ACCOUNTING'])(
+    'refuses test-connection for %s',
+    async (role) => {
+      const resolver = new PermissionResolver({
+        tenantMember: {
+          findFirst: async () => ({ role, demo_access_expires_at: null }),
+        },
+      } as never);
+      const guard = new PermissionGuard(resolver);
+      const context = {
+        getClass: () => CatalogProviderSettingsController,
+        getHandler: () =>
+          CatalogProviderSettingsController.prototype.testConnection,
+        switchToHttp: () => ({
+          getRequest: () => ({
+            method: 'POST',
+            path: '/api/settings/catalog-providers/test-connection',
+            user: { tenantId, userId: 'member-1', role },
+          }),
+        }),
+      } as unknown as ExecutionContext;
+
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
 });
 
 describe('CatalogProviderSettingsController auth', () => {

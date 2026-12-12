@@ -5,13 +5,18 @@ import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { Access } from '@/access/access'
+import { useEmployees } from '@/api/employees'
+import { useHrMe } from '@/api/hr'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
-import { canBookLeave, canCreateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
+import { formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { approxLeaveDays } from '@/lib/hr-leave-minutes'
+import { canBookLeave, canCreateEmployee, canUpdateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
+import { toLeaveEmployees } from '@/pages/hr/leave-employees'
 import { usePublishMountedRecordActions } from './use-current-record-actions'
-import { useActionParamDispatch } from './use-action-dialog-param'
+import { useActionParamDispatch, type ActionParamEdit } from './use-action-dialog-param'
 
 let hrLeavePageActionsHidden = false
 
@@ -28,12 +33,24 @@ export type HrPageActionContext = RecordActionNavigation & {
   onOpenCreate?: () => void
   onPreviousMonth?: () => void
   onNextMonth?: () => void
+  onCurrentMonth?: () => void
   onPreviousYear?: () => void
   onNextYear?: () => void
 }
 
+/** What the cancel question names, so a right-click on a long list cannot hit the wrong booking. */
+export type HrLeaveCancelSummary = {
+  employeeName: string
+  startOn: string
+  endOn: string
+  minutesCharged: number
+  /** Unknown (0) keeps the charged minutes instead of days. */
+  avgMinutesPerWorkday: number
+}
+
 export type HrLeaveCancelRecord = {
   id: string
+  summary: HrLeaveCancelSummary
   canCancel: boolean
   /** BOOKED leave only (the backend rejects updates of cancelled leave). */
   canEdit: boolean
@@ -44,6 +61,57 @@ type CancelableLeaveBooking = {
   status: string
   employeeId: string
   startOn: string
+  endOn: string
+  minutesCharged: number
+  employee?: { name: string }
+}
+
+type LeaveCancelEmployee = { id: string; name: string; averageWorkdayMinutes?: number }
+
+function toCancelSummary(
+  booking: CancelableLeaveBooking,
+  employees: readonly LeaveCancelEmployee[],
+  fallbackName: string,
+): HrLeaveCancelSummary {
+  const owner = employees.find((employee) => employee.id === booking.employeeId)
+  return {
+    employeeName: booking.employee?.name ?? owner?.name ?? fallbackName,
+    startOn: booking.startOn,
+    endOn: booking.endOn,
+    minutesCharged: booking.minutesCharged,
+    avgMinutesPerWorkday: owner?.averageWorkdayMinutes ?? 0,
+  }
+}
+
+const NO_CANCEL_SUMMARY: HrLeaveCancelSummary = {
+  employeeName: '',
+  startOn: '',
+  endOn: '',
+  minutesCharged: 0,
+  avgMinutesPerWorkday: 0,
+}
+
+/** Names and workday lengths of the bookings' owners (the cancel question names them); same queries as the page. */
+function useLeaveCancelEmployees(): LeaveCancelEmployee[] {
+  const listed = useEmployees({ includeInactive: false, limit: 100 }).data?.data
+  const me = useHrMe().data
+  return useMemo(() => toLeaveEmployees(listed ?? [], me), [listed, me])
+}
+
+/** The cancel question naming employee, period and days (registry dialog and mechanic dialog). */
+export function leaveCancelDescription(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
+  return t('leave.cancelConfirmDescription', {
+    employee: summary.employeeName,
+    from: formatIsoDateOnly(summary.startOn),
+    to: formatIsoDateOnly(summary.endOn),
+    days: cancelDaysText(t, summary),
+  })
+}
+
+function cancelDaysText(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
+  const days = approxLeaveDays(summary.minutesCharged, summary.avgMinutesPerWorkday)
+  if (days === null) return t('leaveMinutes.min', { count: summary.minutesCharged })
+  return t('leaveMinutes.days', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })
 }
 
 function canCancelLeaveBooking(
@@ -65,7 +133,7 @@ function withSelectedBooking(
 }
 
 export type HrLeaveCancelContext = {
-  onCancel: (bookingId: string) => void | Promise<void>
+  onCancel: (bookingId: string, reason?: string) => void | Promise<void>
   onEdit: (bookingId: string) => void
 }
 
@@ -89,6 +157,23 @@ export function createHrEmployeeActions(t: TFunction<'hr'>) {
   return { create }
 }
 
+export type HrEmployeeDeactivateRecord = { id: string; isActive: boolean }
+export type HrEmployeeDeactivateContext = { onDeactivate: (employeeId: string) => void }
+
+/** Cmd+K and row menu: opens the same deactivate dialog, whose confirmation shows the Rückgängig toast. */
+export function createHrEmployeeDeactivateAction(
+  t: TFunction<'hr'>,
+): EntityActionDefinition<HrEmployeeDeactivateRecord, HrEmployeeDeactivateContext> {
+  return {
+    id: ENTITY_ACTION_IDS.hrEmployeeDeactivate,
+    kind: 'run',
+    label: t('employees.deactivate'),
+    isAllowed: canUpdateEmployee,
+    isEnabled: (record) => record.isActive,
+    run: (record, { onDeactivate }) => onDeactivate(record.id),
+  }
+}
+
 export function createHrLeavePageActions(t: TFunction<'hr'>) {
   const book: EntityActionDefinition<object, HrPageActionContext> = {
     id: ENTITY_ACTION_IDS.hrLeaveBook,
@@ -109,7 +194,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
   const previousMonth: EntityActionDefinition<object, HrPageActionContext> = {
     id: ENTITY_ACTION_IDS.hrLeavePreviousMonth,
     kind: 'run',
-    label: t('leave.previous'),
+    label: t('leave.previousMonth'),
     icon: ChevronLeft,
     isAllowed: canViewTeamLeave,
     isEnabled: () => true,
@@ -125,7 +210,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
   const nextMonth: EntityActionDefinition<object, HrPageActionContext> = {
     id: ENTITY_ACTION_IDS.hrLeaveNextMonth,
     kind: 'run',
-    label: t('leave.next'),
+    label: t('leave.nextMonth'),
     icon: ChevronRight,
     isAllowed: canViewTeamLeave,
     isEnabled: () => true,
@@ -135,6 +220,21 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
         return
       }
       openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveNextMonth, context)
+    },
+  }
+
+  const currentMonth: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeaveCurrentMonth,
+    kind: 'run',
+    label: t('leave.currentMonth'),
+    isAllowed: canViewTeamLeave,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onCurrentMonth) {
+        context.onCurrentMonth()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveCurrentMonth, context)
     },
   }
 
@@ -170,7 +270,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     },
   }
 
-  return { book, previousMonth, nextMonth, previousYear, nextYear }
+  return { book, previousMonth, nextMonth, currentMonth, previousYear, nextYear }
 }
 
 /** The registry cancel action with its record and context, for the booking detail sheet. */
@@ -209,14 +309,15 @@ export function createHrLeaveCancelAction(
     kind: 'run',
     label: t('leave.cancel'),
     destructive: true,
-    confirm: {
+    confirm: ({ summary }) => ({
       title: t('leave.cancelConfirmTitle'),
-      description: t('leave.cancelConfirmDescription'),
+      description: leaveCancelDescription(t, summary),
       confirmLabel: t('leave.cancel'),
-    },
+      reason: { label: t('leave.cancelReasonLabel'), placeholder: t('leave.cancelReasonPlaceholder'), maxLength: 500 },
+    }),
     isAllowed: canBookLeave,
     isEnabled: (record) => record.canCancel,
-    run: (record, { onCancel }) => onCancel(record.id),
+    run: (record, { onCancel }, input) => onCancel(record.id, input?.reason),
   }
 }
 
@@ -229,8 +330,35 @@ type LeaveRegistryParams = {
   isManager: boolean
   employeeId: string | undefined
   today: string
-  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
+  cancelLeave: (variables: { id: string; reason?: string }, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
   onCancelled: () => void
+}
+
+type LeaveCancelRecordsParams = Pick<
+  LeaveRegistryParams,
+  't' | 'isMissingEmployee' | 'bookings' | 'selectedBooking' | 'isManager' | 'employeeId' | 'today'
+> & { selectedId: string | null }
+
+function useLeaveCancelRecords({
+  t,
+  isMissingEmployee,
+  bookings,
+  selectedBooking,
+  isManager,
+  employeeId,
+  today,
+  selectedId,
+}: LeaveCancelRecordsParams): HrLeaveCancelRecord[] {
+  const employees = useLeaveCancelEmployees()
+  return useMemo(
+    () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
+      id: booking.id,
+      summary: toCancelSummary(booking, employees, t('leave.bookingSheet.employeeFallback')),
+      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
+      canEdit: booking.status === 'BOOKED' && booking.id === selectedId,
+    })),
+    [bookings, employeeId, employees, isManager, isMissingEmployee, selectedBooking, selectedId, t, today],
+  )
 }
 
 function useLeaveCancelActions({
@@ -245,8 +373,8 @@ function useLeaveCancelActions({
   cancelLeave,
   onCancelled,
 }: LeaveRegistryParams) {
-  const onCancel = useCallback((bookingId: string) => {
-    cancelLeave(bookingId, {
+  const onCancel = useCallback((bookingId: string, reason?: string) => {
+    cancelLeave({ id: bookingId, reason }, {
       onSuccess: onCancelled,
       onError: (error) => {
         toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
@@ -263,17 +391,10 @@ function useLeaveCancelActions({
   const editAction = useMemo(() => createHrLeaveEditAction(t), [t])
   const cancelDefinitions = useMemo(() => [editAction, cancelAction], [editAction, cancelAction])
   const cancelContext = useMemo(() => ({ onCancel, onEdit }), [onCancel, onEdit])
-  const cancelRecords = useMemo(
-    () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
-      id: booking.id,
-      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
-      canEdit: booking.status === 'BOOKED' && booking.id === selectedId,
-    })),
-    [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, selectedId, today],
-  )
+  const cancelRecords = useLeaveCancelRecords({ t, isMissingEmployee, bookings, selectedBooking, isManager, employeeId, today, selectedId })
   usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.bookingSheet.viewTitle'))
   const leaveCancelActions = useCallback((row: { id: string }) => {
-    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false, canEdit: false }
+    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, summary: NO_CANCEL_SUMMARY, canCancel: false, canEdit: false }
     return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
       id: action.id,
       label: action.label,
@@ -297,12 +418,25 @@ function useLeaveCancelActions({
   return { leaveCancelActions, sheetCancel }
 }
 
+/** Months to move per leave action id (`null` = back to the current month) and years to move per id. */
+const MONTH_ACTION_OFFSETS = new Map<string, number | null>([
+  [ENTITY_ACTION_IDS.hrLeavePreviousMonth, -1],
+  [ENTITY_ACTION_IDS.hrLeaveNextMonth, 1],
+  [ENTITY_ACTION_IDS.hrLeaveCurrentMonth, null],
+])
+const YEAR_ACTION_OFFSETS = new Map<string, number>([
+  [ENTITY_ACTION_IDS.hrLeavePreviousYear, -1],
+  [ENTITY_ACTION_IDS.hrLeaveNextYear, 1],
+])
+
 export function useHrLeaveRegistryActions({
   t,
   isMissingEmployee,
   showsTeamLeave,
   openCreateSheet,
   shiftMonthBy,
+  goToCurrentMonth,
+  editMonthParams,
   shiftYearBy,
   access,
   bookings,
@@ -316,6 +450,8 @@ export function useHrLeaveRegistryActions({
   showsTeamLeave: boolean
   openCreateSheet: () => void
   shiftMonthBy: (offset: number) => void
+  goToCurrentMonth: () => void
+  editMonthParams: (offset: number | null) => ActionParamEdit
   shiftYearBy: (offset: number) => void
 }) {
   const navigate = useNavigate()
@@ -330,10 +466,11 @@ export function useHrLeaveRegistryActions({
       onOpenCreate: openCreateSheet,
       onPreviousMonth,
       onNextMonth,
+      onCurrentMonth: goToCurrentMonth,
       onPreviousYear,
       onNextYear,
     }),
-    [navigate, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet],
+    [goToCurrentMonth, navigate, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet],
   )
   const dispatchLeaveAction = useCallback(
     (actionId: string) => {
@@ -342,25 +479,16 @@ export function useHrLeaveRegistryActions({
         openCreateSheet()
         return true
       }
-      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousMonth && showsTeamLeave) {
-        onPreviousMonth()
-        return true
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextMonth && showsTeamLeave) {
-        onNextMonth()
-        return true
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousYear) {
-        onPreviousYear()
-        return true
-      }
-      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextYear) {
-        onNextYear()
+      const monthOffset = MONTH_ACTION_OFFSETS.get(actionId)
+      if (monthOffset !== undefined) return showsTeamLeave && editMonthParams(monthOffset)
+      const yearOffset = YEAR_ACTION_OFFSETS.get(actionId)
+      if (yearOffset !== undefined) {
+        shiftYearBy(yearOffset)
         return true
       }
       return false
     },
-    [isMissingEmployee, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet, showsTeamLeave],
+    [editMonthParams, isMissingEmployee, openCreateSheet, shiftYearBy, showsTeamLeave],
   )
   useActionParamDispatch(dispatchLeaveAction)
   useEffect(() => {

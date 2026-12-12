@@ -23,6 +23,8 @@ export interface ReceiptSummary {
   lineCount: number
   pendingQuantity: number
   pendingAmount: number
+  /** Distinct catalog units of the receipt's open lines, sorted. */
+  units: string[]
 }
 
 export interface StagedBillItem {

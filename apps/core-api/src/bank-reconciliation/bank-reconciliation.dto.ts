@@ -45,6 +45,12 @@ export class BankStatementImportResponseDto {
   importedCount!: number;
 
   @ApiProperty()
+  importedCreditCount!: number;
+
+  @ApiProperty()
+  importedDebitCount!: number;
+
+  @ApiProperty()
   duplicateCount!: number;
 
   @ApiProperty()

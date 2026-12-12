@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { followUpInDays, PICKERL_NOTE_MAX_LENGTH, type FollowUpDraft } from './pickerl-follow-up'
+import { Textarea } from '@/components/ui/textarea'
 
 type PickerlFollowUpFieldsProps = { draft: FollowUpDraft }
 
@@ -14,7 +15,7 @@ export function PickerlFollowUpFields({ draft }: PickerlFollowUpFieldsProps) {
     <>
       <div className="space-y-2">
         <Label htmlFor="pickerl-contact-note">{t('pickerlDue.contactDialog.note')}</Label>
-        <textarea
+        <Textarea
           id="pickerl-contact-note"
           value={note}
           maxLength={PICKERL_NOTE_MAX_LENGTH}

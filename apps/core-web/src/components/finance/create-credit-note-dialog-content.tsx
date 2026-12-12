@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -76,6 +77,94 @@ function CreditPreview({
       {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
     </p>
   )
+}
+
+/** First reason that blocks creating the draft; null when the form may be submitted. */
+function submitBlocker(
+  reason: string,
+  mode: 'FULL' | 'PARTIAL',
+  selectedCount: number,
+  invalidCount: number,
+): SubmitBlocker | null {
+  if (!reason.trim()) return 'reason'
+  if (mode !== 'PARTIAL') return null
+  if (selectedCount === 0) return 'partialRequired'
+  return invalidCount > 0 ? 'fixQuantities' : null
+}
+
+function ReasonField({
+  inputRef,
+  value,
+  invalid,
+  onChange,
+}: {
+  inputRef: React.Ref<HTMLInputElement>
+  value: string
+  invalid: boolean
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <>
+      <Label htmlFor="credit-reason" className="after:ml-0.5 after:text-destructive after:content-['*']">
+        {t('columns.reason')}
+      </Label>
+      <Input
+        id="credit-reason"
+        ref={inputRef}
+        value={value}
+        aria-required
+        aria-invalid={invalid}
+        aria-describedby={invalid ? 'credit-reason-error' : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={t('creditNotes.createDialog.reasonPlaceholder')}
+      />
+      {invalid ? (
+        <p id="credit-reason-error" role="alert" className="text-xs text-destructive">
+          {t('creditNotes.createDialog.toast.reasonRequired')}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+function QuantityError({
+  blocker,
+  errorRef,
+}: {
+  blocker: 'partialRequired' | 'fixQuantities' | null
+  errorRef: React.Ref<HTMLParagraphElement>
+}) {
+  const { t } = useTranslation('finance')
+  if (!blocker) return null
+  return (
+    <p ref={errorRef} tabIndex={-1} role="alert" className="text-xs text-destructive">
+      {t(`creditNotes.createDialog.toast.${blocker}`)}
+    </p>
+  )
+}
+
+type SubmitBlocker = 'reason' | 'partialRequired' | 'fixQuantities'
+
+/** Which submit blocker is shown inline, plus the refs to move focus to its message. */
+function useSubmitGuard(open: boolean, reason: string, mode: 'FULL' | 'PARTIAL', selectedCount: number, invalidCount: number) {
+  const [submitError, setSubmitError] = React.useState<SubmitBlocker | null>(null)
+  const reasonRef = React.useRef<HTMLInputElement>(null)
+  const quantityErrorRef = React.useRef<HTMLParagraphElement>(null)
+  React.useEffect(() => {
+    if (open) setSubmitError(null)
+  }, [open])
+  const liveBlocker = submitBlocker(reason, mode, selectedCount, invalidCount)
+  const reasonInvalid = submitError === 'reason' && liveBlocker === 'reason'
+  const quantityError = submitError !== 'reason' && liveBlocker === submitError ? liveBlocker : null
+  /** True when submitting may go ahead; otherwise shows the blocker inline and focuses it. */
+  const check = () => {
+    setSubmitError(liveBlocker)
+    if (!liveBlocker) return true
+    window.setTimeout(() => (liveBlocker === 'reason' ? reasonRef : quantityErrorRef).current?.focus(), 0)
+    return false
+  }
+  return { reasonRef, quantityErrorRef, reasonInvalid, quantityError, check }
 }
 
 export function CreateCreditNoteDialog({
@@ -155,6 +244,8 @@ export function CreateCreditNoteDialog({
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
+  const guard = useSubmitGuard(open, reason, mode, selectedPartialLines.length, partialLineErrors.size)
+
   const invoiceDate = invoice.date.slice(0, 10)
   const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
   // The invoice date was set in the site time zone, so it is never in the future for the API even when the
@@ -164,22 +255,7 @@ export function CreateCreditNoteDialog({
 
   const handleCreate = async () => {
     if (dateInvalid) return
-    if (!reason.trim()) {
-      toast.error(t('creditNotes.createDialog.toast.reasonRequired'))
-      return
-    }
-
-    if (mode === 'PARTIAL') {
-      if (selectedPartialLines.length === 0) {
-        toast.error(t('creditNotes.createDialog.toast.partialRequired'))
-        return
-      }
-
-      if (partialLineErrors.size > 0) {
-        toast.error(t('creditNotes.createDialog.toast.fixQuantities'))
-        return
-      }
-    }
+    if (!guard.check()) return
 
     try {
       const creditNote = await createMutation.mutateAsync({
@@ -220,15 +296,14 @@ export function CreateCreditNoteDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-2">
             <Label htmlFor="credit-date">{t('creditNotes.createDialog.creditDate')}</Label>
-            <Input
+            <DateField
               id="credit-date"
-              type="date"
-              min={invoiceDate}
-              max={latestDate}
+              minDate={invoiceDate}
+              maxDate={latestDate}
               value={date}
               aria-invalid={dateInvalid}
               aria-describedby={dateInvalid ? 'credit-date-hint' : undefined}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={setDate}
             />
             {dateInvalid ? (
               <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
@@ -240,13 +315,7 @@ export function CreateCreditNoteDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="credit-reason">{t('columns.reason')}</Label>
-            <Input
-              id="credit-reason"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder={t('creditNotes.createDialog.reasonPlaceholder')}
-            />
+            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} onChange={setReason} />
           </div>
 
           <div className="space-y-2">
@@ -279,6 +348,7 @@ export function CreateCreditNoteDialog({
               onPartialLinesChange={setPartialLines}
             />
           ) : null}
+          <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
           <CreditPreview
             mode={mode}
             remainingLines={creditContext?.remainingLines}

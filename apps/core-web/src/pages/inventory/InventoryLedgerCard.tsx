@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { formatCurrency, formatDateTime } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { LedgerReference } from './LedgerReference'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -43,7 +43,7 @@ function highlightProps(transactionId: string, highlightId?: string) {
 
 function formatUnitCost(costBasis: string | null | undefined, emDash: string): string {
   if (costBasis === null || costBasis === undefined) return emDash
-  return `${formatNumber(costBasis, { minimumFractionDigits: 2, maximumFractionDigits: 4 })} €`
+  return formatCurrency(costBasis, 'EUR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 }
 
 function formatExtendedValue(extendedValue: string | null | undefined, emDash: string): string {

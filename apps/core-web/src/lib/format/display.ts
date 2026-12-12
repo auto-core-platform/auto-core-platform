@@ -44,12 +44,13 @@ export function formatQuantityInput(value: number | string | null | undefined): 
 export function formatCurrency(
   amount: number | string | null | undefined,
   currency = 'EUR',
+  fractionDigits?: { minimumFractionDigits?: number; maximumFractionDigits?: number },
 ): string {
   const parsed = parseFiniteNumber(amount)
   if (parsed == null) {
     return missingPlaceholder()
   }
-  return formatWithIntlCurrency(parsed, currency)
+  return formatWithIntlCurrency(parsed, currency, fractionDigits)
 }
 
 export function formatPercent(

@@ -42,7 +42,7 @@ test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
     await page.goto(READINESS_URL);
     await page.waitForLoadState('networkidle');
 
-    await expect(page.getByText('Keine Belege entsprechen diesen Filtern.')).toBeVisible();
+    await expect(page.getByText(/Im Zeitraum \d{2}\.\d{2}\.\d{4}–\d{2}\.\d{2}\.\d{4} gibt es keine Belege\./)).toBeVisible();
     await testInfo.attach('purchase-bills-empty-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',

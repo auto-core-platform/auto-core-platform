@@ -39,6 +39,7 @@ const writes: [string, Handler][] = [
 ];
 const all: [string, Handler][] = [
   revenueGroupWrite,
+  ['updateRevenueGroup', proto.updateRevenueGroup],
   ...writes,
   ['getSettings', proto.getSettings],
   ['listCostBearerPayers', proto.listCostBearerPayers],
@@ -63,6 +64,21 @@ describe('FinanceController role matrix (AUT-2173)', () => {
       await expect(guard.canActivate(context)).resolves.toBe(true);
     },
   );
+
+  it.each(['ACCOUNTING', 'SALES', 'ADMIN'])(
+    '%s may edit revenue groups (AUT-2169)',
+    async (role) => {
+      const { guard, context } = guardFor(role, proto.updateRevenueGroup);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    },
+  );
+
+  it.each(['TECH', 'DEMO'])('%s is denied editing revenue groups (AUT-2169)', async (role) => {
+    const { guard, context } = guardFor(role, proto.updateRevenueGroup);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
 
   it.each(['TECH', 'DEMO'])('%s is denied creating revenue groups', async (role) => {
     const { guard, context } = guardFor(role, proto.createRevenueGroup);

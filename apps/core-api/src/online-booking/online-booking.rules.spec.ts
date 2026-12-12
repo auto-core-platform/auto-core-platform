@@ -54,8 +54,14 @@ describe('OnlineBookingService.updateSettings rules', () => {
           .mockResolvedValue({ online_booking_enabled: enabled }),
       },
       workshopBookingRequest: { count: jest.fn().mockResolvedValue(0) },
+      site: {
+        findMany: jest.fn().mockResolvedValue([{ id: 's1', name: 'Wien' }]),
+      },
       workshopOnlineBookingSettings: {
         findFirst: jest.fn().mockResolvedValue(row),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ site_id: 's1', public_slug: row.public_slug }]),
         updateMany,
       },
     };

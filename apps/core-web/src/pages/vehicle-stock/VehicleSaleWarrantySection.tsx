@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
@@ -7,6 +8,7 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { gewaehrleistungStatusBadge, negotiatedShorteningBlockReason } from '@/lib/vehicle-sale-warranty'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
 import type { VehicleSaleForm } from './useVehicleSaleForm'
+import { Textarea } from '@/components/ui/textarea'
 
 const TEXTAREA_CLASS =
   `min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${mobileFieldTextClass}`
@@ -96,7 +98,7 @@ function GarantieFields({ form, locked }: { form: VehicleSaleForm; locked: boole
       )}
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.warranty.terms')}</span>
-        <textarea
+        <Textarea
           aria-label={t('sale.warranty.terms')}
           maxLength={2000}
           disabled={locked || form.garantie.value === null}
@@ -105,9 +107,6 @@ function GarantieFields({ form, locked }: { form: VehicleSaleForm; locked: boole
           onChange={(event) => form.setGarantieTerms(event.target.value)}
         />
       </label>
-      <p className="text-xs text-muted-foreground">
-        {t('sale.warranty.termsHint')}
-      </p>
     </div>
   )
 }
@@ -151,22 +150,20 @@ export function VehicleSaleWarrantySection({
       {sale?.gewaehrleistung_ends_on ? <GewaehrleistungFristen sale={sale} /> : null}
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.contractDate')}</span>
-        <Input
+        <DateField
           aria-label={t('sale.contractDate')}
-          type="date"
           disabled={locked}
           value={form.contractDate}
-          onChange={(event) => form.setContractDate(event.target.value)}
+          onChange={form.setContractDate}
         />
       </label>
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.handoverDate')}</span>
-        <Input
+        <DateField
           aria-label={t('sale.handoverDate')}
-          type="date"
           disabled={locked}
           value={form.handoverDate}
-          onChange={(event) => form.setHandoverDate(event.target.value)}
+          onChange={form.setHandoverDate}
         />
       </label>
       <ShorteningFields
@@ -179,7 +176,7 @@ export function VehicleSaleWarrantySection({
       />
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.warranty.note')}</span>
-        <textarea
+        <Textarea
           aria-label={t('sale.warranty.note')}
           disabled={locked}
           className={TEXTAREA_CLASS}

@@ -3,7 +3,12 @@ import { AuditActorType, AuditLogAction, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
-import { QueryAuditLogsDto, AuditLogListResponseDto } from './dto/index.js';
+import {
+  QueryAuditLogsDto,
+  AuditLogListResponseDto,
+  AuditEntityTypeListResponseDto,
+} from './dto/index.js';
+import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
 export type RecordTenantAuditParams = {
@@ -49,7 +54,54 @@ export class AuditService {
       this.prisma.auditLog.count({ where }),
     ]);
 
-    return AuditQueryBuilder.buildPaginatedResponse(records, total, pagination);
+    const deleted = await this.findDeletedEntityKeys(tenantId, records);
+    return AuditQueryBuilder.buildPaginatedResponse(
+      records,
+      total,
+      pagination,
+      deleted,
+    );
+  }
+
+  /** Entities of this page that have a DELETE entry anywhere in the log (one batched query, no N+1). */
+  private async findDeletedEntityKeys(
+    tenantId: string,
+    records: { entity_type: string; entity_id: string }[],
+  ): Promise<Set<string>> {
+    if (records.length === 0) return new Set();
+    const pairs = new Map(
+      records.map((record) => [
+        AuditQueryBuilder.entityKey(record.entity_type, record.entity_id),
+        { entity_type: record.entity_type, entity_id: record.entity_id },
+      ]),
+    );
+    const deleted = await this.prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        action: AuditLogAction.DELETE,
+        OR: [...pairs.values()],
+      },
+      select: { entity_type: true, entity_id: true },
+      distinct: ['entity_type', 'entity_id'],
+    });
+    return new Set(
+      deleted.map((row) =>
+        AuditQueryBuilder.entityKey(row.entity_type, row.entity_id),
+      ),
+    );
+  }
+
+  async findEntityTypes(): Promise<AuditEntityTypeListResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.auditLog.findMany({
+      where: { tenant_id: tenantId },
+      distinct: ['entity_type'],
+      select: { entity_type: true },
+      orderBy: { entity_type: 'asc' },
+    });
+    return {
+      data: canonicalAuditEntityTypes(rows.map((row) => row.entity_type)),
+    };
   }
 
   async recordTenantMutation(

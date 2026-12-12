@@ -3,10 +3,12 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -19,11 +21,18 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MarginRuleService } from './margin-rule.service.js';
 import { CreateMarginRuleDto } from './dto/create-margin-rule.dto.js';
 import { UpdateMarginRuleDto } from './dto/update-margin-rule.dto.js';
+import { PreviewMarginRuleDto } from './dto/preview-margin-rule.dto.js';
 import {
+  MarginRulePreviewResponseDto,
   MarginRuleResponseDto,
   PriceJumpThresholdResponseDto,
   UpdatePriceJumpThresholdDto,
 } from './dto/margin-rule-response.dto.js';
+
+import {
+  RetailSuggestionQueryDto,
+  RetailSuggestionResponseDto,
+} from './dto/retail-suggestion.dto.js';
 
 @ApiTags('margin-rules')
 @UseGuards(PermissionGuard)
@@ -38,6 +47,17 @@ export class MarginRuleController {
   @ApiOkResponse({ type: [MarginRuleResponseDto] })
   findAll(): Promise<MarginRuleResponseDto[]> {
     return this.marginRuleService.findAll();
+  }
+
+  @Get('retail-suggestion')
+  @ApiOperation({
+    summary: 'Suggest a retail price for a cost price from the matching rule',
+  })
+  @ApiOkResponse({ type: RetailSuggestionResponseDto })
+  suggestRetail(
+    @Query() query: RetailSuggestionQueryDto,
+  ): Promise<RetailSuggestionResponseDto> {
+    return this.marginRuleService.suggestRetail(query);
   }
 
   @Get('threshold')
@@ -56,6 +76,19 @@ export class MarginRuleController {
     @Body() dto: UpdatePriceJumpThresholdDto,
   ): Promise<PriceJumpThresholdResponseDto> {
     return this.marginRuleService.updateThreshold(dto);
+  }
+
+  @Post('preview')
+  @ApiOperation({
+    summary:
+      'Calculate a sample retail price with the active rules (same logic as the price list import)',
+  })
+  @ApiOkResponse({ type: MarginRulePreviewResponseDto })
+  @HttpCode(200)
+  preview(
+    @Body() dto: PreviewMarginRuleDto,
+  ): Promise<MarginRulePreviewResponseDto> {
+    return this.marginRuleService.preview(dto);
   }
 
   @Post()

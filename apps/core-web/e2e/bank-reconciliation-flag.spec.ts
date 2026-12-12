@@ -310,6 +310,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockFlagApis(page)
     await page.goto('/finance/bank-reconciliation')
+    await page.getByRole('option').first().click()
     await page.getByRole('searchbox', { name: manual.searchLabel }).fill('Gruber')
     await page.getByRole('button', { name: /RE-2026-0004/ }).click()
     await page.getByLabel(manual.amountLabel).fill('300,01')

@@ -9378,7 +9378,10 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "maximum": 9007199254740991
             },
             "warehouse_location": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "bin_id": {
               "anyOf": [
@@ -20734,7 +20737,10 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "maximum": 9007199254740991
             },
             "warehouse_location": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "bin_id": {
               "anyOf": [

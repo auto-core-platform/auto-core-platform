@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
 import type { LeaveRequest } from '@/api/hr'
+import type { LeaveEmployee } from './LeaveBookingSheet'
 import { cn } from '@/lib/utils'
 import { formatIsoDateLong } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { WorkshopHoliday } from '@/api/workshop'
+import { TeamLeaveRest } from './TeamLeaveRest'
 import { TeamLeaveCell, type TeamLeaveDay } from './TeamLeaveCell'
 import { TeamLeaveWeekView } from './TeamLeaveWeekView'
 
-type GridEmployee = Pick<Employee, 'id' | 'name' | 'role'>
+type GridEmployee = Pick<Employee, 'id' | 'name' | 'role'> & Pick<LeaveEmployee, 'averageWorkdayMinutes' | 'remainingLeave'>
 
 export type TeamLeaveMonthGridProps = {
   month: string
@@ -83,6 +85,19 @@ function getBookingForCell(
       request.startOn <= date &&
       request.endOn >= date,
   )
+}
+
+/** Bar geometry of a day: `span` > 0 on the first visible day of a booking, with its visible length (>= 2). */
+function getBarForDay(booking: LeaveRequest | undefined, days: string[], date: string): { span: number } | undefined {
+  if (!booking) return undefined
+  const first = days[0]
+  const isStart = date === (booking.startOn > first ? booking.startOn : first)
+  if (!isStart) return { span: 0 }
+  const last = days[days.length - 1]
+  const end = booking.endOn < last ? booking.endOn : last
+  const length = days.indexOf(end) - days.indexOf(date) + 1
+  // A single short cell shows colour only; details come from the tooltip and the accessible name.
+  return { span: length >= 2 ? length : 0 }
 }
 
 export function TeamLeaveMonthGrid({
@@ -171,8 +186,13 @@ export function TeamLeaveMonthGrid({
 
         {employees.map((employee) => (
           <div key={employee.id} className='contents'>
-            <div className='sticky left-0 z-10 border-b border-r bg-background px-3 py-2 text-sm font-medium'>
+            <div className='sticky left-0 z-10 flex flex-col justify-center border-b border-r bg-background px-3 py-1 text-sm font-medium leading-tight'>
               {employee.name}
+              <TeamLeaveRest
+                employeeId={employee.id}
+                remaining={canBook ? employee.remainingLeave : undefined}
+                averageWorkdayMinutes={employee.averageWorkdayMinutes}
+              />
             </div>
             {dayInfos.map((day) => (
               <TeamLeaveCell
@@ -182,6 +202,7 @@ export function TeamLeaveMonthGrid({
                 day={day}
                 today={today}
                 booking={getBooking(employee.id, day.date)}
+                bar={getBarForDay(getBooking(employee.id, day.date), days, day.date)}
                 canBook={canBook}
                 onEmptyCellClick={onEmptyCellClick}
                 onBookedCellClick={onBookedCellClick}

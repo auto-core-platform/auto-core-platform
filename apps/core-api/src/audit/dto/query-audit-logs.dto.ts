@@ -73,7 +73,7 @@ export class QueryAuditLogsDto {
 
   @ApiPropertyOptional({
     description:
-      'Free-text search across entityType, entityId, actorEmail, and requestId',
+      'Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId',
   })
   @IsOptional()
   @IsString()

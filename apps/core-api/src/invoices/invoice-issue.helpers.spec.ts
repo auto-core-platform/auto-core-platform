@@ -94,12 +94,38 @@ describe('invoice-issue.helpers', () => {
 
       await expect(
         executeIssueInvoice(mockTx as any, {
+          authorizedSiteIds: ['site-1'],
           tenantId: 'tenant-1',
           invoiceId: 'inv-not-found',
           snapshotCommit: mockSnapshotCommit as any,
           domainEventStore: { appendInTx: jest.fn() },
         }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('AUT-2424: looks the draft up only within authorized sites and consumes no number for other locations', async () => {
+      mockTx.invoice.findFirst.mockResolvedValue(null);
+
+      await expect(
+        executeIssueInvoice(mockTx as any, {
+          authorizedSiteIds: ['site-a'],
+          tenantId: 'tenant-1',
+          invoiceId: 'inv-site-b',
+          snapshotCommit: mockSnapshotCommit as any,
+          domainEventStore: { appendInTx: jest.fn() },
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockTx.invoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'inv-site-b',
+            tenant_id: 'tenant-1',
+            site_id: { in: ['site-a'] },
+          },
+        }),
+      );
+      expect(mockSnapshotCommit.lockInvoiceRow).not.toHaveBeenCalled();
     });
 
     it('reloads invoice header and items after lockInvoiceRow before preparing snapshot', async () => {
@@ -137,6 +163,7 @@ describe('invoice-issue.helpers', () => {
       mockTx.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await executeIssueInvoice(mockTx as any, {
+        authorizedSiteIds: ['site-1'],
         tenantId: 'tenant-1',
         invoiceId: 'inv-1',
         snapshotCommit: mockSnapshotCommit as any,
@@ -219,6 +246,7 @@ describe('invoice-issue.helpers', () => {
       mockTx.invoice.count.mockResolvedValueOnce(1);
 
       await executeIssueInvoice(mockTx as any, {
+        authorizedSiteIds: ['site-1'],
         tenantId: 'tenant-1',
         invoiceId: 'inv-1',
         snapshotCommit: mockSnapshotCommit as any,

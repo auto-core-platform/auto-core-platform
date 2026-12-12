@@ -5,6 +5,12 @@ import {
 } from '@nestjs/common';
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { toMarginRuleItems } from './margin-rule-items.js';
+import { calculateRetail } from './retail-from-cost.util.js';
+import {
+  RetailSuggestionQueryDto,
+  RetailSuggestionResponseDto,
+} from './dto/retail-suggestion.dto.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import type { CreateMarginRuleDto } from './dto/create-margin-rule.dto.js';
@@ -14,7 +20,10 @@ import {
   assertMarkupOrRrpOnUpdate,
   assertPriorityFree,
 } from './margin-rule.validation.js';
+import type { PreviewMarginRuleDto } from './dto/preview-margin-rule.dto.js';
+import { MARGIN_RULE_ORDER } from './margin-rule.order.js';
 import {
+  type MarginRulePreviewResponseDto,
   type MarginRuleResponseDto,
   type PriceJumpThresholdResponseDto,
   type UpdatePriceJumpThresholdDto,
@@ -39,6 +48,14 @@ interface MarginRuleWithRelations {
   updatedAt: Date;
 }
 
+/** Deactivated groups stay on existing rules but cannot be newly picked. */
+function activeOnlyUnlessCurrent(
+  requestedId: number,
+  currentId: number | null,
+): { is_active?: true } {
+  return requestedId === currentId ? {} : { is_active: true };
+}
+
 @Injectable()
 export class MarginRuleService {
   constructor(
@@ -50,7 +67,7 @@ export class MarginRuleService {
     const tenantId = await this.tenantContext.getTenantId();
     const rules = await this.prisma.marginRule.findMany({
       where: { tenant_id: tenantId },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: MARGIN_RULE_ORDER,
       include: {
         brand: { select: { id: true, name: true } },
         revenue_group: { select: { id: true, name: true } },
@@ -58,6 +75,71 @@ export class MarginRuleService {
     });
 
     return rules.map((rule) => this.toResponseDto(rule));
+  }
+
+  async preview(
+    dto: PreviewMarginRuleDto,
+  ): Promise<MarginRulePreviewResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const rules = await this.prisma.marginRule.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: MARGIN_RULE_ORDER,
+    });
+    const items = toMarginRuleItems(rules);
+    const calc = calculateRetail(dto.cost, dto.rrp, items, {
+      brandId: dto.brand_id ?? null,
+      revenueGroupId: dto.revenue_group_id ?? null,
+    });
+    const matched = rules.find((rule) => rule.id === calc.rule?.id) ?? null;
+    return {
+      matched: matched != null,
+      cost: calc.cost ?? dto.cost,
+      rule_id: matched?.id ?? null,
+      rule_name: matched?.name ?? null,
+      basis: calc.basis,
+      markup_percent:
+        calc.basis === 'COST' ? (calc.rule?.markup_percent ?? 0) : null,
+      raw_price: calc.rawPrice,
+      rounding: calc.rule?.rounding ?? null,
+      retail_price: calc.retail,
+    };
+  }
+
+  /** Retail price suggested by the first matching active rule; same engine as the supplier import. */
+  async suggestRetail(
+    query: RetailSuggestionQueryDto,
+  ): Promise<RetailSuggestionResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const rules = await this.prisma.marginRule.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: MARGIN_RULE_ORDER,
+    });
+    const items = toMarginRuleItems(rules);
+    const context = await this.suggestionContext(query, tenantId);
+    const calc = calculateRetail(query.cost_price, null, items, context);
+    const ruleName =
+      rules.find((rule) => rule.id === calc.rule?.id)?.name ?? null;
+    return {
+      retail_price: calc.retail,
+      rule_name: calc.retail === null ? null : ruleName,
+    };
+  }
+
+  /** Brand and revenue group for the rule match: explicit query values win, else the tenant's item. */
+  private async suggestionContext(
+    query: RetailSuggestionQueryDto,
+    tenantId: string,
+  ): Promise<{ brandId: number | null; revenueGroupId: number | null }> {
+    const item = query.item_id
+      ? await this.prisma.catalogItem.findFirst({
+          where: { id: query.item_id, tenant_id: tenantId },
+          select: { brand_id: true, revenue_group_id: true },
+        })
+      : null;
+    return {
+      brandId: query.brand_id ?? item?.brand_id ?? null,
+      revenueGroupId: query.revenue_group_id ?? item?.revenue_group_id ?? null,
+    };
   }
 
   async create(dto: CreateMarginRuleDto): Promise<MarginRuleResponseDto> {
@@ -89,7 +171,11 @@ export class MarginRuleService {
 
     if (dto.revenue_group_id != null) {
       const revenueGroup = await this.prisma.revenueGroup.findFirst({
-        where: { id: dto.revenue_group_id, tenant_id: tenantId },
+        where: {
+          id: dto.revenue_group_id,
+          tenant_id: tenantId,
+          is_active: true,
+        },
         select: { id: true },
       });
       if (!revenueGroup) {
@@ -156,7 +242,14 @@ export class MarginRuleService {
 
     if (dto.revenue_group_id !== undefined && dto.revenue_group_id !== null) {
       const revenueGroup = await this.prisma.revenueGroup.findFirst({
-        where: { id: dto.revenue_group_id, tenant_id: tenantId },
+        where: {
+          id: dto.revenue_group_id,
+          tenant_id: tenantId,
+          ...activeOnlyUnlessCurrent(
+            dto.revenue_group_id,
+            existing.revenue_group_id,
+          ),
+        },
         select: { id: true },
       });
       if (!revenueGroup) {

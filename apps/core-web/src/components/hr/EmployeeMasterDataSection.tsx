@@ -14,6 +14,7 @@ import {
 } from '@/components/hr/employee-detail-drafts'
 import { useReportDirty } from '@/components/hr/useReportDirty'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -113,13 +114,12 @@ export function EmployeeMasterDataSection({
         </div>
         <div className='space-y-1'>
           <Label htmlFor='employee-edit-hired-on'>{t('employees.detailSheet.hireDate')}</Label>
-          <Input
+          <DateField
             id='employee-edit-hired-on'
-            type='date'
             value={draft.hiredOn}
             disabled={disabled}
             className='h-11'
-            onChange={(event) => patch({ hiredOn: event.target.value })}
+            onChange={(hiredOn) => patch({ hiredOn })}
           />
         </div>
         <div className='space-y-1 sm:col-span-2'>

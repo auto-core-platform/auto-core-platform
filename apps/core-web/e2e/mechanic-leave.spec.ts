@@ -96,8 +96,8 @@ for (const viewport of [
       await testInfo.attach(`mechanic-leave-overview-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.getByRole('button', { name: deHr.leave.mechanic.book }).click()
-      await page.getByLabel(deHr.leave.bookingSheet.start).fill(`${YEAR + 1}-04-06`)
-      await page.getByLabel(deHr.leave.bookingSheet.end).fill(`${YEAR + 1}-04-06`)
+      await page.getByRole('textbox', { name: deHr.leave.bookingSheet.start, exact: true }).fill(`${YEAR + 1}-04-06`)
+      await page.getByRole('textbox', { name: deHr.leave.bookingSheet.end, exact: true }).fill(`${YEAR + 1}-04-06`)
       await page.getByRole('button', { name: deHr.leave.bookLeave }).click()
       await expect(page.getByTestId('mechanic-leave-booking')).toHaveCount(2)
       expect(requests).toContain('POST /api/hr/me/leave')
@@ -111,6 +111,39 @@ for (const viewport of [
       await expect(page.getByRole('button', { name: deHr.leave.cancel })).toHaveCount(1)
       await testInfo.attach(`mechanic-leave-cancelled-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
+    })
+  })
+}
+
+/** AUT-2267: the shared Textarea in the booking note stays usable; long text scrolls inside the field. */
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 800 },
+]) {
+  test.describe(`Mechanic leave note textarea ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('accepts input and long text scrolls inside the field', async ({ page }, testInfo) => {
+      await mockApis(page, [])
+      await new AutoCorePage(page, '').navigate('/mechanic/leave')
+      await page.getByRole('button', { name: deHr.leave.mechanic.book }).click()
+
+      const note = page.getByPlaceholder(deHr.leave.bookingSheet.notePlaceholder)
+      await expect(note).toBeVisible()
+      await note.fill('Kurze Notiz')
+      await expect(note).toHaveValue('Kurze Notiz')
+      expect((await note.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+
+      const long = Array.from({ length: 40 }, (_, i) => `Zeile ${i + 1}`).join('\n')
+      await note.fill(long)
+      await expect(note).toHaveValue(long)
+      const metrics = await note.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }))
+      expect(metrics.scroll).toBeGreaterThan(metrics.client)
+      await note.evaluate((el) => {
+        el.scrollTop = el.scrollHeight
+      })
+      expect(await note.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+      await testInfo.attach(`shared-textarea-long-text-scrolls-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

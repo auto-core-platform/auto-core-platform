@@ -3,6 +3,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useAccess } from '@/access/use-access'
+import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -85,6 +86,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} access={access} />
           <RegistryActionButton className='max-sm:flex-1' variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
           <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
+          <AuditHistoryLink record='vehicle' id={vehicle.id} />
         </div>
       </div>
 

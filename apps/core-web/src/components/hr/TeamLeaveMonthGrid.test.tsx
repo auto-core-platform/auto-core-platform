@@ -47,7 +47,10 @@ describe('TeamLeaveMonthGrid', () => {
       />,
     )
 
-    expect(screen.getAllByText('Gebucht')).toHaveLength(2)
+    // One continuous bar: a single label on the first day, colour only on the following days.
+    expect(screen.getAllByText('Gebucht')).toHaveLength(1)
+    expect(screen.getByTestId('leave-bar-label-employee-1-2026-08-03')).toHaveStyle({ width: '200%' })
+    expect(screen.getByTestId('leave-cell-employee-1-2026-08-04')).toHaveTextContent('')
     const bookedCell = screen.getByTestId('leave-cell-employee-1-2026-08-03')
     expect(bookedCell).toHaveTextContent('Gebucht')
     expect(bookedCell).toHaveAccessibleName(
@@ -62,6 +65,26 @@ describe('TeamLeaveMonthGrid', () => {
     expect(onEmptyCellClick).toHaveBeenCalledWith('employee-2', '2026-08-05')
   })
 
+  it('shows a single-day booking as colour only and clips a booking running past month end to the visible days', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-08'
+        employees={employees}
+        leaveRequests={[
+          { ...bookedLeave, id: 'one', startOn: '2026-08-10', endOn: '2026-08-10' },
+          { ...bookedLeave, id: 'two', employeeId: 'employee-2', startOn: '2026-08-30', endOn: '2026-09-05' },
+        ]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByTestId('leave-bar-label-employee-1-2026-08-10')).toBeNull()
+    expect(screen.getByTestId('leave-cell-employee-1-2026-08-10')).toHaveAttribute('data-booking-bar', 'true')
+    expect(screen.getByTestId('leave-bar-label-employee-2-2026-08-30')).toHaveStyle({ width: '200%' })
+  })
+
   it('keeps empty cells read-only for SALES', () => {
     const onEmptyCellClick = vi.fn()
 
@@ -69,7 +92,7 @@ describe('TeamLeaveMonthGrid', () => {
       <TeamLeaveMonthGrid
         month='2026-08'
         today='2026-08-03'
-        employees={employees}
+        employees={[{ ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } }]}
         leaveRequests={[]}
         canBook={false}
         onEmptyCellClick={onEmptyCellClick}
@@ -207,7 +230,7 @@ describe('TeamLeaveMonthGrid', () => {
     render(
       <TeamLeaveMonthGrid
         month='2026-12'
-        employees={employees}
+        employees={[{ ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } }]}
         leaveRequests={[]}
         canBook={false}
         onEmptyCellClick={vi.fn()}
@@ -259,5 +282,39 @@ describe('TeamLeaveMonthGrid', () => {
     expect(screen.getByTestId('leave-head-2026-12-25')).toHaveAttribute('data-off', 'true')
     expect(screen.getByTestId('leave-head-2026-12-24')).not.toHaveAttribute('data-off')
     expect(screen.getByTestId('leave-head-2026-12-24')).toHaveAttribute('title', 'Halber Tag')
+  })
+
+  it('AUT-1437: shows the remaining leave in days under the name for admins only', () => {
+    const { rerender } = render(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        today='2026-12-14'
+        employees={[
+          { ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } },
+          { ...employees[1], averageWorkdayMinutes: 0, remainingLeave: { minutes: 960, year: 2026 } },
+        ]}
+        leaveRequests={[]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-rest-employee-1')).toHaveTextContent('Rest 2026: ≈ 4,5 Tage')
+    // Unknown workday length: minutes instead of a guessed number of days.
+    expect(screen.getByTestId('leave-rest-employee-2')).toHaveTextContent('Rest 2026: 960 Min.')
+
+    rerender(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        today='2026-12-14'
+        employees={[{ ...employees[0], averageWorkdayMinutes: 480, remainingLeave: { minutes: 2160, year: 2026 } }]}
+        leaveRequests={[]}
+        canBook={false}
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('leave-rest-employee-1')).not.toBeInTheDocument()
   })
 })

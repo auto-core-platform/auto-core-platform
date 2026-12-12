@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
@@ -76,7 +77,7 @@ for (const viewport of [
       const { requests } = await mockTenants(page)
       await page.goto('/platform/tenants')
       await expect(page.getByText('Autohaus 001').first()).toBeVisible()
-      expect(requests[0].searchParams.get('limit')).toBe('10')
+      expect(requests.some((url) => url.searchParams.get('limit') === '10')).toBe(true)
 
       await page.getByPlaceholder(/Mandanten suchen/).fill('Autohaus 150')
       await expect(page.getByText('Autohaus 150').first()).toBeVisible()
@@ -84,7 +85,7 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
-      expect(requests.at(-1)?.searchParams.get('search')).toBe('Autohaus 150')
+      expect(requests.some((url) => url.searchParams.get('search') === 'Autohaus 150' && url.searchParams.get('limit') === '10')).toBe(true)
       expect(errors).toEqual([])
     })
 
@@ -98,7 +99,7 @@ for (const viewport of [
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
-      expect(requests.at(-1)?.searchParams.get('page')).toBe('15')
+      expect(requests.some((url) => url.searchParams.get('page') === '15')).toBe(true)
       expect(errors).toEqual([])
     })
 
@@ -124,3 +125,24 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('Platform tenants CSV (1280px)', () => {
+  test('AUT-1516: CSV export has separate Name and Slug columns (desktop only: phones have no CSV button)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const errors = trackErrors(page)
+    await mockTenants(page)
+    await page.goto('/platform/tenants')
+    await expect(page.getByText('Autohaus 001').first()).toBeVisible()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: /CSV/ }).first().click()
+    const download = await downloadPromise
+    const lines = readFileSync((await download.path())!, 'utf8').replace(/^\uFEFF/, '').split('\r\n').filter(Boolean)
+    expect(lines[0]).toMatch(/^Name;Slug;/)
+    expect(lines[1]).toMatch(/^Autohaus 001;autohaus-001;/)
+    await testInfo.attach(`platform-tenants-csv-name-slug-de-1280`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+})

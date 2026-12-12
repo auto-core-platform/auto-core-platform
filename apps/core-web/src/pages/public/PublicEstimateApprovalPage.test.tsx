@@ -114,6 +114,17 @@ describe('PublicEstimateApprovalPage', () => {
     expect(validUntil.textContent).not.toMatch(/Uhr/)
   })
 
+  it('sizes the page root with dvh, not min-h-screen (AUT-2270)', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue(VIEW)
+
+    const { container } = render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
+
+    const root = container.querySelector('main') as HTMLElement
+    expect(root.className).toContain('min-h-dvh')
+    expect(root.className).not.toMatch(/min-h-screen|100vh/)
+  })
+
   it('reads the token from the path after /approve/', () => {
     expect(readApprovalToken('/approve/abc%20d')).toBe('abc d')
     expect(readApprovalToken('/approve/abc/extra')).toBe('abc')

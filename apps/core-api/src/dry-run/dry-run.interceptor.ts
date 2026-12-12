@@ -6,12 +6,13 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { type Observable, from, firstValueFrom } from 'rxjs';
+import { type Observable, from, firstValueFrom, throwError } from 'rxjs';
 import type { Request, Response } from 'express';
 import {
   getHttpRequestResponse,
   passthroughUnlessHttpContext,
 } from '../common/nest/http-execution-context.js';
+import { parseDryRunFlag } from './dry-run-flag.js';
 import { DryRunService } from './dry-run.service.js';
 import {
   DRY_RUN_SUPPORTED_KEY,
@@ -19,6 +20,8 @@ import {
   DRY_RUN_SELF_HANDLED_KEY,
   DRY_RUN_NOT_SUPPORTED,
   DRY_RUN_HEADER,
+  DRY_RUN_QUERY_PARAM,
+  DRY_RUN_FLAG_INVALID,
 } from './dry-run.constants.js';
 
 interface HeaderSettableResponse {
@@ -41,7 +44,12 @@ export class DryRunInterceptor implements NestInterceptor {
 
     const { request } = getHttpRequestResponse(context);
 
-    const isDryRunRequested = this.isDryRunRequested(request);
+    let isDryRunRequested: boolean;
+    try {
+      isDryRunRequested = this.isDryRunRequested(request);
+    } catch (err) {
+      return throwError(() => err);
+    }
 
     if (!isDryRunRequested || this.isSelfHandled(context)) {
       return next.handle();
@@ -60,17 +68,27 @@ export class DryRunInterceptor implements NestInterceptor {
     );
   }
 
+  /**
+   * Fail-closed: an invalid or contradictory flag (query vs. header) is rejected
+   * instead of silently running the real write.
+   */
   private isDryRunRequested(request: Request | undefined): boolean {
     if (!request) return false;
-    const queryVal = request.query?.dry_run;
-    const headerVal =
-      request.headers?.['x-dry-run'] ?? request.headers?.['X-Dry-Run'];
+    const queryRaw: unknown = request.query?.[DRY_RUN_QUERY_PARAM];
+    const headerRaw: unknown = request.headers?.['x-dry-run'];
+    const queryFlag = parseDryRunFlag(queryRaw);
+    const headerFlag = parseDryRunFlag(headerRaw);
 
-    return (
-      queryVal === 'true' ||
-      (queryVal as unknown) === true ||
-      headerVal === 'true'
-    );
+    const conflict =
+      (queryFlag === 'on' && headerRaw !== undefined && headerFlag === 'off') ||
+      (headerFlag === 'on' && queryRaw !== undefined && queryFlag === 'off');
+    if (queryFlag === 'invalid' || headerFlag === 'invalid' || conflict) {
+      throw new BadRequestException({
+        message: DRY_RUN_FLAG_INVALID,
+        code: DRY_RUN_FLAG_INVALID,
+      });
+    }
+    return queryFlag === 'on' || headerFlag === 'on';
   }
 
   private async handleDryRun(

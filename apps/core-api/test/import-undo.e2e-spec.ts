@@ -581,6 +581,150 @@ describe('Import Undo (e2e)', () => {
     expect(freshCreated).toBeTruthy();
   });
 
+  it('restriction undo: an import that sets legacy_restricted_at on an existing customer is lifted again by the undo, and a customer restricted before the import keeps its restriction', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const stamp = Date.now();
+    const priorRestrictedAt = new Date(stamp - 86_400_000);
+    const open = await tenantPrisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Open',
+        last_name: 'Customer',
+        email: `open-${stamp}@example.com`,
+      },
+    });
+    const alreadyRestricted = await tenantPrisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Locked',
+        last_name: 'Customer',
+        email: `locked-${stamp}@example.com`,
+        legacy_restricted_at: priorRestrictedAt,
+        legacy_restricted_reason: 'MANUAL',
+      },
+    });
+    const seedJob = await tenantPrisma.importJob.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        source_system: 'legacy-dms',
+        entity_type: 'CUSTOMER',
+        file_name: 'seed.csv',
+        file_sha256: `seed-restriction-${stamp}`,
+        mapping_json: {},
+        options_json: {},
+        status: 'APPLIED',
+        totals_json: { total: 2, create: 2, update: 0, skip: 0, error: 0 },
+        created_by: tenant.firebaseUid,
+      },
+    });
+    for (const [externalId, entity] of [
+      [`EXT-RESTR-OPEN-${stamp}`, open],
+      [`EXT-RESTR-LOCKED-${stamp}`, alreadyRestricted],
+    ] as const) {
+      await tenantPrisma.externalIdMapping.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          source_system: 'legacy-dms',
+          entity_type: 'CUSTOMER',
+          external_id: externalId,
+          entity_id: entity.id,
+          first_seen_import_job_id: seedJob.id,
+        },
+      });
+    }
+
+    // has_open_matters without a last activity date restricts the customer.
+    const headers = [
+      'Kunden-Nr',
+      'Typ',
+      'Vorname',
+      'Nachname',
+      'E-Mail',
+      'Telefon',
+      'Land',
+      'Offen',
+    ];
+    const job = await importAndApplyRows({
+      entityType: 'CUSTOMER',
+      file: Buffer.from(
+        serializeCsv(
+          headers,
+          [
+            [
+              `EXT-RESTR-OPEN-${stamp}`,
+              'PRIVATE',
+              'Open',
+              'Changed',
+              open.email!,
+              '',
+              'AT',
+              '1',
+            ],
+            [
+              `EXT-RESTR-LOCKED-${stamp}`,
+              'PRIVATE',
+              'Locked',
+              'Changed',
+              alreadyRestricted.email!,
+              '',
+              'AT',
+              '1',
+            ],
+          ],
+          ';',
+        ),
+        'utf8',
+      ),
+      fileName: 'restricted.csv',
+      mapping: { ...customerMapping, has_open_matters: 'Offen' },
+      options: { update_existing: true, gdpr_activity_filter: true },
+    });
+    expect(job.totals.update).toBe(2);
+
+    const restrictedAfterImport = await tenantPrisma.customer.findFirstOrThrow({
+      where: { id: open.id },
+    });
+    expect(restrictedAfterImport.legacy_restricted_at).not.toBeNull();
+    const rows = await tenantPrisma.importJobRow.findMany({
+      where: { import_job_id: job.id },
+    });
+    const snapshotOf = (id: string) =>
+      rows.find((r) => r.entity_id === id)?.before_snapshot_json as Record<
+        string,
+        unknown
+      >;
+    expect(snapshotOf(open.id)).toMatchObject({
+      legacy_restricted_at: null,
+      legacy_restricted_reason: null,
+    });
+    expect(snapshotOf(alreadyRestricted.id)).not.toHaveProperty(
+      'legacy_restricted_at',
+    );
+
+    await expectUndoSucceeded(job.id, 'UNDONE');
+
+    const restored = await tenantPrisma.customer.findFirstOrThrow({
+      where: { id: open.id },
+    });
+    expect(restored.legacy_restricted_at).toBeNull();
+    expect(restored.legacy_restricted_reason).toBeNull();
+    expect(restored.last_name).toBe('Customer');
+    const visibleInDefaultList = await tenantPrisma.customer.findMany({
+      where: { id: open.id, legacy_restricted_at: null },
+    });
+    expect(visibleInDefaultList).toHaveLength(1);
+
+    const stillRestricted = await tenantPrisma.customer.findFirstOrThrow({
+      where: { id: alreadyRestricted.id },
+    });
+    expect(stillRestricted.legacy_restricted_at?.toISOString()).toBe(
+      priorRestrictedAt.toISOString(),
+    );
+    expect(stillRestricted.legacy_restricted_reason).toBe('MANUAL');
+  });
+
   it('vehicle acceptance: imports synthetic vehicles (CREATE & UPDATE), undoes them, removes external mappings and restores original state', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
 

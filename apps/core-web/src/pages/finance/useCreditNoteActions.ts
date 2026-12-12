@@ -90,6 +90,7 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
       draft.saveStatus === 'error' ||
       draft.hasInvalidLines ||
       draft.dateBeforeInvoice ||
+      !draft.reason.trim() ||
       finalizeCreditNote.isPending,
   }
 }

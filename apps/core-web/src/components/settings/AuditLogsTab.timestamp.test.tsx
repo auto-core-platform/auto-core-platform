@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuditLogsTab } from './AuditLogsTab'
 
 vi.mock('@/api/audit', () => ({
+  useAuditEntityTypes: () => ({ data: [] }),
   useAuditLogs: () => ({
     data: {
       data: [
@@ -56,7 +57,7 @@ describe('AuditLogsTab timestamp column', () => {
     )
 
     const table = screen.getByRole('table')
-    expect(within(table).getByText('2026-08-14 12:00:00')).toBeInTheDocument()
+    expect(within(table).getByText('14.08.2026, 12:00')).toBeInTheDocument()
     expect(within(table).queryByText('2026-08-14T10:00:00.000Z')).not.toBeInTheDocument()
   })
 })

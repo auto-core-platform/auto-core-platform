@@ -61,3 +61,30 @@ describe('InventoryLedgerCard load more (AUT-1454)', () => {
     expect(screen.getAllByText(deInventory.ledger.noLedgerActivity).length).toBeGreaterThan(0)
   })
 })
+
+describe('InventoryLedgerCard currency format (AUT-1453)', () => {
+  it('shows cost and value in the same currency format, negatives included', () => {
+    const tx = {
+      ...makeTransaction(1),
+      cost_basis: '17.0000',
+      extended_value: '-51.00',
+    } as InventoryTransaction
+    renderCard({ transactions: [tx] })
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/€\s17,00/)
+    expect(text).toMatch(/-€\s51,00/)
+    expect(text).not.toMatch(/17,00\s€/)
+  })
+
+  it('keeps up to four decimals for unit cost', () => {
+    const tx = { ...makeTransaction(2), cost_basis: '1.2345', extended_value: '1.23' } as InventoryTransaction
+    renderCard({ transactions: [tx] })
+    expect(document.body.textContent).toMatch(/€\s1,2345/)
+  })
+
+  it('shows the missing placeholder when cost is absent', () => {
+    const tx = { ...makeTransaction(3), cost_basis: null, extended_value: null } as InventoryTransaction
+    renderCard({ transactions: [tx] })
+    expect(document.body.textContent).not.toMatch(/€/)
+  })
+})

@@ -127,7 +127,7 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     expect(total).toMatch(/108,00|108\.00/)
   })
 
-  test('tax-exempt draft line shows USt 0 and matching gross in checkout', async ({
+  test('sales PATCH refuses a workshop draft and checkout keeps VAT and total', async ({
     page,
     request,
   }) => {
@@ -152,7 +152,7 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
       }>
     }
 
-    await request.patch(`${apiBase()}/sales/invoices/${draft.id}`, {
+    const patchResponse = await request.patch(`${apiBase()}/sales/invoices/${draft.id}`, {
       headers,
       data: {
         customerId: draft.customer_id,
@@ -168,6 +168,10 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
         })),
       },
     })
+    expect(patchResponse.status()).toBe(400)
+    expect(await patchResponse.json()).toMatchObject({
+      code: 'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
+    })
 
     await gotoWithReadySession(page, '/dashboard')
     await openWorkshopCheckout(page, order.id)
@@ -180,11 +184,11 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
       page,
       DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
     )
-    expect(vat).toMatch(/0,00/)
-    expect(total).toMatch(/100,00/)
+    expect(vat).toMatch(/20,00/)
+    expect(total).toMatch(/120,00/)
   })
 
-  test('multi-line draft PATCH keeps per-line VAT after workshop link round-trip', async ({
+  test('multi-line workshop draft is refused on sales PATCH and keeps per-line VAT', async ({
     page,
     request,
   }) => {
@@ -258,12 +262,16 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
       },
     ]
 
-    await request.patch(`${apiBase()}/sales/invoices/${draft.id}`, {
+    const patchResponse = await request.patch(`${apiBase()}/sales/invoices/${draft.id}`, {
       headers,
       data: {
         customerId: draft.customer_id,
         items: patchItems,
       },
+    })
+    expect(patchResponse.status()).toBe(400)
+    expect(await patchResponse.json()).toMatchObject({
+      code: 'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
     })
 
     await gotoWithReadySession(page, '/dashboard')
@@ -277,8 +285,18 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
       page,
       DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
     )
-    expect(vat).toMatch(/20,00/)
-    expect(total).toMatch(/130,00/)
+    const expectedNet = draft.items.reduce(
+      (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
+      0,
+    )
+    const expectedVat = draft.items.reduce(
+      (sum, item) =>
+        sum + (Number(item.quantity) * Number(item.unit_price) * item.tax_rate) / 100,
+      0,
+    )
+    const de = (value: number) => value.toFixed(2).replace('.', ',')
+    expect(vat).toContain(de(expectedVat))
+    expect(total).toContain(de(expectedNet + expectedVat))
   })
 
 })

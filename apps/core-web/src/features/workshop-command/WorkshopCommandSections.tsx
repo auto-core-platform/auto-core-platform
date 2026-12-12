@@ -12,6 +12,7 @@ import {
   type WorkshopCommandSource,
 } from '@/api/workshop-command'
 import type { CommandVoiceState } from './useWorkshopCommandVoice'
+import { Textarea } from '@/components/ui/textarea'
 
 export function CommandHeader({
   busy,
@@ -60,7 +61,7 @@ export function CommandSentenceField({
       <label htmlFor="workshop-command-text" className="text-sm font-medium">
         {t('command.sentenceLabel')}
       </label>
-      <textarea
+      <Textarea
         id="workshop-command-text"
         ref={textareaRef}
         className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm"

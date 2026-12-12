@@ -38,7 +38,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
   const createdDemoAccessRequestIds: string[] = [];
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
 
     prisma = app.get<PrismaService>(PrismaService);
     systemPrisma = app.get(SystemPrismaService);

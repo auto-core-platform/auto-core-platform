@@ -1,0 +1,25 @@
+import { ConflictException } from '@nestjs/common';
+import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
+
+/**
+ * Re-runs a Serializable transaction when Postgres aborts it with a
+ * serialization conflict (P2034 / 40001). Each attempt re-reads state inside
+ * the transaction body. After the last failed attempt a generic 409 is thrown.
+ */
+export async function runSerializableWithRetry<T>(
+  run: () => Promise<T>,
+  maxAttempts = 3,
+): Promise<T> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (!isRetryableTransactionError(error)) {
+        throw error;
+      }
+    }
+  }
+  throw new ConflictException(
+    'Attendance was changed concurrently, please retry',
+  );
+}

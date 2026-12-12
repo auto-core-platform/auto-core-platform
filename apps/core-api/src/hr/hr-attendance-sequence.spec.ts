@@ -1,5 +1,6 @@
 import { AttendanceEventType as T } from '@prisma/client';
 import {
+  assertNotInFuture,
   findSequenceViolation,
   requireNote,
 } from './hr-attendance-sequence.js';
@@ -68,5 +69,24 @@ describe('requireNote', () => {
         }),
       );
     }
+  });
+});
+
+describe('assertNotInFuture', () => {
+  const now = new Date('2026-08-21T10:00:00Z');
+
+  it('accepts past times and times within the 2 minute tolerance', () => {
+    expect(() => assertNotInFuture(at('09:00'), now)).not.toThrow();
+    expect(() => assertNotInFuture(at('10:02'), now)).not.toThrow();
+  });
+
+  it('rejects times beyond the tolerance with HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE', () => {
+    expect(() => assertNotInFuture(at('10:03'), now)).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
+        }),
+      }),
+    );
   });
 });

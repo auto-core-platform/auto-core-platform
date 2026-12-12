@@ -22,6 +22,9 @@ import { createAcceptingHandlers } from './accepting/accepting-handlers.js';
 import { ScannerAcceptingReadService } from './accepting/accepting-read.service.js';
 import { ScannerAcceptingWriteService } from './accepting/accepting-write.service.js';
 import { ScannerReceiptReversalService } from './accepting/scanner-receipt-reversal.service.js';
+import { createPickingHandlers } from './picking/picking-handlers.js';
+import { ScannerPickingReadService } from './picking/picking-read.service.js';
+import { ScannerPickingWriteService } from './picking/picking-write.service.js';
 import { createStoringHandlers } from './storing/storing-handlers.js';
 import { ScannerStoringReadService } from './storing/storing-read.service.js';
 import { ScannerStoringWriteService } from './storing/storing-write.service.js';
@@ -84,6 +87,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerReceiptReversalService,
     ScannerStoringReadService,
     ScannerStoringWriteService,
+    ScannerPickingReadService,
+    ScannerPickingWriteService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
@@ -101,6 +106,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         acceptingWriter: ScannerAcceptingWriteService,
         storingReader: ScannerStoringReadService,
         storingWriter: ScannerStoringWriteService,
+        pickingReader: ScannerPickingReadService,
+        pickingWriter: ScannerPickingWriteService,
         locales: ScannerLocaleService,
       ): ScannerOperationHandler[] => [
         ...createArticleHandlers(runner, reader),
@@ -115,6 +122,7 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
           locales,
         ),
         ...createStoringHandlers(runner, storingReader, storingWriter, locales),
+        ...createPickingHandlers(runner, pickingReader, pickingWriter, locales),
       ],
       inject: [
         ScannerSiteRunner,
@@ -130,6 +138,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         ScannerAcceptingWriteService,
         ScannerStoringReadService,
         ScannerStoringWriteService,
+        ScannerPickingReadService,
+        ScannerPickingWriteService,
         ScannerLocaleService,
       ],
     },

@@ -369,6 +369,21 @@ describe("WorkshopOrderDetails Characterization", () => {
     cleanup();
   });
 
+  describe("change history link", () => {
+    it.each([
+      { role: "ADMIN" as const, shown: true },
+      { role: "SALES" as const, shown: false },
+      { role: "TECH" as const, shown: false },
+    ])("is shown for $role: $shown", async ({ role, shown }) => {
+      accessRole.role = role;
+
+      renderComponent();
+
+      await waitFor(() => expect(screen.getAllByText("Oil Change").length).toBeGreaterThan(0));
+      expect(screen.queryByTestId("audit-history-link") !== null).toBe(shown);
+    });
+  });
+
   describe("communication timeline", () => {
     it("is shown beside the estimate card to an estimate role", async () => {
       accessRole.role = "SALES";
@@ -1573,7 +1588,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       ).toBeInTheDocument();
       expect(
         (screen.getByLabelText("Begutachtet am") as HTMLInputElement).value,
-      ).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      ).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
     });
 
     it("offers the Pickerl recording dialog when an authorized user later opens a completed §57a order", async () => {

@@ -51,9 +51,6 @@ export function InventoryItemInfoCard({
       <CardHeader className={cn('flex flex-row items-center justify-between space-y-0', isExpanded && 'items-start')}>
         <div>
           <CardTitle className="text-base font-semibold">{t('itemInfoCard.title')}</CardTitle>
-          {isExpanded && (
-            <p className="text-xs text-muted-foreground mt-1">{t('itemInfoCard.idLabel', { id: item.id })}</p>
-          )}
         </div>
         {action && <div>{action}</div>}
       </CardHeader>

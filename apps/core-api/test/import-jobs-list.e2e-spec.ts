@@ -292,6 +292,20 @@ describe('GET /api/imports (job list, e2e)', () => {
     expect(ids).not.toContain(jobA1);
   });
 
+  it('serves GET /api/imports/:id/rows to a tenant admin and rejects malformed params with 400', async () => {
+    const rows = `/api/imports/${jobA1}/rows`;
+    await request(app.getHttpServer())
+      .get(`${rows}?limit=50&page=1&hasErrors=true`)
+      .set('Authorization', adminA)
+      .expect(200);
+    for (const query of ['limit=abc', 'page=1.5', 'limit=201', 'action=FOO']) {
+      await request(app.getHttpServer())
+        .get(`${rows}?${query}`)
+        .set('Authorization', adminA)
+        .expect(400);
+    }
+  });
+
   const forbiddenRoles: Array<[string, () => string]> = [
     ['SALES', () => salesA],
     ['TECH', () => techA],
@@ -315,6 +329,13 @@ describe('GET /api/imports (job list, e2e)', () => {
     it('rejects apply (POST /api/imports/:id/apply) with 403', async () => {
       await request(app.getHttpServer())
         .post(`/api/imports/${jobA1}/apply`)
+        .set('Authorization', bearer())
+        .expect(403);
+    });
+
+    it('rejects GET /api/imports/:id/rows with 403 for valid params', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/imports/${jobA1}/rows?limit=50&page=1&action=CREATE`)
         .set('Authorization', bearer())
         .expect(403);
     });

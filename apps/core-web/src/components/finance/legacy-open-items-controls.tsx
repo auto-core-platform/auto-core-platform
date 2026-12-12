@@ -15,7 +15,11 @@ import {
   LegacyOpenItemCustomerCombobox,
   LegacyOpenItemSearchInput,
 } from '@/components/finance/legacy-open-items-inputs'
-import { LegacyOpenItemsCards, LegacyOpenItemsTable } from '@/components/finance/legacy-open-items-parts'
+import {
+  LegacyOpenItemsCards,
+  LegacyOpenItemsSkeleton,
+  LegacyOpenItemsTable,
+} from '@/components/finance/legacy-open-items-parts'
 import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
@@ -36,6 +40,7 @@ export function useLegacyOpenItemFilter() {
   const rawCustomer = searchParams.get('customerId')
   const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
   const overdueOnly = searchParams.get('overdue') === 'true'
+  const includeSettled = searchParams.get('settled') === 'true'
   const page = readPage(searchParams.get('page'))
   const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(searchParams)
@@ -75,6 +80,7 @@ export function useLegacyOpenItemFilter() {
   }, [searchInput, search, setSearchParams])
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
+    includeSettled: includeSettled || undefined,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
     search: search || undefined,
   }
@@ -85,6 +91,8 @@ export function useLegacyOpenItemFilter() {
     overdueOnly,
     setOverdueOnly: (toggle: (value: boolean) => boolean) =>
       update({ overdue: toggle(overdueOnly) ? 'true' : null, page: null }),
+    includeSettled,
+    setIncludeSettled: () => update({ settled: includeSettled ? null : 'true', page: null }),
     searchInput,
     setSearchInput,
     customerId,
@@ -200,6 +208,14 @@ export function LegacyOpenItemFilters({
       >
         {t('legacyOpenItems.overdueOnly')}
       </Button>
+      <Button
+        variant={state.includeSettled ? 'default' : 'outline'}
+        className='min-h-11'
+        aria-pressed={state.includeSettled}
+        onClick={state.setIncludeSettled}
+      >
+        {t('legacyOpenItems.showSettled')}
+      </Button>
       <LegacyOpenItemSearchInput value={state.searchInput} onChange={state.setSearchInput} />
       <LegacyOpenItemCustomerCombobox value={state.customerId} onChange={state.setCustomerId} customers={customers} />
     </div>
@@ -237,30 +253,31 @@ export function LegacyOpenItemsBody({
   data,
   isPending,
   isError,
+  isRetrying,
+  onRetry,
   page,
   onPageChange,
 }: {
   data: LegacyOpenItemList | undefined
   isPending: boolean
   isError: boolean
+  isRetrying: boolean
+  onRetry: () => void
   page: number
   onPageChange: (page: number) => void
 }) {
-  const { t } = useTranslation('finance')
+  const { t } = useTranslation(['finance', 'common'])
   if (isError) {
     return (
-      <Alert variant='destructive'>
+      <Alert variant='destructive' className='flex flex-wrap items-center justify-between gap-2'>
         <AlertDescription>{t('legacyOpenItems.loadFailed')}</AlertDescription>
+        <Button variant='outline' className='min-h-11' disabled={isRetrying} onClick={onRetry}>
+          {t('common:actions.retry')}
+        </Button>
       </Alert>
     )
   }
-  if (isPending) {
-    return (
-      <p role='status' className='text-sm text-muted-foreground'>
-        {t('legacyOpenItems.loading')}
-      </p>
-    )
-  }
+  if (isPending) return <LegacyOpenItemsSkeleton />
   const items = data?.items ?? []
   if (items.length === 0) {
     return <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>

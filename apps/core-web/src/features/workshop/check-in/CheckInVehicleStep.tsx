@@ -12,6 +12,7 @@ import {
 import { WorkshopCheckInInspectionChecklist } from './WorkshopCheckInInspectionChecklist'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 import { CHECK_IN_TYRE_SEASONS } from './check-in-zones'
+import { Textarea } from '@/components/ui/textarea'
 
 type Props = {
   orderId: string
@@ -97,7 +98,7 @@ export function CheckInVehicleStep({
         </h2>
         <div className="space-y-2">
           <Label htmlFor="check-in-items-left">{t('checkIn.fields.itemsLeft')}</Label>
-          <textarea
+          <Textarea
             id="check-in-items-left"
             className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm"
             disabled={readOnly}

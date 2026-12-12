@@ -8,7 +8,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   MaxLength,
   Min,
@@ -18,11 +17,24 @@ import {
   MAX_APPOINTMENT_TYPE_NAME_LENGTH,
   MIN_APPOINTMENT_TYPE_DURATION_MINUTES,
   ONLINE_BOOKING_RULE_LIMITS as LIMITS,
-  PUBLIC_SLUG_PATTERN,
 } from '../online-booking.constants.js';
 
 function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
+}
+
+export class OnlineBookingSiteStatusDto {
+  @ApiProperty()
+  siteId!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  publicSlug!: string | null;
+
+  @ApiProperty({ description: 'True for the site the user is working in' })
+  isActive!: boolean;
 }
 
 export class OnlineBookingRulesDto {
@@ -58,6 +70,16 @@ export class OnlineBookingSettingsResponseDto {
   @ApiProperty({ nullable: true, type: String })
   siteId!: string | null;
 
+  @ApiProperty({ nullable: true, type: String })
+  siteName!: string | null;
+
+  @ApiProperty({
+    type: [OnlineBookingSiteStatusDto],
+    description:
+      'Booking link state of every site of the tenant; empty while online booking is off',
+  })
+  sites!: OnlineBookingSiteStatusDto[];
+
   @ApiProperty({
     description:
       'False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code',
@@ -83,8 +105,14 @@ export class UpdateOnlineBookingSettingsDto {
   @IsOptional()
   @Transform(({ value }) => trimString(value))
   @IsString()
-  @Matches(PUBLIC_SLUG_PATTERN)
   publicSlug?: string;
+
+  @ApiPropertyOptional({
+    description: 'Creates the booking link of the active site if it has none',
+  })
+  @IsOptional()
+  @IsBoolean()
+  createLink?: boolean;
 
   @ApiPropertyOptional({
     minimum: LIMITS.minLeadHours.min,

@@ -23,6 +23,7 @@ import {
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { ReadinessBadge } from './readiness-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -47,6 +48,7 @@ import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/i18n'
 import { saveSellerSnapshot } from './legal-entity-seller-save'
+import { getSourceCategoryLabel } from './source-category-label'
 import {
   validateSellerFields,
   type SellerFieldErrors,
@@ -65,6 +67,7 @@ import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
 import { LegalEntitySectionNav } from './LegalEntitySectionNav'
 import type { LegalEntitySection } from './legal-entity-sections'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
+import { Textarea } from '@/components/ui/textarea'
 
 type SellerFormState = {
   name: string
@@ -109,6 +112,27 @@ function toFormState(entity: LegalEntityRecord): SellerFormState {
     paymentTermsText: entity.payment_terms_text ?? '',
     rksvMode: entity.rksv_mode ?? 'OFF',
   }
+}
+
+const SERVER_NORMALIZED_FIELDS = [
+  ['vatId', 'vat_id'],
+  ['iban', 'iban'],
+  ['bic', 'bic'],
+] as const
+
+/** Server compacts UID/IBAN/BIC: take its value over, unless the user kept typing. */
+function adoptServerNormalizedIdentifiers(
+  current: SellerFormState,
+  sent: SellerFormState,
+  result: LegalEntityRecord,
+): SellerFormState {
+  const next = { ...current }
+  for (const [formKey, recordKey] of SERVER_NORMALIZED_FIELDS) {
+    if (current[formKey] === sent[formKey]) {
+      next[formKey] = result[recordKey] ?? ''
+    }
+  }
+  return next
 }
 
 function normalizeOptionalFormString(value: string): string | null {
@@ -206,6 +230,10 @@ function formatMissingField(field: string, countryIso: 'AT' | 'DE', t: TFunction
 
 const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
 const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1'
+const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
+const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
+const BMD_PROFILE_CODE = 'ACP-BMD-AT-EUR-1'
+const BMD_FORMAT_VERSION = 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1'
 const RZL_STEUERCODE_SUGGESTIONS = { vat20: '20', vat13: '13', vat10: '10' } as const
 
 type ProfileFormState = {
@@ -251,6 +279,78 @@ function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState 
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
   }
+}
+
+const ACCOUNTING_SYSTEMS = [
+  { key: 'datev', profileCode: DATEV_PROFILE_CODE, formatVersion: DATEV_FORMAT_VERSION, country: 'DE' },
+  { key: 'rzl', profileCode: RZL_PROFILE_CODE, formatVersion: RZL_FORMAT_VERSION, country: 'AT' },
+  { key: 'bmd', profileCode: BMD_PROFILE_CODE, formatVersion: BMD_FORMAT_VERSION, country: 'AT' },
+] as const
+
+function findAccountingSystem(profileCode: string) {
+  return ACCOUNTING_SYSTEMS.find((system) => system.profileCode === profileCode)
+}
+
+/** Plain-language reason why the selected profile cannot export yet. */
+function unsupportedProfileReasonKey(profileCode: string, countryIso: string | null | undefined) {
+  const system = findAccountingSystem(profileCode)
+  if (!system) return profileCode === '' ? 'none' : 'unknown'
+  if (system.key === 'bmd') return 'bmd'
+  if (system.country !== countryIso) return system.key === 'datev' ? 'countryDatev' : 'countryRzl'
+  return 'unknown'
+}
+
+function AccountingSystemFields({
+  profileCode,
+  formatVersion,
+  onSelect,
+}: {
+  profileCode: string
+  formatVersion: string
+  onSelect: (profileCode: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  const known = findAccountingSystem(profileCode)
+  const shownFormatVersion = known?.key === 'rzl' ? RZL_FORMAT_VERSION : formatVersion
+  return (
+    <div className="grid gap-2 md:col-span-2">
+      <Label htmlFor="profile-system">{t('legalEntities.profile.fields.system')}</Label>
+      <Select value={profileCode === '' ? undefined : profileCode} onValueChange={onSelect}>
+        <SelectTrigger id="profile-system" className="min-h-11">
+          <SelectValue placeholder={t('legalEntities.profile.system.placeholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {ACCOUNTING_SYSTEMS.map((system) => (
+            <SelectItem key={system.key} value={system.profileCode}>
+              {t(`legalEntities.profile.system.options.${system.key}`)}
+            </SelectItem>
+          ))}
+          {profileCode !== '' && !known ? (
+            <SelectItem value={profileCode} disabled>
+              {t('legalEntities.profile.system.other')}
+            </SelectItem>
+          ) : null}
+        </SelectContent>
+      </Select>
+      {profileCode !== '' ? (
+        <details className="text-sm text-muted-foreground" data-testid="profile-technical-details">
+          <summary className="flex min-h-11 cursor-pointer items-center">
+            {t('legalEntities.profile.technical.title')}
+          </summary>
+          <dl className="grid gap-1 pb-2">
+            <div className="flex flex-wrap gap-x-2">
+              <dt>{t('legalEntities.profile.fields.profileCode')}:</dt>
+              <dd className="font-mono">{profileCode}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-2">
+              <dt>{t('legalEntities.profile.fields.formatVersion')}:</dt>
+              <dd className="font-mono">{shownFormatVersion === '' ? '–' : shownFormatVersion}</dd>
+            </div>
+          </dl>
+        </details>
+      ) : null}
+    </div>
+  )
 }
 
 function blankToNull(value: string): string | null {
@@ -512,7 +612,13 @@ export function LegalEntityAccountingProfileForm({
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
         <div className="flex items-center gap-3">
-          {!readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
+          {!readiness.is_ready ? (
+            <ReadinessBadge
+              isReady={false}
+              incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
+              missingList={readiness.missing_fields.map((field) => formatProfileMissingField(field, t)).join(', ')}
+            />
+          ) : null}
           <span className="text-sm font-medium text-foreground">
             {readiness.is_ready
               ? t('legalEntities.profile.ready')
@@ -527,7 +633,7 @@ export function LegalEntityAccountingProfileForm({
                   field === 'mapping_rules' && unmappedCategories.length > 0
                     ? t('legalEntities.profile.mappings.missingNamed', {
                         count: unmappedCategories.length,
-                        names: unmappedCategories.map((category) => category.label).join(', '),
+                        names: unmappedCategories.map((category) => getSourceCategoryLabel(category, t)).join(', '),
                       })
                     : formatProfileMissingField(field, t),
                 )
@@ -610,30 +716,21 @@ export function LegalEntityAccountingProfileForm({
             }
           />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="profile-code">{t('legalEntities.profile.fields.profileCode')}</Label>
-          <Input
-            id="profile-code"
-            value={form.profileCode}
-            onChange={(event) =>
-              updateForm((current) => ({ ...current, profileCode: event.target.value }))
-            }
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="profile-format-version">{t('legalEntities.profile.fields.formatVersion')}</Label>
-          <Input
-            id="profile-format-version"
-            value={form.profileCode === RZL_PROFILE_CODE ? RZL_FORMAT_VERSION : form.formatVersion}
-            disabled={form.profileCode === RZL_PROFILE_CODE}
-            onChange={(event) =>
-              updateForm((current) => ({ ...current, formatVersion: event.target.value }))
-            }
-          />
-        </div>
+        <AccountingSystemFields
+          profileCode={form.profileCode}
+          formatVersion={form.formatVersion}
+          onSelect={(profileCode) =>
+            updateForm((current) => ({
+              ...current,
+              profileCode,
+              formatVersion: findAccountingSystem(profileCode)?.formatVersion ?? current.formatVersion,
+              isEnabled: current.profileCode === profileCode ? current.isEnabled : false,
+            }))
+          }
+        />
       </div>
 
-      {form.profileCode === 'ACP-DATEV-DE-EUR-1' && entity.country_iso === 'DE' ? (
+      {form.profileCode === DATEV_PROFILE_CODE && entity.country_iso === 'DE' ? (
         <div className="flex items-center justify-between rounded-md border border-border p-4">
           <div>
             <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
@@ -651,8 +748,8 @@ export function LegalEntityAccountingProfileForm({
       ) : form.profileCode === RZL_PROFILE_CODE && entity.country_iso === 'AT' ? (
         <div className="space-y-4">
           <div className="space-y-3 rounded-md border border-border p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.title')}</p>
                 <p className="text-sm text-muted-foreground">
                   {t('legalEntities.profile.rzl.description')}
@@ -662,6 +759,7 @@ export function LegalEntityAccountingProfileForm({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
                 onClick={() =>
                   updateForm((current) => ({
                     ...current,
@@ -753,7 +851,11 @@ export function LegalEntityAccountingProfileForm({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t('legalEntities.profile.unsupportedSerializer')}
+          {t('legalEntities.profile.unsupported.lead', {
+            reason: t(
+              `legalEntities.profile.unsupported.${unsupportedProfileReasonKey(form.profileCode, entity.country_iso)}`,
+            ),
+          })}
         </p>
       )}
 
@@ -857,7 +959,7 @@ function AccountingMappingRuleCard({
   return (
     <li className="space-y-3 rounded-md border border-border p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-medium text-sm">{category.label}</span>
+        <span className="font-medium text-sm">{getSourceCategoryLabel(category, t)}</span>
         <span className="shrink-0 text-xs text-muted-foreground">
           {category.taxMode === 'MARGIN_SCHEME'
             ? t('legalEntities.profile.mappings.margin')
@@ -956,7 +1058,7 @@ function AccountingMappingRulesList({
           const rule = findMappingRule(mappingRules, category)
           return (
             <TableRow key={`${category.key}:${category.taxMode}:${category.taxRate}`}>
-              <TableCell className="font-medium">{category.label}</TableCell>
+              <TableCell className="font-medium">{getSourceCategoryLabel(category, t)}</TableCell>
               <TableCell>
                 {category.taxMode === 'MARGIN_SCHEME'
                   ? t('legalEntities.profile.mappings.margin')
@@ -1052,7 +1154,14 @@ function LegalEntitySellerForm({
       if (!outcome || signal.aborted) {
         return
       }
-      lastSavedFormRef.current = outcome.sent
+      lastSavedFormRef.current = adoptServerNormalizedIdentifiers(
+        outcome.sent,
+        outcome.sent,
+        outcome.result,
+      )
+      setForm((current) =>
+        adoptServerNormalizedIdentifiers(current, outcome.sent, outcome.result),
+      )
       onSaved(outcome.result)
     },
     [entity.country_iso, entity.id, onSaved],
@@ -1106,7 +1215,15 @@ function LegalEntitySellerForm({
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
         <div className="flex items-center gap-3">
-          {!readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
+          {!readiness.is_ready ? (
+            <ReadinessBadge
+              isReady={false}
+              incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
+              missingList={readiness.missing_fields
+                .map((field) => formatMissingField(field, entity.country_iso, t))
+                .join(', ')}
+            />
+          ) : null}
           <span className="text-sm font-medium text-foreground">
             {readiness.is_ready ? t('legalEntities.seller.ready') : t('legalEntities.seller.incomplete')}
           </span>
@@ -1264,7 +1381,7 @@ function LegalEntitySellerForm({
 
         <div className="grid gap-2 md:col-span-2">
           <Label htmlFor="seller-representatives">{t('legalEntities.seller.fields.representatives')}</Label>
-          <textarea
+          <Textarea
             id="seller-representatives"
             className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={form.representatives}
@@ -1316,7 +1433,7 @@ function LegalEntitySellerForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="seller-payment-text">{t('legalEntities.seller.fields.paymentTermsText')}</Label>
-          <textarea
+          <Textarea
             id="seller-payment-text"
             className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={form.paymentTermsText}
@@ -1540,6 +1657,21 @@ function LegalEntitiesList({
 }) {
   const { t } = useTranslation('settings')
   const isMobile = useIsMobile()
+  const renderReadiness = (entity: LegalEntityRecord) => (
+    <ReadinessBadge
+      isReady={entity.seller_readiness.is_ready}
+      readyLabel={t('legalEntities.table.readyBadge')}
+      incompleteLabel={t('legalEntities.table.incompleteBadge', {
+        count: entity.seller_readiness.missing_fields.length,
+      })}
+      missingList={entity.seller_readiness.missing_fields
+        .map((field) => formatMissingField(field, entity.country_iso, t))
+        .join(', ')}
+    />
+  )
+  const renderActive = (entity: LegalEntityRecord) => (
+    <StatusBadge status={entity.is_active ? 'ACTIVE' : 'INACTIVE'} />
+  )
 
   if (isMobile) {
     return (
@@ -1561,18 +1693,14 @@ function LegalEntitiesList({
               <span className="block break-words font-medium">{entity.name}</span>
               <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span>{entity.country_iso}</span>
-                {!entity.seller_readiness.is_ready ? (
-                  <span className="inline-flex items-center gap-1">
-                    <span>{t('legalEntities.table.readiness')}</span>
-                    <StatusBadge status="INACTIVE" />
-                  </span>
-                ) : null}
-                {!entity.is_active ? (
-                  <span className="inline-flex items-center gap-1">
-                    <span>{t('legalEntities.table.status')}</span>
-                    <StatusBadge status="INACTIVE" />
-                  </span>
-                ) : null}
+                <span className="inline-flex items-center gap-1">
+                  <span>{t('legalEntities.table.readiness')}</span>
+                  {renderReadiness(entity)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span>{t('legalEntities.table.status')}</span>
+                  {renderActive(entity)}
+                </span>
               </span>
             </button>
             <Button
@@ -1615,12 +1743,8 @@ function LegalEntitiesList({
             >
               <TableCell className="font-medium">{entity.name}</TableCell>
               <TableCell>{entity.country_iso}</TableCell>
-              <TableCell>
-                {!entity.seller_readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
-              </TableCell>
-              <TableCell>
-                {!entity.is_active ? <StatusBadge status="INACTIVE" /> : null}
-              </TableCell>
+              <TableCell>{renderReadiness(entity)}</TableCell>
+              <TableCell>{renderActive(entity)}</TableCell>
               <TableCell className="text-right">
                 <Button
                   type="button"

@@ -63,19 +63,38 @@ describe('AttendancePunchBar', () => {
     expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
   })
 
-  it('enables Come to work and Go home while paused', () => {
+  it('enables the resume button and Go home while paused', () => {
     renderPunchBar('PAUSED', false)
 
-    expect(getActionButton(deHr.punchBar.clockIn)).toBeEnabled()
+    expect(getActionButton(deHr.punchBar.resumeFromPause)).toBeEnabled()
     expect(getActionButton(deHr.punchBar.pause)).toBeDisabled()
     expect(getActionButton(deHr.punchBar.doctor)).toBeDisabled()
     expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
   })
 
-  it('enables Come to work and Go home while at the doctor', () => {
+  it.each([
+    ['PAUSED', deHr.punchBar.resumeFromPause],
+    ['AT_DOCTOR', deHr.punchBar.resumeFromDoctor],
+  ] as const)('labels the return button "%s" as "%s", primary, without Kommen (AUT-1386)', (state, label) => {
+    renderPunchBar(state)
+
+    const resume = getActionButton(label)
+    expect(resume).toBeEnabled()
+    expect(resume).toHaveClass('bg-primary')
+    expect(screen.queryByRole('button', { name: deHr.punchBar.clockIn })).toBeNull()
+  })
+
+  it('highlights Kommen as primary when clocked out and keeps others outline (AUT-1386)', () => {
+    renderPunchBar('CLOCKED_OUT')
+
+    expect(getActionButton(deHr.punchBar.clockIn)).toHaveClass('bg-primary')
+    expect(getActionButton(deHr.punchBar.clockOut)).not.toHaveClass('bg-primary')
+  })
+
+  it('enables the back-from-doctor button and Go home while at the doctor', () => {
     renderPunchBar('AT_DOCTOR')
 
-    expect(getActionButton(deHr.punchBar.clockIn)).toBeEnabled()
+    expect(getActionButton(deHr.punchBar.resumeFromDoctor)).toBeEnabled()
     expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
     expect(getActionButton(deHr.punchBar.pause)).toBeDisabled()
     expect(getActionButton(deHr.punchBar.doctor)).toBeDisabled()

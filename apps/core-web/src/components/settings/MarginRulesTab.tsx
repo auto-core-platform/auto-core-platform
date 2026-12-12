@@ -20,6 +20,7 @@ import {
 } from '@/api/margin-rules'
 import { useBrands } from '@/api/brands'
 import { useRevenueGroups } from '@/api/useFinance'
+import { selectableRevenueGroups } from './selectable-revenue-groups'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -62,6 +63,7 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatPercent } from '@/lib/format'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { MarginRulePreviewCard } from '@/components/settings/MarginRulePreviewCard'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import {
   findDuplicatePriorities,
@@ -119,7 +121,10 @@ function EvaluationRuleInfo() {
   const { t } = useTranslation('settings')
   return (
     <InfoHint label={t('marginRules.activeRules.infoAria')}>
-      {t('marginRules.activeRules.description')}
+      <span className="block">{t('marginRules.activeRules.description')}</span>
+      <span className="mt-2 block" data-testid="margin-rules-applies-to">
+        {t('marginRules.activeRules.appliesTo')}
+      </span>
     </InfoHint>
   )
 }
@@ -484,6 +489,8 @@ export function MarginRulesTab() {
         </CardContent>
       </Card>
 
+      <MarginRulePreviewCard brands={brands} revenueGroups={revenueGroups} />
+
       {/* Add / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg">
@@ -596,7 +603,7 @@ export function MarginRulesTab() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">{t('marginRules.form.allRevenueGroups')}</SelectItem>
-                    {revenueGroups.map((rg) => (
+                    {selectableRevenueGroups(revenueGroups, formData.revenue_group_id).map((rg) => (
                       <SelectItem key={rg.id} value={String(rg.id)}>
                         {rg.name}
                       </SelectItem>

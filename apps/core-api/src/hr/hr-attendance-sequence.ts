@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { AttendanceEventType, Prisma } from '@prisma/client';
 import type { AttendanceState } from './dto/hr-clock.dto.js';
 
@@ -7,6 +7,23 @@ export const ATTENDANCE_NOTE_REQUIRED = 'ATTENDANCE_NOTE_REQUIRED';
 export const ATTENDANCE_EVENT_NOT_FOUND = 'ATTENDANCE_EVENT_NOT_FOUND';
 export const ATTENDANCE_EVENT_ALREADY_CANCELLED =
   'ATTENDANCE_EVENT_ALREADY_CANCELLED';
+
+/** Tolerance for clock skew between the client and the server. */
+export const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
+export const ATTENDANCE_OCCURRED_AT_IN_FUTURE =
+  'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE';
+
+export function assertNotInFuture(
+  occurredAt: Date,
+  now: Date = new Date(),
+): void {
+  if (occurredAt.getTime() > now.getTime() + ATTENDANCE_FUTURE_TOLERANCE_MS) {
+    throw new BadRequestException({
+      code: ATTENDANCE_OCCURRED_AT_IN_FUTURE,
+      message: 'occurredAt must not be in the future',
+    });
+  }
+}
 
 export const ALLOWED_NEXT: Record<AttendanceState, AttendanceEventType[]> = {
   CLOCKED_OUT: [AttendanceEventType.CLOCK_IN],

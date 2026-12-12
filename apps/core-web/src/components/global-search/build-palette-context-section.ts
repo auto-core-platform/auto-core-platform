@@ -605,6 +605,7 @@ const PALETTE_ITEMS: Record<
   vehicle_listing: () => [],
   vehicle_sale: () => [],
   hr_leave: () => [],
+  hr_employee: () => [],
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {

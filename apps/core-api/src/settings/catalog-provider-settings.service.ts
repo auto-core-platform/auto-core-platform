@@ -14,6 +14,8 @@ import { SANDBOX_CATALOG_ADAPTER_IDS } from '../catalog/catalog-adapter-ids.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  CatalogAdapterTestCheckDto,
+  CatalogProviderTestResponseDto,
   CatalogProviderDefaultLaborCategoryDto,
   CatalogProviderOemConcernResponseDto,
   CatalogProviderSettingsResponseDto,
@@ -74,6 +76,46 @@ export class CatalogProviderSettingsService {
     const settings = await this.getOrCreateSettings(tenantId);
     const concerns = await this.loadOemConcerns(tenantId);
     return this.toResponse(settings, concerns);
+  }
+
+  /**
+   * Tenant-scoped check of the three default adapter slots. Reports only
+   * status codes; credentials and provider details are never returned.
+   */
+  async testConnection(): Promise<CatalogProviderTestResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const settings = await this.getOrCreateSettings(tenantId);
+    const known = new Set<string>(Object.values(SANDBOX_CATALOG_ADAPTER_IDS));
+    const check = (
+      slot: CatalogAdapterTestCheckDto['slot'],
+      adapterId: string | null,
+    ): CatalogAdapterTestCheckDto => {
+      if (!adapterId) {
+        return {
+          slot,
+          adapterId: null,
+          status: 'not_configured',
+          code: 'not_configured',
+        };
+      }
+      return known.has(adapterId)
+        ? { slot, adapterId, status: 'ok', code: 'ok' }
+        : { slot, adapterId, status: 'error', code: 'adapter_unknown' };
+    };
+    return {
+      checks: [
+        check('identity', settings.default_identity_adapter_id),
+        check(
+          'partsAftermarket',
+          settings.default_parts_aftermarket_adapter_id,
+        ),
+        check(
+          'laborAftermarket',
+          settings.default_labor_aftermarket_adapter_id,
+        ),
+      ],
+      checkedAt: new Date(),
+    };
   }
 
   async updateSettings(
@@ -320,6 +362,13 @@ export class CatalogProviderSettingsService {
       );
     }
 
+    if (update.awMinutes !== undefined) {
+      await tx.catalogOemConcern.updateMany({
+        where: { id: concern.id, tenant_id: tenantId },
+        data: { aw_minutes: update.awMinutes },
+      });
+    }
+
     const desiredBrandIds = [...new Set(update.memberBrandIds)];
 
     await tx.catalogOemConcernMake.deleteMany({
@@ -403,6 +452,7 @@ export class CatalogProviderSettingsService {
       laborAdapterId: concern.labor_adapter_id,
       hasPartsCredential: Boolean(concern.parts_credentials_secret_ref),
       hasLaborCredential: Boolean(concern.labor_credentials_secret_ref),
+      awMinutes: concern.aw_minutes,
       memberMakes: concern.memberMakes
         .map((memberMake) => ({
           id: memberMake.brand.id,

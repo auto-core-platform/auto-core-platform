@@ -6,7 +6,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import {
   canManageVehicleParties,
   formatVehiclePartyRole,
-  resolveMainContact,
+  omitOwnerSameAsCustomer,
   splitVehicleParties,
 } from './vehicle-party-model'
 
@@ -55,28 +55,21 @@ describe('splitVehicleParties', () => {
   })
 })
 
-describe('resolveMainContact', () => {
-  it('uses the active OWNER party', () => {
-    expect(resolveMainContact([party({})], null)).toEqual({
-      id: 'cust-owner',
-      name: 'Erika Muster',
-      fromOwnerParty: true,
-    })
+describe('omitOwnerSameAsCustomer', () => {
+  const other = { ...owner, id: 'cust-other', first_name: 'Otto', last_name: 'Anders' }
+
+  it('drops the OWNER row of the vehicle customer', () => {
+    expect(omitOwnerSameAsCustomer([party({})], owner as unknown as Customer)).toEqual([])
   })
 
-  it('ignores an ended OWNER and falls back to the vehicle customer without backfilling', () => {
-    const ended = party({ is_active: false, valid_to: '2025-12-31' })
-    const vehicleCustomer = { ...owner, id: 'cust-vehicle', first_name: 'Vera', last_name: 'Fallback' }
-
-    expect(resolveMainContact([ended], vehicleCustomer as unknown as Customer)).toEqual({
-      id: 'cust-vehicle',
-      name: 'Vera Fallback',
-      fromOwnerParty: false,
-    })
+  it('keeps the OWNER row of another person and other roles of the customer', () => {
+    const otherOwner = party({ id: 'o', customer: other as VehiclePartyResponse['customer'] })
+    const driver = party({ id: 'd', role: 'DRIVER' })
+    expect(omitOwnerSameAsCustomer([otherOwner, driver], owner as unknown as Customer)).toEqual([otherOwner, driver])
   })
 
-  it('returns null when there is neither an owner party nor a vehicle customer', () => {
-    expect(resolveMainContact([], null)).toBeNull()
+  it('keeps every party without a vehicle customer', () => {
+    expect(omitOwnerSameAsCustomer([party({})], null)).toHaveLength(1)
   })
 })
 

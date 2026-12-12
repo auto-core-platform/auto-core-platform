@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -21,6 +22,7 @@ import {
 } from './dto/cost-bearer-payer.dto.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
+import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
   FinanceSettingsResponseDto,
   RevenueAnalyticsResponseDto,
@@ -75,6 +77,15 @@ export class FinanceController {
   @ApiCreatedResponse({ type: RevenueGroupResponseDto })
   createRevenueGroup(@Body() data: CreateRevenueGroupDto) {
     return this.financeService.createRevenueGroup(data);
+  }
+
+  @Patch('revenue-groups/:id')
+  @ApiOkResponse({ type: RevenueGroupResponseDto })
+  updateRevenueGroup(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: UpdateRevenueGroupDto,
+  ) {
+    return this.financeService.updateRevenueGroup(id, data);
   }
 
   @Get('analytics/revenue-by-group')

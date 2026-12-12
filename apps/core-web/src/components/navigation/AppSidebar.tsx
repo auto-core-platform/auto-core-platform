@@ -22,7 +22,6 @@ import { AppSidebarFavorites } from './AppSidebarFavorites'
 import { AppSidebarHeader } from './AppSidebarHeader'
 import { NavGroupMenu } from './NavGroupMenu'
 import { NavUser } from './NavUser'
-import { ShellGlossaryHints } from './ShellGlossaryHints'
 import { TeamSwitcher } from './TeamSwitcher'
 import { getVisibleNavGroups, type NavAccessContext } from './nav-config'
 import { useIdleMainListPrefetch } from '@/app/route-chunk-prefetch'
@@ -156,8 +155,6 @@ export function AppSidebar({
           activeSiteId={activeSiteId}
           siteCount={sites.length}
         />
-
-        <ShellGlossaryHints />
       </SidebarContent>
 
       <SidebarFooter>

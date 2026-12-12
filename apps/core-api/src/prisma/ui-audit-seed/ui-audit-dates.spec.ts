@@ -1,4 +1,5 @@
 import {
+  overdueInvoiceDate,
   seedPunchInstant,
   upcomingSlotDay,
   viennaDate,
@@ -25,6 +26,17 @@ describe('ui-audit-dates', () => {
     );
     expect(viennaDateTime(1, 14, 30, summer).toISOString()).toBe(
       '2026-07-02T12:30:00.000Z',
+    );
+  });
+
+  it('dates an overdue invoice so that date + payment term lies in the past', () => {
+    // Today 2026-12-06 Vienna, 14 days term, 14 days overdue: invoice date 2026-11-08.
+    expect(overdueInvoiceDate(14, 14, lateEvening).toISOString()).toBe(
+      '2026-11-08T12:00:00.000Z',
+    );
+    // The due date (invoice date + 14) is exactly 14 days before today, across a month change.
+    expect(overdueInvoiceDate(30, 14, lateEvening).toISOString()).toBe(
+      '2026-10-23T12:00:00.000Z',
     );
   });
 

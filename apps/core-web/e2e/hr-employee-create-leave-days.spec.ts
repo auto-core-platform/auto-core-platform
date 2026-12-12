@@ -8,6 +8,7 @@ import { createMockEmployee } from './utils/mock-factories'
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
+const emptyPage = { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } }
 const AVG_MINUTES = 515
 const created = {
   id: EMPLOYEE_ID,
@@ -47,6 +48,8 @@ async function setupEmployeeCreateRoutes(page: Page, createdEmployee: unknown) {
     }
     await route.fulfill(json({ data: employees, meta: { total: employees.length, page: 1, limit: 100, totalPages: 1 } }))
   })
+  await page.route(/\/api\/hr\/employees\/[^/]+\/work-schedule/, (route) => route.fulfill(json(schedule)))
+  await page.route(/\/api\/employees\/[^/]+\/inspection-evidence/, (route) => route.fulfill(json(emptyPage)))
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
@@ -76,10 +79,6 @@ for (const width of [1280, 375]) {
   test(`AUT-1393: WHEN 25 days are entered THEN only days are sent and the detail shows about 25 days (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
     const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
-    await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
-    await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
-      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
-    )
     await new AutoCorePage(page, '').navigate('/hr/employees')
 
     await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
@@ -96,12 +95,13 @@ for (const width of [1280, 375]) {
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Test Tage', annualLeaveDays: 25 })
     expect(posted()).not.toHaveProperty('annualLeaveMinutes')
-
-    await (width < 768
-      ? page.locator('[data-row-primary="true"]').first()
-      : page.getByRole('cell', { name: /^25 Tage$/ })
-    ).click({ position: { x: 6, y: 6 } })
+    // AUT-1408: the detail of the new employee is open right after creating, with the open setup steps.
     const sheet = page.getByRole('dialog')
+    await expect(sheet.getByTestId('employee-setup-checklist').getByRole('listitem')).toHaveText(['Arbeitszeit prüfen', 'Standort festlegen', 'Konto verknüpfen'])
+    await testInfo.attach(`hr-employee-created-detail-setup-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
     await expect(sheet.getByText('25 Tage', { exact: true }).first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-leave-days-detail-de-${width}`, {
@@ -127,14 +127,16 @@ for (const width of [1280, 375]) {
       await expect(page.getByRole('option', { name: label })).toBeVisible()
     }
     await page.getByRole('option', { name: 'Buchhaltung / Büro' }).click()
-    await testInfo.attach(`hr-employee-create-role-office-de-${width}`, {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+    await testInfo.attach(`hr-employee-create-role-office-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Anlegen' }).click()
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Anna Buero', role: 'ACCOUNTING' })
+    await expect(page.getByTestId('employee-setup-checklist')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    // With the sheet closed, name and role can only come from the list.
+    await expect(page.getByText('Anna Buero').first()).toBeVisible()
     await expect(page.getByText('Buchhaltung / Büro').first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-role-listed-de-${width}`, {
       body: await page.screenshot(),
@@ -142,4 +144,68 @@ for (const width of [1280, 375]) {
     })
     expect(problems).toEqual([])
   })
+}
+
+for (const width of [1280, 375]) {
+  test(`AUT-1407: WHEN the name is only spaces THEN the field shows "Name des Mitarbeiters ist erforderlich" and nothing is sent (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+
+    await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('   ')
+    await dialog.getByRole('button', { name: 'Anlegen' }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText('Name des Mitarbeiters ist erforderlich')
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+    expect(posted()).toBeNull()
+    await testInfo.attach(`hr-employee-create-name-required-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByLabel('Name', { exact: true }).fill('Test Tage')
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    expect(problems).toEqual([])
+  })
+}
+
+const INVALID_CREATE_CASES = [
+  { slug: 'sort-order', label: 'Reihenfolge im Planer', message: 'Reihenfolge im Planer muss eine nicht negative Ganzzahl sein' },
+  { slug: 'leave-days', label: 'Urlaub (Tage)', message: 'Urlaubstage müssen eine nicht negative Zahl sein' },
+]
+for (const width of [1280, 375]) {
+  for (const { slug, label, message } of INVALID_CREATE_CASES) {
+    test(`AUT-1407: WHEN ${label} is -1 THEN the toast says "${message}" and nothing is sent (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+
+      await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Name', { exact: true }).fill('Test Tage')
+      await dialog.getByLabel(label).fill('-1')
+      await dialog.getByRole('button', { name: 'Anlegen' }).click()
+
+      const toast = page.locator('[data-sonner-toast][data-type="error"]')
+      await expect(toast).toHaveText(message)
+      await expect(toast).toHaveCSS('opacity', '1')
+      // The toast slides in from the bottom: wait until it rests fully inside the viewport.
+      await expect
+        .poll(async () => {
+          const box = await toast.boundingBox()
+          return box !== null && box.y + box.height <= 812 && box.x >= 0 && box.x + box.width <= width
+        })
+        .toBe(true)
+      await page.waitForTimeout(400)
+      await expect(page.getByText('Mitarbeiter konnte nicht angelegt werden')).toHaveCount(0)
+      expect(posted()).toBeNull()
+      await testInfo.attach(`hr-employee-create-${slug}-invalid-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+  }
 }

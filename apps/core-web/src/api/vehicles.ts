@@ -1,4 +1,4 @@
-import { cardRequestSignal, type CardRequestOptions } from '@/api/card-request-timeout'
+import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-timeout'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import type { Vehicle } from './types'
@@ -295,9 +295,7 @@ export function usePickerlDueList(queryParams: Record<string, unknown>, options:
   return useQuery({
     queryKey: vehicleKeys.pickerlDue(searchParams.toString()),
     queryFn: async ({ signal }) => {
-      const response = await fetchWithAuth(`/api/vehicles/pickerl-due?${searchParams.toString()}`, {
-        signal: cardRequestSignal(signal, options),
-      })
+      const response = await fetchWithAuth(`/api/vehicles/pickerl-due?${searchParams.toString()}`, cardRequestInit(signal, options))
       if (!response.ok) {
         throw new Error('Failed to fetch pickerl due list')
       }

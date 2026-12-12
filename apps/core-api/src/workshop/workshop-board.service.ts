@@ -315,6 +315,7 @@ export class WorkshopBoardService {
               started_at: true,
               ended_at: true,
               pause_reason: true,
+              pause_note: true,
               employee: { select: { name: true } },
             },
           })
@@ -323,7 +324,10 @@ export class WorkshopBoardService {
       string,
       { startedAt: Date; mechanicName: string }
     >();
-    const pauseByTask = new Map<string, LaborPauseReason | null>();
+    const pauseByTask = new Map<
+      string,
+      { reason: LaborPauseReason | null; note: string | null }
+    >();
     for (const entry of laborEntries) {
       // Entries are newest first: the first one per task wins.
       if (entry.ended_at === null) {
@@ -334,7 +338,10 @@ export class WorkshopBoardService {
           });
         }
       } else if (!pauseByTask.has(entry.workshop_task_id)) {
-        pauseByTask.set(entry.workshop_task_id, entry.pause_reason);
+        pauseByTask.set(entry.workshop_task_id, {
+          reason: entry.pause_reason,
+          note: entry.pause_note,
+        });
       }
     }
 
@@ -399,7 +406,12 @@ export class WorkshopBoardService {
           pauseReason:
             STARTED_TASK_STATUSES.includes(task.status) &&
             !runningByTask.has(task.id)
-              ? (pauseByTask.get(task.id) ?? null)
+              ? (pauseByTask.get(task.id)?.reason ?? null)
+              : null,
+          pauseNote:
+            STARTED_TASK_STATUSES.includes(task.status) &&
+            !runningByTask.has(task.id)
+              ? (pauseByTask.get(task.id)?.note ?? null)
               : null,
           lineItems: task.line_items.map((li) => ({
             id: li.id,

@@ -23,6 +23,7 @@ function cursorFilters(filters: TyreSetOffsetListParams) {
     locationId: filters.locationId,
     dueFrom: filters.dueFrom,
     dueTo: filters.dueTo,
+    feeOpen: filters.feeOpen,
   }
 }
 

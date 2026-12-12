@@ -10,6 +10,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import type {
+  CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
@@ -33,6 +34,7 @@ import {
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
+  normalizeCancelReason,
   toLeaveRequestDto,
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
@@ -80,13 +82,13 @@ export class HrLeaveService {
       queryYear ??
       Number(formatLocalDate(new Date(), calendar.timezone).slice(0, 4));
 
-    const balance = await this.getOrUpsertBalance(
-      this.prisma,
-      tenantId,
-      me.id,
-      year,
-      me.annual_leave_minutes,
-    );
+    // Read-only: a missing balance is derived from the employee, never persisted.
+    const balance = (await this.prisma.employeeLeaveBalance.findFirst({
+      where: { tenant_id: tenantId, employee_id: me.id, year },
+    })) ?? {
+      allowance_minutes: me.annual_leave_minutes,
+      carryover_minutes: 0,
+    };
 
     const startOfYear = new Date(Date.UTC(year, 0, 1));
     const startOfNextYear = new Date(Date.UTC(year + 1, 0, 1));
@@ -282,7 +284,10 @@ export class HrLeaveService {
     };
   }
 
-  async cancelLeave(id: string): Promise<LeaveRequestResponseDto> {
+  async cancelLeave(
+    id: string,
+    dto?: CancelLeaveDto,
+  ): Promise<LeaveRequestResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const booking = await this.prisma.leaveRequest.findFirst({
       where: { id, tenant_id: tenantId },
@@ -323,7 +328,10 @@ export class HrLeaveService {
           id: booking.id,
         },
       },
-      data: { status: LeaveRequestStatus.CANCELLED },
+      data: {
+        status: LeaveRequestStatus.CANCELLED,
+        cancel_reason: normalizeCancelReason(dto),
+      },
       include: { employee: true },
     });
 

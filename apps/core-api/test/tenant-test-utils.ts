@@ -752,7 +752,11 @@ export async function cleanupTestTenantGraph(
     `DELETE FROM tyre_set_sequences WHERE tenant_id = $1`,
     tenantId,
   );
-  for (const table of ['push_devices', 'push_preferences']) {
+  for (const table of [
+    'push_devices',
+    'push_preferences',
+    'push_role_defaults',
+  ]) {
     await prisma.$executeRawUnsafe(
       `DELETE FROM ${table} WHERE tenant_id = $1`,
       tenantId,

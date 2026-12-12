@@ -37,6 +37,8 @@ import {
   InvoicePaidCell,
   InvoiceStatusCell,
   InvoiceTotalCell,
+  InvoiceVehicleCell,
+  invoiceVehicleLabel,
 } from './invoice-list-cells'
 import { NewInvoiceButton } from './InvoiceOrderPickerDialog'
 import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
@@ -119,7 +121,24 @@ export default function InvoiceListPage() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.customer')} compact="wide" />
       ),
-      cell: ({ row }) => <InvoiceCustomerCell invoice={row.original} onDismiss={pending.dismiss} />,
+      cell: ({ row, table }) => (
+        <InvoiceCustomerCell
+          invoice={row.original}
+          onDismiss={pending.dismiss}
+          showVehicle={table.getColumn('vehicle')?.getIsVisible() ?? true}
+        />
+      ),
+    },
+    {
+      id: 'vehicle',
+      // AUT-1599: hidden by CSS below 2xl like Bezahlt; there the vehicle shows under the customer (also the phone subtitle).
+      meta: { mobile: 'hidden', hideBelow2xl: true },
+      enableSorting: false,
+      accessorFn: (row) => Object.values(invoiceVehicleLabel(row)).filter(Boolean).join(' '),
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.vehicle')} />
+      ),
+      cell: ({ row }) => <InvoiceVehicleCell invoice={row.original} />,
     },
     {
       accessorKey: 'status',

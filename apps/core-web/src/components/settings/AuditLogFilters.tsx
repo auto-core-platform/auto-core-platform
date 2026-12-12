@@ -3,7 +3,7 @@ import type { TenantMember } from '@/api/tenant-members'
 import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { AuditFilterValues, AuditRangePreset } from './audit-log-query'
+import { auditEntityTypeOptions, type AuditFilterValues, type AuditRangePreset } from './audit-log-query'
 
 const ALL = 'ALL'
 const PRESETS: AuditRangePreset[] = ['today', 'week', 'month']
@@ -17,12 +17,17 @@ function memberLabel(member: TenantMember): string {
 type Props = {
   filters: AuditFilterValues
   members: TenantMember[]
+  entityTypes?: readonly string[]
   onChange: (id: keyof AuditFilterValues, value: string) => void
   onPreset: (preset: AuditRangePreset) => void
 }
 
-export function AuditLogFilters({ filters, members, onChange, onPreset }: Props) {
+export function AuditLogFilters({ filters, members, entityTypes = [], onChange, onPreset }: Props) {
   const { t } = useTranslation('settings')
+  const entityTypeLabel = (type: string) => t(`auditLogs.entityTypes.${type}`, { defaultValue: type })
+  const entityTypeOptions = auditEntityTypeOptions(entityTypes, filters.entityType)
+    .map((type) => ({ type, label: entityTypeLabel(type) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
   const hasRange = Boolean(filters.from || filters.to)
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4" data-testid="audit-log-filters">
@@ -50,14 +55,22 @@ export function AuditLogFilters({ filters, members, onChange, onPreset }: Props)
           ))}
         </SelectContent>
       </Select>
-      <input
-        type="search"
-        className={FIELD}
-        placeholder={t('auditLogs.filters.entityTypePlaceholder')}
-        value={filters.entityType}
-        onChange={(event) => onChange('entityType', event.target.value)}
-        aria-label={t('auditLogs.filters.entityType')}
-      />
+      <Select
+        value={filters.entityType || ALL}
+        onValueChange={(value) => onChange('entityType', value === ALL ? '' : value)}
+      >
+        <SelectTrigger className="h-9 w-full max-sm:min-h-11" aria-label={t('auditLogs.filters.entityType')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>{t('auditLogs.filters.allEntityTypes')}</SelectItem>
+          {entityTypeOptions.map(({ type, label }) => (
+            <SelectItem key={type} value={type}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <input
         type="search"
         className={FIELD}

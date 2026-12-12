@@ -180,12 +180,13 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     const input = page.getByLabel(DELIVERY.date);
     const target = new Date(Date.now() + 14 * 86_400_000);
     const day = target.toISOString().slice(0, 10);
+    const digits = `${String(target.getUTCDate()).padStart(2, '0')}${String(target.getUTCMonth() + 1).padStart(2, '0')}${target.getUTCFullYear()}`;
     await input.focus();
-    // en-US date field: month, day, year segments
-    await page.keyboard.type(`${String(target.getUTCMonth() + 1).padStart(2, '0')}${String(target.getUTCDate()).padStart(2, '0')}${target.getUTCFullYear()}`);
+    // DateField: TT.MM.JJJJ, the dots are inserted while typing; nothing is saved before the last digit
+    await page.keyboard.type(digits.slice(0, -1));
     await expect(input).toBeFocused();
     expect(patches).toEqual([]);
-    await input.press('Enter');
+    await page.keyboard.type(digits.slice(-1));
     await expect(page.getByText(DELIVERY.saved)).toBeVisible();
     expect(patches).toEqual([{ expectedDeliveryDate: day }]);
     await testInfo.attach('purchase-order-detail-date-typed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
@@ -195,10 +196,9 @@ test.describe('AUT-1567: purchase order delivery date', () => {
   test('WHEN saving the delivery day fails THEN an error is shown and the old date stays', async ({ page }, testInfo) => {
     await openDetail(page, overdue, 500);
     await page.getByLabel(DELIVERY.date).fill(dayFromToday(7));
-    await page.getByLabel(DELIVERY.date).press('Enter');
 
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible();
-    await expect(page.getByLabel(DELIVERY.date)).toHaveValue(dayFromToday(-1));
+    await expect(page.getByLabel(DELIVERY.date)).toHaveValue(deDate(dayFromToday(-1)));
     await testInfo.attach('purchase-order-detail-date-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

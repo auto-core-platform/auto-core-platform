@@ -10,6 +10,7 @@ const copy = deInventory.addItemDialog
 const GROUPS = [
   createMockRevenueGroup({ id: 1, name: 'Teile', tax_rate: 20, is_default: true }),
   createMockRevenueGroup({ id: 2, name: 'Reifen', tax_rate: 20, is_default: false }),
+  createMockRevenueGroup({ id: 3, name: 'Altgruppe', tax_rate: 20, is_default: false, is_active: false }),
 ]
 
 type CreateRequest = { sku: string; revenue_group_id?: number }
@@ -72,6 +73,20 @@ test.describe('Inventory create with revenue group (AUT-2170)', () => {
     await dialog.getByRole('button', { name: copy.submit }).click()
     await expect.poll(() => requests.length).toBe(1)
     expect(requests[0]?.revenue_group_id).toBe(2)
+    expect(errors, 'console or network errors').toEqual([])
+  })
+
+  test('WHEN a group is deactivated THEN the article dialog does not offer it (de, 375) (AUT-2169)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPage(page, () => undefined)
+    await page.goto('/inventory')
+    await page.locator('[data-table-row="true"]').first().waitFor()
+
+    const dialog = await fillItem(page)
+    await dialog.getByRole('combobox', { name: deInventory.revenueGroup.label }).click()
+    await expect(page.getByRole('option', { name: 'Reifen (20 %)' })).toBeVisible()
+    await expect(page.getByRole('option', { name: /Altgruppe/ })).toHaveCount(0)
+    await testInfo.attach('aut-2169-article-picker-without-inactive-group-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])
   })
 

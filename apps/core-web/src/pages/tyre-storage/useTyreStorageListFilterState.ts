@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
 import type { Customer } from '@/api/types'
 import {
+  TYRE_STORAGE_FEE_OPEN,
   TYRE_STORAGE_FILTER_ALL,
   type TyreStorageListViewMode,
 } from '@/features/tyre-storage/tyre-storage-list-constants'
@@ -37,6 +38,7 @@ function readFiltersFromSearchParams(searchParams: URLSearchParams) {
     customerId: validParam(searchParams, 'customerId', isUuid, ''),
     dueFrom: validParam(searchParams, 'dueFrom', isIsoDay, ''),
     dueTo: validParam(searchParams, 'dueTo', isIsoDay, ''),
+    fee: validParam(searchParams, 'fee', (value) => value === TYRE_STORAGE_FEE_OPEN, TYRE_STORAGE_FILTER_ALL),
   }
 }
 
@@ -108,6 +110,7 @@ export function useTyreStorageListFilterState() {
   )
   const setDueFrom = useCallback((value: string) => updateParam('dueFrom', value), [updateParam])
   const setDueTo = useCallback((value: string) => updateParam('dueTo', value), [updateParam])
+  const setFee = useCallback((value: string) => updateParam('fee', value), [updateParam])
 
   return {
     ...parsed,
@@ -122,6 +125,7 @@ export function useTyreStorageListFilterState() {
     setCustomerFilter,
     setDueFrom,
     setDueTo,
+    setFee,
     createOpen,
     setCreateOpen,
   }

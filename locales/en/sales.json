@@ -5,7 +5,7 @@
     "delete": "Delete",
     "cancel": "Cancel",
     "draftLabel": "Draft {{id}}",
-    "invoiceFallback": "Invoice {{id}}",
+    "invoiceDraftTitle": "Draft {{number}}",
     "creditDraftLabel": "Draft {{id}}",
     "breadcrumbInvoice": "Invoice",
     "breadcrumbSalesOrder": "Sales order"
@@ -43,6 +43,7 @@
         "date": "Date",
         "dueDate": "Due date",
         "customer": "Customer",
+        "vehicle": "Vehicle",
         "status": "Status",
         "paid": "Paid",
         "outstanding": "Outstanding",
@@ -134,7 +135,8 @@
       "notEditableTitle": "Invoice is not editable",
       "notEditableDescription": "Only draft invoices can be edited here.",
       "backToOrderAria": "Back to sales order",
-      "title": "Edit Invoice Draft",
+      "title": "Draft {{number}}",
+      "fromOrder": "from sales order {{orderNumber}}",
       "finalize": "Finalize",
       "billTo": "Bill To",
       "noStreet": "No street provided",
@@ -313,7 +315,7 @@
       "qty": "Qty",
       "price": "Price (€)",
       "tax": "Tax (%)",
-      "total": "Total",
+      "total": "Total net",
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",
@@ -339,7 +341,8 @@
       "placeholder": "Search inventory…",
       "empty": "No parts found.",
       "group": "Inventory",
-      "stockLine": "{{sku}} · Stock: {{quantity}} · €{{price}}"
+      "stockLine": "{{sku}} · Stock: {{quantity}} · {{price}} net",
+      "outOfStock": "not in stock"
     }
   },
   "finalize": {

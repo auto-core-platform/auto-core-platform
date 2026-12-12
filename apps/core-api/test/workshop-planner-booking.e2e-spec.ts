@@ -185,8 +185,17 @@ describe('Workshop planner booking (e2e)', () => {
       },
     });
     const DAY_MS = 24 * 60 * 60 * 1000;
+    // Moves away from today until the day is Tue-Thu, so the closed-weekend rule never masks the past-start rule.
     const window = (offsetDays: number) => {
-      const start = new Date(Date.now() + offsetDays * DAY_MS);
+      const step = Math.sign(offsetDays);
+      let offset = offsetDays;
+      while (
+        ![2, 3, 4].includes(new Date(Date.now() + offset * DAY_MS).getUTCDay())
+      ) {
+        offset += step;
+      }
+      const start = new Date(Date.now() + offset * DAY_MS);
+      start.setUTCHours(10, 0, 0, 0);
       return {
         scheduledStartAt: start.toISOString(),
         scheduledEndAt: new Date(
@@ -415,9 +424,7 @@ describe('Workshop planner booking (e2e)', () => {
       noBayOutside.id,
       noBayCompleted.id,
     ]);
-    const seen = [...bookingIds, ...unassignedIds].filter((id) =>
-      ours.has(id),
-    );
+    const seen = [...bookingIds, ...unassignedIds].filter((id) => ours.has(id));
 
     expect(seen).toHaveLength(4);
     expect(bookingIds.filter((id) => ours.has(id)).sort()).toEqual(

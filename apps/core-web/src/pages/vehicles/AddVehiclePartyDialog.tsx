@@ -6,7 +6,7 @@ import { useAddVehicleParty } from '@/api/vehicles'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -85,12 +85,7 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
           </div>
           <div className='space-y-2'>
             <Label htmlFor='party-valid-from'>{t('parties.dialog.validFrom')}</Label>
-            <Input
-              id='party-valid-from'
-              type='date'
-              value={validFrom}
-              onChange={(event) => setValidFrom(event.target.value)}
-            />
+            <DateField id='party-valid-from' value={validFrom} onChange={setValidFrom} />
             <p className='text-xs text-muted-foreground'>{t('parties.dialog.validFromHint')}</p>
           </div>
           {error ? (

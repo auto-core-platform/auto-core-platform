@@ -229,11 +229,9 @@ export function MechanicTaskDetailView({
 
       <PauseTaskDialog
         open={lifecycle.pauseDialogOpen}
-        selectedReason={lifecycle.selectedPauseReason}
         pending={lifecycle.pauseTask.isPending}
         onOpenChange={lifecycle.setPauseDialogOpen}
-        onSelectReason={lifecycle.setSelectedPauseReason}
-        onConfirm={() => void lifecycle.handlePauseConfirm()}
+        onConfirm={(reason, note) => void lifecycle.handlePauseConfirm(reason, note)}
       />
 
       <RequestPartDialog

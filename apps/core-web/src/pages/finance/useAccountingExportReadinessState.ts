@@ -20,7 +20,7 @@ const toSortDirection = (value: string | undefined) => (value === 'desc' || valu
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
-  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, legalEntitiesQuery, ...urlFilters } =
+  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, clearReasonAndKind, legalEntitiesQuery, ...urlFilters } =
     useReadinessUrlFilters()
   const { legalEntities, legalEntityId, period, reason, documentKind } = urlFilters
   const periodReversed = isReversedPeriod(period)
@@ -81,6 +81,7 @@ export function useAccountingExportReadinessState() {
     periodReversed,
     reason,
     setReason,
+    clearReasonAndKind,
     documentKind,
     setDocumentKind,
     resetToFirstPage,

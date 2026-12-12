@@ -1,30 +1,47 @@
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { MechanicTaskDetail } from '@/api/mechanic'
+import { formatQuantity } from '@/lib/format'
 
 type LaborLine = MechanicTaskDetail['lineItems'][number]
+
+/** Generic placeholder item numbers (e.g. seed/import "AW" = Arbeitswert) carry no information for the mechanic. */
+const PLACEHOLDER_LABOR_CODES = new Set(['AW'])
+
+function manufacturerCode(lineItem: LaborLine): string | null {
+  const code = lineItem.itemNo?.trim()
+  if (!code || PLACEHOLDER_LABOR_CODES.has(code.toUpperCase()) || code === lineItem.description) return null
+  return code
+}
 
 export function LaborItemsCard({ laborItems }: { laborItems: LaborLine[] }) {
   const { t } = useTranslation('workshop')
   if (laborItems.length === 0) return null
 
   return (
-    <Card>
+    <Card data-testid="mechanic-labor-card">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">{t('mechanic.taskDetail.labor.title')}</CardTitle>
       </CardHeader>
       <CardContent>
         <ul className="divide-y divide-border">
-          {laborItems.map((lineItem) => (
-            <li key={lineItem.id} className="flex items-center justify-between py-3">
-              <span className="text-sm font-medium">
-                {lineItem.itemNo ? `${lineItem.itemNo} · ${lineItem.description}` : lineItem.description}
-              </span>
-              <span className="text-sm text-muted-foreground ml-4 shrink-0">
-                {t('mechanic.taskDetail.labor.hours', { count: lineItem.qty })}
-              </span>
-            </li>
-          ))}
+          {laborItems.map((lineItem) => {
+            const code = manufacturerCode(lineItem)
+            return (
+              <li key={lineItem.id} className="flex items-center justify-between py-3">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{lineItem.description}</span>
+                  {code && <span className="block text-xs text-muted-foreground">{code}</span>}
+                </span>
+                <span className="text-sm text-muted-foreground ml-4 shrink-0">
+                  {t('mechanic.taskDetail.labor.hours', {
+                    count: lineItem.qty,
+                    hours: formatQuantity(lineItem.qty),
+                  })}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       </CardContent>
     </Card>

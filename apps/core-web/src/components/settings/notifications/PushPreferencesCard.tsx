@@ -12,7 +12,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
+import { PushEventRow } from './PushEventRow'
 import { TimeField } from '@/components/ui/time-field'
 import { minutesToTime, timeToMinutes } from '@/features/push/quiet-hours'
 
@@ -52,6 +54,8 @@ export function PushPreferencesCard() {
     return save({ ...data, enabledEvents })
   }
 
+  const anyLocked = PUSH_USER_EVENT_TYPES.some((event) => !(data?.receivableEvents?.includes(event) ?? true))
+
   const startMin = timeToMinutes(start)
   const endMin = timeToMinutes(end)
   const quietValid = !quietOn || (startMin !== null && endMin !== null && startMin !== endMin)
@@ -69,28 +73,31 @@ export function PushPreferencesCard() {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>{t('notifications.events.title')}</CardTitle>
+          <div className="flex items-center gap-2">
+            <CardTitle>{t('notifications.events.title')}</CardTitle>
+            <InfoHint label={t('notifications.infoLabel')}>{t('notifications.events.info')}</InfoHint>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-2">
+          {anyLocked ? <p className="text-sm text-muted-foreground">{t('notifications.events.notRecipient')}</p> : null}
           {PUSH_USER_EVENT_TYPES.map((event) => (
-            <Label
+            <PushEventRow
               key={event}
-              className="flex min-h-11 cursor-pointer items-center gap-3"
-            >
-              <Checkbox
-                id={`push-event-${event}`}
-                checked={data?.enabledEvents.includes(event) ?? false}
-                disabled={!data || update.isPending}
-                onCheckedChange={(checked) => void toggleEvent(event, checked === true)}
-              />
-              {t(`notifications.events.${event}.label`)}
-            </Label>
+              event={event}
+              checked={data?.enabledEvents.includes(event) ?? false}
+              receivable={data?.receivableEvents?.includes(event) ?? true}
+              disabled={!data || update.isPending}
+              onChange={(checked) => void toggleEvent(event, checked)}
+            />
           ))}
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t('notifications.quietHours.title')}</CardTitle>
+          <div className="flex items-center gap-2">
+            <CardTitle>{t('notifications.quietHours.title')}</CardTitle>
+            <InfoHint label={t('notifications.infoLabel')}>{t('notifications.quietHours.info')}</InfoHint>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <Label className="flex min-h-11 cursor-pointer items-center gap-3 font-normal">

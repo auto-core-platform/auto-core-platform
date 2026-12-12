@@ -111,7 +111,9 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       enabled: false,
       openRequestCount: 0,
       siteId: null,
+      siteName: null,
       publicSlug: null,
+      sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
       rules: null,
     });
@@ -145,6 +147,11 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .patch('/api/online-booking/settings')
       .set(asSales())
       .send({ enabled: true })
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asSales())
+      .send({ createLink: true })
       .expect(403);
     await request(app.getHttpServer())
       .get('/api/online-booking/settings')
@@ -230,7 +237,9 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       enabled: false,
       openRequestCount: 0,
       siteId: null,
+      siteName: null,
       publicSlug: null,
+      sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
       rules: null,
     });
@@ -328,11 +337,25 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .expect(200);
     expect(res.body.publicSlug).toBe(slug);
 
-    await request(app.getHttpServer())
+    const invalid = await request(app.getHttpServer())
       .patch('/api/online-booking/settings')
       .set(asAdmin())
       .send({ publicSlug: 'Not Valid!' })
       .expect(400);
+    expect(invalid.body.code).toBe('ONLINE_BOOKING_SLUG_INVALID');
+
+    // An invalid slug must not let a combined enabled change through.
+    const combined = await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asAdmin())
+      .send({ enabled: false, publicSlug: 'Not Valid!' })
+      .expect(400);
+    expect(combined.body.code).toBe('ONLINE_BOOKING_SLUG_INVALID');
+    const after = await request(app.getHttpServer())
+      .get('/api/online-booking/settings')
+      .set(asAdmin())
+      .expect(200);
+    expect(after.body.enabled).toBe(true);
 
     const bAuth = auth(adminBToken, tenantBId, siteBId);
     await request(app.getHttpServer())
@@ -399,14 +422,45 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .get('/api/online-booking/settings')
       .set(asSite2)
       .expect(200);
-    expect(before.body).toMatchObject({ enabled: true, publicSlug: null });
+    expect(before.body).toMatchObject({
+      enabled: true,
+      publicSlug: null,
+      siteName: 'Zweitstandort',
+    });
+    // AUT-2182: the overview names every site; only the one enabled from has a link.
+    expect(before.body.sites).toEqual(
+      expect.arrayContaining([
+        {
+          siteId: site2.id,
+          name: 'Zweitstandort',
+          publicSlug: null,
+          isActive: true,
+        },
+        expect.objectContaining({
+          siteId: siteAId,
+          publicSlug: expect.any(String),
+          isActive: false,
+        }),
+      ]),
+    );
 
     const created = await request(app.getHttpServer())
       .patch('/api/online-booking/settings')
       .set(asSite2)
+      .send({ createLink: true })
+      .expect(200);
+    expect(created.body.publicSlug).toMatch(/^zweitstandort-/);
+    expect(
+      created.body.sites.find((s: { siteId: string }) => s.siteId === site2.id)
+        .publicSlug,
+    ).toBe(created.body.publicSlug);
+
+    const renamed = await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asSite2)
       .send({ publicSlug: `zweit-${Date.now().toString(36)}` })
       .expect(200);
-    expect(created.body.publicSlug).toMatch(/^zweit-/);
+    expect(renamed.body.publicSlug).toMatch(/^zweit-/);
   });
 
   it('Anti-criterion: WHEN tenant B lists or edits types THEN tenant A types are invisible', async () => {

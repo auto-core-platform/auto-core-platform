@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useCatalogProviderSettings } from '@/api/useCatalogProviderSettings'
@@ -29,12 +29,13 @@ export function useWorkshopFitmentSearch(order: WorkshopOrder) {
   )
   const oemConcernCode = oemConcern?.code ?? null
 
-  const handleCatalogSearchSessionUpdate = (metadata: CatalogSourceMetadata) => {
+  // Stable identity: the modal's search effect depends on it, so a new function per render would re-run the search in a loop.
+  const handleCatalogSearchSessionUpdate = useCallback((metadata: CatalogSourceMetadata) => {
     setCatalogSearchSession((previous) => ({
       ...previous,
       [metadata.concern === 'PARTS' ? 'parts' : 'labor']: metadata,
     }))
-  }
+  }, [])
 
   const handleRequestResolveIdentity = () => {
     setFitmentSearchTaskId(null)

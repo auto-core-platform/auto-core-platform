@@ -19,8 +19,11 @@ import {
   SettingsTabPanel,
 } from '@/components/settings/settings-tab-shared'
 import { SettingsSubsectionHeading } from '@/components/settings/SettingsSectionHeading'
+import { AwMinutesExample, ConcernAwMinutesField, parseConcernAwMinutes } from '@/components/settings/aw-minutes-fields'
+import { CatalogIntegrationStatus } from '@/components/settings/catalog-integration-status'
 import { VehicleDataAdapterSelect } from '@/components/settings/vehicle-data-adapter-select'
 import { Badge } from '@/components/ui/badge'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -46,6 +49,7 @@ type SettingsFormState = {
   defaultLaborCategoryId: string
   awMinutes: number
   oemConcerns: ConcernFormState
+  concernAwMinutes: Record<OemConcernCode, string>
 }
 
 const EMPTY_CONCERN_STATE: ConcernFormState = {
@@ -56,11 +60,13 @@ const EMPTY_CONCERN_STATE: ConcernFormState = {
 
 function settingsToFormState(settings: CatalogProviderSettings): SettingsFormState {
   const oemConcerns = { ...EMPTY_CONCERN_STATE }
+  const concernAwMinutes: Record<OemConcernCode, string> = { BMW: '', MERCEDES: '', STELLANTIS: '' }
 
   for (const concern of settings.oemConcerns) {
     const code = concern.code as OemConcernCode
     if (OEM_CONCERN_CODES.includes(code)) {
       oemConcerns[code] = concern.memberMakes.map((make) => make.id)
+      concernAwMinutes[code] = concern.awMinutes == null ? '' : String(concern.awMinutes)
     }
   }
 
@@ -71,6 +77,7 @@ function settingsToFormState(settings: CatalogProviderSettings): SettingsFormSta
     defaultLaborCategoryId: settings.defaultLaborCategoryId ?? '',
     awMinutes: settings.awMinutes,
     oemConcerns,
+    concernAwMinutes,
   }
 }
 
@@ -105,11 +112,20 @@ export function VehicleDataSettingsPanel() {
     return map
   }, [settings?.oemConcerns])
 
+  const hasUnsavedChanges = Boolean(
+    settings && formState && JSON.stringify(formState) !== JSON.stringify(settingsToFormState(settings)),
+  )
+
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!formState || !canManage) return
 
     if (!Number.isInteger(formState.awMinutes) || formState.awMinutes < 1) {
+      toast.error(t('vehicleData.toast.awMinutesInvalid'))
+      return
+    }
+
+    if (OEM_CONCERN_CODES.some((code) => parseConcernAwMinutes(formState.concernAwMinutes[code]) === undefined)) {
       toast.error(t('vehicleData.toast.awMinutesInvalid'))
       return
     }
@@ -123,6 +139,7 @@ export function VehicleDataSettingsPanel() {
       oemConcerns: OEM_CONCERN_CODES.map((code) => ({
         code,
         memberBrandIds: formState.oemConcerns[code],
+        awMinutes: parseConcernAwMinutes(formState.concernAwMinutes[code]),
       })),
     }
 
@@ -243,7 +260,12 @@ export function VehicleDataSettingsPanel() {
             </Select>
           </div>
           <div className='space-y-2'>
-            <Label htmlFor='vehicle-aw-minutes'>{t('vehicleData.catalog.awMinutes')}</Label>
+            <div className='flex items-center gap-1'>
+              <Label htmlFor='vehicle-aw-minutes'>{t('vehicleData.catalog.awMinutes')}</Label>
+              <InfoHint label={t('vehicleData.catalog.awMinutesInfoAria')}>
+                {t('vehicleData.catalog.awMinutesHint')}
+              </InfoHint>
+            </div>
             <Input
               id='vehicle-aw-minutes'
               type='number'
@@ -260,8 +282,14 @@ export function VehicleDataSettingsPanel() {
                 )
               }}
             />
+            <AwMinutesExample minutes={formState.awMinutes} testId='vehicle-aw-minutes-example' />
           </div>
         </div>
+
+        <CatalogIntegrationStatus
+          identityConfigured={Boolean(settings?.defaultIdentityAdapterId)}
+          hasUnsavedChanges={hasUnsavedChanges}
+        />
 
         <div className='flex flex-wrap gap-2'>
           {settings?.hasIdentityCredential ? (
@@ -302,6 +330,19 @@ export function VehicleDataSettingsPanel() {
                   vehicleMakesOnly
                   disabled={!canManage}
                   ariaLabel={t('vehicleData.oemConcerns.memberMakesAria', { concern: OEM_CONCERN_LABELS[code] })}
+                />
+                <ConcernAwMinutesField
+                  id={`vehicle-aw-minutes-${code}`}
+                  value={formState.concernAwMinutes[code]}
+                  tenantDefault={formState.awMinutes}
+                  disabled={!canManage}
+                  onChange={(value) =>
+                    setFormState((previous) =>
+                      previous
+                        ? { ...previous, concernAwMinutes: { ...previous.concernAwMinutes, [code]: value } }
+                        : previous,
+                    )
+                  }
                 />
               </div>
             )

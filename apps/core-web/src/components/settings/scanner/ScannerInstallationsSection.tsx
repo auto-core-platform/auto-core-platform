@@ -10,6 +10,7 @@ import {
   type ScannerOptions,
 } from '@/api/scanner-integrations'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -103,7 +104,10 @@ export function ScannerInstallationsSection({ integration, options }: ScannerIns
       {revoked ? null : (
         <form onSubmit={submit} className='grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end'>
           <div className='space-y-1'>
-            <Label htmlFor={`scanner-${integration.id}-installation`}>{t('scanner.installations.idLabel')}</Label>
+            <div className='flex items-center gap-1'>
+              <Label htmlFor={`scanner-${integration.id}-installation`}>{t('scanner.installations.idLabel')}</Label>
+              <InfoHint label={t('scanner.installations.idHintLabel')}>{t('scanner.installations.idHint')}</InfoHint>
+            </div>
             <Input id={`scanner-${integration.id}-installation`} className='min-h-11' value={installationId} onChange={(event) => setInstallationId(event.target.value)} />
           </div>
           <div className='space-y-1'>

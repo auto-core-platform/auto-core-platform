@@ -10,7 +10,11 @@ import {
   IMPORT_DIRECT_UPLOAD_MAX_BYTES,
   usesDirectImportUpload,
 } from './import-upload-limit'
-import { parseImportCsvFile, sha256HexFromFile } from './parse-import-csv-client'
+import {
+  convertImportCsvFileToUtf8,
+  parseImportCsvFile,
+  sha256HexFromFile,
+} from './parse-import-csv-client'
 import type { ImportCsvSelection } from './use-import-wizard-state'
 
 const PREVIEW_ROW_LIMIT = 20
@@ -29,9 +33,15 @@ export function useImportCsvFile(params: {
         t('dataImport.upload.tooLarge', { max: IMPORT_DIRECT_UPLOAD_MAX_BYTES / (1024 * 1024) }),
       )
       const parsed = await parseImportCsvFile(file)
-      const fingerprint = usesDirectImportUpload(file) ? null : await sha256HexFromFile(file)
+      const uploadFile = parsed.convertedFromWindows1252
+        ? await convertImportCsvFileToUtf8(file)
+        : file
+      const fingerprint = usesDirectImportUpload(uploadFile)
+        ? null
+        : await sha256HexFromFile(uploadFile)
       return {
-        file,
+        file: uploadFile,
+        encodingConverted: parsed.convertedFromWindows1252,
         headers: parsed.headers,
         previewRows: parsed.rows.slice(0, PREVIEW_ROW_LIMIT),
         fingerprint,

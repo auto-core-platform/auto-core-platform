@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -70,6 +71,7 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
   const items = all.filter(
     (item) =>
       (params.get('overdue') !== 'true' || item.overdue) &&
+      (params.get('includeSettled') === 'true' || Number(item.remaining_amount) !== 0) &&
       (!params.get('customerId') || item.customer_id === params.get('customerId')) &&
       (!params.get('search') ||
         item.doc_no.toLowerCase().startsWith(params.get('search')!.toLowerCase()) ||
@@ -141,6 +143,30 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-overdue-filter-de-1280')
   })
 
+  test('WHEN the list opens THEN settled items are hidden; WHEN "Show settled" is on THEN they show with a badge', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    const settled = { ...ITEMS[2], id: 'oi-settled', doc_no: 'OLD-SETTLED', original_amount: '30.00', remaining_amount: '0.00', overdue: false }
+    await mockOpenItems(page, [settled, ...ITEMS])
+    await page.goto('/finance/legacy-open-items')
+    const rows = page.getByTestId('legacy-open-item-row')
+    await expect(rows).toHaveCount(3)
+    await expect(page.getByText('OLD-SETTLED')).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-open-items-settled-hidden-de-1280')
+
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.showSettled }).click()
+    await expect(rows).toHaveCount(4)
+    await expect(rows.filter({ hasText: 'OLD-SETTLED' }).getByText(deFinance.legacyOpenItems.settled, { exact: true })).toBeVisible()
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('88,00')
+    await attach(page, testInfo, 'legacy-open-items-settled-shown-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const toggle = page.getByRole('button', { name: deFinance.legacyOpenItems.showSettled })
+    expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect(page.getByTestId('legacy-open-item-card').filter({ hasText: 'OLD-SETTLED' })).toContainText(deFinance.legacyOpenItems.settled)
+    await attach(page, testInfo, 'legacy-open-items-settled-shown-de-375')
+    expect(errors).toEqual([])
+  })
+
   test('shows the overdue instalment, the next rate and the expandable rates', async ({ page }, testInfo) => {
     const split = {
       ...ITEMS[0],
@@ -179,6 +205,26 @@ test.describe('Legacy open items (AUT-630)', () => {
     await toggle.click()
     await expect(card.getByTestId('legacy-open-item-instalments')).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-375')
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN overdue items load THEN no DOM nesting error and no div inside a paragraph (AUT-1365)', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
+    await mockOpenItems(page)
+    for (const [width, height] of [
+      [1280, 800],
+      [375, 812],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/finance/legacy-open-items')
+      await expect(page.getByTestId('legacy-open-item-card').first()).toBeAttached()
+      await expect(page.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeAttached()
+      expect(await page.locator('p div').count()).toBe(0)
+      if (width === 375) {
+        await expect(page.getByTestId('legacy-open-item-card').first().getByText(deFinance.legacyOpenItems.overdue, { exact: true })).toBeVisible()
+      }
+      await attach(page, testInfo, `legacy-open-items-overdue-badge-no-nesting-error-de-${width}`)
+    }
     expect(problems).toEqual([])
   })
 
@@ -359,6 +405,53 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-error-de-375')
   })
 
+  for (const width of [375, 1280]) {
+    test(`WHEN the list API fails THEN "Erneut versuchen" reloads with the same filter without a page reload (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = watchErrors(page)
+      let fail = true
+      let releaseLoad: () => void = () => {}
+      const gate = new Promise<void>((resolve) => {
+        releaseLoad = resolve
+      })
+      const urls: string[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), async (route) => {
+        const url = new URL(route.request().url())
+        urls.push(url.search)
+        if (fail) {
+          await route.fulfill({ status: 400, contentType: 'application/json', body: '{}' })
+          return
+        }
+        await gate
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list(ITEMS, url.searchParams)) })
+      })
+      await page.goto('/finance/legacy-open-items?overdue=true')
+      await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeVisible()
+      await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+      await attach(page, testInfo, `legacy-open-items-error-retry-de-${width}`)
+
+      // The one intentional failure is expected; everything after the retry must be clean.
+      errors.length = 0
+      await page.evaluate(() => {
+        ;(window as unknown as { __noReload: boolean }).__noReload = true
+      })
+      fail = false
+      await page.getByRole('button', { name: deCommon.actions.retry }).click()
+      const skeleton = page.getByTestId('legacy-open-items-skeleton')
+      await expect(skeleton).toBeVisible()
+      if (width >= 1024) await expect(skeleton.locator('tbody tr').first()).toBeVisible()
+      else await expect(skeleton.locator('.space-y-2').first()).toBeVisible()
+      await attach(page, testInfo, `legacy-open-items-skeleton-de-${width}`)
+      releaseLoad()
+      await expect(page.getByTestId(width >= 1024 ? 'legacy-open-item-row' : 'legacy-open-item-card')).toHaveCount(1)
+      await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeHidden()
+      expect(urls.at(-1)).toContain('overdue=true')
+      expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `legacy-open-items-retry-loaded-de-${width}`)
+    })
+  }
+
   test('opens from Cmd+K', async ({ page }, testInfo) => {
     await mockOpenItems(page)
     await page.goto('/dashboard')
@@ -455,4 +548,30 @@ test.describe('Legacy open items (AUT-630)', () => {
       await attach(page, testInfo, badgeCase.shot)
     })
   }
+
+  test('AUT-1370: seed-shaped snapshot of 64 items shows the as-of date and a second page', async ({ page }, testInfo) => {
+    // Same shape as the UI audit seed snapshot: 9 mixed items plus one customer with 55 items.
+    const moser = { id: '33333333-3333-4333-8333-333333333333', name: 'Gerhard Moser' }
+    const paged = Array.from({ length: 55 }, (_, index) => ({
+      ...ITEMS[0],
+      id: `oi-p${index + 1}`,
+      customer_id: moser.id,
+      customer_name: moser.name,
+      doc_no: `OP-P${index + 1}`,
+      original_amount: `${100 + index}.00`,
+      remaining_amount: `${100 + index}.00`,
+    }))
+    const mixed = Array.from({ length: 9 }, (_, index) => ({ ...ITEMS[2], id: `oi-m${index + 1}`, doc_no: `OP-${index + 1}` }))
+    await mockOpenItems(page, [...mixed, ...paged])
+    await page.goto('/finance/legacy-open-items')
+
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(50)
+    await expect(page.getByText(deFinance.legacyOpenItems.asOf.split('{{')[0].trim()).first()).toBeVisible()
+    await expect(page.getByTestId('legacy-open-items-page')).toContainText('1')
+    await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page1-de-1280')
+
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }).click()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(14)
+    await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page2-de-1280')
+  })
 })

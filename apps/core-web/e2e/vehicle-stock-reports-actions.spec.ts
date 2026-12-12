@@ -132,12 +132,12 @@ test('reports page: Rohertrag-Zeitraum aus der URL öffnet den Rohertrag und ble
   await mockReports(page);
   await page.goto('/vehicle-stock/reports?tab=margin&from=2026-10-01&to=2026-12-31');
   await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByLabel('Von')).toHaveValue('2026-10-01');
-  await expect(page.getByLabel('Bis')).toHaveValue('2026-12-31');
+  await expect(page.getByLabel('Von', { exact: true })).toHaveValue('01.10.2026');
+  await expect(page.getByLabel('Bis', { exact: true })).toHaveValue('31.12.2026');
   await page.reload();
   await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByLabel('Von')).toHaveValue('2026-10-01');
-  await expect(page.getByLabel('Bis')).toHaveValue('2026-12-31');
+  await expect(page.getByLabel('Von', { exact: true })).toHaveValue('01.10.2026');
+  await expect(page.getByLabel('Bis', { exact: true })).toHaveValue('31.12.2026');
   await testInfo.attach('vehicle-stock-reports-margin-q4-url-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   expect(errors).toEqual([]);
 });
@@ -207,7 +207,7 @@ for (const { name, width, height } of [
     }
     await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1$/);
     await expect(page.getByRole('heading', { name: 'Fahrzeugverkauf', level: 1 })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Vertragsdatum' })).toHaveValue('2026-10-01');
+    await expect(page.getByRole('textbox', { name: 'Vertragsdatum' })).toHaveValue('01.10.2026');
     expect(errors, 'console or network errors').toEqual([]);
     await testInfo.attach(`vehicle-stock-reports-margin-row-click-sale-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });

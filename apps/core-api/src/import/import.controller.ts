@@ -312,8 +312,14 @@ export class ImportController {
 
   @Get(':id/rows')
   @ApiOperation({ summary: 'List dry-run rows for an import job' })
-  @ApiQuery({ name: 'page', required: false })
-  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'page', required: false, type: Number, minimum: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    minimum: 1,
+    maximum: 200,
+  })
   @ApiQuery({ name: 'action', required: false, enum: ImportRowAction })
   @ApiQuery({ name: 'hasErrors', required: false, type: Boolean })
   @ApiOkResponse({ type: ImportJobRowsResponseDto })
@@ -321,13 +327,13 @@ export class ImportController {
     @Param('id') id: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
-    @Query('action') action?: ImportRowAction,
+    @Query('action') action?: string,
     @Query('hasErrors') hasErrors?: string,
   ) {
     return this.importService.listJobRows(id, {
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
-      action,
+      page: this.parsePaginationInt(page, 'page', 1_000_000),
+      limit: this.parsePaginationInt(limit, 'limit', 200),
+      action: this.parseRowActionFilter(action),
       hasErrors: hasErrors === 'true',
     });
   }
@@ -445,6 +451,18 @@ export class ImportController {
       throw new BadRequestException('Invalid status filter');
     }
     return trimmed as ImportJobStatus;
+  }
+
+  private parseRowActionFilter(action?: string): ImportRowAction | undefined {
+    const trimmed = action?.trim();
+    if (!trimmed) {
+      return undefined;
+    }
+    const values = Object.values(ImportRowAction) as string[];
+    if (!values.includes(trimmed)) {
+      throw new BadRequestException('Invalid action filter');
+    }
+    return trimmed as ImportRowAction;
   }
 
   /**

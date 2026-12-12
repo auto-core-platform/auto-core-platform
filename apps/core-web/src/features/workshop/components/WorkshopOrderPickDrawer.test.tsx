@@ -315,7 +315,7 @@ describe('WorkshopOrderPickDrawer', () => {
     ['de', 'WAITING_CUSTOMER', 'Wartet auf Kunde'],
     ['de', 'PAUSED', 'Pausiert'],
     ['de', 'COMPLETED', 'Abgeschlossen'],
-    ['de', 'INVOICED', 'Fakturiert'],
+    ['de', 'INVOICED', 'Verrechnet'],
     ['de', 'CANCELLED', 'Storniert'],
     ['de', 'UNEXPECTED_STATUS', 'Unbekannt'],
     ['en', 'INTAKE', 'Check-in'],

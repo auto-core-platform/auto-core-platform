@@ -106,6 +106,7 @@ function LineRow({
   picks,
   allowedRates,
   available,
+  sku,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
@@ -114,6 +115,8 @@ function LineRow({
   allowedRates: readonly number[]
   /** Available stock of the picked part at the active site; unset for free-text lines. */
   available?: number
+  /** Part number of the picked part, shown once under the description. */
+  sku?: string
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -147,6 +150,11 @@ function LineRow({
               <CardLabel htmlFor={`${id}-description`} at={at}>{t('orders.create.columns.description')}</CardLabel>
               <Input {...field} id={`${id}-description`} aria-label={fieldLabel('description')} className="min-h-11" aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
+              {sku ? (
+                <p className="mt-1 text-xs text-muted-foreground" data-testid={`sales-order-line-sku-${index}`}>
+                  {sku}
+                </p>
+              ) : null}
               {available === undefined ? null : <SalesOrderStockBadge available={available} />}
             </>
           )}
@@ -274,10 +282,13 @@ export function SalesOrderLinesCard({
   form,
   lines,
   picks,
+  initialSkus,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
   picks?: SalesOrderLinePicks
+  /** Part numbers of stored lines, by catalog item id. */
+  initialSkus?: Record<string, string>
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
@@ -294,12 +305,14 @@ export function SalesOrderLinesCard({
   const discountTotal = calculateOrderDiscount(items)
 
   const [stock, setStock] = useState<Record<string, number>>({})
+  const [skus, setSkus] = useState<Record<string, string>>(initialSkus ?? {})
 
   const addItem = (item: InventoryItem) => {
     setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
+    setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
     append({
       catalog_item_id: item.id,
-      description: `${item.sku} - ${item.name}`,
+      description: item.name,
       quantity: 1,
       unit_price: Number(item.price),
       line_discount_type: 'PERCENTAGE',
@@ -347,6 +360,7 @@ export function SalesOrderLinesCard({
                 picks={picks}
                 allowedRates={allowedRates}
                 available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
+                sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
               />
             ))
           )}

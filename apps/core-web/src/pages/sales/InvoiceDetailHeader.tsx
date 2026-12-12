@@ -7,12 +7,14 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { isInvoicePartiallyPaid } from './invoice-balance-display'
+import { invoiceDisplayTitle } from './invoice-display-title'
 
 type CoverageStatus = InvoiceCreditContextResponseDto['coverageStatus']
 
@@ -46,8 +48,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
   return (
     <div className="flex flex-wrap items-center gap-3 max-sm:gap-y-2">
       <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight">
-        {invoice.invoice_number ??
-          t('shared.invoiceFallback', { id: invoice.id.slice(0, 8) })}
+        {invoiceDisplayTitle(t, invoice) ?? t('shared.breadcrumbInvoice')}
       </h1>
       <InvoiceStatusBadge invoice={invoice} />
       {partiallyPaid ? (
@@ -101,6 +102,7 @@ function InvoiceDetailActions({
             access={access}
           />
         ) : null}
+        <AuditHistoryLink record="invoice" id={invoice.id} />
         <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
         <RegistryActionButton
           action={downloadPdf}

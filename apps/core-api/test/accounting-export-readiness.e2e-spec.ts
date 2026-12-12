@@ -760,6 +760,78 @@ describe('Accounting export readiness (e2e)', () => {
     });
   });
 
+  it('RD-06c: a deactivated revenue group stays a required category only while articles still use it (AUT-2169)', async () => {
+    const tenantBPrisma = createTenantAwarePrisma(prisma, tenantB.tenantId);
+    const entity = await tenantBPrisma.legalEntity.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        name: 'Linz Motors GmbH',
+        country_iso: 'AT',
+        is_active: true,
+        address_street: 'Hauptplatz 2',
+        address_zip: '4020',
+        address_city: 'Linz',
+        tax_number: 'ATU11223344',
+        payment_terms_days: 14,
+        payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
+      },
+    });
+    await tenantBPrisma.legalEntityAccountingProfile.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        legal_entity_id: entity.id,
+        profile_code: 'ACP-RZL-AT-EUR-1',
+        is_enabled: false,
+        account_length: 5,
+        default_debtor_account: '20000',
+        mapping_rules: [],
+      },
+    });
+    const missingMappings = async () => {
+      const response = await readinessRequest(
+        { legalEntityId: entity.id },
+        authTokenB,
+      ).expect(200);
+      return response.body.exportProfile.gaps.find(
+        (gap: { code: string }) => gap.code === 'missingSourceMappings',
+      )?.count as number;
+    };
+    const before = await missingMappings();
+
+    const unused = await tenantBPrisma.revenueGroup.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        name: 'rd06c-unused',
+        tax_rate: 20,
+        account_number: '4000',
+        is_active: false,
+      },
+    });
+    expect(await missingMappings()).toBe(before);
+
+    const used = await tenantBPrisma.revenueGroup.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        name: 'rd06c-used',
+        tax_rate: 20,
+        account_number: '4001',
+        is_active: false,
+      },
+    });
+    await tenantBPrisma.catalogItem.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        sku: `RD06C-${Date.now()}`,
+        name: 'Still assigned',
+        cost_price: 1,
+        retail_price: 2,
+        revenue_group_id: used.id,
+      },
+    });
+    expect(await missingMappings()).toBe(before + 1);
+    expect(unused.is_active).toBe(false);
+  });
+
   it('RD-07: rejects fiscal-year-spanning periods, unknown filters and oversized pages', async () => {
     const range = { dateFrom: '2026-12-01', dateTo: '2027-01-31' };
     const crossYear = await readinessRequest(range).expect(422);

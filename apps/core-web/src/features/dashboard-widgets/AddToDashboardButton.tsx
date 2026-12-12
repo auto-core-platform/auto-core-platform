@@ -17,8 +17,10 @@ type AddToDashboardButtonProps = {
 export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
   const { t } = useTranslation('common')
   const location = useLocation()
-  const { addWidget } = useDashboardWidgets({ load: false })
   const [open, setOpen] = React.useState(false)
+  // The list is only needed for the duplicate hint, so it is requested once the dialog is open.
+  const { widgets, addWidget } = useDashboardWidgets({ load: open })
+  const href = widgetHrefForList(source.sourceKey, `${location.pathname}${location.search}`)
 
   return (
     <>
@@ -34,12 +36,14 @@ export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
         open={open}
         onOpenChange={setOpen}
         source={source}
+        href={href}
+        existingWidgets={widgets}
         onSubmit={(values) => {
           addWidget({
             ...values,
             sourceKey: source.sourceKey,
             sourceLabel: t(source.labelKey),
-            href: widgetHrefForList(source.sourceKey, `${location.pathname}${location.search}`),
+            href,
           })
           toast.success(t('dashboard.widgetAdded'))
           setOpen(false)

@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { TyreStorageService } from './tyre-storage.service.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -712,6 +713,186 @@ describe('TyreStorageService', () => {
       const csv = await service.exportDueForSwapCsv();
 
       expect(csv).toContain(`"'+43650113001=HYPERLINK(""x"")"`);
+    });
+  });
+  describe('storage fee (AUT-2099)', () => {
+    const orderId = '00000000-0000-0000-0000-000000000007';
+    const feeSettings = {
+      due_for_swap_days: 30,
+      winter_swap_month: 10,
+      winter_swap_day: 15,
+      summer_swap_month: 4,
+      summer_swap_day: 15,
+      storage_fee_cents: 4500,
+      storage_fee_description: 'Einlagerung Saison',
+    };
+
+    beforeEach(() => {
+      clock.setOverride(new Date('2026-11-20T10:00:00Z'));
+      mockPrisma.tyreStorageSettings.upsert.mockResolvedValue(feeSettings);
+      mockPrisma.workshopOrder = {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: orderId, vehicle_id: null, status: 'INTAKE' }),
+      };
+      mockPrisma.workshopTask = {
+        findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
+        create: jest.fn(),
+      };
+      mockPrisma.workshopTaskLineItem = { create: jest.fn() };
+    });
+
+    afterEach(() => clock.setOverride(null));
+
+    it('puts the fee on the order as a FEE line and remembers the season on the set', async () => {
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+
+      const result = await service.checkIn(setId, {
+        locationId,
+        workshopOrderId: orderId,
+        billStorageFee: true,
+      });
+
+      expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: tenantId,
+          workshop_task_id: 'task-1',
+          type: 'FEE',
+          item_no: 'EINL',
+          description: 'Einlagerung Saison',
+        }),
+      });
+      expect(
+        mockPrisma.workshopTaskLineItem.create.mock.calls[0][0].data.unit_price.toString(),
+      ).toBe('45');
+      expect(result.storageFeePeriod).toBe('2026-W');
+    });
+
+    it('adds no line when the fee is not requested', async () => {
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      await service.checkIn(setId, { locationId, workshopOrderId: orderId });
+      expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects billing without a configured fee', async () => {
+      mockPrisma.tyreStorageSettings.upsert.mockResolvedValue({
+        ...feeSettings,
+        storage_fee_cents: null,
+      });
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      await expect(
+        service.checkIn(setId, {
+          locationId,
+          workshopOrderId: orderId,
+          billStorageFee: true,
+        }),
+      ).rejects.toThrow('No storage fee is configured');
+      expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects billing without a workshop order', async () => {
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      await expect(
+        service.checkIn(setId, { locationId, billStorageFee: true }),
+      ).rejects.toThrow('workshop order is required');
+    });
+
+    it('rejects a second fee for the same season', async () => {
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      const body = { locationId, workshopOrderId: orderId, billStorageFee: true };
+      await service.checkIn(setId, body);
+      await service.checkOut(setId, {});
+      await expect(service.checkIn(setId, body)).rejects.toThrow(
+        'already billed',
+      );
+      expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not bill an invoiced order', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        id: orderId,
+        vehicle_id: null,
+        status: 'INVOICED',
+      });
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      await expect(
+        service.checkIn(setId, {
+          locationId,
+          workshopOrderId: orderId,
+          billStorageFee: true,
+        }),
+      ).rejects.toThrow('open workshop order');
+      expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+    });
+
+    it('bills the fee when the set is created into storage with an order', async () => {
+      const created = await service.create({
+        customerId,
+        label: 'Set 1',
+        season: 'WINTER',
+        locationId,
+        workshopOrderId: orderId,
+        billStorageFee: true,
+      });
+      expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
+      expect(created.storageFeePeriod).toBe('2026-W');
+    });
+
+    it('rejects billing on a check-out', async () => {
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      await service.checkIn(setId, { locationId });
+      await expect(
+        service.checkOut(setId, { workshopOrderId: orderId, billStorageFee: true }),
+      ).rejects.toThrow('only be billed with a check-in');
+    });
+
+    it.each(['MECHANIC', 'VIEWER'])(
+      'forbids %s to change the fee settings and to bill (403)',
+      async (role) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({ userId, role });
+        await expect(
+          service.updateSettings({
+            summerSwapMonth: 4,
+            summerSwapDay: 15,
+            winterSwapMonth: 10,
+            winterSwapDay: 15,
+            dueForSwapDays: 30,
+            storageFeeCents: 6000,
+          }),
+        ).rejects.toThrow(ForbiddenException);
+        await expect(
+          service.checkIn(setId, {
+            locationId,
+            workshopOrderId: orderId,
+            billStorageFee: true,
+          }),
+        ).rejects.toThrow(ForbiddenException);
+        expect(mockPrisma.tyreStorageSettings.upsert).not.toHaveBeenCalledWith(
+          expect.objectContaining({
+            update: expect.objectContaining({ storage_fee_cents: 6000 }),
+          }),
+        );
+      },
+    );
+
+    it('saves the fee settings and clears the text when empty', async () => {
+      await service.updateSettings({
+        summerSwapMonth: 4,
+        summerSwapDay: 15,
+        winterSwapMonth: 10,
+        winterSwapDay: 15,
+        dueForSwapDays: 30,
+        storageFeeCents: 6000,
+        storageFeeDescription: '  ',
+      });
+      expect(mockPrisma.tyreStorageSettings.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: expect.objectContaining({
+            storage_fee_cents: 6000,
+            storage_fee_description: null,
+          }),
+        }),
+      );
     });
   });
 });

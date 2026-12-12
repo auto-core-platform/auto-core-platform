@@ -15,6 +15,7 @@ function txWithRecipients(userIds: string[]) {
   const users = userIds.map((user_id) => ({ user_id }));
   return {
     pushPreference: { findMany: jest.fn().mockResolvedValue(users) },
+    pushRoleDefault: { findMany: jest.fn().mockResolvedValue([]) },
     employee: { findMany: jest.fn().mockResolvedValue(users) },
     siteMembership: { findMany: jest.fn().mockResolvedValue(users) },
   } as never;

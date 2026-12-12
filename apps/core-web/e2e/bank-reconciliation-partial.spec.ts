@@ -297,6 +297,7 @@ test.describe("Bank reconciliation partial allocation (AUT-1313)", () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(row).toBeVisible();
+    await row.click();
     await attach(page, testInfo, "bank-partial-remainder-offen-de-375");
 
     await page
@@ -518,6 +519,7 @@ test.describe("Bank reconciliation allocation list (AUT-1319)", () => {
       await attach(page, testInfo, "bank-allocations-list-de-1280");
 
       await page.setViewportSize({ width: 375, height: 812 });
+      await page.getByRole("option").first().click();
       await expect(list).toBeVisible();
       await attach(page, testInfo, "bank-allocations-list-de-375");
       expect(problems).toEqual([]);

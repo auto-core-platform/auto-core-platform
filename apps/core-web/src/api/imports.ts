@@ -1,4 +1,5 @@
 import { i18n } from '@/lib/i18n'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { components } from './generated/openapi'
@@ -428,6 +429,7 @@ export async function downloadImportErrorRowsCsv(jobId: string, language?: strin
   const csvLanguage = language?.trim().toLowerCase().split('-')[0] === 'en' ? 'en' : 'de'
   const response = await fetchWithAuth(`/api/imports/${jobId}/errors.csv`, {
     headers: { Accept: 'text/csv', 'Accept-Language': csvLanguage },
+    timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
   })
   if (!response.ok) {
     return throwImportResponseError(response, i18n.t('common:apiErrors.dataImport.downloadErrorsFailed'))

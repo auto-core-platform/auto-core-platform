@@ -43,6 +43,14 @@ describe('agent-proposal payload helpers', () => {
       ).toBe('wo-3');
     });
 
+    it('reads the order of an invoice.finalize proposal', () => {
+      expect(
+        resolveWorkshopOrderId('invoice.finalize', {
+          workshop_order_id: 'wo-9',
+        }),
+      ).toBe('wo-9');
+    });
+
     it('ignores empty and non-string values', () => {
       expect(
         resolveWorkshopOrderId('workshop_order.add_line', {

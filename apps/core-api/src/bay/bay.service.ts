@@ -211,28 +211,9 @@ export class BayService {
     }
 
     if (existing.is_active) {
-      const linkedOrders = await this.prisma.workshopOrder.count({
-        where: { bay_id: id, tenant_id: tenantId, site_id: siteId },
-      });
-      if (linkedOrders > 0) {
-        throw new ConflictException(
-          `Cannot delete bay with ${linkedOrders} linked workshop orders`,
-        );
-      }
-      const result = await this.prisma.bay.updateMany({
-        where: { id, tenant_id: tenantId, site_id: siteId },
-        data: { is_active: false },
-      });
-      if (result.count === 0) {
-        throw new NotFoundException(`Bay with ID ${id} not found`);
-      }
-      const updated = await this.prisma.bay.findFirst({
-        where: { id, tenant_id: tenantId, site_id: siteId },
-      });
-      if (!updated) {
-        throw new NotFoundException(`Bay with ID ${id} not found`);
-      }
-      return { id: updated.id, isActive: updated.is_active };
+      throw new ConflictException(
+        'Cannot delete an active bay; deactivate it first',
+      );
     }
 
     await this.hardDelete(id, tenantId, siteId);

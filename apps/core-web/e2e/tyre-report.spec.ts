@@ -5,6 +5,9 @@ import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { deErrorCode } from './helpers/de-errors'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 
 const ORDER_ID = '80400000-0000-4000-8000-000000000001'
@@ -145,6 +148,16 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
   })
   await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
   return { submissions, completions, forbiddenOrderFetches, requestedPaths, setFailSaves: (fail: boolean) => { failSaves = fail }, setHotelStatus: (status: string) => { hotelStatus = status },
+    setStatuses: (statuses: Partial<Record<(typeof POSITIONS)[number], 'GOOD' | 'RECOMMENDED' | 'URGENT'>>, worstStatus: 'RECOMMENDED' | 'URGENT') => {
+      latest = {
+        ...latest,
+        worstStatus,
+        wheels: latest.wheels.map((wheel) => {
+          const status = statuses[wheel.position as (typeof POSITIONS)[number]]
+          return status ? { ...wheel, evaluation: { ...wheel.evaluation, status } } : wheel
+        }),
+      }
+    },
     setDamages: (position: string, damages: string[]) => {
       latest = { ...latest, wheels: latest.wheels.map((wheel) => (wheel.position === position ? { ...wheel, damages } : wheel)) }
     },
@@ -734,6 +747,59 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
       })
     }
   })
+})
+
+test.describe('Compact tyre set detail (AUT-2259)', () => {
+  const SIZE = '205/55 R16'
+  const LOCALES = [
+    { language: 'de', urgent: 'Dringender Handlungsbedarf', storageTitle: deInventory.tyreStorage.detail.storageTitle, dimension: 'Dimension', positions: deWorkshop.tyreReport.positions },
+    { language: 'en', urgent: enEnums.tyreMeasurementStatus.URGENT, storageTitle: enInventory.tyreStorage.detail.storageTitle, dimension: 'Dimension', positions: enWorkshop.tyreReport.positions },
+  ] as const
+
+  for (const { language, urgent: URGENT, storageTitle, dimension, positions } of LOCALES) for (const [width, height] of [[375, 812], [1280, 800]] as const) {
+    test(`WHEN every wheel is urgent THEN the urgency shows once and the size is not repeated under Lagerung (${language} ${width})`, async ({ page }, testInfo) => {
+      await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
+      const state = await mockTyreReport(page)
+      state.setStatuses({ FL: 'URGENT', FR: 'URGENT', RL: 'URGENT', RR: 'URGENT' }, 'URGENT')
+      await page.setViewportSize({ width, height })
+      await navigateToPlacement(page, 'hotel')
+
+      await expect(page.getByText(URGENT, { exact: true })).toHaveCount(1)
+      const summary = page.getByTestId('tyre-report-set-summary')
+      await expect(summary.getByText(SIZE, { exact: true })).toBeVisible()
+      const storage = page
+        .locator('.tyre-set-detail .no-print.grid')
+        .filter({ hasText: storageTitle })
+      await expect(storage).toBeVisible()
+      await expect(storage).not.toContainText(SIZE)
+      await expect(storage).not.toContainText(dimension)
+      await assertNoOverflow(page.locator('html'))
+      await testInfo.attach(`aut-2259-tyre-set-urgent-once-${language}-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`WHEN one wheel is urgent and the others are not THEN only that wheel carries the urgency label (${language} ${width})`, async ({ page }, testInfo) => {
+      await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
+      const state = await mockTyreReport(page)
+      state.setStatuses({ FL: 'URGENT', FR: 'RECOMMENDED', RL: 'RECOMMENDED', RR: 'RECOMMENDED' }, 'URGENT')
+      await page.setViewportSize({ width, height })
+      await navigateToPlacement(page, 'hotel')
+
+      const urgentWheel = page.getByRole('article', { name: positions.FL, exact: true })
+      await expect(urgentWheel.getByText(URGENT, { exact: true })).toBeVisible()
+      for (const position of ['FR', 'RL', 'RR'] as const) {
+        const wheel = page.getByRole('article', { name: positions[position], exact: true })
+        await expect(wheel.getByText(URGENT, { exact: true })).toHaveCount(0)
+      }
+      await assertNoOverflow(page.locator('html'))
+      await testInfo.attach(`aut-2259-tyre-set-single-urgent-wheel-${language}-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
 })
 
 // AUT-1129: per-axle measurement form. Titles tagged @mobile run in the `chromium-mobile` project (375x812, touch), the rest at 1280.

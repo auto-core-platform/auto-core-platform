@@ -309,7 +309,7 @@ describe('WorkScheduleEditor', () => {
       />,
     )
 
-    expect(screen.getByLabelText(deHr.workSchedule.effectiveFrom)).toHaveValue('2026-09-01')
+    expect(screen.getByLabelText(deHr.workSchedule.effectiveFrom)).toHaveValue('01.09.2026')
   })
 
   it('resets in-progress first-version edits when switching to another employee without a schedule', () => {
@@ -340,7 +340,7 @@ describe('WorkScheduleEditor', () => {
     )
 
     expect(screen.getByLabelText(mondayBreakAria)).toHaveValue(0)
-    expect(screen.getByLabelText(deHr.workSchedule.effectiveFrom)).toHaveValue('2025-01-01')
+    expect(screen.getByLabelText(deHr.workSchedule.effectiveFrom)).toHaveValue('01.01.2025')
   })
 
   it('creates the first schedule version with hire date prefilled', async () => {
@@ -359,7 +359,7 @@ describe('WorkScheduleEditor', () => {
       />,
     )
 
-    expect(screen.getByLabelText(deHr.workSchedule.effectiveFrom)).toHaveValue('2024-03-01')
+    expect(screen.getByLabelText(deHr.workSchedule.effectiveFrom)).toHaveValue('01.03.2024')
     fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.createVersion }))
 
     await waitFor(() => {

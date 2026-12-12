@@ -168,6 +168,38 @@ describe('invoice-line-items.helpers', () => {
     );
   });
 
+  it('AUT-2424: rejects a workshop line of another order and saves nothing', async () => {
+    prisma.workshopTaskLineItem.findMany
+      .mockResolvedValueOnce([{ id: 'wtl-other' }])
+      .mockResolvedValueOnce([]);
+
+    await expect(
+      buildFormattedInvoiceItems(
+        scoped,
+        'tenant-1',
+        [
+          {
+            workshopTaskLineItemId: 'wtl-other',
+            description: 'Labor',
+            quantity: 1,
+            unitPrice: 100,
+            taxRate: 0,
+          },
+        ],
+        { workshopOrderId: 'wo-own' },
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_LINE_ORDER_MISMATCH' },
+    });
+    expect(prisma.workshopTaskLineItem.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          workshop_task: { workshop_order_id: 'wo-own' },
+        }),
+      }),
+    );
+  });
+
   it('rejects a workshop line id that belongs to another tenant', async () => {
     prisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
 

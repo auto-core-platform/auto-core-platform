@@ -44,7 +44,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
 
     await page.getByRole('button', { name: 'Stornieren' }).click()
     const confirm = page.getByRole('alertdialog')
-    await expect(confirm).toContainText('Diese Urlaubsbuchung wirklich stornieren?')
+    await expect(confirm).toContainText(/Urlaub von Florian Brandl, .* \(2,1 Tage\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
     await testInfo.attach(`hr-leave-team-booking-cancel-confirm-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     await confirm.getByRole('button', { name: 'Stornieren' }).click()
 
@@ -88,7 +88,7 @@ test('AUT-1416: WHEN the detail of a foreign booking is open THEN Cmd+K offers c
   await testInfo.attach('hr-leave-team-booking-palette-cancel-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
   await cancelItem.click()
-  await expect(page.getByRole('alertdialog')).toContainText('Diese Urlaubsbuchung wirklich stornieren?')
+  await expect(page.getByRole('alertdialog')).toContainText(/Urlaub von Florian Brandl, .* \(2,1 Tage\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
 })
 
 test('AUT-1416: WHEN a role without the right has the detail open THEN Cmd+K offers no cancel', async ({ page }) => {
@@ -156,7 +156,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
       }
     }
     await endCell.scrollIntoViewIfNeeded()
-    await expect(endCell).toContainText('Gebucht')
+    await expect(endCell).toHaveAccessibleName(/Gebucht/)
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-edit-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -231,7 +231,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByTitle(new RegExp(`^Rest ${year}: `))).toBeVisible()
 
     // 12 months forward in the team calendar always crosses a year boundary.
-    const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Weiter' })
+    const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Folgemonat' })
     for (let i = 0; i < 12; i += 1) await next.click()
     await expect(yearLabel).toHaveText(String(year))
     await expect(page.getByRole('heading', { name: `Mein Urlaub ${year}` })).toBeVisible()

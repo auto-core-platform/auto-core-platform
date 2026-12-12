@@ -15,8 +15,13 @@ import {
   TransactionListPane,
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
+import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
+
+/** Below `lg` the grid is one column, so the detail opens as a full-screen sheet. */
+const DETAIL_INLINE_MIN_WIDTH = 1024
 
 const STATUS_TABS = ['UNMATCHED', 'MATCHED', 'IGNORED'] as const
 
@@ -89,19 +94,26 @@ export default function BankReconciliationPage() {
     fileInputRef.current?.click()
   }, [])
 
-  const review = useBankReconciliationReview(triggerUpload)
+  const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
+  const review = useBankReconciliationReview(triggerUpload, compact)
+
+  const listLoading = review.transactionsQuery.isLoading || review.transactionsQuery.isPlaceholderData
+  const suggestionsLoading =
+    review.suggestionsQuery.isLoading || (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
+  const referencedInvoices = review.suggestionsQuery.data?.referencedInvoices ?? []
 
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
       <PageHeader
         className="mb-0"
         title={t('bankReconciliation.title')}
+        description={<span data-testid="bank-statement-format-hint">{t('bankReconciliation.uploadFormatHint')}</span>}
         actions={
           <>
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.xml"
+              accept=".xml,.053,application/xml,text/xml"
               className="sr-only"
               aria-label={t('bankReconciliation.aria.uploadInput')}
               onChange={(event) => {
@@ -164,14 +176,11 @@ export default function BankReconciliationPage() {
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}
                     hasFilters={review.filterState.hasFilters}
-                    isLoading={
-                      review.transactionsQuery.isLoading ||
-                      review.transactionsQuery.isPlaceholderData
-                    }
+                    isLoading={listLoading}
                     isError={review.transactionsQuery.isError}
                     onRetry={() => void review.transactionsQuery.refetch()}
                     selectedTxId={review.selectedTx?.id ?? null}
-                    onSelect={review.setSelectedTxId}
+                    onSelect={review.selectTx}
                     hasNextPage={review.transactionsQuery.hasNextPage}
                     isFetchingNextPage={review.transactionsQuery.isFetchingNextPage}
                     onLoadMore={() => void review.transactionsQuery.fetchNextPage()}
@@ -180,14 +189,17 @@ export default function BankReconciliationPage() {
                 </div>
 
                 <div className="min-w-0 lg:col-span-7">
+                  <BankDetailSlot
+                    compact={compact}
+                    open={review.detailOpen}
+                    transaction={review.selectedTx}
+                    onBack={review.closeDetail}
+                  >
                   <TransactionDetailPane
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
-                    referencedInvoices={review.suggestionsQuery.data?.referencedInvoices ?? []}
-                    isLoadingSuggestions={
-                      review.suggestionsQuery.isLoading ||
-                      (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
-                    }
+                    referencedInvoices={referencedInvoices}
+                    isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
                     selectedSuggestionIndex={review.selectedSuggestionIndex}
@@ -206,6 +218,7 @@ export default function BankReconciliationPage() {
                     isIgnoring={review.isIgnoring}
                     isUndoing={review.isUndoing}
                   />
+                  </BankDetailSlot>
                 </div>
               </div>
               </>

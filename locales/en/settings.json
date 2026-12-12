@@ -35,7 +35,7 @@
   "groups": {
     "company": "Company",
     "workshop": "Workshop",
-    "finance": "Finance",
+    "finance": "Accounting",
     "system": "System"
   },
   "descriptions": {
@@ -114,7 +114,9 @@
     "webhooks": "Webhooks"
   },
   "employees": {
-    "createButton": "+ Employee"
+    "movedHint": "Manage employees under HR.",
+    "movedHintNoAccess": "Employees are managed under HR.",
+    "openHr": "Go to HR"
   },
   "finance": {
     "subTabs": {
@@ -204,7 +206,13 @@
     },
     "toast": {
       "created": "Revenue group created",
-      "createFailed": "Failed to create revenue group"
+      "createFailed": "Failed to create revenue group",
+      "createdHint": "Assign an account in the accounting profile.",
+      "assign": "Assign account",
+      "updated": "Revenue group saved",
+      "updateFailed": "Revenue group could not be saved",
+      "deactivated": "Revenue group deactivated",
+      "activated": "Revenue group activated"
     },
     "table": {
       "name": "Name",
@@ -212,7 +220,30 @@
       "accountNumber": "Account Number",
       "default": "Default",
       "defaultBadge": "Default",
-      "invalidRate": "Invalid rate"
+      "invalidRate": "Invalid rate",
+      "assignment": "Assignment",
+      "assigned": "Assigned",
+      "missingAt": "Missing at {{entity}}",
+      "actions": "Actions",
+      "editAria": "Edit {{name}}",
+      "deactivateAria": "Deactivate {{name}}",
+      "activate": "Activate",
+      "inactiveBadge": "Inactive"
+    },
+    "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
+    "introHint": "Each new group needs an account in every legal entity's accounting profile.",
+    "introHintLabel": "Assignment hint",
+    "editDialog": {
+      "title": "Edit revenue group",
+      "save": "Save",
+      "taxRateHintLabel": "Tax rate note",
+      "taxRateHint": "The tax rate is fixed. For a changed rate, create a new group and deactivate this one; existing invoices keep their rate."
+    },
+    "deactivate": {
+      "title": "Deactivate \"{{name}}\"?",
+      "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
+      "cancel": "Cancel",
+      "confirm": "Deactivate"
     }
   },
   "brands": {
@@ -344,7 +375,8 @@
     "activeRules": {
       "title": "Active rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
-      "infoAria": "Show evaluation rule"
+      "infoAria": "Show evaluation rule",
+      "appliesTo": "Applies to: price list import, creating/editing items, stock receipt."
     },
     "columns": {
       "sortPriorityAria": "Sort by priority",
@@ -434,6 +466,23 @@
     "conflict": {
       "shadowed": "Covered by \"{{name}}\"",
       "sharedPriority": "Same priority: order unclear"
+    },
+    "preview": {
+      "title": "Sample calculation",
+      "cost": "Cost price (€)",
+      "rrp": "RRP (optional)",
+      "brand": "Brand (optional)",
+      "revenueGroup": "Revenue group (optional)",
+      "submit": "Calculate",
+      "info": "Uses the active rules like the price list import. The sample saves nothing.",
+      "infoAria": "Show sample hint",
+      "costInvalid": "Enter a cost price above 0.",
+      "failed": "Could not calculate the sample",
+      "resultLabel": "Sample result",
+      "resultNoRule": "No rule applies.",
+      "resultNoPrice": "Rule “{{name}}” applies – no RRP, no price.",
+      "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} → rounded ({{rounding}}) {{retail}}",
+      "resultRrp": "Rule “{{name}}” applies: RRP {{raw}} → rounded ({{rounding}}) {{retail}}"
     }
   },
   "apiKeys": {
@@ -458,7 +507,6 @@
       "name": "Name",
       "namePlaceholder": "Warehouse dashboard",
       "scopesLegend": "Scopes",
-      "expires": "Expires on (optional)",
       "creating": "Creating…",
       "submit": "Create key",
       "nameRequired": "Enter a name for the key.",
@@ -466,10 +514,8 @@
     },
     "createdDialog": {
       "title": "Copy your new API key",
-      "description": "This is the only time the full key is shown. Store it in your integration's secret store now.",
       "label": "API key",
-      "copy": "Copy",
-      "done": "Done"
+      "copy": "Copy"
     },
     "revokeDialog": {
       "title": "Revoke API key?",
@@ -507,9 +553,62 @@
       "copied": "API key copied",
       "copyFailed": "Copy failed. Select the key and copy it manually.",
       "revoked": "API key revoked",
-      "revokeFailed": "Failed to revoke API key"
+      "revokeFailed": "Failed to revoke API key",
+      "renewFailed": "Failed to renew API key"
     },
-    "retry": "Retry"
+    "retry": "Retry",
+    "requestsButton": "Access",
+    "requests": {
+      "title": "Access: {{name}}",
+      "a11y": "All requests made with this key, including refused ones.",
+      "empty": "No access yet.",
+      "loadFailed": "Failed to load access log",
+      "retry": "Retry",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{count}}",
+      "noScope": "No scope",
+      "outcomes": {
+        "EXECUTED": "Executed",
+        "REFUSED": "Refused",
+        "FAILED": "Failed"
+      },
+      "reasons": {
+        "revoked_or_expired": "Revoked or expired",
+        "unmapped_endpoint": "Route not enabled",
+        "rate_limited": "Too many requests",
+        "write_disabled": "Write access off",
+        "missing_scope": "Scope missing"
+      }
+    },
+    "replaced": "Replaced",
+    "renew": "Renew",
+    "expiresInDays_one": "Expires in {{count}} day",
+    "expiresInDays_other": "Expires in {{count}} days",
+    "expiryBanner_one": "{{count}} key expires within 30 days.",
+    "expiryBanner_other": "{{count}} keys expire within 30 days.",
+    "expiry": {
+      "legend": "Expires",
+      "choices": {
+        "3": "3 months",
+        "6": "6 months",
+        "12": "12 months",
+        "custom": "Date",
+        "never": "No expiry"
+      },
+      "customDate": "Expiry date",
+      "dateRequired": "Pick an expiry date.",
+      "neverNote": "Stays valid until you revoke it."
+    },
+    "renewDialog": {
+      "title": "Renew API key",
+      "a11y": "\"{{name}}\" gets a new key. The old one keeps working during the grace period.",
+      "graceLegend": "Grace period (old key keeps working)",
+      "graceDays_one": "{{count}} day",
+      "graceDays_other": "{{count}} days",
+      "submit": "Renew",
+      "renewing": "Renewing…"
+    }
   },
   "scanner": {
     "infoLabel": "Notes on autoscan",
@@ -558,11 +657,12 @@
       "nameRequired": "Enter a name."
     },
     "secretsDialog": {
-      "title": "Credentials (shown once)",
+      "title": "Credentials",
       "username": "Username",
       "accessKey": "Access key",
-      "token": "AuthenticationToken",
-      "done": "Done"
+      "token": "Authentication token",
+      "groupedKey": "Access key in blocks",
+      "nextStep": "Next: choose modules, link installation and user."
     },
     "rotateDialog": {
       "title": "Rotate key?",
@@ -579,7 +679,9 @@
       "nameLabel": "Name",
       "add": "Add installation",
       "empty": "No installation.",
-      "idInvalid": "Enter a valid ID (GUID)."
+      "idInvalid": "Enter a valid ID (GUID).",
+      "idHintLabel": "Hint on installation ID",
+      "idHint": "autoscan shows the ID on the device. Enter the credentials on the device first and send a request."
     },
     "mappings": {
       "storageCode": "Storage code",
@@ -599,7 +701,9 @@
       "staffUser": "Staff member",
       "add": "Add link",
       "empty": "No link.",
-      "required": "Enter an ID and choose a staff member."
+      "required": "Enter an ID and choose a staff member.",
+      "idHintLabel": "Hint on user ID",
+      "idHint": "autoscan shows the user ID on the device for the signed-in user."
     },
     "requests": {
       "empty": "No requests yet.",
@@ -626,6 +730,20 @@
       "operations": {
         "TransferArticle": "Transfer"
       }
+    },
+    "setup": {
+      "title": "Setup",
+      "ready": "Ready",
+      "done": "done",
+      "open": "open",
+      "noModules": "No module active: the scanner cannot do anything. Choose modules.",
+      "steps": {
+        "credentials": "Credentials",
+        "modules": "Modules",
+        "installations": "Installation",
+        "users": "Users",
+        "connected": "Connected"
+      }
     }
   },
   "auditLogs": {
@@ -636,7 +754,6 @@
       "delete": "Delete",
       "create": "Create",
       "entityType": "Filter by entity type",
-      "entityTypePlaceholder": "Entity type",
       "entityId": "Filter by entity ID",
       "entityIdPlaceholder": "Entity ID",
       "actor": "Actor",
@@ -649,14 +766,16 @@
         "week": "7 days",
         "month": "Month"
       },
-      "clearRange": "Clear period"
+      "clearRange": "Clear period",
+      "allEntityTypes": "All entity types"
     },
-    "searchPlaceholder": "Entity, ID, actor, request ID",
+    "searchPlaceholder": "Name, no., actor, request ID",
+    "entityDeleted": "deleted",
     "columns": {
       "timestamp": "Timestamp",
       "action": "Action",
       "entityType": "Entity Type",
-      "entityId": "Entity ID",
+      "entityId": "Entity",
       "actor": "Actor",
       "changedFields": "Changed Fields"
     },
@@ -675,12 +794,105 @@
       "sourceApi": "API",
       "redactedTitle": "Redacted Secret Fields:",
       "modifiedFields": "Modified Fields:",
-      "statePayloads": "State Payloads:",
       "tabs": {
         "diff": "Diff",
         "before": "Before",
         "after": "After"
-      }
+      },
+      "diffTable": {
+        "field": "Field",
+        "before": "Before",
+        "after": "After"
+      },
+      "noVisibleChanges": "No business changes.",
+      "technicalFields": "Technical ({{count}})",
+      "rawData": "Raw data"
+    },
+    "entityTypes": {
+      "AccountingExport": "Accounting export",
+      "AgentPolicyRule": "Agent rule",
+      "BankTransaction": "Bank transaction",
+      "Bay": "Bay",
+      "Brand": "Brand",
+      "CATALOG_ITEM": "Catalog item",
+      "CUSTOMER": "Customer",
+      "CatalogItem": "Catalog item",
+      "CatalogOemConcern": "OEM concern",
+      "CatalogProviderSettings": "Catalog provider",
+      "CostBearerPayer": "Cost bearer",
+      "CustomFieldDefinition": "Custom field",
+      "Customer": "Customer",
+      "CustomerConsent": "Customer consent",
+      "CustomerNote": "Customer note",
+      "DocumentBrandAsset": "Document branding",
+      "DunningLevel": "Dunning level",
+      "Employee": "Employee",
+      "EmployeeLeaveBalance": "Leave balance",
+      "EmployeeWorkSchedule": "Work schedule",
+      "FinanceSettings": "Finance settings",
+      "FollowUpEntry": "Follow-up",
+      "INVENTORY_COUNT": "Inventory count",
+      "ImportJob": "Data import",
+      "Invoice": "Invoice",
+      "InvoiceItem": "Invoice item",
+      "LaborCategory": "Labor category",
+      "LaborEntry": "Labor entry",
+      "LaborPriceGroup": "Labor price group",
+      "LaborRate": "Labor rate",
+      "LeaveRequest": "Leave request",
+      "LegacyDocument": "Legacy document",
+      "LegalEntity": "Legal entity",
+      "LoanerBooking": "Loaner booking",
+      "LoanerVehicle": "Loaner vehicle",
+      "NotificationOutbox": "Notification",
+      "PartsRequisition": "Parts requisition",
+      "PartsRequisitionLine": "Requisition line",
+      "PartsReservation": "Parts reservation",
+      "PickerlContactLog": "Inspection contact",
+      "PickerlHiddenVehicle": "Inspection hidden",
+      "PurchaseInvoice": "Purchase invoice",
+      "PurchaseInvoiceItem": "Purchase invoice item",
+      "PurchaseInvoiceLine": "Purchase invoice line",
+      "PurchaseInvoicePayment": "Purchase invoice payment",
+      "PurchaseOrder": "Purchase order",
+      "PurchaseOrderItem": "Purchase order item",
+      "RevenueGroup": "Revenue group",
+      "SUPPLIER_PRICE_LIST": "Supplier price list",
+      "SalesOrder": "Sales order",
+      "SalesOrderItem": "Sales order item",
+      "ScannerIntegration": "Scanner integration",
+      "Site": "Site",
+      "SiteMembership": "Site membership",
+      "StockTransfer": "Stock transfer",
+      "StorageLocation": "Storage location",
+      "TYRE_SET": "Tyre set",
+      "Tenant": "Tenant",
+      "TenantApiKey": "API key",
+      "TenantMember": "User",
+      "VEHICLE": "Vehicle",
+      "Vehicle": "Vehicle",
+      "VehicleInspectionRecord": "Vehicle inspection",
+      "VehicleLedgerEntry": "Vehicle ledger entry",
+      "VehicleMakeAlias": "Make alias",
+      "VehicleMedia": "Vehicle media",
+      "VehicleNotice": "Vehicle notice",
+      "VehiclePurchase": "Vehicle purchase",
+      "VehicleReservation": "Vehicle reservation",
+      "VehicleSale": "Vehicle sale",
+      "Vendor": "Supplier",
+      "WarrantyClaim": "Warranty claim",
+      "WebhookEndpoint": "Webhook",
+      "WorkshopCheckIn": "Workshop check-in",
+      "WorkshopEstimate": "Estimate",
+      "WorkshopEstimateApproval": "Estimate approval",
+      "WorkshopEstimateOverrun": "Estimate overrun",
+      "WorkshopEstimateVersion": "Estimate version",
+      "WorkshopHoliday": "Holiday",
+      "WorkshopMedia": "Workshop media",
+      "WorkshopOpeningHour": "Opening hours",
+      "WorkshopOrder": "Workshop order",
+      "WorkshopTask": "Workshop task",
+      "WorkshopTaskLineItem": "Task line item"
     }
   },
   "vehicleData": {
@@ -694,19 +906,29 @@
       "defaultLaborCategory": "Default labor category",
       "selectLaborCategory": "Select labor category",
       "awMinutes": "AW minutes",
-      "awMinutesHint": "Minutes per Arbeitswert when converting external labor catalog hits to hours.",
+      "awMinutesHint": "Minutes per AW (Arbeitswert) for catalog labor lines without an hours value. Applies to makes whose OEM concern has no value of its own.",
       "notConfigured": "Not configured",
       "badges": {
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
+      },
+      "awMinutesInfoAria": "About AW minutes",
+      "awExample": "1 AW = {{minutes}} min → {{aw}} AW = {{hours}} h",
+      "dependentIdentity": "Without an identity adapter, catalog search in orders is unavailable.",
+      "adapterNames": {
+        "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
+        "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
+        "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
       }
     },
     "oemConcerns": {
       "title": "OEM concerns",
       "partsCredential": "OEM parts credentials",
       "laborCredential": "OEM labor credentials",
-      "memberMakesAria": "{{concern}} member makes"
+      "memberMakesAria": "{{concern}} member makes",
+      "awMinutes": "AW minutes",
+      "awMinutesPlaceholder": "Default ({{minutes}})"
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",
@@ -1102,6 +1324,7 @@
     }
   },
   "voiceTranslation": {
+    "loadFailed": "Settings could not be loaded.",
     "loading": "Loading voice translation settings...",
     "targetLanguage": "Target Language",
     "projectId": "Google Project ID",
@@ -1112,7 +1335,6 @@
     "credentialPlaceholder": "service_account JSON",
     "credentialInfo": "Leave empty to keep current value. Credentials are stored encrypted and never returned.",
     "credentialInfoAria": "Show credential info",
-    "credentialNotConfigured": "Not configured",
     "showCredential": "Show credential",
     "overwriteConfirm": "Overwrite the currently configured Google credential?",
     "saving": "Saving...",
@@ -1120,7 +1342,8 @@
     "toast": {
       "saved": "Voice translation settings saved",
       "saveFailed": "Failed to save voice translation settings"
-    }
+    },
+    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable."
   },
   "sites": {
     "columns": {
@@ -1134,6 +1357,8 @@
       "title": "Memberships for {{name}}",
       "addLabel": "Add tenant member",
       "addPlaceholder": "Select team member",
+      "allAssignedHint": "All team members are already assigned to this site.",
+      "invite": "+ Invite member",
       "addButton": "Add Membership",
       "loading": "Loading memberships...",
       "columns": {
@@ -1244,6 +1469,11 @@
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
     },
+    "deleteConfirm": {
+      "title": "Delete bay?",
+      "question": "“{{name}}” will be deleted permanently.",
+      "confirm": "Delete"
+    },
     "kinds": {
       "LIFT": "Lift",
       "ALIGNMENT": "Alignment rig",
@@ -1349,6 +1579,9 @@
     "table": {
       "name": "Name",
       "country": "Country",
+      "readyBadge": "Ready",
+      "incompleteBadge_one": "Incomplete: {{count}} item missing",
+      "incompleteBadge_other": "Incomplete: {{count}} items missing",
       "readiness": "Readiness",
       "status": "Status",
       "actions": "Actions",
@@ -1442,11 +1675,12 @@
         "fiscalYearStartMonth": "Fiscal year start month",
         "chart": "Chart",
         "profileCode": "Profile code",
-        "formatVersion": "Format version"
+        "formatVersion": "Format version",
+        "system": "Accounting system"
       },
       "datev": {
         "title": "DATEV export enabled",
-        "description": "Gates CSV export only (AUT-307). Does not block invoice issuance."
+        "description": "Gates CSV export only. Does not block invoice issuance."
       },
       "rzl": {
         "title": "RZL export configuration",
@@ -1458,9 +1692,8 @@
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
         "released": "Released in this environment. Gates CSV export only; does not block invoice issuance.",
-        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is validated (AUT-368)."
+        "notReleased": "Not released in this environment. CSV export stays off until the RZL import is checked."
       },
-      "unsupportedSerializer": "Export profile activation is available only for supported serializer profiles.",
       "mappings": {
         "title": "Source category mappings",
         "description": "Map each billable source category to a revenue account. Suggested accounts from revenue groups are prefilled only in the editor.",
@@ -1476,9 +1709,34 @@
         "applySuggested": "Apply suggested accounts",
         "suggestion": "Suggestion: {{account}}",
         "rowMissing": "Missing",
-        "missingNamed": "No revenue account ({{count}}): {{names}}"
+        "missingNamed": "No revenue account ({{count}}): {{names}}",
+        "fixedCategories": {
+          "labor": "Labor / workshop services",
+          "manual_line": "Manual invoice lines",
+          "vehicle_margin": "Vehicle margin scheme"
+        }
       },
-      "version": "Profile version: {{version}}"
+      "version": "Profile version: {{version}}",
+      "system": {
+        "placeholder": "Select system",
+        "options": {
+          "datev": "DATEV (Germany)",
+          "rzl": "RZL (Austria)",
+          "bmd": "BMD (Austria)"
+        },
+        "other": "Other profile (not supported)"
+      },
+      "technical": {
+        "title": "Technical details"
+      },
+      "unsupported": {
+        "lead": "This profile cannot export yet because {{reason}}.",
+        "none": "no accounting system is selected",
+        "bmd": "BMD export is not released in this environment yet",
+        "countryDatev": "DATEV is only available for legal entities in Germany",
+        "countryRzl": "RZL is only available for legal entities in Austria",
+        "unknown": "this accounting system is not supported. Choose DATEV, RZL or BMD"
+      }
     },
     "shopSupplies": {
       "title": "Shop supplies surcharge",
@@ -1710,6 +1968,7 @@
       "fileLabel": "CSV file",
       "fileSummary": "{{name}} ({{columns}} columns)",
       "directUploadHint": "Files over 30 MiB are uploaded directly to storage when the dry-run starts; progress is shown there.",
+      "encodingConverted": "File was Windows-1252; characters were converted.",
       "tooLarge": "The file is too large. The maximum is {{max}} MiB.",
       "back": "Back",
       "continue": "Continue"
@@ -1975,7 +2234,10 @@
     "logo": {
       "label": "Logo",
       "hint": "{{types}} · max {{maxMiB}} MiB.",
-      "selected": "Selected logo asset: {{id}}",
+      "previewAlt": "Logo preview: {{name}}",
+      "fallbackName": "Logo",
+      "dimensions": "{{width}} × {{height}} px",
+      "replace": "Replace",
       "remove": "Remove logo",
       "uploading": "Uploading and validating logo…",
       "refreshStatus": "Refresh validation status"
@@ -2126,7 +2388,7 @@
     },
     "events": {
       "title": "Events",
-      "description": "Only the selected events are sent. None is active by default.",
+      "info": "Only the chosen events are sent. Without your own choice, the default for your role applies.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2139,11 +2401,19 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Parts ready"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Service advisors and the assigned mechanic",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Service advisors",
+        "WORKSHOP_PART_REQUESTED": "Service advisors and parts clerks",
+        "WORKSHOP_PARTS_READY": "Service advisors and the assigned mechanic"
+      },
+      "recipientsLine": "To: {{who}} at the order site",
+      "notRecipient": "Greyed-out events do not reach your employee role."
     },
     "quietHours": {
       "title": "Quiet hours",
-      "description": "No push messages are sent during this time (local time of the site).",
+      "info": "No push messages are sent during this time (local time of the site).",
       "enabled": "Use quiet hours",
       "from": "From",
       "to": "To",
@@ -2173,7 +2443,39 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
-    }
+    },
+    "defaults": {
+      "title": "Default per role",
+      "infoAria": "About the default per role",
+      "info": "These events are preselected for everyone in the role who never saved their own notification settings, including new users. Anyone who chooses keeps their own selection, even with everything off.",
+      "saved": "Default saved.",
+      "saveFailed": "Could not save the default.",
+      "loadFailed": "Could not load the defaults."
+    },
+    "team": {
+      "title": "Team overview",
+      "infoAria": "About the team overview",
+      "info": "Shows per person whether a device is registered for push and which events apply now. Without a device nothing arrives, even with events on.",
+      "deviceYes": "Device registered",
+      "deviceNo": "No device",
+      "noEvents": "No events",
+      "personal": "own choice",
+      "roleDefault": "role default",
+      "empty": "No employees with access.",
+      "loadFailed": "Could not load the team overview."
+    },
+    "roles": {
+      "SERVICE_ADVISOR": "Service advisor",
+      "PARTS_CLERK": "Parts clerk / warehouse",
+      "MECHANIC": "Mechanic",
+      "WORKSHOP_MANAGER": "Workshop manager",
+      "SALES": "Sales",
+      "ACCOUNTING": "Accounting / office",
+      "APPRENTICE": "Apprentice",
+      "DETAILER": "Detailer",
+      "OTHER": "Other"
+    },
+    "infoLabel": "Hint"
   },
   "customFields": {
     "legalNotice": "GDPR notice: Your workshop is the data controller for these fields, requires a lawful basis, must keep its record of processing activities up to date, and must not collect data just in case.",
@@ -2229,23 +2531,42 @@
   "onlineBooking": {
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
+    "allSites": "For all sites",
+    "disableSites": "Applies to all sites: {{sites}}.",
+    "sites": {
+      "title": "Sites",
+      "info": "The switch applies to all sites. Each site needs its own booking link.",
+      "current": "Current site",
+      "linkActive": "Link active",
+      "notSetUp": "Not set up",
+      "createLink": "Create link",
+      "created": "Link created",
+      "switchToSetUp": "Switch site to set up"
+    },
     "emailOff": "Email sending off – customers get no code",
     "emailOffHint": "Without email sending, customers get no confirmation code. Online booking cannot work then.",
     "loadFailed": "Could not load online booking.",
     "saveFailed": "Saving failed.",
     "link": {
       "title": "Booking link",
+      "titleSite": "Booking link: {{site}}",
       "info": "Share this link with customers.",
       "copy": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Copy failed",
       "slug": "Slug",
       "save": "Save",
-      "saved": "Link saved"
+      "saved": "Link saved",
+      "slugHelp": "Allowed: a–z, 0–9, hyphen (3–48 characters).",
+      "preview": "New link:",
+      "changeTitle": "Change slug?",
+      "changeBody": "The current link will stop working. Links already sent or published must be replaced.",
+      "changeConfirm": "Change slug"
     },
     "types": {
       "title": "Appointment types",
       "add": "Type",
+      "info": "Appointment types apply to all sites.",
       "empty": "No appointment types",
       "name": "Name",
       "duration": "Duration (min)",
@@ -2283,7 +2604,8 @@
     "disableTitle": "Turn off online booking?",
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
     "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
-    "disableConfirm": "Turn off and cancel"
+    "disableConfirm": "Turn off and cancel",
+    "disableConfirmPlain": "Turn off"
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",
@@ -2301,7 +2623,13 @@
     "summerDay": "Summer: day",
     "summerMonth": "Summer: month",
     "winterDay": "Winter: day",
-    "winterMonth": "Winter: month"
+    "winterMonth": "Winter: month",
+    "fee": {
+      "title": "Storage fee",
+      "info": "Net per season. Empty = no fee. On check-in the fee is added to the chosen order as a line; you can untick it.",
+      "amount": "Net amount (€)",
+      "text": "Line text"
+    }
   },
   "webhooks": {
     "createButton": "+ Webhook",
@@ -2340,8 +2668,7 @@
       "createdTitle": "New webhook secret",
       "rotatedTitle": "Secret rotated",
       "label": "Secret",
-      "copy": "Copy",
-      "done": "Done"
+      "copy": "Copy"
     },
     "revokeDialog": {
       "title": "Revoke webhook?",
@@ -2442,6 +2769,23 @@
         "PERMANENT_FAILURE": "Permanent failure",
         "RETRY_BUDGET_EXHAUSTED": "All attempts used"
       }
+    },
+    "ping": {
+      "label": "Last test result",
+      "outcome": {
+        "DELIVERED": "Delivered (HTTP {{status}})",
+        "DELIVERED_NOSTATUS": "Delivered",
+        "NETWORK_ERROR": "Unreachable (network/DNS/certificate) – check address.",
+        "TIMEOUT": "No response (timeout) – check the partner server.",
+        "BLOCKED_TARGET": "Target not public – use an HTTPS address.",
+        "REDIRECT_NOT_FOLLOWED": "Redirect ({{status}}) – enter the final URL.",
+        "PAYLOAD_TOO_LARGE": "Message too large – contact support.",
+        "HTTP_ERROR": "Partner responds {{status}} – check the response.",
+        "HTTP_401": "Partner responds 401 – check signature/secret.",
+        "HTTP_403": "Partner responds 403 – check access.",
+        "HTTP_404": "Partner responds 404 – check the URL.",
+        "HTTP_5XX": "Partner responds {{status}} – test again later."
+      }
     }
   },
   "scopeNote": {
@@ -2470,5 +2814,33 @@
       "failed": "Copy failed"
     },
     "hintLabel": "About copying"
+  },
+  "oneTimeSecret": {
+    "onlyOnce": "Visible only now. Cannot be retrieved later.",
+    "done": "I have saved it",
+    "confirm": {
+      "title": "Already saved?",
+      "body": "If you have not saved it, the value is lost.",
+      "back": "Go back",
+      "discard": "Close without saving"
+    }
+  },
+  "integration": {
+    "status": {
+      "notConfigured": "Not configured",
+      "configured": "Set up, not tested",
+      "connected": "Connected",
+      "error": "Error"
+    },
+    "test": "Test connection",
+    "testing": "Testing…",
+    "saveFirst": "Save first, then test.",
+    "result": {
+      "adapter_unknown": "Adapter unavailable. Please choose again.",
+      "credential_invalid": "Credentials unreadable. Please enter again.",
+      "project_id_missing": "Google project ID missing.",
+      "provider_rejected": "Google rejects the credentials.",
+      "test_request_failed": "Test failed. Please try again."
+    }
   }
 }

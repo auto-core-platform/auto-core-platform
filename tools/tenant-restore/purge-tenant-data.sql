@@ -52,6 +52,7 @@ VALUES
   ('purchase_order_sequences'),
   ('push_devices'),
   ('push_preferences'),
+  ('push_role_defaults'),
   ('revenue_groups'),
   ('saved_view_imports'),
   ('saved_views'),
@@ -611,6 +612,7 @@ VALUES
   ('push_devices', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_preferences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_preferences', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('push_role_defaults', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('putaway_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('putaway_lines', 'purchase_order_items', 'tenant_id,purchase_order_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('putaway_lines', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1447,6 +1449,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."saved_view_imports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."revenue_groups"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."push_role_defaults"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."push_preferences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

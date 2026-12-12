@@ -1,10 +1,18 @@
 import { describe, expect, it, beforeAll, vi } from 'vitest'
 import { initI18n, changeUiLanguage } from '@/lib/i18n'
-import { fetchJsonWithAuth, normalizeApiError, translateApiError } from './api-error'
+import { fetchJsonWithAuth, getErrorMessage, normalizeApiError, translateApiError } from './api-error'
+import { RequestTimeoutError } from './request-timeout'
 
 describe('api-error decoder', () => {
   beforeAll(async () => {
     await initI18n({ language: 'de' })
+  })
+
+  it('WHEN the request timed out THEN the copy is the timeout text in DE and EN, not the 5xx or empty text', async () => {
+    expect(getErrorMessage(new RequestTimeoutError(), 'Laden fehlgeschlagen')).toBe('Der Server antwortet nicht. Bitte erneut versuchen.')
+    await changeUiLanguage('en')
+    expect(getErrorMessage(new RequestTimeoutError(), 'Load failed')).toBe('The server is not responding. Please try again.')
+    await changeUiLanguage('de')
   })
 
   it('translates a known wire code using errors:codes without backend message text', () => {

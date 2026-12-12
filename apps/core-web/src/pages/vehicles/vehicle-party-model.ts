@@ -2,7 +2,6 @@ import type { components } from '@/api/generated/openapi'
 import type { Customer } from '@/api/types'
 import type { VehiclePartyResponse } from '@/api/vehicles'
 import { translateEnum } from '@/lib/i18n/enum-labels'
-import { getCustomerName } from './vehicle-detail-model'
 
 export type VehiclePartyRole = components['schemas']['VehiclePartyRole']
 
@@ -31,31 +30,18 @@ export function splitVehicleParties(parties: VehiclePartyResponse[]) {
   }
 }
 
-export type MainContact = {
-  id: string
-  name: string
-  /** False when the contact is the vehicle's own customer because no active OWNER party exists. */
-  fromOwnerParty: boolean
-}
-
 /** The OWNER party that is active today, if any. */
 export function findActiveOwner(parties: VehiclePartyResponse[] | undefined): VehiclePartyResponse | undefined {
   return parties?.find((party) => party.is_active && party.role === 'OWNER')
 }
 
-/** The active OWNER is the main contact. Without one, the vehicle's customer stays the contact (no backfill). */
-export function resolveMainContact(
+/** The vehicle's customer is shown in the info card, so an active OWNER row for the same person adds only a repeated name. */
+export function omitOwnerSameAsCustomer(
   parties: VehiclePartyResponse[],
   vehicleCustomer: Customer | null | undefined,
-): MainContact | null {
-  const owner = findActiveOwner(parties)
-  if (owner) {
-    return { id: owner.customer.id, name: formatPartyCustomerName(owner.customer), fromOwnerParty: true }
-  }
-  if (!vehicleCustomer) {
-    return null
-  }
-  return { id: vehicleCustomer.id, name: getCustomerName(vehicleCustomer), fromOwnerParty: false }
+): VehiclePartyResponse[] {
+  if (!vehicleCustomer) return parties
+  return parties.filter((party) => !(party.role === 'OWNER' && party.customer.id === vehicleCustomer.id))
 }
 
 export function formatPartyCustomerName(customer: VehiclePartyResponse['customer']): string {

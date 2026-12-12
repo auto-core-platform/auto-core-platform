@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import type { IntegrationTestStatus } from './useCatalogProviderSettings'
 
 export type VoiceTranslationSettings = {
   id: string
@@ -54,6 +55,27 @@ export function useUpdateVoiceTranslationSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: voiceTranslationKeys.settings() })
+    },
+  })
+}
+
+export type VoiceTranslationTestResult = {
+  status: IntegrationTestStatus
+  code: string
+  checkedAt: string
+}
+
+export function useTestVoiceTranslationConnection() {
+  return useMutation({
+    mutationKey: ['voice-translation', 'test-connection'],
+    mutationFn: async () => {
+      const response = await fetchWithAuth('/api/voice-translation/settings/test-connection', {
+        method: 'POST',
+      })
+      if (!response.ok) {
+        await throwHttpError(response)
+      }
+      return response.json() as Promise<VoiceTranslationTestResult>
     },
   })
 }

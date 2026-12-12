@@ -8,6 +8,7 @@ export type TenantApiKey = components['schemas']['TenantApiKeyResponseDto']
 export type TenantApiKeyCreated = components['schemas']['TenantApiKeyCreatedResponseDto']
 export type TenantApiKeyList = components['schemas']['TenantApiKeyListResponseDto']
 export type CreateTenantApiKeyPayload = components['schemas']['CreateTenantApiKeyDto']
+export type TenantApiKeyRequestPage = components['schemas']['TenantApiKeyRequestPageResponseDto']
 export type PublicApiScope = CreateTenantApiKeyPayload['scopes'][number]
 
 export const API_KEY_SCOPE_OPTIONS: readonly {
@@ -47,6 +48,7 @@ export function grantableApiKeyScopeOptions(publicApiWriteEnabled: boolean, acce
 export const tenantApiKeyKeys = {
   all: ['tenant-api-keys'] as const,
   list: () => [...tenantApiKeyKeys.all, 'list'] as const,
+  requests: (id: string, page: number) => [...tenantApiKeyKeys.all, 'requests', id, page] as const,
 }
 
 export function useTenantApiKeys() {
@@ -56,6 +58,25 @@ export function useTenantApiKeys() {
       const response = await fetchWithAuth('/api/tenant-api-keys')
       if (!response.ok) {
         await throwHttpError(response, 'Failed to load API keys')
+      }
+      return response.json()
+    },
+  })
+}
+
+export const API_KEY_REQUEST_PAGE_SIZE = 10
+
+/** Request log of one key (executed and refused calls), newest first. */
+export function useTenantApiKeyRequests(id: string, page: number, enabled: boolean) {
+  return useQuery<TenantApiKeyRequestPage>({
+    queryKey: tenantApiKeyKeys.requests(id, page),
+    enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/tenant-api-keys/${id}/requests?page=${page}&pageSize=${API_KEY_REQUEST_PAGE_SIZE}`,
+      )
+      if (!response.ok) {
+        await throwHttpError(response, 'Failed to load API key requests')
       }
       return response.json()
     },
@@ -97,6 +118,32 @@ export function useRevokeTenantApiKey() {
       }
 
       return response.json() as Promise<TenantApiKey>
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: tenantApiKeyKeys.all })
+    },
+  })
+}
+
+export type RenewTenantApiKeyPayload = components['schemas']['RenewTenantApiKeyDto']
+
+export function useRenewTenantApiKey() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: ['tenant-api-keys', 'renew'],
+    mutationFn: async ({ id, payload }: { id: string; payload: RenewTenantApiKeyPayload }) => {
+      const response = await fetchWithAuth(`/api/tenant-api-keys/${id}/renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      if (!response.ok) {
+        await throwHttpError(response, 'Failed to renew API key')
+      }
+
+      return response.json() as Promise<TenantApiKeyCreated>
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: tenantApiKeyKeys.all })

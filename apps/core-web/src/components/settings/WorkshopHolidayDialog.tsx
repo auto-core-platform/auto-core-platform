@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
@@ -175,12 +176,11 @@ export function WorkshopHolidayDialog({
 
           <div className='space-y-2'>
             <Label htmlFor='holiday-date'>{t('workshopHours.holidayDialog.date')}</Label>
-            <Input
+            <DateField
               id='holiday-date'
-              type='date'
               value={formState.observedOn}
-              onChange={(event) => {
-                setFormState((previous) => ({ ...previous, observedOn: event.target.value }))
+              onChange={(observedOn) => {
+                setFormState((previous) => ({ ...previous, observedOn }))
               }}
               required
             />

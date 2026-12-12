@@ -1,0 +1,24 @@
+import type { TFunction } from 'i18next'
+
+import type { SourceCategoryDefinition } from '@/api/site-admin'
+
+/** Fixed (backend-defined) source categories, translated by key. */
+const FIXED_LABELS = {
+  labor: (t: TFunction<'settings'>) => t('legalEntities.profile.mappings.fixedCategories.labor'),
+  manual_line: (t: TFunction<'settings'>) =>
+    t('legalEntities.profile.mappings.fixedCategories.manual_line'),
+  vehicle_margin: (t: TFunction<'settings'>) =>
+    t('legalEntities.profile.mappings.fixedCategories.vehicle_margin'),
+} as const
+
+function isFixedKey(key: string): key is keyof typeof FIXED_LABELS {
+  return Object.hasOwn(FIXED_LABELS, key)
+}
+
+/** Fixed categories are translated by key; revenue-group names stay as delivered. */
+export function getSourceCategoryLabel(
+  category: Pick<SourceCategoryDefinition, 'key' | 'label'>,
+  t: TFunction<'settings'>,
+): string {
+  return isFixedKey(category.key) ? FIXED_LABELS[category.key](t) : category.label
+}

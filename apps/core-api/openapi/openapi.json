@@ -1529,7 +1529,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityType, entityId, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId",
             "schema": {
               "type": "string"
             }
@@ -1585,6 +1585,29 @@
           }
         },
         "summary": "List tenant audit logs",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
+    "/api/audit-logs/entity-types": {
+      "get": {
+        "description": "Returns the entity types that have audit entries for the authenticated tenant, for the audit log type filter.",
+        "operationId": "AuditController_findEntityTypes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Entity types with audit entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEntityTypeListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List audited entity types",
         "tags": [
           "Audit Logs"
         ]
@@ -4123,7 +4146,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushPreferencesDto"
+                  "$ref": "#/components/schemas/PushPreferencesResponseDto"
                 }
               }
             }
@@ -4185,6 +4208,103 @@
         "summary": "Send a test push to my own devices",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/push/role-defaults": {
+      "get": {
+        "operationId": "PushDefaultsController_getRoleDefaults",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PushRoleDefaultDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Push events that are on by default per role",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/v1/push/role-defaults/{role}": {
+      "put": {
+        "description": "Applies to everyone in the role who never saved their own push settings.",
+        "operationId": "PushDefaultsController_updateRoleDefault",
+        "parameters": [
+          {
+            "name": "role",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "SERVICE_ADVISOR",
+                "PARTS_CLERK",
+                "MECHANIC"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePushRoleDefaultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushRoleDefaultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace the default push events of one role",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/v1/push/team": {
+      "get": {
+        "operationId": "PushDefaultsController_getTeamOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PushTeamMemberDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Team overview: device registered and active events per person",
+        "tags": [
+          "push"
         ]
       }
     },
@@ -7135,6 +7255,46 @@
         ]
       }
     },
+    "/api/finance/revenue-groups/{id}": {
+      "patch": {
+        "operationId": "FinanceController_updateRevenueGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRevenueGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/analytics/revenue-by-group": {
       "get": {
         "operationId": "FinanceController_getRevenueAnalytics",
@@ -8093,6 +8253,15 @@
             }
           },
           {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -8170,6 +8339,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -16553,6 +16731,27 @@
         ]
       }
     },
+    "/api/voice-translation/settings/test-connection": {
+      "post": {
+        "operationId": "VoiceTranslationController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationTestResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "voice-translation"
+        ]
+      }
+    },
     "/api/voice-translation/transcribe": {
       "post": {
         "operationId": "VoiceTranslationController_transcribe",
@@ -21663,6 +21862,8 @@
             "in": "query",
             "description": "Target year (defaults to current year in shop timezone)",
             "schema": {
+              "minimum": 2000,
+              "maximum": 2100,
               "example": 2026,
               "type": "number"
             }
@@ -21817,6 +22018,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelLeaveDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -22449,7 +22660,7 @@
             }
           },
           "409": {
-            "description": "Bay is referenced by workshop orders, tasks or booking requests"
+            "description": "Bay is still active (deactivate it first) or referenced by workshop orders, tasks or booking requests"
           }
         },
         "tags": [
@@ -23353,6 +23564,15 @@
             }
           },
           {
+            "name": "onlyInactive",
+            "required": false,
+            "in": "query",
+            "description": "Only inactive tenants when true (takes precedence over includeInactive)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -24033,6 +24253,27 @@
         ]
       }
     },
+    "/api/settings/catalog-providers/test-connection": {
+      "post": {
+        "operationId": "CatalogProviderSettingsController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProviderTestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/imports": {
       "post": {
         "operationId": "ImportController_createDryRun",
@@ -24593,7 +24834,9 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 200,
+              "type": "number"
             }
           },
           {
@@ -24601,7 +24844,8 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "type": "number"
             }
           }
         ],
@@ -25221,6 +25465,15 @@
             }
           },
           {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -25394,6 +25647,15 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "name": "feeOpen",
+            "required": false,
+            "in": "query",
+            "description": "Stored sets whose storage fee is not billed for the current season (needs a configured fee).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -26736,6 +26998,67 @@
         ]
       }
     },
+    "/api/margin-rules/retail-suggestion": {
+      "get": {
+        "operationId": "MarginRuleController_suggestRetail",
+        "parameters": [
+          {
+            "name": "brand_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cost_price",
+            "required": true,
+            "in": "query",
+            "description": "Purchase (cost) price",
+            "schema": {
+              "example": 8.4,
+              "type": "number"
+            }
+          },
+          {
+            "name": "item_id",
+            "required": false,
+            "in": "query",
+            "description": "Existing item: brand and revenue group are taken from it, like in the price list import",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "revenue_group_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetailSuggestionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suggest a retail price for a cost price from the matching rule",
+        "tags": [
+          "margin-rules"
+        ]
+      }
+    },
     "/api/margin-rules/threshold": {
       "get": {
         "operationId": "MarginRuleController_getThreshold",
@@ -26783,6 +27106,38 @@
           }
         },
         "summary": "Update price jump threshold percentage (ADMIN/OWNER only)",
+        "tags": [
+          "margin-rules"
+        ]
+      }
+    },
+    "/api/margin-rules/preview": {
+      "post": {
+        "operationId": "MarginRuleController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMarginRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarginRulePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Calculate a sample retail price with the active rules (same logic as the price list import)",
         "tags": [
           "margin-rules"
         ]
@@ -28486,6 +28841,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantApiKeyCreatedResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-api-keys"
+        ]
+      }
+    },
+    "/api/tenant-api-keys/{id}/renew": {
+      "post": {
+        "operationId": "TenantApiKeyController_renew",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewTenantApiKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApiKeyCreatedResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-api-keys"
+        ]
+      }
+    },
+    "/api/tenant-api-keys/{id}/requests": {
+      "get": {
+        "operationId": "TenantApiKeyController_listRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApiKeyRequestPageResponseDto"
                 }
               }
             }
@@ -31607,7 +32053,8 @@
             "description": "Unit of measure (pcs, l, m, kg, set)"
           },
           "warehouse_location": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "default_location": {
             "type": "string",
@@ -31956,7 +32403,8 @@
             "description": "Unit of measure (pcs, l, m, kg, set)"
           },
           "warehouse_location": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "default_location": {
             "type": "string",
@@ -32041,6 +32489,11 @@
           "entityId": {
             "type": "string",
             "description": "Target entity record ID"
+          },
+          "entityLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable record name stored with the entry (customer name, document number, plate)"
           },
           "action": {
             "type": "string",
@@ -32133,6 +32586,10 @@
             "type": "string",
             "format": "date-time",
             "description": "Timestamp when mutation occurred"
+          },
+          "entityDeleted": {
+            "type": "boolean",
+            "description": "True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page"
           }
         },
         "required": [
@@ -32198,6 +32655,21 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AuditEntityTypeListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Entity types that have audit entries in this tenant",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "PurchaseOrderItemDto": {
@@ -33497,6 +33969,10 @@
           },
           "lastUnitCost": {
             "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Catalog unit of the item (pcs, l, m, kg, set)"
           }
         },
         "required": [
@@ -33508,7 +33984,8 @@
           "quantityReceived",
           "quantityInvoiced",
           "quantityPending",
-          "lastUnitCost"
+          "lastUnitCost",
+          "unit"
         ]
       },
       "CreatePartsReservationDto": {
@@ -35343,6 +35820,44 @@
         ],
         "description": "Events this user wants as push. Empty by default."
       },
+      "PushPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events this user wants as push. Empty by default.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "quietStartMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none."
+          },
+          "quietEndMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "receivableEvents": {
+            "type": "array",
+            "description": "Events a push can reach this user for, from their employee role. Empty without an active employee record.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          }
+        },
+        "required": [
+          "enabledEvents",
+          "quietStartMin",
+          "quietEndMin",
+          "receivableEvents"
+        ]
+      },
       "PushPreferencesDto": {
         "type": "object",
         "properties": {
@@ -35383,6 +35898,111 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "PushDefaultRole": {
+        "type": "string",
+        "enum": [
+          "SERVICE_ADVISOR",
+          "PARTS_CLERK",
+          "MECHANIC"
+        ]
+      },
+      "PushRoleDefaultDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events that count as on for everyone in this role who never chose themselves.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PushDefaultRole"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabledEvents",
+          "role"
+        ]
+      },
+      "UpdatePushRoleDefaultDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events that count as on for everyone in this role who never chose themselves.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          }
+        },
+        "required": [
+          "enabledEvents"
+        ]
+      },
+      "EmployeeRole": {
+        "type": "string",
+        "enum": [
+          "MECHANIC",
+          "SERVICE_ADVISOR",
+          "PARTS_CLERK",
+          "WORKSHOP_MANAGER",
+          "SALES",
+          "ACCOUNTING",
+          "APPRENTICE",
+          "DETAILER",
+          "OTHER"
+        ]
+      },
+      "PushTeamMemberDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeRole"
+              }
+            ]
+          },
+          "deviceRegistered": {
+            "type": "boolean",
+            "description": "At least one active push device."
+          },
+          "activeEvents": {
+            "type": "array",
+            "description": "Events that apply to this person right now.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "ROLE_DEFAULT"
+            ],
+            "description": "PERSONAL when the person chose themselves, else the role default applies."
+          }
+        },
+        "required": [
+          "employeeId",
+          "name",
+          "role",
+          "deviceRegistered",
+          "activeEvents",
+          "source"
         ]
       },
       "VendorContactDto": {
@@ -36925,6 +37545,10 @@
             "nullable": true
           },
           "workshop_task_line_item_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "sku": {
             "type": "string",
             "nullable": true
           },
@@ -39534,6 +40158,17 @@
           },
           "is_default": {
             "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "catalog_item_count": {
+            "type": "number",
+            "description": "Articles assigned to this group"
+          },
+          "margin_rule_count": {
+            "type": "number",
+            "description": "Margin rules that use this group"
           }
         },
         "required": [
@@ -39541,7 +40176,10 @@
           "name",
           "tax_rate",
           "account_number",
-          "is_default"
+          "is_default",
+          "is_active",
+          "catalog_item_count",
+          "margin_rule_count"
         ]
       },
       "CreateRevenueGroupDto": {
@@ -39568,6 +40206,20 @@
           "tax_rate",
           "account_number"
         ]
+      },
+      "UpdateRevenueGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        }
       },
       "RevenueAnalyticsSliceDto": {
         "type": "object",
@@ -41533,6 +42185,12 @@
           "importedCount": {
             "type": "number"
           },
+          "importedCreditCount": {
+            "type": "number"
+          },
+          "importedDebitCount": {
+            "type": "number"
+          },
           "duplicateCount": {
             "type": "number"
           },
@@ -41550,6 +42208,8 @@
           "creditEntries",
           "debitEntries",
           "importedCount",
+          "importedCreditCount",
+          "importedDebitCount",
           "duplicateCount",
           "deduplicated"
         ]
@@ -45077,6 +45737,11 @@
             ],
             "nullable": true,
             "description": "Reason of the latest pause while the task is paused or waiting."
+          },
+          "pauseNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short note the mechanic gave for an OTHER pause."
           },
           "lineItems": {
             "type": "array",
@@ -53062,6 +53727,11 @@
               "OTHER"
             ],
             "description": "Reason for pausing the task. AUTO_SHIFT_CLOSE is reserved for the scheduler."
+          },
+          "pauseNote": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Short note for the pause reason, shown on the workshop board. Only stored for OTHER."
           }
         },
         "required": [
@@ -53608,6 +54278,33 @@
             "nullable": true
           }
         }
+      },
+      "IntegrationTestResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable machine code for the outcome (e.g. ok, not_configured, provider_rejected).",
+            "example": "ok"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "checkedAt"
+        ]
       },
       "VoiceTranscriptResponseDto": {
         "type": "object",
@@ -59065,20 +59762,6 @@
           "channels"
         ]
       },
-      "EmployeeRole": {
-        "type": "string",
-        "enum": [
-          "MECHANIC",
-          "SERVICE_ADVISOR",
-          "PARTS_CLERK",
-          "WORKSHOP_MANAGER",
-          "SALES",
-          "ACCOUNTING",
-          "APPRENTICE",
-          "DETAILER",
-          "OTHER"
-        ]
-      },
       "EmployeeResponseDto": {
         "type": "object",
         "properties": {
@@ -59769,6 +60452,10 @@
             "type": "string",
             "nullable": true
           },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdByUserId": {
             "type": "string",
             "nullable": true
@@ -59888,6 +60575,16 @@
           "endOn",
           "employeeId"
         ]
+      },
+      "CancelLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional reason for the cancellation"
+          }
+        }
       },
       "LeavePreviewPartDto": {
         "type": "object",
@@ -60656,15 +61353,14 @@
             "type": "string",
             "format": "uuid"
           },
-          "isActive": {
-            "type": "boolean"
-          },
           "deleted": {
-            "type": "boolean"
+            "type": "boolean",
+            "example": true
           }
         },
         "required": [
-          "id"
+          "id",
+          "deleted"
         ]
       },
       "UiProfile": {
@@ -62473,6 +63169,12 @@
             "type": "boolean",
             "description": "Whether OEM labor credentials are configured in tenant secrets."
           },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for makes of this concern. Null falls back to the tenant default.",
+            "nullable": true,
+            "example": 5
+          },
           "memberMakes": {
             "description": "Vehicle-make brands assigned to this OEM concern.",
             "type": "array",
@@ -62588,6 +63290,12 @@
             "items": {
               "type": "number"
             }
+          },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
+            "nullable": true,
+            "example": 5
           }
         },
         "required": [
@@ -62632,6 +63340,60 @@
             }
           }
         }
+      },
+      "CatalogAdapterTestCheckDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "partsAftermarket",
+              "laborAftermarket"
+            ]
+          },
+          "adapterId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "example": "ok"
+          }
+        },
+        "required": [
+          "slot",
+          "adapterId",
+          "status",
+          "code"
+        ]
+      },
+      "CatalogProviderTestResponseDto": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogAdapterTestCheckDto"
+            }
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checks",
+          "checkedAt"
+        ]
       },
       "ImportEntityType": {
         "type": "string",
@@ -63919,6 +64681,20 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "storageFeeCurrentPeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season a fee billed today belongs to; null while no fee is configured."
           }
         },
         "required": [
@@ -63931,7 +64707,10 @@
           "tyreQrScanEnabled",
           "tyrePrepareListEnabled",
           "tyreStorageReceiptEnabled",
-          "prepareLeadWorkingDays"
+          "prepareLeadWorkingDays",
+          "storageFeeCents",
+          "storageFeeDescription",
+          "storageFeeCurrentPeriod"
         ]
       },
       "UpdateTyreStorageSettingsDto": {
@@ -63994,6 +64773,19 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10
+          },
+          "storageFeeCents": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Net storage fee per season in cents; null removes the fee. Omission keeps the saved value."
+          },
+          "storageFeeDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Text of the fee position on the order."
           }
         },
         "required": [
@@ -64603,6 +65395,12 @@
             "type": "string",
             "nullable": true
           },
+          "storageFeePeriod": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-W",
+            "description": "Storage season the fee was put on an order for."
+          },
           "events": {
             "type": "array",
             "items": {
@@ -65202,6 +66000,10 @@
           },
           "odometer": {
             "type": "number"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         },
         "required": [
@@ -65309,6 +66111,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         }
       },
@@ -65825,6 +66631,27 @@
           "updatedAt"
         ]
       },
+      "RetailSuggestionResponseDto": {
+        "type": "object",
+        "properties": {
+          "retail_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Retail price from the matching rule; null when none applies",
+            "example": 13.9
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the matching margin rule",
+            "example": "Kleinteile"
+          }
+        },
+        "required": [
+          "retail_price",
+          "rule_name"
+        ]
+      },
       "PriceJumpThresholdResponseDto": {
         "type": "object",
         "properties": {
@@ -65857,6 +66684,90 @@
             "example": 20
           }
         }
+      },
+      "PreviewMarginRuleDto": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number",
+            "description": "Sample cost price (EK)",
+            "example": 12.35
+          },
+          "rrp": {
+            "type": "number",
+            "description": "Sample supplier RRP (UVP)",
+            "example": 24.9
+          },
+          "brand_id": {
+            "type": "number",
+            "description": "Sample brand ID"
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "description": "Sample revenue group ID"
+          }
+        },
+        "required": [
+          "cost"
+        ]
+      },
+      "MarginRulePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "matched": {
+            "type": "boolean",
+            "description": "Whether a rule matches the sample"
+          },
+          "cost": {
+            "type": "number",
+            "description": "Cost used for the calculation, rounded to cents"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "COST",
+              "RRP"
+            ],
+            "nullable": true,
+            "description": "COST = cost plus markup, RRP = supplier UVP"
+          },
+          "markup_percent": {
+            "type": "number",
+            "nullable": true
+          },
+          "raw_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Price before rounding"
+          },
+          "rounding": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ROUND_90",
+              "ROUND_99",
+              "WHOLE_EURO"
+            ],
+            "nullable": true
+          },
+          "retail_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final retail price after rounding"
+          }
+        },
+        "required": [
+          "matched",
+          "cost"
+        ]
       },
       "MarginRoundingStrategy": {
         "type": "string",
@@ -66868,6 +67779,31 @@
           "displayType"
         ]
       },
+      "OnlineBookingSiteStatusDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicSlug": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "True for the site the user is working in"
+          }
+        },
+        "required": [
+          "siteId",
+          "name",
+          "publicSlug",
+          "isActive"
+        ]
+      },
       "OnlineBookingRulesDto": {
         "type": "object",
         "properties": {
@@ -66918,6 +67854,17 @@
             "type": "string",
             "nullable": true
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sites": {
+            "description": "Booking link state of every site of the tenant; empty while online booking is off",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnlineBookingSiteStatusDto"
+            }
+          },
           "emailDeliveryAvailable": {
             "type": "boolean",
             "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
@@ -66938,6 +67885,8 @@
           "openRequestCount",
           "publicSlug",
           "siteId",
+          "siteName",
+          "sites",
           "emailDeliveryAvailable",
           "rules"
         ]
@@ -66951,6 +67900,10 @@
           "publicSlug": {
             "type": "string",
             "example": "werkstatt-wien"
+          },
+          "createLink": {
+            "type": "boolean",
+            "description": "Creates the booking link of the active site if it has none"
           },
           "minLeadHours": {
             "type": "number",
@@ -68628,6 +69581,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
           }
         },
         "required": [
@@ -68749,6 +69708,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "replacedByKeyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the key was renewed: the id of its successor."
+          },
           "token": {
             "type": "string",
             "example": "acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>",
@@ -68763,6 +69728,106 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "RenewTenantApiKeyDto": {
+        "type": "object",
+        "properties": {
+          "gracePeriodDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Days the old key keeps working next to the new one. It never lives longer than its own expiry."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional expiry of the new key. Must be in the future."
+          }
+        },
+        "required": [
+          "gracePeriodDays"
+        ]
+      },
+      "TenantApiKeyRequestEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "example": "GET"
+          },
+          "route": {
+            "type": "string",
+            "nullable": true,
+            "example": "/api/public/v1/customers",
+            "description": "Route template, never the raw URL or query string."
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true,
+            "example": "customers:read"
+          },
+          "httpStatus": {
+            "type": "number",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "EXECUTED",
+              "REFUSED",
+              "FAILED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "method",
+          "route",
+          "scope",
+          "httpStatus",
+          "outcome",
+          "reason"
+        ]
+      },
+      "TenantApiKeyRequestPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantApiKeyRequestEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "WebhookEndpointListItemDto": {

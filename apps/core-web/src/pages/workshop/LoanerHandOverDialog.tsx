@@ -13,6 +13,7 @@ import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
 import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
 import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
+import { Textarea } from '@/components/ui/textarea'
 
 /** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
 export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string } | null; onClose: () => void }) {
@@ -89,7 +90,7 @@ function LoanerHandOverDialogContent({
           />
           <div className='space-y-2'>
             <Label htmlFor='handover-damage'>{t('loaner.damageOut')}</Label>
-            <textarea
+            <Textarea
               id='handover-damage'
               className='flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
               value={damageNotes}

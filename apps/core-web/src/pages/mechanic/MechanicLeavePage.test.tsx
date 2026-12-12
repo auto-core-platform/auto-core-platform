@@ -25,7 +25,9 @@ vi.mock('@/api/hr', () => ({
   useCancelLeave: apiMocks.useCancelLeave,
 }))
 vi.mock('@/components/hr/LeaveBookingSheet', () => ({
-  LeaveBookingSheet: ({ open }: { open: boolean }) => <div data-testid='leave-booking-sheet' data-open={String(open)} />,
+  LeaveBookingSheet: ({ open, employee }: { open: boolean; employee: { averageWorkdayMinutes?: number } }) => (
+    <div data-testid='leave-booking-sheet' data-open={String(open)} data-average={String(employee.averageWorkdayMinutes)} />
+  ),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
@@ -63,7 +65,7 @@ function renderPage() {
 describe('MechanicLeavePage', () => {
   beforeEach(() => {
     apiMocks.useHrMe.mockReturnValue(
-      query({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, remainingLeaveMinutes: 12000, timezone: TIMEZONE }),
+      query({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, remainingLeaveMinutes: 12000, averageWorkdayMinutes: 480, timezone: TIMEZONE }),
     )
     mockLeaveByYear({
       current: [booking('past', tenantDay(-10)), booking('future', tenantDay(10)), booking('gone', tenantDay(20), 'CANCELLED')],
@@ -93,6 +95,12 @@ describe('MechanicLeavePage', () => {
     expect(screen.getByTestId('leave-booking-sheet').getAttribute('data-open')).toBe('true')
   })
 
+  it('hands the own workday length to the sheet so the booked toast shows days', async () => {
+    renderPage()
+    await screen.findByText('Mein Urlaub')
+    expect(screen.getByTestId('leave-booking-sheet').getAttribute('data-average')).toBe('480')
+  })
+
   it('offers cancel only for future booked leave and cancels after confirmation', async () => {
     apiMocks.cancel.mockImplementation((_id: string, options: { onSuccess: () => void }) => options.onSuccess())
     renderPage()
@@ -100,8 +108,10 @@ describe('MechanicLeavePage', () => {
     expect(cancelButtons).toHaveLength(1)
     fireEvent.click(cancelButtons[0]!)
     const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(/Urlaub von Lukas Hofer, .+–.+ \(.+\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
+    expect(dialog.textContent).not.toContain('{{')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
-    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith('future', expect.any(Object)))
+    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'future' }, expect.any(Object)))
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
   })
 
@@ -112,7 +122,7 @@ describe('MechanicLeavePage', () => {
     expect(await screen.findAllByTestId('mechanic-leave-booking')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Stornieren' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Stornieren' }))
-    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith('next-year', expect.any(Object)))
+    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'next-year' }, expect.any(Object)))
   })
 
   it('shows the empty state without bookings', async () => {

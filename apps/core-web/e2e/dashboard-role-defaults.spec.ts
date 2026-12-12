@@ -196,4 +196,56 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await attach(page, testInfo, 'dashboard-cmdk-add-widget-de-desktop')
     })
   })
+
+  test.describe('Pickerl module off (AUT-1265)', () => {
+    const pickerlWidget = (id: string) => ({ id, name: 'Pickerl', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl', href: '/vehicles/pickerl-due', displayType: 'metric', createdAt: '2026-10-01T00:00:00.000Z' })
+    const hiddenNote = (count: number) => (count === 1 ? DE_COMMON.dashboard.hiddenWidgets_one : DE_COMMON.dashboard.hiddenWidgets_other).replace('{{count}}', String(count))
+
+    async function seed(page: Page, widgets: unknown[]) {
+      await mockDashboard(page)
+      await page.addInitScript(([key]) => {
+        window.localStorage.setItem(`${key}:defaults`, '1')
+        window.localStorage.setItem('e2e-pickerl-disabled', 'true')
+      }, [WIDGET_STORAGE_KEY])
+      await page.route(/.*\/api\/dashboard-widgets(\?.*)?$/, (route) =>
+        route.request().method() === 'GET' ? route.fulfill(json({ data: widgets })) : route.fallback(),
+      )
+    }
+
+    for (const width of [1280, 375]) {
+      test(`only Pickerl widgets: empty state, add button and hidden note at ${width}px`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        await page.setViewportSize({ width, height: 800 })
+        await seed(page, [pickerlWidget('pk1')])
+        await page.goto('/dashboard')
+
+        await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+        await expect(page.getByRole('button', { name: workshopDe.dashboard.addWidget })).toBeVisible()
+        const note = page.getByTestId('widgets-hidden-note')
+        await expect(note).toHaveText(hiddenNote(1))
+        await note.scrollIntoViewIfNeeded()
+        await attach(page, testInfo, `dashboard-hidden-pickerl-empty-state-de-${width}`)
+        expect(problems).toEqual([])
+      })
+
+      test(`visible widget plus two hidden Pickerl widgets: note below the grid at ${width}px`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        await page.setViewportSize({ width, height: 800 })
+        await seed(page, [
+          { id: 'w1', name: 'Werkstattaufträge', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'metric', createdAt: '2026-10-01T00:00:00.000Z' },
+          pickerlWidget('pk1'),
+          pickerlWidget('pk2'),
+        ])
+        await page.goto('/dashboard')
+
+        await expect(page.locator('.dashboard-widgets-grid')).toBeVisible()
+        const note = page.getByTestId('widgets-hidden-note')
+        await expect(note).toHaveText(hiddenNote(2))
+        await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toHaveCount(0)
+        await note.scrollIntoViewIfNeeded()
+        await attach(page, testInfo, `dashboard-hidden-pickerl-note-below-grid-de-${width}`)
+        expect(problems).toEqual([])
+      })
+    }
+  })
 })

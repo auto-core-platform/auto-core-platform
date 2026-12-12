@@ -317,9 +317,9 @@ describe('HrController', () => {
       status: LeaveRequestStatus.CANCELLED,
     });
 
-    const result = await controller.cancelLeave('leave-1');
+    const result = await controller.cancelLeave('leave-1', {});
     expect(result.status).toBe(LeaveRequestStatus.CANCELLED);
-    expect(leaveService.cancelLeave).toHaveBeenCalledWith('leave-1');
+    expect(leaveService.cancelLeave).toHaveBeenCalledWith('leave-1', {});
   });
 
   it('GET /api/hr/leave lists team leave', async () => {

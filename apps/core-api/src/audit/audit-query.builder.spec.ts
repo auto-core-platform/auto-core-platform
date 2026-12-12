@@ -58,9 +58,17 @@ describe('AuditQueryBuilder', () => {
 
     it('should apply entityType filter', () => {
       const where = AuditQueryBuilder.buildWhere(tenantId, {
-        entityType: 'Vehicle',
+        entityType: 'Invoice',
       });
-      expect(where.entity_type).toBe('Vehicle');
+      expect(where.entity_type).toBe('Invoice');
+    });
+
+    it('should match every stored spelling of an aliased entity type', () => {
+      const where = AuditQueryBuilder.buildWhere(tenantId, {
+        entityType: 'CatalogItem',
+      });
+      expect(where.entity_type).toEqual({ in: ['CatalogItem', 'CATALOG_ITEM'] });
+      expect(where.tenant_id).toBe(tenantId);
     });
 
     it('should apply entityId filter', () => {
@@ -113,13 +121,14 @@ describe('AuditQueryBuilder', () => {
       });
     });
 
-    it('should apply search term to entity_type, entity_id, actor_email, and request_id insensitive contains', () => {
+    it('should apply search term to entity_type, entity_id, entity_label, actor_email, and request_id insensitive contains', () => {
       const where = AuditQueryBuilder.buildWhere(tenantId, {
         search: '  term123  ',
       });
       expect(where.OR).toEqual([
         { entity_type: { contains: 'term123', mode: 'insensitive' } },
         { entity_id: { contains: 'term123', mode: 'insensitive' } },
+        { entity_label: { contains: 'term123', mode: 'insensitive' } },
         { actor_email: { contains: 'term123', mode: 'insensitive' } },
         { request_id: { contains: 'term123', mode: 'insensitive' } },
       ]);
@@ -159,6 +168,7 @@ describe('AuditQueryBuilder', () => {
         OR: [
           { entity_type: { contains: 'keyword', mode: 'insensitive' } },
           { entity_id: { contains: 'keyword', mode: 'insensitive' } },
+          { entity_label: { contains: 'keyword', mode: 'insensitive' } },
           { actor_email: { contains: 'keyword', mode: 'insensitive' } },
           { request_id: { contains: 'keyword', mode: 'insensitive' } },
         ],
@@ -269,6 +279,7 @@ describe('AuditQueryBuilder', () => {
       tenant_id: 'tenant-123',
       entity_type: 'Invoice',
       entity_id: 'inv-456',
+      entity_label: 'RE-2026-0007',
       action: AuditLogAction.UPDATE,
       actor_user_id: 'user-789',
       actor_email: 'finance@example.com',
@@ -293,6 +304,7 @@ describe('AuditQueryBuilder', () => {
         tenantId: 'tenant-123',
         entityType: 'Invoice',
         entityId: 'inv-456',
+        entityLabel: 'RE-2026-0007',
         action: AuditLogAction.UPDATE,
         actorUserId: 'user-789',
         actorEmail: 'finance@example.com',
@@ -329,6 +341,7 @@ describe('AuditQueryBuilder', () => {
         tenant_id: 'tenant-123',
         entity_type: 'Invoice',
         entity_id: 'inv-456',
+        entity_label: null,
         action: AuditLogAction.CREATE,
         actor_user_id: null,
         actor_email: null,

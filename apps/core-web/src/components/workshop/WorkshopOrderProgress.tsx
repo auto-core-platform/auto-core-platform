@@ -95,7 +95,9 @@ export function WorkshopOrderProgress({ order }: { order: BoardOrder }) {
       ) : null}
       {paused?.pauseReason ? (
         <p data-testid={`order-card-paused-${order.id}`} className="text-xs font-medium text-foreground break-words">
-          {t('orderCard.paused', { reason: pauseLabel(paused.pauseReason) })}
+          {t('orderCard.paused', {
+            reason: paused.pauseNote ? `${pauseLabel(paused.pauseReason)}: ${paused.pauseNote}` : pauseLabel(paused.pauseReason),
+          })}
         </p>
       ) : null}
       {open ? (

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { MANUAL_NOTICE_TYPES, formatVehicleNoticeType, type ManualNoticeType } from './vehicle-notice-model'
+import { Textarea } from '@/components/ui/textarea'
 
 type VehicleNoticeDialogProps = {
   vehicleId: string
@@ -70,7 +71,7 @@ function NoticeTextFields({ form, onChange }: { form: FormState; onChange: (form
       </div>
       <div className='space-y-2'>
         <Label htmlFor='notice-body'>{t('notices.dialog.body')}</Label>
-        <textarea
+        <Textarea
           id='notice-body'
           maxLength={4000}
           className='flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm'

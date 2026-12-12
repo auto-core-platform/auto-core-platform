@@ -1,14 +1,20 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
-import { todayInputValue } from '@/lib/date-utils'
 import deFinance from '../../../../../locales/de/finance.json'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
 
+const mocks = vi.hoisted(() => ({
+  creditContext: undefined as { remainingLines: unknown[] } | undefined,
+  toastError: vi.fn(),
+  mutateAsync: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: vi.fn() } }))
 vi.mock('@/api/useCreditNotes', () => ({
-  useCreateCreditNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useInvoiceCreditContext: () => ({ data: undefined, isLoading: false }),
+  useCreateCreditNote: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
+  useInvoiceCreditContext: () => ({ data: mocks.creditContext, isLoading: false }),
 }))
 
 const invoice = {
@@ -33,10 +39,7 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
   it('WHEN the dialog opens THEN the date cannot be picked after today and Create is enabled', () => {
     renderDialog()
 
-    expect(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)).toHaveAttribute(
-      'max',
-      todayInputValue(),
-    )
+    expect(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)).not.toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
   })
 
@@ -44,7 +47,7 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
     renderDialog()
 
     const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
-    fireEvent.change(dateInput, { target: { value: '2999-06-01' } })
+    fireEvent.change(dateInput, { target: { value: '2099-06-01' } })
 
     expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
@@ -55,7 +58,6 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
     renderDialog()
 
     const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
-    expect(dateInput).toHaveAttribute('min', '2026-03-01')
     fireEvent.change(dateInput, { target: { value: '2026-02-28' } })
 
     expect(screen.getByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim())
@@ -73,8 +75,7 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
       renderDialog({ ...invoice, date: '2026-12-10' } as Invoice)
 
       const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
-      expect(dateInput).toHaveValue('2026-12-10')
-      expect(dateInput).toHaveAttribute('max', '2026-12-10')
+      expect(dateInput).toHaveValue('10.12.2026')
       expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
       expect(screen.queryByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeNull()
       expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
@@ -86,5 +87,55 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
       if (originalTz === undefined) delete process.env.TZ
       else process.env.TZ = originalTz
     }
+  })
+})
+
+describe('CreateCreditNoteDialog required reason and quantities (AUT-1346)', () => {
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  it('WHEN the reason field is shown THEN it is required, and the error clears once a reason is typed', async () => {
+    renderDialog()
+    const reason = screen.getByLabelText(deFinance.columns.reason)
+    expect(reason).toHaveAttribute('aria-required', 'true')
+
+    fireEvent.change(reason, { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.toast.reasonRequired)
+
+    fireEvent.change(reason, { target: { value: 'Kulanz' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  const partialInvoice = {
+    ...invoice,
+    items: [{ id: 'item-1', description: 'Bremsbeläge', unit_price: '50.00' }],
+  } as unknown as Invoice
+
+  it.each([
+    { name: 'no quantity entered', quantity: '', message: deFinance.creditNotes.createDialog.toast.partialRequired },
+    { name: 'an invalid quantity', quantity: '99', message: deFinance.creditNotes.createDialog.toast.fixQuantities },
+  ])('WHEN a partial credit has $name THEN an inline alert gets focus and no toast is shown', async ({ quantity, message }) => {
+    mocks.creditContext = {
+      remainingLines: [{ originalItemId: 'item-1', remainingQuantity: '2', remainingGross: '119.00' }],
+    }
+    renderDialog(partialInvoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Kulanz' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }))
+    if (quantity) {
+      fireEvent.change(await screen.findByRole('textbox', { name: /Bremsbeläge/ }), { target: { value: quantity } })
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    const alert = await screen.findByText(message)
+    expect(alert).toHaveAttribute('role', 'alert')
+    await waitFor(() => expect(alert).toHaveFocus())
+    expect(mocks.toastError).not.toHaveBeenCalled()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
 })

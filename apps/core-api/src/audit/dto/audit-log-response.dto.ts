@@ -14,6 +14,14 @@ export class AuditLogResponseDto {
   @ApiProperty({ description: 'Target entity record ID' })
   entityId!: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Human-readable record name stored with the entry (customer name, document number, plate)',
+  })
+  entityLabel?: string | null;
+
   @ApiProperty({ enum: AuditLogAction, description: 'Mutation action type' })
   action!: AuditLogAction;
 
@@ -116,6 +124,13 @@ export class AuditLogResponseDto {
     description: 'Timestamp when mutation occurred',
   })
   occurredAt!: Date;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page',
+  })
+  entityDeleted?: boolean;
 }
 
 export class AuditLogPaginationMetaDto {
@@ -147,4 +162,12 @@ export class AuditLogListResponseDto {
     description: 'Pagination metadata',
   })
   meta!: AuditLogPaginationMetaDto;
+}
+
+export class AuditEntityTypeListResponseDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Entity types that have audit entries in this tenant',
+  })
+  data!: string[];
 }

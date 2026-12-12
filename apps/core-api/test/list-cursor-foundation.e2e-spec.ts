@@ -1782,7 +1782,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(second.body.data.map((row: { invoice_number: string }) => row.invoice_number)).toEqual(['D-2']);
     });
 
-    it('WHEN a search has several words THEN number, customer name and status are searched and tenants stay separate', async () => {
+    it('WHEN a search has several words THEN number and customer name are searched, the raw status is not, and tenants stay separate', async () => {
       const otherPrisma = createTenantAwarePrisma(
         app.get(PrismaService),
         otherTenantId,
@@ -1816,7 +1816,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
 
       expect(byName.body.data).toHaveLength(2);
       expect(byNumber.body.data.map((row: { invoice_number: string }) => row.invoice_number)).toEqual(['RE-2026-0002']);
-      expect(byStatus.body.data).toHaveLength(1);
+      expect(byStatus.body.data).toHaveLength(0);
       expect(count.body).toEqual({
         count: 2,
         isCapped: false,

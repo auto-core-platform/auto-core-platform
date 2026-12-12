@@ -1,4 +1,3 @@
-import { todayInputValue } from '@/lib/date-utils'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -166,6 +165,15 @@ describe('CreditNoteDetailPage', () => {
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
   })
 
+  it('AUT-1343: WHEN a draft is open THEN heading and browser title name the invoice and customer, not an id', async () => {
+    renderPage()
+
+    const expected = 'Entwurf zu RE-2026-0001 · Test Customer'
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(expected)
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveTextContent('cn-1')
+    await waitFor(() => expect(document.title).toContain(expected))
+  })
+
   it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
     renderPage(makeCreditNote(), undefined, { ...makeInvoice(), customer: undefined } as unknown as Invoice)
 
@@ -225,7 +233,7 @@ describe('CreditNoteDetailPage', () => {
     renderPage()
 
     const dateInput = screen.getByLabelText(deFinance.columns.date)
-    expect(dateInput).toHaveAttribute('max', todayInputValue())
+    expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
   })
 
   it('AUT-1336: WHEN a future date is typed into the draft THEN a field hint is shown', () => {
@@ -233,7 +241,7 @@ describe('CreditNoteDetailPage', () => {
 
     const dateInput = screen.getByLabelText(deFinance.columns.date)
     expect(screen.queryByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeNull()
-    fireEvent.change(dateInput, { target: { value: '2999-06-01' } })
+    fireEvent.change(dateInput, { target: { value: '2099-06-01' } })
 
     expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
@@ -243,12 +251,37 @@ describe('CreditNoteDetailPage', () => {
     renderPage()
 
     const dateInput = screen.getByLabelText(deFinance.columns.date)
-    expect(dateInput).toHaveAttribute('min', '2026-02-01')
     fireEvent.change(dateInput, { target: { value: '2026-01-31' } })
 
     const hintPrefix = deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim()
     expect(screen.getByRole('alert')).toHaveTextContent(hintPrefix)
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it.each([
+    {
+      name: 'a reason of only spaces',
+      field: () => screen.getByLabelText(deFinance.columns.reason),
+      value: '   ',
+      message: deFinance.creditNotes.detail.toast.reasonRequired,
+    },
+    {
+      name: 'a credited quantity above the remaining quantity',
+      field: () =>
+        screen.getByLabelText(deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription)),
+      value: '99',
+      message: deFinance.creditNotes.validation.exceedsRemaining.split('{{')[0].trim(),
+    },
+  ])('AUT-1346: WHEN the draft has $name THEN the field is aria-invalid, shows an alert and Finalize is disabled', ({ field, value, message }) => {
+    renderPage()
+    expect(screen.getByLabelText(deFinance.columns.reason)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeEnabled()
+
+    fireEvent.change(field(), { target: { value } })
+
+    expect(field()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeDisabled()
   })
 
   it('AUT-1337: WHEN the reason is edited after an invalid date THEN no autosave PATCH is sent', () => {

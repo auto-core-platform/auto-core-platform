@@ -40,7 +40,7 @@ export function hasUtcDayChanged(sinceMs: number, nowMs: number = Date.now()): b
   return new Date(sinceMs).toISOString().slice(0, 10) !== new Date(nowMs).toISOString().slice(0, 10)
 }
 
-/** Today as a `YYYY-MM-DD` value for `<input type="date" max>` (browser-local calendar day). */
+/** Today as a `YYYY-MM-DD` value for date field bounds (browser-local calendar day). */
 export function todayInputValue(now: Date = new Date()): string {
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const day = String(now.getDate()).padStart(2, '0')

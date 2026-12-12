@@ -47,6 +47,20 @@ export function viennaDay(offsetDays: number, now = new Date()): Date {
   return new Date(`${viennaDate(offsetDays, now)}T00:00:00.000Z`);
 }
 
+/**
+ * The invoice date (noon UTC of a Vienna day) that makes an invoice with `paymentDays` payment
+ * term `overdueDays` days overdue today: finalize sets due date = invoice date + payment days.
+ */
+export function overdueInvoiceDate(
+  paymentDays: number,
+  overdueDays: number,
+  now = new Date(),
+): Date {
+  return new Date(
+    `${viennaDate(-(paymentDays + overdueDays), now)}T12:00:00.000Z`,
+  );
+}
+
 function isWeekend(offsetDays: number, now: Date): boolean {
   return [0, 6].includes(viennaDay(offsetDays, now).getUTCDay());
 }

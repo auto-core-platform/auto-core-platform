@@ -6,6 +6,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { runSerializableWithRetry } from './hr-serializable-retry.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CancelHrAttendanceDto,
@@ -17,6 +18,7 @@ import {
   ATTENDANCE_EVENT_ALREADY_CANCELLED,
   ATTENDANCE_EVENT_NOT_FOUND,
   deriveAttendanceState,
+  assertNotInFuture,
   EFFECTIVE_ATTENDANCE_WHERE,
   findSequenceViolation,
   loadSequenceWindow,
@@ -69,6 +71,7 @@ export class HrAttendanceCorrectionService {
           'Invalid occurredAt timestamp',
         );
       }
+      assertNotInFuture(occurredAt);
     }
     return this.apply(eventId, reason, { type: dto.type, occurredAt });
   }
@@ -83,31 +86,33 @@ export class HrAttendanceCorrectionService {
   ): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
-    const done = await this.prisma.$transaction(
-      async (tx) => {
-        const original = await this.loadOriginal(tx, tenantId, eventId);
-        const next = this.replacementOf(original, replacement);
-        await this.assertSequence(tx, tenantId, original, next);
+    const done = await runSerializableWithRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const original = await this.loadOriginal(tx, tenantId, eventId);
+          const next = this.replacementOf(original, replacement);
+          await this.assertSequence(tx, tenantId, original, next);
 
-        await tx.attendanceEvent.create({
-          data: this.row(original, reason, true),
-        });
-        if (!next) {
-          return { employeeId: original.employee_id, eventId: original.id };
-        }
-        const replacementRow = await tx.attendanceEvent.create({
-          data: {
-            ...this.row(original, reason, false),
-            type: next.type,
-            occurred_at: next.occurredAt,
-          },
-        });
-        return {
-          employeeId: original.employee_id,
-          eventId: replacementRow.id,
-        };
-      },
-      { isolationLevel: 'Serializable' },
+          await tx.attendanceEvent.create({
+            data: this.row(original, reason, true),
+          });
+          if (!next) {
+            return { employeeId: original.employee_id, eventId: original.id };
+          }
+          const replacementRow = await tx.attendanceEvent.create({
+            data: {
+              ...this.row(original, reason, false),
+              type: next.type,
+              occurred_at: next.occurredAt,
+            },
+          });
+          return {
+            employeeId: original.employee_id,
+            eventId: replacementRow.id,
+          };
+        },
+        { isolationLevel: 'Serializable' },
+      ),
     );
 
     const [last, event] = await Promise.all([

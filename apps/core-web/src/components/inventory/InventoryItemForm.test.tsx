@@ -5,13 +5,16 @@ import * as inventoryApi from '@/api/inventory'
 import { deInventory } from '@/test/de-inventory'
 
 vi.mock('@/api/inventory')
+vi.mock('@/api/margin-rules', () => ({
+  useRetailSuggestion: () => ({ data: { retail_price: 13.9, rule_name: 'Kleinteile' } }),
+}))
 vi.mock('@/components/BrandCombobox', () => ({
   BrandCombobox: () => null,
 }))
 const revenueGroups = vi.hoisted(() => ({
   data: [
-    { id: 1, name: 'Teile', tax_rate: 20, account_number: '4000', is_default: true },
-    { id: 2, name: 'Reifen', tax_rate: 20, account_number: '4010', is_default: false },
+    { id: 1, name: 'Teile', tax_rate: 20, account_number: '4000', is_default: true, is_active: true },
+    { id: 2, name: 'Reifen', tax_rate: 20, account_number: '4010', is_default: false, is_active: true },
   ],
 }))
 vi.mock('@/api/useFinance', () => ({
@@ -167,5 +170,13 @@ describe('InventoryItemForm', () => {
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
     expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('revenue_group_id')
+  })
+
+  it('suggests the rule retail price after the cost changed and applies it (AUT-2179)', async () => {
+    render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={baseItem} />)
+    expect(screen.queryByTestId('retail-suggestion')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.costPrice), { target: { value: '8.4' } })
+    fireEvent.click(await screen.findByRole('button', { name: deInventory.retailSuggestion.apply }))
+    expect(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice)).toHaveValue(13.9)
   })
 })

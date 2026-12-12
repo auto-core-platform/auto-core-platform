@@ -1,51 +1,51 @@
 {
   "auth-home": {
-    "region": 2
+    "region": 1
   },
   "customers-list": {
     "empty-table-header": 1,
-    "region": 2
+    "region": 1
   },
   "login-screen": {
     "landmark-one-main": 1,
     "region": 1
   },
   "vehicle-purchase-new": {
-    "region": 2
+    "region": 1
   },
   "vehicle-stock-detail": {
     "page-has-heading-one": 1,
-    "region": 2
+    "region": 1
   },
   "vehicle-sale-new": {
-    "region": 2
+    "region": 1
   },
   "vehicle-sale-detail": {
-    "region": 2
+    "region": 1
   },
   "margin-scheme-invoice-detail": {
-    "region": 2
+    "region": 1
   },
   "sales-order-detail": {
-    "region": 2
+    "region": 1
   },
   "sales-invoice-draft-edit": {
     "button-name": 1,
-    "region": 2
+    "region": 1
   },
   "sales-invoice-detail": {
-    "region": 2
+    "region": 1
   },
   "credit-note-detail": {
-    "region": 2
+    "region": 1
   },
   "workshop-checkout-panel": {
-    "region": 2
+    "region": 1
   },
   "workshop-orders-list": {
-    "region": 2
+    "region": 1
   },
   "workshop-board": {
-    "region": 2
+    "region": 1
   }
 }

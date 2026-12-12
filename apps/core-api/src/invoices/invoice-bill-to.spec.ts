@@ -320,6 +320,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
       };
       await expect(
         executeIssueInvoice(tx as never, {
+          authorizedSiteIds: ['site-1'],
           tenantId: 'tenant-1',
           invoiceId: 'inv-1',
           snapshotCommit: snapshotCommit as never,

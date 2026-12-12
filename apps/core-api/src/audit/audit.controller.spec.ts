@@ -10,6 +10,7 @@ describe('AuditController', () => {
   let controller: AuditController;
   let service: {
     findAll: jest.Mock;
+    findEntityTypes: jest.Mock;
   };
   let tenantContext: {
     getAuthenticatedUser: jest.Mock;
@@ -50,6 +51,9 @@ describe('AuditController', () => {
   beforeEach(async () => {
     service = {
       findAll: jest.fn().mockResolvedValue(sampleResponse),
+      findEntityTypes: jest
+        .fn()
+        .mockResolvedValue({ data: ['Customer', 'Invoice'] }),
     };
     tenantContext = {
       getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
@@ -86,5 +90,18 @@ describe('AuditController', () => {
       ForbiddenException,
     );
     expect(service.findAll).not.toHaveBeenCalled();
+  });
+
+  it('lists the audited entity types from the service', async () => {
+    await expect(controller.findEntityTypes()).resolves.toEqual({
+      data: ['Customer', 'Invoice'],
+    });
+  });
+
+  it('refuses a member outside OWNER/ADMIN with 403 on the entity type list', () => {
+    tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'SALES' });
+
+    expect(() => controller.findEntityTypes()).toThrow(ForbiddenException);
+    expect(service.findEntityTypes).not.toHaveBeenCalled();
   });
 });

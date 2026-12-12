@@ -75,6 +75,7 @@ test.describe('Bank reconciliation referenced invoice (AUT-1317)', () => {
   test('notice is usable at 375px with 44px link', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await open(page, [CREDITED])
+    await page.getByRole('option').first().click()
     const link = page.getByRole('link', {
       name: deFinance.bankReconciliation.referenced.open,
     })

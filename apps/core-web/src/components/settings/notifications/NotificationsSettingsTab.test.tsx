@@ -10,7 +10,12 @@ const mocks = vi.hoisted(() => ({
   permission: 'default' as NotificationPermission | 'unsupported',
   storedDeviceId: null as string | null,
   devices: [] as Array<Record<string, unknown>>,
-  preferences: { enabledEvents: [] as string[], quietStartMin: null as number | null, quietEndMin: null as number | null },
+  preferences: {
+    enabledEvents: [] as string[],
+    quietStartMin: null as number | null,
+    quietEndMin: null as number | null,
+    receivableEvents: undefined as string[] | undefined,
+  },
   enablePushOnThisDevice: vi.fn(),
   disablePushOnThisDevice: vi.fn(),
   updatePreferences: vi.fn(),
@@ -53,7 +58,7 @@ describe('NotificationsSettingsTab', () => {
     mocks.permission = 'default'
     mocks.storedDeviceId = null
     mocks.devices = []
-    mocks.preferences = { enabledEvents: [], quietStartMin: null, quietEndMin: null }
+    mocks.preferences = { enabledEvents: [], quietStartMin: null, quietEndMin: null, receivableEvents: undefined }
     mocks.enablePushOnThisDevice.mockReset().mockResolvedValue({ id: 'device-1' })
     mocks.disablePushOnThisDevice.mockReset().mockResolvedValue(undefined)
     mocks.updatePreferences.mockReset().mockResolvedValue(undefined)
@@ -115,6 +120,40 @@ describe('NotificationsSettingsTab', () => {
         quietEndMin: null,
       }),
     )
+  })
+
+  it('names the recipients per event and offers the descriptions as hints', () => {
+    renderTab()
+
+    expect(screen.getAllByRole('button', { name: t.infoLabel })).toHaveLength(2)
+    expect(
+      screen.getByText(t.events.recipientsLine.replace('{{who}}', t.events.recipients.CUSTOMER_ESTIMATE_DECIDED)),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(t.events.notRecipient)).not.toBeInTheDocument()
+  })
+
+  it('locks an event with the reason when the user is not among its recipients', () => {
+    mocks.preferences.receivableEvents = ['CUSTOMER_ESTIMATE_DECIDED']
+    renderTab()
+
+    expect(screen.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_TASK_WAITING_CUSTOMER.label) })).toBeDisabled()
+    expect(screen.getAllByText(t.events.notRecipient)).toHaveLength(1)
+  })
+
+  it('locks every event for a user without an employee record', () => {
+    mocks.preferences.receivableEvents = []
+    renderTab()
+
+    expect(screen.getAllByText(t.events.notRecipient)).toHaveLength(1)
+  })
+
+  it('keeps an already saved event removable when the role no longer matches', () => {
+    mocks.preferences.receivableEvents = []
+    mocks.preferences.enabledEvents = ['CUSTOMER_ESTIMATE_DECIDED']
+    renderTab()
+
+    expect(screen.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).toBeEnabled()
   })
 
   it('saves quiet hours as minutes after midnight', async () => {

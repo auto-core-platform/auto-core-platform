@@ -134,7 +134,7 @@ describe('McpAuditReadService', () => {
       const args = prisma.auditLog.findMany.mock.calls[0][0];
       expect(args.where).toMatchObject({
         tenant_id: TENANT_A,
-        entity_type: 'Customer',
+        entity_type: { in: ['Customer', 'CUSTOMER'] },
         entity_id: 'cust-1',
         action: 'UPDATE',
         actor_user_id: USER_ID,
@@ -234,7 +234,7 @@ describe('McpAuditReadService', () => {
       expect(prisma.auditLog.findMany.mock.calls[0][0]).toMatchObject({
         where: {
           tenant_id: TENANT_B,
-          entity_type: 'Vehicle',
+          entity_type: { in: ['Vehicle', 'VEHICLE'] },
           entity_id: 'veh-1',
         },
         orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],

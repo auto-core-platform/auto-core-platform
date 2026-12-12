@@ -33,6 +33,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
         laborAdapterId: 'sandbox-oem-bmw-labor',
         hasPartsCredential: false,
         hasLaborCredential: false,
+        awMinutes: null,
         memberMakes: [{ id: 1, name: 'BMW' }],
       },
       {
@@ -41,6 +42,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
         laborAdapterId: 'sandbox-oem-mercedes-labor',
         hasPartsCredential: false,
         hasLaborCredential: false,
+        awMinutes: null,
         memberMakes: [{ id: 2, name: 'Mercedes-Benz' }],
       },
       {
@@ -49,6 +51,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
         laborAdapterId: 'sandbox-oem-stellantis-labor',
         hasPartsCredential: true,
         hasLaborCredential: true,
+        awMinutes: 5,
         memberMakes: [
           { id: 3, name: 'Peugeot' },
           { id: 4, name: 'Citroën' },
@@ -67,6 +70,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
     isSettingsError: false,
     refetchSettings: vi.fn(),
     updateSettingsMutateAsync: vi.fn(),
+    testMutateAsync: vi.fn(),
     laborCategories: {
       data: [
         {
@@ -101,6 +105,10 @@ vi.mock('@/api/useCatalogProviderSettings', () => ({
   }),
   useUpdateCatalogProviderSettings: () => ({
     mutateAsync: mocks.updateSettingsMutateAsync,
+    isPending: false,
+  }),
+  useTestCatalogProviderConnection: () => ({
+    mutateAsync: mocks.testMutateAsync,
     isPending: false,
   }),
 }))
@@ -166,6 +174,7 @@ describe('VehicleDataSettingsPanel', () => {
     mocks.isSettingsError = false
     mocks.refetchSettings.mockReset()
     mocks.updateSettingsMutateAsync.mockReset()
+    mocks.testMutateAsync.mockReset()
     mocks.updateSettingsMutateAsync.mockResolvedValue(defaultSettings)
   })
 
@@ -183,7 +192,7 @@ describe('VehicleDataSettingsPanel', () => {
   it('saves updated settings for admins', async () => {
     renderTab()
 
-    fireEvent.change(screen.getByLabelText(deSettings.vehicleData.catalog.awMinutes), {
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes') as HTMLInputElement, {
       target: { value: '8' },
     })
 
@@ -204,6 +213,48 @@ describe('VehicleDataSettingsPanel', () => {
     })
   })
 
+  it('shows the concern value, the tenant fallback and a live example', () => {
+    renderTab()
+
+    expect(screen.getByLabelText(deSettings.vehicleData.oemConcerns.awMinutes, { selector: '#vehicle-aw-minutes-STELLANTIS' })).toHaveValue(5)
+    expect(screen.getByTestId('vehicle-aw-minutes-STELLANTIS-example')).toHaveTextContent('1 AW = 5 Min. → 12 AW = 1 h')
+    expect(screen.getByTestId('vehicle-aw-minutes-example')).toHaveTextContent('1 AW = 6 Min. → 12 AW = 1,2 h')
+    const bmw = document.querySelector('#vehicle-aw-minutes-BMW') as HTMLInputElement
+    expect(bmw).toHaveValue(null)
+    expect(bmw.placeholder).toBe('Standard (6)')
+    expect(screen.queryByTestId('vehicle-aw-minutes-BMW-example')).not.toBeInTheDocument()
+  })
+
+  it('saves a concern override and resets an empty one to the default', async () => {
+    renderTab()
+
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes-BMW') as HTMLInputElement, { target: { value: '7' } })
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes-STELLANTIS') as HTMLInputElement, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.vehicleData.saveChanges }))
+
+    await waitFor(() => {
+      expect(mocks.updateSettingsMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          oemConcerns: expect.arrayContaining([
+            expect.objectContaining({ code: 'BMW', awMinutes: 7 }),
+            expect.objectContaining({ code: 'STELLANTIS', awMinutes: null }),
+          ]),
+        }),
+      )
+    })
+  })
+
+  it('rejects an invalid concern value without saving', () => {
+    renderTab()
+
+    const input = document.querySelector('#vehicle-aw-minutes-BMW') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.vehicleData.saveChanges }))
+
+    expect(input.validity.valid).toBe(false)
+    expect(mocks.updateSettingsMutateAsync).not.toHaveBeenCalled()
+  })
+
   it('does not fetch or save for TECH users', () => {
     mocks.role = 'TECH'
     renderTab()
@@ -221,5 +272,55 @@ describe('VehicleDataSettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: deCommon.actions.retry }))
 
     expect(mocks.refetchSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('warns that catalog search needs an identity adapter and shows no developer names', () => {
+    renderTab()
+
+    expect(screen.getByText(deSettings.vehicleData.catalog.dependentIdentity)).toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.notConfigured,
+    )
+    expect(screen.queryByText(/Sandbox/)).not.toBeInTheDocument()
+  })
+
+  it('tests the connection and shows plain-language results per adapter', async () => {
+    mocks.testMutateAsync.mockResolvedValue({
+      checkedAt: '2026-12-11T10:00:00.000Z',
+      checks: [
+        { slot: 'identity', adapterId: null, status: 'not_configured', code: 'not_configured' },
+        { slot: 'partsAftermarket', adapterId: 'sandbox-aftermarket-parts', status: 'ok', code: 'ok' },
+        { slot: 'laborAftermarket', adapterId: 'gone', status: 'error', code: 'adapter_unknown' },
+      ],
+    })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.result.adapter_unknown)).toBeInTheDocument()
+    expect(screen.queryByText(/Verbindung funktioniert/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('integration-status-badge')).toHaveTextContent(
+      deSettings.integration.status.error,
+    )
+  })
+
+  it('shows a plain error when the test request itself fails', async () => {
+    mocks.testMutateAsync.mockRejectedValue(new Error('boom'))
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.integration.test }))
+
+    expect(await screen.findByText(deSettings.integration.result.test_request_failed)).toBeInTheDocument()
+  })
+
+  it('disables the test while there are unsaved changes', () => {
+    renderTab()
+
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes') as HTMLInputElement, {
+      target: { value: '9' },
+    })
+
+    expect(screen.getByRole('button', { name: deSettings.integration.test })).toBeDisabled()
+    expect(screen.getByText(deSettings.integration.saveFirst)).toBeInTheDocument()
   })
 })

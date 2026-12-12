@@ -38,13 +38,6 @@ export const VEHICLE_REGULATORY_FIELDS = {
   },
 } satisfies Record<string, BilingualCopy>;
 
-export const REGISTRATION_CERTIFICATE_HELP: BilingualCopy = {
-  en:
-    'ZB I (Fahrzeugschein) is the vehicle registration document. The Typenschein is the type-approval certificate — use the Typenschein field for its number.',
-  de:
-    'ZB I (Fahrzeugschein) ist die Zulassungsbescheinigung Teil I. Der Typenschein ist das Typgenehmigungsdokument — dessen Nummer tragen Sie im Feld Typenschein ein.',
-};
-
 export function localizedCopy(copy: BilingualCopy, language: string): string {
   return language.startsWith('de') ? copy.de : copy.en;
 }

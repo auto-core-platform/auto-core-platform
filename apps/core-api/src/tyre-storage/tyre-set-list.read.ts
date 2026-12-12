@@ -4,6 +4,7 @@ import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
 import { buildTyreSetListOrderBy } from './tyre-set-list.sort.js';
 import {
   buildTyreSetListWhere,
+  type TyreSetFeeOpenPeriod,
   type TyreSetListQuery,
   tyreSetListSkipOffset,
 } from './tyre-set-list.query.js';
@@ -43,6 +44,7 @@ export async function queryTyreSetsForList<T>(
   siteId: string,
   query: TyreSetListQueryDto | TyreSetListQuery,
   toResponse: (row: TyreSetListRow) => T,
+  feeOpenPeriod?: TyreSetFeeOpenPeriod,
 ): Promise<{
   data: T[];
   meta: { total: number; page: number; pageSize: number; pageCount: number };
@@ -51,7 +53,7 @@ export async function queryTyreSetsForList<T>(
   const pageSize =
     query.pageSize && query.pageSize > 0 ? Math.min(query.pageSize, 100) : 25;
   const skip = tyreSetListSkipOffset(query, pageSize);
-  const where = buildTyreSetListWhere(tenantId, siteId, query);
+  const where = buildTyreSetListWhere(tenantId, siteId, query, feeOpenPeriod);
 
   const [total, rows] = await prisma.$transaction([
     prisma.tyreSet.count({ where }),

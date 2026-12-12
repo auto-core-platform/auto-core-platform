@@ -24,6 +24,7 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
+import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { CustomerReceivablesCredit } from '@/components/finance/CustomerCreditNotice'
 import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-detail-model'
 
@@ -119,6 +120,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                 access={access}
               />
               <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
+              <AuditHistoryLink record='customer' id={customer.id} />
             </div>
           </div>
         }

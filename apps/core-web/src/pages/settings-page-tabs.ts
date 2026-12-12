@@ -52,6 +52,7 @@ const TAB_READ_PERMISSION: Partial<Record<SettingsTab, PermissionId>> = {
     labor: "labor.read",
     locations: "stock.location.read",
     hours: "workshop.settings.read",
+    "voice-translation": "voice_translation.settings.read",
 }
 
 /** Any of these lets the member change the tab; without one the tab is shown read-only. */

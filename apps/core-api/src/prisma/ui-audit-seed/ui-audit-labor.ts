@@ -10,13 +10,13 @@ import {
 } from './ui-audit-labor-plan.js';
 import {
   ensureEmployee,
+  UI_AUDIT_GRAZ_MECHANIC,
   type UiAuditMasterData,
   type UiAuditVehicleKey,
 } from './ui-audit-master-data.js';
 import { createOrder, labor } from './ui-audit-workshop.js';
 
 const KPI_MARKER = 'UIA-KPI-';
-const GRAZ_MECHANIC = 'Stefan Wallner';
 const DAY_MS = 86_400_000;
 
 /**
@@ -66,7 +66,7 @@ async function ensureMechanicSchedules(
   now: Date,
 ): Promise<LaborPlanMechanic[]> {
   const grazMechanicId = await ensureEmployee(ctx, {
-    name: GRAZ_MECHANIC,
+    name: UI_AUDIT_GRAZ_MECHANIC,
     role: EmployeeRole.MECHANIC,
   });
   // A schedule can only be written for the active site.

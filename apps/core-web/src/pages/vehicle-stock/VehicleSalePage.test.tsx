@@ -303,7 +303,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByLabelText(deVehicleStock.sale.contractDate)).toHaveValue('2026-09-01')
+    expect(screen.getByLabelText(deVehicleStock.sale.contractDate)).toHaveValue('01.09.2026')
 
     await act(async () => {
       resolveUpdate?.()
@@ -682,6 +682,21 @@ describe('VehicleSalePage trade-in', () => {
       </MemoryRouter>,
     )
   }
+
+  it('shows the save-first hint behind an info icon only while the sale is unsaved', () => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=veh-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: ti.hintSaveFirstAria })).toBeInTheDocument()
+    expect(screen.queryByText(ti.hintSaveFirst)).not.toBeInTheDocument()
+    unmount()
+
+    renderSalePage()
+    expect(screen.queryByRole('button', { name: ti.hintSaveFirstAria })).not.toBeInTheDocument()
+  })
 
   it('autosaves a valid trade-in after the debounce window and shows the amount due', async () => {
     upsertTradeIn.mockResolvedValue({ ...existingSale, trade_in_purchase: null })

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FinanceSettings, RevenueGroup } from './types'
 import { fetchWithAuth } from './client'
 import { throwApiResponseError } from './api-error'
+import { siteAdminKeys } from './site-admin'
 
 export const financeKeys = {
     all: ['finance'] as const,
@@ -53,7 +54,7 @@ export function useRevenueGroups(options: { enabled?: boolean } = {}) {
 export function useCreateRevenueGroup() {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationFn: async (data: Omit<RevenueGroup, 'id'>) => {
+        mutationFn: async (data: Pick<RevenueGroup, 'name' | 'tax_rate' | 'account_number' | 'is_default'>) => {
             const response = await fetchWithAuth('/api/finance/revenue-groups', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -64,7 +65,34 @@ export function useCreateRevenueGroup() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: financeKeys.revenueGroups() })
+            // A new group becomes a required category of every accounting profile.
+            queryClient.invalidateQueries({ queryKey: siteAdminKeys.accountingProfiles() })
         },
     })
 }
 
+export type UpdateRevenueGroupPayload = {
+    id: number
+    name?: string
+    account_number?: string
+    is_active?: boolean
+}
+
+export function useUpdateRevenueGroup() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: ['finance', 'revenue-group', 'update'],
+        mutationFn: async ({ id, ...data }: UpdateRevenueGroupPayload): Promise<RevenueGroup> => {
+            const response = await fetchWithAuth(`/api/finance/revenue-groups/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            })
+            if (!response.ok) await throwApiResponseError(response, 'Failed to update revenue group')
+            return response.json()
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: financeKeys.revenueGroups() })
+        },
+    })
+}

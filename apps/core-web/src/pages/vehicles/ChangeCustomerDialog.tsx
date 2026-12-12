@@ -4,7 +4,7 @@ import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { formatIsoDateOnly } from '@/lib/format'
 import { getCustomerName, type ActiveOrderRow } from './vehicle-detail-model'
@@ -68,16 +68,15 @@ function ValidFromField({
   return (
     <div className='space-y-2'>
       <Label htmlFor='owner-valid-from'>{t('detail.changeCustomerDialog.validFrom')}</Label>
-      <Input
+      <DateField
         id='owner-valid-from'
-        type='date'
         className='min-h-11'
         value={value}
-        max={max}
-        min={min ?? undefined}
+        maxDate={max}
+        minDate={min ?? undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'owner-valid-from-error' : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
       />
       {error ? (
         <p id='owner-valid-from-error' role='alert' className='text-sm text-destructive'>

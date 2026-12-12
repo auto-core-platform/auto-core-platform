@@ -125,3 +125,98 @@ describe('RegistrationIntakeApplyService ownership correction', () => {
     expect(tx.vehicleParty.update).not.toHaveBeenCalled();
   });
 });
+
+function holderEvidence(holder: { firstName: string; lastName: string }) {
+  const field = (normalized: unknown) => ({ normalized, confidence: 1 });
+  return {
+    documentKind: 'AT_ZULASSUNGSSCHEIN',
+    warnings: [],
+    fields: {
+      vin: field('WVWZZZ1KZAUDIT0001'),
+      plate: field('W1AUD'),
+      holder: field(holder),
+      make: field('VW'),
+      model: field('Polo'),
+      year: field(2020),
+    },
+  };
+}
+
+function buildApplyService(holder: { firstName: string; lastName: string }) {
+  const tx = {
+    registrationDocumentIntake: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    customer: { create: jest.fn().mockResolvedValue({ id: 'cust-new' }) },
+    vehicle: {
+      create: jest.fn().mockRejectedValue(new Error('stop after customer')),
+    },
+  };
+  const prisma = {
+    registrationDocumentIntake: {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'intake-1',
+        state: 'AWAITING_REVIEW',
+        site_id: 'site-1',
+        evidence: holderEvidence(holder),
+        match_snapshot: { cases: [], customers: [], vehicles: [] },
+      }),
+    },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
+    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+  };
+  const service = new RegistrationIntakeApplyService(
+    prisma as never,
+    {
+      getTenantId: () => Promise.resolve(TENANT_ID),
+      getAuthenticatedUser: () => ({ role: 'ADMIN', userId: 'fb-1' }),
+    } as never,
+    { getSiteId: () => Promise.resolve('site-1') } as never,
+    {} as never,
+  );
+  const apply = (dtoHolder: { firstName: string; lastName: string }) =>
+    service.apply('intake-1', {
+      vin: 'WVWZZZ1KZAUDIT0001',
+      plate: 'W1AUD',
+      holder: dtoHolder,
+      nationalcode: null,
+      firstRegistration: null,
+      co2: null,
+      make: 'VW',
+      model: 'Polo',
+      year: 2020,
+    });
+  return { tx, apply };
+}
+
+describe('RegistrationIntakeApplyService customer name rule (AUT-2229)', () => {
+  it.each([
+    { firstName: '  ', lastName: '  ' },
+    { firstName: '', lastName: '' },
+  ])(
+    'rejects a blank holder %j with CUSTOMER_NAME_REQUIRED and creates no customer or vehicle',
+    async (holder) => {
+      const { tx, apply } = buildApplyService(holder);
+      await expect(apply(holder)).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_NAME_REQUIRED' },
+      });
+      expect(tx.customer.create).not.toHaveBeenCalled();
+      expect(tx.vehicle.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('creates the customer with trimmed holder names', async () => {
+    const holder = { firstName: ' Max ', lastName: ' Muster ' };
+    const { tx, apply } = buildApplyService(holder);
+    await expect(apply(holder)).rejects.toThrow();
+    expect(tx.customer.create).toHaveBeenCalledWith({
+      data: {
+        tenant_id: TENANT_ID,
+        first_name: 'Max',
+        last_name: 'Muster',
+        type: 'PRIVATE',
+      },
+    });
+  });
+});

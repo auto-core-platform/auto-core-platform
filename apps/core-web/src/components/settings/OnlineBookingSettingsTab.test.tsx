@@ -35,18 +35,24 @@ function serve(
     publicSlug: string | null
     emailDeliveryAvailable?: boolean
     openRequestCount?: number
+    sites?: { siteId: string; name: string; publicSlug: string | null; isActive: boolean }[]
     rules?: typeof defaultRules | null
   },
   types = [type57a],
 ) {
   mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
     if (url === '/api/online-booking/settings') {
+      const sites = settings.enabled
+        ? (settings.sites ?? [{ siteId: 'site-1', name: 'Wien', publicSlug: settings.publicSlug, isActive: true }])
+        : []
       return {
         emailDeliveryAvailable: true,
         openRequestCount: 0,
         rules: settings.enabled ? defaultRules : null,
         ...settings,
+        sites,
         siteId: settings.enabled ? 'site-1' : null,
+        siteName: sites.find((site) => site.isActive)?.name ?? null,
       }
     }
     if (url === '/api/online-booking/appointment-types' && init?.method === 'POST') {
@@ -199,6 +205,114 @@ describe('OnlineBookingSettingsTab', () => {
       expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ publicSlug: 'zweitstandort' })
     })
     expect(screen.queryByTestId('online-booking-link-value')).not.toBeInTheDocument()
+  })
+
+  const twoSites = [
+    { siteId: 'site-1', name: 'Graz', publicSlug: null, isActive: true },
+    { siteId: 'site-2', name: 'Wien', publicSlug: 'wien-ab12cd', isActive: false },
+  ]
+
+  it('names the site and every site state, and creates the missing link', async () => {
+    serve({ enabled: true, publicSlug: null, sites: twoSites })
+    renderTab()
+
+    const graz = await screen.findByTestId('online-booking-site-site-1')
+    expect(graz).toHaveTextContent('Graz')
+    expect(graz).toHaveTextContent('Nicht eingerichtet')
+    expect(graz).toHaveTextContent('Aktueller Standort')
+    expect(screen.getByTestId('online-booking-site-site-2')).toHaveTextContent('/book/wien-ab12cd')
+    expect(screen.getByText('Buchungslink: Graz')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Link anlegen' }))
+    await waitFor(() => expect(JSON.parse((patchCalls()[0][2] as { body: string }).body)).toEqual({ createLink: true }))
+  })
+
+  it('names the affected sites before switching off, even without open requests', async () => {
+    serve({ enabled: true, publicSlug: null, sites: twoSites })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' }))
+    expect(await screen.findByTestId('online-booking-disable-dialog')).toHaveTextContent('Graz, Wien')
+    expect(screen.getByRole('button', { name: 'Ausschalten' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Ausschalten und absagen' })).not.toBeInTheDocument()
+    expect(patchCalls()).toHaveLength(0)
+  })
+
+  it('offers no link creation to advisors', async () => {
+    mockSession.role = 'SALES'
+    serve({ enabled: true, publicSlug: null, sites: twoSites })
+    renderTab()
+
+    await screen.findByTestId('online-booking-site-site-1')
+    expect(screen.queryByRole('button', { name: 'Link anlegen' })).not.toBeInTheDocument()
+  })
+
+  it('converts the input live and previews the future link', async () => {
+    serve({ enabled: true, publicSlug: null })
+    renderTab()
+
+    const input = await screen.findByLabelText('Kennung')
+    fireEvent.change(input, { target: { value: 'Autohaus Müller' } })
+
+    expect(input).toHaveValue('autohaus-mueller')
+    expect(screen.getByTestId('online-booking-link-preview')).toHaveTextContent('/book/autohaus-mueller')
+    expect(screen.getByText('Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).')).toBeInTheDocument()
+  })
+
+  it('asks before an existing slug is changed and keeps it when cancelled', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    fireEvent.change(await screen.findByLabelText('Kennung'), { target: { value: 'Autohaus Müller' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    const dialog = await screen.findByTestId('online-booking-slug-dialog')
+    expect(dialog).toHaveTextContent('Der bisherige Link funktioniert dann nicht mehr.')
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(
+      mockFetchJsonWithAuth.mock.calls.some((call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH'),
+    ).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Kennung ändern' }))
+    await waitFor(() => {
+      const patch = mockFetchJsonWithAuth.mock.calls.find(
+        (call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH',
+      )
+      expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ publicSlug: 'autohaus-mueller' })
+    })
+  })
+
+  it('shows a field error with the specific message when the slug is taken', async () => {
+    mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
+      if (url === '/api/online-booking/settings' && init?.method === 'PATCH') {
+        throw Object.assign(new Error('conflict'), {
+          status: 409,
+          data: { code: 'ONLINE_BOOKING_SLUG_TAKEN', message: 'This booking link is already in use.' },
+        })
+      }
+      if (url === '/api/online-booking/settings') {
+        return {
+          enabled: true,
+          publicSlug: null,
+          siteId: 'site-1',
+          siteName: 'Wien',
+          sites: [{ siteId: 'site-1', name: 'Wien', publicSlug: null, isActive: true }],
+          rules: defaultRules,
+          emailDeliveryAvailable: true,
+          openRequestCount: 0,
+        }
+      }
+      return [type57a]
+    })
+    renderTab()
+
+    fireEvent.change(await screen.findByLabelText('Kennung'), { target: { value: 'vergeben' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(await screen.findByTestId('online-booking-slug-error')).toHaveTextContent(
+      'Dieser Buchungslink ist bereits vergeben.',
+    )
   })
 
   it('keeps the switch and slug editor read-only for advisors', async () => {

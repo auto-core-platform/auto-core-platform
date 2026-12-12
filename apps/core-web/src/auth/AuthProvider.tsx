@@ -16,8 +16,8 @@ import { resetClientSession, runWithClientSessionPending } from '@/auth/client-s
 import { logoutScopeContextLineage } from '@/auth/scope-context-client'
 import { applyFirebaseIdTokenChange } from '@/auth/firebase-id-token-change'
 import {
-  DEFAULT_E2E_TEST_TOKEN_IDENTITY,
   E2E_TEST_SIGN_IN_EVENT,
+  resolveE2ETestTokenIdentity,
   type E2ETestTokenIdentity,
 } from '@/auth/e2e-test-token-user'
 import {
@@ -113,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         })
       }
 
-      applyTestIdentity(DEFAULT_E2E_TEST_TOKEN_IDENTITY)
+      applyTestIdentity(resolveE2ETestTokenIdentity(testToken))
 
       const onTestSignIn = (event: Event) => {
         const identity = (event as CustomEvent<Partial<E2ETestTokenIdentity>>).detail

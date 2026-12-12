@@ -1,6 +1,7 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useForceLightTheme } from '@/hooks/useForceLightTheme'
+import { useTheme } from './useTheme'
 import { AppThemeProvider, THEME_STORAGE_KEY } from './AppThemeProvider'
 
 function stubSystemScheme(prefersDark: boolean) {
@@ -58,6 +59,33 @@ describe('AppThemeProvider (AUT-659)', () => {
     render(<AppThemeProvider>x</AppThemeProvider>)
 
     expect(html().classList.contains('dark')).toBe(expectDark)
+  })
+})
+
+describe('AppThemeProvider (AUT-1243)', () => {
+  // Regression: next-themes rendered an inline <script>, so React 19 logged "Encountered a script tag" on every page.
+  it('WHEN the provider renders THEN no script tag is rendered and no console error is logged', () => {
+    stubSystemScheme(false)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const { container } = render(<AppThemeProvider>x</AppThemeProvider>)
+
+    expect(container.querySelector('script')).toBeNull()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('WHEN the choice changes to Dunkel and back to Hell THEN <html> follows and the choice is stored', () => {
+    stubSystemScheme(false)
+    const { result } = renderHook(() => useTheme(), { wrapper: AppThemeProvider })
+
+    act(() => result.current.setTheme('dark'))
+    expect(html()).toHaveClass('dark')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+
+    act(() => result.current.setTheme('light'))
+    expect(html()).not.toHaveClass('dark')
+    expect(result.current.theme).toBe('light')
   })
 })
 

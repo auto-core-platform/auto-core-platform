@@ -6,7 +6,10 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { getFirebaseAdminAuth } from '../firebase-admin.js';
-import { throwMappedFirebaseVerifyError } from './scope-context-idp-firebase-errors.js';
+import {
+  throwMappedFirebaseRevokeError,
+  throwMappedFirebaseVerifyError,
+} from './scope-context-idp-firebase-errors.js';
 
 export type VerifiedIdpToken = {
   sub: string;
@@ -18,6 +21,7 @@ export const SCOPE_CONTEXT_IDP_PORT = Symbol('SCOPE_CONTEXT_IDP_PORT');
 
 export interface ScopeContextIdpPort {
   verifyIdTokenWithRevocation(bearerToken: string): Promise<VerifiedIdpToken>;
+  revokeRefreshTokens(sub: string): Promise<void>;
 }
 
 @Injectable()
@@ -36,6 +40,14 @@ export class FirebaseScopeContextIdpAdapter implements ScopeContextIdpPort {
         throw error;
       }
       throwMappedFirebaseVerifyError(error);
+    }
+  }
+
+  async revokeRefreshTokens(sub: string): Promise<void> {
+    try {
+      await getFirebaseAdminAuth().revokeRefreshTokens(sub);
+    } catch (error) {
+      throwMappedFirebaseRevokeError(error);
     }
   }
 }
@@ -70,6 +82,13 @@ export class TestScopeContextIdpAdapter implements ScopeContextIdpPort {
       throw new UnauthorizedException('Invalid or revoked test token.');
     }
   }
+
+  async revokeRefreshTokens(sub: string): Promise<void> {
+    if (!process.env.TEST_JWT_SECRET?.trim()) {
+      return new FirebaseScopeContextIdpAdapter().revokeRefreshTokens(sub);
+    }
+    // Local test-JWT mode has no identity provider: nothing to revoke.
+  }
 }
 
 export class FakeScopeContextIdpAdapter implements ScopeContextIdpPort {
@@ -102,6 +121,10 @@ export class FakeScopeContextIdpAdapter implements ScopeContextIdpPort {
     return new TestScopeContextIdpAdapter(
       new JwtService({ secret }),
     ).verifyIdTokenWithRevocation(bearerToken);
+  }
+
+  async revokeRefreshTokens(sub: string): Promise<void> {
+    return new FirebaseScopeContextIdpAdapter().revokeRefreshTokens(sub);
   }
 }
 

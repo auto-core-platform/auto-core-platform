@@ -1,6 +1,13 @@
 import { AuthService } from '../src/auth/auth.service.js';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Controller, INestApplication, HttpStatus, Post } from '@nestjs/common';
+import {
+  Controller,
+  INestApplication,
+  HttpStatus,
+  Post,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -35,6 +42,34 @@ class ImportApplyConflictProbeController {
   }
 }
 
+/** AUT-2261: internal details must never reach the client, whatever the thrown error carries. */
+@Controller('masking-probe')
+class MaskingProbeController {
+  @Public()
+  @Post('non-allowlisted-code')
+  nonAllowlistedCode(): never {
+    throw new UnprocessableEntityException({
+      code: 'INTERNAL_PROBE_CODE_NOT_ALLOWLISTED',
+      message: 'Request rejected',
+      constraint: 'users_tenant_id_email_key',
+      stack: 'at Internal.method (/srv/app/internal.ts:1:1)',
+    });
+  }
+
+  @Public()
+  @Post('prisma-unique')
+  prismaUnique(): never {
+    throw new Prisma.PrismaClientKnownRequestError(
+      'Unique constraint failed on the constraint: `users_tenant_id_email_key`',
+      {
+        code: 'P2002',
+        clientVersion: 'probe',
+        meta: { target: ['tenant_id', 'email'] },
+      },
+    );
+  }
+}
+
 describe('GlobalExceptionFilter (e2e)', () => {
   let app: INestApplication;
   let authToken: string;
@@ -44,7 +79,7 @@ describe('GlobalExceptionFilter (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-      controllers: [ImportApplyConflictProbeController],
+      controllers: [ImportApplyConflictProbeController, MaskingProbeController],
     }).compile();
 
     app = moduleFixture.createNestApplication();
@@ -247,5 +282,28 @@ describe('GlobalExceptionFilter (e2e)', () => {
       leaseExpiresAt: null,
       params: { leaseExpiresAt: null },
     });
+  });
+
+  it('masks a non-allowlisted code as HTTP_422 and drops internal fields (AUT-2261)', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/masking-probe/non-allowlisted-code')
+      .expect(HttpStatus.UNPROCESSABLE_ENTITY);
+
+    expect(response.body.code).toBe('HTTP_422');
+    const serialized = JSON.stringify(response.body);
+    expect(serialized).not.toContain('INTERNAL_PROBE_CODE_NOT_ALLOWLISTED');
+    expect(serialized).not.toContain('users_tenant_id_email_key');
+    expect(serialized).not.toContain('internal.ts');
+  });
+
+  it('answers a Prisma unique violation with a generic code and no constraint name (AUT-2261)', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/masking-probe/prisma-unique')
+      .expect(HttpStatus.CONFLICT);
+
+    expect(response.body.code).toBe('PRISMA_P2002');
+    const serialized = JSON.stringify(response.body);
+    expect(serialized).not.toContain('users_tenant_id_email_key');
+    expect(serialized).not.toContain('tenant_id');
   });
 });

@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTable } from '@/components/data-table/DataTable'
+import { usePurchaseBillStatusLabel } from './purchase-bill-status'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
@@ -35,6 +36,7 @@ function withColumnFilter(previous: ColumnFiltersState, id: string, value: strin
 
 export default function PurchaseBillsPage() {
     const { t } = useTranslation('finance')
+    const statusLabel = usePurchaseBillStatusLabel()
     useEffect(() => {
         void ensureNamespaceLoaded('finance')
     }, [])
@@ -150,7 +152,7 @@ export default function PurchaseBillsPage() {
                         <div className="flex flex-col items-start gap-1">
                             <StatusBadge
                                 status={row.original.status}
-                                label={t(paid ? 'purchaseBills.list.statusPartiallyPaid' : 'purchaseBills.list.statusUnpaid')}
+                                label={statusLabel(row.original)}
                             />
                             {paid && (
                                 <span className="text-xs text-muted-foreground">
@@ -163,7 +165,7 @@ export default function PurchaseBillsPage() {
                 return <StatusBadge status={row.original.status} />
             },
         },
-    ], [t])
+    ], [t, statusLabel])
 
     const handleRowClick = (invoice: PurchaseInvoice) => {
         navigate(`/purchase-bills/${invoice.id}`)

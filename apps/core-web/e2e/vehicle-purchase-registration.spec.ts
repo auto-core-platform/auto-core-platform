@@ -86,7 +86,7 @@ test.describe('Vehicle purchase registration data (AUT-1712)', () => {
     );
     await new AutoCorePage(page, deVehicleStock.purchase.title).navigate(`/vehicle-stock/purchases/${PURCHASE_ID}`);
 
-    await expect(page.getByLabel(reg.firstRegistration)).toHaveValue('2019-03-15');
+    await expect(page.getByLabel(reg.firstRegistration)).toHaveValue('15.03.2019');
     await expect(page.getByLabel(reg.fuel)).toHaveValue('DIESEL');
     await expect(page.getByLabel(reg.powerKw)).toHaveValue('110');
     await expect(page.getByLabel(reg.certificateNo)).toHaveValue('ZB-12345');

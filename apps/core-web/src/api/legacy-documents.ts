@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { fetchWithAuth } from './client'
 import { fetchJsonWithAuth } from './api-error'
 import { throwHttpError } from '@/lib/error-utils'
@@ -50,7 +51,7 @@ export function useLegacyDocument(id: string | null) {
 }
 
 export async function fetchLegacyDocumentPdf(id: string): Promise<Blob> {
-  const response = await fetchWithAuth(`/api/legacy-documents/${encodeURIComponent(id)}/pdf`)
+  const response = await fetchWithAuth(`/api/legacy-documents/${encodeURIComponent(id)}/pdf`, { timeoutMs: EXPORT_REQUEST_TIMEOUT_MS })
   if (!response.ok) {
     await throwHttpError(response, i18n.t('common:legacyHistory.pdfError'))
   }

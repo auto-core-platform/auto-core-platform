@@ -92,6 +92,26 @@ describe('legal-entity-seller.validation', () => {
   });
 
   describe('buildLegalEntitySellerUpdateData', () => {
+    it('stores UID, IBAN and BIC compact and uppercase', () => {
+      expect(
+        buildLegalEntitySellerUpdateData(baseEntity(), {
+          vatId: 'atu 1234 5678',
+          iban: 'at61 1904 3002 3457 3201',
+          bic: 'bkau at 22',
+        }),
+      ).toEqual({
+        vat_id: 'ATU12345678',
+        iban: 'AT611904300234573201',
+        bic: 'BKAUAT22',
+      });
+    });
+
+    it('clears blank UID to null', () => {
+      expect(
+        buildLegalEntitySellerUpdateData(baseEntity(), { vatId: '  ' }),
+      ).toEqual({ vat_id: null });
+    });
+
     it.each([
       ['AT', '12/345/6789', ' atu 12345678 '],
       ['DE', '12/345/67890', ' de 123456789 '],
@@ -105,7 +125,7 @@ describe('legal-entity-seller.validation', () => {
           ),
         ).toEqual({
           tax_number: taxNumber,
-          vat_id: vatId.trim().toUpperCase(),
+          vat_id: vatId.replace(/\s+/g, '').toUpperCase(),
         });
       },
     );

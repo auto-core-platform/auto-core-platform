@@ -198,6 +198,7 @@ export function createImportTestClient(
     rows: Record<string, string>[],
     role: Extract<TenantMemberRole, 'SALES' | 'TECH'>,
   ): Promise<void> {
+    const rowsUrl = `/api/imports/${jobId}/rows`;
     await suite.prisma.tenantMember.updateMany({
       where: { tenant_id: suite.tenant.tenantId },
       data: { role },
@@ -211,6 +212,12 @@ export function createImportTestClient(
       .post(`/api/imports/${jobId}/apply`)
       .set('Authorization', `Bearer ${restrictedToken}`)
       .expect(403);
+    for (const query of ['', '?limit=50&page=1&action=CREATE&hasErrors=true']) {
+      await request(suite.app.getHttpServer())
+        .get(`${rowsUrl}${query}`)
+        .set('Authorization', `Bearer ${restrictedToken}`)
+        .expect(403);
+    }
   }
 
   async function applyWithTotals(

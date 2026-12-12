@@ -265,6 +265,62 @@ describe('useEmployeeTableActions hook', () => {
     expect(errorSpy).toHaveBeenCalledWith(deHr.employees.toast.deleteBlocked, undefined)
   })
 
+  function renderCreateHook(formState: Partial<Parameters<typeof validateAndBuildCreatePayload>[0]>, createMutateAsync = vi.fn()) {
+    return renderHook(() =>
+      useEmployeeTableActions({
+        createMutation: { mutateAsync: createMutateAsync, isPending: false } as unknown as ReturnType<typeof useCreateEmployee>,
+        updateMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useUpdateEmployee>,
+        deleteMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useDeleteEmployee>,
+        patchLeaveBalanceMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<
+          typeof usePatchLeaveBalance
+        >,
+        hasHrEditAccess: true,
+        selectedEmployee: null,
+        setSelectedEmployee: vi.fn(),
+        formState: { name: 'Ada', role: 'MECHANIC', sortOrder: '0', motherLanguageCode: '', hiredOn: '', annualLeaveDays: '', ...formState },
+        setFormState: vi.fn(),
+        onCreateOpenChange: vi.fn(),
+        sheetAllowanceDays: '',
+        sheetAvgMinutes: 480,
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
+      }),
+    )
+  }
+
+  it('AUT-1407: a whitespace-only name sets the field error and sends no request', async () => {
+    const mutateAsync = vi.fn()
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    errorSpy.mockClear()
+    const { result } = renderCreateHook({ name: '   ' }, mutateAsync)
+
+    await act(async () => {
+      await result.current.handleCreate()
+    })
+
+    expect(result.current.nameError).toBe(deHr.employees.validation.nameRequired)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+
+    act(() => result.current.clearNameError())
+    expect(result.current.nameError).toBeNull()
+  })
+
+  it.each([
+    ['sortOrder', { sortOrder: '-1' }, deHr.employees.validation.sortOrderNonNegative],
+    ['annualLeaveDays', { annualLeaveDays: '-1' }, deHr.employees.validation.leaveDaysNonNegative],
+  ])('AUT-1407: a bad %s toasts its own text, not the generic failure', async (_field, formState, message) => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    errorSpy.mockClear()
+    const { result } = renderCreateHook(formState)
+
+    await act(async () => {
+      await result.current.handleCreate()
+    })
+
+    expect(errorSpy).toHaveBeenCalledWith(message)
+  })
+
   function renderDeleteHook(deleteMutateAsync: ReturnType<typeof vi.fn>, updateMutateAsync = vi.fn()) {
     return renderHook(() =>
       useEmployeeTableActions({
@@ -527,6 +583,24 @@ describe('useEmployeeTableActions handleDeactivate', () => {
       options.action.onClick()
     })
     expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'emp-1', data: { isActive: true } })
+  })
+
+  it('undo after the employee was deleted meanwhile shows an error and does not reactivate', async () => {
+    vi.mocked(toast.success).mockClear()
+    vi.mocked(toast.error).mockClear()
+    const mutateAsync = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Not found'))
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1')
+    })
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+    })
+
+    expect(toast.error).toHaveBeenCalledWith(deHr.employees.toast.updateStatusFailed)
+    expect(vi.mocked(toast.success).mock.calls.map(([message]) => message)).not.toContain(deHr.employees.toast.activated)
   })
 
   it.each([

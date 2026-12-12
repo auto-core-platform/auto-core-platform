@@ -182,6 +182,34 @@ describe('AgentProposalReadService', () => {
     expect(rows).toEqual([]);
   });
 
+  it('scopes invoice.finalize triage to its order site and drops it for foreign sites', async () => {
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+      createMockProposal({
+        id: 'finalize-allowed',
+        action_type: 'invoice.finalize',
+        payload_json: { workshop_order_id: 'wo-allowed' },
+        expires_at: new Date('2099-01-01T00:00:00.000Z'),
+      }),
+      createMockProposal({
+        id: 'finalize-other',
+        action_type: 'invoice.finalize',
+        payload_json: { workshop_order_id: 'wo-other' },
+        expires_at: new Date('2099-01-01T00:00:00.000Z'),
+      }),
+    ]);
+    h.mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      { id: 'wo-allowed', site_id: 'site-1' },
+    ]);
+
+    const rows = await h.reads.listPendingApprovalTriageCandidates(tenantId, [
+      'site-1',
+    ]);
+
+    expect(rows.map((row) => [row.entity_id, row.site_id])).toEqual([
+      ['finalize-allowed', 'site-1'],
+    ]);
+  });
+
   it('includes tenant-wide pending proposals without a site with site_id null', async () => {
     h.mockPrisma.agentProposal.findMany.mockResolvedValue([
       createMockProposal({

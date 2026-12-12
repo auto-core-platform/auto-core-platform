@@ -24,9 +24,9 @@ const WIDGET = {
   createdAt: '2026-01-01T00:00:00Z',
 }
 
-async function seedWidget(page: Page) {
+async function seedWidget(page: Page, widgets: object[] = [WIDGET]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [WIDGET] }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: widgets }) }),
   )
 }
 
@@ -128,11 +128,12 @@ test.describe('AUT-1253: dashboard card error states', () => {
     expect(tracker.errors).toEqual([])
   })
 
-  test('custom widget whose request hangs shows error with retry, not "no data"', async ({ page }, testInfo) => {
+  for (const displayType of ['list', 'metric'] as const) {
+  test(`${displayType} widget whose request hangs shows error with retry, not "no data" or "0"`, async ({ page }, testInfo) => {
     test.setTimeout(60_000)
     const tracker = trackUnexpectedErrors(page)
     tracker.recovered()
-    await seedWidget(page)
+    await seedWidget(page, [{ ...WIDGET, displayType }])
     await page.route(STOCK_AGE, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }) }),
     )
@@ -148,9 +149,12 @@ test.describe('AUT-1253: dashboard card error states', () => {
     await expect(grid.getByRole('button', { name: DE_COMMON.dashboard.retry })).toBeVisible()
     await expect(page.getByText(DE_COMMON.dashboard.noWidgetData)).toHaveCount(0)
     await grid.getByText(DE_COMMON.dashboard.loadWidgetFailed).scrollIntoViewIfNeeded()
-    await attach(page, testInfo, 'dashboard-widget-timeout-error-de-desktop')
+    if (displayType === 'metric') await expect(grid.getByText('0', { exact: true })).toHaveCount(0)
+    if (displayType === 'list') await attach(page, testInfo, 'dashboard-widget-timeout-error-de-desktop')
+    else await attach(page, testInfo, 'dashboard-metric-timeout-error-de-desktop')
     expect(tracker.errors).toEqual([])
   })
+  }
 
   test('workshop KPI previous-month error keeps a 44px retry at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
@@ -177,5 +181,41 @@ test.describe('AUT-1253: dashboard card error states', () => {
     expect((await retry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await card.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'dashboard-workshop-kpi-previous-month-error-de-375')
+  })
+
+  test('AUT-2239: metric and sum widgets with 0 matches show zero, list and donut keep the empty text', async ({ page }, testInfo) => {
+    const tracker = trackUnexpectedErrors(page)
+    tracker.recovered()
+    const base = { ...WIDGET, sourceKey: 'inventory' }
+    await seedWidget(page, [
+      { ...base, id: 'widget-zero', name: 'Zero Widget', displayType: 'metric' },
+      { ...base, id: 'widget-sum', name: 'Sum Widget', displayType: 'metric', metricCalculation: 'sum', metricField: 'price' },
+      { ...base, id: 'widget-list', name: 'List Widget', displayType: 'list' },
+      { ...base, id: 'widget-donut', name: 'Donut Widget', displayType: 'donut', groupByField: 'brand' },
+    ])
+    await page.route(STOCK_AGE, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
+    )
+    await page.route(INVENTORY, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0 } }) }),
+    )
+
+    await page.goto('/dashboard')
+
+    const grid = page.locator('.dashboard-widgets-grid')
+    const card = (name: string) => grid.locator('.rounded-xl').filter({ hasText: name })
+    await expect(card('Zero Widget').getByText('0', { exact: true })).toBeVisible()
+    await expect(card('Zero Widget').getByText(DE_COMMON.dashboard.noWidgetData)).toHaveCount(0)
+    await expect(card('Sum Widget').getByText(/^€\s0,00$/)).toBeVisible()
+    await expect(card('List Widget').getByText(DE_COMMON.dashboard.noWidgetData)).toBeVisible()
+    await expect(card('Donut Widget').getByText(DE_COMMON.dashboard.noWidgetData)).toBeVisible()
+    await grid.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'dashboard-metric-zero-de-desktop')
+    await testInfo.attach('dashboard-metric-sum-zero-de-desktop', { body: await card('Sum Widget').screenshot(), contentType: 'image/png' })
+    await testInfo.attach('dashboard-donut-empty-de-desktop', { body: await card('Donut Widget').screenshot(), contentType: 'image/png' })
+    expect(tracker.errors).toEqual([])
   })
 })

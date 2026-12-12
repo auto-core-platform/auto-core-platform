@@ -7,10 +7,15 @@ const mutateAsync = vi.fn()
 
 vi.mock('@/api/inventory', () => ({
   useInventoryItem: () => ({ data: undefined }),
+  useUpdateInventoryItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReceiveInventoryStock: () => ({ mutateAsync, isPending: false }),
   useAdjustmentValuation: (_id: string, locationId: string) => ({
     data: locationId ? { unitCost: '17', valueSource: 'AVG', canOverrideValue: false } : undefined,
   }),
+}))
+vi.mock('@/api/margin-rules', () => ({
+  usePriceJumpThreshold: () => ({ data: undefined }),
+  useRetailSuggestion: () => ({ data: undefined }),
 }))
 vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: [{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }] }),

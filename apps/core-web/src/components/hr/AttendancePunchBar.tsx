@@ -55,6 +55,17 @@ const attendanceActions: readonly AttendancePunchAction[] = [
   },
 ]
 
+/** CLOCK_IN doubles as "end pause" / "back from doctor"; label it by the state the user returns from. */
+function resolvePunchLabelKey(
+  action: Pick<AttendancePunchAction, 'type' | 'labelKey'>,
+  state: AttendanceState,
+): AttendancePunchAction['labelKey'] | 'punchBar.resumeFromPause' | 'punchBar.resumeFromDoctor' {
+  if (action.type !== 'CLOCK_IN') return action.labelKey
+  if (state === 'PAUSED') return 'punchBar.resumeFromPause'
+  if (state === 'AT_DOCTOR') return 'punchBar.resumeFromDoctor'
+  return action.labelKey
+}
+
 function isActionEnabled(
   action: AttendancePunchAction,
   state: AttendanceState,
@@ -91,14 +102,15 @@ export function AttendancePunchBar({
         />
       </span>
       {attendanceActions.map((action) => {
-        const { type, labelKey, Icon } = action
-        const label = t(labelKey)
+        const { type, Icon } = action
+        const label = t(resolvePunchLabelKey(action, state))
+        const isPrimary = type === 'CLOCK_IN' && isActionEnabled(action, state, pending || disabled)
 
         return (
           <Button
             key={type}
             type="button"
-            variant="outline"
+            variant={isPrimary ? 'default' : 'outline'}
             size={isCompact && !touchFriendly ? 'sm' : 'default'}
             className={touchFriendly ? 'min-h-11' : undefined}
             disabled={!isActionEnabled(action, state, pending || disabled)}

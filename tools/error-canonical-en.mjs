@@ -75,6 +75,9 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
   LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  ONLINE_BOOKING_SLUG_INVALID: "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
+  PLATFORM_TENANT_NAME_TOO_LONG: "The name may be at most 120 characters long.",
+  PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
@@ -255,6 +258,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The completed record cannot be changed. Check the existing vehicle data.',
   IMPORT_EXISTING_NOT_UPDATED:
     'The record was not updated. Enable “Update existing” if you want to change it.',
+  IMPORT_CUSTOMER_NAME_REQUIRED:
+    'The name is missing. Enter a first name, last name or company.',
+  IMPORT_CUSTOMER_TYPE_UNKNOWN:
+    'Unknown customer type – imported as private.',
   IMPORT_EXTERNAL_ID_REQUIRED:
     'The external ID is missing. Enter an ID for this row.',
   IMPORT_FILE_TOO_LARGE:
@@ -406,6 +413,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
+  INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW:
+    'Workshop invoice drafts are changed in the workshop invoice flow.',
+  INVOICE_LINE_ORDER_MISMATCH:
+    'An invoice line references a workshop line of another order.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
   LABOR_FITMENT_KEY_CONFLICT:
@@ -443,6 +454,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
+  API_KEY_NOT_RENEWABLE: 'Only active API keys can be renewed.',
   PURCHASE_RECEIPT_EXCEEDS_REMAINING:
     'At most {{remaining}} of {{sku}} still open.',
   STOCK_TRANSFER_INSUFFICIENT_STOCK:
@@ -481,6 +493,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Transfers only work within one legal entity.',
   STOCK_TRANSFER_NO_TRANSIT_LOCATION:
     'The sending site has no transit location.',
+  STOCK_TRANSFER_REJECT_REASON_REQUIRED:
+    'Please enter a reason for rejecting.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
@@ -662,4 +676,15 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_INVITE_NOT_PENDING:
     'This member has already signed in. No new invitation is needed.',
   PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',
+  CUSTOMER_NO_CHANGES: 'No changes to save.',
+  DUPLICATE_CUSTOMER: 'A customer with this email or VAT ID already exists.',
+  DUPLICATE_VEHICLE: 'A vehicle with this VIN already exists.',
+  INVOICE_DISCOUNT_INVALID: 'The discount type or value is invalid.',
+  VEHICLE_FIRST_REGISTRATION_DATE_FUTURE: 'The first registration date cannot be in the future.',
+  VEHICLE_FIRST_REGISTRATION_DATE_INVALID: 'The first registration date is invalid.',
+  VEHICLE_INVALID_VIN: 'The VIN must have 17 valid characters (no I, O or Q).',
+  VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON: 'Lowering the mileage needs a reason.',
+  VEHICLE_NOVA_CLASS_INVALID: 'The NoVA class is invalid.',
+  VEHICLE_NO_CHANGES: 'No changes to save.',
+  INVOICE_SOURCE_OWNERSHIP_CHANGED: 'The source changed while posting. Reload and try again.',
 }

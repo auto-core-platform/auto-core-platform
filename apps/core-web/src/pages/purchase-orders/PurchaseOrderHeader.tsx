@@ -7,6 +7,8 @@ import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
 import { InfoHint } from "@/components/ui/info-hint";
+import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
+import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
 import {
@@ -33,6 +35,7 @@ export function PurchaseOrderHeader({
 }) {
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
+  const onDelete = usePurchaseOrderDelete(po.id);
   const access = useAccess();
   const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
   const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
@@ -44,10 +47,10 @@ export function PurchaseOrderHeader({
       onReceive,
       onQuickAdd: () => {},
       onEdit: () => {},
-      onDeleteOrder: () => {},
+      onDeleteOrder: onDelete,
       onDeleteItem: () => {},
     }),
-    [navigate, onMarkAsSent, onSend, onReceive],
+    [navigate, onMarkAsSent, onSend, onReceive, onDelete],
   );
 
   useEffect(() => {
@@ -112,6 +115,8 @@ export function PurchaseOrderHeader({
             className="max-sm:min-h-11"
             showIcon={false}
           />
+
+          <PurchaseOrderMoreMenu action={actions.remove} record={record} runContext={runContext} access={access} />
         </>
       }
     />

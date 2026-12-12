@@ -36,3 +36,16 @@ describe('Tooltip', () => {
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
   })
 })
+
+describe('Tooltip motion (AUT-2270)', () => {
+  it('keeps the open animation and switches it off under reduced motion', async () => {
+    renderTooltip()
+    act(() => screen.getByRole('button', { name: 'Trigger' }).focus())
+
+    const content = document.querySelector('[data-radix-popper-content-wrapper] > div') as HTMLElement
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument()
+    expect(content.className).toContain('data-[state=open]:animate-in')
+    expect(content.className).toContain('motion-reduce:data-[state=open]:animate-none')
+    expect(content.className).toContain('motion-reduce:data-[state=closed]:animate-none')
+  })
+})

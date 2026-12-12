@@ -60,7 +60,7 @@ export async function runGetStaffAvailability(
   const [onLeaveIds, presentIds, scheduledHours] = await Promise.all([
     loadOnLeaveEmployeeIds(deps.prisma, tenantId, employeeIds, date),
     loadPresentNowEmployeeIds(deps.prisma, tenantId, employeeIds),
-    loadScheduledHoursForDate(deps.workSchedule, tenantId, employeeIds, date),
+    loadScheduledHoursForDate(deps.prisma, tenantId, employeeIds, date),
   ]);
 
   return {

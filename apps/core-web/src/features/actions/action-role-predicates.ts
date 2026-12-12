@@ -235,6 +235,10 @@ export function canCreateEmployee(access: Access | null | undefined): boolean {
   return can(access, 'employee.create')
 }
 
+export function canUpdateEmployee(access: Access | null | undefined): boolean {
+  return can(access, 'employee.update')
+}
+
 /** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
 export function canManageHr(access: Access | null | undefined): boolean {
   return can(access, 'hr.leave.update')
@@ -353,4 +357,9 @@ export function canPrepareTyreSet(access: Access | null | undefined): boolean {
 /** The backend lets TECH (inspect, no tyre.set.read) read the prepare list, so either permission opens it. */
 export function canOpenTyrePrepareList(access: Access | null | undefined): boolean {
   return canAny(access, ['tyre.set.read', 'tyre.set.inspect'])
+}
+
+/** Opens a record's change history in the audit log (backend: `audit.read`). */
+export function canReadAuditHistory(access: Access | null | undefined): boolean {
+  return can(access, 'audit.read')
 }

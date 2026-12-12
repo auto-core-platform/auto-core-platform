@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 const SMALL_LIMITS = { maxCsvBytes: 100, maxDocumentsPerRun: 2 };
 const mockSerialize = jest.fn<(input: unknown) => unknown>();
 const mockFlatten = jest.fn<(candidates: unknown[]) => unknown[]>();
+const mockCollectBlockers = jest.fn<(candidates: unknown[]) => unknown[]>();
 const mockLoadCandidates = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
 
 jest.unstable_mockModule('../../site/site.authorization.js', () => ({
@@ -30,7 +34,7 @@ jest.unstable_mockModule('./accounting-export-candidates.js', () => ({
   loadAccountingExportCandidates: mockLoadCandidates,
   loadTenantOwnershipBlockers: async () => [],
   flattenBookingRows: mockFlatten,
-  collectUniqueBlockers: () => [],
+  collectUniqueBlockers: mockCollectBlockers,
   buildManifestDocuments: () => [],
   computeSignedTotals: () => ({}),
 }));
@@ -130,6 +134,7 @@ function buildService(createImpl: Fn = async () => existingRow) {
 describe('AccountingExportService.generate (characterisation)', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    mockCollectBlockers.mockReturnValue([]);
     mockLoadCandidates.mockResolvedValue([{}]);
     mockFlatten.mockReturnValue([{}]);
     mockSerialize.mockReturnValue({
@@ -297,5 +302,48 @@ describe('AccountingExportService.list (characterisation)', () => {
     const none = await list({ search: 'nope' });
     expect(none.data).toEqual([]);
     expect(none.meta).toEqual({ total: 0, page: 1, limit: 25, pageCount: 1 });
+  });
+});
+
+describe('AUT-2226: unwritable booking text blocks preview and generate', () => {
+  const blocker = {
+    code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+    message: 'Booking text of BV-101 cannot be written to the export file.',
+    documentId: 'tx-1',
+    documentKind: 'STOCK_ADJUSTMENT',
+    documentNumber: 'BV-101',
+  };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    // A candidate the real loader blocked: no rows, one blocker.
+    mockLoadCandidates.mockResolvedValue([
+      { id: 'tx-1', kind: 'STOCK_ADJUSTMENT', rows: [], blockers: [blocker] },
+    ]);
+    mockCollectBlockers.mockReturnValue([blocker]);
+    mockFlatten.mockReturnValue([]);
+  });
+
+  it('preview reports the blocker and canGenerate false', async () => {
+    const { service } = buildService();
+
+    const result = await service.preview(dto);
+
+    expect(result.blockers).toEqual([blocker]);
+    expect(result.canGenerate).toBe(false);
+  });
+
+  it('generate answers 422 EXPORT_BLOCKED and never serializes', async () => {
+    const { service, accountingExport, tx } = buildService();
+    accountingExport.findFirst.mockResolvedValue(null);
+
+    const error = await service.generate(dto as never).catch((e) => e);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+      { code: 'EXPORT_BLOCKED', blockers: [blocker] },
+    );
+    expect(mockSerialize).not.toHaveBeenCalled();
+    expect(tx.accountingExport.create).not.toHaveBeenCalled();
   });
 });

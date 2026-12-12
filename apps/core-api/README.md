@@ -130,6 +130,11 @@ npm run db:seed:ui-audit --workspace=core-api
   every pick line (`UIA-WO-11` keeps a Fehlmenge on `WB-1034-BOS`), `UIA-WO-10` fully and `UIA-WO-11`
   partly staged (plus a REQUESTED part line). `quantity_reserved` outside bins and totes is reset to 0,
   because reservations only exist on bins. The default fixtures of `prisma db seed` stay unchanged.
+- Legacy open items (`/finance/legacy-open-items`, AUT-1370): one snapshot of 64 items with an `as of`
+  date three days back. It runs through the import apply logic (`applyLegacyOpenItemRow`,
+  `publishOpenItemSnapshot`), so the migration run is APPLIED and current. It covers overdue, not due,
+  partly paid, credit memo and payment (negative remaining), no due date, instalments, remaining 0 and
+  one customer with 55 items (second page). The list hides the settled item (remaining 0) until "show settled" is on. Upload staging (GCS) is not needed. A second run adds nothing.
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
 - Accounting export (`/finance/accounting-export-readiness`, AUT-1312): the demo legal entity gets an
@@ -138,6 +143,9 @@ npm run db:seed:ui-audit --workspace=core-api
   stock adjustments (`UIA-AEX stock adjustment`) lie in the export scope, one this month and one on the
   last day of last month. The lock date is set to the end of last month (only if empty), so preview and
   create work for last month, while this month shows the period lock. `ui-audit:up` sets the RZL release flag.
+- Order from a parts requisition (AUT-1578): workshop order `UIA-WO-11` gets a missing part line (`AF-1006-BOS`, 2 pcs)
+  with a requisition and a SENT purchase order whose item is linked to that reservation (status ORDERED), so
+  `parts_reservations` is not empty and receiving into the job tote and the locks on reserved items can be tried.
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
 - Workshop KPIs (`/workshop/reports/kpis`, dashboard card): every active mechanic (Vienna, and
   Stefan Wallner in Graz) gets invoiced `UIA-KPI-` orders from the first day of the previous month

@@ -11,6 +11,7 @@
     "approve": "Approve",
     "reject": "Reject",
     "cancelTransfer": "Cancel transfer",
+    "cancelTransferTrigger": "Cancel transfer",
     "keepRequest": "Keep request",
     "keepTransfer": "Keep transfer",
     "receiveStock": "Receive",
@@ -96,7 +97,6 @@
   },
   "itemInfoCard": {
     "title": "Item Info",
-    "idLabel": "ID: {{id}}",
     "skuLockedHint": "SKU is locked to preserve traceability across documents.",
     "brand": "Brand",
     "selectBrand": "Select brand",
@@ -539,7 +539,9 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines",
+        "lines": "Parts",
+        "linesMore": "+{{count}} more",
+        "linesAll": "All parts",
         "receiptProgress": "Receipt"
       },
       "partialApproval": "Partial"
@@ -576,6 +578,8 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
+      "receiveQtyRequired": "Quantity missing",
+      "destinationBinRequired": "Select a bin",
       "destinationFixed": "Destination fixed",
       "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
       "destinationFixedAria": "Note on the fixed destination bin",
@@ -594,7 +598,13 @@
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
-        "reasonOptional": "Reason (optional)"
+        "reason": "Reason",
+        "reasonQuickLabel": "Quick pick",
+        "quickReasons": {
+          "outOfStock": "Out of stock",
+          "needed": "Needed ourselves",
+          "wrongPart": "Wrong part"
+        }
       },
       "returnDialog": {
         "title": "Return unreceived stock?",
@@ -673,6 +683,7 @@
       "addParts": "Add parts",
       "searchPartsPlaceholder": "Search by SKU or name…",
       "noMatchingParts": "No matching parts.",
+      "partResultsAria": "Matching parts",
       "partAlreadyAdded": "Part already added to this transfer request",
       "swapSites": "Swap sites",
       "selectBothSites": "Select both from and to sites",
@@ -730,7 +741,9 @@
         "new": "Not stored",
         "inStorage": "In storage",
         "onVehicle": "On Vehicle",
-        "disposed": "Disposed"
+        "disposed": "Disposed",
+        "fee": "Fee",
+        "feeOpen": "Fee open"
       },
       "columns": {
         "number": "Number",
@@ -1006,6 +1019,9 @@
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
     },
+    "fee": {
+      "option": "Storage fee {{amount}} on order"
+    },
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",
       "confirm": "Use anyway",
@@ -1064,5 +1080,16 @@
     "none": "No revenue group",
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Could not load revenue groups."
+  },
+  "priceMargin": {
+    "figures": "Markup {{markup}} · Margin {{margin}}",
+    "belowCost": "Retail price is below cost."
+  },
+  "retailSuggestion": {
+    "text": "Retail per rule “{{rule}}”: {{price}}",
+    "apply": "Apply",
+    "receiveText": "New retail per rule: {{price}} (now {{current}}) – update with the receipt",
+    "receiveApplied": "Retail price updated",
+    "receiveFailed": "Receipt booked, retail price could not be updated"
   }
 }

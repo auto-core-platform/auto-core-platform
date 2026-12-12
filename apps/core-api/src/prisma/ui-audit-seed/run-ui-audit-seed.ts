@@ -10,8 +10,8 @@
  * file is compiled with the app and runs from `dist/` (the npm script builds first).
  *
  * List routes that can look empty (see the README section "UI audit demo seed"):
- * - /finance/legacy-open-items: filled only by a legacy data migration import (ImportJob), which
- *   the demo tenant never ran.
+ * - /finance/legacy-open-items: filled by one demo snapshot (AUT-1370) that runs through the real
+ *   open-item import apply logic (migration run APPLIED, 64 items, customer `moser` has 55).
  * - /finance/accounting-export-readiness: defaults to the previous calendar month (closed by the lock
  *   date, holds the `UIA-KPI-` invoices and one stock adjustment: preview and create work there).
  *   The current month is open and shows exportable and blocked documents (AUT-1312).
@@ -20,6 +20,10 @@
  */
 import 'dotenv/config';
 import type { INestApplication } from '@nestjs/common';
+import { assertUiAuditSeedAllowed } from './ui-audit-env-guard.js';
+
+// Before anything is loaded or written: only a local database and NODE_ENV test/development (AUT-1277).
+assertUiAuditSeedAllowed(process.env.NODE_ENV, process.env);
 
 // Sent, approved and declined estimates need the send path. The seed never emails the customer
 // (notifyCustomerByEmail stays false); the flag only unlocks the state transition in this process.

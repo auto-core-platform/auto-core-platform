@@ -1,29 +1,26 @@
-import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { EmployeeTable } from '@/components/hr/EmployeeTable'
 import { Button } from '@/components/ui/button'
-import { canCreateEmployee } from '@/features/actions/action-role-predicates'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
+/** Employees are maintained in one place (HR); the settings tab only points there (AUT-1412). */
 export function EmployeeSettingsTab() {
   const { t } = useTranslation('settings')
-  const [createOpen, setCreateOpen] = React.useState(false)
   const access = useAccess()
+  const canOpenHr = can(access, 'employee.read')
   return (
-    <div className='space-y-4'>
-      {canCreateEmployee(access) ? (
-        <div className='flex justify-end'>
-          <Button type='button' onClick={() => setCreateOpen(true)}>{t('employees.createButton')}</Button>
-        </div>
+    <div className='space-y-4' data-testid='employee-settings-link'>
+      <p className='text-sm text-muted-foreground'>
+        {canOpenHr ? t('employees.movedHint') : t('employees.movedHintNoAccess')}
+      </p>
+      {canOpenHr ? (
+        <Button asChild className='min-h-11'>
+          <Link to={APP_ROUTE_PATHS.hrEmployees}>{t('employees.openHr')}</Link>
+        </Button>
       ) : null}
-
-      <EmployeeTable
-        canEditHr={can(access, 'hr.leave_balance.update')}
-        createOpen={createOpen}
-        onCreateOpenChange={setCreateOpen}
-      />
     </div>
   )
 }
