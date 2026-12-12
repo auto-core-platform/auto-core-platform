@@ -388,15 +388,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     resetForm: () => setFormState(defaultFormState),
   })
 
-  const { duplicate, openDuplicate, reactivateDuplicate } = useEmployeeDuplicate({
-    createOpen,
-    name: formState.name,
-    onCreateOpenChange,
-    openDetails,
-    runUpdate,
-    resetForm: () => setFormState(defaultFormState),
-  })
-
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
       {
