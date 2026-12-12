@@ -51,6 +51,25 @@ describe('GewaehrleistungDueList', () => {
     expect(screen.getAllByText('Example Car · 2020')[0]).toBeInTheDocument()
   })
 
+  it('reads the due window from ?days= and falls back to 30 for invalid values', () => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+    const view = (url: string) => (
+      <MemoryRouter initialEntries={[url]}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>
+    )
+    const { unmount } = render(view('/vehicles/gewaehrleistung-due?days=90'))
+    expect(screen.getByLabelText('Zeitraum')).toHaveValue('90')
+    unmount()
+    render(view('/vehicles/gewaehrleistung-due?days=45'))
+    expect(screen.getByLabelText('Zeitraum')).toHaveValue('30')
+  })
+
   it('uses the same Basisfrist and Vermutungsfrist terms as the vehicle card', () => {
     vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
       infinite: false,
