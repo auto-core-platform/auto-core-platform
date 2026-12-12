@@ -62,6 +62,7 @@ test.describe('Bank reconciliation ignore reason (AUT-1320)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     const errors = await openPage(page, bodies)
 
+    await page.getByRole('option').first().click()
     await page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }).click()
     const input = page.getByRole('textbox', { name: deFinance.bankReconciliation.ignoreDialog.customLabel })
     await expect(input).toBeVisible()
