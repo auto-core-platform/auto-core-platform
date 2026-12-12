@@ -540,6 +540,29 @@ test.describe('AUT-663: global search palette', () => {
     expect(errors).toEqual([])
   })
 
+  for (const [term, option, tab] of [
+    ['Standzeit', /Standzeit-Bericht öffnen/, 'age'],
+    ['Rohertrag', /Rohertrag-Bericht öffnen/, 'margin'],
+  ] as const) {
+    test(`AUT-1730: WHEN Cmd+K searches "${term}" THEN the report opens on its tab`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      await mockSearch(page, [], async () => [])
+      await page.goto('/dashboard')
+
+      const input = await openPalette(page)
+      await input.fill(term)
+      const action = page.getByRole('option', { name: option })
+      await expect(action).toBeVisible()
+      await testInfo.attach(`stock-report-${tab}-palette-de-dashboard`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await action.click()
+      await expect(page).toHaveURL(tab === 'margin' ? /\/vehicle-stock\/reports\?tab=margin/ : /\/vehicle-stock\/reports/)
+      expect(errors).toEqual([])
+    })
+  }
+
   test('keeps typed text in the input and filters the results', { tag: ['@smoke'] }, async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests, async ({ q }) => {

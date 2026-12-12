@@ -92,9 +92,16 @@
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests"
   },
+  "navReportActions": {
+    "age": "Open stock age report",
+    "margin": "Open gross margin report"
+  },
   "navKeywords": {
     "workshopPick": "Pick list picking parts staging commission parts service",
-    "openCampaigns": "recall campaign manufacturer action recall code"
+    "openCampaigns": "recall campaign manufacturer action recall code",
+    "vehicleStockReports": "stock age days in stock long-term stock gross margin profit inventory value Standzeit Rohertrag Langsteher Marge",
+    "vehicleStockReportAge": "stock age days in stock long-term stock inventory value report Standzeit Langsteher",
+    "vehicleStockReportMargin": "gross margin profit report Rohertrag Marge"
   },
   "search": {
     "label": "Search",
