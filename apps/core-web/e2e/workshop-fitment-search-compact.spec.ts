@@ -51,7 +51,8 @@ async function openFitmentSearch(page: Page, language: 'de' | 'en', vehicle: Rec
     ),
   )
   await workshop.gotoOrder('WS-COMPACT-001')
-  await workshop.openTask('General Inspection')
+  // WorkshopPOM.openTask waits for a German placeholder, so open the task row directly for EN.
+  await page.locator('[data-workshop-task-row="true"]').filter({ hasText: 'General Inspection' }).first().click()
   await page.getByTestId('open-fitment-search-button').first().click()
   return page.getByRole('dialog')
 }
