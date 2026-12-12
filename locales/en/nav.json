@@ -63,7 +63,7 @@
     "pickerlDue": "Pickerl due",
     "gewaehrleistungDue": "Statutory warranty due",
     "vehicleStock": "Vehicle Stock",
-    "vehicleStockReports": "Stock reports",
+    "vehicleStockReports": "Vehicle reports",
     "salesOrders": "Sales Orders",
     "salesInvoices": "Invoices",
     "workshopPick": "Parts Picking",
@@ -92,9 +92,16 @@
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests"
   },
+  "navReportActions": {
+    "age": "Open stock age report",
+    "margin": "Open gross margin report"
+  },
   "navKeywords": {
     "workshopPick": "Pick list picking parts staging commission parts service",
-    "openCampaigns": "recall campaign manufacturer action recall code"
+    "openCampaigns": "recall campaign manufacturer action recall code",
+    "vehicleStockReports": "stock age days in stock long-term stock gross margin profit inventory value Standzeit Rohertrag Langsteher Marge",
+    "vehicleStockReportAge": "stock age days in stock long-term stock inventory value report Standzeit Langsteher",
+    "vehicleStockReportMargin": "gross margin profit report Rohertrag Marge"
   },
   "search": {
     "label": "Search",
@@ -205,9 +212,18 @@
     "quickActions": {
       "navigate": "Navigate",
       "create": "Create",
+      "createKeywords": "new create add make",
       "createWorkOrder": {
         "label": "Create workshop order",
         "description": "Open intake for a new workshop order."
+      },
+      "createCustomer": {
+        "label": "Create customer",
+        "description": "Capture a new customer."
+      },
+      "createVehicle": {
+        "label": "Create vehicle",
+        "description": "Capture a new vehicle."
       },
       "createAppointment": {
         "label": "Create appointment",

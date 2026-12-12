@@ -271,4 +271,7 @@ export class UnbilledReceiptItemDto {
 
   @ApiProperty()
   lastUnitCost!: number;
+
+  @ApiProperty({ description: 'Catalog unit of the item (pcs, l, m, kg, set)' })
+  unit!: string;
 }

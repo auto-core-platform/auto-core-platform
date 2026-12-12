@@ -325,10 +325,11 @@ export function useCreateEmployeeLeave() {
 export function useCancelLeave() {
   const queryClient = useQueryClient()
 
-  return useMutation<LeaveRequest, HrApiError, string>({
-    mutationFn: async (id) => {
+  return useMutation<LeaveRequest, HrApiError, { id: string; reason?: string }>({
+    mutationFn: async ({ id, reason }) => {
       const response = await fetchWithAuth(`${HR_API}/leave/${id}/cancel`, {
         method: 'POST',
+        ...(reason ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) } : {}),
       })
       return parseHrResponse<LeaveRequest>(response)
     },

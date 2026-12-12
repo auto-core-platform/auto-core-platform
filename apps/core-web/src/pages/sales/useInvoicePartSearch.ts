@@ -2,12 +2,20 @@ import * as React from "react"
 
 import { useInventory } from "@/api/inventory"
 import type { InventoryItem } from "@/api/types"
-import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import type { InvoiceEditorItem, useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 
 const DEFAULT_TAX_RATE = 20
 
+/** A quantity of zero, below zero or not a number is reset to 1 when a part is picked. */
+function hasValidQuantity(quantity: number | undefined): boolean {
+  return typeof quantity === "number" && Number.isFinite(quantity) && quantity > 0
+}
+
 /** The part search for an invoice line: which line it fills and what the user typed. */
-export function useInvoicePartSearch(updateItem: ReturnType<typeof useInvoiceEditor>["updateItem"]) {
+export function useInvoicePartSearch(
+  updateItem: ReturnType<typeof useInvoiceEditor>["updateItem"],
+  items: readonly Pick<InvoiceEditorItem, "quantity">[],
+) {
   const [partSearchOpen, setPartSearchOpen] = React.useState(false)
   const [activeRowIndex, setActiveRowIndex] = React.useState<number | null>(null)
   const [inventorySearch, setInventorySearch] = React.useState("")
@@ -22,9 +30,11 @@ export function useInvoicePartSearch(updateItem: ReturnType<typeof useInvoiceEdi
     if (activeRowIndex !== null) {
       updateItem(activeRowIndex, {
         catalog_item_id: item.id,
+        sku: item.sku,
         description: item.name,
         unit_price: item.price,
         tax_rate: DEFAULT_TAX_RATE,
+        ...(hasValidQuantity(items[activeRowIndex]?.quantity) ? {} : { quantity: 1 }),
       })
     }
     setPartSearchOpen(false)

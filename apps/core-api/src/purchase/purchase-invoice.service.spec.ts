@@ -92,7 +92,7 @@ describe('PurchaseInvoiceService', () => {
           purchase_order_id: 'po-1',
           purchase_order: { order_number: 'PO-2026-0001' },
           catalog_item_id: 'ci-1',
-          catalog_item: { name: 'Brake Pad' },
+          catalog_item: { name: 'Brake Pad', unit: 'l' },
           quantity_received: 10,
           quantity_invoiced: 2,
           unit_cost: 45,
@@ -103,7 +103,7 @@ describe('PurchaseInvoiceService', () => {
           purchase_order_id: 'po-1',
           purchase_order: { order_number: 'PO-2026-0001' },
           catalog_item_id: 'ci-2',
-          catalog_item: { name: 'Oil Filter' },
+          catalog_item: { name: 'Oil Filter', unit: 'pcs' },
           quantity_received: 5,
           quantity_invoiced: 5, // Fully invoiced
           unit_cost: 15,
@@ -117,6 +117,7 @@ describe('PurchaseInvoiceService', () => {
       expect(result[0].purchaseOrderItemId).toBe('poi-1');
       expect(result[0].quantityPending).toBe(8);
       expect(result[0].purchaseOrderNumber).toBe('PO-2026-0001');
+      expect(result[0].unit).toBe('l');
     });
   });
 

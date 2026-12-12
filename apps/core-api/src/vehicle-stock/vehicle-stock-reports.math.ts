@@ -56,12 +56,13 @@ export function calculateGrossMargin(
   return salePrice.sub(costBasisSnapshot);
 }
 
+/** Margin as a percentage of the net sale price (trade margin), not of the cost basis (mark-up). */
 export function calculateMarginPercent(
   grossMargin: Prisma.Decimal,
-  costBasisSnapshot: Prisma.Decimal,
+  salePrice: Prisma.Decimal,
 ): Prisma.Decimal {
-  if (costBasisSnapshot.isZero()) return new Prisma.Decimal(0);
-  return grossMargin.mul(100).div(costBasisSnapshot);
+  if (salePrice.isZero()) return new Prisma.Decimal(0);
+  return grossMargin.mul(100).div(salePrice);
 }
 
 export type AskingPriceSource = 'LISTING' | 'SALE_DRAFT';

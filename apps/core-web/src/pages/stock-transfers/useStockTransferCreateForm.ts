@@ -8,6 +8,7 @@ import { useMySites, useSiteDirectory } from '@/api/sites'
 import { buildMemberSiteIdSet, canSuggestSourceBin, resolveDefaultToSiteId } from './stock-transfer-permissions'
 import { useTransferPartStock } from './useTransferPartStock'
 import type { DraftLine } from './stock-transfer-create-parts'
+import { EMPTY_TRANSFER_CONTEXT, type TransferContextDraft } from './stock-transfer-context-fields'
 
 /** Optional start values, e.g. from the item detail: source site and one part with its quantity. */
 export type StockTransferCreatePrefill = {
@@ -68,7 +69,9 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     siteDirectory.map((site) => site.id),
   )
   const [searchQuery, setSearchQuery] = useState('')
+  const [focusLineId, setFocusLineId] = useState<string | null>(null)
   const [lines, setLines] = useState<DraftLine[]>(() => initialDraft(prefill).lines)
+  const [context, setContext] = useState<TransferContextDraft>(EMPTY_TRANSFER_CONTEXT)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
   const { data: locations = [] } = useLocations({ enabled: open && showSourceBin })
@@ -85,11 +88,13 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     setToSiteId(defaultToSiteId)
     setSearchQuery('')
     setLines(initial.lines)
+    setContext(EMPTY_TRANSFER_CONTEXT)
   }
 
   const addLine = (item: { id: string; sku: string; name: string }) => {
     if (lines.some((line) => line.catalogItemId === item.id)) {
       toast.error(t('inventory:stockTransfers.create.partAlreadyAdded'))
+      setSearchQuery('')
       return
     }
     setLines((current) => [
@@ -97,6 +102,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
       { catalogItemId: item.id, sku: item.sku, name: item.name, requestedQty: '1' },
     ])
     setSearchQuery('')
+    setFocusLineId(item.id)
   }
 
   const updateLine = (catalogItemId: string, patch: Partial<DraftLine>) =>
@@ -110,6 +116,10 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     searchQuery,
     setSearchQuery,
     lines,
+    context,
+    updateContext: (patch: Partial<TransferContextDraft>) => setContext((current) => ({ ...current, ...patch })),
+    focusLineId,
+    clearFocusLine: () => setFocusLineId(null),
     addLine,
     updateLine,
     reset,

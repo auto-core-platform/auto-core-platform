@@ -15,7 +15,7 @@ export function useLeaveBookedToast(employees: ToastEmployee[], onShowMonth?: (m
 
   const undo = async (id: string) => {
     try {
-      await cancelLeave.mutateAsync(id)
+      await cancelLeave.mutateAsync({ id })
       toast.success(t('leave.bookedToast.undone'))
     } catch (error) {
       toast.error(getErrorMessage(error, t('leave.bookedToast.undoFailed')))

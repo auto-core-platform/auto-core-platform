@@ -20,6 +20,7 @@ import type {
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
+import { assertStockTransferQtysWithinLimit } from './stock-transfer-quantity.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import { StockTransferCommitService } from './stock-transfer-commit.service.js';
@@ -38,7 +39,7 @@ import {
 } from './stock-transfer-errors.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
 import { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
-import { attachLineBins } from './stock-transfer-bins.js';
+import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 
@@ -56,6 +57,7 @@ export class StockTransferMutationService {
   ) {}
 
   async create(dto: CreateStockTransferDto): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(dto.lines.map((l) => l.requestedQty));
     const access = await this.accessService.loadCallerAccess();
     if (dto.fromSiteId === dto.toSiteId) {
       throw new UnprocessableEntityException(
@@ -91,6 +93,25 @@ export class StockTransferMutationService {
           throw new UnprocessableEntityException(
             'Stock transfers cannot cross legal entities (same-GmbH only).',
           );
+        }
+
+        if (dto.workshopOrderId) {
+          const order = await tx.workshopOrder.findFirst({
+            where: {
+              tenant_id: access.tenantId,
+              id: dto.workshopOrderId,
+              OR: [
+                { site_id: null },
+                { site_id: { in: [...access.accessBySite.keys()] } },
+              ],
+            },
+            select: { id: true },
+          });
+          if (!order) {
+            throw new BadRequestException(
+              'The workshop order does not exist in this tenant.',
+            );
+          }
         }
 
         const catalogItemIds = [
@@ -131,6 +152,11 @@ export class StockTransferMutationService {
             status: StockTransferStatus.REQUESTED,
             version: 1,
             requested_by_user_id: access.userId,
+            note: dto.note?.trim() || null,
+            needed_by: dto.neededBy
+              ? new Date(`${dto.neededBy}T00:00:00.000Z`)
+              : null,
+            workshop_order_id: dto.workshopOrderId ?? null,
             // tenant_id / from_site_id / to_site_id are columns of the composite
             // transfer relation: Prisma fills them from the parent on a nested
             // create and rejects them as unknown arguments (AUT-466).
@@ -148,6 +174,7 @@ export class StockTransferMutationService {
         });
 
         await attachLineBins(tx, access.tenantId, [transfer]);
+        await attachWorkshopOrders(tx, access.tenantId, [transfer]);
         return transfer;
       },
       'REQUESTED',
@@ -158,6 +185,9 @@ export class StockTransferMutationService {
     id: string,
     dto: ApproveStockTransferDto,
   ): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(
+      dto.lines?.map((l) => l.approvedQty) ?? [],
+    );
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines?.map((line) => line.id) ?? []);
 
@@ -258,6 +288,8 @@ export class StockTransferMutationService {
     dto: RejectStockTransferDto,
   ): Promise<SerializedStockTransfer> {
     const access = await this.accessService.loadCallerAccess();
+    // AUT-1683: the requesting site must see why; blank after trim counts as missing.
+    const reason = dto.reason?.trim();
 
     return this.commitService.commitTransfer(
       access,
@@ -274,6 +306,13 @@ export class StockTransferMutationService {
           );
         }
 
+        if (!reason) {
+          throw transferError(
+            'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
+            'A reason is required to reject a transfer request.',
+          );
+        }
+
         const guarded = await tx.stockTransfer.updateMany({
           where: {
             id,
@@ -284,7 +323,7 @@ export class StockTransferMutationService {
           data: {
             status: StockTransferStatus.REJECTED,
             version: { increment: 1 },
-            reject_reason: dto.reason ?? null,
+            reject_reason: reason,
           },
         });
         this.assertSingleUpdate(
@@ -462,6 +501,7 @@ export class StockTransferMutationService {
     id: string,
     dto: ReceiveStockTransferDto,
   ): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(dto.lines.map((l) => l.receiveQty));
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines.map((line) => line.id));
 
@@ -647,6 +687,7 @@ export class StockTransferMutationService {
     id: string,
     dto: ReturnStockTransferDto,
   ): Promise<SerializedStockTransfer> {
+    assertStockTransferQtysWithinLimit(dto.lines.map((l) => l.returnQty));
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines.map((line) => line.id));
 

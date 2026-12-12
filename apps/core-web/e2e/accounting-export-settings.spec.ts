@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { expectNoPageScroll } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
@@ -33,6 +34,13 @@ async function installAccountingExportMocks(
     profileCode?: string;
     profileFiscalMonth?: number | null;
     tenantFiscalMonth?: number;
+    requiredSourceCategories?: Array<{
+      key: string;
+      label: string;
+      taxMode: 'STANDARD' | 'MARGIN_SCHEME';
+      taxRate: string;
+      suggestedRevenueAccount: string | null;
+    }>;
   } = {},
 ): Promise<ExportMocks> {
   const mockEntity = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH' });
@@ -42,6 +50,9 @@ async function installAccountingExportMocks(
     profile_code: options.profileCode ?? 'ACP-DATEV-DE-EUR-1',
     fiscal_year_start_month: options.profileFiscalMonth === undefined ? 1 : options.profileFiscalMonth,
     version: 2,
+    ...(options.requiredSourceCategories
+      ? { required_source_categories: options.requiredSourceCategories }
+      : {}),
     mapping_readiness: {
       is_ready: true,
       missing_fields: [],
@@ -318,6 +329,74 @@ test.describe('Accounting export settings', () => {
         expect(consoleErrors).toEqual([]);
       });
     }
+  }
+
+  for (const language of ['de', 'en'] as const) {
+    test(`AUT-1654: fixed source categories are translated by key, revenue groups stay as delivered (${language})`, async ({ page }, testInfo) => {
+      const mappings = (language === 'de' ? DE_SETTINGS : enSettings).legalEntities.profile.mappings;
+      const fixed = mappings.fixedCategories;
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript(
+        ({ key, value }) => window.localStorage.setItem(key, value),
+        { key: UI_LANGUAGE_STORAGE_KEY, value: language },
+      );
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, {
+        requiredSourceCategories: [
+          { key: 'labor', label: 'Labor / workshop services', taxMode: 'STANDARD', taxRate: '20', suggestedRevenueAccount: null },
+          { key: 'manual_line', label: 'Manual invoice lines', taxMode: 'STANDARD', taxRate: '20', suggestedRevenueAccount: null },
+          { key: 'vehicle_margin', label: 'Vehicle margin scheme', taxMode: 'MARGIN_SCHEME', taxRate: '0', suggestedRevenueAccount: null },
+          { key: 'revenue_group:1', label: 'Parts / Goods 20%', taxMode: 'STANDARD', taxRate: '20', suggestedRevenueAccount: null },
+        ],
+      });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      for (const label of [fixed.labor, fixed.manual_line, fixed.vehicle_margin, 'Parts / Goods 20%']) {
+        await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+      }
+      await expect(page.getByText(/legalEntities\.profile\.mappings/)).toHaveCount(0);
+      if (language === 'de') {
+        await expect(page.getByText('Labor / workshop services')).toHaveCount(0);
+        await expect(page.getByText('Manual invoice lines')).toHaveCount(0);
+        await expect(page.getByText('Vehicle margin scheme')).toHaveCount(0);
+      }
+      await page.getByText('Parts / Goods 20%', { exact: true }).first().scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-1654-fixed-source-categories-${language}-375`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  for (const width of [375, 390] as const) {
+    test(`AUT-1658: WHEN the RZL profile opens at ${width}px THEN the suggested-codes button wraps, is at least 44px high and the page does not scroll sideways`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      const button = page.getByRole('button', { name: DE_SETTINGS.legalEntities.profile.rzl.useSuggested });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeVisible();
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width, `button extends past ${width}px`).toBeLessThanOrEqual(width);
+      expect(box.height, `button below 44px at ${width}px`).toBeGreaterThanOrEqual(44);
+      await expectNoPageScroll(page);
+      await testInfo.attach(`aut-1658-rzl-suggested-codes-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
   }
 
   test('403 preview shows scope message without leaking totals', async ({ page }) => {

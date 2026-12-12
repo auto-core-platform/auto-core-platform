@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { InventoryItem } from "@/api/types"
+import { formatCurrency } from "@/lib/format/display"
 import {
   CommandDialog,
   CommandEmpty,
@@ -52,9 +53,14 @@ export function InvoicePartSearchDialog({
                   {t('invoiceEditor.partSearch.stockLine', {
                     sku: part.sku,
                     quantity: part.quantity_available,
-                    price: part.price,
+                    price: formatCurrency(part.price),
                   })}
                 </span>
+                {part.quantity_available <= 0 && (
+                  <span className="text-xs font-medium text-destructive">
+                    {t('invoiceEditor.partSearch.outOfStock')}
+                  </span>
+                )}
               </div>
             </CommandItem>
           ))}

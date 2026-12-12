@@ -11,10 +11,13 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "cancelTransfer": "Umlagerung stornieren",
+    "cancelTransferTrigger": "Stornieren",
     "keepRequest": "Anfrage behalten",
     "keepTransfer": "Umlagerung behalten",
     "receiveStock": "Empfangen",
     "returnUnreceived": "Nicht empfangene zurückbuchen",
+    "printPackingSlip": "Packzettel drucken",
+    "printDeliveryNote": "Lieferschein drucken",
     "printTag": "Etikett drucken",
     "checkIn": "Einlagern",
     "checkOut": "Auslagern",
@@ -538,8 +541,12 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen",
-        "receiptProgress": "Empfang"
+        "lines": "Teile",
+        "linesMore": "+{{count}} weitere",
+        "linesAll": "Alle Teile",
+        "receiptProgress": "Empfang",
+        "neededBy": "Benötigt bis",
+        "workshopOrder": "Auftrag"
       },
       "partialApproval": "Teilmenge"
     },
@@ -551,6 +558,7 @@
       "loading": "Umlagerung wird geladen…",
       "notFound": "Umlagerung nicht gefunden",
       "backAriaLabel": "Zurück zu Umlagerungen",
+      "documentError": "Dokument konnte nicht erstellt werden",
       "requestedAt": "Angefragt am {{date}}",
       "routeTitle": "Route",
       "from": "Von",
@@ -595,7 +603,13 @@
       "rejectDialog": {
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
-        "reasonOptional": "Grund (optional)"
+        "reason": "Grund",
+        "reasonQuickLabel": "Schnellauswahl",
+        "quickReasons": {
+          "outOfStock": "Nicht vorrätig",
+          "needed": "Selbst benötigt",
+          "wrongPart": "Falsches Teil"
+        }
       },
       "returnDialog": {
         "title": "Nicht empfangene Ware zurückbuchen?",
@@ -663,7 +677,10 @@
       },
       "approveSourceBin": "Quell-Lagerplatz (optional)",
       "approveQtyLabel": "Freigeben: {{part}}",
-      "partialApproval": "Teilmenge"
+      "partialApproval": "Teilmenge",
+      "neededBy": "Benötigt bis",
+      "workshopOrder": "Werkstattauftrag",
+      "note": "Notiz"
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -674,6 +691,7 @@
       "addParts": "Teile hinzufügen",
       "searchPartsPlaceholder": "Nach SKU oder Bezeichnung suchen…",
       "noMatchingParts": "Keine passenden Teile.",
+      "partResultsAria": "Trefferliste",
       "partAlreadyAdded": "Teil ist bereits in dieser Anfrage",
       "swapSites": "Standorte tauschen",
       "selectBothSites": "Bitte wählen Sie Quell- und Zielstandort",
@@ -688,7 +706,12 @@
       "sourceBinAria": "Quell-Lagerplatz für {{sku}}",
       "availableAtSource": "Quelle: {{qty}} Stk.",
       "availableAtDest": "Ziel: {{qty}} Stk.",
-      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar"
+      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar",
+      "qtyAboveMax": "Menge höchstens {{max}}",
+      "neededBy": "Benötigt bis",
+      "workshopOrder": "Werkstattauftrag",
+      "note": "Notiz",
+      "notePlaceholder": "Notiz für den Teiledienst (optional)"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",

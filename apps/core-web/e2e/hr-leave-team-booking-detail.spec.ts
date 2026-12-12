@@ -44,7 +44,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
 
     await page.getByRole('button', { name: 'Stornieren' }).click()
     const confirm = page.getByRole('alertdialog')
-    await expect(confirm).toContainText('Diese Urlaubsbuchung wirklich stornieren?')
+    await expect(confirm).toContainText(/Urlaub von Florian Brandl, .* \(2,1 Tage\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
     await testInfo.attach(`hr-leave-team-booking-cancel-confirm-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     await confirm.getByRole('button', { name: 'Stornieren' }).click()
 
@@ -88,7 +88,7 @@ test('AUT-1416: WHEN the detail of a foreign booking is open THEN Cmd+K offers c
   await testInfo.attach('hr-leave-team-booking-palette-cancel-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
   await cancelItem.click()
-  await expect(page.getByRole('alertdialog')).toContainText('Diese Urlaubsbuchung wirklich stornieren?')
+  await expect(page.getByRole('alertdialog')).toContainText(/Urlaub von Florian Brandl, .* \(2,1 Tage\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
 })
 
 test('AUT-1416: WHEN a role without the right has the detail open THEN Cmd+K offers no cancel', async ({ page }) => {

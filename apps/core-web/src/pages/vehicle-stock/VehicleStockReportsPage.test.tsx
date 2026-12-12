@@ -269,9 +269,23 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Marke;Modell;Baujahr')
+      expect(csv).toContain('Status;Eingelagert am;Standzeit (Tage)')
       expect(csv).toContain('Angebotspreis (EUR);Kalk. Rohertrag (EUR);Stellplatz')
-      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;IN_STOCK;95;12345,60;15000,00;181,07;Halle 1')
+      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;Auf Lager;01.07.2026;95;12345,60;15000,00;181,07;Halle 1')
     })
+  })
+
+  it('shows every margin percent with one fixed decimal, right-aligned, and names the base in the header', () => {
+    mockMarginReport([
+      { ...marginSale, id: 's-a', sale_number: 'VS-A', gross_margin_percent: '15.46' },
+      { ...marginSale, id: 's-b', sale_number: 'VS-B', gross_margin_percent: '21.50' },
+    ])
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText(/^15,5\s%$/)).toHaveClass('text-right')
+    expect(table.getByText(/^21,5\s%$/)).toHaveClass('text-right')
+    expect(table.getByRole('button', { name: 'Sortieren nach Rohertrag % v. Umsatz' })).toBeInTheDocument()
   })
 
   it('exports the exact visible invoiced margin rows as German semicolon CSV', async () => {
@@ -279,7 +293,7 @@ describe('VehicleStockReportsPage', () => {
       gross_margin_total: '-500.00', gross_margin_average: '-500.00', gross_margin_known_count: 1,
     })
     vi.mocked(vehicleStockApi.fetchAllVehicleStockMarginRows).mockResolvedValue({
-      rows: [marginSale], capped: false,
+      rows: [marginSale, { ...marginSale, id: 'sale-2', sale_number: 'VS-2', margin_taxed: false }], capped: false,
     })
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
@@ -287,9 +301,9 @@ describe('VehicleStockReportsPage', () => {
     expect(within(screen.getByRole('table')).getByText('Käufer')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('Max Muster')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getAllByText(/^-€\s500,00$/).length).toBeGreaterThanOrEqual(1)
-    expect(within(screen.getByRole('table')).getAllByText(/^-5\s%$/).length).toBeGreaterThanOrEqual(1)
+    expect(within(screen.getByRole('table')).getAllByText(/^-5,0\s%$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getByText('Gebraucht')).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).getByText('Marge')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Differenzbesteuert')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
 
@@ -298,7 +312,9 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Rechnungsdatum;Verkaufsnummer;Marke')
-      expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Marge')
+      expect(csv).toContain('Standzeit bis Verkauf (Tage);Besteuerung')
+      expect(csv).toMatch(/VS-2;.*;40;Regelbesteuert/)
+      expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Differenzbesteuert')
     })
   })
 
@@ -423,6 +439,15 @@ describe('VehicleStockReportsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('age rows link the vehicle and open it on row click', () => {
+    renderWithLocation()
+    const link = within(screen.getByRole('table')).getByRole('link', { name: 'Audi A4 (2020)' })
+    expect(link).toHaveAttribute('href', '/vehicle-stock/vehicle-1')
+
+    fireEvent.click(screen.getAllByRole('cell')[1])
+    expect(screen.getByTestId('location')).toHaveTextContent('/vehicle-stock/vehicle-1')
   })
 
   it('margin rows link sale, vehicle and invoice and open the sale on row click', () => {

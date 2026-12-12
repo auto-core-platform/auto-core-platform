@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -87,6 +88,8 @@ export function SitesSettingsTab() {
     (member) => member.isActive && !memberIdsOnSite.has(member.userId),
   )
 
+  const noMembersLeft = Boolean(tenantMembers) && availableMembers.length === 0
+
   const handleAddMembership = async () => {
     if (!selectedSiteId || !userToAdd) return
 
@@ -144,7 +147,7 @@ export function SitesSettingsTab() {
           <div className="flex flex-col gap-3 md:flex-row md:items-end">
             <div className="grid flex-1 gap-2">
               <Label htmlFor="site-member-add">{t('sites.memberships.addLabel')}</Label>
-              <Select value={userToAdd} onValueChange={setUserToAdd}>
+              <Select value={userToAdd} onValueChange={setUserToAdd} disabled={noMembersLeft}>
                 <SelectTrigger id="site-member-add">
                   <SelectValue placeholder={t('sites.memberships.addPlaceholder')} />
                 </SelectTrigger>
@@ -156,6 +159,14 @@ export function SitesSettingsTab() {
                   ))}
                 </SelectContent>
               </Select>
+              {noMembersLeft ? (
+                <p className="text-sm text-muted-foreground" data-testid="site-members-all-assigned">
+                  {t('sites.memberships.allAssignedHint')}{' '}
+                  <Link to="/settings/team" className="inline-flex min-h-11 items-center font-medium text-primary underline">
+                    {t('sites.memberships.invite')}
+                  </Link>
+                </p>
+              ) : null}
             </div>
             <Button
               type="button"

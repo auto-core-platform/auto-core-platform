@@ -207,6 +207,12 @@ function LeaveBookingDetails({
           <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.note')}</dt>
           <dd className='text-sm'>{booking.note || i18n.t('common:placeholders.missing')}</dd>
         </div>
+        {booking.cancelReason ? (
+          <div>
+            <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.cancelReason')}</dt>
+            <dd className='text-sm whitespace-pre-line break-words' data-testid='leave-cancel-reason'>{booking.cancelReason}</dd>
+          </div>
+        ) : null}
       </dl>
     </div>
   )

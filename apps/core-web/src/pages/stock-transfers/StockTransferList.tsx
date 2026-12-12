@@ -20,6 +20,8 @@ import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { formatNeededBy, WorkshopOrderLink } from './stock-transfer-context-display'
+import { StockTransferLinesSummary } from './StockTransferLinesSummary'
 import { StockTransferListFilters } from './StockTransferListFilters'
 import { useStockTransferListView } from './useStockTransferListView'
 
@@ -138,10 +140,28 @@ export default function StockTransferList() {
         cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatDate(row.original.createdAt)),
       },
       {
+        id: 'neededBy',
+        accessorFn: (transfer) => transfer.neededBy ?? '',
+        meta: { mobile: 'additional' as const },
+        header: t('stockTransfers.list.columns.neededBy'),
+        enableSorting: false,
+        cell: ({ row }) => formatNeededBy(row.original.neededBy),
+      },
+      {
+        id: 'workshopOrderNumber',
+        accessorFn: (transfer) => transfer.workshopOrderNumber ?? '',
+        meta: { mobile: 'additional' as const },
+        header: t('stockTransfers.list.columns.workshopOrder'),
+        enableSorting: false,
+        cell: ({ row }) => <WorkshopOrderLink transfer={row.original} />,
+      },
+      {
         accessorKey: 'lines',
         header: t('stockTransfers.list.columns.lines'),
         enableSorting: false,
-        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : row.original.lines.length),
+        meta: { mobile: 'details' as const },
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : <StockTransferLinesSummary lines={row.original.lines} />,
       },
     ],
     [pending.dismiss, t],

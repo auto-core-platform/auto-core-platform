@@ -164,12 +164,8 @@ describe('invoice list cursor helpers', () => {
     ).not.toContain('total_gross');
   });
 
-  it('WHEN the search matches an invoice status THEN the status is searched, otherwise it is not', () => {
-    const withStatus = buildInvoiceListWhere('t', { search: 'pai' });
-    const withoutStatus = buildInvoiceListWhere('t', { search: 'RE-2026' });
-
-    expect(withStatus.OR).toContainEqual({ status: { in: ['PAID'] } });
-    expect(withoutStatus.OR).not.toContainEqual({
+  it.each(['DRAFT', 'pai'])('WHEN the search is the invoice status raw value %s THEN the status is not searched', (search) => {
+    expect(buildInvoiceListWhere('t', { search }).OR).not.toContainEqual({
       status: expect.anything(),
     });
   });

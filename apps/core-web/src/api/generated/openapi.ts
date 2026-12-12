@@ -6888,6 +6888,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-transfers/{id}/document/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Packing slip (pick list by bin, APPROVED/SHIPPED, from-site membership) or delivery note (SHIPPED/COMPLETED) as PDF with Code 128 of the transfer number */
+        get: operations["StockTransferController_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers/{id}/approve": {
         parameters: {
             query?: never;
@@ -10502,6 +10519,8 @@ export interface components {
             quantityInvoiced: number;
             quantityPending: number;
             lastUnitCost: number;
+            /** @description Catalog unit of the item (pcs, l, m, kg, set) */
+            unit: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -11540,6 +11559,7 @@ export interface components {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
+            sku?: string | null;
             description: string;
             /** @example 1.00 */
             quantity: string;
@@ -18177,6 +18197,7 @@ export interface components {
             /** @example 2850 */
             minutesCharged: number;
             note?: string | null;
+            cancelReason?: string | null;
             createdByUserId?: string | null;
             employee?: components["schemas"]["LeaveRequestEmployeeDto"];
             /** Format: date-time */
@@ -18232,6 +18253,10 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+        };
+        CancelLeaveDto: {
+            /** @description Optional reason for the cancellation */
+            reason?: string;
         };
         LeavePreviewPartDto: {
             /** @example 2026 */
@@ -18583,6 +18608,15 @@ export interface components {
             cancelReason: string | null;
             /** @enum {string|null} */
             returnReason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY" | null;
+            note: string | null;
+            /**
+             * @description Needed-by date (YYYY-MM-DD).
+             * @example 2026-12-15
+             */
+            neededBy: string | null;
+            workshopOrderId: string | null;
+            /** @example WO-1001 */
+            workshopOrderNumber: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -18625,6 +18659,15 @@ export interface components {
             fromSiteId: string;
             toSiteId: string;
             lines: components["schemas"]["CreateStockTransferLineDto"][];
+            /** @description Why the part is requested. */
+            note?: string;
+            /**
+             * @description Date the parts are needed by (YYYY-MM-DD).
+             * @example 2026-12-15
+             */
+            neededBy?: string;
+            /** @description Workshop order of the same tenant the parts are for. */
+            workshopOrderId?: string;
         };
         ApproveStockTransferLineDto: {
             id: string;
@@ -34010,12 +34053,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The listing, or JSON null when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VehicleListingDto"];
+                    "application/json": components["schemas"]["VehicleListingDto"] | null;
                 };
             };
         };
@@ -34587,7 +34631,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelLeaveDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -35121,6 +35169,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferHistoryEventDto"][];
+                };
+            };
+        };
+    };
+    StockTransferController_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };

@@ -70,6 +70,7 @@ export function useInvoiceDraftAutosave({
       tempId: item.id,
       id: item.id,
       catalog_item_id: item.catalog_item_id ?? undefined,
+      sku: item.sku ?? null,
       workshop_task_line_item_id: item.workshop_task_line_item_id ?? undefined,
       description: item.description,
       quantity: Number(item.quantity),

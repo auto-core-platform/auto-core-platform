@@ -115,6 +115,18 @@ describe('InvoiceDetailPage breadcrumbs', () => {
     expect(within(trail).getByText('RE-2026-0001')).toHaveAttribute('aria-current', 'page')
   })
 
+  it('shows the draft number as heading, breadcrumb and tab title for a draft without invoice number', () => {
+    renderPage({
+      data: makeInvoice({ status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-13' }),
+    })
+
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(within(trail).getByText('Entwurf RE-D-13')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 1, name: 'Entwurf RE-D-13' })).toBeInTheDocument()
+    expect(document.title).toContain('Entwurf RE-D-13')
+    expect(screen.queryByText(/inv-1/)).not.toBeInTheDocument()
+  })
+
   it('shows a generic current label while the invoice is loading', () => {
     renderPage({ data: undefined, isLoading: true })
 

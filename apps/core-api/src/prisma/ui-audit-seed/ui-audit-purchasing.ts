@@ -56,7 +56,7 @@ export async function seedUiAuditPurchasing(
 }
 
 /** The seed vendors are one per brand; a purchase order goes to the vendor of the item's brand. */
-async function vendorForItem(
+export async function vendorForItem(
   ctx: UiAuditSeedContext,
   sku: string,
 ): Promise<string> {
@@ -274,7 +274,7 @@ async function ensureGrazBin(ctx: UiAuditSeedContext): Promise<{ id: string }> {
   });
 }
 
-async function catalogItemId(
+export async function catalogItemId(
   ctx: UiAuditSeedContext,
   sku: string,
 ): Promise<string> {

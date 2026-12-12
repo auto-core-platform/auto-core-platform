@@ -44,3 +44,25 @@ export function toPurchaseIdentity(form: PurchaseIdentityForm) {
   const valid = vin && make && model && Object.keys(validatePurchaseIdentity(form)).length === 0
   return valid ? { vin, make, model } : null
 }
+
+export type PurchaseRequiredField = 'seller' | 'vin' | 'make' | 'model' | 'year' | 'purchasePrice'
+
+export type PurchaseRequiredForm = PurchaseIdentityForm & {
+  seller_type: 'VENDOR' | 'CUSTOMER'
+  vendor_id: string
+  customer_id: string
+  purchase_price: string
+}
+
+/** Required fields that block autosave and receiving, in form order. Mirrors what `toPayload` needs. */
+export function missingPurchaseFields(form: PurchaseRequiredForm): PurchaseRequiredField[] {
+  const missing: PurchaseRequiredField[] = []
+  const sellerId = form.seller_type === 'VENDOR' ? form.vendor_id : form.customer_id
+  if (!sellerId) missing.push('seller')
+  if (!form.vin.trim() || validatePurchaseIdentity(form).vin) missing.push('vin')
+  if (!form.make.trim()) missing.push('make')
+  if (!form.model.trim()) missing.push('model')
+  if (!Number(form.year)) missing.push('year')
+  if (!Number(form.purchase_price)) missing.push('purchasePrice')
+  return missing
+}

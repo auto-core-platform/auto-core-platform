@@ -9,12 +9,25 @@ import { useHrLeaveRegistryActions } from './hr-actions'
 
 registerGermanUiForTests()
 
+vi.mock('@/api/employees', () => ({
+  useEmployees: () => ({ data: { data: [{ id: 'me', name: 'Anna Beispiel', role: 'MECHANIC', averageWorkdayMinutes: 480 }] } }),
+}))
+vi.mock('@/api/hr', () => ({ useHrMe: () => ({ data: undefined }) }))
+
 const TODAY = '2026-08-24'
 const t = ((key: string) => key) as never
 const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
 
 function booking(overrides: Partial<{ status: string; employeeId: string; startOn: string }>) {
-  return { id: 'leave-1', status: 'BOOKED', employeeId: 'me', startOn: '2026-09-01', ...overrides }
+  return {
+    id: 'leave-1',
+    status: 'BOOKED',
+    employeeId: 'me',
+    startOn: '2026-09-01',
+    endOn: '2026-09-02',
+    minutesCharged: 960,
+    ...overrides,
+  }
 }
 
 function sheetCancelFor(selected: ReturnType<typeof booking>, isManager: boolean) {
@@ -54,6 +67,13 @@ describe('sheet cancel and edit for the open booking', () => {
   ])('%s', (_name, selected, isManager, canCancel) => {
     expect(sheetCancelFor(selected, isManager).sheetCancel?.record).toEqual({
       id: 'leave-1',
+      summary: {
+        employeeName: selected.employeeId === 'me' ? 'Anna Beispiel' : 'leave.bookingSheet.employeeFallback',
+        startOn: selected.startOn,
+        endOn: '2026-09-02',
+        minutesCharged: 960,
+        avgMinutesPerWorkday: selected.employeeId === 'me' ? 480 : 0,
+      },
       canCancel,
       canEdit: selected.status === 'BOOKED',
     })

@@ -95,6 +95,10 @@
     "ledger": "Journal",
     "noLedger": "Noch keine Journalbuchungen.",
     "ledgerType": "Typ",
+    "ledgerDate": "Datum",
+    "ledgerReceipt": "Beleg",
+    "ledgerTotal": "Kostenbasis",
+    "ledgerTypes": {"PURCHASE": "Ankauf", "WORKSHOP_COST": "Werkstattkosten", "ADJUSTMENT": "Korrektur", "SALE": "Verkauf"},
     "ledgerAmount": "Betrag",
     "saveFailed": "Speichern fehlgeschlagen",
     "prepFailed": "Bestandsaufbereitung konnte nicht gestartet werden",
@@ -171,6 +175,13 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "missingHint": "Zum Speichern fehlen: {{fields}}",
+    "leave": {
+      "title": "Seite verlassen?",
+      "body": "Die Eingaben sind nicht gespeichert und gehen verloren.",
+      "stay": "Hier bleiben",
+      "discard": "Verlassen"
+    },
     "registration": {
       "title": "Zulassung",
       "firstRegistration": "Erstzulassung",
@@ -241,6 +252,8 @@
     },
     "warranty": {
       "consumerBuyer": "Käufer:in ist Verbraucher:in",
+      "firstRegistrationLabel": "Erstzulassung eintragen",
+      "firstRegistrationSaveError": "Erstzulassung konnte nicht gespeichert werden",
       "shorteningNegotiated": "Verkürzung wurde ausdrücklich vereinbart",
       "note": "Notiz zur Gewährleistung",
       "optionalTitle": "Freiwillige Garantie (optional)",
@@ -301,11 +314,11 @@
     }
   },
   "reports": {
-    "title": "Fahrzeugbestand Berichte",
+    "title": "Fahrzeug-Auswertungen",
     "description": "Standzeit und Rohertrag des Händlerbestands.",
     "stock": "Bestand",
     "exportCsv": "CSV exportieren",
-    "tabsAria": "Fahrzeugbestand Berichte",
+    "tabsAria": "Fahrzeug-Auswertungen",
     "ageTab": "Standzeit",
     "marginTab": "Rohertrag",
     "filtersAll": "Alle",
@@ -313,6 +326,8 @@
     "stockStatusAll": "Alle Status",
     "from": "Von",
     "to": "Bis",
+    "rangeFromAfterTo": "„Von“ liegt nach „Bis“",
+    "rangeEmpty": "Zeitraum wählen",
     "page": "Seite",
     "of": "von",
     "roles": {
@@ -322,8 +337,8 @@
       "UNKNOWN": "Unbekannt"
     },
     "taxMode": {
-      "margin": "Marge",
-      "standard": "Standard"
+      "margin": "Differenzbesteuert",
+      "standard": "Regelbesteuert"
     },
     "ageBuckets": {
       "0_30": "0–30 Tage",
@@ -394,7 +409,7 @@
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",
       "grossMargin": "Rohertrag",
-      "grossMarginPercent": "Rohertrag %",
+      "grossMarginPercent": "Rohertrag % v. Umsatz",
       "daysToSell": "Standzeit",
       "taxation": "Besteuerung"
     },
@@ -410,6 +425,7 @@
       "plate": "Kennzeichen",
       "role": "Bestandsrolle",
       "status": "Status",
+      "stockInDate": "Eingelagert am",
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
@@ -428,7 +444,7 @@
       "grossMarginEur": "Rohertrag (EUR)",
       "grossMarginPercent": "Rohertrag (%)",
       "daysToSell": "Standzeit bis Verkauf (Tage)",
-      "marginTaxation": "Margenbesteuerung"
+      "marginTaxation": "Besteuerung"
     },
     "site": "Standort",
     "siteAll": "Alle meine Standorte",

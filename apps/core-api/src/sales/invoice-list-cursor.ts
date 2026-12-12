@@ -216,7 +216,7 @@ function customerNameMatch(
   };
 }
 
-/** Searches number, customer name, status, vehicle plate/VIN, origin order number and gross amount. */
+/** Searches number, customer name, vehicle plate/VIN, origin order number and gross amount. */
 export function buildInvoiceListWhere(
   tenantId: string,
   query: InvoiceListQuery,
@@ -307,10 +307,6 @@ function buildInvoiceSearchWhere(
   if (!search) {
     return { tenant_id: tenantId };
   }
-  const upper = search.toUpperCase();
-  const statuses = Object.values(InvoiceStatus).filter((status) =>
-    status.includes(upper),
-  );
   return {
     tenant_id: tenantId,
     OR: [
@@ -318,7 +314,6 @@ function buildInvoiceSearchWhere(
       customerNameMatch(tenantId, search.split(/\s+/)),
       { draft_number: { contains: search, mode: 'insensitive' } },
       ...invoiceReferenceMatches(tenantId, search),
-      ...(statuses.length > 0 ? [{ status: { in: statuses } }] : []),
     ],
   };
 }

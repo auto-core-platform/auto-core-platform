@@ -10,7 +10,9 @@ import { InvoiceFinalizeDialog } from "@/components/sales/InvoiceFinalizeDialog"
 import { InvoiceLineItemsTable } from "@/components/sales/InvoiceLineItemsTable"
 import { InvoicePartSearchDialog } from "@/components/sales/InvoicePartSearchDialog"
 import { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { useDocumentTitle } from "@/hooks/useDocumentTitle"
 import { ensureNamespaceLoaded } from "@/lib/i18n"
+import { formatInvoiceNumber } from "@/lib/format/display"
 import { isSalesOrderFinalizeBlocked } from "@/lib/sales-order-invoice-eligibility"
 import { formatCurrency } from "@/lib/utils"
 import { getInvoiceDraftView } from "./invoice-draft-view"
@@ -44,6 +46,7 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
     editor,
     updateInvoiceMutation,
     salesOrderStatus: linkedSalesOrder?.status,
+    salesOrderNumber: linkedSalesOrder?.order_number,
     salesOrderBlocksFinalize:
       Boolean(invoice?.sales_order_id) &&
       isSalesOrderFinalizeBlocked(linkedSalesOrder?.status, isLoadingLinkedSalesOrder),
@@ -58,6 +61,7 @@ export default function InvoiceDraftEditPage() {
   }, [])
   const { id: invoiceId } = useParams<{ id: string }>()
   const record = useInvoiceDraftRecord(invoiceId)
+  useDocumentTitle(record.invoice ? formatInvoiceNumber(record.invoice) : undefined)
   const { editor, updateInvoiceMutation } = record
   const draftNotesRef = React.useRef<string | undefined>(undefined)
   const internalNotesRef = React.useRef<string | undefined>(undefined)
@@ -93,7 +97,7 @@ export default function InvoiceDraftEditPage() {
     buildPayload,
     updateInvoiceMutation,
   })
-  const partSearch = useInvoicePartSearch(editor.updateItem)
+  const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
   const removeItemWithUndo = useRemoveInvoiceLineWithUndo(editor)
 
   const draft = getInvoiceDraftView({
@@ -115,6 +119,7 @@ export default function InvoiceDraftEditPage() {
     <>
       <InvoiceDraftHeader
         invoice={draft.invoice}
+        salesOrderNumber={record.salesOrderNumber}
         access={access}
         saveStatus={autosave.saveStatus}
         salesOrderStatus={record.salesOrderStatus}

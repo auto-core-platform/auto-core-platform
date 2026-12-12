@@ -3,10 +3,12 @@ import { UI_AUDIT_BINS } from './ui-audit-bins.js';
 import {
   UI_AUDIT_STAGED_PICKS,
   UI_AUDIT_TOTES_PER_SITE,
+  openPickLinesWhere,
   reservableQuantity,
   shortageQuantity,
   toteCodes,
 } from './ui-audit-picking.js';
+import { UI_AUDIT_REQUISITION_ORDER } from './ui-audit-requisition.js';
 
 const d = (value: number) => new Prisma.Decimal(value);
 
@@ -82,5 +84,23 @@ describe('ui-audit-picking', () => {
     for (const pick of UI_AUDIT_STAGED_PICKS) {
       expect(skus.has(pick.sku)).toBe(true);
     }
+  });
+
+  it('leaves the requisition line out of the ON_HAND reservations, with or without a reservation (idempotent re-run)', () => {
+    const where = openPickLinesWhere('t1', 's1', {
+      [UI_AUDIT_REQUISITION_ORDER.orderKey]: 'order-11',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 't1',
+      parts_reservations: { none: { kind: 'REQUISITION' } },
+      NOT: {
+        catalog_item: { sku: UI_AUDIT_REQUISITION_ORDER.sku },
+        workshop_task: { workshop_order_id: 'order-11' },
+      },
+    });
+  });
+
+  it('adds no exclusion when the requisition order is not seeded', () => {
+    expect(openPickLinesWhere('t1', 's1', {})).not.toHaveProperty('NOT');
   });
 });

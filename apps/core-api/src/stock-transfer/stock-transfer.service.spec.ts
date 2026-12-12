@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Logger,
@@ -76,6 +77,10 @@ function buildTransfer(overrides: Record<string, unknown> = {}) {
     reject_reason: null,
     cancel_reason: null,
     return_reason: null,
+    note: null,
+    needed_by: null,
+    workshop_order_id: null,
+    workshop_order: null,
     createdAt: new Date('2026-09-14T10:00:00.000Z'),
     updatedAt: new Date('2026-09-14T10:00:00.000Z'),
     from_site: { name: 'Wien' },
@@ -121,6 +126,10 @@ function buildTransactionClient() {
       findMany: jest.fn(),
       findFirst: jest.fn(),
       findFirstOrThrow: jest.fn(),
+    },
+    workshopOrder: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     storageLocation: {
       findMany: jest.fn(),
@@ -310,7 +319,8 @@ describe('StockTransferService', () => {
             lines: [{ catalogItemId: itemId, requestedQty: 5 }],
           }),
         approve: () => service.approve(transferId, version),
-        reject: () => service.reject(transferId, version),
+        reject: () =>
+          service.reject(transferId, { ...version, reason: 'Nicht auf Lager' }),
         cancel: () => service.cancel(transferId, version),
         ship: () =>
           service.ship(transferId, { ...version, lines: [{ id: 'line-1' }] }),
@@ -893,6 +903,64 @@ describe('StockTransferService', () => {
       await expect(service.create(createDto)).rejects.toBeInstanceOf(
         UnprocessableEntityException,
       );
+    });
+
+    it('stores note, needed-by date and workshop order of the same tenant (AUT-1670)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1' });
+      tx.workshopOrder.findMany.mockResolvedValue([
+        { id: 'order-1', order_number: 'WO-1001' },
+      ]);
+      tx.stockTransfer.create.mockImplementation(({ data }) =>
+        Promise.resolve(
+          buildTransfer({
+            note: data.note,
+            needed_by: data.needed_by,
+            workshop_order_id: data.workshop_order_id,
+          }),
+        ),
+      );
+
+      const result = await service.create({
+        ...createDto,
+        note: '  Kunde holt morgen ab  ',
+        neededBy: '2026-12-15',
+        workshopOrderId: 'order-1',
+      });
+
+      expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            id: 'order-1',
+          }),
+        }),
+      );
+      expect(tx.stockTransfer.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            note: 'Kunde holt morgen ab',
+            needed_by: new Date('2026-12-15T00:00:00.000Z'),
+            workshop_order_id: 'order-1',
+          }),
+        }),
+      );
+      expect(result).toMatchObject({
+        note: 'Kunde holt morgen ab',
+        neededBy: '2026-12-15',
+        workshopOrderId: 'order-1',
+        workshopOrderNumber: 'WO-1001',
+      });
+    });
+
+    it('rejects a workshop order of another tenant with 400 (AUT-1670)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.workshopOrder.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.create({ ...createDto, workshopOrderId: 'foreign-order' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(tx.stockTransfer.create).not.toHaveBeenCalled();
     });
 
     it('rejects create when from and to sites are identical', async () => {
@@ -1758,6 +1826,91 @@ describe('StockTransferService', () => {
     });
   });
 
+  describe('reject (AUT-1683)', () => {
+    beforeEach(() => {
+      prisma.siteMembership.findMany.mockResolvedValue([
+        {
+          site_id: fromSiteId,
+          tenantMember: { role: 'OWNER' },
+          user: { firebaseUid: 'firebase-1' },
+        },
+      ]);
+    });
+
+    it.each([
+      ['a non-admin from-site member', fromSiteId, 'SALES'],
+      ['a to-site-only member', toSiteId, 'OWNER'],
+    ])(
+      '%s gets 403, not the reason error, and nothing is written',
+      async (_label, siteId, role) => {
+        prisma.siteMembership.findMany.mockResolvedValue([
+          {
+            site_id: siteId,
+            tenantMember: { role },
+            user: { firebaseUid: 'firebase-1' },
+          },
+        ]);
+        tx.stockTransfer.findFirst.mockResolvedValue(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        );
+
+        for (const reason of [undefined, 'Falsches Teil']) {
+          await expect(
+            service.reject(transferId, { expectedVersion: 1, reason }),
+          ).rejects.toBeInstanceOf(ForbiddenException);
+        }
+        expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps answering 409 for a non-REQUESTED transfer without a reason', async () => {
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({ status: StockTransferStatus.SHIPPED }),
+      );
+
+      await expect(
+        service.reject(transferId, { expectedVersion: 1 }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it.each([undefined, '', '   '])(
+      'requires a reason (%j) with the public code and does not write',
+      async (reason) => {
+        tx.stockTransfer.findFirst.mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        );
+
+        await expect(
+          service.reject(transferId, { expectedVersion: 1, reason }),
+        ).rejects.toMatchObject({
+          response: { code: 'STOCK_TRANSFER_REJECT_REASON_REQUIRED' },
+        });
+        expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stores the trimmed reason', async () => {
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REJECTED, version: 2 }),
+        );
+
+      await service.reject(transferId, {
+        expectedVersion: 1,
+        reason: '  Falsches Teil ',
+      });
+
+      expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ reject_reason: 'Falsches Teil' }),
+        }),
+      );
+    });
+  });
+
   describe('cancel', () => {
     it('the requester can cancel a REQUESTED transfer', async () => {
       tx.stockTransfer.findFirst
@@ -1898,7 +2051,7 @@ describe('StockTransferService', () => {
       );
 
       await expect(
-        service.reject(transferId, { expectedVersion: 1 }),
+        service.reject(transferId, { expectedVersion: 1, reason: 'Kein Bedarf' }),
       ).rejects.toThrow();
 
       expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();

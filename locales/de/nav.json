@@ -63,7 +63,7 @@
     "pickerlDue": "Pickerl fällig",
     "gewaehrleistungDue": "Gewährleistung fällig",
     "vehicleStock": "Fahrzeugbestand",
-    "vehicleStockReports": "Bestandsberichte",
+    "vehicleStockReports": "Fahrzeug-Auswertungen",
     "salesOrders": "Kundenaufträge",
     "salesInvoices": "Rechnungen",
     "workshopPick": "Teile-Kommissionierung",
@@ -92,9 +92,16 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen"
   },
+  "navReportActions": {
+    "age": "Standzeit-Bericht öffnen",
+    "margin": "Rohertrag-Bericht öffnen"
+  },
   "navKeywords": {
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
-    "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode"
+    "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
+    "vehicleStockReports": "Standzeit Standtage Langsteher Rohertrag Marge Bestandswert Fahrzeugbestand",
+    "vehicleStockReportAge": "Standzeit Standtage Langsteher Bestandswert Bericht",
+    "vehicleStockReportMargin": "Rohertrag Marge Gewinn Bericht"
   },
   "search": {
     "label": "Suche",
@@ -205,9 +212,18 @@
     "quickActions": {
       "navigate": "Navigation",
       "create": "Anlegen",
+      "createKeywords": "neu neue neuer neues neuen anlegen erstellen erfassen hinzufügen",
       "createWorkOrder": {
         "label": "Werkstattauftrag anlegen",
         "description": "Annahme für einen neuen Werkstattauftrag öffnen."
+      },
+      "createCustomer": {
+        "label": "Kunde anlegen",
+        "description": "Neuen Kunden erfassen."
+      },
+      "createVehicle": {
+        "label": "Fahrzeug anlegen",
+        "description": "Neues Fahrzeug erfassen."
       },
       "createAppointment": {
         "label": "Termin anlegen",

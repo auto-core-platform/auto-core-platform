@@ -344,7 +344,9 @@ export function useDeletePurchaseOrder() {
       }
       return id;
     },
-    onSuccess: () => {
+    onSuccess: (id) => {
+      // Drop the deleted order's detail/receipts first: invalidating them would refetch a 404.
+      queryClient.removeQueries({ queryKey: purchaseOrderKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
     },
   });

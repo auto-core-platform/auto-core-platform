@@ -716,6 +716,10 @@ export const createMockStockTransfer = (
   rejectReason: null,
   cancelReason: null,
   returnReason: null,
+  note: null,
+  neededBy: null,
+  workshopOrderId: null,
+  workshopOrderNumber: null,
   createdAt: '2026-09-17T10:00:00.000Z',
   updatedAt: '2026-09-17T10:00:00.000Z',
   lines: [
@@ -1237,6 +1241,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
 
 export type MockInvoiceDraftItem = {
   id: string
+  sku?: string | null
   description: string
   quantity: string
   unit_price: string
@@ -1246,9 +1251,11 @@ export type MockInvoiceDraftItem = {
 
 /** A DRAFT sales invoice as the editor loads it (`/api/sales/invoices/:id`). */
 export const createMockInvoiceDraft = (
-  overrides: Partial<{ id: string; items: MockInvoiceDraftItem[] }> = {},
+  overrides: Partial<{ id: string; draft_number: string; items: MockInvoiceDraftItem[] }> = {},
 ) => ({
   id: 'inv-draft-1',
+  invoice_number: null,
+  draft_number: 'RE-D-1',
   status: 'DRAFT',
   sales_order_id: 'so-draft-1',
   customer_id: 'cust-draft-1',

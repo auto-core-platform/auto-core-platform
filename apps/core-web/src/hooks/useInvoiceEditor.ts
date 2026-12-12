@@ -9,6 +9,8 @@ export interface InvoiceEditorItem {
     id?: string
     tempId: string
     catalog_item_id?: string
+    /** Read-only part number of the catalog item, shown once under the description. */
+    sku?: string | null
     workshop_task_line_item_id?: string | null
     description: string
     quantity: number
