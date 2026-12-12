@@ -73,16 +73,19 @@ describe('PurchaseVendorPicker (AUT-1711)', () => {
     render(<PurchaseVendorPicker value="" onChange={onChange} />)
     fireEvent.click(screen.getByText('dialog-save'))
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('v-new'))
-    expect(toast.success).toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith('vendors.dialog.created')
   })
 
-  it('WHEN creating a vendor fails THEN an error toast shows and nothing is selected', async () => {
+  it.each([
+    ['an HTTP error', Object.assign(new Error('refused'), { status: 409 }), 'vendors.dialog.createFailed'],
+    ['a lost response', new Error('network'), 'vendors.dialog.createUnconfirmed'],
+  ])('WHEN creating a vendor fails with %s THEN the error toast shows and nothing is selected', async (_name, error, message) => {
     const onChange = vi.fn()
-    createVendor.mockRejectedValue(new Error('refused'))
+    createVendor.mockRejectedValue(error)
     useVendors.mockReturnValue({ data: { data: [] } })
     render(<PurchaseVendorPicker value="" onChange={onChange} />)
     fireEvent.click(screen.getByText('dialog-save'))
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message))
     expect(onChange).not.toHaveBeenCalled()
   })
 })

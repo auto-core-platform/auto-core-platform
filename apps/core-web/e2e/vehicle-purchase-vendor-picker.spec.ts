@@ -88,6 +88,7 @@ for (const viewport of [
       });
       await page.getByRole('dialog').getByRole('button', { name: 'Lieferant speichern' }).click();
       await expect(page.getByRole('combobox', { name: copy.vendor, exact: true })).toHaveText('Autohaus Neu');
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant angelegt' })).toHaveCSS('opacity', '1');
       await testInfo.attach(`purchase-vendor-created-selected-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -110,6 +111,7 @@ for (const viewport of [
 
       const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant konnte nicht angelegt werden' });
       await expect(toast).toBeVisible();
+      await expect(toast).toHaveCSS('opacity', '1');
       await expect(picker).toHaveText(copy.selectVendor);
       await testInfo.attach(`purchase-vendor-create-failed-de-${viewport.width}`, {
         body: await page.screenshot(),
