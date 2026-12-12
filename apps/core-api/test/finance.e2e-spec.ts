@@ -170,6 +170,7 @@ describe('FinanceModule (e2e)', () => {
       data: {
         tenant_id: tenantId,
         customer_id: customer.id,
+        site_id: await resolveTestMainSiteId(prisma, tenantId),
         date: oldDate,
         due_date: new Date('2025-06-15'),
         status: 'DRAFT',
