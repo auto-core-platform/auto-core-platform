@@ -26,11 +26,12 @@ import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatLocalDateInZone } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { LeaveYearSwitcher } from './LeaveYearSwitcher'
+import { useLeaveCreateSheet } from './useLeaveCreateSheet'
 import { useLeaveMonth } from './leave-month-url-state'
 import { TeamLeaveMonthSwitcher } from './TeamLeaveMonthSwitcher'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
-import { ownAverageWorkday, toLeaveEmployees, withOwnAverage } from './leave-employees'
+import { ownAverageWorkday, toLeaveEmployees } from './leave-employees'
 import { useLeaveTableColumns } from './useLeaveTableColumns'
 import { useOwnLeaveRows } from './useOwnLeaveRows'
 
@@ -77,10 +78,6 @@ export default function HrLeavePage() {
   const tenantToday = getTenantDate(timezone)
   const { month, shiftMonthBy, goToCurrentMonth, editMonthParams } = useLeaveMonth(getTenantMonth(timezone))
   const [leaveYear, setLeaveYear] = useState<number | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | undefined>()
-  const [selectedStartOn, setSelectedStartOn] = useState<string | undefined>()
-  const [selectedEndOn, setSelectedEndOn] = useState<string | undefined>()
 
   const isMissingEmployee = !isManager && getErrorStatus(hrMeQuery.error) === 403
 
@@ -96,7 +93,6 @@ export default function HrLeavePage() {
   const holidays = useMonthHolidays(monthRange)
   const employeesQuery = useEmployees({ includeInactive: false, limit: 100 })
   const cancelLeave = useCancelLeave()
-  const { selectedBooking, openBookingDetail } = useLeaveBookingDetail(setSheetOpen)
   const { columnFilters, setColumnFilters, sorting, setSorting, pagination, setPagination } = useDataTableQuery({
     defaultPageSize: 10,
   })
@@ -107,23 +103,18 @@ export default function HrLeavePage() {
     () => toLeaveEmployees(employeesQuery.data?.data ?? [], hrMeQuery.data),
     [employeesQuery.data?.data, hrMeQuery.data],
   )
+  const { open: sheetOpen, setOpen: setSheetOpen, close: closeSheet, selection, begin: beginCreate, selectedEmployee } = useLeaveCreateSheet(
+    hrMeQuery.data,
+    leaveEmployees,
+  )
+  const { selectedBooking, openBookingDetail } = useLeaveBookingDetail(setSheetOpen)
   const { pagedBookings, pageCount } = useOwnLeaveRows(myLeaveQuery.data?.bookings, columnFilters, sorting, pagination)
 
-  const selectedEmployee =
-    leaveEmployees.find((employee) => employee.id === selectedEmployeeId) ??
-    withOwnAverage(hrMeQuery.data) ??
-    leaveEmployees[0]
   const openCreateSheet = useCallback((employeeId?: string, startOn?: string, endOn?: string) => {
     openBookingDetail(null)
-    setSelectedEmployeeId(
-      employeeId ?? hrMeQuery.data?.employee.id ?? leaveEmployees[0]?.id,
-    )
-    setSelectedStartOn(startOn)
-    setSelectedEndOn(endOn)
-    setSheetOpen(true)
-  }, [hrMeQuery.data?.employee.id, leaveEmployees, openBookingDetail])
+    beginCreate(employeeId, startOn, endOn)
+  }, [beginCreate, openBookingDetail])
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
-  const closeSheet = useCallback(() => setSheetOpen(false), [])
   const shiftYearBy = useCallback((offset: number) => {
     setLeaveYear((current) => (current ?? year) + offset)
     setPagination((current) => ({ ...current, pageIndex: 0 }))
@@ -250,9 +241,9 @@ export default function HrLeavePage() {
           employee={selectedEmployee}
           employees={leaveEmployees}
           timezone={timezone}
-          initialEmployeeId={selectedEmployeeId}
-          initialStartOn={selectedStartOn}
-          initialEndOn={selectedEndOn}
+          initialEmployeeId={selection.employeeId}
+          initialStartOn={selection.startOn}
+          initialEndOn={selection.endOn}
           booking={selectedBooking}
           cancel={sheetCancel}
         />
