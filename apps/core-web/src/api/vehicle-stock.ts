@@ -259,6 +259,9 @@ export type VehicleLedgerEntry = {
   amount: string | number
   posting_date: string
   notes: string | null
+  vehicle_purchase_id?: string | null
+  vehicle_sale_id?: string | null
+  workshop_order_id?: string | null
   /** Set on externally booked cost (AUT-1706). */
   cost_category?: VehicleCostCategory | null
   supplier?: string | null

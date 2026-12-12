@@ -425,6 +425,15 @@ describe('VehicleStockReportsPage', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('age rows link the vehicle and open it on row click', () => {
+    renderWithLocation()
+    const link = within(screen.getByRole('table')).getByRole('link', { name: 'Audi A4 (2020)' })
+    expect(link).toHaveAttribute('href', '/vehicle-stock/vehicle-1')
+
+    fireEvent.click(screen.getAllByRole('cell')[1])
+    expect(screen.getByTestId('location')).toHaveTextContent('/vehicle-stock/vehicle-1')
+  })
+
   it('margin rows link sale, vehicle and invoice and open the sale on row click', () => {
     mockMarginRows('RE-2026-0001')
     renderWithLocation()

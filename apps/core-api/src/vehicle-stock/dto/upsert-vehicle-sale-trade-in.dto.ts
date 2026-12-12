@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { MaxVehiclePrice } from './vehicle-price-limit.js';
 import { Transform, Type } from 'class-transformer';
 
 /** ISO 3779 VIN: 17 characters, no I, O or Q. */
@@ -25,6 +26,7 @@ export class UpsertVehicleSaleTradeInDto {
   @Type(() => Number)
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
   @Min(0.01)
+  @MaxVehiclePrice()
   allowance!: number;
 
   @ApiProperty({ description: 'VIN of the trade-in vehicle (17 characters).' })

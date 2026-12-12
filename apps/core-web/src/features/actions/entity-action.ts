@@ -165,6 +165,8 @@ export const ENTITY_ACTION_IDS = {
   stockTransferShip: 'stockTransfer.ship',
   stockTransferReceive: 'stockTransfer.receive',
   stockTransferReturn: 'stockTransfer.return',
+  stockTransferPrintPackingSlip: 'stockTransfer.printPackingSlip',
+  stockTransferPrintDeliveryNote: 'stockTransfer.printDeliveryNote',
   stockTransferSwitchSite: 'stockTransfer.switchSite',
   legacyOpenItemsExportCsv: 'legacyOpenItems.exportCsv',
   receivablesExportCsv: 'receivables.exportCsv',

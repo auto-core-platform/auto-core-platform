@@ -77,6 +77,7 @@ import { createInventoryCountAddLineAction, createInventoryCountCreateAction, cr
 import {
   createStockTransferCreateAction,
   createStockTransferDetailActions,
+  createStockTransferDocumentActions,
   createStockTransferSwitchSiteAction,
 } from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
@@ -240,6 +241,7 @@ describe('entity action registry helpers', () => {
       createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
       createStockTransferSwitchSiteAction(passthroughT as TFunction<'inventory'>, null),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
+      ...createStockTransferDocumentActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
       ...createPlannerNavActions(passthroughT as TFunction<'workshop'>),

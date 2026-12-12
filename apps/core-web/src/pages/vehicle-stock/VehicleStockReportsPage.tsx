@@ -200,7 +200,8 @@ function roleLabel(role: string | null, t: ReportsTranslate) {
 
 function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
   return [
-    `${row.make} ${row.model} (${row.year})`, ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
+    <ReportLink key="vehicle" to={`/vehicle-stock/${row.id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+    ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
     roleLabel(row.inventory_role, t), row.stock_status ? t(`reports.stockStatus.${row.stock_status}` as 'reports.stockStatus.IN_STOCK', { defaultValue: row.stock_status }) : emDash,
     row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
     formatMoney(row.cost_basis),
