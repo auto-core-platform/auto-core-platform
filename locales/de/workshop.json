@@ -329,8 +329,8 @@
       },
       "labor": {
         "title": "Arbeit",
-        "hours_one": "{{count}} Std.",
-        "hours_other": "{{count}} Std."
+        "hours_one": "{{hours}} Std.",
+        "hours_other": "{{hours}} Std."
       },
       "diagnostics": {
         "title": "Diagnose & Notizen",
