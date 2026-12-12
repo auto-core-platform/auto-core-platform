@@ -47,7 +47,10 @@ describe('TeamLeaveMonthGrid', () => {
       />,
     )
 
-    expect(screen.getAllByText('Gebucht')).toHaveLength(2)
+    // One continuous bar: a single label on the first day, colour only on the following days.
+    expect(screen.getAllByText('Gebucht')).toHaveLength(1)
+    expect(screen.getByTestId('leave-bar-label-employee-1-2026-08-03')).toHaveStyle({ width: '200%' })
+    expect(screen.getByTestId('leave-cell-employee-1-2026-08-04')).toHaveTextContent('')
     const bookedCell = screen.getByTestId('leave-cell-employee-1-2026-08-03')
     expect(bookedCell).toHaveTextContent('Gebucht')
     expect(bookedCell).toHaveAccessibleName(
@@ -60,6 +63,26 @@ describe('TeamLeaveMonthGrid', () => {
     fireEvent.click(screen.getByTestId('leave-cell-employee-2-2026-08-05'))
 
     expect(onEmptyCellClick).toHaveBeenCalledWith('employee-2', '2026-08-05')
+  })
+
+  it('shows a single-day booking as colour only and clips a booking running past month end to the visible days', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-08'
+        employees={employees}
+        leaveRequests={[
+          { ...bookedLeave, id: 'one', startOn: '2026-08-10', endOn: '2026-08-10' },
+          { ...bookedLeave, id: 'two', employeeId: 'employee-2', startOn: '2026-08-30', endOn: '2026-09-05' },
+        ]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByTestId('leave-bar-label-employee-1-2026-08-10')).toBeNull()
+    expect(screen.getByTestId('leave-cell-employee-1-2026-08-10')).toHaveAttribute('data-booking-bar', 'true')
+    expect(screen.getByTestId('leave-bar-label-employee-2-2026-08-30')).toHaveStyle({ width: '200%' })
   })
 
   it('keeps empty cells read-only for SALES', () => {
