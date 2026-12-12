@@ -395,6 +395,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'id',
         'last_name',
         'phone',
+        'type',
       ].sort(),
     );
 
