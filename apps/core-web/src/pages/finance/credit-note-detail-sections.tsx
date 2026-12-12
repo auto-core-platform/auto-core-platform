@@ -38,6 +38,49 @@ export function CreditNoteTitle({ creditNote }: { creditNote: CreditNoteResponse
   )
 }
 
+function CreditNoteReasonField({
+  creditNote,
+  draft,
+  canEditDraft,
+}: {
+  creditNote: { reason: string }
+  draft: CreditNoteDraft
+  canEditDraft: boolean
+}) {
+  const { t } = useTranslation('finance')
+  const missing = canEditDraft && !draft.reason.trim()
+  return (
+    <div className="space-y-2">
+      <Label
+        htmlFor="credit-note-reason"
+        className={canEditDraft ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
+      >
+        {t('columns.reason')}
+      </Label>
+      {canEditDraft ? (
+        <Input
+          id="credit-note-reason"
+          value={draft.reason}
+          aria-required
+          aria-invalid={missing}
+          aria-describedby={missing ? 'credit-note-reason-hint' : undefined}
+          onChange={(event) => {
+            draft.setReason(event.target.value)
+            draft.queueAutoSave({ reason: event.target.value })
+          }}
+        />
+      ) : (
+        <div className="font-medium">{creditNote.reason}</div>
+      )}
+      {missing ? (
+        <p id="credit-note-reason-hint" role="alert" className="text-xs text-destructive">
+          {t('creditNotes.detail.toast.reasonRequired')}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 export function CreditNoteInfoCard({
   creditNote,
   originalInvoice,
@@ -113,34 +156,7 @@ export function CreditNoteInfoCard({
             </p>
           ) : null}
         </div>
-        <div className="space-y-2">
-          <Label
-            htmlFor="credit-note-reason"
-            className={canEditDraft ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
-          >
-            {t('columns.reason')}
-          </Label>
-          {canEditDraft ? (
-            <Input
-              id="credit-note-reason"
-              value={draft.reason}
-              aria-required
-              aria-invalid={!draft.reason.trim()}
-              aria-describedby={!draft.reason.trim() ? 'credit-note-reason-hint' : undefined}
-              onChange={(event) => {
-                draft.setReason(event.target.value)
-                draft.queueAutoSave({ reason: event.target.value })
-              }}
-            />
-          ) : (
-            <div className="font-medium">{creditNote.reason}</div>
-          )}
-          {canEditDraft && !draft.reason.trim() ? (
-            <p id="credit-note-reason-hint" role="alert" className="text-xs text-destructive">
-              {t('creditNotes.detail.toast.reasonRequired')}
-            </p>
-          ) : null}
-        </div>
+        <CreditNoteReasonField creditNote={creditNote} draft={draft} canEditDraft={canEditDraft} />
       </CardContent>
     </Card>
   )

@@ -1523,6 +1523,7 @@ test.describe('Credit note date when the browser day lags behind the site day', 
 
 test.describe('Credit note required reason (AUT-1346)', () => {
   test('WHEN the dialog is submitted without a reason THEN the field shows an error, is aria-invalid and has focus', async ({ page }, testInfo) => {
+    await mockShellApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: finalizedInvoice }),
     );
@@ -1545,6 +1546,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
   });
 
   test('WHEN the draft reason is cleared THEN a field error shows and Finalize is disabled so no confirmation opens', async ({ page }, testInfo) => {
+    await mockShellApis(page);
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
       route.fulfill({ json: draft }),
