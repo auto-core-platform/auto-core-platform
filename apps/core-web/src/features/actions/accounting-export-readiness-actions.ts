@@ -1,0 +1,30 @@
+import { CalendarDays, FilterX } from 'lucide-react'
+import type { TFunction } from 'i18next'
+import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
+
+/** Page-only empty-state actions; the page itself is already gated, so any member who sees it may run them. */
+export function createAccountingExportReadinessEmptyActions(t: TFunction<'finance'>): {
+  currentMonth: EntityActionDefinition<null, { showCurrentMonth: () => void }>
+  resetFilters: EntityActionDefinition<null, { resetFilters: () => void }>
+} {
+  return {
+    currentMonth: {
+      id: ids.accountingExportReadinessCurrentMonth,
+      kind: 'run',
+      label: t('accountingExportReadiness.currentMonth'),
+      icon: CalendarDays,
+      isAllowed: () => true,
+      isEnabled: () => true,
+      run: (_record, { showCurrentMonth }) => showCurrentMonth(),
+    },
+    resetFilters: {
+      id: ids.accountingExportReadinessResetFilters,
+      kind: 'run',
+      label: t('accountingExportReadiness.resetFilters'),
+      icon: FilterX,
+      isAllowed: () => true,
+      isEnabled: () => true,
+      run: (_record, { resetFilters }) => resetFilters(),
+    },
+  }
+}

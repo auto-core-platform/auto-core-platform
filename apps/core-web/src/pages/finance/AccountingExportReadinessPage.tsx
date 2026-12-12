@@ -28,16 +28,8 @@ export default function AccountingExportReadinessPage() {
   }, [])
 
   const state = useAccountingExportReadinessState()
-  const columns = useReadinessColumns(state.legalEntityId)
-  const navigate = useNavigate()
-  const { readiness, resetToFirstPage, filters } = state
-  const response = readiness.data
-  const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
-
-  const { emptyState, resetAction } = useReadinessEmptyState(
-    state,
-    !readiness.isLoading && (response?.data.length ?? 0) === 0,
-  )
+  const { resetToFirstPage } = state
+  const response = state.readiness.data
 
   const exportScope = {
     legalEntityId: state.legalEntityId,
@@ -98,44 +90,65 @@ export default function AccountingExportReadinessPage() {
 
           {!state.legalEntityId ? (
             <NoLegalEntities loading={state.isLoadingLegalEntities} />
-          ) : readiness.error ? (
-            <Alert variant="destructive" className="mb-6">
-              <AlertDescription>
-                {getErrorMessage(readiness.error, t('apiErrors.accounting.readinessLoadFailed', { ns: 'common' }))}
-              </AlertDescription>
-            </Alert>
           ) : (
-            <>
-              <ReadinessSummary response={response} />
-              <ReasonChips
-                reasons={response?.summary.reasons ?? []}
-                selectedReason={state.reason}
-                onToggle={(next) => {
-                  state.setReason(next)
-                  resetToFirstPage()
-                }}
-              />
-              <ReadinessNotices response={response} />
-
-              <DataTable
-                columns={columns}
-                data={response?.data ?? []}
-                pageCount={response?.meta.pageCount ?? 1}
-                isLoading={readiness.isLoading}
-                exportAllRows={exportAllRows}
-                searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
-                emptyStateMessage={t('accountingExportReadiness.emptyState')}
-                emptyState={emptyState}
-                rowBehaviour={{ onRowClick: (row) => navigate(row.href) }}
-                {...state.tableState}
-                setPagination={state.setPagination}
-                setGlobalFilter={state.changeSearch}
-              />
-              {resetAction}
-            </>
+            <ReadinessResults state={state} />
           )}
         </>
       )}
+    </>
+  )
+}
+
+function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExportReadinessState> }) {
+  const { t } = useTranslation('finance')
+  const navigate = useNavigate()
+  const columns = useReadinessColumns(state.legalEntityId)
+  const { readiness, resetToFirstPage, filters } = state
+  const response = readiness.data
+  const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
+  const { emptyState, resetAction } = useReadinessEmptyState(
+    state,
+    !readiness.isLoading && (response?.data.length ?? 0) === 0,
+  )
+
+  if (readiness.error) {
+    return (
+      <Alert variant="destructive" className="mb-6">
+        <AlertDescription>
+          {getErrorMessage(readiness.error, t('apiErrors.accounting.readinessLoadFailed', { ns: 'common' }))}
+        </AlertDescription>
+      </Alert>
+    )
+  }
+
+  return (
+    <>
+      <ReadinessSummary response={response} />
+      <ReasonChips
+        reasons={response?.summary.reasons ?? []}
+        selectedReason={state.reason}
+        onToggle={(next) => {
+          state.setReason(next)
+          resetToFirstPage()
+        }}
+      />
+      <ReadinessNotices response={response} />
+
+      <DataTable
+        columns={columns}
+        data={response?.data ?? []}
+        pageCount={response?.meta.pageCount ?? 1}
+        isLoading={readiness.isLoading}
+        exportAllRows={exportAllRows}
+        searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
+        emptyStateMessage={t('accountingExportReadiness.emptyState')}
+        emptyState={emptyState}
+        rowBehaviour={{ onRowClick: (row) => navigate(row.href) }}
+        {...state.tableState}
+        setPagination={state.setPagination}
+        setGlobalFilter={state.changeSearch}
+      />
+      {resetAction}
     </>
   )
 }

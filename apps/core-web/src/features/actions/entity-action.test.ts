@@ -4,6 +4,7 @@ import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createWorkshopPartRequestAssignAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
+import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
 import { createDashboardAddWidgetAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -290,6 +291,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
+      ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),

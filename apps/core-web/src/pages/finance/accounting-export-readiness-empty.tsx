@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
 import type { DataTableEmptyState } from '@/components/data-table/data-table-states'
+import { useAccess } from '@/access/use-access'
+import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { formatIsoDateOnly } from '@/lib/format/display'
 import { resolvePeriodPreset } from '@/lib/period-presets'
 import type { ExportPeriod } from './accounting-export-period'
@@ -42,6 +44,8 @@ function useEmptyPeriodState(
   onPeriodChange: (period: ExportPeriod) => void,
 ): DataTableEmptyState {
   const { t } = useTranslation('finance')
+  const access = useAccess()
+  const actions = createAccountingExportReadinessEmptyActions(t)
   const current = resolvePeriodPreset('currentMonth', new Date(), fiscalYearStartMonth)
   const isCurrent = current.dateFrom === period.dateFrom && current.dateTo === period.dateTo
   return {
@@ -50,9 +54,14 @@ function useEmptyPeriodState(
       to: formatIsoDateOnly(period.dateTo),
     }),
     action: isCurrent ? undefined : (
-      <Button type="button" variant="outline" className="min-h-11" onClick={() => onPeriodChange(current)}>
-        {t('accountingExportReadiness.currentMonth')}
-      </Button>
+      <RegistryActionButton
+        className="min-h-11"
+        action={actions.currentMonth}
+        record={null}
+        runContext={{ showCurrentMonth: () => onPeriodChange(current) }}
+        access={access}
+        showIcon={false}
+      />
     ),
   }
 }
@@ -60,12 +69,19 @@ function useEmptyPeriodState(
 /** Empty list caused by reason, kind or search: one action clears all three. */
 function ResetFiltersAction({ visible, onReset }: { visible: boolean; onReset: () => void }) {
   const { t } = useTranslation('finance')
+  const access = useAccess()
+  const actions = createAccountingExportReadinessEmptyActions(t)
   if (!visible) return null
   return (
     <div className="mt-2 flex justify-center">
-      <Button type="button" variant="outline" className="min-h-11" onClick={onReset}>
-        {t('accountingExportReadiness.resetFilters')}
-      </Button>
+      <RegistryActionButton
+        className="min-h-11"
+        action={actions.resetFilters}
+        record={null}
+        runContext={{ resetFilters: onReset }}
+        access={access}
+        showIcon={false}
+      />
     </div>
   )
 }
