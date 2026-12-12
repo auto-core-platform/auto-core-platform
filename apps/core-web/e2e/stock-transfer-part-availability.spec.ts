@@ -332,7 +332,7 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
 
   test("WHEN Enter is pressed while loading and the query changes THEN the old Enter is dropped", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await mockTransferDialog(page, { parts: [PARTS[1]], inventoryDelayMs: 500 });
     await openDialogFromVienna(page, "OF-1007");
     const search = page.locator("#transfer-part-search");
@@ -340,11 +340,15 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
     await search.pressSequentially("X");
     await expect(page.getByRole("option")).toHaveCount(1);
     await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(0);
+    await testInfo.attach("transfer-part-stale-enter-dropped-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
   });
 
   test("WHEN a part already in the request is taken again THEN an error shows and the search is cleared", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await mockTransferDialog(page, { parts: [PARTS[1]] });
     await openDialogFromVienna(page, "OF-1007");
     const search = page.locator("#transfer-part-search");
@@ -355,5 +359,9 @@ test.describe("Stock transfer part search shows stock at the source site (AUT-16
     await expect(page.getByText(create.partAlreadyAdded)).toBeVisible();
     await expect(search).toHaveValue("");
     await expect(page.getByLabel(/Angefragte Menge für/)).toHaveCount(1);
+    await testInfo.attach("transfer-part-duplicate-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
   });
 });
