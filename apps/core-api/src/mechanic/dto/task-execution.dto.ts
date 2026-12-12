@@ -1,5 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { LaborPauseReason } from '@prisma/client';
 
 /**
@@ -46,6 +52,16 @@ export class PauseTaskDto {
   })
   @IsIn(PAUSE_REASONS)
   pauseReason!: MechanicPauseReason;
+
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description:
+      'Short note for the pause reason, shown on the workshop board. Only stored for OTHER.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  pauseNote?: string;
 }
 
 export class SwitchTaskDto extends StartTaskDto {

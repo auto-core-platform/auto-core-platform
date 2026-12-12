@@ -45719,6 +45719,11 @@
             "nullable": true,
             "description": "Reason of the latest pause while the task is paused or waiting."
           },
+          "pauseNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short note the mechanic gave for an OTHER pause."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -53703,6 +53708,11 @@
               "OTHER"
             ],
             "description": "Reason for pausing the task. AUTO_SHIFT_CLOSE is reserved for the scheduler."
+          },
+          "pauseNote": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Short note for the pause reason, shown on the workshop board. Only stored for OTHER."
           }
         },
         "required": [

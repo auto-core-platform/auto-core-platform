@@ -6489,6 +6489,7 @@ model LaborEntry {
   started_at   DateTime
   ended_at     DateTime?
   pause_reason LaborPauseReason?
+  pause_note   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

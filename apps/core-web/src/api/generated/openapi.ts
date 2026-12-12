@@ -13919,6 +13919,8 @@ export interface components {
              * @enum {string|null}
              */
             pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
+            /** @description Short note the mechanic gave for an OTHER pause. */
+            pauseNote?: string | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
         };
         BoardOrderDto: {
@@ -16165,6 +16167,8 @@ export interface components {
              * @enum {string}
              */
             pauseReason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "OTHER";
+            /** @description Short note for the pause reason, shown on the workshop board. Only stored for OTHER. */
+            pauseNote?: string;
         };
         InspectionItemValueDto: {
             /** @description WorkshopInspectionItem.id to update */

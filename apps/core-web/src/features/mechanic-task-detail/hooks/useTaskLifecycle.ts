@@ -69,6 +69,7 @@ export async function executeTaskStart({
 export interface ExecuteTaskPauseParams {
   taskId: string
   reason: PauseReason
+  note?: string
   pauseTask: ReturnType<typeof usePauseTask>
   cancelPendingSave: () => void
   onSuccess: () => void
@@ -77,6 +78,7 @@ export interface ExecuteTaskPauseParams {
 export async function executeTaskPause({
   taskId,
   reason,
+  note,
   pauseTask,
   cancelPendingSave,
   onSuccess,
@@ -85,7 +87,7 @@ export async function executeTaskPause({
   try {
     await pauseTask.mutateAsync({
       taskId,
-      payload: { pauseReason: reason },
+      payload: note ? { pauseReason: reason, pauseNote: note } : { pauseReason: reason },
     })
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskPaused', { ns: 'workshop' }))
     onSuccess()
@@ -263,7 +265,6 @@ export function useTaskLifecycle({
   const completeTask = useCompleteTask()
 
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false)
-  const [selectedPauseReason, setSelectedPauseReason] = useState<PauseReason>('WAITING_PARTS')
   const [switchDialogOpen, setSwitchDialogOpen] = useState(false)
   const [selectedSwitchReason, setSelectedSwitchReason] =
     useState<SwitchReason>('SWITCHED_TO_HIGHER_PRIORITY')
@@ -355,10 +356,11 @@ export function useTaskLifecycle({
     })
   }
 
-  const handlePauseConfirm = async () => {
+  const handlePauseConfirm = async (reason: PauseReason, note?: string) => {
     await executeTaskPause({
       taskId,
-      reason: selectedPauseReason,
+      reason,
+      note,
       pauseTask,
       cancelPendingSave,
       onSuccess: () => setPauseDialogOpen(false),
@@ -390,8 +392,6 @@ export function useTaskLifecycle({
     setCompleteDialogOpen,
     pauseDialogOpen,
     setPauseDialogOpen,
-    selectedPauseReason,
-    setSelectedPauseReason,
     switchDialogOpen,
     setSwitchDialogOpen,
     selectedSwitchReason,
