@@ -224,7 +224,8 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       await page.waitForTimeout(1500)
       expect(patches).toHaveLength(0)
 
-      // Without Undo the removal is saved once the toast has closed.
+      // Without Undo the removal is saved once the toast has closed (sonner keeps a hovered toast open).
+      await page.mouse.move(0, 0)
       await page.getByRole('button', { name: lines.removeLineAria.replace('{{index}}', '2') }).click()
       await expect(descriptions).toHaveCount(1)
       await expect.poll(() => patches.length, { timeout: 15_000 }).toBe(1)
