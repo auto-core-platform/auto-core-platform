@@ -88,6 +88,7 @@ function vehicleStockReportsActions(c: PageActionsCtx): PaletteItems {
       exportCsv: open(ENTITY_ACTION_IDS.vehicleStockReportsExportCsv),
       changeTab: (tab) => openDialog(c, tab === 'age' ? ENTITY_ACTION_IDS.vehicleStockReportsShowAge : ENTITY_ACTION_IDS.vehicleStockReportsShowMargin),
       setBucket: (bucket) => openDialog(c, vehicleStockReportsBucketActionId(bucket)),
+      resetFilters: open(ENTITY_ACTION_IDS.vehicleStockReportsResetFilters),
       changePage: (delta) => openDialog(c, delta < 0 ? ENTITY_ACTION_IDS.vehicleStockReportsPreviousPage : ENTITY_ACTION_IDS.vehicleStockReportsNextPage),
     },
     () => '',

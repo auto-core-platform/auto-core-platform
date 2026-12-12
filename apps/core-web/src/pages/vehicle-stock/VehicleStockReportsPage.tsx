@@ -331,6 +331,9 @@ export default function VehicleStockReportsPage() {
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
+    resetFilters: () => update(tab === 'age'
+      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
+      : { ...yearToDateInputRange(), page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
@@ -340,10 +343,7 @@ export default function VehicleStockReportsPage() {
   const headerFor = tab === 'age' ? buildAgeHeaders : buildMarginHeaders
   const headers = headerFor(t, siteHeader)
 
-  const resetFilters = () => update(tab === 'age'
-    ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
-    : { ...yearToDateInputRange(), page: 1 })
-  const emptyState = <ReportEmptyState tab={tab} searching={searching} onReset={resetFilters} />
+  const emptyState = <ReportEmptyState tab={tab} searching={searching} action={<RegistryActionButton action={reportActions.resetFilters} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />} />
 
   const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
 

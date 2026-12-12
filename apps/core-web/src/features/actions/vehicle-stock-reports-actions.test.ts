@@ -16,7 +16,7 @@ import {
 const t = ((key: string) => key) as unknown as TFunction<'vehicleStock'>
 
 function makeContext(): VehicleStockReportsActionContext {
-  return { navigate: vi.fn(), exportCsv: vi.fn(), changeTab: vi.fn(), setBucket: vi.fn(), changePage: vi.fn() }
+  return { navigate: vi.fn(), exportCsv: vi.fn(), changeTab: vi.fn(), setBucket: vi.fn(), changePage: vi.fn(), resetFilters: vi.fn() }
 }
 
 const record = (over: Partial<VehicleStockReportsActionRecord> = {}): VehicleStockReportsActionRecord => ({
