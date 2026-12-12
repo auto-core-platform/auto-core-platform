@@ -185,6 +185,11 @@ test.describe('Settings repeated OK-state badges (AUT-952)', () => {
           const wartungRow = page.getByRole('button', { name: rowText, exact: true }).locator('xpath=..')
           await expect(wartungRow).toBeVisible()
           await expect(wartungRow.getByText(okBadgeLabel, { exact: true })).toHaveCount(0)
+        } else if (tab === 'legal-entities') {
+          // AUT-1650: the legal-entity list deliberately shows Aktiv (Status) and Bereit (Bereitschaft) per row.
+          const scope = page.locator('main')
+          await expect(scope.getByText(rowText).first()).toBeVisible()
+          await expect(scope.getByText(okBadgeLabel, { exact: true })).toHaveCount(1)
         } else {
           const scope = page.locator('main')
           await expect(scope.getByText(rowText).first()).toBeVisible()
