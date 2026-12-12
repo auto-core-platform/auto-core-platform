@@ -765,6 +765,7 @@
     "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": "This position does not belong to the transfer.",
     "STOCK_TRANSFER_NOTHING_SHIPPED": "{{sku}}: nothing has been shipped yet.",
     "STOCK_TRANSFER_NO_TRANSIT_LOCATION": "The sending site has no transit location.",
+    "STOCK_TRANSFER_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": "{{sku}}: only {{outstanding}} pcs still outstanding.",
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": "{{sku}}: only {{outstanding}} pcs can still be returned.",
     "STOCK_TRANSFER_SHIP_LINE_MISSING": "{{sku}}: position is missing from the shipment.",

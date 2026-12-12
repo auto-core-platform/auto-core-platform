@@ -4,8 +4,16 @@ import type { TFunction } from 'i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatNumber } from '@/lib/format'
 import { exceedsAvailable } from './stock-transfer-availability'
 import { nextActiveIndex, resolveEnterPick, transferQtyInputId } from './stock-transfer-part-combobox'
+
+/** Largest quantity the API accepts per line (Decimal(10,3)). */
+export const TRANSFER_MAX_QTY = 9_999_999.999
+
+function transferMaxQtyLabel(): string {
+  return formatNumber(TRANSFER_MAX_QTY, { maximumFractionDigits: 3 })
+}
 
 export type DraftLine = {
   catalogItemId: string
@@ -38,6 +46,9 @@ export function toTransferPayloadLines(lines: DraftLine[], showSourceBin: boolea
     const requestedQty = Number(line.requestedQty)
     if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
       throw new Error(t('inventory:stockTransfers.create.invalidQuantityForSku', { sku: line.sku }))
+    }
+    if (requestedQty > TRANSFER_MAX_QTY) {
+      throw new Error(t('inventory:stockTransfers.create.qtyAboveMax', { max: transferMaxQtyLabel() }))
     }
 
     return {
@@ -290,6 +301,7 @@ export function DraftLineRow({
           id={transferQtyInputId(line.catalogItemId)}
           type="number"
           min="0.001"
+          max={TRANSFER_MAX_QTY}
           step="0.001"
           value={line.requestedQty}
           onChange={(event) => onChange({ requestedQty: event.target.value })}
@@ -300,6 +312,11 @@ export function DraftLineRow({
           }}
           aria-label={t('inventory:stockTransfers.create.requestedQtyAria', { sku: line.sku })}
         />
+        {Number(line.requestedQty) > TRANSFER_MAX_QTY ? (
+          <p role="alert" data-testid={`qty-max-${line.sku}`} className="text-xs text-destructive">
+            {t('inventory:stockTransfers.create.qtyAboveMax', { max: transferMaxQtyLabel() })}
+          </p>
+        ) : null}
         {exceedsAvailable(line.requestedQty, available) ? (
           <p role="status" data-testid={`qty-warning-${line.sku}`} className="text-xs text-warning">
             {t('inventory:stockTransfers.create.qtyExceedsAvailable', { qty: available })}

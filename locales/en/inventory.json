@@ -691,7 +691,8 @@
       "sourceBinAria": "Source bin for {{sku}}",
       "availableAtSource": "Source: {{qty}} pcs",
       "availableAtDest": "Dest.: {{qty}} pcs",
-      "qtyExceedsAvailable": "Only {{qty}} pcs available"
+      "qtyExceedsAvailable": "Only {{qty}} pcs available",
+      "qtyAboveMax": "Quantity at most {{max}}"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",
