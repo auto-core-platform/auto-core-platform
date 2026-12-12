@@ -445,6 +445,12 @@ describe('Vehicle stock listing (e2e)', () => {
       sellerType: 'VENDOR',
     });
 
+    const empty = await request(suite.app.getHttpServer())
+      .get(`/api/vehicle-stock/${local.received.vehicle_id}/listing`)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .expect(200);
+    expect(empty.text).toBe('');
+
     await request(suite.app.getHttpServer())
       .get(`/api/vehicle-stock/${local.received.vehicle_id}/listing`)
       .set('Authorization', `Bearer ${suite.otherAuthToken}`)

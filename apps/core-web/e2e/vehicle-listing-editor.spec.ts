@@ -342,7 +342,15 @@ test.describe('Vehicle listing editor', () => {
     ).toBeVisible();
   });
 
-  test('creates listing after 404 and does not create when GET fails', async ({ page }) => {
+  test('creates listing after empty 200 without 4xx or console error', async ({ page }, testInfo) => {
+    const clientErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('response', (r) => {
+      if (r.url().includes('/listing') && r.status() >= 400) clientErrors.push(`${r.status()} ${r.url()}`);
+    });
+    page.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(m.text());
+    });
     const corePage = new AutoCorePage(page, 'Vehicle');
     const stockRow = createMockVehicleStockRow({ id: VEHICLE_ID });
     let listingGetCount = 0;
@@ -389,7 +397,7 @@ test.describe('Vehicle listing editor', () => {
       if (route.request().method() === 'GET') {
         listingGetCount += 1;
         if (listingGetCount === 1) {
-          return route.fulfill({ status: 404, body: '' });
+          return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
         }
         return route.fulfill({
           status: 200,
@@ -442,6 +450,12 @@ test.describe('Vehicle listing editor', () => {
     await corePage.navigate(`/vehicle-stock/${VEHICLE_ID}/listing`);
     await expect(page.getByRole('heading', { name: /Edit listing|Inserat bearbeiten/i })).toBeVisible();
     expect(postCount).toBe(1);
+    expect(clientErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    await testInfo.attach('listing-editor-first-open-no-listing-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('shows load error when listing GET fails without creating', async ({ page }) => {
