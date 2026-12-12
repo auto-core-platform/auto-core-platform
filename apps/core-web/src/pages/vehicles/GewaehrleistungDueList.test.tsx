@@ -21,6 +21,21 @@ afterEach(() => {
 })
 
 describe('GewaehrleistungDueList', () => {
+  it.each([['90', 90], ['60', 60], ['7', 30], [null, 30]])('opens with window %s from ?days= as %s days', (param, expected) => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false, rows: [], isLoading: false, isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter initialEntries={[`/vehicles/gewaehrleistung-due${param ? `?days=${param}` : ''}`]}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+
+    expect(vi.mocked(dueListApi.useGewaehrleistungDueListState).mock.calls[0][0]).toBe(expected)
+    expect(screen.getByLabelText('Zeitraum')).toHaveValue(String(expected))
+  })
+
   it('resets pagination when the due window changes', async () => {
     const rows = Array.from({ length: 30 }, (_, index) => ({
       id: `sale-${index}`,

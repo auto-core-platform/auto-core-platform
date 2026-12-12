@@ -447,7 +447,8 @@
   "dashboardWidgets": {
     "agedStockTitle": "Standzeit · über 90 Tage",
     "agedStockCostBasis": "Kostenbasis {{amount}}",
-    "pickerlDueTitle": "Pickerl fällig in {{count}} Tagen"
+    "pickerlDueTitle": "Pickerl fällig in {{count}} Tagen",
+    "gewaehrleistungDueTitle": "Gewährleistung endet in {{count}} Tagen"
   },
   "parties": {
     "title": "Beteiligte",

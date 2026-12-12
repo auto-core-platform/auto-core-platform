@@ -93,14 +93,15 @@ export function gewaehrleistungDueRangeParam(window: GewaehrleistungDueWindow): 
 export function useGewaehrleistungDueList(
   days: GewaehrleistungDueWindow,
   stand: GewaehrleistungFollowUpStand,
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, cardTimeout }: { enabled?: boolean } & CardRequestOptions = {},
 ) {
   return useQuery<GewaehrleistungDueResponse>({
     queryKey: vehicleGewaehrleistungKeys.due(days, stand),
     enabled,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await fetchWithAuth(
         `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ ...gewaehrleistungDueRangeParam(days), followUpStand: stand })}`,
+        cardRequestInit(signal, { cardTimeout }),
       )
       if (!response.ok) throw new Error('Gewährleistungsfälligkeiten konnten nicht geladen werden')
       return response.json() as Promise<GewaehrleistungDueResponse>

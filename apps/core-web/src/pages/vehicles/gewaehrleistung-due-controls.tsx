@@ -7,6 +7,11 @@ import type { DueRow } from './gewaehrleistung-due-rows'
 export const DUE_WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
 export type DueWindow = GewaehrleistungDueWindow
 
+/** Initial window from `?days=` (the dashboard cards); anything else falls back to 30 days. */
+export function parseDaysParam(value: string | null): DueWindow {
+  return value === '60' || value === '90' ? (Number(value) as 60 | 90) : 30
+}
+
 function parseWindow(value: string): DueWindow {
   return value === 'expired' ? 'expired' : (Number(value) as 30 | 60 | 90)
 }

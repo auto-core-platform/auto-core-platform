@@ -447,7 +447,8 @@
   "dashboardWidgets": {
     "agedStockTitle": "Aged stock · over 90 days",
     "agedStockCostBasis": "Cost basis {{amount}}",
-    "pickerlDueTitle": "Pickerl due in {{count}} days"
+    "pickerlDueTitle": "Pickerl due in {{count}} days",
+    "gewaehrleistungDueTitle": "Warranty ends in {{count}} days"
   },
   "parties": {
     "title": "Parties",
