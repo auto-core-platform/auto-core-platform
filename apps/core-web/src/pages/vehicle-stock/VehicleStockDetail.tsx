@@ -96,7 +96,7 @@ export default function VehicleStockDetail() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <StockDetailsPanel vehicle={vehicle} vehicleId={vehicleId} />
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <StockPrepPanel vehicleId={vehicleId} />
           <StockOriginPanel purchases={vehicle.purchases} />
           <StockLedgerPanel vehicleId={vehicleId} vehicle={vehicle} />
