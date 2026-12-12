@@ -10,6 +10,7 @@ import { seedUiAuditBooking } from './ui-audit-booking.js';
 import { seedUiAuditBins } from './ui-audit-bins.js';
 import { seedUiAuditCatalogCodes } from './ui-audit-catalog-codes.js';
 import { loadUiAuditSeedContext, runAs } from './ui-audit-context.js';
+import { seedUiAuditLegacyOpenItems } from './ui-audit-legacy-open-items.js';
 import { seedUiAuditMasterData } from './ui-audit-master-data.js';
 import { checkUiAuditMechanicQueue } from './ui-audit-mechanic.js';
 import { seedUiAuditHr } from './ui-audit-hr.js';
@@ -48,6 +49,7 @@ export async function runUiAuditSeed(
     await seedUiAuditCatalogCodes(ctx);
     await seedUiAuditPicking(ctx, workshop.orderIds);
     await seedUiAuditBank(ctx, workshop.orderIds['UIA-WO-07']);
+    await seedUiAuditLegacyOpenItems(ctx, master);
     await seedUiAuditLoaners(ctx, master, workshop.orderIds);
     await seedUiAuditTyreSets(ctx, master);
     await seedUiAuditHr(ctx, master);

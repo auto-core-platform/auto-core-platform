@@ -57,7 +57,7 @@ function toSetDto(set: AssignmentRow['tyre_set']): TyreOutboundSetDto {
 }
 
 /** Other live orders that hold an open assignment for any of `setIds`, keyed by set. */
-async function loadCompetitors(
+export async function loadCompetitors(
   prisma: Reader,
   scope: Scope,
   setIds: string[],

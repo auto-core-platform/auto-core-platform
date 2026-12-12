@@ -32,10 +32,10 @@ describe('App HR route registration', () => {
     )
 
     expect(
-      await screen.findByRole('heading', { name: deHr.employees.pageTitle }, { timeout: LAZY_ROUTE_LOAD_TIMEOUT_MS }),
+      await screen.findByRole('button', { name: deHr.employees.createButton }, { timeout: LAZY_ROUTE_LOAD_TIMEOUT_MS }),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: deHr.layout.tabs.employees })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByText(deHr.employees.pageDescription)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: deHr.layout.tabs.employees })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deHr.employees.createButton })).toBeInTheDocument()
   }, LAZY_ROUTE_LOAD_TIMEOUT_MS * 3)
 

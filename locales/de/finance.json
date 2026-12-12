@@ -101,7 +101,7 @@
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
-    "subtitle": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
+    "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
     "chooseLegalEntity": "Rechtsträger wählen",
     "noAccessTitle": "Kein Zugriff",
@@ -121,9 +121,6 @@
     "documents": "Belege",
     "exportable": "Exportierbar",
     "blocked": "Blockiert",
-    "period": "Zeitraum",
-    "periodClosed": "Geschlossen",
-    "periodOpen": "Offen",
     "searchPlaceholder": "Belege, Kunden, Beträge durchsuchen…",
     "partyColumn": "Kunde",
     "grossColumn": "Brutto",
@@ -190,7 +187,18 @@
         "format_version": "Formatversion nicht fixiert",
         "chart": "Kontenplan fehlt"
       }
-    }
+    },
+    "lockTitle": "Periodensperre",
+    "lockLocked": "Gesperrt",
+    "lockNotLocked": "Nicht gesperrt",
+    "lockUntil": "Gesperrt bis {{date}}",
+    "lockNoDate": "Kein Sperrdatum gesetzt",
+    "lockExportRule": "Export nur bei gesperrtem Zeitraum",
+    "lockHintLabel": "Hinweis zur Periodensperre",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Das Sperrdatum legen Sie in den Finanz-Einstellungen fest.",
+    "lockSettingsLink": "Sperrdatum einstellen",
+    "pageHintLabel": "Hinweis zur Seite",
+    "lockDateOnly": "Sperrdatum: {{date}}"
   },
   "creditNotes": {
     "list": {
@@ -530,8 +538,6 @@
     "form": {
       "logNewTitle": "Neue Eingangsrechnung erfassen",
       "editTitle": "Rechnung bearbeiten: {{number}}",
-      "logNewSubtitle": "Wareneingangszeilen importieren und Lieferantenkosten abstimmen",
-      "editSubtitle": "Rechnungsdetails anpassen und Endkosten abstimmen",
       "summaryItems": "Positionen",
       "summaryTax": "USt",
       "summaryTotal": "Gesamt",
@@ -908,6 +914,7 @@
   "bankReconciliation": {
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
+    "uploadFormatHint": "Format: camt.053 (XML) – im Online-Banking unter „Kontoauszug exportieren“",
     "uploading": "Wird hochgeladen…",
     "uploadCredits_one": "{{count}} Gutschrift zum Abgleich",
     "uploadCredits_other": "{{count}} Gutschriften zum Abgleich",
@@ -1124,7 +1131,6 @@
     "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
-    "loading": "Wird geladen…",
     "empty": "Keine offenen Posten.",
     "total": "Summe offen: {{amount}}",
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
