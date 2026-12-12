@@ -1207,9 +1207,7 @@ describe('VehicleSalePage missing first registration', () => {
     fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
       target: { value: '02.01.2020' },
     })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.warranty.firstRegistrationSave }))
-    })
+    await act(async () => {})
 
     expect(patchStock).toHaveBeenCalledWith({ first_registration_date: '2020-01-02' })
   })
@@ -1222,9 +1220,7 @@ describe('VehicleSalePage missing first registration', () => {
     fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
       target: { value: '02.01.2020' },
     })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.warranty.firstRegistrationSave }))
-    })
+    await act(async () => {})
 
     expect(toast.error).toHaveBeenCalledWith(deVehicleStock.sale.warranty.firstRegistrationSaveError)
   })

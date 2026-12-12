@@ -5,9 +5,7 @@ import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
 import { usePatchVehicleStock, type VehicleSale, type VehicleStockDetail } from '@/api/vehicle-stock'
-import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
-import { useState } from 'react'
 import { gewaehrleistungStatusBadge, negotiatedShorteningBlockReason } from '@/lib/vehicle-sale-warranty'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
 import type { VehicleSaleForm } from './useVehicleSaleForm'
@@ -93,8 +91,8 @@ function FirstRegistrationField({
 }) {
   const { t } = useTranslation('vehicleStock')
   const patch = usePatchVehicleStock(vehicleId)
-  const [value, setValue] = useState('')
-  const save = async () => {
+  const save = async (value: string) => {
+    if (!value) return
     try {
       await patch.mutateAsync({ first_registration_date: value })
       onSaved()
@@ -103,26 +101,15 @@ function FirstRegistrationField({
     }
   }
   return (
-    <div className="space-y-1 text-sm">
+    <label className="block space-y-1 text-sm">
       <span className="text-muted-foreground">{t('sale.warranty.firstRegistrationLabel')}</span>
-      <div className="flex flex-wrap items-center gap-2">
-        <DateField
-          aria-label={t('sale.warranty.firstRegistrationLabel')}
-          disabled={locked || patch.isPending}
-          value={value}
-          onChange={setValue}
-        />
-        <Button
-          type="button"
-          size="sm"
-          className="min-h-11"
-          disabled={locked || !value || patch.isPending}
-          onClick={() => void save()}
-        >
-          {t('sale.warranty.firstRegistrationSave')}
-        </Button>
-      </div>
-    </div>
+      <DateField
+        aria-label={t('sale.warranty.firstRegistrationLabel')}
+        disabled={locked || patch.isPending}
+        value=""
+        onChange={(iso) => void save(iso)}
+      />
+    </label>
   )
 }
 
