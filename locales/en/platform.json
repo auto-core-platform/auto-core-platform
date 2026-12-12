@@ -37,6 +37,7 @@
       "slug": "Short name (URL)",
       "slugHintLabel": "Short name hint",
       "slugHint": "Lowercase letters, digits and hyphens only (e.g. autohaus-gruber).",
+      "charsLeft": "{{count}} characters left",
       "slugInvalid": "Only lowercase a–z, digits and hyphens allowed.",
       "useSuggestedSlug": "Use {{slug}}",
       "status": "Status",

@@ -56,6 +56,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_INACTIVE',
   // AUT-1507: slug is not lowercase letters, digits and hyphens.
   'PLATFORM_TENANT_SLUG_INVALID',
+  // AUT-1510: name over 120 / slug over 63 characters.
+  'PLATFORM_TENANT_NAME_TOO_LONG',
+  'PLATFORM_TENANT_SLUG_TOO_LONG',
   'TENANT_MEMBER_INVITE_NOT_PENDING',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
