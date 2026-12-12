@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
-import { expectEscapeAsksBeforeClosing } from "./helpers/one-time-secret";
+import { goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 import { trackErrors } from "./utils/track-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
@@ -251,7 +251,9 @@ test.describe("Blueprint: webhook settings", () => {
         contentType: "image/png",
       });
       await noHorizontalOverflow(page);
-      await expectEscapeAsksBeforeClosing(page, secretDialog, testInfo, `webhooks-escape-confirm-de-${viewport.name}`);
+      const prompt = await pressEscapeExpectPrompt(page, secretDialog);
+      await testInfo.attach(`webhooks-escape-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+      await goBackFromPrompt(prompt, secretDialog);
       await secretDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
       await expect(secretDialog).toBeHidden();
 

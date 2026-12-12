@@ -4,7 +4,7 @@ import { DE_SETTINGS } from "./helpers/de-settings";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { deErrorCode } from "./helpers/de-errors";
 import rolePermissions from "../src/access/role-permissions.generated.json" with { type: "json" };
-import { expectEscapeAsksBeforeClosing } from "./helpers/one-time-secret";
+import { goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 
 /**
@@ -148,7 +148,9 @@ test.describe("Blueprint: API keys settings", () => {
     const tokenDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title });
     await expect(tokenDialog).toBeVisible();
     await expect(tokenDialog.getByLabel(DE_SETTINGS.apiKeys.createdDialog.label)).toHaveValue(NEW_KEY_TOKEN);
-    await expectEscapeAsksBeforeClosing(page, tokenDialog, testInfo, "api-key-escape-confirm-de-1280");
+    const prompt = await pressEscapeExpectPrompt(page, tokenDialog);
+    await testInfo.attach("api-key-escape-confirm-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await goBackFromPrompt(prompt, tokenDialog);
     await tokenDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
     await expect(tokenDialog).toBeHidden();
 

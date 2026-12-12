@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
 import { deErrorCode } from "./helpers/de-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
-import { expectEscapeAsksBeforeClosing } from "./helpers/one-time-secret";
+import { goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
 import { trackErrors } from "./utils/track-errors";
 import { createMockFinanceSettings, createMockListResponse } from "./utils/mock-factories";
 
@@ -195,7 +195,9 @@ test.describe("AUT-1188: scanner settings", () => {
     await expect(secrets.getByRole("textbox", { name: S.secretsDialog.token })).toHaveValue(NEW_TOKEN);
     await testInfo.attach("scanner-secrets-once-de-1280", { body: await page.screenshot(), contentType: "image/png" });
 
-    await expectEscapeAsksBeforeClosing(page, secrets, testInfo, "scanner-escape-confirm-de-1280");
+    const prompt = await pressEscapeExpectPrompt(page, secrets);
+    await testInfo.attach("scanner-escape-confirm-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await goBackFromPrompt(prompt, secrets);
     await secrets.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
     await expect(secrets).toBeHidden();
     await expect(page.getByRole("region", { name: "Filiale Graz" })).toBeVisible();
