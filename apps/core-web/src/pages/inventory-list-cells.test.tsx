@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { InventoryItem } from '@/api/types'
 import { formatNumber } from '@/lib/format'
-import { InventoryQuantityCell } from './inventory-list-cells'
+import { InventoryDefaultLocationCell, InventoryLocationCell, InventoryQuantityCell } from './inventory-list-cells'
 
 const item = (quantity_available: number): InventoryItem => ({
   id: 'item-1',
@@ -52,5 +52,23 @@ describe('InventoryQuantityCell (AUT-1439)', () => {
   it('WHEN the quantity is missing THEN nothing is rendered', () => {
     const { container } = render(<InventoryQuantityCell item={{ ...item(1), quantity_available: Number.NaN }} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('Location cells (AUT-1470)', () => {
+  afterEach(cleanup)
+
+  it('WHEN neither a stock location nor a default location exists THEN both cells show the same empty value', () => {
+    const empty = { ...item(0), warehouse_location: null, default_location: null }
+    const { container } = render(
+      <>
+        <InventoryLocationCell item={empty} />
+        <InventoryDefaultLocationCell item={empty} />
+      </>,
+    )
+    const texts = Array.from(container.querySelectorAll('span')).map((el) => el.textContent)
+    expect(texts).toHaveLength(2)
+    expect(texts[0]).toBe(texts[1])
+    expect(texts[0]).not.toBe('N/A')
   })
 })

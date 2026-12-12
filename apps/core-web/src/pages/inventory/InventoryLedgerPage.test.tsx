@@ -24,7 +24,7 @@ vi.mock('@/api/inventory', () => ({
       cost_price: 5,
       status: 'OUT_OF_STOCK',
       quantity_available: 0,
-      warehouse_location: 'N/A',
+      warehouse_location: null,
     },
     isLoading: false,
   }),

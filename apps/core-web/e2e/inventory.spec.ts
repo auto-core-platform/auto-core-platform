@@ -177,6 +177,42 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
   });
 });
 
+test.describe('Inventory — empty location (AUT-1470)', () => {
+  test('WHEN an item has no stock location THEN Lagerort and Standardplatz show the same empty value and no "N/A"', async ({ page }, testInfo) => {
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [
+        createMockInventoryItem({
+          id: 'item-hel',
+          sku: 'AF-1012-HEL',
+          name: 'Luftfilter',
+          quantity_available: 0,
+          status: 'OUT_OF_STOCK',
+          warehouse_location: null,
+          default_location: null,
+        }),
+      ],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups', '/api/brands']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+
+    await page.goto('/inventory');
+
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'AF-1012-HEL' });
+    await expect(row).toBeVisible();
+    await expect(row.getByText(DE_INVENTORY.partsList.notAvailable, { exact: true })).toHaveCount(2);
+    await expect(row.getByText('N/A', { exact: true })).toHaveCount(0);
+    await testInfo.attach('aut-1470-empty-location-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
 /**
  * AUT-1458: the brand picker in "Lagerartikel anlegen" lives in the `settings` namespace, which the
  * inventory route does not load. Fresh page loads must still show translated copy, never raw keys.
