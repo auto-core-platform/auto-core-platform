@@ -35,7 +35,8 @@ export function resolveWorkshopOrderId(
   payload: Record<string, unknown>,
 ): string | null {
   if (
-    actionType === 'workshop_order.mechanic_finding' &&
+    (actionType === 'workshop_order.mechanic_finding' ||
+      actionType === 'invoice.finalize') &&
     typeof payload.workshop_order_id === 'string'
   ) {
     return payload.workshop_order_id;

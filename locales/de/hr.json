@@ -1,7 +1,6 @@
 {
   "layout": {
     "title": "Personal",
-    "description": "Mitarbeiter, Zeiterfassung und Urlaub verwalten.",
     "sectionsAria": "Personalbereiche",
     "tabs": {
       "employees": "Mitarbeiter",
@@ -10,8 +9,6 @@
     }
   },
   "employees": {
-    "pageTitle": "Mitarbeiter",
-    "pageDescription": "Werkstattpersonal für Zuweisungen verwalten.",
     "createButton": "+ Mitarbeiter",
     "roles": {
       "MECHANIC": "Mechaniker",
@@ -71,7 +68,8 @@
       "leaveDays": "Urlaub (Tage)",
       "leaveDaysPlaceholder": "z. B. 25",
       "create": "Anlegen",
-      "saving": "Speichern…"
+      "saving": "Speichern…",
+      "createAnyway": "Trotzdem anlegen"
     },
     "detailSheet": {
       "title": "Mitarbeiterdetails",
@@ -157,6 +155,12 @@
         "INTAKE": "Annahme",
         "IN_PROGRESS": "In Arbeit"
       }
+    },
+    "duplicate": {
+      "active": "Es gibt bereits einen aktiven Mitarbeiter „{{name}}“.",
+      "inactive": "Es gibt bereits einen inaktiven Mitarbeiter „{{name}}“.",
+      "open": "Öffnen",
+      "reactivate": "Reaktivieren"
     }
   },
   "clock": {
@@ -271,7 +275,9 @@
     "clockIn": "Kommen",
     "pause": "Pause",
     "doctor": "Arzt",
-    "clockOut": "Gehen"
+    "clockOut": "Gehen",
+    "resumeFromPause": "Pause beenden",
+    "resumeFromDoctor": "Zurück vom Arzt"
   },
   "punchConfirm": {
     "CLOCK_IN": "Eingestempelt um {{time}}",
@@ -385,6 +391,7 @@
   },
   "inspectorEvidence": {
     "title": "Prüfernachweise",
+    "descriptionLabel": "Hinweis zu Prüfernachweisen",
     "description": "Eingeschränkte HR-Dokumentenprüfung und Unterstützungsstatus — keine offizielle Qualifikation.",
     "supportCurrent": "Unterstützung gültig",
     "supportExpired": "Unterstützung abgelaufen",
@@ -397,7 +404,6 @@
   },
   "workSchedule": {
     "title": "Arbeitszeitmodell",
-    "description": "Erwartete Arbeitszeiten pro Wochentag. Urlaubsminuten werden nach diesem Modell verrechnet.",
     "currentFrom": "Aktuelle Version ab {{date}}",
     "noVersion": "Noch keine Version.",
     "siteAssignment": "Standortzuweisung",

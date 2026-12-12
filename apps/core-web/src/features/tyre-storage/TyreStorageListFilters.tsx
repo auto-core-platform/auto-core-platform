@@ -20,7 +20,7 @@ import {
 
 import { openTyreLabelFromText } from '@/features/tyre-qr/tyre-label-scan-store'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
-import { TYRE_STORAGE_FILTER_ALL, type TyreStorageListViewMode } from './tyre-storage-list-constants'
+import { TYRE_STORAGE_FEE_OPEN, TYRE_STORAGE_FILTER_ALL, type TyreStorageListViewMode } from './tyre-storage-list-constants'
 import {
   countActiveTyreStorageFilters,
   filtersLockedForDueView,
@@ -43,6 +43,8 @@ export type TyreStorageListFiltersProps = {
   onDueFromChange: (value: string) => void
   dueTo: string
   onDueToChange: (value: string) => void
+  fee: string
+  onFeeChange: (value: string) => void
   storageLocations: StorageLocation[]
 }
 
@@ -70,6 +72,32 @@ function MobileFilterToggleButton({
   )
 }
 
+function filterPanelClass(open: boolean): string {
+  return open ? 'col-span-2 grid grid-cols-2 gap-3 md:contents' : 'hidden md:contents'
+}
+
+function customerLockClassFor(locked: boolean): string {
+  return locked ? 'pointer-events-none opacity-50' : ''
+}
+
+function FeeFilterField({ fee, onFeeChange, disabled }: { fee: string; onFeeChange: (value: string) => void; disabled: boolean }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="col-span-2 space-y-1 sm:col-span-1">
+      <Label>{t('tyreStorage.list.filters.fee')}</Label>
+      <Select value={fee} onValueChange={onFeeChange} disabled={disabled}>
+        <SelectTrigger className="min-h-11 w-full md:w-44" data-testid="tyre-fee-filter">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
+          <SelectItem value={TYRE_STORAGE_FEE_OPEN}>{t('tyreStorage.list.filters.feeOpen')}</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 function CollapsibleFilterFields({
   panelId,
   filtersOpen,
@@ -87,14 +115,16 @@ function CollapsibleFilterFields({
   dueTo,
   onDueToChange,
   storageLocations,
-}: Omit<TyreStorageListFiltersProps, 'viewMode' | 'search' | 'onSearchChange'> & {
+  children,
+}: Omit<TyreStorageListFiltersProps, 'viewMode' | 'search' | 'onSearchChange' | 'fee' | 'onFeeChange'> & {
   panelId: string
   filtersOpen: boolean
   filtersLocked: boolean
+  children?: React.ReactNode
 }) {
   const { t } = useTranslation('inventory')
-  const containerClass = filtersOpen ? 'col-span-2 grid grid-cols-2 gap-3 md:contents' : 'hidden md:contents'
-  const customerLockClass = filtersLocked ? 'pointer-events-none opacity-50' : ''
+  const containerClass = filterPanelClass(filtersOpen)
+  const customerLockClass = customerLockClassFor(filtersLocked)
 
   return (
     <div id={panelId} className={containerClass}>
@@ -167,6 +197,7 @@ function CollapsibleFilterFields({
           disabled={filtersLocked}
         />
       </div>
+      {children}
     </div>
   )
 }
@@ -185,6 +216,7 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
     locationId: props.locationId,
     dueFrom: props.dueFrom,
     dueTo: props.dueTo,
+    fee: props.fee,
   })
 
   return (
@@ -232,7 +264,9 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
         dueTo={props.dueTo}
         onDueToChange={props.onDueToChange}
         storageLocations={props.storageLocations}
-      />
+      >
+        <FeeFilterField fee={props.fee} onFeeChange={props.onFeeChange} disabled={filtersLocked} />
+      </CollapsibleFilterFields>
     </Collapsible>
   )
 }

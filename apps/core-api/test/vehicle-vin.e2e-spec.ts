@@ -24,7 +24,7 @@ describe('Vehicle VIN validation (e2e)', () => {
   const base = { make: 'VW', model: 'Golf', year: 2020 };
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
     basePrisma = app.get(PrismaService);
     const tenant = await createTestTenant(basePrisma, 'vehicle-vin');
     tenantId = tenant.tenantId;

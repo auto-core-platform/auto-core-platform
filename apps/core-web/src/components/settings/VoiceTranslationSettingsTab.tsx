@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TARGET_LANGUAGE_CODES, formatTargetLanguage } from '@/constants/voice-languages'
 import { getErrorMessage } from '@/lib/error-utils'
 import { VoiceIntegrationStatus } from '@/components/settings/voice-integration-status'
-import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { SettingsLoadFailedState, SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Textarea } from '@/components/ui/textarea'
 
 type FormState = {
@@ -34,7 +34,7 @@ const defaultFormState: FormState = {
 
 export function VoiceTranslationSettingsTab() {
   const { t } = useTranslation('settings')
-  const { data, isLoading } = useVoiceTranslationSettings()
+  const { data, isLoading, isError, refetch } = useVoiceTranslationSettings()
   const updateMutation = useUpdateVoiceTranslationSettings()
   const [formState, setFormState] = React.useState<FormState>(defaultFormState)
   const [showCredential, setShowCredential] = React.useState(false)
@@ -85,6 +85,15 @@ export function VoiceTranslationSettingsTab() {
   if (isLoading) {
     return (
       <SettingsTabLoadingState className='py-12' label={t('voiceTranslation.loading')} />
+    )
+  }
+
+  if (isError || !data) {
+    return (
+      <SettingsLoadFailedState
+        message={t('voiceTranslation.loadFailed')}
+        onRetry={() => void refetch()}
+      />
     )
   }
 

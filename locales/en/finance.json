@@ -101,7 +101,7 @@
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
-    "subtitle": "Which documents in a period can be exported, and why the rest are blocked.",
+    "pageHint": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
     "chooseLegalEntity": "Choose a legal entity",
     "noAccessTitle": "No access",
@@ -121,9 +121,6 @@
     "documents": "Documents",
     "exportable": "Exportable",
     "blocked": "Blocked",
-    "period": "Period",
-    "periodClosed": "Closed",
-    "periodOpen": "Open",
     "searchPlaceholder": "Search documents, customers, amounts…",
     "partyColumn": "Customer",
     "grossColumn": "Gross",
@@ -190,7 +187,18 @@
         "format_version": "Format version not pinned",
         "chart": "Chart of accounts missing"
       }
-    }
+    },
+    "lockTitle": "Period lock",
+    "lockLocked": "Locked",
+    "lockNotLocked": "Not locked",
+    "lockUntil": "Locked until {{date}}",
+    "lockNoDate": "No lock date set",
+    "lockExportRule": "Export only for a locked period",
+    "lockHintLabel": "Period lock info",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
+    "lockSettingsLink": "Set lock date",
+    "pageHintLabel": "Page info",
+    "lockDateOnly": "Lock date: {{date}}"
   },
   "creditNotes": {
     "list": {
@@ -530,8 +538,6 @@
     "form": {
       "logNewTitle": "Log new bill",
       "editTitle": "Edit bill: {{number}}",
-      "logNewSubtitle": "Import receipt lines and reconcile final vendor costs",
-      "editSubtitle": "Modify bill details and reconcile final costs",
       "summaryItems": "Items",
       "summaryTax": "Tax",
       "summaryTotal": "Total",
@@ -908,6 +914,7 @@
   "bankReconciliation": {
     "title": "Bank reconciliation",
     "uploadStatement": "Upload statement",
+    "uploadFormatHint": "Format: camt.053 (XML) – in online banking under “Export statement”",
     "uploading": "Uploading…",
     "uploadCredits_one": "{{count}} credit to reconcile",
     "uploadCredits_other": "{{count}} credits to reconcile",
@@ -945,6 +952,7 @@
     },
     "loadMore": "Load more transactions",
     "unknownRemitter": "Unknown remitter",
+    "unknownPayee": "Unknown payee",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Reference",
     "bankRefLabel": "Bank reference",
@@ -1123,7 +1131,6 @@
     "customerEmpty": "No customer found.",
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
-    "loading": "Loading…",
     "empty": "No open items.",
     "total": "Total open: {{amount}}",
     "loadFailed": "Could not load open items.",

@@ -84,7 +84,8 @@ test.describe('Page headers on a phone (AUT-751)', () => {
         await expect(title).toBeVisible()
 
         const row = title.locator("xpath=ancestor::div[contains(@class,'justify-between')][1]")
-        const actions = row.getByRole('button').or(row.getByRole('link'))
+        // Actions have a text label; an icon-only info hint next to the title is not an action.
+        const actions = row.getByRole('button').or(row.getByRole('link')).filter({ hasText: /\S/ })
         expect(await actions.count(), 'header actions').toBeGreaterThan(0)
         const titleBox = (await row.locator('xpath=./*[1]').boundingBox())!
         const actionBox = (await actions.first().boundingBox())!
