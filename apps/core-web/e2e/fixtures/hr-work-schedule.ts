@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { AutoCorePage } from '../pom/AutoCorePage'
+import { mockEmployeeSideEndpoints, watchForErrors } from '../utils/hr-employee-mocks'
 
 /** Shared mocks for the employee detail work-schedule specs (AUT-1396, AUT-1414). */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -48,26 +49,16 @@ const scheduleOf = (days: Day[]) => ({
 
 export async function openSchedule(page: Page, days: Day[], width: number) {
   await page.setViewportSize({ width, height: 900 })
-  const problems: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  const problems = watchForErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
   )
-  await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) =>
-    route.fulfill(json(scheduleOf(days))),
-  )
+  await mockEmployeeSideEndpoints(page, EMPLOYEE_ID, scheduleOf(days))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill(json([{ id: 'site-1', name: 'Hauptstandort' }])),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
-  await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
   )
   await new AutoCorePage(page, '').navigate('/hr/employees')
   await (width < 768
