@@ -11,6 +11,7 @@ const ORDER_ID = 'so-detail-edit'
 type Line = {
   id: string
   catalog_item_id: string | null
+  catalog_item?: { sku: string }
   description: string
   quantity: string
   unit_price: string
@@ -130,6 +131,23 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await expect(page.locator('input[type="number"]').first()).toHaveValue('3')
     await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
     expect(errors).toEqual([])
+  })
+
+  test('AUT-1636: stored part line shows the name only in the description and the part number once', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const stored = { ...line('line-1', 'Motoroil', 1, 25), catalog_item_id: 'part-1', catalog_item: { sku: 'OIL-2' } }
+    await mockOrder(page, { overrides: { status: 'DRAFT' }, lines: [stored] })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await expect(page.locator('#line-0-description')).toHaveValue('Motoroil')
+    await expect(page.getByTestId('sales-order-line-sku-0')).toHaveText('OIL-2')
+    await expect(page.getByText('OIL-2', { exact: true })).toHaveCount(1)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('sales-order-detail-editor-sku-once-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 
   test('draft without invoice: remove a line and change the price, reload keeps it', async ({ page }, testInfo) => {
