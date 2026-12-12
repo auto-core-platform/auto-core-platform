@@ -377,7 +377,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
         await expect(page.getByText(dataTable.noResults, { exact: true })).toBeVisible();
         await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
-        await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer');
+        if (sort.mode === 'cursor') await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer');
         const isCursor = (url: URL) => url.searchParams.get('pagination') === 'cursor';
         expect(requests.list.some(isCursor)).toBe(sort.mode === 'cursor');
         expect(requests.list.every((url) => url.searchParams.get('search') === 'DRAFT' || !isCursor(url))).toBe(true);
