@@ -644,6 +644,14 @@ describe('AccountingExportReadinessPage', () => {
       expect(screen.getAllByText(texts.UNSUPPORTED_EXPORT_COUNTRY).length).toBeGreaterThan(0)
     })
 
+    it('WHEN the country reason is shown for any profile THEN chip text names no fixed country', () => {
+      renderPage()
+
+      const label = deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY
+      expect(screen.getByRole('button', { name: new RegExp(`^${label} \\d`) })).toBeInTheDocument()
+      expect(label).not.toMatch(/\bDE\b|Deutschland/)
+    })
+
     it('has a DE text for every blocker code', () => {
       expect(Object.keys(texts).sort()).toEqual(
         Object.keys(deFinance.accountingExportReadiness.blockers).sort(),

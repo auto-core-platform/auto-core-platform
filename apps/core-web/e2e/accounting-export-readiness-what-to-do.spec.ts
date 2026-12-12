@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 
 const MARGIN_TEXT =
-  'Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).';
+  'Mit diesem Profil nicht exportierbar. Manuell buchen. Differenzbesteuerung gibt es nur im DATEV-Profil.';
 const HINT_NAME = /^Was tun\? Hinweis zum Grund Nicht unterstützter Steuermodus/;
 const READINESS_URL = '/finance/accounting-export-readiness';
 const SETTINGS_HREF = '/settings/finance?subtab=accounting-export&legalEntityId=le-1';
