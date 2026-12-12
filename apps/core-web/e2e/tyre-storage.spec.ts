@@ -1253,14 +1253,20 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       const customer = dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) })
       await expect(customer).toBeFocused()
       await expect(dialog.getByLabel(EINLAGERN.season)).not.toBeFocused()
-      await page.keyboard.type('Anna')
-      await expect(dialog.getByLabel(EINLAGERN.season)).toHaveValue('')
       await testInfo.attach(`aut-2258-einlagern-kunde-focused-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.type('Anna')
+      await expect(page.getByPlaceholder('Kunden suchen…')).toHaveValue('Anna')
+      await expect(dialog.getByLabel(EINLAGERN.season)).toHaveValue('')
+      await testInfo.attach(`aut-2258-einlagern-kunde-typed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeVisible()
+      await expect(customer).toBeFocused()
 
       await page.keyboard.press('Tab')
       await expect(dialog.getByLabel(EINLAGERN.vehicle)).not.toBeFocused()
       await expect(dialog.getByLabel(EINLAGERN.season)).toBeFocused()
       await expect(dialog.getByRole('button', { name: /Schlie|Close/ })).not.toBeFocused()
+      await testInfo.attach(`aut-2258-einlagern-tab-saison-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 

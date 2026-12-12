@@ -77,6 +77,13 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
           ref={triggerRef}
           variant="outline"
           role="combobox"
+          onKeyDown={(event) => {
+            // Typing on the focused trigger starts the search with that character instead of dropping it.
+            if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey || event.key === ' ') return
+            event.preventDefault()
+            setSearch(event.key)
+            setOpen(true)
+          }}
           data-dialog-autofocus={initialFocus ? true : undefined}
           id={labelledBy ? buttonId : undefined}
           aria-labelledby={labelledBy ? `${labelledBy} ${buttonId}` : undefined}

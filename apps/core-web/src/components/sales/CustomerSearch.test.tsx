@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerSearch } from './CustomerSearch'
@@ -47,6 +47,18 @@ describe('CustomerSearch', () => {
     const combobox = screen.getByRole('combobox')
     expect(combobox).toHaveFocus()
     expect(combobox).toHaveAttribute('data-dialog-autofocus')
+  })
+
+  it('opens the search with the typed character when a key is pressed on the trigger', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CustomerSearch value={null} onChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'A' })
+
+    expect(screen.getByPlaceholderText(deCustomers.search.searchPlaceholder)).toHaveValue('A')
   })
 
   it('does not take the focus by default', () => {
