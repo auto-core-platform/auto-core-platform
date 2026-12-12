@@ -516,7 +516,7 @@
       "deleteConfirm": "Are you sure you want to delete this bill?",
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
-      "statusUnpaid": "Unpaid",
+      "statusUnpaid": "Open",
       "statusPartiallyPaid": "Partially paid",
       "openAmount": "Open {{amount}}",
       "vendorFilterAll": "All vendors"
@@ -578,6 +578,11 @@
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
+      "ofDelivered": "of {{max}}",
+      "overDeliveryBlocked": "Quantity exceeds delivery: fix lines, then post",
+      "overDelivery": "+{{excess}} over delivery ({{max}})",
+      "overDeliveryHint": "Supplier bills more than delivered. Claim it or book the goods receipt?",
+      "overDeliveryHintLabel": "Over-delivery hint",
       "lineLimit": {
         "qty": "Quantity too large (max. {{max}})",
         "unitCost": "Price too high (max. {{max}})",

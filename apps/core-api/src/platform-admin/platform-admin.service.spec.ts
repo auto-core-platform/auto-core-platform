@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
@@ -109,6 +109,33 @@ describe('PlatformAdminService', () => {
       mockSystemPrisma as unknown as SystemPrismaService,
       mockPrisma as unknown as PrismaService,
       mockTenantMembers as unknown as TenantMemberService,
+    );
+  });
+
+  describe('length limits (AUT-1510)', () => {
+    const longName = 'A'.repeat(121);
+    const longSlug = 'a'.repeat(64);
+
+    it.each([
+      ['create', { name: longName, slug: 'ok' }, 'PLATFORM_TENANT_NAME_TOO_LONG'],
+      ['create', { name: 'X', slug: longSlug }, 'PLATFORM_TENANT_SLUG_TOO_LONG'],
+      ['update', { name: longName }, 'PLATFORM_TENANT_NAME_TOO_LONG'],
+      ['update', { slug: longSlug }, 'PLATFORM_TENANT_SLUG_TOO_LONG'],
+    ] as const)(
+      '%s rejects %j with 400 %s',
+      async (method, payload, expectedCode) => {
+        const call =
+          method === 'create'
+            ? service.create(
+                payload as { name: string; slug: string },
+                superAdmin,
+              )
+            : service.update('tenant-1', payload, superAdmin);
+        const error: unknown = await call.catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect(error).toMatchObject({ response: { code: expectedCode } });
+        expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+      },
     );
   });
 
@@ -293,6 +320,22 @@ describe('PlatformAdminService', () => {
       },
     });
     expect(result.data[0]).not.toHaveProperty('plan');
+  });
+
+  it.each([
+    [{}, { is_active: true }],
+    [{ includeInactive: true }, {}],
+    [{ onlyInactive: true }, { is_active: false }],
+    [{ includeInactive: true, onlyInactive: true }, { is_active: false }],
+  ])('filters the tenant status for %j', async (query, where) => {
+    mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenant.count.mockResolvedValue(0);
+
+    await service.findAll({ page: 1, limit: 10, ...query });
+
+    expect(mockSystemPrisma.tenant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where }),
+    );
   });
 
   it('passes search, paging and sort to the database query', async () => {
@@ -649,6 +692,41 @@ describe('PlatformAdminService', () => {
     expect(other.id).toBe('tenant-1');
     expect(own.id).toBe('tenant-1');
     expect(mockSystemPrisma.tenant.update).toHaveBeenCalledTimes(2);
+  });
+
+  describe('authorization epoch (AUT-1518)', () => {
+    const updatedRow = {
+      ...tenantRow,
+      _count: { memberships: 2 },
+    };
+
+    beforeEach(() => {
+      mockSystemPrisma.tenant.updateMany.mockClear();
+      mockSystemPrisma.tenant.update.mockResolvedValue(updatedRow);
+      mockSystemPrisma.tenant.findUnique.mockResolvedValue(tenantRow);
+    });
+
+    it('does not advance the epoch on a name-only change', async () => {
+      await service.update('tenant-2', { name: 'Renamed' }, superAdmin);
+      expect(mockSystemPrisma.tenant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not advance the epoch when isActive is unchanged', async () => {
+      await service.update(
+        'tenant-2',
+        { name: 'Renamed', isActive: true },
+        superAdmin,
+      );
+      expect(mockSystemPrisma.tenant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('advances the epoch when isActive changes', async () => {
+      await service.update('tenant-2', { isActive: false }, superAdmin);
+      expect(mockSystemPrisma.tenant.updateMany).toHaveBeenCalledWith({
+        where: { id: 'tenant-2' },
+        data: { authorization_epoch: { increment: 1 } },
+      });
+    });
   });
 
   describe('slug already taken (AUT-1508)', () => {

@@ -134,7 +134,7 @@
     "inputLabel": "Search parts, customers, vehicles, jobs, or commands",
     "placeholder": "Search parts, customers, vehicles, jobs…",
     "emptyNoMatch": "No parts, customers, vehicles, jobs, or commands match “{{query}}”.",
-    "emptyHint": "Try a full name (first and last), a plate, a VIN or an order number.",
+    "emptyHint": "Try a part number, a description, a full name, a plate, a VIN or an order number.",
     "emptyMechanic": "None of your tasks match “{{query}}”.",
     "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",

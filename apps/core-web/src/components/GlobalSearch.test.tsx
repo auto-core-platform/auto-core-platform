@@ -262,7 +262,7 @@ describe('GlobalSearch', () => {
     fireEvent.change(input, { target: { value: 'zzz unknown' } })
 
     expect(screen.getByText(/No parts, customers, vehicles, jobs, or commands match “zzz unknown”/)).toBeInTheDocument()
-    expect(screen.getByText(/Try a full name \(first and last\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Try a part number, a description, a full name/)).toBeInTheDocument()
   })
 
   it('lists similarity hits under "Did you mean" instead of the empty hint', () => {

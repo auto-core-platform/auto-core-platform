@@ -80,13 +80,13 @@ export class HrLeaveService {
       queryYear ??
       Number(formatLocalDate(new Date(), calendar.timezone).slice(0, 4));
 
-    const balance = await this.getOrUpsertBalance(
-      this.prisma,
-      tenantId,
-      me.id,
-      year,
-      me.annual_leave_minutes,
-    );
+    // Read-only: a missing balance is derived from the employee, never persisted.
+    const balance = (await this.prisma.employeeLeaveBalance.findFirst({
+      where: { tenant_id: tenantId, employee_id: me.id, year },
+    })) ?? {
+      allowance_minutes: me.annual_leave_minutes,
+      carryover_minutes: 0,
+    };
 
     const startOfYear = new Date(Date.UTC(year, 0, 1));
     const startOfNextYear = new Date(Date.UTC(year + 1, 0, 1));

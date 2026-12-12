@@ -111,4 +111,26 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
       contentType: 'image/png',
     });
   });
+
+  test('AUT-1516: WHEN a blocked document is exported as CSV THEN the reasons cell has the reason only, without "Was tun?" hint and link text', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockAccountingExportReadiness(page, {
+      documents: [
+        { id: 'doc-1', number: 'RE-2026-0001', status: 'BLOCKED', blockerCode: 'UNSUPPORTED_EXPORT_COUNTRY' },
+      ],
+    });
+    await new AutoCorePage(page, deFinance.accountingExportReadiness.title).navigate('/finance/accounting-export-readiness');
+    const label = deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY;
+    await expect(page.getByRole('row', { name: /RE-2026-0001/ }).getByText(label)).toBeVisible();
+
+    const lines = await downloadCsvLines(page);
+
+    expect(lines[1]).toContain(`;${label};`);
+    expect(lines[1]).not.toContain(deFinance.accountingExportReadiness.whatToDoLabel);
+    expect(errors).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-csv-reason-only-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

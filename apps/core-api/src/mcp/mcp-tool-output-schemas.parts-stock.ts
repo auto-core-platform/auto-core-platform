@@ -78,7 +78,7 @@ const searchPartsInventoryRow = z.object({
   price: z.number(),
   status: z.enum(['IN_STOCK', 'OUT_OF_STOCK', 'SUPERSEDED']),
   quantity_available: z.number().int(),
-  warehouse_location: z.string(),
+  warehouse_location: z.string().nullable(),
   ...stockBinSummaryFields,
 });
 

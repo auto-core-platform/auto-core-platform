@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseInvoice } from '@/api/types'
+import { usePurchaseBillStatusLabel } from './purchase-bill-status'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -29,7 +30,7 @@ function BillDate({ label, value, children }: { label: string; value: string; ch
 export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
     const hasPayments = parseFloat(invoice.paid_amount) > 0
-    const partiallyPaid = hasPayments && invoice.status === 'POSTED'
+    const statusLabel = usePurchaseBillStatusLabel()
     const skonto = skontoFromSnapshot(invoice, new Date())
 
     return (
@@ -53,7 +54,7 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
                 <div className="text-right">
                     <div className="text-3xl font-bold">{formatCurrency(parseFloat(invoice.total_amount))}</div>
                     <div className="mt-1 flex justify-end">
-                        <StatusBadge status={invoice.status} label={partiallyPaid ? t('purchaseBills.list.statusPartiallyPaid') : undefined} />
+                        <StatusBadge status={invoice.status} label={statusLabel(invoice)} />
                     </div>
                     {hasPayments && (
                         <p className="mt-2 text-sm text-muted-foreground">

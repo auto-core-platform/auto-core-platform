@@ -13,6 +13,9 @@ export type DataTableMobileRole = 'title' | 'subtitle' | 'status' | 'trailing' |
 
 export type DataTableMobileSlots = Partial<Record<Exclude<DataTableMobileRole, 'hidden' | 'additional'>, string>>
 
+/** One CSV column of a multi-line cell: `header` is its title, `id` matches the `data-csv-part` element in the cell. */
+export type DataTableCsvPart = { id: string; header: string }
+
 type DataTableColumnMeta = {
   defaultHidden?: boolean
   /** Stays in the CSV export while the user has hidden the column in the table. */
@@ -20,8 +23,11 @@ type DataTableColumnMeta = {
   /**
    * `'date'`: the CSV holds the `<time dateTime="YYYY-MM-DD">` of the cell as `DD.MM.YYYY`, which Excel (de) reads as a date,
    * instead of the displayed text. Falls back to the displayed text when the cell has no such element.
+   *
+   * `{ parts }`: a cell with several lines (name and slug) exports one CSV column per part, each read from the
+   * element marked `data-csv-part="<id>"` in the cell, instead of gluing all lines into one text.
    */
-  csv?: 'date'
+  csv?: 'date' | { parts: readonly DataTableCsvPart[] }
   /** Slot of this column in the phone list mode (below md). Unannotated lists fall back to their first two data columns. */
   mobile?: DataTableMobileRole
   /** Adds a filter control to the toolbar. The value is a string, so it survives the URL round trip. */

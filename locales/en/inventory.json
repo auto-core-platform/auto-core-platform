@@ -1071,6 +1071,10 @@
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Could not load revenue groups."
   },
+  "priceMargin": {
+    "figures": "Markup {{markup}} · Margin {{margin}}",
+    "belowCost": "Retail price is below cost."
+  },
   "retailSuggestion": {
     "text": "Retail per rule “{{rule}}”: {{price}}",
     "apply": "Apply",

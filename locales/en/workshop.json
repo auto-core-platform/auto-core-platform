@@ -329,8 +329,8 @@
       },
       "labor": {
         "title": "Labor",
-        "hours_one": "{{count}} hr",
-        "hours_other": "{{count}} hrs"
+        "hours_one": "{{hours}} hr",
+        "hours_other": "{{hours}} hrs"
       },
       "diagnostics": {
         "title": "Diagnostics & Notes",
@@ -450,14 +450,15 @@
       },
       "pause": {
         "title": "Pause Task",
-        "description": "Select a reason for pausing this task.",
-        "selected": "Selected: {{label}}",
+        "description": "Tap a reason to pause.",
         "confirm": "Confirm Pause",
         "reasons": {
           "WAITING_PARTS": "Waiting for Parts",
           "WAITING_CUSTOMER": "Waiting for Customer",
           "OTHER": "Other"
-        }
+        },
+        "noteLabel": "Reason for other",
+        "notePlaceholder": "Short: what is going on?"
       },
       "switch": {
         "title": "Switch to This Task",

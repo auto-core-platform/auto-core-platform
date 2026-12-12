@@ -76,7 +76,7 @@ export default function HrLeavePage() {
   const isManager = canManageHr(access)
   const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
-  const { month, shiftMonthBy, goToCurrentMonth, editMonthParams } = useLeaveMonth(getTenantMonth(timezone))
+  const { month, shiftMonthBy, goToCurrentMonth, goToMonth, editMonthParams } = useLeaveMonth(getTenantMonth(timezone))
   const [leaveYear, setLeaveYear] = useState<number | null>(null)
 
   const isMissingEmployee = !isManager && getErrorStatus(hrMeQuery.error) === 403
@@ -246,6 +246,7 @@ export default function HrLeavePage() {
           initialEndOn={selection.endOn}
           booking={selectedBooking}
           cancel={sheetCancel}
+          onShowMonth={goToMonth}
         />
       ) : null}
     </div>

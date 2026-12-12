@@ -1071,6 +1071,10 @@
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Erlösgruppen konnten nicht geladen werden."
   },
+  "priceMargin": {
+    "figures": "Aufschlag {{markup}} · Marge {{margin}}",
+    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis."
+  },
   "retailSuggestion": {
     "text": "VK laut Regel „{{rule}}“: {{price}}",
     "apply": "Übernehmen",

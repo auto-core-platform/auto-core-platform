@@ -6,7 +6,7 @@ import { type PlatformTenant, usePlatformTenants } from '@/api/platform-tenants'
 import deErrors from '../../../../../locales/de/errors.json'
 import dePlatform from '../../../../../locales/de/platform.json'
 import PlatformTenantsPage from './PlatformTenantsPage'
-import { pageOpenSetupTenants } from './useTenantList'
+import { pageOpenSetupTenants, parseTenantStatusFilter } from './useTenantList'
 import { isOnboardingOpen } from './PlatformTenantOnboarding'
 
 const createMutateAsync = vi.fn()
@@ -151,7 +151,6 @@ describe('PlatformTenantsPage', () => {
     expect(screen.queryByText('Tarif')).not.toBeInTheDocument()
     expect(screen.getByText(dePlatform.tenants.columns.updatedAt)).toBeInTheDocument()
     expect(vi.mocked(usePlatformTenants)).toHaveBeenCalledWith({
-      includeInactive: true,
       search: undefined,
       page: 1,
       limit: 10,
@@ -179,7 +178,6 @@ describe('PlatformTenantsPage', () => {
     )
 
     expect(vi.mocked(usePlatformTenants)).toHaveBeenLastCalledWith({
-      includeInactive: true,
       search: 'tenant-150',
       page: 2,
       limit: 10,
@@ -412,6 +410,37 @@ describe('PlatformTenantsPage', () => {
     const deactivate = screen.getByRole('button', { name: dePlatform.tenants.deactivate.button })
     if (locked) expect(deactivate).toBeDisabled()
     else expect(deactivate).toBeEnabled()
+  })
+})
+
+describe('tenant status filter (AUT-1517)', () => {
+  const lastListOptions = () => vi.mocked(usePlatformTenants).mock.calls.filter(([options]) => options?.limit !== 1).at(-1)?.[0]
+
+  it('lists active tenants by default and shows a count per status', () => {
+    renderAsSuperAdmin()
+    expect(lastListOptions()).not.toHaveProperty('onlyInactive')
+    expect(lastListOptions()?.includeInactive).toBeUndefined()
+    expect(screen.getByTestId('tenant-status-filter-active')).toHaveAttribute('data-state', 'on')
+    expect(screen.getByTestId('tenant-status-filter-all')).toHaveTextContent(`${dePlatform.tenants.statusFilter.all} (1)`)
+  })
+
+  it('asks the API for inactive tenants only when Inaktiv is chosen', () => {
+    renderAsSuperAdmin()
+    fireEvent.click(screen.getByTestId('tenant-status-filter-inactive'))
+    expect(lastListOptions()).toMatchObject({ onlyInactive: true })
+    expect(screen.getByTestId('tenant-status-filter-inactive')).toHaveAttribute('data-state', 'on')
+  })
+
+  it('asks the API for all tenants when Alle is chosen', () => {
+    renderAsSuperAdmin()
+    fireEvent.click(screen.getByTestId('tenant-status-filter-all'))
+    expect(lastListOptions()).toMatchObject({ includeInactive: true })
+  })
+
+  it('falls back to Aktiv for an unknown status in the URL', () => {
+    expect(parseTenantStatusFilter('bogus')).toBe('active')
+    expect(parseTenantStatusFilter(null)).toBe('active')
+    expect(parseTenantStatusFilter('inactive')).toBe('inactive')
   })
 })
 
