@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -175,11 +175,14 @@ export function ReportSearchField({ value, onChange }: { value: string; onChange
   )
 }
 
-export function ReportEmptyState({ searching }: { searching: boolean }) {
+/** Replaces the table when a report has no rows: text per tab and a way out (reset the filters / widen the period). */
+export function ReportEmptyState({ tab, searching, action }: { tab: 'age' | 'margin'; searching: boolean; action: ReactNode }) {
   const { t } = useTranslation('vehicleStock')
+  const text = tab === 'margin' ? t('reports.emptyMargin') : searching ? t('reports.searchNoResults') : t('reports.empty')
   return (
     <Empty className="p-6 md:p-6">
-      <EmptyDescription>{searching ? t('reports.searchNoResults') : t('reports.empty')}</EmptyDescription>
+      <EmptyDescription>{text}</EmptyDescription>
+      <div className="max-sm:[&_button]:min-h-11">{action}</div>
     </Empty>
   )
 }

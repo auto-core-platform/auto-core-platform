@@ -16,7 +16,7 @@ import {
 const t = ((key: string) => key) as unknown as TFunction<'vehicleStock'>
 
 function makeContext(): VehicleStockReportsActionContext {
-  return { navigate: vi.fn(), exportCsv: vi.fn(), changeTab: vi.fn(), setBucket: vi.fn(), changePage: vi.fn() }
+  return { navigate: vi.fn(), exportCsv: vi.fn(), changeTab: vi.fn(), setBucket: vi.fn(), changePage: vi.fn(), resetFilters: vi.fn() }
 }
 
 const record = (over: Partial<VehicleStockReportsActionRecord> = {}): VehicleStockReportsActionRecord => ({
@@ -54,14 +54,16 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
 
   it('runs export, tab, bucket, page and navigation through the page handlers', () => {
     const context = makeContext()
-    const { stock, exportCsv, showMargin, nextPage, previousPage, buckets } = createVehicleStockReportsActions(t)
+    const { stock, exportCsv, showMargin, nextPage, previousPage, resetFilters, buckets } = createVehicleStockReportsActions(t)
     executeEntityAction(exportCsv, record(), context)
     executeEntityAction(showMargin, record(), context)
     executeEntityAction(nextPage, record(), context)
     executeEntityAction(previousPage, record({ page: 2 }), context)
     executeEntityAction(buckets[0], record(), context)
+    executeEntityAction(resetFilters, record(), context)
     executeEntityAction(stock, record(), context)
     expect(context.exportCsv).toHaveBeenCalledTimes(1)
+    expect(context.resetFilters).toHaveBeenCalledTimes(1)
     expect(context.changeTab).toHaveBeenCalledWith('margin')
     expect(context.changePage).toHaveBeenNthCalledWith(1, 1)
     expect(context.changePage).toHaveBeenNthCalledWith(2, -1)
