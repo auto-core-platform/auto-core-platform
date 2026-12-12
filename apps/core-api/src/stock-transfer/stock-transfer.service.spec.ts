@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Logger,
@@ -76,6 +77,10 @@ function buildTransfer(overrides: Record<string, unknown> = {}) {
     reject_reason: null,
     cancel_reason: null,
     return_reason: null,
+    note: null,
+    needed_by: null,
+    workshop_order_id: null,
+    workshop_order: null,
     createdAt: new Date('2026-09-14T10:00:00.000Z'),
     updatedAt: new Date('2026-09-14T10:00:00.000Z'),
     from_site: { name: 'Wien' },
@@ -121,6 +126,9 @@ function buildTransactionClient() {
       findMany: jest.fn(),
       findFirst: jest.fn(),
       findFirstOrThrow: jest.fn(),
+    },
+    workshopOrder: {
+      findFirst: jest.fn(),
     },
     storageLocation: {
       findMany: jest.fn(),
@@ -893,6 +901,62 @@ describe('StockTransferService', () => {
       await expect(service.create(createDto)).rejects.toBeInstanceOf(
         UnprocessableEntityException,
       );
+    });
+
+    it('stores note, needed-by date and workshop order of the same tenant (AUT-1670)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1' });
+      tx.stockTransfer.create.mockImplementation(({ data }) =>
+        Promise.resolve(
+          buildTransfer({
+            note: data.note,
+            needed_by: data.needed_by,
+            workshop_order_id: data.workshop_order_id,
+            workshop_order: { order_number: 'WO-1001' },
+          }),
+        ),
+      );
+
+      const result = await service.create({
+        ...createDto,
+        note: '  Kunde holt morgen ab  ',
+        neededBy: '2026-12-15',
+        workshopOrderId: 'order-1',
+      });
+
+      expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            id: 'order-1',
+          }),
+        }),
+      );
+      expect(tx.stockTransfer.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            note: 'Kunde holt morgen ab',
+            needed_by: new Date('2026-12-15T00:00:00.000Z'),
+            workshop_order_id: 'order-1',
+          }),
+        }),
+      );
+      expect(result).toMatchObject({
+        note: 'Kunde holt morgen ab',
+        neededBy: '2026-12-15',
+        workshopOrderId: 'order-1',
+        workshopOrderNumber: 'WO-1001',
+      });
+    });
+
+    it('rejects a workshop order of another tenant with 400 (AUT-1670)', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.workshopOrder.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.create({ ...createDto, workshopOrderId: 'foreign-order' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(tx.stockTransfer.create).not.toHaveBeenCalled();
     });
 
     it('rejects create when from and to sites are identical', async () => {

@@ -108,6 +108,10 @@ const baseTransfer: StockTransfer = {
   rejectReason: null,
   cancelReason: null,
   returnReason: null,
+  note: null,
+  neededBy: null,
+  workshopOrderId: null,
+  workshopOrderNumber: null,
   createdAt: '2026-03-04T10:30:00.000Z',
   updatedAt: '2026-03-04T10:30:00.000Z',
   lines: [baseLine],
@@ -349,6 +353,34 @@ describe('StockTransferDetail', () => {
       expect(screen.getByText('Zu teuer')).toBeInTheDocument()
       expect(screen.getByText(detail.cancelReason)).toBeInTheDocument()
       expect(screen.getByText('Doch nicht nötig')).toBeInTheDocument()
+    })
+  })
+
+  describe('request context (AUT-1670)', () => {
+    it('shows note, needed-by date and the workshop order as a link', () => {
+      setup({
+        transfer: {
+          note: 'Kunde holt morgen früh ab',
+          neededBy: '2026-12-15',
+          workshopOrderId: 'order-9',
+          workshopOrderNumber: 'WA-1009',
+        },
+      })
+      renderPage()
+
+      expect(screen.getByText(detail.note)).toBeInTheDocument()
+      expect(screen.getByText('Kunde holt morgen früh ab')).toBeInTheDocument()
+      expect(screen.getByText(detail.neededBy)).toBeInTheDocument()
+      expect(screen.getByText('15.12.2026')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'WA-1009' })).toHaveAttribute('href', '/workshop/orders/order-9')
+    })
+
+    it('shows none of the context fields for a request without them', () => {
+      renderPage()
+
+      expect(screen.queryByText(detail.note)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.neededBy)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.workshopOrder)).not.toBeInTheDocument()
     })
   })
 

@@ -93,6 +93,25 @@ export class StockTransferMutationService {
           );
         }
 
+        if (dto.workshopOrderId) {
+          const order = await tx.workshopOrder.findFirst({
+            where: {
+              tenant_id: access.tenantId,
+              id: dto.workshopOrderId,
+              OR: [
+                { site_id: null },
+                { site_id: { in: [...access.accessBySite.keys()] } },
+              ],
+            },
+            select: { id: true },
+          });
+          if (!order) {
+            throw new BadRequestException(
+              'The workshop order does not exist in this tenant.',
+            );
+          }
+        }
+
         const catalogItemIds = [
           ...new Set(dto.lines.map((l) => l.catalogItemId)),
         ];
@@ -131,6 +150,11 @@ export class StockTransferMutationService {
             status: StockTransferStatus.REQUESTED,
             version: 1,
             requested_by_user_id: access.userId,
+            note: dto.note?.trim() || null,
+            needed_by: dto.neededBy
+              ? new Date(`${dto.neededBy}T00:00:00.000Z`)
+              : null,
+            workshop_order_id: dto.workshopOrderId ?? null,
             // tenant_id / from_site_id / to_site_id are columns of the composite
             // transfer relation: Prisma fills them from the parent on a nested
             // create and rejects them as unknown arguments (AUT-466).

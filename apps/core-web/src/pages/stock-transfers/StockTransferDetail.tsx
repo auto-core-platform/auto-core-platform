@@ -10,6 +10,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { StockTransferDetailHeader } from './StockTransferDetailHeader'
 import { SiteSwitchHint } from './SiteSwitchHint'
 import { StockTransferHistoryCard } from './StockTransferHistoryCard'
+import { formatNeededBy, WorkshopOrderLink } from './stock-transfer-context-display'
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { canSubmitShip } from './stock-transfer-permissions'
@@ -78,6 +79,24 @@ function TransferRouteCard({ transfer }: { transfer: StockTransfer }) {
           <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.to')}</p>
           <p className="font-medium">{transfer.toSiteName ?? transfer.toSiteId}</p>
         </div>
+        {transfer.neededBy ? (
+          <div>
+            <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.neededBy')}</p>
+            <p className="font-medium">{formatNeededBy(transfer.neededBy)}</p>
+          </div>
+        ) : null}
+        {transfer.workshopOrderId ? (
+          <div>
+            <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.workshopOrder')}</p>
+            <WorkshopOrderLink transfer={transfer} />
+          </div>
+        ) : null}
+        {transfer.note ? (
+          <div className="sm:col-span-2">
+            <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.note')}</p>
+            <p className="whitespace-pre-wrap break-words">{transfer.note}</p>
+          </div>
+        ) : null}
         {transfer.rejectReason ? (
           <div>
             <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.rejectReason')}</p>

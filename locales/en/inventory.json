@@ -539,7 +539,9 @@
         "status": "Status",
         "requested": "Requested",
         "lines": "Lines",
-        "receiptProgress": "Receipt"
+        "receiptProgress": "Receipt",
+        "neededBy": "Needed by",
+        "workshopOrder": "Order"
       },
       "partialApproval": "Partial"
     },
@@ -663,7 +665,10 @@
       },
       "approveSourceBin": "Source bin (optional)",
       "approveQtyLabel": "Approve: {{part}}",
-      "partialApproval": "Partial"
+      "partialApproval": "Partial",
+      "neededBy": "Needed by",
+      "workshopOrder": "Workshop order",
+      "note": "Note"
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -688,7 +693,11 @@
       "sourceBinAria": "Source bin for {{sku}}",
       "availableAtSource": "Source: {{qty}} pcs",
       "availableAtDest": "Dest.: {{qty}} pcs",
-      "qtyExceedsAvailable": "Only {{qty}} pcs available"
+      "qtyExceedsAvailable": "Only {{qty}} pcs available",
+      "neededBy": "Needed by",
+      "workshopOrder": "Workshop order",
+      "note": "Note",
+      "notePlaceholder": "Note for the parts team (optional)"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",

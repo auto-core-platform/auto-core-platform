@@ -1814,6 +1814,11 @@ model StockTransfer {
   reject_reason        String?
   cancel_reason        String?
   return_reason        StockTransferReturnReason?
+  /// AUT-1670: why the part is requested (free text), the date it is needed by and the workshop order it is for.
+  note                 String?
+  needed_by            DateTime?                  @db.Date
+  workshop_order_id    String?
+  workshop_order       WorkshopOrder?             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
   lines                StockTransferLine[]
   commands             StockTransferCommand[]
   ledgerMovements      InventoryTransaction[]
@@ -1826,6 +1831,7 @@ model StockTransfer {
   @@unique([tenant_id, transfer_number])
   @@index([tenant_id, from_site_id])
   @@index([tenant_id, to_site_id])
+  @@index([tenant_id, workshop_order_id])
   @@map("stock_transfers")
 }
 
@@ -5078,6 +5084,7 @@ model WorkshopOrder {
   inspectionMeasurementImports    InspectionMeasurementImport[]
   inspectionMeasurements          InspectionMeasurement[]
   resolved_vehicle_notices        VehicleNotice[]
+  stock_transfers                 StockTransfer[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
