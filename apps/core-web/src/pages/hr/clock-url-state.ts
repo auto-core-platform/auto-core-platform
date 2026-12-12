@@ -40,3 +40,9 @@ export function useSearchParamValue(name: string) {
   )
   return [value, setValue] as const
 }
+
+/** Selected day from `?day=`, falling back to `today` when missing or invalid. */
+export function useSelectedDay(today: string) {
+  const [dayParam, setDay] = useSearchParamValue('day')
+  return [parseDayParam(dayParam) ?? today, setDay] as const
+}
