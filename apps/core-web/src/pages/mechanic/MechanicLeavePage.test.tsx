@@ -100,6 +100,8 @@ describe('MechanicLeavePage', () => {
     expect(cancelButtons).toHaveLength(1)
     fireEvent.click(cancelButtons[0]!)
     const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(/Urlaub von Lukas Hofer, .+–.+ \(.+\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
+    expect(dialog.textContent).not.toContain('{{')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
     await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'future' }, expect.any(Object)))
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')

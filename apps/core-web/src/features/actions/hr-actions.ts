@@ -97,6 +97,16 @@ function useLeaveCancelEmployees(): LeaveCancelEmployee[] {
   return useMemo(() => toLeaveEmployees(listed ?? [], me), [listed, me])
 }
 
+/** The cancel question naming employee, period and days (registry dialog and mechanic dialog). */
+export function leaveCancelDescription(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
+  return t('leave.cancelConfirmDescription', {
+    employee: summary.employeeName,
+    from: formatIsoDateOnly(summary.startOn),
+    to: formatIsoDateOnly(summary.endOn),
+    days: cancelDaysText(t, summary),
+  })
+}
+
 function cancelDaysText(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
   const days = approxLeaveDays(summary.minutesCharged, summary.avgMinutesPerWorkday)
   if (days === null) return t('leaveMinutes.min', { count: summary.minutesCharged })
@@ -285,12 +295,7 @@ export function createHrLeaveCancelAction(
     destructive: true,
     confirm: ({ summary }) => ({
       title: t('leave.cancelConfirmTitle'),
-      description: t('leave.cancelConfirmDescription', {
-        employee: summary.employeeName,
-        from: formatIsoDateOnly(summary.startOn),
-        to: formatIsoDateOnly(summary.endOn),
-        days: cancelDaysText(t, summary),
-      }),
+      description: leaveCancelDescription(t, summary),
       confirmLabel: t('leave.cancel'),
       reason: { label: t('leave.cancelReasonLabel'), placeholder: t('leave.cancelReasonPlaceholder'), maxLength: 500 },
     }),
