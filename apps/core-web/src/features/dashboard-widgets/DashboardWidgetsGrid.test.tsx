@@ -19,12 +19,15 @@ const mocks = vi.hoisted(() => ({
   store: {} as { isLoading?: boolean, isError?: boolean, reload?: () => void },
   access: null as unknown as Access,
   addWidget: vi.fn(),
+  sessionPending: false,
   capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } as { nova: boolean, pickerl57a: boolean, kaufvertragAt: boolean, willhabenExport: boolean } | null,
 }))
 
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),
-  useAuthSession: () => ({ data: { effectiveCapabilities: mocks.capabilities } }),
+  useAuthSession: () => (mocks.sessionPending
+    ? { data: undefined, isPending: true }
+    : { data: { effectiveCapabilities: mocks.capabilities }, isPending: false }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => mocks.access }))
@@ -77,6 +80,7 @@ beforeEach(() => {
   mocks.store = {}
   mocks.access = NO_ACCESS
   mocks.addWidget.mockReset()
+  mocks.sessionPending = false
   window.localStorage.clear()
   window.localStorage.setItem(MARKER, '1')
   mocks.capabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
@@ -106,8 +110,28 @@ describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
     renderGrid()
 
     expect(screen.getByText('Noch keine Widgets vorhanden.')).toBeInTheDocument()
-    expect(screen.getByTestId('widgets-hidden-note')).toHaveTextContent('1 Widget ist ausgeblendet, weil das Modul nicht aktiv ist.')
+    expect(screen.getByTestId('widgets-hidden-note')).toHaveTextContent('1 Widget ist ausgeblendet, weil das Pickerl-Modul nicht aktiv ist.')
     expect(requestedUrls()).toEqual([])
+  })
+
+  it('shows loading and no module note while the session is pending', () => {
+    mocks.sessionPending = true
+    mocks.widgets = [widget('pickerl', '/vehicles/pickerl-due', { sourceKey: 'pickerl-due' })]
+
+    renderGrid()
+
+    expect(screen.getByText('Widgets werden geladen…')).toBeInTheDocument()
+    expect(screen.queryByText('Noch keine Widgets vorhanden.')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('widgets-hidden-note')).not.toBeInTheDocument()
+  })
+
+  it('states no hidden reason when the session failed and capabilities are unknown', () => {
+    mocks.capabilities = null
+    mocks.widgets = [widget('pickerl', '/vehicles/pickerl-due', { sourceKey: 'pickerl-due' })]
+
+    renderGrid()
+
+    expect(screen.queryByTestId('widgets-hidden-note')).not.toBeInTheDocument()
   })
 
   it('names the hidden count next to visible widgets', async () => {
@@ -121,7 +145,7 @@ describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
-    expect(screen.getByTestId('widgets-hidden-note')).toHaveTextContent('2 Widgets sind ausgeblendet, weil das Modul nicht aktiv ist.')
+    expect(screen.getByTestId('widgets-hidden-note')).toHaveTextContent('2 Widgets sind ausgeblendet, weil das Pickerl-Modul nicht aktiv ist.')
     expect(screen.queryByText('Noch keine Widgets vorhanden.')).not.toBeInTheDocument()
   })
 

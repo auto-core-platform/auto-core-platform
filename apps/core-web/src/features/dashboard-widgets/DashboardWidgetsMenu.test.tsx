@@ -14,6 +14,10 @@ registerGermanUiForTests()
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast: toastMocks }))
 
+vi.mock('@/api/auth-session', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/auth-session')>(),
+  useAuthSession: () => ({ data: { effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } }, isPending: false }),
+}))
 vi.mock('@/api/client', () => ({
   fetchWithAuth: vi.fn(async () => ({ ok: true, json: async () => ({ data: [], total: 0 }) })),
 }))

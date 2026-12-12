@@ -218,11 +218,20 @@ function DashboardWidgetCard({
   )
 }
 
+/** Pickerl widgets need the `pickerl57a` capability. Hidden is only stated once the capabilities are known. */
+function useVisibleWidgets(widgets: DashboardWidget[]) {
+  const sessionQuery = useAuthSession()
+  const capabilities = selectEffectiveCapabilities(sessionQuery.data)
+  const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
+  const hiddenCount = capabilities ? widgets.length - visibleWidgets.length : 0
+  return { visibleWidgets, hiddenCount, sessionPending: sessionQuery.isPending }
+}
+
 function HiddenWidgetsNote({ count }: { count: number }) {
   const { t } = useTranslation('common')
   if (count <= 0) return null
   return (
-    <p className="text-sm text-muted-foreground" data-testid="widgets-hidden-note">
+    <p className="mt-3 text-sm text-muted-foreground" data-testid="widgets-hidden-note">
       {t('dashboard.hiddenWidgets', { count })}
     </p>
   )
@@ -259,11 +268,9 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
-  const capabilities = selectEffectiveCapabilities(useAuthSession().data)
-  const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
-  const hiddenCount = widgets.length - visibleWidgets.length
+  const { visibleWidgets, hiddenCount, sessionPending } = useVisibleWidgets(widgets)
 
-  if (isLoading) {
+  if (isLoading || sessionPending) {
     return (
       <Card>
         <CardContent className="pt-6">

@@ -170,8 +170,8 @@
     "emptyWidgets": "Noch keine Widgets vorhanden.",
     "emptyWidgetsHint": "Öffnen Sie eine Liste, setzen Sie Filter und klicken Sie auf „Zum Dashboard hinzufügen“.",
     "emptyWidgetsInfoAria": "Hinweis zum Hinzufügen von Widgets anzeigen",
-    "hiddenWidgets_one": "{{count}} Widget ist ausgeblendet, weil das Modul nicht aktiv ist.",
-    "hiddenWidgets_other": "{{count}} Widgets sind ausgeblendet, weil das Modul nicht aktiv ist.",
+    "hiddenWidgets_one": "{{count}} Widget ist ausgeblendet, weil das Pickerl-Modul nicht aktiv ist.",
+    "hiddenWidgets_other": "{{count}} Widgets sind ausgeblendet, weil das Pickerl-Modul nicht aktiv ist.",
     "sourceUnavailable": "Widget-Quelle ist nicht mehr verfügbar.",
     "unknownGroup": "Unbekannt",
     "sources": {
