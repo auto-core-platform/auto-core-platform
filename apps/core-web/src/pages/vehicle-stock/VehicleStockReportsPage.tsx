@@ -141,7 +141,7 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
   return actions.map((action, index) => {
     const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
     const count = failed ? emDash : value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
-    const quickFilter = value === 'over_90' && bucket !== value ? 'border-warning bg-warning/10 text-warning' : undefined
+    const quickFilter = value === 'over_90' && bucket !== value ? 'border-warning text-warning' : undefined
     return (
       <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} className={quickFilter} label={`${action.label} (${count})`} />
     )
