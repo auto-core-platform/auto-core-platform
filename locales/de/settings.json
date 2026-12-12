@@ -204,7 +204,9 @@
     },
     "toast": {
       "created": "Erlösgruppe angelegt",
-      "createFailed": "Erlösgruppe konnte nicht angelegt werden"
+      "createFailed": "Erlösgruppe konnte nicht angelegt werden",
+      "createdHint": "Konto im Buchhaltungsprofil zuordnen.",
+      "assign": "Konto zuordnen"
     },
     "table": {
       "name": "Name",
@@ -212,8 +214,14 @@
       "accountNumber": "Kontonummer",
       "default": "Standard",
       "defaultBadge": "Standard",
-      "invalidRate": "Ungültiger Satz"
-    }
+      "invalidRate": "Ungültiger Satz",
+      "assignment": "Zuordnung",
+      "assigned": "Zugeordnet",
+      "missingAt": "Fehlt bei {{entity}}"
+    },
+    "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
+    "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
+    "introHintLabel": "Hinweis zur Zuordnung"
   },
   "brands": {
     "addDialog": {
@@ -1243,6 +1251,11 @@
       "openOrders_other": "{{count}} offene Aufträge auf {{name}}. Erst umplanen?",
       "plannerLink": "Zum Planer",
       "confirm": "Trotzdem deaktivieren"
+    },
+    "deleteConfirm": {
+      "title": "Arbeitsplatz löschen?",
+      "question": "„{{name}}“ wird endgültig gelöscht.",
+      "confirm": "Löschen"
     },
     "kinds": {
       "LIFT": "Hebebühne",

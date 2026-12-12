@@ -204,7 +204,9 @@
     },
     "toast": {
       "created": "Revenue group created",
-      "createFailed": "Failed to create revenue group"
+      "createFailed": "Failed to create revenue group",
+      "createdHint": "Assign an account in the accounting profile.",
+      "assign": "Assign account"
     },
     "table": {
       "name": "Name",
@@ -212,8 +214,14 @@
       "accountNumber": "Account Number",
       "default": "Default",
       "defaultBadge": "Default",
-      "invalidRate": "Invalid rate"
-    }
+      "invalidRate": "Invalid rate",
+      "assignment": "Assignment",
+      "assigned": "Assigned",
+      "missingAt": "Missing at {{entity}}"
+    },
+    "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
+    "introHint": "Each new group needs an account in every legal entity's accounting profile.",
+    "introHintLabel": "Assignment hint"
   },
   "brands": {
     "addDialog": {
@@ -1243,6 +1251,11 @@
       "openOrders_other": "{{count}} open orders on {{name}}. Reschedule first?",
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
+    },
+    "deleteConfirm": {
+      "title": "Delete bay?",
+      "question": "“{{name}}” will be deleted permanently.",
+      "confirm": "Delete"
     },
     "kinds": {
       "LIFT": "Lift",

@@ -22467,7 +22467,7 @@
             }
           },
           "409": {
-            "description": "Bay is referenced by workshop orders, tasks or booking requests"
+            "description": "Bay is still active (deactivate it first) or referenced by workshop orders, tasks or booking requests"
           }
         },
         "tags": [
@@ -60674,15 +60674,14 @@
             "type": "string",
             "format": "uuid"
           },
-          "isActive": {
-            "type": "boolean"
-          },
           "deleted": {
-            "type": "boolean"
+            "type": "boolean",
+            "example": true
           }
         },
         "required": [
-          "id"
+          "id",
+          "deleted"
         ]
       },
       "UiProfile": {
