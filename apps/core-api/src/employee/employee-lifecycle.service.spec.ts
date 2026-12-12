@@ -6,9 +6,10 @@ import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 describe('EmployeeLifecycleService', () => {
   let service: EmployeeLifecycleService;
   const mockPrisma = {
-    site: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]),
-    },
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
+    loanerBooking: { count: jest.fn() },
+    tyreSetEvent: { count: jest.fn() },
     employee: {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
@@ -46,6 +47,12 @@ describe('EmployeeLifecycleService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPrisma.inspectorEvidenceRevision.count.mockResolvedValue(0);
+    mockPrisma.loanerBooking.count.mockResolvedValue(0);
+    mockPrisma.tyreSetEvent.count.mockResolvedValue(0);
+    mockPrisma.$queryRaw.mockResolvedValue([{ id: 'emp-1' }]);
+    mockPrisma.$transaction.mockImplementation(
+      (fn: (tx: unknown) => Promise<unknown>) => fn(mockPrisma),
+    );
     service = new EmployeeLifecycleService(
       mockPrisma as unknown as PrismaService,
     );
@@ -187,5 +194,105 @@ describe('EmployeeLifecycleService', () => {
     await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
       response: { code: 'EMPLOYEE_HAS_LINKED_RECORDS' },
     });
+  });
+
+  const setupInactive = () => {
+    mockPrisma.employee.findFirst.mockResolvedValue({
+      id: 'emp-1',
+      name: 'Lukas Hofer',
+      is_active: false,
+    });
+    mockPrisma.workshopOrder.count.mockResolvedValue(0);
+    mockPrisma.workshopTask.count.mockResolvedValue(0);
+    mockPrisma.workshopMedia.count.mockResolvedValue(0);
+    mockPrisma.workshopVoiceNoteDraft.count.mockResolvedValue(0);
+    mockPrisma.laborEntry.count.mockResolvedValue(0);
+    mockPrisma.attendanceEvent.count.mockResolvedValue(0);
+    mockPrisma.leaveRequest.count.mockResolvedValue(0);
+    mockPrisma.employeeLeaveBalance.count.mockResolvedValue(0);
+  };
+
+  it('counts workshop orders by tenant and mechanic only (no site filter)', async () => {
+    mockPrisma.employee.findFirst.mockResolvedValue({
+      id: 'emp-1',
+      name: 'Lukas Hofer',
+      is_active: true,
+    });
+    mockPrisma.workshopOrder.count.mockResolvedValue(0);
+    mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.remove('tenant-1', 'emp-1');
+
+    expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', mechanic_id: 'emp-1' },
+    });
+  });
+
+  it.each([
+    ['loanerBooking', 'licence_checked_by_id'],
+    ['tyreSetEvent', 'employee_id'],
+  ] as const)(
+    'blocks hard deletion when %s references the employee',
+    async (model, field) => {
+      setupInactive();
+      mockPrisma[model].count.mockResolvedValue(2);
+
+      await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+        response: { code: 'EMPLOYEE_HAS_WORK_RECORDS', count: '2' },
+      });
+      expect(mockPrisma[model].count).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', [field]: 'emp-1' },
+      });
+      expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('blocks hard deletion when the employee accepted a voice note', async () => {
+    setupInactive();
+    mockPrisma.workshopVoiceNoteDraft.count.mockImplementation(
+      (args: { where: Record<string, string> }) =>
+        Promise.resolve('accepted_by_employee_id' in args.where ? 3 : 0),
+    );
+
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_HAS_WORK_RECORDS', count: '3' },
+    });
+    expect(mockPrisma.workshopVoiceNoteDraft.count).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', accepted_by_employee_id: 'emp-1' },
+    });
+    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('blocks hard deletion of an inactive employee with workshop orders', async () => {
+    setupInactive();
+    mockPrisma.workshopOrder.count.mockResolvedValue(2);
+
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS', count: '2' },
+    });
+    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('locks the employee row inside a transaction before checking and deleting', async () => {
+    setupInactive();
+    mockPrisma.employee.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.remove('tenant-1', 'emp-1');
+
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPrisma.workshopOrder.count.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('throws NotFound when the locked employee row is gone', async () => {
+    setupInactive();
+    mockPrisma.$queryRaw.mockResolvedValue([]);
+
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_NOT_FOUND' },
+    });
+    expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
 });

@@ -37,6 +37,8 @@ function deleteConflict(
   });
 }
 
+type LifecycleDb = Prisma.TransactionClient | PrismaService;
+
 @Injectable()
 export class EmployeeLifecycleService {
   constructor(private readonly prisma: PrismaService) {}
@@ -52,37 +54,29 @@ export class EmployeeLifecycleService {
       throw employeeNotFound(id);
     }
 
-    await this.assertNoWorkshopOrders(
-      tenantId,
-      id,
-      existing.name,
-      existing.is_active,
-    );
-
     if (existing.is_active) {
+      await this.assertNoWorkshopOrders(
+        this.prisma,
+        tenantId,
+        id,
+        existing.name,
+        true,
+      );
       return this.softDelete(tenantId, id);
     }
 
-    await this.assertNoLinkedRecords(tenantId, id, existing.name);
     return this.hardDelete(tenantId, id, existing.name);
   }
 
   private async assertNoWorkshopOrders(
+    db: LifecycleDb,
     tenantId: string,
     id: string,
     name: string,
     isActive: boolean,
   ): Promise<void> {
-    const sites = await this.prisma.site.findMany({
-      where: { tenant_id: tenantId },
-      select: { id: true },
-    });
-    const linkedOrders = await this.prisma.workshopOrder.count({
-      where: {
-        tenant_id: tenantId,
-        mechanic_id: id,
-        site_id: { in: sites.map((site) => site.id) },
-      },
+    const linkedOrders = await db.workshopOrder.count({
+      where: { tenant_id: tenantId, mechanic_id: id },
     });
     if (linkedOrders > 0) {
       throw deleteConflict(
@@ -96,36 +90,62 @@ export class EmployeeLifecycleService {
   }
 
   private async assertNoLinkedRecords(
+    db: LifecycleDb,
     tenantId: string,
     id: string,
     name: string,
   ): Promise<void> {
     await Promise.all([
-      this.assertNoWorkRecords(tenantId, id, name),
-      this.assertNoHrRecords(tenantId, id, name),
+      this.assertNoWorkRecords(db, tenantId, id, name),
+      this.assertNoHrRecords(db, tenantId, id, name),
     ]);
   }
 
   private async assertNoWorkRecords(
+    db: LifecycleDb,
     tenantId: string,
     id: string,
     name: string,
   ): Promise<void> {
-    const [tasks, media, voiceNotes, laborEntries] = await Promise.all([
-      this.prisma.workshopTask.count({
+    const [
+      tasks,
+      media,
+      voiceNotes,
+      acceptedVoiceNotes,
+      laborEntries,
+      licenceChecks,
+      tyreEvents,
+    ] = await Promise.all([
+      db.workshopTask.count({
         where: { tenant_id: tenantId, mechanic_id: id },
       }),
-      this.prisma.workshopMedia.count({
+      db.workshopMedia.count({
         where: { tenant_id: tenantId, uploaded_by_employee_id: id },
       }),
-      this.prisma.workshopVoiceNoteDraft.count({
+      db.workshopVoiceNoteDraft.count({
         where: { tenant_id: tenantId, mechanic_employee_id: id },
       }),
-      this.prisma.laborEntry.count({
+      db.workshopVoiceNoteDraft.count({
+        where: { tenant_id: tenantId, accepted_by_employee_id: id },
+      }),
+      db.laborEntry.count({
+        where: { tenant_id: tenantId, employee_id: id },
+      }),
+      db.loanerBooking.count({
+        where: { tenant_id: tenantId, licence_checked_by_id: id },
+      }),
+      db.tyreSetEvent.count({
         where: { tenant_id: tenantId, employee_id: id },
       }),
     ]);
-    const total = tasks + media + voiceNotes + laborEntries;
+    const total =
+      tasks +
+      media +
+      voiceNotes +
+      acceptedVoiceNotes +
+      laborEntries +
+      licenceChecks +
+      tyreEvents;
     if (total > 0) {
       throw deleteConflict(
         EMPLOYEE_HAS_WORK_RECORDS_CODE,
@@ -137,21 +157,22 @@ export class EmployeeLifecycleService {
   }
 
   private async assertNoHrRecords(
+    db: LifecycleDb,
     tenantId: string,
     id: string,
     name: string,
   ): Promise<void> {
     const [attendance, leave, balances, inspectorEvidence] = await Promise.all([
-      this.prisma.attendanceEvent.count({
+      db.attendanceEvent.count({
         where: { tenant_id: tenantId, employee_id: id },
       }),
-      this.prisma.leaveRequest.count({
+      db.leaveRequest.count({
         where: { tenant_id: tenantId, employee_id: id },
       }),
-      this.prisma.employeeLeaveBalance.count({
+      db.employeeLeaveBalance.count({
         where: { tenant_id: tenantId, employee_id: id },
       }),
-      this.prisma.inspectorEvidenceRevision.count({
+      db.inspectorEvidenceRevision.count({
         where: { tenant_id: tenantId, employee_id: id },
       }),
     ]);
@@ -186,12 +207,23 @@ export class EmployeeLifecycleService {
     name: string,
   ): Promise<EmployeeDeleteResponseDto> {
     try {
-      const deleted = await this.prisma.employee.deleteMany({
-        where: { id, tenant_id: tenantId },
+      await this.prisma.$transaction(async (tx) => {
+        // Lock the row: a concurrent FK reference needs FOR KEY SHARE and waits.
+        // eslint-disable-next-line no-restricted-syntax -- AUT-2219: row lock (FOR UPDATE) is not expressible in typed Prisma; tenant_id bound.
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM employees WHERE id = ${id} AND tenant_id = ${tenantId} FOR UPDATE`;
+        if (locked.length === 0) {
+          throw employeeNotFound(id);
+        }
+        await this.assertNoWorkshopOrders(tx, tenantId, id, name, false);
+        await this.assertNoLinkedRecords(tx, tenantId, id, name);
+        const deleted = await tx.employee.deleteMany({
+          where: { id, tenant_id: tenantId },
+        });
+        if (deleted.count === 0) {
+          throw employeeNotFound(id);
+        }
       });
-      if (deleted.count === 0) {
-        throw employeeNotFound(id);
-      }
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
