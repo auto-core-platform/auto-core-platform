@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
 import { deErrorCode } from "./helpers/de-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { clickOutsideExpectPrompt, goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
 import { trackErrors } from "./utils/track-errors";
 import { createMockFinanceSettings, createMockListResponse } from "./utils/mock-factories";
 
@@ -209,7 +210,13 @@ test.describe("AUT-1188: scanner settings", () => {
     await expect(secrets.getByRole("textbox", { name: S.secretsDialog.token })).toHaveValue(NEW_TOKEN);
     await testInfo.attach("scanner-secrets-once-de-1280", { body: await page.screenshot(), contentType: "image/png" });
 
-    await secrets.getByRole("button", { name: S.secretsDialog.done }).click();
+    const prompt = await pressEscapeExpectPrompt(page, secrets);
+    await testInfo.attach("scanner-escape-confirm-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await goBackFromPrompt(prompt, secrets);
+    const outsidePrompt = await clickOutsideExpectPrompt(page, secrets);
+    await testInfo.attach("scanner-outside-click-confirm-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await goBackFromPrompt(outsidePrompt, secrets);
+    await secrets.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
     await expect(secrets).toBeHidden();
     await expect(page.getByRole("region", { name: "Filiale Graz" })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(NEW_ACCESS_KEY);
@@ -228,7 +235,7 @@ test.describe("AUT-1188: scanner settings", () => {
     const secrets = page.getByRole("dialog", { name: S.secretsDialog.title });
     await expect(secrets.getByRole("textbox", { name: S.secretsDialog.accessKey })).toHaveValue(ROTATED_ACCESS_KEY);
     await testInfo.attach("scanner-rotated-secrets-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-    await secrets.getByRole("button", { name: S.secretsDialog.done }).click();
+    await secrets.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
     await expect(page.locator("body")).not.toContainText(ROTATED_ACCESS_KEY);
   });
 
@@ -429,7 +436,7 @@ test.describe("AUT-1188: scanner settings", () => {
     await expect(secrets.getByText(S.secretsDialog.nextStep)).toBeVisible();
     await expect(secrets).not.toContainText("AuthenticationToken");
     await testInfo.attach("scanner-grouped-key-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-    await secrets.getByRole("button", { name: S.secretsDialog.done }).click();
+    await secrets.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
 
     const card = page.getByRole("region", { name: "Filiale Linz" });
     const checklist = card.getByTestId("scanner-setup");
@@ -498,7 +505,7 @@ test.describe("AUT-1188: scanner settings", () => {
     await expect(secrets.getByTestId("scanner-secret-key-grouped")).toBeVisible();
     expect(await overflows(page)).toBe(false);
     await testInfo.attach("scanner-grouped-key-de-375", { body: await page.screenshot(), contentType: "image/png" });
-    await secrets.getByRole("button", { name: S.secretsDialog.done }).click();
+    await secrets.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
 
     await expect(page.getByTestId("scanner-setup").getByText(S.setup.noModules)).toBeVisible();
     expect(await overflows(page)).toBe(false);
