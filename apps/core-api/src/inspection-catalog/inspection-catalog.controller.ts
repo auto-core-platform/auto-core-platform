@@ -65,10 +65,7 @@ export class InspectionCatalogController {
     @Query('catalogue_version_id') catalogueVersionId?: string,
     @Query('for_current_use') forCurrentUse?: string,
   ) {
-    if (
-      inspectionTime !== undefined &&
-      Number.isNaN(new Date(inspectionTime).getTime())
-    ) {
+    if (inspectionTime && Number.isNaN(new Date(inspectionTime).getTime())) {
       throw new BadRequestException({ code: 'INVALID_INSPECTION_TIME' });
     }
     const codes = this.parseReferenceCodes(positionId, entryId, codesJson);

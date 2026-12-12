@@ -91,7 +91,9 @@ describe('Inspection catalogue (e2e)', () => {
     token = createTestAuthToken(app.get(AuthService), testTenant);
 
     await runWithTenantContext(tenantId, async () => {
-      const site = await prisma.site.findFirst({ where: { tenant_id: tenantId } });
+      const site = await prisma.site.findFirst({
+        where: { tenant_id: tenantId },
+      });
       if (!site) {
         throw new Error('missing site');
       }
@@ -286,15 +288,14 @@ describe('Inspection catalogue (e2e)', () => {
     const activate = await activateCatalogue(preview.body).expect(200);
     expect(activate.body.replay).toBe(false);
 
-    const activations = await prisma.tenantInspectionCatalogueActivation.findMany(
-      {
+    const activations =
+      await prisma.tenantInspectionCatalogueActivation.findMany({
         where: {
           tenant_id: tenantId,
           catalogue_version_id: catalogueVersionId,
           deactivated_at: null,
         },
-      },
-    );
+      });
     expect(activations.map((row) => row.site_id).sort()).toEqual(
       [siteId, secondSiteId].sort(),
     );
@@ -411,16 +412,37 @@ describe('Inspection catalogue (e2e)', () => {
       .expect(400);
   });
 
-  it('returns 400 INVALID_INSPECTION_TIME for an unparsable inspection_time with an active catalogue', async () => {
+  it.each([
+    ['with an active catalogue', undefined],
+    ['without an applicable catalogue', '00000000-0000-4000-8000-000000000000'],
+  ])(
+    'returns 400 INVALID_INSPECTION_TIME for an unparsable inspection_time %s',
+    async (_label, catalogueVersionId) => {
+      await ensureActivatedCatalogue();
+      const response = await request(app.getHttpServer())
+        .get('/api/inspection-catalogues/references')
+        .query({
+          position_id: '0.1',
+          inspection_time: 'abc',
+          ...(catalogueVersionId
+            ? { catalogue_version_id: catalogueVersionId }
+            : {}),
+        })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(400);
+      expect(response.body.code ?? response.body.message?.code).toBe(
+        'INVALID_INSPECTION_TIME',
+      );
+    },
+  );
+
+  it('returns 400 for an over-long single position_id', async () => {
     await ensureActivatedCatalogue();
-    const response = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .get('/api/inspection-catalogues/references')
-      .query({ position_id: '0.1', inspection_time: 'abc' })
+      .query({ position_id: 'x'.repeat(65) })
       .set('Authorization', `Bearer ${token}`)
       .expect(400);
-    expect(response.body.code ?? response.body.message?.code).toBe(
-      'INVALID_INSPECTION_TIME',
-    );
   });
 
   it.each([
@@ -447,11 +469,16 @@ describe('Inspection catalogue (e2e)', () => {
     '[{"position_id":"0.1","entry_id":null}]',
   ])('still resolves valid codes=%s', async (codes) => {
     await ensureActivatedCatalogue();
-    await request(app.getHttpServer())
+    const response = await request(app.getHttpServer())
       .get('/api/inspection-catalogues/references')
       .query({ codes, inspection_time: new Date().toISOString() })
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(response.body.data[0]).toMatchObject({
+      position_id: '0.1',
+      entry_id: null,
+    });
   });
 
   it('paginates catalogue references beyond fifty rows', async () => {
@@ -516,7 +543,9 @@ describe('Inspection catalogue (e2e)', () => {
 
   it('preserves historical finding snapshots after new activation', async () => {
     const firstPreview = await previewCatalogue().expect(201);
-    const firstActivate = await activateCatalogue(firstPreview.body).expect(200);
+    const firstActivate = await activateCatalogue(firstPreview.body).expect(
+      200,
+    );
 
     await request(app.getHttpServer())
       .post('/api/inspection-catalogues/finding-references')
