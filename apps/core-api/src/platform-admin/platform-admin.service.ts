@@ -271,7 +271,11 @@ export class PlatformAdminService {
             },
           },
         });
-        if (dto.isActive !== undefined) {
+        if (
+          dto.isActive !== undefined &&
+          previous !== null &&
+          previous.is_active !== dto.isActive
+        ) {
           await advanceScopeEpoch(tx, {
             kind: 'tenantAuthorization',
             tenantId: id,
