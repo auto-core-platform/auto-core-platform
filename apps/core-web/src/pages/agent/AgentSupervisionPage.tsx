@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSupervisionTab } from './use-supervision-tab'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -11,15 +12,13 @@ import { ActivityTab } from './components/ActivityTab'
 import { DecisionShadowTab } from './components/DecisionShadowTab'
 import { TraceAuditDetailDialog } from './components/TraceAuditDetailDialog'
 
-type SupervisionTab = 'approvals' | 'activity' | 'decision-shadow'
-
 // Each label stays whole. On a phone the row wraps instead of squeezing a tab until the text hits the border.
 const TAB_TRIGGER_CLASS = 'max-sm:min-h-11 max-sm:shrink-0'
 
 export default function AgentSupervisionPage() {
   const { t } = useTranslation('agent')
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(null)
-  const [currentTab, setCurrentTab] = useState<SupervisionTab>('approvals')
+  const { tab: currentTab, setTab: setCurrentTab } = useSupervisionTab()
   const [agentLocaleReady, setAgentLocaleReady] = useState(() =>
     i18n.hasResourceBundle(i18n.language, 'agent'),
   )
@@ -53,7 +52,7 @@ export default function AgentSupervisionPage() {
 
       <Tabs
         value={currentTab}
-        onValueChange={(val) => setCurrentTab(val as SupervisionTab)}
+        onValueChange={setCurrentTab}
         className="space-y-6"
       >
         <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap">

@@ -3,6 +3,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { translateEnum } from '@/lib/i18n/enum-labels'
 import type { ResolveVehicleNoticeDto } from '@/api/vehicle-notices'
+import { Textarea } from '@/components/ui/textarea'
 
 export type NoticeResolutionReason = NonNullable<ResolveVehicleNoticeDto['resolution_reason']>
 
@@ -52,7 +53,7 @@ export function NoticeResolutionFields({
       </div>
       <div className='space-y-2'>
         <Label htmlFor='notice-resolve-note'>{t('notices.resolveDialog.note')}</Label>
-        <textarea
+        <Textarea
           id='notice-resolve-note'
           maxLength={NOTICE_RESOLUTION_NOTE_MAX}
           className='flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm'

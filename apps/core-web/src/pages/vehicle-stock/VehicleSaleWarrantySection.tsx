@@ -7,6 +7,7 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { gewaehrleistungStatusBadge, negotiatedShorteningBlockReason } from '@/lib/vehicle-sale-warranty'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
 import type { VehicleSaleForm } from './useVehicleSaleForm'
+import { Textarea } from '@/components/ui/textarea'
 
 const TEXTAREA_CLASS =
   `min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${mobileFieldTextClass}`
@@ -96,7 +97,7 @@ function GarantieFields({ form, locked }: { form: VehicleSaleForm; locked: boole
       )}
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.warranty.terms')}</span>
-        <textarea
+        <Textarea
           aria-label={t('sale.warranty.terms')}
           maxLength={2000}
           disabled={locked || form.garantie.value === null}
@@ -176,7 +177,7 @@ export function VehicleSaleWarrantySection({
       />
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.warranty.note')}</span>
-        <textarea
+        <Textarea
           aria-label={t('sale.warranty.note')}
           disabled={locked}
           className={TEXTAREA_CLASS}
