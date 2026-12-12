@@ -82,24 +82,30 @@ describe('mobile form conventions (grep guard)', () => {
     expect(inputSource).toContain('inputMode={resolvedInputMode}')
   })
 
-  it('production textareas use mobile field text sizing', () => {
+  it('no production raw <textarea> outside ui/textarea.tsx (AUT-2267)', () => {
     const violations: string[] = []
-    const textareaBlock = /<textarea[\s\S]*?(?:\/>|<\/textarea>)/g
     for (const filePath of listTsxFiles(webSrcRoot)) {
-      const content = readFileSync(filePath, 'utf8')
-      const matches = content.match(textareaBlock) ?? []
-      for (const block of matches) {
-        const hasMobileSizing =
-          block.includes('mobileFieldTextClass') ||
-          block.includes('TEXTAREA_CLASS_NAME') ||
-          block.includes('TEXTAREA_CLASS') ||
-          (block.includes('text-base') && block.includes('md:text-sm'))
-        if (hasMobileSizing) continue
-        violations.push(`${relative(webRoot, filePath)}`)
-      }
+      const rel = relative(webRoot, filePath)
+      if (/\.test\.tsx?$/.test(rel) || rel.endsWith('components/ui/textarea.tsx')) continue
+      if (/<textarea\b/.test(readFileSync(filePath, 'utf8'))) violations.push(rel)
     }
 
     expect(violations).toEqual([])
+  })
+
+  it('<Textarea call sites do not shrink the mobile font size (AUT-2267)', () => {
+    const violations: string[] = []
+    const block = /<Textarea[\s\S]*?\/>/g
+    for (const filePath of listTsxFiles(webSrcRoot)) {
+      const rel = relative(webRoot, filePath)
+      if (/\.test\.tsx?$/.test(rel)) continue
+      const source = readFileSync(filePath, 'utf8')
+      const classNames = [...(source.match(block) ?? []).join(' ').matchAll(/(?:className=|cn\()[^\n]*/g)].map((m) => m[0])
+      // Bare text-sm/text-xs/text-[..px] (no breakpoint prefix) would win over the component's text-base.
+      if (classNames.some((line) => /(^|[\s'"`])text-(sm|xs|\[\d+px\])(?=[\s'"`}]|$)/.test(line))) violations.push(rel)
+    }
+
+    expect([...new Set(violations)]).toEqual([])
   })
 
   it('CommandInput uses mobile field text sizing', () => {
