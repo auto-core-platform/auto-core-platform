@@ -1579,6 +1579,9 @@
     "table": {
       "name": "Name",
       "country": "Country",
+      "readyBadge": "Ready",
+      "incompleteBadge_one": "Incomplete: {{count}} item missing",
+      "incompleteBadge_other": "Incomplete: {{count}} items missing",
       "readiness": "Readiness",
       "status": "Status",
       "actions": "Actions",
@@ -2231,7 +2234,10 @@
     "logo": {
       "label": "Logo",
       "hint": "{{types}} · max {{maxMiB}} MiB.",
-      "selected": "Selected logo asset: {{id}}",
+      "previewAlt": "Logo preview: {{name}}",
+      "fallbackName": "Logo",
+      "dimensions": "{{width}} × {{height}} px",
+      "replace": "Replace",
       "remove": "Remove logo",
       "uploading": "Uploading and validating logo…",
       "refreshStatus": "Refresh validation status"

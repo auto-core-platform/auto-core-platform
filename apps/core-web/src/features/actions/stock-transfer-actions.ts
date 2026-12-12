@@ -107,7 +107,7 @@ export function createStockTransferDetailActions(
     {
       id: ENTITY_ACTION_IDS.stockTransferCancel,
       kind: 'dialog',
-      label: t('common:actions.cancel'),
+      label: t('inventory:actions.cancelTransferTrigger'),
       icon: Ban,
       isAllowed: (access) => can(access, 'stock.transfer.cancel'),
       isEnabled: (record) => record.access.canCancel,

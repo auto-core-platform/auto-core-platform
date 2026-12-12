@@ -315,6 +315,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_SITE_INACTIVE',
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
+  'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
   'STOCK_ADJUST_ZERO_QUANTITY',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
@@ -325,6 +326,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
+  'VEHICLE_PRICE_TOO_LARGE',
   'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
