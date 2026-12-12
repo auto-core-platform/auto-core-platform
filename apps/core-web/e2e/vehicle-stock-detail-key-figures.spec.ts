@@ -112,9 +112,13 @@ test.describe('Stock detail value formats (AUT-1698)', () => {
     await expect(page.getByText('15.03.2021', { exact: true })).toBeVisible()
     await expectNoPageScroll(page)
     await shot(page, testInfo, 'stock-detail-formats-de-375')
+    await page.getByText('15.03.2021', { exact: true }).scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'stock-detail-first-registration-de-375')
 
     await page.getByText('21.800 km', { exact: true }).click()
     await expect(page.locator('input[value="21800"]')).toBeVisible()
+    await page.getByText('15.03.2021', { exact: true }).click()
+    await expect(page.locator('input[value="2021-03-15"]')).toBeVisible()
     expect(errors).toEqual([])
   })
 })

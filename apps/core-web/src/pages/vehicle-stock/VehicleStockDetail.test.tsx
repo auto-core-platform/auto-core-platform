@@ -107,6 +107,9 @@ describe('VehicleStockDetail (AUT-659)', () => {
 
     fireEvent.click(screen.getByText('21.800 km'))
     expect(screen.getByDisplayValue('21800')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('15.03.2021'))
+    expect(screen.getByDisplayValue('2021-03-15')).toBeInTheDocument()
   })
 
   // Regression: the ledger was a hand-built raw <table>.
