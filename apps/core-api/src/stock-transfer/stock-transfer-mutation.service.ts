@@ -38,7 +38,7 @@ import {
 } from './stock-transfer-errors.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
 import { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
-import { attachLineBins } from './stock-transfer-bins.js';
+import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 
@@ -172,6 +172,7 @@ export class StockTransferMutationService {
         });
 
         await attachLineBins(tx, access.tenantId, [transfer]);
+        await attachWorkshopOrders(tx, access.tenantId, [transfer]);
         return transfer;
       },
       'REQUESTED',

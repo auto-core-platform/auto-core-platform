@@ -45,3 +45,43 @@ export async function attachLineBins(
     line.dest_location = binAt(binById, line.dest_location_id);
   }
 }
+
+export type WorkshopOrderHost = Pick<
+  StockTransferWithSitesAndLines,
+  'workshop_order_id' | 'workshop_order'
+>;
+
+/**
+ * Attaches the workshop order number (AUT-1670) with one query, and only when a
+ * transfer references an order, so transfers without one add no statement.
+ */
+export async function attachWorkshopOrders(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  hosts: WorkshopOrderHost[],
+): Promise<void> {
+  const orderIds = [
+    ...new Set(
+      hosts
+        .map((host) => host.workshop_order_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  if (orderIds.length === 0) {
+    return;
+  }
+
+  const orders = await client.workshopOrder.findMany({
+    // site-scope-exempt: only orders already referenced by a transfer the caller may read.
+    where: { tenant_id: tenantId, id: { in: orderIds } },
+    select: { id: true, order_number: true },
+  });
+  const numberById = new Map(
+    orders.map((order) => [order.id, order.order_number]),
+  );
+  for (const host of hosts) {
+    host.workshop_order = host.workshop_order_id
+      ? { order_number: numberById.get(host.workshop_order_id) ?? '' }
+      : null;
+  }
+}

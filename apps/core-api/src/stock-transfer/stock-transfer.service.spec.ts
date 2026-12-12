@@ -129,6 +129,7 @@ function buildTransactionClient() {
     },
     workshopOrder: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     storageLocation: {
       findMany: jest.fn(),
@@ -906,13 +907,15 @@ describe('StockTransferService', () => {
     it('stores note, needed-by date and workshop order of the same tenant (AUT-1670)', async () => {
       tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
       tx.workshopOrder.findFirst.mockResolvedValue({ id: 'order-1' });
+      tx.workshopOrder.findMany.mockResolvedValue([
+        { id: 'order-1', order_number: 'WO-1001' },
+      ]);
       tx.stockTransfer.create.mockImplementation(({ data }) =>
         Promise.resolve(
           buildTransfer({
             note: data.note,
             needed_by: data.needed_by,
             workshop_order_id: data.workshop_order_id,
-            workshop_order: { order_number: 'WO-1001' },
           }),
         ),
       );

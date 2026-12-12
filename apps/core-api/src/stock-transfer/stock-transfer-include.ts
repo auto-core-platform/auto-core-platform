@@ -3,7 +3,6 @@ import type { Prisma } from '@prisma/client';
 export const TRANSFER_INCLUDE = {
   from_site: { select: { name: true } },
   to_site: { select: { name: true } },
-  workshop_order: { select: { order_number: true } },
   lines: {
     orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
     // AUT-1679: part number + name travel with the line (joined with the
