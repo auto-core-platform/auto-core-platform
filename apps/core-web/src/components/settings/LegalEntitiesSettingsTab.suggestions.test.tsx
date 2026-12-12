@@ -82,7 +82,7 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
 
     expect(
       screen.getByText(
-        `Fehlend: ${mappings.missingNamed.replace('{{count}}', '3').replace('{{names}}', 'Teile, Reifen, Arbeit')}`,
+        `Fehlend: ${mappings.missingNamed.replace('{{count}}', '3').replace('{{names}}', 'Teile, Reifen, Arbeitswerte / Werkstattleistungen')}`,
       ),
     ).toBeInTheDocument()
     expect(screen.getAllByText(new RegExp(`^${mappings.rowMissing}`))).toHaveLength(3)
@@ -111,7 +111,7 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
     const inputs = screen.getAllByLabelText(mappings.revenueAccount)
     expect(inputs.map((input) => (input as HTMLInputElement).value)).toEqual(['4000', '4711', ''])
     expect(
-      within(screen.getByText(/Ohne Erlöskonto|Fehlend/).parentElement as HTMLElement).getByText(/Arbeit/),
+      within(screen.getByText(/Ohne Erlöskonto|Fehlend/).parentElement as HTMLElement).getByText(/Arbeitswerte/),
     ).toBeInTheDocument()
 
     await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })

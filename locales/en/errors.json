@@ -766,6 +766,7 @@
     "STOCK_TRANSFER_NOTHING_SHIPPED": "{{sku}}: nothing has been shipped yet.",
     "STOCK_TRANSFER_NO_TRANSIT_LOCATION": "The sending site has no transit location.",
     "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": "{{sku}}: only {{outstanding}} pcs still outstanding.",
+    "STOCK_TRANSFER_REJECT_REASON_REQUIRED": "Please enter a reason for rejecting.",
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": "{{sku}}: only {{outstanding}} pcs can still be returned.",
     "STOCK_TRANSFER_SHIP_LINE_MISSING": "{{sku}}: position is missing from the shipment.",
     "STOCK_TRANSFER_SHIP_NO_APPROVED_LINES": "No position has an approved quantity.",
