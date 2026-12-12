@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { draftPurchase as sharedDraftPurchase, mockPurchaseBase, watchForErrors } from './utils/vehicle-purchase-mocks';
+import { draftPurchase as sharedDraftPurchase, mockPurchaseBase, watchForErrors, pickPurchaseVendor } from './utils/vehicle-purchase-mocks';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 
 /** AUT-1691: a VIN that already is dealer stock is flagged with a link before any draft exists. */
@@ -16,10 +16,7 @@ function draftPurchase(vin: string) {
 }
 
 async function fillPurchase(page: Page, vin: string) {
-  await page
-    .locator('select')
-    .filter({ hasText: deVehicleStock.purchase.selectVendor })
-    .selectOption({ label: 'Synthetic Vendor' });
+  await pickPurchaseVendor(page, 'Synthetic Vendor');
   await page.getByLabel(deVehicleStock.purchase.make).fill('Fiat');
   await page.getByLabel(deVehicleStock.purchase.model).fill('500');
   await page.getByLabel(new RegExp(`^${deVehicleStock.purchase.year}`)).fill('2020');

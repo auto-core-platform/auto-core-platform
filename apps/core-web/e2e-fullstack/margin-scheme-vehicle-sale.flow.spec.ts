@@ -34,11 +34,12 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
       .fill(String(E2E_FULLSTACK_VEHICLE_PURCHASE_PRICE))
 
     await page
-      .locator('select')
-      .filter({
-        has: page.getByRole('option', { name: DE_FULLSTACK_VEHICLE_STOCK.purchase.selectVendor }),
-      })
-      .selectOption(fixture.vendorId)
+      .getByRole('combobox', { name: DE_FULLSTACK_VEHICLE_STOCK.purchase.vendor, exact: true })
+      .click()
+    await page
+      .getByPlaceholder(DE_FULLSTACK_VEHICLE_STOCK.purchase.vendorSearch)
+      .fill(fixture.vendorName)
+    await page.getByRole('option', { name: fixture.vendorName }).click()
 
     await expect(page.getByText(DE_FULLSTACK_VEHICLE_STOCK.shared.saved)).toBeVisible({
       timeout: 30_000,
