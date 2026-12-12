@@ -46,7 +46,7 @@ const ELIGIBLE_INVOICE_STATUSES: InvoiceStatus[] = [
  * Blocks a document whose booking-row text the profile's file cannot carry, so
  * the serializer guards never throw during generate (AUT-2226).
  */
-export function rowTextIssue(
+function rowTextIssue(
   rows: AccountingExportBookingRow[],
   rules: AccountingExportAllocationRules,
 ): AccountingExportRuleIssue | null {

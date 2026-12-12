@@ -73,7 +73,8 @@ export function buildDatevAllocationRules(
       vatAccount: marginScheme?.vatAccount ?? null,
     },
     taxRateIssue: () => null,
-    // DATEV: quoteDatevField + assertDatevEncodable accept what RZL accepts.
+    // DATEV: quoteDatevField + assertDatevEncodable accept what RZL accepts. Slightly stricter
+    // (empty text and the 60-char-truncated original invoice number), so it can only over-block, never throw.
     textRule: isRzlSafeText,
   };
 }
