@@ -12673,6 +12673,8 @@ export interface components {
             creditEntries: number;
             debitEntries: number;
             importedCount: number;
+            importedCreditCount: number;
+            importedDebitCount: number;
             duplicateCount: number;
             deduplicated: boolean;
         };
