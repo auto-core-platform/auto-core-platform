@@ -9,6 +9,7 @@ import { LoanerBookingPeriodFields } from './LoanerBookingPeriodFields'
 import { LoanerBookingOrderField } from './LoanerBookingOrderField'
 import { LoanerOverlapAlert } from './loaner-overlap-conflict'
 import { useLoanerBookingForm, type LoanerBookingFormTarget } from './use-loaner-booking-form'
+import { Textarea } from '@/components/ui/textarea'
 
 export type { LoanerBookingFormTarget }
 
@@ -63,7 +64,7 @@ function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFo
           {form.conflict ? <LoanerOverlapAlert conflict={form.conflict} /> : null}
           <div className='space-y-2'>
             <Label htmlFor='booking-notes'>{t('loaner.note.field')}</Label>
-            <textarea
+            <Textarea
               id='booking-notes'
               className='flex min-h-[88px] w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm'
               placeholder={t('loaner.note.placeholder')}

@@ -157,6 +157,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     vehicle_listing: false,
     vehicle_sale: false,
     hr_leave: false,
+    hr_employee: false,
     stock_transfer: false,
     inventory_count: false,
   }
