@@ -3,6 +3,7 @@ import { UI_AUDIT_BINS } from './ui-audit-bins.js';
 import {
   UI_AUDIT_STAGED_PICKS,
   UI_AUDIT_TOTES_PER_SITE,
+  openPickLinesWhere,
   reservableQuantity,
   shortageQuantity,
   toteCodes,
@@ -82,5 +83,12 @@ describe('ui-audit-picking', () => {
     for (const pick of UI_AUDIT_STAGED_PICKS) {
       expect(skus.has(pick.sku)).toBe(true);
     }
+  });
+
+  it('leaves lines ordered from a requisition out of the ON_HAND reservations (idempotent re-run)', () => {
+    expect(openPickLinesWhere('t1', 's1')).toMatchObject({
+      tenant_id: 't1',
+      parts_reservations: { none: { kind: 'REQUISITION' } },
+    });
   });
 });

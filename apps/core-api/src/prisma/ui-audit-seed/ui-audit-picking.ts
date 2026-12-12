@@ -176,19 +176,24 @@ async function ensureShortageLine(
   });
 }
 
+/** Lines the seed books ON_HAND reservations for; AUT-1578: a line ordered from a requisition is covered by that order, not by stock. */
+export function openPickLinesWhere(
+  tenantId: string,
+  siteId: string,
+): Prisma.WorkshopTaskLineItemWhereInput {
+  return {
+    tenant_id: tenantId,
+    part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+    catalog_item_id: { not: null },
+    workshop_task: { workshop_order: { site_id: siteId } },
+    parts_reservations: { none: { kind: PartsReservationKind.REQUISITION } },
+  };
+}
+
 async function reserveOpenPickLines(ctx: UiAuditSeedContext): Promise<number> {
   const siteId = ctx.sites.main;
   const lines = await ctx.prisma.workshopTaskLineItem.findMany({
-    where: {
-      tenant_id: ctx.tenantId,
-      part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
-      catalog_item_id: { not: null },
-      workshop_task: { workshop_order: { site_id: siteId } },
-      // AUT-1578: a line ordered from a requisition is covered by that order, not by stock.
-      parts_reservations: {
-        none: { kind: PartsReservationKind.REQUISITION },
-      },
-    },
+    where: openPickLinesWhere(ctx.tenantId, siteId),
     select: {
       id: true,
       quantity: true,
