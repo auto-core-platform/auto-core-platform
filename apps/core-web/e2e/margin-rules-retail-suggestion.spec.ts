@@ -193,6 +193,75 @@ for (const { width, height } of [
       expect(problems).toEqual([])
     })
 
+    test('AUT-1465 WHEN retail is below cost in the create dialog THEN markup, margin and a warning show and saving stays possible', async ({
+      page,
+    }, testInfo) => {
+      const problems = collectProblems(page)
+      await mockInventoryPage(page, { retail_price: null, rule_name: null })
+      const created: unknown[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        created.push(route.request().postDataJSON())
+        return route.fulfill({
+          status: 201,
+          json: createMockInventoryItem({ id: 'new-1', sku: 'UIA-1465', name: 'Testteil' }),
+        })
+      })
+      await page.goto('/inventory')
+      await page.locator('[data-table-row="true"]').first().waitFor()
+      await page.getByRole('button', { name: copy.trigger }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel(copy.sku).fill('UIA-1465')
+      await dialog.getByLabel(copy.name).fill('Testteil')
+      await dialog.getByLabel(copy.costPrice).fill('10')
+      await dialog.getByLabel(copy.retailPrice).fill('20')
+      const hint = dialog.getByTestId('price-margin-hint')
+      await expect(hint).toContainText('Aufschlag 100 %')
+      await expect(hint).toContainText('Marge 50 %')
+      await expect(hint).not.toContainText(deInventory.priceMargin.belowCost)
+      await hint.scrollIntoViewIfNeeded()
+      await testInfo.attach(`price-margin-ok-create-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await dialog.getByLabel(copy.retailPrice).fill('5')
+      await expect(hint).toContainText(deInventory.priceMargin.belowCost)
+      await hint.scrollIntoViewIfNeeded()
+      await testInfo.attach(`price-margin-below-cost-create-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await dialog.getByRole('button', { name: copy.submit }).click()
+      await expect(dialog).toBeHidden()
+      expect(created).toHaveLength(1)
+      expect(created[0]).toMatchObject({ cost_price: 10, retail_price: 5 })
+      expect(problems).toEqual([])
+    })
+
+    test('AUT-1465 WHEN retail is below cost in the edit dialog THEN the warning shows and clears again', async ({
+      page,
+    }, testInfo) => {
+      const problems = collectProblems(page)
+      await openItemLedger(page, { retail_price: null, rule_name: null })
+      await page.getByRole('button', { name: deInventory.actions.edit }).first().click()
+      const dialog = page.getByRole('dialog')
+      const hint = dialog.getByTestId('price-margin-hint')
+      await dialog.getByLabel(deInventory.dialogs.editItem.costPrice).fill('10')
+      await dialog.getByLabel(deInventory.dialogs.editItem.retailPrice).fill('5')
+      await expect(hint).toContainText(deInventory.priceMargin.belowCost)
+      await expect(hint).toContainText('Aufschlag -50 %')
+      await hint.scrollIntoViewIfNeeded()
+      await expect(dialog.getByRole('button', { name: deInventory.actions.saveChanges })).toBeEnabled()
+      await testInfo.attach(`price-margin-below-cost-edit-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await dialog.getByLabel(deInventory.dialogs.editItem.retailPrice).fill('15')
+      await expect(hint).not.toContainText(deInventory.priceMargin.belowCost)
+      await expect(hint).toContainText('Aufschlag 50 %')
+      expect(problems).toEqual([])
+    })
+
     test('WHEN a receipt has a new unit cost above the price jump threshold THEN the receipt offers the new retail price', async ({
       page,
     }, testInfo) => {
