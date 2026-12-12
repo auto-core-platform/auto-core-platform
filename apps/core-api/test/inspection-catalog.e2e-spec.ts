@@ -421,6 +421,75 @@ describe('Inspection catalogue (e2e)', () => {
       .expect(400);
   });
 
+  it.each([
+    ['with an active catalogue', undefined],
+    ['without an applicable catalogue', '00000000-0000-4000-8000-000000000000'],
+  ])(
+    'returns 400 INVALID_INSPECTION_TIME for an unparsable inspection_time %s',
+    async (_label, catalogueVersionId) => {
+      await ensureActivatedCatalogue();
+      const response = await request(app.getHttpServer())
+        .get('/api/inspection-catalogues/references')
+        .query({
+          position_id: '0.1',
+          inspection_time: 'abc',
+          ...(catalogueVersionId
+            ? { catalogue_version_id: catalogueVersionId }
+            : {}),
+        })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(400);
+      expect(response.body.code ?? response.body.message?.code).toBe(
+        'INVALID_INSPECTION_TIME',
+      );
+    },
+  );
+
+  it('returns 400 for an over-long single position_id', async () => {
+    await ensureActivatedCatalogue();
+    await request(app.getHttpServer())
+      .get('/api/inspection-catalogues/references')
+      .query({ position_id: 'x'.repeat(65) })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+  });
+
+  it.each([
+    '[null]',
+    '[1]',
+    '[{}]',
+    '[{"position_id":{"a":1}}]',
+    '[{"position_id":"0.1","entry_id":5}]',
+    `[{"position_id":"${'x'.repeat(65)}"}]`,
+  ])('returns 400 INVALID_CODES_JSON for codes=%s', async (codes) => {
+    await ensureActivatedCatalogue();
+    const response = await request(app.getHttpServer())
+      .get('/api/inspection-catalogues/references')
+      .query({ codes })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+    expect(response.body.code ?? response.body.message?.code).toBe(
+      'INVALID_CODES_JSON',
+    );
+  });
+
+  it.each([
+    '[{"position_id":"0.1"}]',
+    '[{"position_id":"0.1","entry_id":null}]',
+  ])('still resolves valid codes=%s', async (codes) => {
+    await ensureActivatedCatalogue();
+    const response = await request(app.getHttpServer())
+      .get('/api/inspection-catalogues/references')
+      .query({ codes, inspection_time: new Date().toISOString() })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(response.body.data[0]).toMatchObject({
+      position_id: '0.1',
+      entry_id: null,
+    });
+  });
+
   it('paginates catalogue references beyond fifty rows', async () => {
     await ensureActivatedCatalogue();
 
