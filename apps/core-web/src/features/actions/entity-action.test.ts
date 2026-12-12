@@ -29,6 +29,7 @@ import {
 } from './customer-vehicle-page-actions'
 import { createCustomerNoteActions } from './customer-note-actions'
 import { createLegacyDocumentActions } from '@/features/legacy-history/legacy-document-actions'
+import { createAuditHistoryAction } from './audit-history-action'
 import { createCustomerRowActions } from './customer-row-actions'
 import { createSalesOrderLineReleasePicksAction, createSalesOrderRowActions } from './sales-order-row-actions'
 import { createEstimateListActions, createEstimateRowActions } from './estimate-row-actions'
@@ -217,6 +218,7 @@ describe('entity action registry helpers', () => {
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
       createWorkOrderLoanerBookAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
+      ...(['customer', 'vehicle', 'invoice', 'workshop_order'] as const).map((record) => createAuditHistoryAction(record, 'History')),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
       createGewaehrleistungFollowUpAction(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),

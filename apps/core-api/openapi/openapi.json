@@ -32305,6 +32305,10 @@
             "type": "string",
             "format": "date-time",
             "description": "Timestamp when mutation occurred"
+          },
+          "entityDeleted": {
+            "type": "boolean",
+            "description": "True when the audit log holds a DELETE entry for this entity (list endpoint only); the record no longer has a detail page"
           }
         },
         "required": [
