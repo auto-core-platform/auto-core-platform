@@ -56,4 +56,58 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
       }
     }
   });
+
+  it('revokes via the IdP port, not Firebase directly, and records lineage (AUT-1269)', async () => {
+    const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET;
+    process.env.SCOPE_CONTEXT_HMAC_SECRET =
+      'aut-1269-test-hmac-secret-0123456789';
+    try {
+      const revokeRefreshTokens = jest.fn(async (_sub: string) => undefined);
+      const recordEndedLineageForMemberships = jest.fn(async () => undefined);
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          ScopeContextLogoutService,
+          {
+            provide: EndedSessionLineageService,
+            useValue: { recordEndedLineageForMemberships },
+          },
+          {
+            provide: SystemPrismaService,
+            useValue: {
+              tenantMember: {
+                findMany: jest.fn(async () => [{ tenant_id: 'tenant-a' }]),
+              },
+              user: { findFirst: jest.fn(async () => null) },
+            },
+          },
+          {
+            provide: SCOPE_CONTEXT_IDP_PORT,
+            useValue: {
+              verifyIdTokenWithRevocation: jest.fn(async () => ({
+                sub: 'uid',
+                authTimeSeconds: 1_700_000_000,
+              })),
+              revokeRefreshTokens,
+            },
+          },
+        ],
+      }).compile();
+
+      await moduleRef.get(ScopeContextLogoutService).logout(
+        {
+          userId: 'uid',
+          email: 'u@example.com',
+          tenantId: 'tenant-a',
+          role: 'ADMIN',
+        },
+        'token',
+      );
+
+      expect(revokeRefreshTokens).toHaveBeenCalledWith('uid');
+      expect(recordEndedLineageForMemberships).toHaveBeenCalledTimes(1);
+    } finally {
+      if (previous === undefined) delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
+      else process.env.SCOPE_CONTEXT_HMAC_SECRET = previous;
+    }
+  });
 });
