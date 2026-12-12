@@ -518,6 +518,105 @@ describe('FinanceModule (e2e)', () => {
   });
 
   // AUT-1008 Scenarios 2, 3, 4, 6 & Anti-criterion 2
+  describe('GET /finance/analytics/revenue-by-group site isolation (AUT-2227)', () => {
+    it('only counts the active authorized site and rejects an unauthorized active site', async () => {
+      const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+      const siteAId = await resolveTestMainSiteId(basePrisma, tenantId);
+      const siteA = await prisma.site.findFirstOrThrow({
+        where: { id: siteAId },
+        select: { legal_entity_id: true },
+      });
+      const siteB = await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: siteA.legal_entity_id,
+          code: `B-${unique}`.slice(0, 20),
+          name: `Isolation Site B ${unique}`,
+          timezone: 'Europe/Vienna',
+          is_active: true,
+        },
+      });
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Isolation',
+          last_name: 'Test',
+          email: `iso-${unique}@test.com`,
+        },
+      });
+      const groupA = `Isolation A ${unique}`;
+      const groupB = `Isolation B ${unique}`;
+      // "now" is always inside the current site-local month (time-stable).
+      const now = new Date();
+      const seedInvoice = async (
+        siteId: string,
+        group: string,
+        net: number,
+      ) => {
+        await prisma.invoice.create({
+          data: {
+            tenant_id: tenantId,
+            customer_id: customer.id,
+            site_id: siteId,
+            date: now,
+            due_date: now,
+            status: 'FINALIZED',
+            total_net: net,
+            total_tax: 0,
+            total_gross: net,
+            items: {
+              create: {
+                tenant_id: tenantId,
+                description: group,
+                quantity: 1,
+                unit_price: net,
+                tax_rate: 0,
+                line_total: net,
+                revenue_group_name: group,
+              },
+            },
+          },
+        });
+      };
+      await seedInvoice(siteAId, groupA, 100);
+      await seedInvoice(siteB.id, groupB, 7000);
+
+      const adminUser = await basePrisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-user-${tenantId}` },
+        select: { id: true },
+      });
+
+      await basePrisma.user.update({
+        where: { id: adminUser.id },
+        data: { active_tenant_id: tenantId, active_site_id: siteAId },
+      });
+      const ok = await request(app.getHttpServer())
+        .get('/finance/analytics/revenue-by-group')
+        .set('Authorization', authHeader)
+        .expect(200);
+      const slices = ok.body.data as { name: string; value: number }[];
+      expect(slices.find((d) => d.name === groupA)?.value).toBe(100);
+      expect(slices.map((d) => d.name)).not.toContain(groupB);
+      expect(ok.body.total).toBe(
+        slices.reduce((sum, slice) => sum + slice.value, 0),
+      );
+      expect(ok.body.total).toBeLessThan(7000);
+      expect(ok.body.period).toMatch(/^\d{4}-\d{2}$/);
+
+      // Active site B without membership: no data leaves the API.
+      await basePrisma.user.update({
+        where: { id: adminUser.id },
+        data: { active_site_id: siteB.id },
+      });
+      const denied = await request(app.getHttpServer())
+        .get('/finance/analytics/revenue-by-group')
+        .set('Authorization', authHeader);
+      expect(denied.status).toBe(422);
+      expect(denied.body).not.toHaveProperty('data');
+      expect(denied.body).not.toHaveProperty('total');
+    });
+  });
+
   describe('Invoice numbering (AUT-1008)', () => {
     const originalWriterFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
     let invoiceCustomerId: string;

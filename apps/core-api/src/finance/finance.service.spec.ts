@@ -856,24 +856,30 @@ describe('FinanceService.getRevenueAnalytics', () => {
     expect(where.site_id).toBe(SITE_ID);
   });
 
-  it('returns 404 and loads nothing when the active site is not authorized', async () => {
-    const { service, prisma } = createService({
-      authorizedSites: ['00000000-0000-4000-8000-0000000000c3'],
-    });
-    await expect(service.getRevenueAnalytics()).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    expect(prisma.invoice.findMany).not.toHaveBeenCalled();
-  });
-
-  it('returns 404 when the active site is inactive', async () => {
-    const { service, prisma } = createService();
-    prisma.site.findFirst.mockResolvedValue(null);
-    await expect(service.getRevenueAnalytics()).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    expect(prisma.invoice.findMany).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['not authorized', { authorizedSites: ['other-site'] }, false],
+    ['inactive', {}, true],
+  ])(
+    'returns 404 and loads nothing when the active site is %s',
+    async (_label, options, siteMissing) => {
+      const { service, prisma } = createService(options);
+      if (siteMissing) prisma.site.findFirst.mockResolvedValue(null);
+      await expect(service.getRevenueAnalytics()).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(prisma.invoice.findMany).not.toHaveBeenCalled();
+      if (siteMissing) {
+        expect(prisma.site.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              is_active: true,
+              tenant_id: TENANT_ID,
+            }) as unknown,
+          }),
+        );
+      }
+    },
+  );
 
   it('derives the month in the site time zone (Vienna already in December)', async () => {
     jest.useFakeTimers({ now: new Date('2026-11-30T23:30:00Z') });
