@@ -4,7 +4,10 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
-import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
+import { usePatchVehicleStock, type VehicleSale, type VehicleStockDetail } from '@/api/vehicle-stock'
+import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
+import { useState } from 'react'
 import { gewaehrleistungStatusBadge, negotiatedShorteningBlockReason } from '@/lib/vehicle-sale-warranty'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
 import type { VehicleSaleForm } from './useVehicleSaleForm'
@@ -18,6 +21,7 @@ function ShorteningFields({
   form,
   locked,
   blockReason,
+  canCheckWithoutRegistration,
   saveError,
   message,
   clearSaveError,
@@ -25,6 +29,7 @@ function ShorteningFields({
   form: VehicleSaleForm
   locked: boolean
   blockReason: string | null
+  canCheckWithoutRegistration: boolean
   saveError: string | null
   message: string | null
   clearSaveError: () => void
@@ -48,7 +53,7 @@ function ShorteningFields({
           disabled={
             locked ||
             !form.buyerIsConsumer ||
-            (blockReason !== null && !form.shorteningNegotiated)
+            (blockReason !== null && !canCheckWithoutRegistration && !form.shorteningNegotiated)
           }
           aria-invalid={saveError !== null || (form.shorteningNegotiated && blockReason !== null)}
           aria-describedby={message ? 'shortening-block-reason' : undefined}
@@ -63,12 +68,61 @@ function ShorteningFields({
         <p
           id="shortening-block-reason"
           role={saveError ? 'alert' : undefined}
-          className="text-xs text-destructive"
+          className={
+            saveError || form.shorteningNegotiated
+              ? 'text-xs text-destructive'
+              : 'text-xs text-muted-foreground'
+          }
         >
           {message}
         </p>
       ) : null}
     </>
+  )
+}
+
+/** Inline entry of the missing first registration date, saved on the vehicle. */
+function FirstRegistrationField({
+  vehicleId,
+  locked,
+  onSaved,
+}: {
+  vehicleId: string
+  locked: boolean
+  onSaved: () => void
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const patch = usePatchVehicleStock(vehicleId)
+  const [value, setValue] = useState('')
+  const save = async () => {
+    try {
+      await patch.mutateAsync({ first_registration_date: value })
+      onSaved()
+    } catch {
+      toast.error(t('sale.warranty.firstRegistrationSaveError'))
+    }
+  }
+  return (
+    <div className="space-y-1 text-sm">
+      <span className="text-muted-foreground">{t('sale.warranty.firstRegistrationLabel')}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <DateField
+          aria-label={t('sale.warranty.firstRegistrationLabel')}
+          disabled={locked || patch.isPending}
+          value={value}
+          onChange={setValue}
+        />
+        <Button
+          type="button"
+          size="sm"
+          className="min-h-11"
+          disabled={locked || !value || patch.isPending}
+          onClick={() => void save()}
+        >
+          {t('sale.warranty.firstRegistrationSave')}
+        </Button>
+      </div>
+    </div>
   )
 }
 
@@ -132,6 +186,7 @@ export function VehicleSaleWarrantySection({
     firstRegistrationDate: vehicle?.first_registration_date ?? null,
     handoverDate: form.handoverDate,
   })
+  const registrationMissing = !(vehicle?.first_registration_date ?? null)
   const warrantyBadge = sale?.gewaehrleistung_status
     ? gewaehrleistungStatusBadge(sale.gewaehrleistung_status)
     : null
@@ -170,10 +225,18 @@ export function VehicleSaleWarrantySection({
         form={form}
         locked={locked}
         blockReason={shorteningBlockReason}
+        canCheckWithoutRegistration={registrationMissing}
         saveError={shorteningSaveError}
         message={shorteningSaveError ?? shorteningBlockReason}
         clearSaveError={clearShorteningSaveError}
       />
+      {form.shorteningNegotiated && form.buyerIsConsumer && registrationMissing && vehicle ? (
+        <FirstRegistrationField
+          vehicleId={vehicle.id}
+          locked={locked}
+          onSaved={clearShorteningSaveError}
+        />
+      ) : null}
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.warranty.note')}</span>
         <Textarea

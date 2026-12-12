@@ -241,6 +241,9 @@
     },
     "warranty": {
       "consumerBuyer": "Käufer:in ist Verbraucher:in",
+      "firstRegistrationLabel": "Erstzulassung eintragen",
+      "firstRegistrationSave": "Erstzulassung speichern",
+      "firstRegistrationSaveError": "Erstzulassung konnte nicht gespeichert werden",
       "shorteningNegotiated": "Verkürzung wurde ausdrücklich vereinbart",
       "note": "Notiz zur Gewährleistung",
       "optionalTitle": "Freiwillige Garantie (optional)",

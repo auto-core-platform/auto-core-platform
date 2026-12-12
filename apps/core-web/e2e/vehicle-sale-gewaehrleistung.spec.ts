@@ -123,6 +123,35 @@ test.describe('Vehicle sale Gewährleistung save feedback', () => {
   });
 });
 
+test.describe('Vehicle sale missing first registration (AUT-1707)', () => {
+  for (const width of [1280, 375]) {
+    test(`${width}px: neutral hint until the shortening is checked, then inline registration field`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const errors = trackErrors(page);
+      await mockSalePage(page, createSale({ handed_over_at: null }), (route) => fulfillJson(route, createSale()), {
+        ...stockVehicle,
+        first_registration_date: null,
+      });
+      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
+
+      const checkbox = page.getByRole('checkbox', { name: SHORTENING_CHECKBOX });
+      await expect(checkbox).toBeVisible();
+      await expect(page.getByText(SHORTENING_MESSAGE)).not.toHaveClass(/text-destructive/);
+      await expect(page.getByLabel(DE_VEHICLE_STOCK.sale.warranty.firstRegistrationLabel)).toHaveCount(0);
+      await checkbox.scrollIntoViewIfNeeded();
+      await testInfo.attach(`sale-shortening-unchecked-neutral-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await checkbox.click();
+      await expect(page.getByText(SHORTENING_MESSAGE).first()).toHaveClass(/text-destructive/);
+      const field = page.getByLabel(DE_VEHICLE_STOCK.sale.warranty.firstRegistrationLabel);
+      await expect(field).toBeVisible();
+      await field.scrollIntoViewIfNeeded();
+      await testInfo.attach(`sale-shortening-checked-registration-field-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
 // AUT-883 validation: on a phone the header pushed "Rechnung ausstellen" to x=700, outside the screen and under the status badge.
 test.describe('Vehicle sale header on a phone (AUT-883)', () => {
   for (const width of PHONE_WIDTHS) {
