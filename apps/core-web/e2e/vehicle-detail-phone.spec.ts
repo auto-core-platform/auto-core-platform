@@ -83,6 +83,38 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     await expectNoPageScroll(page)
   })
 
+  // AUT-1760: the Pickerl records stay readable without cut-off values or sideways scroll at desktop, tablet and phone widths.
+  for (const width of [1440, 768, 390]) {
+    test(`AUT-1760 WHEN a vehicle with a long inspection station opens at ${width}px THEN no Pickerl value is cut off`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+      await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
+      await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [
+        {
+          id: 'insp-1760-1',
+          inspected_on: '2026-03-01T00:00:00.000Z',
+          plaketten_valid_until_month: 3,
+          plaketten_valid_until_year: 2027,
+          station_name: 'Prüfstelle Autohaus Mustermann Wien Nord GmbH',
+          source: 'EBV_IMPORTED',
+        },
+      ])
+      await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
+      await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+      await page.goto(`/vehicles/${vehicle.id}`)
+
+      const entry = page.getByTestId('pickerl-record')
+      await expect(entry).toContainText('Prüfstelle Autohaus Mustermann Wien Nord GmbH')
+      await expect(entry).toContainText('2026-03-01')
+      await expect(entry).toContainText('03/2027')
+      expect(await entry.evaluate((node) => [...node.querySelectorAll<HTMLElement>('*')].filter((n) => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
+      const box = (await entry.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      await entry.scrollIntoViewIfNeeded()
+      await testInfo.attach(`pickerl-records-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   // AUT-659 scenario 5: the vehicle stock detail (token and PageHeader migration) keeps the phone layout.
   test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
     const stock = createMockVehicleStockRow({ id: 'stock-phone-1' })
