@@ -119,9 +119,6 @@
     "documents": "Documents",
     "exportable": "Exportable",
     "blocked": "Blocked",
-    "period": "Period",
-    "periodClosed": "Closed",
-    "periodOpen": "Open",
     "searchPlaceholder": "Search documents, customers, amounts…",
     "partyColumn": "Customer",
     "grossColumn": "Gross",
@@ -185,7 +182,16 @@
         "format_version": "Format version not pinned",
         "chart": "Chart of accounts missing"
       }
-    }
+    },
+    "lockTitle": "Period lock",
+    "lockLocked": "Locked",
+    "lockNotLocked": "Not locked",
+    "lockUntil": "Locked until {{date}}",
+    "lockNoDate": "No lock date set",
+    "lockExportRule": "Export only for a locked period",
+    "lockHintLabel": "Period lock info",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
+    "lockSettingsLink": "Set lock date"
   },
   "creditNotes": {
     "list": {

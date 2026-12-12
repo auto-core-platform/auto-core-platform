@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +16,7 @@ import { Label } from '@/components/ui/label'
 import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { InfoHint } from '@/components/ui/info-hint'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useWhatToDoTexts } from './accounting-export-readiness-actions'
 
@@ -172,11 +173,13 @@ function SummaryCard({
   value,
   tone,
   detail,
+  footer,
 }: {
   label: string
   value: string | number | undefined
   tone?: 'positive' | 'negative'
   detail?: string
+  footer?: ReactNode
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -195,6 +198,7 @@ function SummaryCard({
           {value ?? t('placeholders.missing', { ns: 'common' })}
         </p>
         {detail ? <p className="text-sm tabular-nums text-muted-foreground">{detail}</p> : null}
+        {footer}
       </CardContent>
     </Card>
   )
@@ -203,11 +207,16 @@ function SummaryCard({
 export function ReadinessSummary({ response }: { response: AccountingExportReadinessResponse | undefined }) {
   const { t } = useTranslation('finance')
   const summary = response?.summary
-  const periodLabel = response?.periodClosed
-    ? t('accountingExportReadiness.periodClosed')
-    : response
-      ? t('accountingExportReadiness.periodOpen')
-      : undefined
+  const lockLabel = response
+    ? response.periodClosed
+      ? t('accountingExportReadiness.lockLocked')
+      : t('accountingExportReadiness.lockNotLocked')
+    : undefined
+  const lockDetail = !response
+    ? undefined
+    : response.lockDate
+      ? t('accountingExportReadiness.lockUntil', { date: formatDateShort(response.lockDate, { timeZone: 'UTC' }) })
+      : t('accountingExportReadiness.lockNoDate')
 
   const grossDetail = (amount: string | undefined) =>
     amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
@@ -225,7 +234,29 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
         tone="negative"
         detail={grossDetail(summary?.blockedGross)}
       />
-      <SummaryCard label={t('accountingExportReadiness.period')} value={periodLabel} />
+      <SummaryCard
+        label={t('accountingExportReadiness.lockTitle')}
+        value={lockLabel}
+        detail={lockDetail}
+        footer={
+          response ? (
+            <div className="mt-1 space-y-1 text-sm text-muted-foreground">
+              <p className="flex items-center gap-1">
+                <span>{t('accountingExportReadiness.lockExportRule')}</span>
+                <InfoHint label={t('accountingExportReadiness.lockHintLabel')}>
+                  {t('accountingExportReadiness.lockExportRuleHint')}
+                </InfoHint>
+              </p>
+              <Link
+                to={`${APP_ROUTE_PATHS.settings}/finance`}
+                className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 sm:min-h-0"
+              >
+                {t('accountingExportReadiness.lockSettingsLink')}
+              </Link>
+            </div>
+          ) : null
+        }
+      />
     </section>
   )
 }

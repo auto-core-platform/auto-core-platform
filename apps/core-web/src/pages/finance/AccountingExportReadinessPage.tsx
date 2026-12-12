@@ -46,6 +46,7 @@ export default function AccountingExportReadinessPage() {
           <h1 className="text-2xl font-semibold tracking-tight">
             {t('accountingExportReadiness.title')}
           </h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('accountingExportReadiness.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />

@@ -119,9 +119,6 @@
     "documents": "Belege",
     "exportable": "Exportierbar",
     "blocked": "Blockiert",
-    "period": "Zeitraum",
-    "periodClosed": "Geschlossen",
-    "periodOpen": "Offen",
     "searchPlaceholder": "Belege, Kunden, Beträge durchsuchen…",
     "partyColumn": "Kunde",
     "grossColumn": "Brutto",
@@ -185,7 +182,16 @@
         "format_version": "Formatversion nicht fixiert",
         "chart": "Kontenplan fehlt"
       }
-    }
+    },
+    "lockTitle": "Periodensperre",
+    "lockLocked": "Gesperrt",
+    "lockNotLocked": "Nicht gesperrt",
+    "lockUntil": "Gesperrt bis {{date}}",
+    "lockNoDate": "Kein Sperrdatum gesetzt",
+    "lockExportRule": "Export nur bei gesperrtem Zeitraum",
+    "lockHintLabel": "Hinweis zur Periodensperre",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Das Sperrdatum legen Sie in den Finanz-Einstellungen fest.",
+    "lockSettingsLink": "Sperrdatum einstellen"
   },
   "creditNotes": {
     "list": {
