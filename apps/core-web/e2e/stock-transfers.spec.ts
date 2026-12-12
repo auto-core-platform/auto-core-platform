@@ -2454,3 +2454,104 @@ test.describe('Stock Transfer action errors name the position (AUT-1674)', () =>
     }
   }
 })
+
+test.describe('Stock Transfers — packing slip and delivery note (AUT-1684)', () => {
+  const copy = DE_INVENTORY.actions
+  const PDF_BYTES = Buffer.from('%PDF-1.4\n%%EOF\n')
+
+  async function routeDocument(page: Page, kind: 'packing-slip' | 'delivery-note', status = 200) {
+    const calls: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/document/${kind}`), (route) => {
+      calls.push(route.request().url())
+      if (status !== 200) {
+        return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ message: 'PDF down' }) })
+      }
+      return route.fulfill({ status: 200, contentType: 'application/pdf', body: PDF_BYTES })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}/stock-by-location`), (route) =>
+      route.fulfill({ json: [] }),
+    )
+    return calls
+  }
+
+  for (const width of [375, 1280]) {
+    test(`WHEN an approved transfer opens at ${width}px THEN Packzettel drucken downloads the PDF`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectFlowErrors(page)
+      const calls = await routeDocument(page, 'packing-slip')
+      await routeTransferDetail(page, binTransfer('APPROVED', { approved: '4.000', shipped: '0.000', received: '0.000' }), {
+        locations: QA_BINS,
+        activeSiteId: MAIN_SITE_ID,
+      })
+
+      const button = page.getByRole('button', { name: copy.printPackingSlip })
+      await expect(button).toBeVisible()
+      await expect(page.getByRole('button', { name: copy.printDeliveryNote })).toHaveCount(0)
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(width < 1024 ? 44 : 32)
+      await testInfo.attach(`stock-transfer-packing-slip-offered-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+      expect(download.suggestedFilename()).toBe('packing-slip-TR-2026-0001.pdf')
+      expect(calls).toHaveLength(1)
+      await expect(button).toBeEnabled()
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('WHEN a shipped transfer opens at 375px THEN Lieferschein drucken downloads the PDF', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const calls = await routeDocument(page, 'delivery-note')
+    await routeTransferDetail(page, binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '0.000' }), {
+      locations: QA_BINS,
+      activeSiteId: MAIN_SITE_ID,
+    })
+
+    const button = page.getByRole('button', { name: copy.printDeliveryNote })
+    await expect(button).toBeVisible()
+    await testInfo.attach('stock-transfer-delivery-note-offered-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+    expect(download.suggestedFilename()).toBe('delivery-note-TR-2026-0001.pdf')
+    expect(calls).toHaveLength(1)
+  })
+
+  test('WHEN the PDF cannot be created THEN an error toast shows and the button stays usable', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await routeDocument(page, 'packing-slip', 500)
+    await routeTransferDetail(page, binTransfer('APPROVED', { approved: '4.000', shipped: '0.000', received: '0.000' }), {
+      locations: QA_BINS,
+      activeSiteId: MAIN_SITE_ID,
+    })
+
+    await page.getByRole('button', { name: copy.printPackingSlip }).click()
+    // The 500 maps to the generic server-error copy of the error catalogue.
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+    await expect(page.getByRole('button', { name: copy.printPackingSlip })).toBeEnabled()
+    await testInfo.attach('stock-transfer-packing-slip-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the transfer is only requested THEN no document action is offered', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await routeTransferDetail(
+      page,
+      { ...binTransfer('APPROVED', { approved: '4.000', shipped: '0.000', received: '0.000' }), status: 'REQUESTED' },
+      { locations: QA_BINS, activeSiteId: MAIN_SITE_ID },
+    )
+
+    await expect(page.getByRole('button', { name: copy.printPackingSlip })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: copy.printDeliveryNote })).toHaveCount(0)
+    await testInfo.attach('stock-transfer-requested-no-document-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

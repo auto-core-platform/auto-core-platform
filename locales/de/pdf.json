@@ -200,5 +200,23 @@
     "l5PrivacyUrl": "Weitere Informationen: {{url}}.",
     "l5Rights": "Es bestehen die Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Beschwerde bei der Datenschutzbehörde.",
     "l6NoPrices": "Dieser Schein enthält keine Preise und ist keine Rechnung."
+  },
+  "stockTransfer": {
+    "htmlLang": "de",
+    "packingSlipTitle": "Packzettel Umlagerung",
+    "deliveryNoteTitle": "Lieferschein Umlagerung",
+    "number": "Umlagerung",
+    "from": "Von",
+    "to": "Nach",
+    "requestedAt": "Angefragt",
+    "printedAt": "Gedruckt",
+    "pos": "Pos.",
+    "sku": "Teilenummer",
+    "name": "Bezeichnung",
+    "qty": "Menge",
+    "bin": "Lagerplatz",
+    "checked": "Geprüft",
+    "noBin": "–",
+    "footer": "{{title}} {{number}}"
   }
 }

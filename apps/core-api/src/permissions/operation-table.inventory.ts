@@ -282,6 +282,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
+  'StockTransferController.document': op(
+    'stock.transfer.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['site_membership'],
+  ),
   'StockTransferController.history': op(
     'stock.transfer.read',
     BACK_OFFICE_DEMO,

@@ -200,5 +200,23 @@
     "l5PrivacyUrl": "Further information: {{url}}.",
     "l5Rights": "You have the rights of access, rectification, erasure, restriction, objection, and to lodge a complaint with a data protection authority.",
     "l6NoPrices": "This receipt contains no prices and is not an invoice."
+  },
+  "stockTransfer": {
+    "htmlLang": "en",
+    "packingSlipTitle": "Transfer packing slip",
+    "deliveryNoteTitle": "Transfer delivery note",
+    "number": "Transfer",
+    "from": "From",
+    "to": "To",
+    "requestedAt": "Requested",
+    "printedAt": "Printed",
+    "pos": "No.",
+    "sku": "Part no.",
+    "name": "Description",
+    "qty": "Qty",
+    "bin": "Bin",
+    "checked": "Checked",
+    "noBin": "–",
+    "footer": "{{title}} {{number}}"
   }
 }

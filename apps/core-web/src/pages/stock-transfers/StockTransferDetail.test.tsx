@@ -36,6 +36,8 @@ const apiMocks = vi.hoisted(() => ({
   useReceiveStockTransfer: vi.fn(),
   useReturnStockTransfer: vi.fn(),
   generateId: vi.fn(),
+  downloadDocument: vi.fn(),
+  triggerDownload: vi.fn(),
 }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
@@ -60,7 +62,9 @@ vi.mock('@/api/stock-transfers', () => ({
   useShipStockTransfer: apiMocks.useShipStockTransfer,
   useReceiveStockTransfer: apiMocks.useReceiveStockTransfer,
   useReturnStockTransfer: apiMocks.useReturnStockTransfer,
+  downloadStockTransferDocument: apiMocks.downloadDocument,
 }))
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: apiMocks.triggerDownload }))
 vi.mock('@/lib/id', () => ({ generateId: apiMocks.generateId }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -569,6 +573,72 @@ describe('StockTransferDetail', () => {
       const approve = screen.getByRole('button', { name: actions.approve })
       expect(approve).toBeDisabled()
       expect(approve).toHaveAttribute('aria-busy', 'true')
+    })
+  })
+
+  describe('packing slip and delivery note (AUT-1684)', () => {
+    const packingSlip = actions.printPackingSlip
+    const deliveryNote = actions.printDeliveryNote
+
+    it('downloads the packing slip of an approved transfer for a member of the source site', async () => {
+      const blob = new Blob(['%PDF'])
+      apiMocks.downloadDocument.mockResolvedValue(blob)
+      setup({ transfer: { status: 'APPROVED' } })
+      renderPage()
+
+      expect(screen.queryByRole('button', { name: deliveryNote })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: packingSlip }))
+
+      await waitFor(() => expect(apiMocks.triggerDownload).toHaveBeenCalledWith(blob, 'packing-slip-ST-2026-0001.pdf'))
+      expect(apiMocks.downloadDocument).toHaveBeenCalledWith('transfer-1', 'packing-slip')
+    })
+
+    it('downloads the delivery note once shipped, also for a destination-only member', async () => {
+      const blob = new Blob(['%PDF'])
+      apiMocks.downloadDocument.mockResolvedValue(blob)
+      setup({ transfer: { status: 'SHIPPED' }, activeSiteId: TO_SITE, memberSiteIds: [TO_SITE] })
+      renderPage()
+
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: deliveryNote }))
+
+      await waitFor(() => expect(apiMocks.triggerDownload).toHaveBeenCalledWith(blob, 'delivery-note-ST-2026-0001.pdf'))
+      expect(apiMocks.downloadDocument).toHaveBeenCalledWith('transfer-1', 'delivery-note')
+    })
+
+    it('offers the delivery note on a completed transfer and no document on a requested one', () => {
+      setup({ transfer: { status: 'COMPLETED' } })
+      renderPage()
+      expect(screen.getByRole('button', { name: deliveryNote })).toBeInTheDocument()
+      cleanup()
+
+      setup({ transfer: { status: 'REQUESTED' } })
+      renderPage()
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: deliveryNote })).not.toBeInTheDocument()
+    })
+
+    it('hides the packing slip without membership on the source site and without a role', () => {
+      setup({ transfer: { status: 'APPROVED' }, memberSiteIds: [TO_SITE] })
+      renderPage()
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+      cleanup()
+
+      setup({ transfer: { status: 'APPROVED' }, role: null })
+      renderPage()
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+    })
+
+    it('shows the failure and offers the button again when the PDF cannot be created', async () => {
+      apiMocks.downloadDocument.mockRejectedValue(new Error('PDF down'))
+      setup({ transfer: { status: 'APPROVED' } })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: packingSlip }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail.documentError))
+      expect(apiMocks.triggerDownload).not.toHaveBeenCalled()
+      await waitFor(() => expect(screen.getByRole('button', { name: packingSlip })).toBeEnabled())
     })
   })
 
@@ -1501,7 +1571,7 @@ describe('StockTransferDetail', () => {
         const paletteIds = Array.from(
           screen.getByTestId('palette-probe').querySelectorAll('button'),
         ).map((b) => b.getAttribute('data-palette-id'))
-        expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.ship'])
+        expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.ship', 'stockTransfer.printPackingSlip'])
       })
       const shipButton = container.querySelector('[data-action-id="stockTransfer.ship"]')
       const paletteShip = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.ship"]')
