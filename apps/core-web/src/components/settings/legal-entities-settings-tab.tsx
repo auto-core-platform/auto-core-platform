@@ -112,6 +112,27 @@ function toFormState(entity: LegalEntityRecord): SellerFormState {
   }
 }
 
+const SERVER_NORMALIZED_FIELDS = [
+  ['vatId', 'vat_id'],
+  ['iban', 'iban'],
+  ['bic', 'bic'],
+] as const
+
+/** Server compacts UID/IBAN/BIC: take its value over, unless the user kept typing. */
+function adoptServerNormalizedIdentifiers(
+  current: SellerFormState,
+  sent: SellerFormState,
+  result: LegalEntityRecord,
+): SellerFormState {
+  const next = { ...current }
+  for (const [formKey, recordKey] of SERVER_NORMALIZED_FIELDS) {
+    if (current[formKey] === sent[formKey]) {
+      next[formKey] = result[recordKey] ?? ''
+    }
+  }
+  return next
+}
+
 function normalizeOptionalFormString(value: string): string | null {
   const trimmed = value.trim()
   return trimmed.length === 0 ? null : trimmed
@@ -1124,7 +1145,14 @@ function LegalEntitySellerForm({
       if (!outcome || signal.aborted) {
         return
       }
-      lastSavedFormRef.current = outcome.sent
+      lastSavedFormRef.current = adoptServerNormalizedIdentifiers(
+        outcome.sent,
+        outcome.sent,
+        outcome.result,
+      )
+      setForm((current) =>
+        adoptServerNormalizedIdentifiers(current, outcome.sent, outcome.result),
+      )
       onSaved(outcome.result)
     },
     [entity.country_iso, entity.id, onSaved],
