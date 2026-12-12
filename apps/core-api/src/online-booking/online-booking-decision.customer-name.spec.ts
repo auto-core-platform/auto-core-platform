@@ -1,0 +1,64 @@
+import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
+
+const NOW = new Date('2026-12-10T10:00:00Z');
+
+function heldRow(customer_name: string) {
+  return {
+    id: 'r-1',
+    customer_name,
+    email_normalized: 'a@example.com',
+    phone: null,
+    plate_normalized: 'W777LH',
+    bay_id: 'bay-1',
+    scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
+    scheduled_end_at: new Date('2026-12-14T09:00:00Z'),
+  };
+}
+
+function setup(customerName: string) {
+  const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
+    workshopBookingRequest: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: jest.fn().mockResolvedValue(heldRow(customerName)),
+    },
+    customer: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockResolvedValue({ id: 'cust-new' }),
+    },
+    vehicle: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn(),
+    },
+    workshopOrder: { create: jest.fn() },
+  };
+  const prisma = {
+    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+  };
+  const service = new OnlineBookingDecisionService(
+    prisma as never,
+    { getTenantId: () => Promise.resolve('t-1') } as never,
+    { getSiteId: () => Promise.resolve('s-1') } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  return { service, tx };
+}
+
+describe('OnlineBookingDecisionService.accept customer name rule (AUT-2229)', () => {
+  it.each(['   ', ''])(
+    'rejects a blank requester name %j with CUSTOMER_NAME_REQUIRED and creates no customer, vehicle or order',
+    async (name) => {
+      const { service, tx } = setup(name);
+      await expect(
+        service.accept('r-1', { createCustomer: true }, NOW),
+      ).rejects.toMatchObject({ response: { code: 'CUSTOMER_NAME_REQUIRED' } });
+      expect(tx.customer.create).not.toHaveBeenCalled();
+      expect(tx.vehicle.create).not.toHaveBeenCalled();
+      expect(tx.workshopOrder.create).not.toHaveBeenCalled();
+    },
+  );
+});

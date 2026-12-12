@@ -5819,6 +5819,10 @@ model TyreStorageSettings {
   tyre_prepare_list_enabled    Boolean  @default(false)
   tyre_storage_receipt_enabled Boolean  @default(false)
   prepare_lead_working_days    Int      @default(1)
+  /// AUT-2099: net fee per storage season in cents; null = no fee configured.
+  storage_fee_cents            Int?
+  /// AUT-2099: text of the FEE position put on the workshop order.
+  storage_fee_description      String?
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
 
@@ -5861,6 +5865,8 @@ model TyreSet {
   created_by_user_id  String?
   idempotency_key     String?              @db.VarChar(128)
   request_hash        String?              @db.Char(64)
+  /// AUT-2099: storage season ("2026-W" winter period from the swap date, "2026-S" summer) the fee was put on an order for.
+  storage_fee_period  String?              @db.VarChar(8)
   events              TyreSetEvent[]
   preparations        TyreSetPreparation[]
   outbound_assignments TyreSetOutboundAssignment[]

@@ -175,6 +175,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
   const roundedCandidates = (
     countryIso: 'AT' | 'DE',
     roundingAmount = '0.01',
+    invoiceNumber = 'RE-1',
   ) => {
     const roundedAllocation = { ...allocation, countryIso };
     const snapshot = {
@@ -202,7 +203,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
           {
             ...common,
             id: 'inv-1',
-            invoice_number: 'RE-1',
+            invoice_number: invoiceNumber,
             status: InvoiceStatus.ISSUED,
             tax_mode: InvoiceTaxMode.STANDARD,
             snapshot,
@@ -234,6 +235,42 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     } as unknown as PrismaService;
     return { prisma, date, snapshot };
   };
+
+  it.each([
+    { profile: 'ACP-DATEV-DE-EUR-1', country: 'DE' as const, key: undefined },
+    { profile: 'ACP-RZL-AT-EUR-1', country: 'AT' as const, key: 'rzl' },
+    { profile: 'ACP-BMD-AT-EUR-1', country: 'AT' as const, key: 'bmd' },
+  ])(
+    'AUT-2226: blocks an invoice number with a semicolon for $profile instead of throwing in the serializer',
+    async ({ profile, country, key }) => {
+      const { prisma, date } = roundedCandidates(country, '0.00', 'RE;1');
+      const rules = allocationRulesForProfile(profile, {
+        ...(key ? { [key]: { steuercodes: { vat20: '20' } } } : {}),
+      });
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        'tenant-1',
+        'le-1',
+        date,
+        date,
+        rules,
+      );
+      const invoice = candidates.find(({ kind }) => kind === 'INVOICE');
+
+      expect(invoice).toMatchObject({
+        rows: [],
+        blockers: [
+          {
+            code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+            documentId: 'inv-1',
+            documentKind: 'INVOICE',
+            documentNumber: 'RE;1',
+            message: expect.stringContaining('Document number of RE;1'),
+          },
+        ],
+      });
+    },
+  );
 
   it('AUT-640: the customer and the warranty invoice of one workshop order are both exported, internal work never is', async () => {
     const date = new Date('2026-10-01T12:00:00Z');
@@ -754,4 +791,50 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       cost_basis: { not: null },
     });
   });
+
+  it.each([
+    {
+      profile: 'ACP-BMD-AT-EUR-1',
+      sku: 'ÖL-5W30',
+    },
+    { profile: 'ACP-DATEV-DE-EUR-1', sku: 'ABC-\u0141' },
+    { profile: 'ACP-RZL-AT-EUR-1', sku: 'ABC-\u0141' },
+  ])(
+    'AUT-2226: blocks a stock adjustment whose item text is not writable for $profile',
+    async ({ profile, sku }) => {
+      const tx = makeAdjustmentTx({ item: { sku, name: 'Oil' } });
+      const prismaMock = {
+        invoice: { findMany: jest.fn().mockResolvedValue([]) },
+        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
+        purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+        legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
+        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService;
+
+      const candidates = await loadAccountingExportCandidates(
+        prismaMock,
+        'tenant-1',
+        'le-1',
+        new Date('2026-03-01T00:00:00.000Z'),
+        new Date('2026-03-31T00:00:00.000Z'),
+        allocationRulesForProfile(profile, { stockAdjustmentAccount: '5800' }),
+      );
+
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0]).toMatchObject({
+        kind: 'STOCK_ADJUSTMENT',
+        rows: [],
+        blockers: [
+          {
+            code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+            documentId: tx.id,
+            documentKind: 'STOCK_ADJUSTMENT',
+            documentNumber: 'BV-101',
+            message: 'Booking text of BV-101 cannot be written to the export file.',
+          },
+        ],
+      });
+    },
+  );
 });

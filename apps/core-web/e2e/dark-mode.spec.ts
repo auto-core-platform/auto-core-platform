@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_SHELL } from './helpers/de-shell'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { createMockCustomer, createMockCustomerDetailResponse } from './utils/mock-factories'
+import { mockCursorList } from './utils/cursor-list-mock'
+import { trackErrors } from './utils/track-errors'
 
 /**
  * AUT-659: the theme switch in the account menu (Hell / Dunkel / System). The choice is stored in
@@ -58,6 +61,42 @@ test.describe('Dark mode switch (AUT-659)', () => {
       await expect(page.getByTestId('theme-option-dark')).toBeChecked()
     })
   })
+
+  // AUT-1243: next-themes rendered an inline <script>; React 19 logged an error for it on every page.
+  const CUSTOMER = createMockCustomerDetailResponse({ id: 'cust-theme-1', first_name: 'Klaus', last_name: 'Kombi' })
+  const customerRoutes = [
+    { name: 'customers', path: '/customers', rowText: 'Klaus Kombi' },
+    { name: 'customer-detail', path: '/customers/cust-theme-1', rowText: 'Klaus Kombi' },
+  ]
+  for (const { name, path, rowText } of customerRoutes) {
+    test(`WHEN ${path} loads in dark mode THEN there are no console or network errors and the theme follows the system`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await mockCursorList(page, { path: '/api/customers', rows: [createMockCustomer({ id: 'cust-theme-1', first_name: 'Klaus', last_name: 'Kombi' })] })
+      for (const apiPath of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(apiPath), (route) => route.fulfill(jsonResponse([])))
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-theme-1/notes'), (route) => route.fulfill(jsonResponse({ data: [] })))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
+        route.fulfill(jsonResponse({ referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0, nonEurInvoiceCount: 0, buckets: [] })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/customers/cust-theme-1/summary'), (route) =>
+        route.fulfill(jsonResponse({ count: 0, overdue_count: 0, net_open_amount: '0.00', currency: 'EUR' })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-theme-1'), (route) => route.fulfill(jsonResponse(CUSTOMER)))
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) => route.fulfill(jsonResponse([])))
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/cust-theme-1\/activity/), (route) =>
+        route.fulfill(jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })),
+      )
+
+      await open(page, path)
+
+      await expect(page.getByText(rowText).first()).toBeVisible()
+      await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+      expect(errors).toEqual([])
+      await testInfo.attach(`${name}-no-script-tag-error-dark-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 
   test('WHEN a print view is opened in dark mode THEN it stays light', async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem('acp-theme', 'dark'))

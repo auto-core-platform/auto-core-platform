@@ -54,6 +54,12 @@ import {
   loadNextWorkshopOrders,
   startOfDayInTimeZone,
 } from './tyre-due-workshop-order.js';
+import {
+  applyStorageFee,
+  feeOpenPeriod,
+  planStorageFee,
+  type StorageFeePlan,
+} from './tyre-storage-fee.helpers.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
 import { suggestFreeBinLabel } from './tyre-bin-occupancy.js';
 import {
@@ -96,6 +102,7 @@ type LocationEventDraft = {
   userId: string | null;
   actorId: string | null;
   measurement: TyreEventMeasurementOptions;
+  storageFee?: StorageFeePlan;
 };
 
 /** How a measurement recorded with an event is stored; the web default is a plain `CAPTURE`. */
@@ -166,6 +173,10 @@ export class TyreStorageService {
       tyre_prepare_list_enabled: dto.tyrePrepareListEnabled,
       tyre_storage_receipt_enabled: dto.tyreStorageReceiptEnabled,
       prepare_lead_working_days: dto.prepareLeadWorkingDays,
+      storage_fee_cents: dto.storageFeeCents,
+      storage_fee_description: normalizeFeeDescription(
+        dto.storageFeeDescription,
+      ),
       ...(overrides === undefined
         ? {}
         : { recommendation_overrides: overrides }),
@@ -182,12 +193,14 @@ export class TyreStorageService {
     assertTyreStorageRead(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
+    const settings = query.feeOpen ? await this.ensureSettings(tenantId) : null;
     const result = await queryTyreSetsForList(
       this.prisma,
       tenantId,
       siteId,
       query,
       toTyreSetListRowDto,
+      settings ? feeOpenPeriod(settings, this.clock.now()) : null,
     );
     const latest = await loadLatestTyreMeasurements(
       this.prisma,
@@ -499,6 +512,7 @@ export class TyreStorageService {
         ? new Date(dto.plannedSwapOn)
         : derivePlannedSwapOn(dto.season, settings, now);
     const setData = buildTyreSetCreateData(dto, ctx, planned, idempotency);
+    const storageFee = await this.planCreateStorageFee(dto, tenantId);
 
     return this.prisma.$transaction(async (tx) => {
       const number = await allocateTyreSetNumber(tx, tenantId);
@@ -530,6 +544,7 @@ export class TyreStorageService {
           userId,
           actorId: actor?.id ?? null,
           measurement: {},
+          storageFee,
         });
       } else if (dto.locationId) {
         await tx.tyreSetEvent.create({
@@ -548,9 +563,27 @@ export class TyreStorageService {
             created_by_user_id: userId,
           },
         });
+        await applyStorageFee(
+          tx,
+          { tenantId, siteId, tyreSetId: set.id },
+          storageFee,
+        );
       }
       return set;
     });
+  }
+
+  private async planCreateStorageFee(
+    dto: CreateTyreSetDto,
+    tenantId: string,
+  ): Promise<StorageFeePlan | undefined> {
+    if (!dto.billStorageFee) return undefined;
+    if (!dto.locationId) {
+      throw new UnprocessableEntityException(
+        'The storage fee can only be billed with a check-in.',
+      );
+    }
+    return this.planFee(tenantId, null, dto);
   }
 
   /** Preconditions for a create that records a measurement with the CHECK_IN. */
@@ -729,6 +762,7 @@ export class TyreStorageService {
       wheels,
     });
     await this.assertEventReferences(tenantId, set, dto, wheels.length > 0);
+    const storageFee = await this.planEventStorageFee(eventType, set, dto);
     const actor = wheels.length
       ? await requireActiveCurrentUser(
           this.prisma,
@@ -750,10 +784,39 @@ export class TyreStorageService {
         userId: this.tenantContext.getAuthenticatedUser()?.userId ?? null,
         actorId: actor?.id ?? null,
         measurement,
+        storageFee,
       }),
     );
 
     return this.findOne(id);
+  }
+
+  /** The fee is only billed with a check-in that names the order. */
+  private async planEventStorageFee(
+    eventType: LocationEventType,
+    set: TyreSet,
+    dto: TyreSetLocationActionDto,
+  ): Promise<StorageFeePlan | undefined> {
+    if (!dto.billStorageFee) return undefined;
+    if (eventType !== 'CHECK_IN') {
+      throw new UnprocessableEntityException(
+        'The storage fee can only be billed with a check-in.',
+      );
+    }
+    return this.planFee(set.tenant_id, set.storage_fee_period, dto);
+  }
+
+  private async planFee(
+    tenantId: string,
+    billedPeriod: string | null,
+    dto: { workshopOrderId?: string },
+  ): Promise<StorageFeePlan> {
+    return planStorageFee({
+      settings: await this.ensureSettings(tenantId),
+      orderId: dto.workshopOrderId,
+      billedPeriod,
+      asOf: this.clock.now(),
+    });
   }
 
   private async resolveEventTarget(
@@ -819,6 +882,11 @@ export class TyreStorageService {
       data: locationEventData(draft),
     });
     await this.writeEventMeasurement(tx, draft, event.id);
+    await applyStorageFee(
+      tx,
+      { tenantId, siteId: draft.siteId, tyreSetId: set.id },
+      draft.storageFee,
+    );
   }
 
   private async applyLocationEvent(
@@ -1037,6 +1105,9 @@ export class TyreStorageService {
       tyrePrepareListEnabled: settings.tyre_prepare_list_enabled,
       tyreStorageReceiptEnabled: settings.tyre_storage_receipt_enabled,
       prepareLeadWorkingDays: settings.prepare_lead_working_days,
+      storageFeeCents: settings.storage_fee_cents,
+      storageFeeDescription: settings.storage_fee_description,
+      storageFeeCurrentPeriod: feeOpenPeriod(settings, this.clock.now()),
       recommendationOverrides: validateTyreThresholdOverrides(
         settings.recommendation_overrides ?? {},
       ),
@@ -1135,6 +1206,13 @@ function assertLocationEventPayload(
       code: 'TYRE_MEASUREMENT_MEDIA_INVALID',
     });
   }
+}
+
+function normalizeFeeDescription(
+  value: string | null | undefined,
+): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  return value.trim() || null;
 }
 
 function toCheckInDto(dto: CreateTyreSetDto): TyreSetLocationActionDto {

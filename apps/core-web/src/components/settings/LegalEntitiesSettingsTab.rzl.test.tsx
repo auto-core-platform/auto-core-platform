@@ -5,6 +5,7 @@ import type { AccountingProfileRecord, LegalEntityRecord } from '@/api/site-admi
 
 import { LegalEntityAccountingProfileForm } from './LegalEntitiesSettingsTab'
 import deSettings from '../../../../../locales/de/settings.json'
+import enSettings from '../../../../../locales/en/settings.json'
 
 const rzl = deSettings.legalEntities.profile.rzl
 
@@ -74,7 +75,6 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     expect(screen.getByLabelText(rzl.firmNumber)).toHaveValue('FN-1')
     expect(screen.getByLabelText(rzl.steuercode20)).toHaveValue('20')
     expect(screen.getByLabelText(rzl.steuercode13)).toHaveValue('')
-    expect(screen.getByLabelText(deSettings.legalEntities.profile.fields.formatVersion)).toBeDisabled()
     expect(screen.getByRole('checkbox')).toBeDisabled()
     expect(screen.getByText(rzl.notReleased)).toBeInTheDocument()
     expect(
@@ -109,6 +109,53 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
         },
       },
     })
+  })
+
+  it('AUT-1310: shows the accounting system as a selection and the codes only read-only under technical details', () => {
+    const profile = deSettings.legalEntities.profile
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    expect(screen.getByRole('combobox', { name: profile.fields.system })).toHaveTextContent(profile.system.options.rzl)
+    expect(screen.queryByRole('textbox', { name: profile.fields.profileCode })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: profile.fields.formatVersion })).not.toBeInTheDocument()
+    const details = screen.getByTestId('profile-technical-details')
+    expect(details).toHaveTextContent('ACP-RZL-AT-EUR-1')
+    expect(details).toHaveTextContent('RZL-FIBU-IMPORT-ACP-DRAFT-1')
+  })
+
+  it('AUT-1310: explains in plain language why a BMD profile cannot export yet', () => {
+    const profile = deSettings.legalEntities.profile
+    profileFixture = rzlProfile({ profile_code: 'ACP-BMD-AT-EUR-1', format_version: 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1' })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    expect(screen.getByRole('combobox', { name: profile.fields.system })).toHaveTextContent(profile.system.options.bmd)
+    expect(
+      screen.getByText(profile.unsupported.lead.replace('{{reason}}', profile.unsupported.bmd)),
+    ).toBeInTheDocument()
+  })
+
+  it('AUT-1310: names a missing system choice and a country mismatch instead of developer terms', () => {
+    const profile = deSettings.legalEntities.profile
+    profileFixture = rzlProfile({ profile_code: null, format_version: null })
+    const { unmount } = render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+    expect(
+      screen.getByText(profile.unsupported.lead.replace('{{reason}}', profile.unsupported.none)),
+    ).toBeInTheDocument()
+    unmount()
+
+    profileFixture = rzlProfile({ profile_code: 'ACP-DATEV-DE-EUR-1', format_version: 'EXTF-700-Buchungsstapel-13' })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+    expect(
+      screen.getByText(profile.unsupported.lead.replace('{{reason}}', profile.unsupported.countryDatev)),
+    ).toBeInTheDocument()
+  })
+
+  it('AUT-1310: the settings copy has no developer terms or ticket numbers (DE/EN)', () => {
+    for (const settings of [deSettings, enSettings]) {
+      const copy = JSON.stringify(settings.legalEntities.profile)
+      expect(copy).not.toMatch(/serializer/i)
+      expect(copy).not.toMatch(/AUT-\d+/)
+    }
   })
 
   it('enables the release toggle when the platform flag is on', () => {

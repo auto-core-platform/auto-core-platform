@@ -24,17 +24,77 @@ import { formatDateShort, formatPercent, formatQuantity, formatQuantityInput } f
 import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { formatCurrency } from '@/lib/utils'
+import { creditNoteDisplayTitle } from './credit-note-title'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
-/** Heading text: the credit number, or a short id while the draft has none, plus the status badge. */
-export function CreditNoteTitle({ creditNote }: { creditNote: CreditNoteResponseDto }) {
+export function useCreditNoteTitleText(creditNote: CreditNoteResponseDto | undefined, originalInvoice: Invoice | undefined) {
   const { t } = useTranslation('finance')
+  if (!creditNote) return undefined
+  return creditNoteDisplayTitle(t, {
+    creditNumber: creditNote.creditNumber,
+    invoiceNumber: originalInvoice?.invoice_number ?? creditNote.originalInvoiceNumber,
+    customerName: originalInvoice?.customer ? formatInvoiceCustomerName(originalInvoice) : creditNote.customerName,
+  })
+}
+
+/** Heading text: the credit number, or a draft name from invoice and customer, plus the status badge. */
+export function CreditNoteTitle({
+  creditNote,
+  originalInvoice,
+}: {
+  creditNote: CreditNoteResponseDto
+  originalInvoice?: Invoice
+}) {
+  const title = useCreditNoteTitleText(creditNote, originalInvoice)
 
   return (
     <span className="flex items-center gap-3">
-      {creditNote.creditNumber ?? t('shared.creditNoteTitle', { id: creditNote.id.slice(0, 8) })}
+      {title}
       <StatusBadge status={creditNote.status} />
     </span>
+  )
+}
+
+function CreditNoteReasonField({
+  creditNote,
+  draft,
+  canEditDraft,
+}: {
+  creditNote: { reason: string }
+  draft: CreditNoteDraft
+  canEditDraft: boolean
+}) {
+  const { t } = useTranslation('finance')
+  const missing = canEditDraft && !draft.reason.trim()
+  return (
+    <div className="space-y-2">
+      <Label
+        htmlFor="credit-note-reason"
+        className={canEditDraft ? "after:ml-0.5 after:text-destructive after:content-['*']" : undefined}
+      >
+        {t('columns.reason')}
+      </Label>
+      {canEditDraft ? (
+        <Input
+          id="credit-note-reason"
+          value={draft.reason}
+          aria-required
+          aria-invalid={missing}
+          aria-describedby={missing ? 'credit-note-reason-hint' : undefined}
+          onChange={(event) => {
+            draft.setReason(event.target.value)
+            draft.queueAutoSave({ reason: event.target.value })
+          }}
+        />
+      ) : (
+        <div className="font-medium">{creditNote.reason}</div>
+      )}
+      {missing ? (
+        <p id="credit-note-reason-hint" role="alert" className="text-xs text-destructive">
+          {t('creditNotes.detail.toast.reasonRequired')}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -113,21 +173,7 @@ export function CreditNoteInfoCard({
             </p>
           ) : null}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="credit-note-reason">{t('columns.reason')}</Label>
-          {canEditDraft ? (
-            <Input
-              id="credit-note-reason"
-              value={draft.reason}
-              onChange={(event) => {
-                draft.setReason(event.target.value)
-                draft.queueAutoSave({ reason: event.target.value })
-              }}
-            />
-          ) : (
-            <div className="font-medium">{creditNote.reason}</div>
-          )}
-        </div>
+        <CreditNoteReasonField creditNote={creditNote} draft={draft} canEditDraft={canEditDraft} />
       </CardContent>
     </Card>
   )

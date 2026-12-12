@@ -2,6 +2,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { toAccess } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
@@ -30,8 +31,8 @@ describe('WorkshopKpiDashboardWidget', () => {
 
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
-    expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
-    expect(screen.getByText('Zum Workshop-Bericht')).toBeInTheDocument()
+    expect(screen.getByText('Noch keine Werkstattdaten für diesen Monat.')).toBeInTheDocument()
+    expect(screen.getByText('Zum Werkstatt-Bericht')).toBeInTheDocument()
   })
 
   it('does not request or show workshop KPIs for roles without report access', () => {
@@ -59,7 +60,7 @@ describe('WorkshopKpiDashboardWidget', () => {
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
     expect(await screen.findByText('Konnte nicht geladen werden')).toBeInTheDocument()
-    expect(screen.queryByText('Noch keine Workshop-Daten für diesen Monat.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Noch keine Werkstattdaten für diesen Monat.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(refetch).toHaveBeenCalledTimes(1)
     expect(previousRefetch).not.toHaveBeenCalled()
@@ -73,7 +74,7 @@ describe('WorkshopKpiDashboardWidget', () => {
 
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
-    expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
+    expect(screen.getByText('Noch keine Werkstattdaten für diesen Monat.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
   })
   describe('month ranges', () => {
@@ -115,5 +116,44 @@ describe('WorkshopKpiDashboardWidget', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(previousRefetch).toHaveBeenCalledTimes(1)
     expect(refetch).not.toHaveBeenCalled()
+  })
+
+  describe('absolute figures (AUT-2240)', () => {
+    const current = { totals: { utilisation_percent: '15.37', productivity_percent: '108.58', labor_net_revenue: '11801.60', sold_hours: '92.20', closed_orders: 8 } }
+    const previousData = { totals: { utilisation_percent: '83.1', productivity_percent: '102.5', labor_net_revenue: '58342.40', sold_hours: '455.80', closed_orders: 27 } }
+    const mockData = (access: ReturnType<typeof accessForRole>) => {
+      vi.mocked(useAccess).mockReturnValue(access)
+      vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+      vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+      vi.mocked(useWorkshopKpiReport)
+        .mockReturnValueOnce({ isLoading: false, isError: false, data: current } as never)
+        .mockReturnValueOnce({ isLoading: false, isError: false, data: previousData } as never)
+    }
+
+    it('WHEN the role may read revenue THEN labour revenue, billed hours and orders show with the previous month', () => {
+      vi.useFakeTimers({ now: new Date(2026, 11, 6, 8), toFake: ['Date'] })
+      mockData(accessForRole('ADMIN'))
+
+      render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+      expect(screen.getByText('Arbeit netto')).toBeInTheDocument()
+      expect(screen.getByText(/11\.801,60/)).toBeInTheDocument()
+      expect(screen.getByText(/58\.342,40/)).toBeInTheDocument()
+      expect(screen.getByText('Fakturierte Stunden')).toBeInTheDocument()
+      expect(screen.getByText(/92,2 h/)).toBeInTheDocument()
+      expect(screen.getByText('Abgerechnete Aufträge')).toBeInTheDocument()
+      expect(screen.getByText('8')).toBeInTheDocument()
+      expect(screen.getByText(/Vormonat 1\.–6\.: 27/)).toBeInTheDocument()
+    })
+
+    it('WHEN the role may read KPIs but not revenue THEN no amounts are shown', () => {
+      mockData(toAccess({ permissions: ['report.workshop_kpi.read'], uiProfile: 'STANDARD', permissionsVersion: 'test' }))
+
+      render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+      expect(screen.queryByText('Arbeit netto')).not.toBeInTheDocument()
+      expect(screen.queryByText(/11\.801,60/)).not.toBeInTheDocument()
+      expect(screen.getByText('Fakturierte Stunden')).toBeInTheDocument()
+    })
   })
 })

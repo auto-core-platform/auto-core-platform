@@ -1210,10 +1210,13 @@
     "loading": "Wird geladen …",
     "utilisation": "Auslastung",
     "productivity": "Leistungsgrad",
+    "laborRevenue": "Arbeit netto",
+    "soldHours": "Fakturierte Stunden",
+    "closedOrders": "Abgerechnete Aufträge",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
-    "empty": "Noch keine Workshop-Daten für diesen Monat.",
-    "reportLink": "Zum Workshop-Bericht"
+    "empty": "Noch keine Werkstattdaten für diesen Monat.",
+    "reportLink": "Zum Werkstatt-Bericht"
   },
   "quickRegister": {
     "error": "Fahrzeug konnte nicht registriert werden",
@@ -1437,9 +1440,9 @@
     },
     "fitmentModal": {
       "title": "Ersatzteil-Katalogsuche",
-      "description": "OEM- und Aftermarket-Kataloge für dieses Fahrzeug durchsuchen. Ergebnisse sind in M1 nur Vorschau.",
+      "description": "Katalogsuche für dieses Fahrzeug",
       "searchOtherSource": "Andere Quelle suchen",
-      "identityStale": "Fahrzeugidentität veraltet oder fehlt. FIN vor der Suche neu auflösen.",
+      "identityStale": "Fahrzeugidentität fehlt oder veraltet.",
       "reResolve": "Jetzt neu auflösen",
       "footer": "Aufgabe {{taskId}} · Fahrzeug {{vehicleId}} · Kein Hinzufügen zum Auftrag in M1",
       "searchAftermarket": "Aftermarket suchen",

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deInventory from '../../../../../locales/de/inventory.json'
-import { TYRE_STORAGE_FILTER_ALL } from './tyre-storage-list-constants'
+import { TYRE_STORAGE_FEE_OPEN, TYRE_STORAGE_FILTER_ALL } from './tyre-storage-list-constants'
 import { TyreStorageListFilters } from './TyreStorageListFilters'
 
 registerGermanUiForTests()
@@ -31,6 +31,8 @@ function renderFilters(overrides: Partial<React.ComponentProps<typeof TyreStorag
       onDueFromChange={vi.fn()}
       dueTo=""
       onDueToChange={vi.fn()}
+      fee={TYRE_STORAGE_FILTER_ALL}
+      onFeeChange={vi.fn()}
       storageLocations={[
         { id: 'loc-1', code: 'QA1130R-R01', name: 'QA1130R Regal 01', type: 'customer_storage' },
       ]}
@@ -79,5 +81,24 @@ describe('TyreStorageListFilters', () => {
     const panel = document.getElementById(filterButton.getAttribute('aria-controls') ?? '')
     expect(panel).not.toBeNull()
     expect(within(panel!).getByText(deInventory.tyreStorage.list.filters.season)).toBeInTheDocument()
+  })
+
+  it('offers the open-fee filter and reports the choice', async () => {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+      scrollIntoView: () => undefined,
+    })
+    const onFeeChange = vi.fn()
+    renderFilters({ onFeeChange })
+    fireEvent.pointerDown(screen.getByTestId('tyre-fee-filter'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    fireEvent.click(await screen.findByRole('option', { name: deInventory.tyreStorage.list.filters.feeOpen }))
+    expect(onFeeChange).toHaveBeenCalledWith(TYRE_STORAGE_FEE_OPEN)
+  })
+
+  it('counts the open-fee filter in the mobile badge', () => {
+    renderFilters({ fee: TYRE_STORAGE_FEE_OPEN })
+    expect(within(screen.getByRole('button', { name: /Filter/ })).getByText('1')).toBeInTheDocument()
   })
 })

@@ -10,7 +10,6 @@ import {
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
-import { isAbortError } from '@/lib/error-utils'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
 type WidgetSourceDefinition = {
@@ -233,24 +232,14 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
 
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
 export async function fetchWidgetRows(apiUrl: string, sourceKey: string): Promise<WidgetRowsResult> {
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 10000)
-
-  try {
-    const response = await fetchWithAuth(apiUrl, { signal: controller.signal })
-    if (!response.ok) {
-      throw new Error(`Failed to fetch widget data for ${sourceKey}`)
-    }
-    const payload = (await response.json()) as unknown
-    const rows = extractRows(payload)
-    return { rows, total: extractTotal(payload, rows.length) }
-  } catch (error: unknown) {
-    // A timeout is a load failure (error state with retry), never "no data".
-    if (isAbortError(error)) throw new Error(`Fetch for widget ${sourceKey} timed out after 10s`, { cause: error })
-    throw error
-  } finally {
-    clearTimeout(timeoutId)
+  // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
+  const response = await fetchWithAuth(apiUrl)
+  if (!response.ok) {
+    throw new Error(`Failed to fetch widget data for ${sourceKey}`)
   }
+  const payload = (await response.json()) as unknown
+  const rows = extractRows(payload)
+  return { rows, total: extractTotal(payload, rows.length) }
 }
 
 export function filterWidgetRows(rows: unknown[], request: WidgetRequest | null): unknown[] {
