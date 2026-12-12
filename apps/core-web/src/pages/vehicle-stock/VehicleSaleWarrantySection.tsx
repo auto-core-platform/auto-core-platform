@@ -159,6 +159,7 @@ export function VehicleSaleWarrantySection({
   locked,
   shorteningSaveError,
   clearShorteningSaveError,
+  onFirstRegistrationSaved,
 }: {
   form: VehicleSaleForm
   sale: VehicleSale | undefined
@@ -166,6 +167,7 @@ export function VehicleSaleWarrantySection({
   locked: boolean
   shorteningSaveError: string | null
   clearShorteningSaveError: () => void
+  onFirstRegistrationSaved: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
   const shorteningBlockReason = negotiatedShorteningBlockReason({
@@ -173,7 +175,7 @@ export function VehicleSaleWarrantySection({
     firstRegistrationDate: vehicle?.first_registration_date ?? null,
     handoverDate: form.handoverDate,
   })
-  const registrationMissing = !(vehicle?.first_registration_date ?? null)
+  const registrationMissing = vehicle !== undefined && !vehicle.first_registration_date
   const warrantyBadge = sale?.gewaehrleistung_status
     ? gewaehrleistungStatusBadge(sale.gewaehrleistung_status)
     : null
@@ -221,7 +223,7 @@ export function VehicleSaleWarrantySection({
         <FirstRegistrationField
           vehicleId={vehicle.id}
           locked={locked}
-          onSaved={clearShorteningSaveError}
+          onSaved={onFirstRegistrationSaved}
         />
       ) : null}
       <label className="block space-y-1 text-sm">

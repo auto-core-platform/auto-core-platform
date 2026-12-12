@@ -1212,6 +1212,39 @@ describe('VehicleSalePage missing first registration', () => {
     expect(patchStock).toHaveBeenCalledWith({ first_registration_date: '2020-01-02' })
   })
 
+  it('re-saves the refused sale once the registration date is stored on the vehicle', async () => {
+    vi.useFakeTimers()
+    try {
+      updateSale.mockRejectedValueOnce(
+        Object.assign(new Error(hint), {
+          status: 422,
+          data: { statusCode: 422, message: hint, code: 'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED' },
+        }),
+      )
+      updateSale.mockResolvedValue(undefined)
+      renderSalePage()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: deVehicleStock.sale.warranty.shorteningNegotiated }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(750)
+      })
+      expect(updateSale).toHaveBeenCalledTimes(1)
+
+      fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
+        target: { value: '02.01.2020' },
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      expect(updateSale).toHaveBeenCalledTimes(2)
+      expect(updateSale.mock.calls[1][0].data.gewaehrleistung_shortened_negotiated).toBe(true)
+      expect(screen.getByText(deVehicleStock.sale.saveStatus.saved)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reports a failed registration save', async () => {
     patchStock.mockRejectedValueOnce(new Error('nope'))
     renderSalePage()
