@@ -150,11 +150,8 @@ test.describe('AUT-1253: dashboard card error states', () => {
     await expect(page.getByText(DE_COMMON.dashboard.noWidgetData)).toHaveCount(0)
     await grid.getByText(DE_COMMON.dashboard.loadWidgetFailed).scrollIntoViewIfNeeded()
     if (displayType === 'metric') await expect(grid.getByText('0', { exact: true })).toHaveCount(0)
-    await attach(
-      page,
-      testInfo,
-      displayType === 'list' ? 'dashboard-widget-timeout-error-de-desktop' : 'dashboard-metric-timeout-error-de-desktop',
-    )
+    if (displayType === 'list') await attach(page, testInfo, 'dashboard-widget-timeout-error-de-desktop')
+    else await attach(page, testInfo, 'dashboard-metric-timeout-error-de-desktop')
     expect(tracker.errors).toEqual([])
   })
   }
