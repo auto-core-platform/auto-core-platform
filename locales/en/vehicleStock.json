@@ -301,11 +301,11 @@
     }
   },
   "reports": {
-    "title": "Vehicle stock reports",
+    "title": "Vehicle reports",
     "description": "Stock age and gross margin for dealer inventory.",
     "stock": "Stock",
     "exportCsv": "Export CSV",
-    "tabsAria": "Vehicle stock reports",
+    "tabsAria": "Vehicle reports",
     "ageTab": "Stock age",
     "marginTab": "Gross margin",
     "filtersAll": "All",

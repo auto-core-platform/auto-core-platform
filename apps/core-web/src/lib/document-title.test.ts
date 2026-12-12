@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { changeUiLanguage, i18n } from '@/lib/i18n'
 import { APP_ROUTE_PATHS, LOGIN_PATH, MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -70,6 +71,20 @@ describe('route title table', () => {
     expect(getRouteSectionTitle('/sales/invoices/inv-1')).toBe('Rechnungen')
     await changeUiLanguage('en')
     expect(getRouteSectionTitle('/sales/invoices/inv-1')).toBe('Invoices')
+    await changeUiLanguage('de')
+  })
+
+  it('names the vehicle stock reports page the same in menu, heading, title and announcement (AUT-1729)', async () => {
+    const de = JSON.parse(readFileSync('../../locales/de/vehicleStock.json', 'utf8')).reports
+    const en = JSON.parse(readFileSync('../../locales/en/vehicleStock.json', 'utf8')).reports
+    expect(getRouteSectionTitle('/vehicle-stock/reports')).toBe('Fahrzeug-Auswertungen')
+    expect(getRouteSectionTitle('/vehicle-stock/reports')).toBe(de.title)
+    expect(de.tabsAria).toBe(de.title)
+    expect(getRouteDocumentTitle('/vehicle-stock/reports')).toBe('Fahrzeug-Auswertungen - Auto Core')
+    await changeUiLanguage('en')
+    expect(getRouteSectionTitle('/vehicle-stock/reports')).toBe(en.title)
+    expect(en.tabsAria).toBe(en.title)
+    expect(getRouteSectionTitle('/vehicle-stock/reports')).toBe('Vehicle reports')
     await changeUiLanguage('de')
   })
 
