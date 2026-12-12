@@ -56,7 +56,7 @@ const fixtures = vi.hoisted(() => ({
     activeTheme: {
       schemaVersion: 1 as const,
       presetId: "standard-v1" as const,
-      logoAssetId: null,
+      logoAssetId: null as string | null,
       primaryColor: "#111827",
       secondaryColor: "#E5E7EB",
       fontId: "acp-sans-v1" as const,
@@ -91,7 +91,14 @@ const fixtures = vi.hoisted(() => ({
   previewWarnings: [] as string[],
   profileError: null as unknown,
   assetStatus: {
-    data: null as null | { id: string; state: string; failureCode?: string },
+    data: null as null | {
+      id: string;
+      state: string;
+      failureCode?: string;
+      originalFilename?: string;
+      pixelWidth?: number;
+      pixelHeight?: number;
+    },
     pollTimedOut: false,
     refetch: vi.fn(),
   },
@@ -201,7 +208,7 @@ afterEach(() => {
   fixtures.profile.activeTheme = {
     schemaVersion: 1 as const,
     presetId: "standard-v1" as const,
-    logoAssetId: null,
+    logoAssetId: null as string | null,
     primaryColor: "#111827",
     secondaryColor: "#E5E7EB",
     fontId: "acp-sans-v1" as const,
@@ -808,6 +815,42 @@ describe("DocumentBrandingSettings", () => {
     expect(
       document.getElementById("brand-footer-text-error")?.textContent,
     ).toContain("120 characters");
+  });
+
+  it("shows the stored logo as an image with filename and no asset id", async () => {
+    const logoId = "86e42481-870e-4e47-b321-5ac6d9537fc2";
+    fixtures.profile.activeTheme = {
+      ...fixtures.profile.activeTheme,
+      logoAssetId: logoId,
+    };
+    fixtures.assetStatus.data = {
+      id: logoId,
+      state: "READY",
+      originalFilename: "autohaus-logo.png",
+      pixelWidth: 640,
+      pixelHeight: 240,
+    };
+    URL.createObjectURL = vi.fn(() => "blob:logo");
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      blob: async () => new Blob(["x"], { type: "image/png" }),
+    } as Response);
+    render(<DocumentBrandingSettings entity={entity} />);
+
+    expect(screen.getByText("autohaus-logo.png")).toBeTruthy();
+    expect(screen.getByText("640 × 240 px")).toBeTruthy();
+    expect(screen.getByRole("button", { name: branding.logo.replace })).toBeTruthy();
+    expect(screen.getByRole("button", { name: branding.logo.remove })).toBeTruthy();
+    expect(document.body.textContent).not.toContain(logoId);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("img", { name: /autohaus-logo\.png/ }).getAttribute("src"),
+      ).toBe("blob:logo"),
+    );
+    vi.restoreAllMocks();
   });
 
   it("offers a manual status refresh when logo validation polling times out", async () => {
