@@ -185,12 +185,12 @@ export default function PurchaseInvoiceCreatePage() {
                         <Input value={vendorInvoiceNumber} onChange={e => setVendorInvoiceNumber(e.target.value)} placeholder={t('purchaseInvoices.create.vendorInvPlaceholder')} />
                     </div>
                     <div className="space-y-2">
-                        <Label>{t('purchaseInvoices.create.invoiceDate')}</Label>
-                        <DateField value={invoiceDate} onChange={setInvoiceDate} />
+                        <Label htmlFor="invoice-date">{t('purchaseInvoices.create.invoiceDate')}</Label>
+                        <DateField id="invoice-date" value={invoiceDate} onChange={setInvoiceDate} />
                     </div>
                     <div className="space-y-2">
-                        <Label>{t('purchaseInvoices.create.dueDate')}</Label>
-                        <DateField value={dueDate} onChange={setDueDate} />
+                        <Label htmlFor="due-date">{t('purchaseInvoices.create.dueDate')}</Label>
+                        <DateField id="due-date" value={dueDate} onChange={setDueDate} />
                     </div>
                 </div>
 

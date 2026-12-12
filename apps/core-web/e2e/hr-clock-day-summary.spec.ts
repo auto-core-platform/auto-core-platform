@@ -104,9 +104,34 @@ for (const viewport of [
       await revealCentered(manager)
       await testInfo.attach(`hr-clock-day-summary-past-day-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+  })
+}
 
-    test('WHEN the manager clicks Vortag, Folgetag and Heute THEN the day changes by one and the field shows TT.MM.JJJJ', async ({ page }, testInfo) => {
+/** Collects console errors, page errors, failed requests and HTTP >= 400 responses of one flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+]) {
+  const w = viewport.width
+  test.describe(`Zeiterfassung day stepper at ${w}px (AUT-1388)`, () => {
+    test.use({ viewport })
+
+    test('WHEN the manager clicks Vortag, Folgetag and Heute THEN the day changes by one, the field shows TT.MM.JJJJ and no console or network errors occur', async ({ page }, testInfo) => {
       const requests: string[] = []
+      const problems = watchForErrors(page)
       await mockHr(page, { own: emptyDay, manager: { '2026-12-05': closedDay }, summaryRequests: requests })
       await new AutoCorePage(page, '').navigate('/hr/clock')
       const field = page.getByLabel('Anwesenheitstag')
@@ -127,6 +152,7 @@ for (const viewport of [
       await page.getByRole('button', { name: 'Heute', exact: true }).click()
       await expect(field).toHaveValue(today)
       await expect(page.getByRole('button', { name: 'Heute', exact: true })).toBeDisabled()
+      expect(problems).toEqual([])
     })
   })
 }

@@ -65,7 +65,7 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
         </label>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {editable ? (
-            <div onBlur={() => value === '' && commit('')}>
+            <div className="w-44" onBlur={() => value === '' && commit('')}>
               <DateField
                 id="purchase-order-delivery-date"
                 className="w-auto"

@@ -151,7 +151,9 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="free-slot-from">{t('capacity.slots.from')}</Label>
-          <DateField id="free-slot-from" value={fromDate} onChange={setFromDate} />
+          <div className="w-44">
+            <DateField id="free-slot-from" value={fromDate} onChange={setFromDate} />
+          </div>
         </div>
         <Button type="submit" className="max-md:min-h-11">
           {t('capacity.slots.search')}

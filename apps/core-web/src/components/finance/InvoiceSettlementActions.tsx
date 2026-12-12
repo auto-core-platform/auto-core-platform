@@ -61,7 +61,9 @@ function ExternalReceiptFields({
       </div>
       <div className="space-y-1">
         <Label htmlFor={dateId} className="text-xs">{t('settlement.receiptDate')}</Label>
-        <DateField id={dateId} className="h-9" value={date} onChange={onDateChange} />
+        <div className="w-44 max-sm:w-full">
+          <DateField id={dateId} className="h-9" value={date} onChange={onDateChange} />
+        </div>
       </div>
     </div>
   )

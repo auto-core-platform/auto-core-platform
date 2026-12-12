@@ -3,6 +3,7 @@ import { ListFilter } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CustomFieldDefinition } from '@/api/custom-fields'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
@@ -47,26 +48,36 @@ function TextFilter({ definition, filters }: FilterInputProps) {
   )
 }
 
+/** Date bound inside the uncontrolled filter form: `DateField` for input, a hidden input carries the ISO value under `name`. */
+function DateBoundInput({ name, defaultValue, label }: { name: string; defaultValue: string; label: string }) {
+  const [value, setValue] = useState(defaultValue)
+  return (
+    <>
+      <DateField aria-label={label} value={value} onChange={setValue} />
+      <input type="hidden" name={name} value={value} />
+    </>
+  )
+}
+
 function RangeFilter({ definition, filters }: FilterInputProps) {
   const { t } = useTranslation('common')
   const id = `cf.${definition.key}`
   const exact = filters.get(`${id}[eq]`) ?? filters.get(id)
-  const inputType = definition.type === 'DATE' ? 'date' : 'number'
+  const isDate = definition.type === 'DATE'
   return (
     <div className="grid grid-cols-2 gap-2">
       {(['gte', 'lte'] as const).map((operator) => {
         const name = `${id}[${operator}]`
         const label = operator === 'gte' ? t('customFields.list.from') : t('customFields.list.to')
+        const defaultValue = filters.get(name) ?? exact ?? ''
         return (
           <label key={operator} className="min-w-0 space-y-1 text-xs text-muted-foreground">
             <span>{label}</span>
-            <Input
-              type={inputType}
-              step={inputType === 'number' ? 'any' : undefined}
-              name={name}
-              defaultValue={filters.get(name) ?? exact ?? ''}
-              className="min-w-0 max-sm:min-h-11"
-            />
+            {isDate ? (
+              <DateBoundInput name={name} defaultValue={defaultValue} label={label} />
+            ) : (
+              <Input type="number" step="any" name={name} defaultValue={defaultValue} className="min-w-0 max-sm:min-h-11" />
+            )}
           </label>
         )
       })}

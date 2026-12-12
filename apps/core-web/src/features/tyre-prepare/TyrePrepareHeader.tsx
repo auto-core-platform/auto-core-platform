@@ -40,12 +40,14 @@ export function TyrePrepareHeader({ targetDate, leadWorkingDays, items, sort, on
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <DateField
-          aria-label={t('tyreStorage.prepare.datePicker')}
-          className="h-11"
-          value={targetDate ?? ''}
-          onChange={(next) => next && onDateChange(next)}
-        />
+        <div className="w-44">
+          <DateField
+            aria-label={t('tyreStorage.prepare.datePicker')}
+            className="h-11"
+            value={targetDate ?? ''}
+            onChange={(next) => next && onDateChange(next)}
+          />
+        </div>
         <ToggleGroup
           type="single"
           variant="outline"
