@@ -335,6 +335,106 @@
     },
     "workshop_media_upload_slot": {
       "label": "Provide workshop photo upload"
+    },
+    "accounting_export_create": {
+      "label": "Create accounting export"
+    },
+    "accounting_export_submit": {
+      "label": "Submit accounting export"
+    },
+    "consent_revoke": {
+      "label": "Revoke consent"
+    },
+    "consent_update": {
+      "label": "Update consent"
+    },
+    "credit_note_create": {
+      "label": "Create credit note"
+    },
+    "credit_note_finalize": {
+      "label": "Finalize credit note"
+    },
+    "credit_note_issue": {
+      "label": "Issue credit note"
+    },
+    "customer_delete": {
+      "label": "Delete customer"
+    },
+    "decision_document_sort": {
+      "label": "Sort document"
+    },
+    "decision_import_row_match": {
+      "label": "Match import row"
+    },
+    "fiscal_receipt_cancel": {
+      "label": "Cancel fiscal receipt"
+    },
+    "fiscal_receipt_sign": {
+      "label": "Sign fiscal receipt"
+    },
+    "inspection_catalogue_activate": {
+      "label": "Activate inspection catalogue"
+    },
+    "inspection_catalogue_preview": {
+      "label": "Preview inspection catalogue"
+    },
+    "inspection_measurement_apply": {
+      "label": "Apply inspection measurements"
+    },
+    "inspection_measurement_preview": {
+      "label": "Preview inspection measurements"
+    },
+    "inventory_part_release": {
+      "label": "Release part reservation"
+    },
+    "inventory_part_reserve": {
+      "label": "Reserve part"
+    },
+    "invoice_cancel": {
+      "label": "Cancel invoice"
+    },
+    "invoice_finalize": {
+      "label": "Finalize invoice",
+      "withOrder": "Finalize invoice for {{orderNumber}}"
+    },
+    "invoice_send": {
+      "label": "Send invoice"
+    },
+    "legal_entity_update": {
+      "label": "Update legal entity"
+    },
+    "number_range_update": {
+      "label": "Update number range"
+    },
+    "payment_record": {
+      "label": "Record payment"
+    },
+    "report_generate_weekly_pdf": {
+      "label": "Generate weekly report"
+    },
+    "tax_rate_update": {
+      "label": "Update tax rate"
+    },
+    "tax_vat_update_wording": {
+      "label": "Update VAT wording"
+    },
+    "tenant_member_invite": {
+      "label": "Invite team member"
+    },
+    "tenant_member_role_change": {
+      "label": "Change member role"
+    },
+    "vehicle_delete": {
+      "label": "Delete vehicle"
+    },
+    "workshop_order_delete": {
+      "label": "Delete workshop order"
+    },
+    "workshop_task_release_reservation": {
+      "label": "Release reservation"
+    },
+    "workshop_task_reserve_part": {
+      "label": "Reserve part for task"
     }
   }
 }

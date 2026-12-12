@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
+import { clickOutsideExpectPrompt, goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 import { trackErrors } from "./utils/track-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
@@ -218,6 +219,7 @@ test.describe("Blueprint: webhook settings", () => {
 
     test(`OWNER creates a webhook, sees the secret once, rotates and revokes (${viewport.name}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const errors = trackErrors(page);
       await enableFlag(page, "OWNER", true);
       const { calls, listBodies } = await mockWebhooks(page, [seeded]);
       const responseTexts: string[] = [];
@@ -250,7 +252,13 @@ test.describe("Blueprint: webhook settings", () => {
         contentType: "image/png",
       });
       await noHorizontalOverflow(page);
-      await secretDialog.getByRole("button", { name: W.secretDialog.done }).click();
+      const prompt = await pressEscapeExpectPrompt(page, secretDialog);
+      await testInfo.attach(`webhooks-escape-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+      await goBackFromPrompt(prompt, secretDialog);
+      const outsidePrompt = await clickOutsideExpectPrompt(page, secretDialog);
+      await testInfo.attach(`webhooks-outside-click-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+      await goBackFromPrompt(outsidePrompt, secretDialog);
+      await secretDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
       await expect(secretDialog).toBeHidden();
 
       // The secret is gone from the page and from every later list response.
@@ -267,7 +275,7 @@ test.describe("Blueprint: webhook settings", () => {
         .click();
       const rotatedDialog = page.getByRole("dialog", { name: W.secretDialog.rotatedTitle });
       await expect(rotatedDialog.getByLabel(W.secretDialog.label)).toHaveValue(ROTATED_SECRET);
-      await rotatedDialog.getByRole("button", { name: W.secretDialog.done }).click();
+      await rotatedDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
       await expect(page.getByText(ROTATED_SECRET)).toHaveCount(0);
       await expect(createdRow.getByText(W.rotationActive)).toBeVisible();
       expect(listBodies.join("") + responseTexts.join("")).not.toContain(ROTATED_SECRET);
@@ -293,6 +301,7 @@ test.describe("Blueprint: webhook settings", () => {
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      expect(errors).toEqual([]);
     });
   }
 

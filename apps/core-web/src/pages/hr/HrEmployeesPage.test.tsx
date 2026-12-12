@@ -32,15 +32,15 @@ vi.mock('@/components/hr/EmployeeTable', () => ({
 }))
 
 describe('HrEmployeesPage', () => {
-  it('renders the employee heading, subtitle, and top-right create action', () => {
+  it('renders no duplicate heading or subtitle, only the create action and the table', () => {
     render(
       <MemoryRouter>
         <HrEmployeesPage />
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: deHr.employees.pageTitle })).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.pageDescription)).toBeInTheDocument()
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+    expect(screen.queryByText('Werkstattpersonal für Zuweisungen verwalten.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deHr.employees.createButton })).toBeInTheDocument()
     expect(screen.getByTestId('employee-table')).toBeInTheDocument()
   })

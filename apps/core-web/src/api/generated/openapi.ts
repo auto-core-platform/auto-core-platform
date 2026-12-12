@@ -18879,6 +18879,11 @@ export interface components {
             hasPartsCredential: boolean;
             /** @description Whether OEM labor credentials are configured in tenant secrets. */
             hasLaborCredential: boolean;
+            /**
+             * @description Minutes per AW for makes of this concern. Null falls back to the tenant default.
+             * @example 5
+             */
+            awMinutes?: number | null;
             /** @description Vehicle-make brands assigned to this OEM concern. */
             memberMakes: components["schemas"]["CatalogProviderMemberMakeDto"][];
         };
@@ -18929,6 +18934,11 @@ export interface components {
              *     ]
              */
             memberBrandIds: number[];
+            /**
+             * @description Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.
+             * @example 5
+             */
+            awMinutes?: number | null;
         };
         UpdateCatalogProviderSettingsDto: {
             /** @description Default vehicle identity adapter id. */
@@ -20400,6 +20410,13 @@ export interface components {
             metricCalculation?: "count" | "sum";
             metricField?: string;
         };
+        OnlineBookingSiteStatusDto: {
+            siteId: string;
+            name: string;
+            publicSlug: string | null;
+            /** @description True for the site the user is working in */
+            isActive: boolean;
+        };
         OnlineBookingRulesDto: {
             /** @description Earliest bookable slot, hours from now */
             minLeadHours: number;
@@ -20418,6 +20435,9 @@ export interface components {
             openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
+            siteName: string | null;
+            /** @description Booking link state of every site of the tenant; empty while online booking is off */
+            sites: components["schemas"]["OnlineBookingSiteStatusDto"][];
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
             emailDeliveryAvailable: boolean;
             /** @description Booking rules of the site; null while online booking is off or the site has no settings row */
@@ -20427,6 +20447,8 @@ export interface components {
             enabled?: boolean;
             /** @example werkstatt-wien */
             publicSlug?: string;
+            /** @description Creates the booking link of the active site if it has none */
+            createLink?: boolean;
             minLeadHours?: number;
             maxDaysAhead?: number;
             dailyOnlineCap?: number;
