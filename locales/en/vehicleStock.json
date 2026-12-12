@@ -35,7 +35,7 @@
       "mileage": "km",
       "kind": "Type",
       "reservedFor": "Reserved for",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "openRecallBadge": "Recall open",
     "standingDaysUnit": "{{count}} d",
@@ -63,8 +63,8 @@
     "since": "since {{date}}",
     "noReceivedAt": "Not received",
     "margin": "Margin",
-    "location": "Location",
-    "noLocation": "No location",
+    "location": "Parking spot",
+    "noLocation": "No parking spot",
     "plate": "Plate",
     "noPlate": "No plate",
     "kind": "Type",
