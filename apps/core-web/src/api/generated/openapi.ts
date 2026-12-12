@@ -35975,8 +35975,8 @@ export interface operations {
             query?: {
                 action?: "CREATE" | "UPDATE" | "SKIP" | "ERROR";
                 hasErrors?: boolean;
-                limit?: string;
-                page?: string;
+                limit?: number;
+                page?: number;
             };
             header?: never;
             path: {
