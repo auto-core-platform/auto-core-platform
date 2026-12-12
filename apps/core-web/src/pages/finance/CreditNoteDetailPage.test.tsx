@@ -251,15 +251,29 @@ describe('CreditNoteDetailPage', () => {
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('AUT-1346: WHEN the draft reason is cleared THEN a field error shows and Finalize is disabled', () => {
+  it.each([
+    {
+      name: 'a reason of only spaces',
+      field: () => screen.getByLabelText(deFinance.columns.reason),
+      value: '   ',
+      message: deFinance.creditNotes.detail.toast.reasonRequired,
+    },
+    {
+      name: 'a credited quantity above the remaining quantity',
+      field: () =>
+        screen.getByLabelText(deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription)),
+      value: '99',
+      message: deFinance.creditNotes.validation.exceedsRemaining.split('{{')[0].trim(),
+    },
+  ])('AUT-1346: WHEN the draft has $name THEN the field is aria-invalid, shows an alert and Finalize is disabled', ({ field, value, message }) => {
     renderPage()
+    expect(screen.getByLabelText(deFinance.columns.reason)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeEnabled()
 
-    const reason = screen.getByLabelText(deFinance.columns.reason)
-    expect(reason).toHaveAttribute('aria-required', 'true')
-    fireEvent.change(reason, { target: { value: '   ' } })
+    fireEvent.change(field(), { target: { value } })
 
-    expect(reason).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('alert')).toHaveTextContent(deFinance.creditNotes.detail.toast.reasonRequired)
+    expect(field()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
     expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeDisabled()
   })
 

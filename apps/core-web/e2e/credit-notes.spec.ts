@@ -1554,6 +1554,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: finalizedInvoice }),
     );
+    const problems = watchForErrors(page);
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
     const reason = page.getByRole('main').getByLabel(DE_FINANCE.columns.reason);
@@ -1562,6 +1563,54 @@ test.describe('Credit note required reason (AUT-1346)', () => {
     await expect(reason).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.detail.toast.reasonRequired })).toBeVisible();
     await expect(page.getByRole('button', { name: DE_FINANCE.actions.finalize })).toBeDisabled();
+    expect(problems).toEqual([]);
     await testInfo.attach('credit-note-draft-reason-empty-finalize-disabled-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN a draft quantity exceeds the remaining quantity THEN a field error shows and Finalize is disabled', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    const problems = watchForErrors(page);
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const quantity = page.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`);
+    await quantity.fill('9999');
+
+    await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.validation.exceedsRemaining.split('{{')[0].trim() })).toBeVisible();
+    await expect(page.getByRole('button', { name: DE_FINANCE.actions.finalize })).toBeDisabled();
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-draft-quantity-invalid-finalize-disabled-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN a partial credit is submitted without a quantity THEN an inline alert gets focus instead of a toast', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    const problems = watchForErrors(page);
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Kulanz');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial }).click();
+    await dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+
+    const alert = dialog.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.createDialog.toast.partialRequired });
+    await expect(alert).toBeVisible();
+    await expect(alert).toBeFocused();
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-partial-quantity-required-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

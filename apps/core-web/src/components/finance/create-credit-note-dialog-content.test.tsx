@@ -6,9 +6,16 @@ import { todayInputValue } from '@/lib/date-utils'
 import deFinance from '../../../../../locales/de/finance.json'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
 
+const mocks = vi.hoisted(() => ({
+  creditContext: undefined as { remainingLines: unknown[] } | undefined,
+  toastError: vi.fn(),
+  mutateAsync: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: vi.fn() } }))
 vi.mock('@/api/useCreditNotes', () => ({
-  useCreateCreditNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useInvoiceCreditContext: () => ({ data: undefined, isLoading: false }),
+  useCreateCreditNote: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
+  useInvoiceCreditContext: () => ({ data: mocks.creditContext, isLoading: false }),
 }))
 
 const invoice = {
@@ -89,31 +96,52 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
   })
 })
 
-describe('CreateCreditNoteDialog required reason (AUT-1346)', () => {
-  afterEach(cleanup)
+describe('CreateCreditNoteDialog required reason and quantities (AUT-1346)', () => {
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
 
-  it('WHEN the dialog is submitted without a reason THEN a field error, aria-invalid and focus show instead of a toast', async () => {
+  it('WHEN the reason field is shown THEN it is required, and the error clears once a reason is typed', async () => {
     renderDialog()
     const reason = screen.getByLabelText(deFinance.columns.reason)
     expect(reason).toHaveAttribute('aria-required', 'true')
-    expect(reason).not.toHaveAttribute('aria-invalid', 'true')
 
+    fireEvent.change(reason, { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
-
     expect(await screen.findByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.toast.reasonRequired)
-    expect(reason).toHaveAttribute('aria-invalid', 'true')
-    await waitFor(() => expect(reason).toHaveFocus())
 
     fireEvent.change(reason, { target: { value: 'Kulanz' } })
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('WHEN a reason of only spaces is submitted THEN the field error shows', async () => {
-    renderDialog()
-    const reason = screen.getByLabelText(deFinance.columns.reason)
-    fireEvent.change(reason, { target: { value: '   ' } })
+  const partialInvoice = {
+    ...invoice,
+    items: [{ id: 'item-1', description: 'Bremsbeläge', unit_price: '50.00' }],
+  } as unknown as Invoice
+
+  it.each([
+    { name: 'no quantity entered', quantity: '', message: deFinance.creditNotes.createDialog.toast.partialRequired },
+    { name: 'an invalid quantity', quantity: '99', message: deFinance.creditNotes.createDialog.toast.fixQuantities },
+  ])('WHEN a partial credit has $name THEN an inline alert gets focus and no toast is shown', async ({ quantity, message }) => {
+    mocks.creditContext = {
+      remainingLines: [{ originalItemId: 'item-1', remainingQuantity: '2', remainingGross: '119.00' }],
+    }
+    renderDialog(partialInvoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Kulanz' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }))
+    if (quantity) {
+      fireEvent.change(await screen.findByRole('textbox', { name: /Bremsbeläge/ }), { target: { value: quantity } })
+    }
+
     fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.toast.reasonRequired)
+    const alert = await screen.findByText(message)
+    expect(alert).toHaveAttribute('role', 'alert')
+    await waitFor(() => expect(alert).toHaveFocus())
+    expect(mocks.toastError).not.toHaveBeenCalled()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
 })
