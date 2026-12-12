@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
+import { slugifyFileNamePart } from '@/components/data-table/data-table-csv'
 import { DataTable } from '@/components/data-table/DataTable'
 import { fetchAllAccountingExportReadinessRows } from '@/api/useAccountingExportReadiness'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -39,6 +40,16 @@ export default function AccountingExportReadinessPage() {
     dateFrom: state.period.dateFrom,
     dateTo: state.period.dateTo,
   }
+
+  const entityName = state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name
+  const csvFileName = [
+    'exportbereitschaft',
+    slugifyFileNamePart(entityName),
+    state.period.dateFrom,
+    state.period.dateTo,
+  ]
+    .filter(Boolean)
+    .join('_')
 
   return (
     <>
@@ -123,6 +134,7 @@ export default function AccountingExportReadinessPage() {
                 pageCount={response?.meta.pageCount ?? 1}
                 isLoading={readiness.isLoading}
                 exportAllRows={exportAllRows}
+                csvFileName={`${csvFileName}.csv`}
                 searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
                 emptyStateMessage={t('accountingExportReadiness.emptyState')}
                 rowBehaviour={{ onRowClick: (row) => navigate(row.href) }}
