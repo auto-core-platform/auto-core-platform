@@ -674,12 +674,23 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
 
-      expect(await screen.findByText(money(20))).toBeInTheDocument()
+      expect(await screen.findAllByText(money(20))).toHaveLength(2)
       expect(screen.getByText(money(4))).toBeInTheDocument()
-      // Gross total appears once as the line total (de-AT format, no "€24.00") and once as the invoice total.
-      expect(screen.getAllByText(money(24))).toHaveLength(2)
-      expect(screen.queryByText('€24.00')).not.toBeInTheDocument()
-      expect(screen.getAllByText(deSales.invoiceEditor.lineItemsTable.total).length).toBeGreaterThan(0)
+      // Line total is net (same as the detail page) in de-AT format: once as the line, once as the subtotal.
+      expect(screen.getAllByText(money(20))).toHaveLength(2)
+      expect(screen.queryByText('€20.00')).not.toBeInTheDocument()
+      expect(screen.getByRole('columnheader', { name: deSales.invoiceEditor.lineItemsTable.total })).toBeInTheDocument()
+    })
+
+    it('formats a negative line total in de-AT instead of "€-26201.00"', async () => {
+      invoiceRef.current = invoiceWith({
+        items: [{ ...mockInvoice.items[0], quantity: '-2', unit_price: '10', tax_rate: '20' }],
+      })
+
+      renderPage()
+
+      expect((await screen.findAllByText(money(-20))).length).toBeGreaterThan(0)
+      expect(screen.queryByText('€-20.00')).not.toBeInTheDocument()
     })
 
     it('shows the invoice and due dates in the date fields', async () => {
