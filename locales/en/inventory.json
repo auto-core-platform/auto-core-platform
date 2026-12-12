@@ -1066,5 +1066,12 @@
     "none": "No revenue group",
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Could not load revenue groups."
+  },
+  "retailSuggestion": {
+    "text": "Retail per rule “{{rule}}”: {{price}}",
+    "apply": "Apply",
+    "receiveText": "New retail per rule: {{price}} (now {{current}}) – update with the receipt",
+    "receiveApplied": "Retail price updated",
+    "receiveFailed": "Receipt booked, retail price could not be updated"
   }
 }

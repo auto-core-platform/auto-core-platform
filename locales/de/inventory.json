@@ -1066,5 +1066,12 @@
     "none": "Keine Erlösgruppe",
     "option": "{{name}} ({{rate}} %)",
     "loadFailed": "Erlösgruppen konnten nicht geladen werden."
+  },
+  "retailSuggestion": {
+    "text": "VK laut Regel „{{rule}}“: {{price}}",
+    "apply": "Übernehmen",
+    "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}}) – mit dem Wareneingang anpassen",
+    "receiveApplied": "Verkaufspreis angepasst",
+    "receiveFailed": "Wareneingang gebucht, Verkaufspreis konnte nicht angepasst werden"
   }
 }
