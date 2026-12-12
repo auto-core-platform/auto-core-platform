@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { authSessionKeys } from './auth-session'
+import { normalizeApiError } from './api-error'
 import { isRequestTimeoutError } from './request-timeout'
 import { mePermissionKeys, refetchMePermissions } from './me-permissions'
 
@@ -21,6 +22,17 @@ export function removeDomainQueries(client: QueryClient): void {
   })
 }
 
+/**
+ * Network and 5xx errors (and 408/429) are retried once; other 4xx answers will not change on a retry.
+ * A timeout already waited the full limit: a second wait would double the time before the retry button shows.
+ */
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (isRequestTimeoutError(error)) return false
+  const status = normalizeApiError(error)?.status
+  const retryable = status == null || status >= 500 || status === 408 || status === 429
+  return retryable && failureCount < 1
+}
+
 export function createAppQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
@@ -32,8 +44,7 @@ export function createAppQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         staleTime: 1000 * 60 * 5, // 5 minutes
-        // A timeout already waited the full limit: a second wait would double the time before the retry button shows.
-        retry: (failureCount, error) => failureCount < 1 && !isRequestTimeoutError(error),
+        retry: shouldRetryQuery,
       },
     },
   })
