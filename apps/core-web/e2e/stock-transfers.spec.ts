@@ -236,7 +236,7 @@ test.describe('Stock Transfers — destination-only request and cancel', () => {
     await page.getByRole('option', { name: /München/ }).click()
 
     await page.getByLabel(DE_INVENTORY.stockTransfers.create.addParts).fill('FILTER')
-    await page.getByRole('button', { name: 'FILTER-01' }).click()
+    await page.getByRole('option', { name: 'FILTER-01' }).click()
 
     await expect(page.getByLabel(DE_INVENTORY.stockTransfers.create.sourceBinOptional)).toHaveCount(0)
 
@@ -489,7 +489,7 @@ test.describe('Stock Transfers — MAIN <-> GRZ (AUT-466)', () => {
     await page.getByRole('option', { name: /Vienna Workshop \(MAIN\)/ }).click()
 
     await page.getByLabel(DE_INVENTORY.stockTransfers.create.addParts).fill('FILTER')
-    await page.getByRole('button', { name: 'FILTER-01' }).click()
+    await page.getByRole('option', { name: 'FILTER-01' }).click()
 
     const sourceBinLabel = DE_INVENTORY.stockTransfers.create.sourceBinAria.replace(
       '{{sku}}',
@@ -538,7 +538,7 @@ test.describe('Stock Transfers — MAIN <-> GRZ (AUT-466)', () => {
     await page.getByRole('option', { name: /Graz Workshop \(GRZ\)/ }).click()
 
     await page.getByLabel(DE_INVENTORY.stockTransfers.create.addParts).fill('FILTER')
-    await page.getByRole('button', { name: 'FILTER-01' }).click()
+    await page.getByRole('option', { name: 'FILTER-01' }).click()
 
     await expect(
       page.getByLabel(DE_INVENTORY.stockTransfers.create.sourceBinAria.replace('{{sku}}', 'FILTER-01')),
