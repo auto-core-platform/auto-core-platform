@@ -267,6 +267,8 @@ for (const { name, width, height } of [
       await expect(results).toContainText('Vorführwagen');
       await expect(results).toContainText('Unbekannt');
       await expect(results).not.toContainText('Gebraucht');
+      // AUT-1737: rows without a seller leave no empty segment between the separators.
+      await expect(results).not.toContainText(/·\s*·/);
       expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
       expect(errors).toEqual([]);
       await testInfo.attach(`vehicle-stock-margin-roles-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });

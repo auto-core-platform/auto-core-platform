@@ -217,7 +217,8 @@
     "all": "Alle Verkäufer",
     "unknown": "Unbekannter Verkäufer",
     "totalsTitle": "Je Verkäufer",
-    "totalsLine": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
+    "totalsLine_one": "{{count}} Verkauf · Rohertrag {{margin}} · Netto {{net}}",
+    "totalsLine_other": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
   },
   "sale": {
     "title": "Fahrzeugverkauf",

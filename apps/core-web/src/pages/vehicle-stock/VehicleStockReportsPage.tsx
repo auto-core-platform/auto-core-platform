@@ -245,7 +245,7 @@ function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, f
 function marginCard(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCard {
   return {
     title: `${row.make} ${row.model} (${row.year})`,
-    subtitle: [row.sale_number, row.buyer_name, row.seller_name, formatDate(row.invoice_date), roleLabel(row.inventory_role, t), ...siteParts].join(' · '),
+    subtitle: [row.sale_number, row.buyer_name, row.seller_name, formatDate(row.invoice_date), roleLabel(row.inventory_role, t), ...siteParts].filter(Boolean).join(' · '),
     trailing: formatMoney(row.gross_margin_eur),
     trailingSub: marginPercentLabel(row, emDash),
   }

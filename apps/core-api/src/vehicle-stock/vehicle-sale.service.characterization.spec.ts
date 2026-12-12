@@ -543,6 +543,50 @@ describe('VehicleSaleService characterization', () => {
       expect(detail).toMatchObject({ id: saleId });
     });
 
+    it('AUT-1737: saves an unchanged seller without checking that the employee is still active', async () => {
+      prisma.vehicleSale.findFirst.mockResolvedValue({
+        ...saleFixture(),
+        seller_employee_id: 'employee-left',
+      });
+      prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
+      prisma.employee.count.mockResolvedValue(0);
+
+      await transitions.updateDraft(saleId, {
+        sale_price: 12000,
+        seller_employee_id: 'employee-left',
+      });
+
+      expect(prisma.employee.count).not.toHaveBeenCalled();
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalled();
+    });
+
+    it('AUT-1737: refuses a newly chosen seller that is foreign or inactive', async () => {
+      prisma.vehicleSale.findFirst.mockResolvedValue(saleFixture());
+      prisma.employee.count.mockResolvedValue(0);
+
+      await expect(
+        transitions.updateDraft(saleId, { seller_employee_id: 'foreign' }),
+      ).rejects.toThrow('Seller must be an active employee of this tenant');
+      expect(prisma.vehicleSale.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-1737: clears the seller with null', async () => {
+      prisma.vehicleSale.findFirst.mockResolvedValue({
+        ...saleFixture(),
+        seller_employee_id: 'employee-1',
+      });
+      prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
+
+      await transitions.updateDraft(saleId, { seller_employee_id: null });
+
+      expect(prisma.employee.count).not.toHaveBeenCalled();
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ seller_employee_id: null }),
+        }),
+      );
+    });
+
     it('conflicts when the guarded draft update matches no row', async () => {
       prisma.vehicleSale.findFirst.mockResolvedValue(saleFixture());
       prisma.vehicleSale.updateMany.mockResolvedValue({ count: 0 });

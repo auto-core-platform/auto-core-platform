@@ -26,13 +26,16 @@ function saleRow(id: string, sellerId: string, sellerName: string, net: string, 
   };
 }
 
+const sumOf = (rows: ReturnType<typeof saleRow>[], key: 'sale_price' | 'gross_margin_eur') =>
+  rows.reduce((sum, row) => sum + Number(row[key]), 0).toFixed(2);
+
 function marginReport(rows: ReturnType<typeof saleRow>[], bySeller: unknown[]) {
   return {
     data: rows,
     meta: { ...META, total: rows.length },
     totals: {
-      count: rows.length, gross_margin_total: '3000.00', gross_margin_average: '1500.00', gross_margin_known_count: rows.length,
-      gross_margin_unknown_count: 0, sale_price_total: '24000.00', by_inventory_role: {}, by_seller: bySeller,
+      count: rows.length, gross_margin_total: sumOf(rows, 'gross_margin_eur'), gross_margin_average: rows.length ? (Number(sumOf(rows, 'gross_margin_eur')) / rows.length).toFixed(2) : null, gross_margin_known_count: rows.length,
+      gross_margin_unknown_count: 0, sale_price_total: sumOf(rows, 'sale_price'), by_inventory_role: {}, by_seller: bySeller,
     },
   };
 }
@@ -111,7 +114,10 @@ test.describe('Margin report by seller', () => {
     const totals = page.getByTestId('margin-seller-totals');
     await expect(totals.getByText('Zora Zeller')).toBeVisible();
     await expect(totals.getByText('Anna Alt')).toHaveCount(0);
-    await testInfo.attach('margin-report-seller-filtered-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await expect(page.getByTestId('margin-totals')).toContainText('12.000,00');
+    await expect(page.locator('[data-report-cards] button')).toHaveCount(1);
+    await totals.scrollIntoViewIfNeeded();
+    await testInfo.attach('margin-report-seller-filtered-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   test('a seller without sales in the period shows the empty state (375)', async ({ page }, testInfo) => {
@@ -123,7 +129,8 @@ test.describe('Margin report by seller', () => {
     await expect(page.getByRole('combobox', { name: deVehicleStock.seller.label })).toHaveValue(OTHER_ID);
     await expect(page.getByText(deVehicleStock.reports.empty)).toBeVisible();
     await expect(page.getByTestId('margin-seller-totals')).toHaveCount(0);
-    await testInfo.attach('margin-report-seller-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.getByText(deVehicleStock.reports.empty).scrollIntoViewIfNeeded();
+    await testInfo.attach('margin-report-seller-empty-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   test('a failed load shows the error with retry (375)', async ({ page }, testInfo) => {
@@ -137,6 +144,6 @@ test.describe('Margin report by seller', () => {
 
     await expect(page.getByRole('alert')).toContainText(deVehicleStock.reports.loadError.title);
     await expect(page.getByTestId('margin-seller-totals')).toHaveCount(0);
-    await testInfo.attach('margin-report-seller-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('margin-report-seller-error-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 });

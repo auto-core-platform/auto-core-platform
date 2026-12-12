@@ -217,7 +217,8 @@
     "all": "All salespeople",
     "unknown": "Unknown salesperson",
     "totalsTitle": "By salesperson",
-    "totalsLine": "{{count}} sales · Gross margin {{margin}} · Net {{net}}"
+    "totalsLine_one": "{{count}} sale · Gross margin {{margin}} · Net {{net}}",
+    "totalsLine_other": "{{count}} sales · Gross margin {{margin}} · Net {{net}}"
   },
   "sale": {
     "title": "Vehicle sale",

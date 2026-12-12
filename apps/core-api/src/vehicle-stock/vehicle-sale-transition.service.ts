@@ -101,7 +101,11 @@ export class VehicleSaleTransitionService {
       );
     }
 
-    if (dto.seller_employee_id) {
+    // Autosave resends the stored seller; only a changed seller must be active.
+    if (
+      dto.seller_employee_id &&
+      dto.seller_employee_id !== sale.seller_employee_id
+    ) {
       await this.sales.assertSellerEmployee(tenantId, dto.seller_employee_id);
     }
 
