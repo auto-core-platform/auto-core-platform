@@ -1244,6 +1244,11 @@
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
     },
+    "deleteConfirm": {
+      "title": "Delete bay?",
+      "question": "“{{name}}” will be deleted permanently.",
+      "confirm": "Delete"
+    },
     "kinds": {
       "LIFT": "Lift",
       "ALIGNMENT": "Alignment rig",

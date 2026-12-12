@@ -1244,6 +1244,11 @@
       "plannerLink": "Zum Planer",
       "confirm": "Trotzdem deaktivieren"
     },
+    "deleteConfirm": {
+      "title": "Arbeitsplatz löschen?",
+      "question": "„{{name}}“ wird endgültig gelöscht.",
+      "confirm": "Löschen"
+    },
     "kinds": {
       "LIFT": "Hebebühne",
       "ALIGNMENT": "Achsmessstand",
