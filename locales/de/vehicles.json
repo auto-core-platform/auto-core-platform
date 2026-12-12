@@ -269,7 +269,11 @@
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
-    "description": "Fahrzeugverkäufe mit bald endender Gewährleistungsfrist.",
+    "description": "Nur Verbraucherkäufe mit bald endender Gewährleistung. Ziel: Kunden vor Fristende zu einem Check einladen.",
+    "warrantyEndsInfoAria": "Erklärung Basisfrist",
+    "warrantyEndsInfo": "Basisfrist: gesetzliche Gewährleistungsfrist ab Übergabe. Bis dahin kann der Kunde Mängel melden.",
+    "presumptionEndsInfoAria": "Erklärung Vermutungsfrist",
+    "presumptionEndsInfo": "Vermutungsfrist: Bis dahin wird vermutet, dass ein Mangel schon bei Übergabe vorlag. Vor Fristende Check anbieten und Mängel dokumentieren.",
     "windowLabel": "Zeitraum",
     "windowAria": "Zeitraum",
     "windowDays": "{{count}} Tage",
