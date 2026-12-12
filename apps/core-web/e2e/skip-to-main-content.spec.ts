@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { collectFlowErrors } from './helpers/flow-errors';
 import { createMockListResponse } from './utils/mock-factories';
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 
@@ -11,8 +12,17 @@ const SKIP = deCommon.shell.skipToMainContent;
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
 async function mockLists(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill(json({ mechanics: [], bays: [] })),
+  );
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
+  }
   for (const path of ['/api/workshop/orders', '/api/customers']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(createMockListResponse([]))));
+    await page.route(AutoCorePage.apiRouteMatcher(`${path}/capped-count`), (route) =>
+      route.fulfill(json({ count: 0, isCapped: false })),
+    );
   }
 }
 
@@ -23,8 +33,7 @@ for (const [route, shot] of [
   ['/customers', 'skip-link-customers-de-1280'],
 ] as const) {
   test(`first Tab shows the skip link, Enter focuses main on ${route}`, async ({ page }, testInfo) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    const errors = collectFlowErrors(page);
     await mockLists(page);
     await new AutoCorePage(page, '').navigate(route);
     await expect(page.locator('#main-content')).toBeVisible();
