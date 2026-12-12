@@ -55,12 +55,13 @@ export function formatCurrency(
 
 export function formatPercent(
   value: number | null | undefined,
-  options?: { maximumFractionDigits?: number },
+  options?: { minimumFractionDigits?: number; maximumFractionDigits?: number },
 ): string {
   if (value == null || !Number.isFinite(value)) {
     return missingPlaceholder()
   }
   const formatted = formatWithIntlNumber(value, {
+    minimumFractionDigits: options?.minimumFractionDigits,
     maximumFractionDigits: options?.maximumFractionDigits ?? 1,
   })
   return `${formatted} %`

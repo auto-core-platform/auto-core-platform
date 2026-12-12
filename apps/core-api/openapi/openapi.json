@@ -21113,11 +21113,17 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "The listing, or JSON null when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VehicleListingDto"
+                  "nullable": true,
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/VehicleListingDto"
+                    }
+                  ]
                 }
               }
             }
@@ -61647,6 +61653,25 @@
             ],
             "nullable": true
           },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "neededBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-15",
+            "description": "Needed-by date (YYYY-MM-DD)."
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "workshopOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "WO-1001"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -61679,6 +61704,10 @@
           "rejectReason",
           "cancelReason",
           "returnReason",
+          "note",
+          "neededBy",
+          "workshopOrderId",
+          "workshopOrderNumber",
           "createdAt",
           "updatedAt",
           "lines"
@@ -61801,6 +61830,20 @@
             "items": {
               "$ref": "#/components/schemas/CreateStockTransferLineDto"
             }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the part is requested."
+          },
+          "neededBy": {
+            "type": "string",
+            "example": "2026-12-15",
+            "description": "Date the parts are needed by (YYYY-MM-DD)."
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "description": "Workshop order of the same tenant the parts are for."
           }
         },
         "required": [

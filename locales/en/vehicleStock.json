@@ -95,6 +95,10 @@
     "ledger": "Ledger",
     "noLedger": "No ledger entries yet.",
     "ledgerType": "Type",
+    "ledgerDate": "Date",
+    "ledgerReceipt": "Document",
+    "ledgerTotal": "Cost basis",
+    "ledgerTypes": {"PURCHASE": "Purchase", "WORKSHOP_COST": "Workshop cost", "ADJUSTMENT": "Adjustment", "SALE": "Sale"},
     "ledgerAmount": "Amount",
     "saveFailed": "Failed to save",
     "prepFailed": "Failed to start stock prep",
@@ -171,6 +175,13 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "missingHint": "Required to save: {{fields}}",
+    "leave": {
+      "title": "Leave this page?",
+      "body": "Your input is not saved and will be lost.",
+      "stay": "Stay",
+      "discard": "Leave"
+    },
     "registration": {
       "title": "Registration",
       "firstRegistration": "First registration",
@@ -241,6 +252,8 @@
     },
     "warranty": {
       "consumerBuyer": "Buyer is a consumer",
+      "firstRegistrationLabel": "Enter first registration",
+      "firstRegistrationSaveError": "Could not save first registration",
       "shorteningNegotiated": "Shortening was explicitly agreed",
       "note": "Warranty note",
       "optionalTitle": "Voluntary guarantee (optional)",
@@ -301,11 +314,11 @@
     }
   },
   "reports": {
-    "title": "Vehicle stock reports",
+    "title": "Vehicle reports",
     "description": "Stock age and gross margin for dealer inventory.",
     "stock": "Stock",
     "exportCsv": "Export CSV",
-    "tabsAria": "Vehicle stock reports",
+    "tabsAria": "Vehicle reports",
     "ageTab": "Stock age",
     "marginTab": "Gross margin",
     "filtersAll": "All",
@@ -313,6 +326,8 @@
     "stockStatusAll": "All statuses",
     "from": "From",
     "to": "To",
+    "rangeFromAfterTo": "“From” is after “To”",
+    "rangeEmpty": "Pick a date",
     "page": "Page",
     "of": "of",
     "roles": {
@@ -322,8 +337,8 @@
       "UNKNOWN": "Unknown"
     },
     "taxMode": {
-      "margin": "Margin",
-      "standard": "Standard"
+      "margin": "Margin scheme",
+      "standard": "Standard rate"
     },
     "ageBuckets": {
       "0_30": "0–30 days",
@@ -396,7 +411,7 @@
       "netSale": "Net sale",
       "costBasis": "Cost basis",
       "grossMargin": "Gross margin",
-      "grossMarginPercent": "Gross margin %",
+      "grossMarginPercent": "Gross margin % of sales",
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },
@@ -412,6 +427,7 @@
       "plate": "Plate",
       "role": "Inventory role",
       "status": "Status",
+      "stockInDate": "Stocked on",
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
@@ -430,7 +446,7 @@
       "grossMarginEur": "Gross margin (EUR)",
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
-      "marginTaxation": "Margin taxation"
+      "marginTaxation": "Taxation"
     },
     "site": "Site",
     "siteAll": "All my sites",

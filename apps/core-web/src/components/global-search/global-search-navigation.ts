@@ -10,7 +10,7 @@ import type { PaletteContextActionSection } from './global-search-context-action
 import { i18n } from '@/lib/i18n'
 import { getVisibleNavGroups, type NavAccessContext } from '@/components/navigation/nav-config'
 import { canReadTab, canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, SETTINGS_SECTION_META, type SettingsTab } from '@/pages/settings-page-tabs'
-import { filterQuickActionSections, type QuickActionSection } from './global-search-quick-actions'
+import { filterQuickActionSections, type QuickAction, type QuickActionSection } from './global-search-quick-actions'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 import { parseSearchInput } from './global-search-types'
 import type { WorkshopIntakePrefill } from './workshop-intake-prefill'
@@ -24,8 +24,21 @@ function sidebarSettingsKeywords(href: string): string | undefined {
 /** Synonyms users say for a sidebar page, matched by the palette but not shown. */
 function navItemKeywords(id: string): string | undefined {
   if (id === 'open-campaigns') return i18n.t('nav:navKeywords.openCampaigns')
+  if (id === 'vehicle-stock-reports') return i18n.t('nav:navKeywords.vehicleStockReports')
   if (id === 'workshop-pick') return i18n.t('nav:navKeywords.workshopPick')
   return undefined
+}
+
+/** Direct links to one tab of a sidebar page (AUT-1730): the report tabs are searched by their own names. */
+function navItemDirectLinks(item: { id: string; to: string; icon: QuickAction['icon'] }, description: string): QuickAction[] {
+  if (item.id !== 'vehicle-stock-reports') return []
+  return (['age', 'margin'] as const).map((tab) => ({
+    href: `${item.to}?tab=${tab}`,
+    icon: item.icon,
+    label: i18n.t(`nav:navReportActions.${tab}`),
+    description,
+    keywords: i18n.t(`nav:navKeywords.${tab === 'age' ? 'vehicleStockReportAge' : 'vehicleStockReportMargin'}`),
+  }))
 }
 
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */
@@ -33,13 +46,16 @@ export function getNavigationSection(context: NavAccessContext): QuickActionSect
   return {
     heading: i18n.t('nav:globalSearch.quickActions.navigate'),
     items: getVisibleNavGroups(context).flatMap((group) =>
-      group.items.map((item) => ({
-        href: item.to,
-        icon: item.icon,
-        label: i18n.t(`nav:${item.labelKey}`),
-        description: i18n.t(`nav:${group.labelKey}`),
-        keywords: navItemKeywords(item.id) ?? sidebarSettingsKeywords(item.to),
-      })),
+      group.items.flatMap((item) => [
+        {
+          href: item.to,
+          icon: item.icon,
+          label: i18n.t(`nav:${item.labelKey}`),
+          description: i18n.t(`nav:${group.labelKey}`),
+          keywords: navItemKeywords(item.id) ?? sidebarSettingsKeywords(item.to),
+        },
+        ...navItemDirectLinks(item, i18n.t(`nav:${group.labelKey}`)),
+      ]),
     ),
   }
 }

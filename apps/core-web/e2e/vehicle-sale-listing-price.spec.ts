@@ -47,7 +47,7 @@ async function mockNewSale(page: Page, listing: unknown | null) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
     listing
       ? fulfillJson(route, listing)
-      : fulfillJson(route, { statusCode: 404, message: 'Not Found' }, 404),
+      : route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
   );
 }
 
