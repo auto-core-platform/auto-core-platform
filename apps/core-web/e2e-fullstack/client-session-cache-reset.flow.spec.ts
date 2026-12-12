@@ -385,6 +385,9 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
       page.locator('[data-table-row="true"]').filter({ hasText: fixture.customerLabel }),
     ).toBeVisible()
 
+    // AUT-1269: a real logout ends the session lineage of the fixture token, which every other full-stack spec shares.
+    // This spec tests the client reset only, so the server call is answered locally.
+    await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 204 }))
     await page.getByRole('button', { name: userAEmail }).click()
     await page.getByRole('menuitem', { name: 'Abmelden' }).click()
 

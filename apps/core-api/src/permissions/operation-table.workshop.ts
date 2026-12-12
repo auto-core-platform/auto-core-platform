@@ -970,6 +970,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'VoiceTranslationController.testConnection': op(
+    'voice_translation.settings.update',
+    ADMINS,
+    'tenant',
+  ),
   'VoiceTranslationController.transcribe': op(
     'voice_translation.transcribe',
     BACK_OFFICE,

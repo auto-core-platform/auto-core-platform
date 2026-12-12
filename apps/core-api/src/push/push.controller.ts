@@ -20,6 +20,7 @@ import {
 import {
   PushDeviceDto,
   PushPreferencesDto,
+  PushPreferencesResponseDto,
   PushTestResponseDto,
   RegisterPushDeviceDto,
 } from './dto/push.dto.js';
@@ -61,7 +62,7 @@ export class PushController {
 
   @Get('preferences')
   @ApiOperation({ summary: 'My push events and quiet hours' })
-  @ApiOkResponse({ type: PushPreferencesDto })
+  @ApiOkResponse({ type: PushPreferencesResponseDto })
   getPreferences() {
     return this.pushService.getPreferences();
   }

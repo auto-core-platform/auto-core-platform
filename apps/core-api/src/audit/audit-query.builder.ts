@@ -206,15 +206,25 @@ export class AuditQueryBuilder {
     return mapAuditLogRecordToDto(record);
   }
 
+  static entityKey(entityType: string, entityId: string): string {
+    return JSON.stringify([entityType, entityId]);
+  }
+
   static buildPaginatedResponse(
     records: AuditLog[],
     total: number,
     pagination: AuditPaginationParams,
+    deletedEntityKeys: ReadonlySet<string> = new Set(),
   ): AuditLogListResponseDto {
     const totalPages = Math.ceil(total / pagination.limit) || 1;
 
     return {
-      data: records.map((record) => this.mapRecordToDto(record)),
+      data: records.map((record) => ({
+        ...this.mapRecordToDto(record),
+        entityDeleted: deletedEntityKeys.has(
+          AuditQueryBuilder.entityKey(record.entity_type, record.entity_id),
+        ),
+      })),
       meta: {
         total,
         page: pagination.page,

@@ -307,6 +307,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'TenantApiKeyController.list': op('api_key.read', ADMINS, 'tenant'),
+  'TenantApiKeyController.listRequests': op('api_key.read', ADMINS, 'tenant'),
   'TenantApiKeyController.create': op('api_key.create', ADMINS, 'tenant'),
   'TenantApiKeyController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'WebhookEndpointController.list': op('api_key.read', ADMINS, 'tenant'),
@@ -384,6 +385,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'CatalogProviderSettingsController.updateSettings': op(
+    'settings.catalog_provider.update',
+    ADMINS,
+    'tenant',
+  ),
+  'CatalogProviderSettingsController.testConnection': op(
     'settings.catalog_provider.update',
     ADMINS,
     'tenant',

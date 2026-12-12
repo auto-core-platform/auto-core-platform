@@ -9,6 +9,7 @@ import type { StorageLocation } from '@/api/locations'
 import { tyreStorageKeys, useCreateTyreSet, useTyreSetAction, type TyreSet } from '@/api/tyre-storage'
 import type { Customer } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { useStorageFeeChoice } from './StorageFeeOption'
 import {
   buildCheckInBody,
   buildCreateBody,
@@ -37,6 +38,7 @@ export function initialDraft(existing: TyreSet | null | undefined, vehicleId: st
     binLabel: existing?.binLabel ?? '',
     workshopOrderId: '',
     odometer: '',
+    billStorageFee: true,
     duplicateConfirmed: false,
   }
 }
@@ -112,6 +114,8 @@ const STATE_CHANGED = 'TYRE_SET_STATE_CHANGED'
 
 /** One request per save. A double tap on Re-Einlagern that hits 409 STATE_CHANGED refetches the stored result. */
 export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput) {
+  /** The fee is offered and ticked: the order gets the position with this save. */
+  const { billFee } = useStorageFeeChoice(true, draft.workshopOrderId, existing?.storageFeePeriod, draft.billStorageFee)
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -127,8 +131,8 @@ export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput
   return async (measurement: Measurement) => {
     try {
       const saved = existing
-        ? await action.mutateAsync({ id: existing.id, action: 'check-in', body: buildCheckInBody(draft, measurement) })
-        : await create.mutateAsync({ body: buildCreateBody(draft, measurement), idempotencyKey: idempotencyKey.current })
+        ? await action.mutateAsync({ id: existing.id, action: 'check-in', body: buildCheckInBody(draft, measurement, billFee) })
+        : await create.mutateAsync({ body: buildCreateBody(draft, measurement, billFee), idempotencyKey: idempotencyKey.current })
       writeLastLocationId(draft.locationId)
       toast.success(t('tyreStorage.einlagern.success'))
       onSaved(saved.id)

@@ -13,7 +13,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { useTenantMembers } from '@/api/tenant-members'
-import { AuditEntityIdCell, AuditEntityTypeBadge } from './AuditEntityCells'
+import { AuditEntityCell } from './AuditEntityCell'
+import { AuditEntityTypeBadge } from './AuditEntityTypeBadge'
 import { AuditLogFilters } from './AuditLogFilters'
 import {
   auditPresetRange,
@@ -107,7 +108,7 @@ export function AuditLogsTab() {
     () => [
       {
         accessorKey: 'occurredAt',
-        meta: { mobile: 'details' },
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.timestamp')} />,
         cell: ({ row }) => {
           return (
@@ -125,7 +126,7 @@ export function AuditLogsTab() {
       },
       {
         accessorKey: 'entityType',
-        meta: { mobile: 'title' },
+        meta: { mobile: 'trailing' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityType')} />,
         cell: ({ row }) => (
           <AuditEntityTypeBadge entityType={row.original.entityType} className="font-semibold text-foreground bg-muted/50" />
@@ -133,9 +134,9 @@ export function AuditLogsTab() {
       },
       {
         accessorKey: 'entityId',
-        meta: { mobile: 'subtitle' },
+        meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('auditLogs.columns.entityId')} />,
-        cell: ({ row }) => <AuditEntityIdCell log={row.original} />,
+        cell: ({ row }) => <AuditEntityCell log={row.original} />,
       },
       {
         id: 'actor',

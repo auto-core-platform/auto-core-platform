@@ -44,7 +44,11 @@ describe('AuditService', () => {
   beforeEach(async () => {
     prisma = {
       auditLog: {
-        findMany: jest.fn().mockResolvedValue([sampleAuditLog]),
+        findMany: jest.fn(({ where }: { where: { action?: unknown } }) =>
+          Promise.resolve(
+            where.action === AuditLogAction.DELETE ? [] : [sampleAuditLog],
+          ),
+        ),
         count: jest.fn().mockResolvedValue(1),
       },
     };
@@ -158,6 +162,49 @@ describe('AuditService', () => {
       'before.identity_resolution_token',
       'diff.identity_resolution_token',
     ]);
+  });
+
+  it('flags rows of a deleted entity from one batched DELETE lookup, whatever the page or action filter', async () => {
+    prisma.auditLog.findMany
+      .mockResolvedValueOnce([
+        sampleAuditLog,
+        { ...sampleAuditLog, id: 'audit-2', entity_id: 'other-1' },
+      ])
+      .mockResolvedValueOnce([
+        {
+          entity_type: sampleAuditLog.entity_type,
+          entity_id: sampleAuditLog.entity_id,
+        },
+      ]);
+
+    const result = await service.findAll({ action: AuditLogAction.UPDATE });
+
+    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.auditLog.findMany).toHaveBeenLastCalledWith({
+      where: {
+        tenant_id: 'tenant-123',
+        action: AuditLogAction.DELETE,
+        OR: [
+          {
+            entity_type: sampleAuditLog.entity_type,
+            entity_id: sampleAuditLog.entity_id,
+          },
+          { entity_type: sampleAuditLog.entity_type, entity_id: 'other-1' },
+        ],
+      },
+      select: { entity_type: true, entity_id: true },
+      distinct: ['entity_type', 'entity_id'],
+    });
+    expect(result.data.map((row) => row.entityDeleted)).toEqual([true, false]);
+  });
+
+  it('skips the DELETE lookup for an empty page', async () => {
+    prisma.auditLog.findMany.mockResolvedValueOnce([]);
+
+    const result = await service.findAll({});
+
+    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(1);
+    expect(result.data).toEqual([]);
   });
 
   it('should apply filters for entityType, entityId, action, actorUserId, date ranges, and search', async () => {

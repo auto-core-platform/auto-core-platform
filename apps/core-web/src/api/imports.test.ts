@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { EXPORT_REQUEST_TIMEOUT_MS } from './request-timeout'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,6 +50,7 @@ describe('downloadImportErrorRowsCsv', () => {
 
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/imports/job-1/errors.csv', {
       headers: { Accept: 'text/csv', 'Accept-Language': expectedLanguage },
+      timeoutMs: EXPORT_REQUEST_TIMEOUT_MS,
     })
   })
 

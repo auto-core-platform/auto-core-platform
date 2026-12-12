@@ -47,3 +47,25 @@ export function useUpdateCatalogProviderSettings() {
     },
   })
 }
+
+export type CatalogAdapterSlot = 'identity' | 'partsAftermarket' | 'laborAftermarket'
+export type IntegrationTestStatus = 'ok' | 'not_configured' | 'error'
+export type CatalogProviderTestResult = {
+  checks: { slot: CatalogAdapterSlot; adapterId: string | null; status: IntegrationTestStatus; code: string }[]
+  checkedAt: string
+}
+
+export function useTestCatalogProviderConnection() {
+  return useMutation({
+    mutationKey: ['catalog-provider', 'test-connection'],
+    mutationFn: async () => {
+      const response = await fetchWithAuth('/api/settings/catalog-providers/test-connection', {
+        method: 'POST',
+      })
+      if (!response.ok) {
+        await throwHttpError(response)
+      }
+      return response.json() as Promise<CatalogProviderTestResult>
+    },
+  })
+}
