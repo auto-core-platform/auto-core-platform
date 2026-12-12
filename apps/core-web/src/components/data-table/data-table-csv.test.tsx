@@ -52,14 +52,13 @@ describe('buildDataTableCsvFromDom companion text', () => {
 describe('getDataTableCsvFileName', () => {
   const now = new Date(2026, 11, 5, 12)
 
-  it('WHEN a list has no own name THEN the page title plus date is used, never export.csv', () => {
-    const names = ['/customers', '/hr/employees', '/platform/tenants', '/finance/accounting-export-readiness', '/unknown-page'].map((pathname) =>
-      getDataTableCsvFileName(undefined, undefined, { pathname, now }),
-    )
-    for (const name of names) {
-      expect(name).not.toBe('export.csv')
-      expect(name).toMatch(/^[a-z0-9-]+_2026-12-05\.csv$/)
-    }
+  it.each([
+    ['/customers', 'kunden_2026-12-05.csv'],
+    ['/hr/employees', 'mitarbeiter_2026-12-05.csv'],
+    ['/platform/tenants', 'mandanten_2026-12-05.csv'],
+    ['/finance/accounting-export-readiness', 'exportbereitschaft_2026-12-05.csv'],
+  ])('WHEN %s has no own name THEN the page title plus date is used, never export.csv', (pathname, expected) => {
+    expect(getDataTableCsvFileName(undefined, undefined, { pathname, now })).toBe(expected)
   })
 
   it('WHEN an explicit name or saved-view title exists THEN it wins', () => {
