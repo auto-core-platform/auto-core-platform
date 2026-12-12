@@ -517,7 +517,6 @@ describe('FinanceModule (e2e)', () => {
     ).toBe(true);
   });
 
-  // AUT-1008 Scenarios 2, 3, 4, 6 & Anti-criterion 2
   describe('GET /finance/analytics/revenue-by-group site isolation (AUT-2227)', () => {
     it('only counts the active authorized site and rejects an unauthorized active site', async () => {
       const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
@@ -608,15 +607,23 @@ describe('FinanceModule (e2e)', () => {
         where: { id: adminUser.id },
         data: { active_site_id: siteB.id },
       });
-      const denied = await request(app.getHttpServer())
-        .get('/finance/analytics/revenue-by-group')
-        .set('Authorization', authHeader);
-      expect(denied.status).toBe(422);
-      expect(denied.body).not.toHaveProperty('data');
-      expect(denied.body).not.toHaveProperty('total');
+      try {
+        const denied = await request(app.getHttpServer())
+          .get('/finance/analytics/revenue-by-group')
+          .set('Authorization', authHeader);
+        expect(denied.status).toBe(422);
+        expect(denied.body).not.toHaveProperty('data');
+        expect(denied.body).not.toHaveProperty('total');
+      } finally {
+        await basePrisma.user.update({
+          where: { id: adminUser.id },
+          data: { active_site_id: siteAId },
+        });
+      }
     });
   });
 
+  // AUT-1008 Scenarios 2, 3, 4, 6 & Anti-criterion 2
   describe('Invoice numbering (AUT-1008)', () => {
     const originalWriterFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
     let invoiceCustomerId: string;
