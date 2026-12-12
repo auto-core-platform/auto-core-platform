@@ -4123,7 +4123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushPreferencesDto"
+                  "$ref": "#/components/schemas/PushPreferencesResponseDto"
                 }
               }
             }
@@ -35496,6 +35496,44 @@
           "WORKSHOP_PARTS_READY"
         ],
         "description": "Events this user wants as push. Empty by default."
+      },
+      "PushPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events this user wants as push. Empty by default.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "quietStartMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none."
+          },
+          "quietEndMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "receivableEvents": {
+            "type": "array",
+            "description": "Events a push can reach this user for, from their employee role. Empty without an active employee record.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          }
+        },
+        "required": [
+          "enabledEvents",
+          "quietStartMin",
+          "quietEndMin",
+          "receivableEvents"
+        ]
       },
       "PushPreferencesDto": {
         "type": "object",

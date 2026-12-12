@@ -2210,7 +2210,7 @@
     },
     "events": {
       "title": "Events",
-      "description": "Only the selected events are sent. None is active by default.",
+      "info": "Only the selected events are sent. None is active by default.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2223,11 +2223,19 @@
       },
       "WORKSHOP_PARTS_READY": {
         "label": "Parts ready"
-      }
+      },
+      "recipients": {
+        "CUSTOMER_ESTIMATE_DECIDED": "Service advisors and the assigned mechanic",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Service advisors",
+        "WORKSHOP_PART_REQUESTED": "Service advisors and parts clerks",
+        "WORKSHOP_PARTS_READY": "Service advisors and the assigned mechanic"
+      },
+      "recipientsLine": "To: {{who}} at the order site",
+      "notRecipient": "Greyed-out events do not reach your employee role."
     },
     "quietHours": {
       "title": "Quiet hours",
-      "description": "No push messages are sent during this time (local time of the site).",
+      "info": "No push messages are sent during this time (local time of the site).",
       "enabled": "Use quiet hours",
       "from": "From",
       "to": "To",
@@ -2257,7 +2265,8 @@
         "ANDROID": "Android",
         "DESKTOP": "Computer"
       }
-    }
+    },
+    "infoLabel": "Hint"
   },
   "customFields": {
     "legalNotice": "GDPR notice: Your workshop is the data controller for these fields, requires a lawful basis, must keep its record of processing activities up to date, and must not collect data just in case.",
