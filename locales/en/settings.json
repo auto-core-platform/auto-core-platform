@@ -556,7 +556,7 @@
       "nameRequired": "Enter a name."
     },
     "secretsDialog": {
-      "title": "Credentials (shown once)",
+      "title": "Credentials",
       "username": "Username",
       "accessKey": "Access key",
       "token": "AuthenticationToken"

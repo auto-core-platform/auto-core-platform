@@ -16,9 +16,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-const OneTimeSecretContext = createContext<{ markCopied: () => void }>({ markCopied: () => undefined })
+const OneTimeSecretContext = createContext<{ markCopied: (id: string) => void }>({ markCopied: () => undefined })
 
-/** Copy buttons inside a one-time-secret dialog call `markCopied` after a successful copy. */
+/** Copy buttons of secret values call `markCopied(id)` after a successful copy. */
 export function useOneTimeSecret() {
   return useContext(OneTimeSecretContext)
 }
@@ -45,7 +45,7 @@ export function OneTimeSecretField({ id, label, copyLabel, value, onCopy }: OneT
           variant='outline'
           className='max-sm:min-h-11'
           onClick={() => {
-            void onCopy(value).then((ok) => { if (ok) markCopied() })
+            void onCopy(value).then((ok) => { if (ok) markCopied(id) })
           }}
         >
           <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
@@ -59,6 +59,8 @@ export function OneTimeSecretField({ id, label, copyLabel, value, onCopy }: OneT
 type OneTimeSecretDialogProps = {
   open: boolean
   title: string
+  /** How many different secret values must be copied before Escape closes without asking. */
+  secretCount?: number
   onClose: () => void
   children: ReactNode
 }
@@ -67,19 +69,20 @@ type OneTimeSecretDialogProps = {
  * Shared dialog for credentials that are shown only once. Escape or a click outside asks before closing until a
  * value was copied; "I have saved it" closes directly.
  */
-export function OneTimeSecretDialog({ open, title, onClose, children }: OneTimeSecretDialogProps) {
+export function OneTimeSecretDialog({ open, title, secretCount = 1, onClose, children }: OneTimeSecretDialogProps) {
   const { t } = useTranslation('settings')
-  const [copied, setCopied] = useState(false)
+  const [copiedIds, setCopiedIds] = useState<ReadonlySet<string>>(new Set())
+  const copied = copiedIds.size >= secretCount
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   useEffect(() => {
     if (!open) {
-      setCopied(false)
+      setCopiedIds(new Set())
       setConfirmOpen(false)
     }
   }, [open])
 
-  const context = useMemo(() => ({ markCopied: () => setCopied(true) }), [])
+  const context = useMemo(() => ({ markCopied: (id: string) => setCopiedIds((prev) => new Set(prev).add(id)) }), [])
 
   const requestClose = () => {
     if (copied) onClose()

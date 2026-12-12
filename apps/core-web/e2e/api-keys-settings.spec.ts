@@ -4,8 +4,9 @@ import { DE_SETTINGS } from "./helpers/de-settings";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { deErrorCode } from "./helpers/de-errors";
 import rolePermissions from "../src/access/role-permissions.generated.json" with { type: "json" };
-import { goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
+import { clickOutsideExpectPrompt, goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
+import { trackErrors } from "./utils/track-errors";
 
 /**
  * Blueprint: tenant API keys in Settings (AUT-411, ADR-0026).
@@ -117,6 +118,7 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
 
 test.describe("Blueprint: API keys settings", () => {
   test("OWNER/ADMIN creates a key, sees the token once, then revokes it", async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await mockSettingsBootstrap(page);
     const { calls } = await mockApiKeys(page, [seededKey]);
 
@@ -148,9 +150,13 @@ test.describe("Blueprint: API keys settings", () => {
     const tokenDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title });
     await expect(tokenDialog).toBeVisible();
     await expect(tokenDialog.getByLabel(DE_SETTINGS.apiKeys.createdDialog.label)).toHaveValue(NEW_KEY_TOKEN);
+    await testInfo.attach("api-key-secret-once-de-1280", { body: await page.screenshot(), contentType: "image/png" });
     const prompt = await pressEscapeExpectPrompt(page, tokenDialog);
     await testInfo.attach("api-key-escape-confirm-de-1280", { body: await page.screenshot(), contentType: "image/png" });
     await goBackFromPrompt(prompt, tokenDialog);
+    const outsidePrompt = await clickOutsideExpectPrompt(page, tokenDialog);
+    await testInfo.attach("api-key-outside-click-confirm-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await goBackFromPrompt(outsidePrompt, tokenDialog);
     await tokenDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
     await expect(tokenDialog).toBeHidden();
 
@@ -176,6 +182,7 @@ test.describe("Blueprint: API keys settings", () => {
       method: "POST",
       path: `/api/tenant-api-keys/${NEW_KEY_ID}/revoke`,
     });
+    expect(errors).toEqual([]);
   });
 
   for (const viewport of [

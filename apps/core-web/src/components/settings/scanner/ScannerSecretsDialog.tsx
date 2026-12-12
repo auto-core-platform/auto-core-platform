@@ -10,15 +10,15 @@ import { Label } from '@/components/ui/label'
 import { OneTimeSecretDialog, useOneTimeSecret } from '../OneTimeSecretDialog'
 import { scannerEndpointUrl } from './scanner-endpoint'
 
-type CopyFieldProps = { id: string; label: string; value: string }
+type CopyFieldProps = { id: string; label: string; value: string; /** Counts toward lifting the close prompt (access key, token). */ secret?: boolean }
 
-export function CopyField({ id, label, value }: CopyFieldProps) {
+export function CopyField({ id, label, value, secret = false }: CopyFieldProps) {
   const { t } = useTranslation('settings')
   const { markCopied } = useOneTimeSecret()
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value)
-      markCopied()
+      if (secret) markCopied(id)
       toast.success(t('scanner.toast.copied'))
     } catch {
       toast.error(t('scanner.toast.copyFailed'))
@@ -43,11 +43,11 @@ type ScannerSecretsDialogProps = { secrets: ScannerSecrets | null; onClose: () =
 export function ScannerSecretsDialog({ secrets, onClose }: ScannerSecretsDialogProps) {
   const { t } = useTranslation('settings')
   return (
-    <OneTimeSecretDialog open={secrets !== null} title={t('scanner.secretsDialog.title')} onClose={onClose}>
+    <OneTimeSecretDialog open={secrets !== null} title={t('scanner.secretsDialog.title')} secretCount={2} onClose={onClose}>
       <CopyField id='scanner-secret-endpoint' label={t('scanner.endpointLabel')} value={scannerEndpointUrl()} />
       <CopyField id='scanner-secret-username' label={t('scanner.secretsDialog.username')} value={secrets?.basicUsername ?? ''} />
-      <CopyField id='scanner-secret-key' label={t('scanner.secretsDialog.accessKey')} value={secrets?.accessKey ?? ''} />
-      <CopyField id='scanner-secret-token' label={t('scanner.secretsDialog.token')} value={secrets?.authenticationToken ?? ''} />
+      <CopyField id='scanner-secret-key' label={t('scanner.secretsDialog.accessKey')} secret value={secrets?.accessKey ?? ''} />
+      <CopyField id='scanner-secret-token' label={t('scanner.secretsDialog.token')} secret value={secrets?.authenticationToken ?? ''} />
     </OneTimeSecretDialog>
   )
 }
