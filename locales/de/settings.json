@@ -2322,12 +2322,25 @@
   "onlineBooking": {
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
+    "allSites": "Für alle Standorte",
+    "disableSites": "Gilt für alle Standorte: {{sites}}.",
+    "sites": {
+      "title": "Standorte",
+      "info": "Der Schalter gilt für alle Standorte. Jeder Standort braucht einen eigenen Buchungslink.",
+      "current": "Aktueller Standort",
+      "linkActive": "Link aktiv",
+      "notSetUp": "Nicht eingerichtet",
+      "createLink": "Link anlegen",
+      "created": "Link angelegt",
+      "switchToSetUp": "Standort wechseln zum Einrichten"
+    },
     "emailOff": "E-Mail-Versand aus – Kunden erhalten keinen Code",
     "emailOffHint": "Ohne E-Mail-Versand erhalten Kunden keinen Bestätigungscode. Online-Buchung funktioniert dann nicht.",
     "loadFailed": "Online-Buchung konnte nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen.",
     "link": {
       "title": "Buchungslink",
+      "titleSite": "Buchungslink: {{site}}",
       "info": "Diesen Link an Kunden weitergeben.",
       "copy": "Link kopieren",
       "copied": "Link kopiert",
@@ -2344,6 +2357,7 @@
     "types": {
       "title": "Terminarten",
       "add": "Terminart",
+      "info": "Terminarten gelten für alle Standorte.",
       "empty": "Keine Terminarten",
       "name": "Name",
       "duration": "Dauer (Min.)",
@@ -2381,7 +2395,8 @@
     "disableTitle": "Online-Buchung ausschalten?",
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",
     "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Bühnen werden frei.",
-    "disableConfirm": "Ausschalten und absagen"
+    "disableConfirm": "Ausschalten und absagen",
+    "disableConfirmPlain": "Ausschalten"
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",
