@@ -262,7 +262,9 @@
     "clockIn": "Kommen",
     "pause": "Pause",
     "doctor": "Arzt",
-    "clockOut": "Gehen"
+    "clockOut": "Gehen",
+    "resumeFromPause": "Pause beenden",
+    "resumeFromDoctor": "Zurück vom Arzt"
   },
   "punchConfirm": {
     "CLOCK_IN": "Eingestempelt um {{time}}",

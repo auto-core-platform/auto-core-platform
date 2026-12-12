@@ -262,7 +262,9 @@
     "clockIn": "Come to work",
     "pause": "Pause",
     "doctor": "Doctor",
-    "clockOut": "Go home"
+    "clockOut": "Go home",
+    "resumeFromPause": "End pause",
+    "resumeFromDoctor": "Back from doctor"
   },
   "punchConfirm": {
     "CLOCK_IN": "Clocked in at {{time}}",
