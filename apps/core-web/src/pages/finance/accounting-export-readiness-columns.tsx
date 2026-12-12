@@ -70,8 +70,12 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
       {
         accessorKey: 'date',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.date')} />,
-        meta: { mobile: 'trailing' },
-        cell: ({ row }) => <div>{formatDate(row.original.date)}</div>,
+        meta: { mobile: 'trailing', csv: 'date' },
+        cell: ({ row }) => (
+          <div>
+            <time dateTime={row.original.date}>{formatDate(row.original.date)}</time>
+          </div>
+        ),
       },
       {
         accessorKey: 'kind',
