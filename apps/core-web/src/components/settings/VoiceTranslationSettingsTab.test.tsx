@@ -71,7 +71,7 @@ describe('VoiceTranslationSettingsTab', () => {
 
     expect(screen.getByText(deSettings.voiceTranslation.loadFailed)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSettings.voiceTranslation.save })).not.toBeInTheDocument()
-    expect(screen.queryByText(deSettings.voiceTranslation.credentialNotConfigured)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('integration-status-badge')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(mockSettings.refetch).toHaveBeenCalledTimes(1)
   })
