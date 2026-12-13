@@ -295,4 +295,24 @@ describe('Location Hierarchy (e2e)', () => {
     // Since this is E2E, I can't import the service easily to test directly.
     // I will stick to verifying the General Bin behavior which confirms "Stock is in BIN".
   });
+
+  it('rejects whitespace-only name and code with a field error', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: '   ', code: '   ', type: 'warehouse' })
+      .expect(400);
+    expect(JSON.stringify(res.body)).toContain('name');
+    expect(JSON.stringify(res.body)).toContain('code');
+  });
+
+  it('trims name and code on create', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: '  Trim WH  ', code: '  TRIM-WH  ', type: 'warehouse' })
+      .expect(201);
+    expect(res.body.name).toBe('Trim WH');
+    expect(res.body.code).toBe('TRIM-WH');
+  });
 });
