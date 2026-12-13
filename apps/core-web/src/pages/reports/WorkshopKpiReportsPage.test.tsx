@@ -11,6 +11,7 @@ import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMa
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
+import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
@@ -28,7 +29,7 @@ const row: WorkshopKpiReportRow = {
 const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
-  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
+  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_mechanics: [], unassigned_orders: [] },
   throughput: { periods: [], totals: { period: 'x', period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false, completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
@@ -429,14 +430,26 @@ describe('KPI period on screen', () => {
     expect(deReports.workshopKpi.pageTitle).toBe('Werkstatt-KPIs')
   })
 
-  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and KPI footnote is compact', () => {
+  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and no footer is shown', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
     expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
-    expect(screen.getByText('Zeitzone: Europe/Vienna · 0 ohne Standort')).toBeInTheDocument()
+    expect(screen.queryByText(/Europe\/Vienna/)).not.toBeInTheDocument()
+  })
+
+  it('UnassignedMechanicsNotice uses the singular text for one mechanic and caps long name lists', () => {
+    const noticeFor = (names: string[]) => ({
+      ...reportData,
+      meta: { ...reportData.meta, unassigned_mechanics: names.map((name, index) => ({ id: `e${index}`, name })) },
+    })
+    const { rerender } = render(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['Lukas Hofer'])} /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('1 Mechaniker ohne Standort im Arbeitszeitmodell: Lukas Hofer. Seine Stunden fehlen')
+
+    rerender(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['A', 'B', 'C', 'D', 'E'])} /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('5 Mechaniker ohne Standort im Arbeitszeitmodell: A, B, C und 2 weitere.')
   })
 })
 
