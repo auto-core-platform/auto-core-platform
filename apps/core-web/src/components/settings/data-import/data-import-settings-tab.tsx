@@ -16,7 +16,7 @@ import { ImportSourcesPanel } from './import-sources-panel'
 import { usesDirectImportUpload } from './import-upload-limit'
 import { useDataImportSettingsTab } from './use-data-import-settings-tab'
 
-type DataImportView = 'wizard' | 'history'
+type DataImportView = 'wizard' | 'history' | 'sources'
 
 export function DataImportSettingsTab() {
   const model = useDataImportSettingsTab()
@@ -45,16 +45,19 @@ export function DataImportSettingsTab() {
         <TabsList>
           <TabsTrigger value="wizard">{t('dataImport.view.wizard')}</TabsTrigger>
           <TabsTrigger value="history">{t('dataImport.view.history')}</TabsTrigger>
+          <TabsTrigger value="sources">{t('dataImport.view.sources')}</TabsTrigger>
         </TabsList>
 
-<TabsContent value="history" className="mt-4">
+        <TabsContent value="sources" className="mt-4">
+          <ImportSourcesPanel />
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-4">
           <DataImportHistoryView onOpenJob={openJob} />
         </TabsContent>
 
         <TabsContent value="wizard" className="mt-4 space-y-6">
           <DataImportWizardNav step={model.wizard.step} />
-
-          <ImportSourcesPanel />
 
           {model.wizard.step === 1 ? (
             <DataImportSourceStep
@@ -74,6 +77,7 @@ export function DataImportSettingsTab() {
               templateFields={model.template?.fields}
               onDownloadTemplate={() => void model.downloads.downloadTemplate()}
               onContinue={() => model.wizard.setStep(2)}
+              onManageSources={() => setView('sources')}
             />
           ) : null}
 

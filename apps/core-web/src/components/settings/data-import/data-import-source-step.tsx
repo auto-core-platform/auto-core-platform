@@ -34,6 +34,7 @@ export type DataImportSourceStepProps = {
   templateFields?: TemplateField[]
   onDownloadTemplate: () => void
   onContinue: () => void
+  onManageSources: () => void
 }
 
 type TemplateField = { key: string; label_de?: string; required: boolean }
@@ -144,6 +145,14 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
               {t('dataImport.source.noSources')}
             </p>
           ) : null}
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto min-h-11 justify-start p-0 sm:min-h-0"
+            onClick={props.onManageSources}
+          >
+            {t('dataImport.source.manageSources')}
+          </Button>
         </div>
         {props.entityType === 'SUPPLIER_PRICE_LIST' ? (
           <div className="space-y-2 md:col-span-2">

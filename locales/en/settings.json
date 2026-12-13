@@ -1988,7 +1988,8 @@
       "downloadTemplate": "Download CSV template",
       "continue": "Continue",
       "templateFields": "Template fields: {{fields}}",
-      "noSources": "Create a source above under \"Import sources\" first.",
+      "noSources": "Create a source under \"Source systems\" first.",
+      "manageSources": "Manage source systems",
       "templateRequired": "Required fields: {{fields}}",
       "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
@@ -2180,7 +2181,8 @@
     },
     "view": {
       "wizard": "Import",
-      "history": "History"
+      "history": "History",
+      "sources": "Source systems"
     },
     "history": {
       "title": "Import history",

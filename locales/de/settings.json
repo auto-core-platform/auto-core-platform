@@ -1988,7 +1988,8 @@
       "downloadTemplate": "CSV-Vorlage herunterladen",
       "continue": "Weiter",
       "templateFields": "Vorlagenfelder: {{fields}}",
-      "noSources": "Legen Sie zuerst oben unter „Importquellen“ eine Quelle an.",
+      "noSources": "Legen Sie zuerst unter „Quellsysteme“ eine Quelle an.",
+      "manageSources": "Quellsysteme verwalten",
       "templateRequired": "Pflichtfelder: {{fields}}",
       "templateAllowedValues": "Typ (Kunde): PRIVATE oder COMPANY (auch PRIVAT, FIRMA). Land: ISO-Code, z. B. AT.",
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
@@ -2180,7 +2181,8 @@
     },
     "view": {
       "wizard": "Import",
-      "history": "Verlauf"
+      "history": "Verlauf",
+      "sources": "Quellsysteme"
     },
     "history": {
       "title": "Importverlauf",
