@@ -182,6 +182,7 @@ export default function WorkshopBoard() {
                   activeId={activeId}
                   matchingIds={matchingIds}
                   quickAssignTargets={quickAssignTargets}
+                  assignmentHintKind={viewMode === 'mechanic' ? 'bay' : viewMode === 'bay' ? 'mechanic' : null}
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
