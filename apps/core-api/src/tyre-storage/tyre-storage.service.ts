@@ -963,7 +963,9 @@ export class TyreStorageService {
       (draft.eventType === 'CHECK_IN' && set.status === 'ON_VEHICLE');
     if (!refreshes) return undefined;
     const settings = await this.ensureSettings(tenantId);
-    return derivePlannedSwapOn(set.season, settings, draft.occurredAt);
+    const now = this.clock.now();
+    const asOf = draft.occurredAt > now ? draft.occurredAt : now;
+    return derivePlannedSwapOn(set.season, settings, asOf);
   }
 
   private async writeEventMeasurement(
