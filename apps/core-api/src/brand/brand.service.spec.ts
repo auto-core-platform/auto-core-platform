@@ -710,25 +710,29 @@ describe('BrandService', () => {
 
       await service.merge(1, 2);
 
-      expect(tx.catalogItem.updateMany).toHaveBeenCalledWith({
-        where: { tenant_id: 'test-tenant-id', brand_id: 1 },
-        data: { brand_id: 2 },
-      });
-      expect(tx.vehicle.updateMany).toHaveBeenCalledWith({
-        where: { tenant_id: 'test-tenant-id', make_brand_id: 1 },
-        data: { make_brand_id: 2 },
-      });
-      expect(tx.partsRequisition.updateMany).toHaveBeenCalledWith({
-        where: { tenant_id: 'test-tenant-id', vehicle_make_brand_id: 1 },
-        data: { vehicle_make_brand_id: 2 },
-      });
+      const relations: Array<[keyof typeof tx, string]> = [
+        ['catalogItem', 'brand_id'],
+        ['marginRule', 'brand_id'],
+        ['laborOperation', 'make_brand_id'],
+        ['laborPackage', 'make_brand_id'],
+        ['vehicle', 'make_brand_id'],
+        ['vehicleMakeAlias', 'brand_id'],
+        ['partsRequisition', 'vehicle_make_brand_id'],
+        ['catalogOemConcernMake', 'brand_id'],
+        ['costBearerPayer', 'brand_id'],
+      ];
+      for (const [relation, column] of relations) {
+        expect((tx[relation] as any).updateMany).toHaveBeenCalledWith({
+          where: { tenant_id: 'test-tenant-id', [column]: 1 },
+          data: { [column]: 2 },
+        });
+      }
       expect(tx.vendor.update).toHaveBeenCalledWith({
         where: { id: 'v1' },
         data: {
           supportedBrands: { connect: { id: 2 }, disconnect: { id: 1 } },
         },
       });
-      expect(tx.vehicleMakeAlias.updateMany).toHaveBeenCalled();
       expect(tx.vehicleMakeAlias.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           create: {

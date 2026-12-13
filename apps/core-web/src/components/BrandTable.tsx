@@ -171,7 +171,7 @@ function BrandMobileList({ brands, onEdit, onDelete, onMerge }: RowListProps) {
     return (
         <ul className="divide-y rounded-md border">
             {brands.map((brand) => (
-                <li key={brand.id} className="flex items-center justify-between gap-3 p-3">
+                <li key={brand.id} className="space-y-2 p-3">
                     <div className="flex min-w-0 items-center gap-3">
                         <BrandLogo brand={brand} className="h-8 w-8 shrink-0" />
                         <div className="min-w-0 space-y-1">
@@ -179,7 +179,7 @@ function BrandMobileList({ brands, onEdit, onDelete, onMerge }: RowListProps) {
                             <BrandTypeBadges brand={brand} />
                         </div>
                     </div>
-                    <div className="flex shrink-0 gap-1">
+                    <div className="flex justify-end gap-1">
                         <BrandRowActions brand={brand} onEdit={onEdit} onDelete={onDelete} onMerge={onMerge} />
                     </div>
                 </li>
