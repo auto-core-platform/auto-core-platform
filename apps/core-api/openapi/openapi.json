@@ -46673,6 +46673,16 @@
           "vehiclePlate": {
             "type": "string",
             "nullable": true
+          },
+          "loanerVehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ]
           }
         },
         "required": [
@@ -46684,7 +46694,8 @@
           "displayName",
           "vehicleMake",
           "vehicleModel",
-          "vehiclePlate"
+          "vehiclePlate",
+          "loanerVehicleStatus"
         ]
       },
       "WorkshopLaborSummaryLineDto": {

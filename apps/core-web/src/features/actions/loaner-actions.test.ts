@@ -12,6 +12,7 @@ import {
   runCancelLoanerBooking,
   runMakeLoanerVehicleAvailable,
   runMarkLoanerNoShow,
+  toLoanerBookingActionBooking,
   type LoanerActionContext,
   type LoanerBookingActionBooking,
   type LoanerBookingsActionRecord,
@@ -57,6 +58,14 @@ describe('loaner registry actions', () => {
     const handOver = bookingActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerBookingHandOver)
     expect(handOver?.isEnabled(inPreparation)).toBe(false)
     expect(handOver?.isEnabled(recordOf('RESERVED'))).toBe(true)
+  })
+
+  it('maps the vehicle status of a work order loaner summary so the hand-over stays hidden there too (AUT-2018)', () => {
+    const summary = { ...booking('RESERVED'), loanerVehicleStatus: 'PREPARATION' as const }
+    const record = { id: 'loaner-1', bookings: [toLoanerBookingActionBooking(summary, 'Alex Example')] }
+    const handOver = bookingActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerBookingHandOver)
+    expect(record.bookings[0].vehicleStatus).toBe('PREPARATION')
+    expect(handOver?.isEnabled(record)).toBe(false)
   })
 
   // Catches a booking action offered in a state the page hides it in (e.g. return before hand-over).

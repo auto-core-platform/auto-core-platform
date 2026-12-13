@@ -79,10 +79,14 @@ export type LoanerBookingActionDefinition = EntityActionDefinition<LoanerBooking
 export type LoanerFleetActionDefinition = EntityActionDefinition<LoanerFleetActionRecord, LoanerActionContext>
 
 export function toLoanerBookingActionBooking(
-  booking: Omit<LoanerBookingActionBooking, 'customerLabel'>,
+  booking: Omit<LoanerBookingActionBooking, 'customerLabel' | 'vehicleStatus'> & {
+    /** The work order's loaner summary names the vehicle status under this key. */
+    loanerVehicleStatus?: LoanerVehicle['status']
+  },
   customerLabel: string,
 ): LoanerBookingActionBooking {
   return {
+    vehicleStatus: booking.loanerVehicleStatus,
     id: booking.id,
     status: booking.status,
     plannedFrom: booking.plannedFrom,

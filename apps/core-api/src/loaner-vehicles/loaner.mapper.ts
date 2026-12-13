@@ -265,6 +265,7 @@ export type WorkshopOrderLoanerBookingSummary = {
   vehicleMake: string | null;
   vehicleModel: string | null;
   vehiclePlate: string | null;
+  loanerVehicleStatus: LoanerVehicleStatus;
 };
 
 export function mapWorkshopOrderLoanerBookingSummary(
@@ -291,5 +292,6 @@ export function mapWorkshopOrderLoanerBookingSummary(
     vehicleMake: booking.loaner_vehicle.vehicle?.make ?? null,
     vehicleModel: booking.loaner_vehicle.vehicle?.model ?? null,
     vehiclePlate: booking.loaner_vehicle.vehicle?.plate ?? null,
+    loanerVehicleStatus: booking.loaner_vehicle.status,
   };
 }

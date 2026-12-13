@@ -652,6 +652,7 @@ describe('work order page actions in the palette (AUT-703)', () => {
       vehicleMake: 'VW',
       vehicleModel: 'Golf',
       vehiclePlate: null,
+      loanerVehicleStatus: 'AVAILABLE',
     },
   }
   const draftClaim = {

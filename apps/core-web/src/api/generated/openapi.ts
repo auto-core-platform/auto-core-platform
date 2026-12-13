@@ -14185,6 +14185,8 @@ export interface components {
             vehicleMake: string | null;
             vehicleModel: string | null;
             vehiclePlate: string | null;
+            /** @enum {string} */
+            loanerVehicleStatus: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
         };
         WorkshopLaborSummaryLineDto: {
             id: string;
