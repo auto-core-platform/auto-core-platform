@@ -22265,6 +22265,13 @@ export interface operations {
                     "application/json": components["schemas"]["LocationResponseDto"];
                 };
             };
+            /** @description Location code already exists at this site */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     LocationController_remove: {
@@ -22308,6 +22315,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationResponseDto"];
                 };
+            };
+            /** @description Location code already exists at this site */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

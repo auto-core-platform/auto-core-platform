@@ -3,11 +3,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  LocationType,
-  type Prisma,
-  type StorageLocation,
-} from '@prisma/client';
+import { LocationType, Prisma, type StorageLocation } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   type LocationScope,
@@ -27,6 +23,21 @@ function locationCodeExists(): ConflictException {
   });
 }
 
+/** A concurrent write that slips past the pre-check hits the unique index: same 409 as the check. */
+async function mapCodeConflict<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw locationCodeExists();
+    }
+    throw error;
+  }
+}
+
 export async function createStorageLocation(
   prisma: PrismaService,
   scope: LocationScope,
@@ -42,16 +53,18 @@ export async function createStorageLocation(
   const code = normalizeLocationCode(data.code);
   await assertCodeAvailable(prisma, scope, code);
 
-  return prisma.storageLocation.create({
-    data: {
-      tenant_id: scope.tenantId,
-      site_id: scope.siteId,
-      name: data.name,
-      code,
-      type: data.type,
-      parent_id: data.parentId,
-    },
-  });
+  return mapCodeConflict(() =>
+    prisma.storageLocation.create({
+      data: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        name: data.name,
+        code,
+        type: data.type,
+        parent_id: data.parentId,
+      },
+    }),
+  );
 }
 
 export async function updateStorageLocation(
@@ -91,16 +104,18 @@ export async function updateStorageLocation(
     location,
   );
 
-  await prisma.storageLocation.updateMany({
-    where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
-    data: {
-      name: data.name,
-      code,
-      type: data.type,
-      parent_id: data.parentId,
-      is_active: data.isActive,
-    },
-  });
+  await mapCodeConflict(() =>
+    prisma.storageLocation.updateMany({
+      where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
+      data: {
+        name: data.name,
+        code,
+        type: data.type,
+        parent_id: data.parentId,
+        is_active: data.isActive,
+      },
+    }),
+  );
   if (data.isActive === false) {
     await deactivateDescendants(prisma, scope, id);
   }
