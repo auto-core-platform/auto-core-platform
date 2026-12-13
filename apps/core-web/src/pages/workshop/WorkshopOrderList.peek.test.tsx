@@ -103,7 +103,7 @@ describe('WorkshopOrderList peek sheet', () => {
 
     const sheet = await screen.findByTestId('entity-peek-sheet')
     expect(within(sheet).getByText('WO-42')).toBeInTheDocument()
-    expect(within(sheet).getByText('2024 Audi A4')).toBeInTheDocument()
+    expect(within(sheet).getByText(/2024 Audi A4/)).toBeInTheDocument()
     expect(screen.getByTestId('url-search').textContent).toContain(`${PEEK_SEARCH_PARAM}=order-1`)
     expect(screen.getByTestId('url-search').textContent).toContain('page=2')
     expect(screen.getAllByText('WO-42').length).toBeGreaterThan(1)

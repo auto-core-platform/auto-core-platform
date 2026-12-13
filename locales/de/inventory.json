@@ -391,6 +391,7 @@
       "addLine": "Position hinzufügen",
       "open": "Öffnen",
       "complete": "Abschließen",
+      "finish": "Meine Zählung fertig",
       "post": "Buchen",
       "cancel": "Abbrechen",
       "print": "Zählliste drucken"
@@ -486,13 +487,23 @@
       "stichtagWarning_other": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegungen.",
       "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem."
     },
+    "finish": {
+      "title": "Zählung fertig melden?",
+      "uncounted_one": "{{count}} Position in dieser Ansicht ist ungezählt.",
+      "uncounted_other": "{{count}} Positionen in dieser Ansicht sind ungezählt.",
+      "confirm": "Trotzdem fertig",
+      "done": "Als fertig gemeldet."
+    },
     "complete": {
       "title": "Zählung abschließen?",
       "uncounted_one": "{{count}} Position ist ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
       "uncounted_other": "{{count}} Positionen sind ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
       "showUncounted": "Nur ungezählt",
       "back": "Zurück zum Zählen",
-      "asZero": "Als 0 zählen"
+      "asZero": "Als 0 zählen",
+      "confirmAnyway": "Trotzdem abschließen",
+      "unfinished_one": "Noch nicht fertig: {{count}} Zähler",
+      "unfinished_other": "Noch nicht fertig: {{count}} Zähler"
     },
     "print": {
       "title": "Zählliste {{number}}",
@@ -509,6 +520,7 @@
       "createFailed": "Inventur konnte nicht angelegt werden.",
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
+      "finishFailed": "Fertigmeldung fehlgeschlagen.",
       "postFailed": "Inventur konnte nicht gebucht werden.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht abgebrochen werden.",

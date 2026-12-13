@@ -25,9 +25,10 @@ import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
-import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, unfinishedCounters, type LineFilter } from './inventory-count-logic'
 import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
+import { InventoryCountFinish } from './InventoryCountFinish'
 import { InventoryCountHistory } from './InventoryCountHistory'
 import { InventoryCountCancelDialog } from './InventoryCountCancelDialog'
 import { InventoryCountLines } from './InventoryCountLines'
@@ -35,7 +36,7 @@ import { InventoryCountPostDialog } from './InventoryCountPostDialog'
 import { InventoryCountPrintSheet } from './InventoryCountPrintSheet'
 import { InventoryCountProgress } from './InventoryCountProgress'
 
-function CountHeader({ count, context }: { count: InventoryCount; context: InventoryCountDetailContext }) {
+function CountHeader({ count, context, filter, onShowUncounted }: { count: InventoryCount; context: InventoryCountDetailContext; filter: LineFilter; onShowUncounted: () => void }) {
   const { t } = useTranslation('inventory')
   const access = useAccess()
   const actions = useMemo(() => createInventoryCountDetailActions(t), [t])
@@ -69,6 +70,7 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
         </div>
         <div className="flex flex-wrap gap-2">
           {button(ENTITY_ACTION_IDS.inventoryCountOpen, 'default')}
+          <InventoryCountFinish count={count} filter={filter} onShowUncounted={onShowUncounted} />
           {button(ENTITY_ACTION_IDS.inventoryCountComplete, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPost, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPrint)}
@@ -181,16 +183,18 @@ export default function InventoryCountDetail() {
 
   return (
     <div className="space-y-6">
-      <CountHeader count={count} context={context} />
+      <CountHeader count={count} context={context} filter={lineFilter} onShowUncounted={() => setLineFilter('uncounted')} />
       <InventoryCountHistory count={count} />
       <InventoryCountProgress count={count} />
       <LinesCard count={count} filter={lineFilter} onFilterChange={setLineFilter} />
       <InventoryCountCompleteDialog
         uncounted={uncountedLineCount(count.lines)}
+        unfinished={unfinishedCounters(count).map((counter) => counter.name ?? t('inventoryCounts.detail.unknownCounter'))}
         open={completeOpen}
         onOpenChange={setCompleteOpen}
         onShowUncounted={() => setLineFilter('uncounted')}
         onCompleteAsZero={() => actionMutation.mutateAsync({ action: 'complete', uncountedAsZero: true })}
+        onComplete={() => actionMutation.mutateAsync('complete')}
       />
       <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={postOpen} onOpenChange={setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
