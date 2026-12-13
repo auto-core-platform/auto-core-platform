@@ -42,7 +42,11 @@ export class BayService {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
-      throw new ConflictException('Bay name already exists');
+      throw new ConflictException({
+        code: 'BAY_NAME_EXISTS',
+        field: 'name',
+        message: 'Bay name already exists',
+      });
     }
   }
 

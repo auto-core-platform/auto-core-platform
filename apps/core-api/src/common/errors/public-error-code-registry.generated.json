@@ -123,6 +123,10 @@
       "public": true,
       "params": []
     },
+    "BAY_NAME_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -2200,6 +2204,10 @@
       "params": []
     },
     "LOCALE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_CODE_EXISTS": {
       "public": true,
       "params": []
     },

@@ -949,6 +949,8 @@
   "SALES_ORDER_NO_ITEMS": "Der Auftrag hat keine Positionen. Bitte erfassen Sie zuerst Positionen.",
   "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
   "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
+  "BAY_NAME_EXISTS": "Ein Arbeitsplatz mit diesem Namen existiert bereits.",
+  "LOCATION_CODE_EXISTS": "Ein Lagerort mit diesem Code existiert bereits.",
   "WORKSHOP_HOLIDAY_DATE_TAKEN": "Am {{existingDate}} ist bereits „{{existingName}}“ eingetragen.",
   "BRAND_NAME_EXISTS": "Die Marke „{{existingName}}“ existiert bereits.",
   "BRAND_IN_USE_CATALOG_ITEMS": "{{brandName}} wird von {{count}} Teilen verwendet und lässt sich nicht löschen.",
