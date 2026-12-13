@@ -60,6 +60,7 @@ export type LoanerVehicleResponse = {
   dailyRateCents: number | null;
   insuranceNote: string | null;
   active: boolean;
+  prepareAfterReturn: boolean;
   createdAt: Date;
   updatedAt: Date;
   vehicle?: {
@@ -94,6 +95,7 @@ export type LoanerBookingResponse = {
   createdAt: Date;
   updatedAt: Date;
   feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
+  vehicleStatus?: LoanerVehicleStatus;
   customer?: {
     id: string;
     firstName: string;
@@ -145,6 +147,7 @@ export function mapLoanerVehicle(
     dailyRateCents: row.daily_rate_cents,
     insuranceNote: row.insurance_note,
     active: row.active,
+    prepareAfterReturn: row.prepare_after_return,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     ...(row.vehicle

@@ -15359,10 +15359,11 @@ export interface components {
             vehicleId: string;
             displayName: string;
             /** @enum {string} */
-            status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents: number | null;
             insuranceNote: string | null;
             active: boolean;
+            prepareAfterReturn: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15407,7 +15408,7 @@ export interface components {
             vehicleId: string;
             displayName: string;
             /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents?: number;
             insuranceNote?: string;
             active?: boolean;
@@ -15415,10 +15416,12 @@ export interface components {
         UpdateLoanerVehicleDto: {
             displayName?: string;
             /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active?: boolean;
+            /** @description After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE. */
+            prepareAfterReturn?: boolean;
         };
         LoanerBookingCustomerSummaryDto: {
             id: string;
@@ -15498,6 +15501,11 @@ export interface components {
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
             /** @description Set on return: number of new damages recorded. */
             newDamageCount?: number;
+            /**
+             * @description Set on return: status of the vehicle after the return.
+             * @enum {string}
+             */
+            vehicleStatus?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
             workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];

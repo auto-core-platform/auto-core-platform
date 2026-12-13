@@ -50863,7 +50863,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -50875,6 +50876,9 @@
             "nullable": true
           },
           "active": {
+            "type": "boolean"
+          },
+          "prepareAfterReturn": {
             "type": "boolean"
           },
           "createdAt": {
@@ -50895,6 +50899,7 @@
           "dailyRateCents",
           "insuranceNote",
           "active",
+          "prepareAfterReturn",
           "createdAt",
           "updatedAt"
         ]
@@ -51056,7 +51061,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51086,7 +51092,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51099,6 +51106,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "prepareAfterReturn": {
+            "type": "boolean",
+            "description": "After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE."
           }
         }
       },
@@ -51395,6 +51406,17 @@
           "newDamageCount": {
             "type": "number",
             "description": "Set on return: number of new damages recorded."
+          },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ],
+            "description": "Set on return: status of the vehicle after the return."
           },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"

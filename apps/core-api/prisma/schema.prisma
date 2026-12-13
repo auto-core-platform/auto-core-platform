@@ -5558,6 +5558,7 @@ enum LoanerVehicleStatus {
   ON_LOAN
   MAINTENANCE
   RETIRED
+  PREPARATION
 }
 
 enum LoanerBookingStatus {
@@ -5581,6 +5582,7 @@ model LoanerVehicle {
   daily_rate_cents Int?
   insurance_note   String?
   active           Boolean             @default(true)
+  prepare_after_return Boolean         @default(false)
   bookings         LoanerBooking[]
   damages          LoanerVehicleDamage[]
   createdAt        DateTime            @default(now())

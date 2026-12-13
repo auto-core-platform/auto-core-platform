@@ -404,6 +404,7 @@ function createLoanerVehicleManageActions(t: TFunction<'workshop'>): LoanerFleet
       isEnabled: (record) =>
         record.vehicle !== null &&
         (record.vehicle.status === 'MAINTENANCE' ||
+          record.vehicle.status === 'PREPARATION' ||
           record.vehicle.status === 'RETIRED' ||
           record.vehicle.active === false),
       run: (record, context) => {

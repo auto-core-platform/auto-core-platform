@@ -183,7 +183,7 @@ describe('loaner registry actions', () => {
   })
 
   describe('fleet vehicle maintenance actions', () => {
-    const vehicle = (status: 'AVAILABLE' | 'ON_LOAN' | 'MAINTENANCE' | 'RETIRED', active = true) => ({
+    const vehicle = (status: 'AVAILABLE' | 'ON_LOAN' | 'MAINTENANCE' | 'RETIRED' | 'PREPARATION', active = true) => ({
       vehicle: { id: 'loaner-1', displayName: 'Golf Ersatz', status, active },
     })
     const enabledIds = (record: ReturnType<typeof vehicle>) =>
@@ -208,6 +208,18 @@ describe('loaner registry actions', () => {
         true,
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleAvailable,
+          ENTITY_ACTION_IDS.loanerVehicleRetire,
+          ENTITY_ACTION_IDS.loanerVehicleRemove,
+        ],
+      ],
+      [
+        'PREPARATION',
+        true,
+        [
+          ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleBook,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,

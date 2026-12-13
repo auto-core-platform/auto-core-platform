@@ -71,7 +71,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
-  LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",
+  LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance, in preparation or retired.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
