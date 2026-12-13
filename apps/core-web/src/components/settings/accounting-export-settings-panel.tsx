@@ -152,21 +152,25 @@ function formatTenantMemberDisplayName(member: {
 
 type AccountingExportSettingsTabProps = {
   canManageExports: boolean
+  /** False for roles without legal_entity.accounting_profile.read: the profile form is hidden. */
+  canSeeProfile?: boolean
 }
 
 /** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
 function ExportPeriodQuickSelect({
   legalEntityId,
+  canSeeProfile,
   dateFrom,
   dateTo,
   onChange,
 }: {
   legalEntityId: string
+  canSeeProfile: boolean
   dateFrom: string
   dateTo: string
   onChange: (period: { dateFrom: string; dateTo: string }) => void
 }) {
-  const { data: profile } = useAccountingProfile(legalEntityId)
+  const { data: profile } = useAccountingProfile(canSeeProfile ? legalEntityId : null)
   const { data: financeSettings } = useFinanceSettings()
   return (
     <PeriodQuickSelect
@@ -179,18 +183,20 @@ function ExportPeriodQuickSelect({
 
 export function AccountingExportSettingsPanel({
   canManageExports,
+  canSeeProfile = true,
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
   const [searchParams, setSearchParams] = useSearchParams()
   const initialScope = readAccountingExportScope(searchParams)
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
-  const { data: tenantMembersResponse } = useTenantMembers({
-    includeInactive: true,
-    limit: 100,
-  })
+  // Profile and member list need admin rights; roles with export rights only (ACCOUNTING) skip both calls.
+  const { data: tenantMembersResponse } = useTenantMembers(
+    { includeInactive: true, limit: 100 },
+    { enabled: canSeeProfile },
+  )
 
   const [legalEntityId, setLegalEntityId] = React.useState(initialScope.legalEntityId)
-  const { data: accountingProfile } = useAccountingProfile(legalEntityId)
+  const { data: accountingProfile } = useAccountingProfile(canSeeProfile ? legalEntityId : null)
   const exportSystem = exportSystemLabel(accountingProfile, t)
   const [dateFrom, setDateFrom] = React.useState(initialScope.dateFrom)
   const [dateTo, setDateTo] = React.useState(initialScope.dateTo)
@@ -574,6 +580,7 @@ export function AccountingExportSettingsPanel({
         <div className="md:col-span-3">
           <ExportPeriodQuickSelect
             legalEntityId={legalEntityId}
+            canSeeProfile={canSeeProfile}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onChange={(next) => {
@@ -617,7 +624,7 @@ export function AccountingExportSettingsPanel({
         </div>
       </div>
 
-      {selectedEntity ? (
+      {selectedEntity && canSeeProfile ? (
         <LegalEntityAccountingProfileForm
           entity={selectedEntity}
           onSaveStatusChange={setProfileSaveStatus}
