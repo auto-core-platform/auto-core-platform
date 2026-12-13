@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useAccess } from '@/access/use-access'
-import { inventoryCountDetailQueryOptions, useInventoryCounts, type InventoryCount } from '@/api/inventory-counts'
+import { inventoryCountStatusFilter, useInventoryCountListState } from '@/api/inventory-count-list'
+import { inventoryCountDetailQueryOptions, type InventoryCount } from '@/api/inventory-counts'
 import { DataTable } from '@/components/data-table/DataTable'
-import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -19,10 +20,12 @@ import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { viennaToday } from '@/lib/remaining-days'
 import { InventoryCountCreateDialog } from './InventoryCountCreateDialog'
+import { InventoryCountStatusFilter } from './InventoryCountStatusFilter'
 import { overdueDays } from './inventory-count-logic'
 
-function matchesSearch(row: InventoryCount, search: string): boolean {
-  return [row.countNumber, row.description].some((value) => String(value ?? '').toLowerCase().includes(search))
+function withStatusFilter(previous: ColumnFiltersState, status: string | undefined): ColumnFiltersState {
+  const rest = previous.filter((filter) => filter.id !== 'status')
+  return status ? [...rest, { id: 'status', value: status }] : rest
 }
 
 export default function InventoryCountList() {
@@ -35,21 +38,17 @@ export default function InventoryCountList() {
   const access = useAccess()
   const [createOpen, setCreateOpen] = useState(false)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
-  const { data = [], isLoading } = useInventoryCounts()
+  const list = useInventoryCountListState(queryParams)
   const createAction = useMemo(() => createInventoryCountCreateAction(t), [t])
   useActionParamOpen(ENTITY_ACTION_IDS.inventoryCountCreate, () => setCreateOpen(true))
-
-  const rows = useMemo(() => {
-    const search = queryParams.search?.trim().toLowerCase()
-    return search ? data.filter((row) => matchesSearch(row, search)) : data
-  }, [data, queryParams.search])
 
   const today = viennaToday()
   const columns: ColumnDef<InventoryCount>[] = useMemo(
     () => [
       {
         accessorKey: 'countNumber',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('inventoryCounts.list.columns.countNumber')} />,
+        enableSorting: false,
+        header: t('inventoryCounts.list.columns.countNumber'),
         cell: ({ row }) => (
           <Link to={`/inventory-counts/${row.original.id}`} className="font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">
             {row.original.countNumber}
@@ -58,17 +57,21 @@ export default function InventoryCountList() {
       },
       {
         accessorKey: 'scope',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('inventoryCounts.list.columns.scope')} />,
+        enableSorting: false,
+        header: t('inventoryCounts.list.columns.scope'),
         cell: ({ row }) => t(`inventoryCounts.scope.${row.original.scope}`),
       },
       {
         accessorKey: 'status',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('inventoryCounts.list.columns.status')} />,
+        enableSorting: false,
+        header: t('inventoryCounts.list.columns.status'),
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
       {
         accessorKey: 'effectiveDate',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('inventoryCounts.list.columns.effectiveDate')} />,
+        enableSorting: false,
+        meta: { filter: { type: 'dateRange', title: t('inventoryCounts.list.dateFilter') } },
+        header: t('inventoryCounts.list.columns.effectiveDate'),
         cell: ({ row }) => {
           const overdue = overdueDays(row.original, today)
           return (
@@ -111,11 +114,15 @@ export default function InventoryCountList() {
 
       <DataTable
         columns={columns}
-        data={rows}
+        data={list.rows}
+        {...list.tableProps}
+        toolbarFilters={
+          <InventoryCountStatusFilter
+            active={inventoryCountStatusFilter(queryParams)}
+            onChange={(status) => tableState.setColumnFilters((previous) => withStatusFilter(previous, status))}
+          />
+        }
         saveViewTitle={t('inventoryCounts.list.saveViewTitle')}
-        pageCount={1}
-        pageSizeOptions={[]}
-        isLoading={isLoading}
         searchColumn="countNumber"
         searchPlaceholder={t('inventoryCounts.list.searchPlaceholder')}
         rowBehaviour={{

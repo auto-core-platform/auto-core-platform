@@ -338,6 +338,9 @@
       "newCount": "Inventur anlegen",
       "saveViewTitle": "Inventuren",
       "searchPlaceholder": "Inventuren suchen…",
+      "toPost": "Zu buchen",
+      "statusFilterLabel": "Status",
+      "dateFilter": "Stichtag",
       "overdue_one": "seit {{count}} Tag ungebucht",
       "overdue_other": "seit {{count}} Tagen ungebucht",
       "columns": {
@@ -512,7 +515,6 @@
     },
     "errors": {
       "addLineFailed": "Position konnte nicht hinzugefügt werden.",
-      "listLoadFailed": "Inventuren konnten nicht geladen werden.",
       "detailLoadFailed": "Inventur konnte nicht geladen werden.",
       "createFailed": "Inventur konnte nicht angelegt werden.",
       "openFailed": "Inventur konnte nicht geöffnet werden.",
