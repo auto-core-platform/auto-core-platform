@@ -231,7 +231,8 @@ describe('Mechanic Execution Engine (e2e)', () => {
         app.get(AuthService),
         fixtureTenant,
       );
-      // attendance events must be ordered; wait until earlier test punches lie in the past
+      // earlier tests leave punches up to 2s in the future: start from a clean
+      // CLOCKED_OUT state strictly after all of them
       const last = await runWithTenantContext(tenantId, () =>
         basePrisma.attendanceEvent.findFirst({
           where: { tenant_id: tenantId, employee_id: mechanicId },
@@ -240,6 +241,18 @@ describe('Mechanic Execution Engine (e2e)', () => {
       );
       const wait = last ? last.occurred_at.getTime() + 5 - Date.now() : 0;
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type: 'CLOCK_OUT',
+            source: 'SELF',
+            occurred_at: new Date(),
+          },
+        }),
+      );
+      await new Promise((r) => setTimeout(r, 5));
       await request(app.getHttpServer())
         .post('/api/hr/attendance')
         .set('Authorization', `Bearer ${adminToken}`)
