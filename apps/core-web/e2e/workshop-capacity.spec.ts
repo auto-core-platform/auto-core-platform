@@ -169,6 +169,7 @@ function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12
       bookedHours: dayBookedHours(WEEK_DAYS[dayIndex].date, source) + (withUnassigned && dayIndex === 2 ? UNASSIGNED_ORDER.hours : 0),
       ...dayPool(dayIndex, capacityHours, withUnassigned, source),
       holidayName,
+      isOverbooked: false,
       mechanicCount: null,
       presentMechanicCount: null,
       absentMechanicNames: [] as string[],
@@ -386,8 +387,22 @@ test.describe('Workshop capacity week board', () => {
       const { consoleErrors, failedResponses } = collectFlowErrors(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
         const body = buildWeek('2026-10-12')
-        body.days[2] = { ...body.days[2], mechanicCount: 3, presentMechanicCount: 1, availableHours: 8, absentMechanicNames: ['Florian Brandl', 'Lukas Hofer'] }
-        body.days[5] = { ...body.days[5], mechanicCount: 3, presentMechanicCount: 0, availableHours: 0, absentMechanicNames: [] }
+        // Figures derived like the API: free, percent and week totals follow the mechanic hours.
+        const staffed = (index: number, available: number, present: number, absent: string[]) => {
+          const day = body.days[index]
+          body.days[index] = {
+            ...day,
+            ...pool(available, day.bookedHours),
+            isOverbooked: day.bookedHours > available,
+            mechanicCount: 3,
+            presentMechanicCount: present,
+            absentMechanicNames: absent,
+          }
+        }
+        staffed(2, 8, 1, ['Florian Brandl', 'Lukas Hofer'])
+        staffed(5, 0, 0, [])
+        const weekAvailable = body.days.reduce((sum, day) => sum + day.availableHours, 0)
+        body.totals = { ...body.totals, ...pool(weekAvailable, body.totals.bookedHours), freeHours: body.days.reduce((sum, day) => sum + day.freeHours, 0) }
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
       })
       await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
@@ -404,6 +419,14 @@ test.describe('Workshop capacity week board', () => {
         await expect(staffing.first()).toContainText('1 von 3 Mechanikern · 8 h verfügbar')
         await expect(staffing.first()).toHaveAttribute('title', 'Abwesend: Florian Brandl, Lukas Hofer')
         await expect(staffing.nth(1)).toContainText('Keine Mechaniker · 0 h verfügbar')
+      }
+      if (!isDayView) {
+        const totals = page.getByTestId('capacity-totals-row').getByRole('cell')
+        await expect(totals.nth(2)).toHaveAttribute('data-utilization', 'over')
+        await expect(totals.nth(5)).toHaveAttribute('data-utilization', 'over')
+        await expect(totals.nth(5)).toContainText(C.cell.overbooked.replace('{{hours}}', '1,5 h'))
+      } else {
+        await expect(page.getByTestId('capacity-day-total')).toHaveAttribute('data-utilization', 'over')
       }
       expect(consoleErrors).toEqual([])
       expect(failedResponses).toEqual([])

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatDateLabel, formatWeekdayShort } from '@/lib/format'
 import { bayKindLabel, plannerBayLabel, useBayKindLabels } from '@/features/workshop/planner/planner-bay-label'
-import { formatTotalBooked, formatTotalFree, utilizationLevel } from '@/features/workshop/capacity/capacity-totals'
+import { formatTotalBooked, formatTotalFree, dayUtilizationLevel } from '@/features/workshop/capacity/capacity-totals'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { cn } from '@/lib/utils'
 import { CapacityDayStaffing } from './CapacityDayStaffing'
@@ -67,15 +67,15 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
         <div className="mt-1">
           <CapacityDayStaffing day={day} showAbsent />
         </div>
-        {day.date >= week.today && day.availableHours > 0 ? (
+        {day.date >= week.today && (day.availableHours > 0 || dayUtilizationLevel(day) === 'over') ? (
           <p
-            className={cn('mt-1 text-xs', utilizationLevel(day.utilizationPercent) !== 'normal' && 'font-medium text-destructive')}
+            className={cn('mt-1 text-xs', dayUtilizationLevel(day) !== 'normal' && 'font-medium text-destructive')}
             data-testid="capacity-day-total"
-            data-utilization={utilizationLevel(day.utilizationPercent)}
+            data-utilization={dayUtilizationLevel(day)}
             data-past="false"
           >
             <span className="font-semibold">{t('capacity.weekGrid.total')}: </span>
-            {formatTotalBooked(day)} · {formatTotalFree(day)}
+            {formatTotalBooked(day)} · {day.availableHours > 0 ? formatTotalFree(day) : t('capacity.cell.overbooked', { hours: formatHours(day.bookedHours) })}
           </p>
         ) : null}
       </div>

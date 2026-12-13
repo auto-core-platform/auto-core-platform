@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
-import { formatTotalBooked, formatTotalFree, utilizationLevel } from '@/features/workshop/capacity/capacity-totals'
+import { formatTotalBooked, formatTotalFree, dayUtilizationLevel } from '@/features/workshop/capacity/capacity-totals'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { cn } from '@/lib/utils'
 
@@ -21,7 +21,7 @@ export function CapacityTotalsRow({ week }: { week: WorkshopCapacityWeek }) {
         </TableHead>
         {week.days.map((day) => {
           const isPast = day.date < week.today
-          const level = isPast ? 'normal' : utilizationLevel(day.utilizationPercent)
+          const level = isPast ? 'normal' : dayUtilizationLevel(day)
           return (
             <TableCell
               key={day.date}
@@ -40,6 +40,13 @@ export function CapacityTotalsRow({ week }: { week: WorkshopCapacityWeek }) {
                     {t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}
                   </span>
                 ) : null
+              ) : day.availableHours === 0 && level === 'over' ? (
+                <>
+                  <span className="block font-semibold">{formatTotalBooked(day)}</span>
+                  <span className="block font-medium">
+                    {t('capacity.cell.overbooked', { hours: formatHours(day.bookedHours) })}
+                  </span>
+                </>
               ) : day.availableHours > 0 ? (
                 <>
                   <span className="block font-semibold">{formatTotalBooked(day)}</span>

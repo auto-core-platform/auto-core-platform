@@ -328,8 +328,40 @@ describe('workshop-capacity.mechanics', () => {
       );
       // 8 h available, 6 h booked
       expect(mon.utilizationPercent).toBe(75);
+      expect(mon.isOverbooked).toBe(false);
       const totals = buildCapacityTotals(week, [], 3, '2026-10-12', staffing);
       expect(totals.availableHours).toBe(8 + 24 + 24 + 0);
+    });
+
+    it('flags booked hours on an open day without any working mechanic as overbooked', () => {
+      const staffing = buildCapacityStaffing({
+        mechanics: trio,
+        days: week,
+        siteId: SITE,
+      });
+      const [, , , sat] = buildCapacityDays(
+        week,
+        [
+          order({
+            orderId: 'y',
+            localDate: '2026-10-17',
+            plannedLaborHours: new Prisma.Decimal(1.5),
+          }),
+        ],
+        3,
+        staffing,
+      );
+      expect(sat).toMatchObject({
+        availableHours: 0,
+        utilizationPercent: null,
+        isOverbooked: true,
+      });
+      const [closedDay] = buildCapacityDays(
+        [{ date: '2026-10-18', hours: closed }],
+        [order({ orderId: 'z', localDate: '2026-10-18' })],
+        3,
+      );
+      expect(closedDay.isOverbooked).toBe(false);
     });
 
     it('caps at the bay window and ignores inactive or other-site mechanics', () => {

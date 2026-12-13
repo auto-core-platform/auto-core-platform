@@ -44647,6 +44647,10 @@
             "type": "string",
             "nullable": true
           },
+          "isOverbooked": {
+            "type": "boolean",
+            "description": "True on an open day when planned hours exceed the available hours, also when nothing is available (no mechanic works) and utilizationPercent is null."
+          },
           "mechanicCount": {
             "type": "number",
             "nullable": true,
@@ -44675,6 +44679,7 @@
           "availableHours",
           "freeHours",
           "utilizationPercent",
+          "isOverbooked",
           "mechanicCount",
           "presentMechanicCount",
           "absentMechanicNames"

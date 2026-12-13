@@ -13503,6 +13503,8 @@ export interface components {
              */
             utilizationPercent: number | null;
             holidayName?: string | null;
+            /** @description True on an open day when planned hours exceed the available hours, also when nothing is available (no mechanic works) and utilizationPercent is null. */
+            isOverbooked: boolean;
             /**
              * @description Mechanics of the site that day. Null when the site has no mechanics (availability then follows the bays).
              * @example 3

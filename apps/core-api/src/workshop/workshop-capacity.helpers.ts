@@ -157,6 +157,7 @@ export function buildCapacityDays(
       bookedHours: roundHours(booked),
       ...poolFigures(available, booked),
       holidayName: hours.holidayName ?? null,
+      isOverbooked: !hours.isClosed && booked.greaterThan(available),
       mechanicCount: dayStaffing?.mechanicCount ?? null,
       presentMechanicCount: dayStaffing?.presentMechanicCount ?? null,
       absentMechanicNames: dayStaffing?.absentMechanicNames ?? [],

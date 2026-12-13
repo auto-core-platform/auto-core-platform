@@ -316,6 +316,7 @@ export class WorkshopCapacityService {
         id: true,
         name: true,
         is_active: true,
+        role: true,
         workSchedules: {
           where: { tenant_id: tenantId },
           select: {
@@ -338,7 +339,7 @@ export class WorkshopCapacityService {
     const withSchedules = employees.map((employee) => ({
       id: employee.id,
       name: employee.name,
-      isActive: employee.is_active,
+      isActive: employee.is_active && employee.role === EmployeeRole.MECHANIC,
       schedules: employee.workSchedules.map((schedule) => ({
         effectiveFrom: formatUtcDate(schedule.effective_from),
         siteId: schedule.site_id,
