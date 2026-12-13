@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { e2eCappedCountBody, e2eCursorPageBody } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockInventoryCount, createMockInventoryCountLine, createMockInventoryItem } from './utils/mock-factories'
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
@@ -110,7 +111,8 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     const key = `${request.method()} ${path || '/'}`
     mock.calls.push(key)
     if (options.fail) return route.fulfill(json({ code: 'INTERNAL_ERROR' }, 500))
-    if (key === 'GET /') return route.fulfill(json(initial ? [mock.count] : []))
+    if (key === 'GET /capped-count') return route.fulfill(json(e2eCappedCountBody(initial ? 1 : 0)))
+    if (key === 'GET /') return route.fulfill(json(e2eCursorPageBody(initial ? [mock.count] : [])))
     if (key === 'POST /') {
       mock.created.push(request.postDataJSON())
       if (options.rejectDate) return route.fulfill(json({ code: 'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE', ...options.rejectDate }, 400))

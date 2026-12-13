@@ -338,6 +338,9 @@
       "newCount": "New stocktake",
       "saveViewTitle": "Stocktakes",
       "searchPlaceholder": "Search stocktakes…",
+      "toPost": "To post",
+      "statusFilterLabel": "Status",
+      "dateFilter": "Count date",
       "overdue_one": "unposted for {{count}} day",
       "overdue_other": "unposted for {{count}} days",
       "columns": {
@@ -525,7 +528,6 @@
     },
     "errors": {
       "addLineFailed": "Could not add the line.",
-      "listLoadFailed": "Could not load stocktakes.",
       "detailLoadFailed": "Could not load the stocktake.",
       "createFailed": "Could not create the stocktake.",
       "openFailed": "Could not open the stocktake.",
