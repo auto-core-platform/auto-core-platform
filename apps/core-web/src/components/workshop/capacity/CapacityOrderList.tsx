@@ -5,7 +5,7 @@ import { CapacityOrderChip } from './CapacityOrderChip'
 type CapacityOrderListProps = {
   orders: WorkshopCapacityOrder[]
   timezone: string
-  /** Optional control next to a chip (the move menu). */
+  /** Optional control in the chip's footer (the move menu). */
   renderAction?: (order: WorkshopCapacityOrder) => ReactNode
 }
 
@@ -17,11 +17,8 @@ export function CapacityOrderList({ orders, timezone, renderAction }: CapacityOr
       {orders.map((order) => {
         const action = renderAction?.(order)
         return (
-          <li key={order.orderId} className={action ? 'flex items-start gap-1' : undefined}>
-            <div className="min-w-0 flex-1">
-              <CapacityOrderChip order={order} timezone={timezone} />
-            </div>
-            {action}
+          <li key={order.orderId}>
+            <CapacityOrderChip order={order} timezone={timezone} action={action} />
           </li>
         )
       })}

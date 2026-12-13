@@ -605,11 +605,16 @@ test.describe('Workshop capacity week board', () => {
         await expect(chip.getByTestId('capacity-chip-mechanic')).toHaveText('LH')
         await expect(chip.getByTestId('capacity-chip-task')).toHaveText('Kupplung wechseln')
         await expect(chip.getByTestId('capacity-chip-meta')).toContainText(/\d{2}:\d{2}/)
+        // Readable on screen, not just in the DOM: the customer keeps a readable width.
+        const customer = chip.getByTestId('capacity-chip-customer')
+        // The customer may be shortened with an ellipsis, but must keep a readable width (not "J.").
+        expect((await customer.boundingBox())!.width).toBeGreaterThanOrEqual(60)
 
         const trigger = page.getByRole('button', { name: /WO-DEMO-101/ }).first()
         if (device.touch) await trigger.tap()
         else await trigger.click()
         const details = page.getByTestId('capacity-chip-details')
+        await expect(details).toBeVisible()
         await expect(details).toContainText('VW Golf · W 123 AB')
         await expect(details).toContainText('Ölwechsel')
         expect(consoleErrors).toEqual([])

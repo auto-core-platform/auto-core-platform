@@ -13,9 +13,11 @@ import { formatIsoDateOnly } from '@/lib/format'
 type CapacityOrderChipProps = {
   order: WorkshopCapacityOrder
   timezone: string
+  /** Optional control in the footer row, next to the details button. */
+  action?: React.ReactNode
 }
 
-export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
+export function CapacityOrderChip({ order, timezone, action }: CapacityOrderChipProps) {
   const { t } = useTranslation('workshop')
   const readOnly = React.useContext(CapacityReadOnlyContext)
   const startsAt = formatChipTime(order.scheduledStartAt, timezone)
@@ -29,7 +31,7 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
 
   const content = (
     <>
-      <span className="break-all pr-9 font-medium text-foreground">{order.orderNumber}</span>
+      <span className="break-all font-medium text-foreground">{order.orderNumber}</span>
       <ChipWhen startsAt={startsAt} customerName={order.customerName} />
       <span className="flex items-center justify-between gap-2 text-muted-foreground">
         <span className="break-words">{order.plate ?? t('capacity.chip.noPlate')}</span>
@@ -63,34 +65,39 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
       ) : null}
     </>
   )
-  const chipClass = 'flex flex-col gap-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs shadow-sm'
+  const bodyClass = 'flex flex-col gap-1 rounded-t-md px-1.5 pt-1.5 text-xs'
 
   return (
-    <div className="relative">
+    <div
+      className={`rounded-md border border-border bg-card shadow-sm ${readOnly ? '' : 'transition hover:border-muted-foreground/40 hover:shadow'}`}
+    >
       {readOnly ? (
-        <div title={title} className={chipClass}>
+        <div title={title} className={bodyClass}>
           {content}
         </div>
       ) : (
         <Link
           to={`/workshop/orders/${order.orderId}`}
           title={title}
-          className={`${chipClass} transition hover:border-muted-foreground/40 hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+          className={`${bodyClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
         >
           {content}
         </Link>
       )}
-      <CapacityChipDetails order={order} startsAt={startsAt} />
+      <div className="flex justify-end">
+        <CapacityChipDetails order={order} startsAt={startsAt} />
+        {action}
+      </div>
     </div>
   )
 }
 
 function ChipWhen({ startsAt, customerName }: { startsAt: string | null; customerName: string | null }) {
   return (
-    <span data-testid="capacity-chip-meta" className="flex items-center gap-1 text-foreground">
+    <span data-testid="capacity-chip-meta" className="flex flex-wrap items-center gap-x-1 text-foreground">
       <span className="shrink-0 tabular-nums font-medium">{startsAt ?? '–'}</span>
       {customerName ? (
-        <span className="min-w-0 truncate" data-testid="capacity-chip-customer">
+        <span className="min-w-0 max-w-full truncate" data-testid="capacity-chip-customer">
           {customerName}
         </span>
       ) : null}
@@ -137,7 +144,7 @@ function CapacityChipDetails({ order, startsAt }: { order: WorkshopCapacityOrder
           aria-label={t('capacity.chip.details.open', {
             order: order.orderNumber,
           })}
-          className="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </button>
