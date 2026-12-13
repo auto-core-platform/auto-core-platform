@@ -225,78 +225,6 @@ describe('Mechanic Execution Engine (e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
-  describe('office punch-out stops running labor time (AUT-2316)', () => {
-    it('ADMIN CLOCK_OUT closes the open labor entry, pauses the task and clears the queue flag', async () => {
-      const adminToken = createTestAuthToken(
-        app.get(AuthService),
-        fixtureTenant,
-      );
-      // earlier tests leave punches up to 2s in the future: start from a clean
-      // CLOCKED_OUT state strictly after all of them
-      const last = await runWithTenantContext(tenantId, () =>
-        basePrisma.attendanceEvent.findFirst({
-          where: { tenant_id: tenantId, employee_id: mechanicId },
-          orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-        }),
-      );
-      const wait = last ? last.occurred_at.getTime() + 5 - Date.now() : 0;
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      await runWithTenantContext(tenantId, () =>
-        basePrisma.attendanceEvent.create({
-          data: {
-            tenant_id: tenantId,
-            employee_id: mechanicId,
-            type: 'CLOCK_OUT',
-            source: 'SELF',
-            occurred_at: new Date(),
-          },
-        }),
-      );
-      await new Promise((r) => setTimeout(r, 5));
-      await request(app.getHttpServer())
-        .post('/api/hr/attendance')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ employeeId: mechanicId, type: 'CLOCK_IN' })
-        .expect(201);
-      await request(app.getHttpServer())
-        .post(`/api/mechanic/tasks/${taskCId}/start`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
-
-      await request(app.getHttpServer())
-        .post('/api/hr/attendance')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ employeeId: mechanicId, type: 'CLOCK_OUT' })
-        .expect(201);
-
-      const open = await runWithTenantContext(tenantId, () =>
-        basePrisma.laborEntry.count({
-          where: {
-            tenant_id: tenantId,
-            employee_id: mechanicId,
-            ended_at: null,
-          },
-        }),
-      );
-      expect(open).toBe(0);
-      const task = await runWithTenantContext(tenantId, () =>
-        basePrisma.workshopTask.findFirstOrThrow({
-          where: { id: taskCId, tenant_id: tenantId },
-          select: { status: true },
-        }),
-      );
-      expect(task.status).toBe('PAUSED');
-      const queue = await request(app.getHttpServer())
-        .get('/api/mechanic/queue')
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
-      const item = queue.body.data.find(
-        (t: { taskId: string }) => t.taskId === taskCId,
-      );
-      expect(item?.hasOpenLaborEntry).toBe(false);
-    });
-  });
-
   // ─── Queue & Detail ───────────────────────────────────────────────────────
 
   it('GET /queue returns the mechanic task queue', async () => {
@@ -1394,5 +1322,78 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .get(`/api/mechanic/tasks/${taskId}`)
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(404);
+  });
+
+  // Runs last: it leaves the mechanic clocked out.
+  describe('office punch-out stops running labor time (AUT-2316)', () => {
+    it('ADMIN CLOCK_OUT closes the open labor entry, pauses the task and clears the queue flag', async () => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      // earlier tests leave punches up to 2s in the future: start from a clean
+      // CLOCKED_OUT state strictly after all of them
+      const last = await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.findFirst({
+          where: { tenant_id: tenantId, employee_id: mechanicId },
+          orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+        }),
+      );
+      const wait = last ? last.occurred_at.getTime() + 5 - Date.now() : 0;
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type: 'CLOCK_OUT',
+            source: 'SELF',
+            occurred_at: new Date(),
+          },
+        }),
+      );
+      await new Promise((r) => setTimeout(r, 5));
+      await request(app.getHttpServer())
+        .post('/api/hr/attendance')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ employeeId: mechanicId, type: 'CLOCK_IN' })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/start`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .post('/api/hr/attendance')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ employeeId: mechanicId, type: 'CLOCK_OUT' })
+        .expect(201);
+
+      const open = await runWithTenantContext(tenantId, () =>
+        basePrisma.laborEntry.count({
+          where: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            ended_at: null,
+          },
+        }),
+      );
+      expect(open).toBe(0);
+      const task = await runWithTenantContext(tenantId, () =>
+        basePrisma.workshopTask.findFirstOrThrow({
+          where: { id: taskCId, tenant_id: tenantId },
+          select: { status: true },
+        }),
+      );
+      expect(task.status).toBe('PAUSED');
+      const queue = await request(app.getHttpServer())
+        .get('/api/mechanic/queue')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const item = queue.body.data.find(
+        (t: { taskId: string }) => t.taskId === taskCId,
+      );
+      expect(item?.hasOpenLaborEntry).toBe(false);
+    });
   });
 });
