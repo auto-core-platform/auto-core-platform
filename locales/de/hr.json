@@ -398,7 +398,7 @@
   },
   "mechanicAway": {
     "title": "Mechaniker abwesend: {{name}}",
-    "description": "{{name}} ist vom {{start}} bis {{end}} (einschließlich) abwesend. Der Hinweis ist nur informativ; Hebebühnen können weiter gebucht werden."
+    "description": "{{name}} ist vom {{start}} bis {{end}} (einschließlich) abwesend. Der Hinweis ist nur informativ; Arbeitsplätze können weiter gebucht werden."
   },
   "inspectorEvidence": {
     "title": "Prüfernachweise",

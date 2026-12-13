@@ -1001,7 +1001,7 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   })
 
-  test('WHEN /workshop/board is opened at 375px THEN Mechaniker/Hebebühne controls sit on one row without overflow', async ({ page }, testInfo) => {
+  test('WHEN /workshop/board is opened at 375px THEN Mechaniker/Arbeitsplatz controls sit on one row without overflow', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupBoardRoutes(page)
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
@@ -1009,6 +1009,7 @@ test.describe('Blueprint: Workshop Board', () => {
     const mechanic = page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byMechanic })
     const bay = page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay })
     await expect(mechanic).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Nach Arbeitsplatz' })).toBeVisible()
     const mechanicBox = (await mechanic.boundingBox())!
     const bayBox = (await bay.boundingBox())!
     expect(Math.abs(mechanicBox.y - bayBox.y), 'controls share one row').toBeLessThan(8)
@@ -1017,6 +1018,7 @@ test.describe('Blueprint: Workshop Board', () => {
     expect(mechanicBox.height).toBeGreaterThanOrEqual(43.5)
     expect(bayBox.height).toBeGreaterThanOrEqual(43.5)
     await expectNoPageScroll(page)
+    await testInfo.attach('aut-1874-board-nach-arbeitsplatz-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await testInfo.attach('aut-953-board-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
