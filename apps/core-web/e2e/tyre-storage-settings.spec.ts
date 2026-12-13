@@ -1,6 +1,8 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 
 type Settings = {
@@ -146,8 +148,15 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
   })
 
   test('AUT-2104: WHEN summer swap is 31 February THEN the day shows a field error and saving is disabled', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
     await setRole(page, 'ADMIN')
     await mockBootstrap(page)
+    await mockScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      )
+    }
     const state = await mockSettings(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/settings/tyre-storage')
@@ -158,7 +167,8 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
     await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
     expect(state.puts).toHaveLength(0)
     await expectNoOverflow(page)
-    await attach(page, testInfo, 'tyre-settings-day-month-invalid-de-375')
+    expect(flowErrors).toEqual([])
+    await testInfo.attach('tyre-settings-day-month-invalid-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('Scenario 4: WHEN a mechanic opens the page THEN it is not offered', async ({ page }, testInfo) => {
