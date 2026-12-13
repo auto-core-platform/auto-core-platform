@@ -123,6 +123,20 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
       { key: 'dueMonth', labelKey: 'dashboard.fields.dueMonth', type: 'categorical' },
     ],
   },
+  {
+    sourceKey: 'gewaehrleistung-due',
+    detailHref: (row) => {
+      const vehicleId = (row as { vehicle_id?: unknown } | null)?.vehicle_id
+      return typeof vehicleId === 'string' ? `/vehicles/${encodeURIComponent(vehicleId)}` : null
+    },
+    labelKey: 'dashboard.sources.gewaehrleistung-due',
+    listPreviewFields: ['vehicle.plate', 'customer.last_name', 'gewaehrleistung_ends_on'],
+    fields: [
+      { key: 'vehicle.plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
+      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical' },
+      { key: 'gewaehrleistung_ends_on', labelKey: 'dashboard.fields.warrantyEnds', type: 'categorical' },
+    ],
+  },
 ]
 
 export const dashboardWidgetSourcesByKey: Record<string, DashboardWidgetTableSource> = dashboardWidgetSourcesList.reduce(

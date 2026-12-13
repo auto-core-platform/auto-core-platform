@@ -2927,7 +2927,8 @@
       "workshopReady": "Ready for pickup",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
-      "purchaseBillsOpen": "Open vendor bills"
+      "purchaseBillsOpen": "Open vendor bills",
+      "gewaehrleistungDue": "Warranty ending soon"
     }
   },
   "estimateQuote": {

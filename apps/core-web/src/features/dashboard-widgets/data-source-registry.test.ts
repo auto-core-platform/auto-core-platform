@@ -82,3 +82,17 @@ describe('widgetHrefForList workshop orders (AUT-2034)', () => {
     expect(params.get('statuses')).toBeNull()
   })
 })
+
+describe('gewaehrleistung-due widget source (AUT-1782)', () => {
+  it.each([
+    ['/vehicles/gewaehrleistung-due?days=30', '30'],
+    ['/vehicles/gewaehrleistung-due?days=90', '90'],
+    ['/vehicles/gewaehrleistung-due?days=45', '30'],
+    ['/vehicles/gewaehrleistung-due', '30'],
+  ])('WHEN the widget href is %s THEN the API gets the same window and the active stand as the list', (href, days) => {
+    const url = new URL(resolveWidgetRequest(href)?.apiUrl ?? '', 'http://localhost')
+    expect(url.pathname).toBe('/api/vehicle-stock/gewaehrleistung-due')
+    expect(url.searchParams.get('endsWithinDays')).toBe(days)
+    expect(url.searchParams.get('followUpStand')).toBe('ACTIVE')
+  })
+})
