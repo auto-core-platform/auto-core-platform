@@ -156,3 +156,21 @@ describe('PlannerBookingBlock peek (AUT-2082)', () => {
     expect(peek).not.toHaveTextContent(/Anlass|Reason/)
   })
 })
+
+describe('PlannerBookingBlock week status (AUT-2086)', () => {
+  it.each([
+    ['SCHEDULED', 'Ge'],
+    ['INTAKE', 'An'],
+    ['IN_PROGRESS', 'In'],
+  ] as const)('shows %s as "%s" next to the dot on week cards', (status, letters) => {
+    renderBlock(plannerBooking('0092', '08:00', '09:00', { status }), { date: '2026-08-21', timezone: 'Europe/Vienna' })
+
+    expect(screen.getByTestId('planner-status-abbr')).toHaveTextContent(new RegExp(`^${letters}$`))
+  })
+
+  it('keeps day cards on the full status badge', () => {
+    renderBlock(plannerBooking('0093', '08:00', '09:00'))
+
+    expect(screen.queryByTestId('planner-status-abbr')).toBeNull()
+  })
+})

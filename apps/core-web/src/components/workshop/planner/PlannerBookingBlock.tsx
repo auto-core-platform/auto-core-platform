@@ -6,6 +6,7 @@ import { BellRing, TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
@@ -34,6 +35,16 @@ interface PlannerBookingBlockProps {
   noDrag?: boolean
 }
 
+/** Week cards: two letters next to the dot so the status is readable without colour (AUT-2086). */
+function StatusAbbreviation({ status }: { status: string }) {
+  const label = useStatusLabel(status)
+  return (
+    <span aria-hidden="true" data-testid="planner-status-abbr" className="ml-auto text-xs font-semibold leading-none">
+      {label.slice(0, 2)}
+    </span>
+  )
+}
+
 function BookingStatus({
   booking,
   compact,
@@ -45,6 +56,7 @@ function BookingStatus({
 }) {
   return (
     <div className="flex items-center justify-between gap-1">
+      {compact && <StatusAbbreviation status={booking.status} />}
       <StatusBadge status={booking.status} compact={compact} className={compact ? undefined : 'px-1.5'} />
       {showMenu && !compact && (
         // Day cards: bottom-right corner, away from the card centre (a touch tap there must still open the order).

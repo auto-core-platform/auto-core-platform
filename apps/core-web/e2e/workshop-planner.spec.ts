@@ -276,6 +276,36 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2086: week card shows the status as letters and the cell offers "Termin anlegen" at 375px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openLayout(page, 'week', [huberBooking])
+
+    await expect(page.getByTestId('planner-booking-0031').getByTestId('planner-status-abbr')).toHaveText(/^\S{2}$/)
+    await expect(page.getByRole('button', { name: P.grid.bookSlotAria }).first()).toBeAttached()
+    await expect(page.getByText('Slot', { exact: false })).toHaveCount(0)
+    await expectNoPageOverflow(page)
+    await testInfo.attach('aut-2086-week-status-letters-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2086: create dialog uses the new wording and a save button distinct from the header button at 375px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openLayout(page, 'day', [huberBooking])
+
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(P.createSheet.description)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
+    await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
+    await testInfo.attach('aut-2086-create-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
   test('AUT-2082: search finds a booking folded into the week "+N" chip', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellRoutes(page)
@@ -1104,7 +1134,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
     await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
     await page.getByText('2020 VW Golf').click()
-    await page.getByRole('button', { name: P.page.createOrder }).click()
+    await page.getByRole('button', { name: P.createSheet.createButton }).click()
 
     await expect(page.getByText(P.createSheet.toastScheduled)).toBeVisible()
     // The order page also repeats the number in its breadcrumb trail (AUT-475), so assert the heading.
@@ -1345,7 +1375,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Susanne Andere')
       await expect(page.getByTestId('planner-quick-register')).toHaveCount(0)
       await expect(page.locator('#planner-start')).toHaveValue(startBefore)
-      await expect(page.getByRole('button', { name: P.page.createOrder }).first()).toBeEnabled()
+      await expect(page.getByRole('button', { name: P.createSheet.createButton })).toBeEnabled()
       expect(registerBody).toMatchObject({ plate: 'W-NEU2', firstName: 'Susanne', lastName: 'Andere', phone: '0699 1111111', make: 'Fiat', year: 2012 })
       expect(errors).toEqual([])
       await testInfo.attach(`aut-2076-vehicle-selected-slot-kept-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -1467,7 +1497,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.getByRole('option', { name: 'Planner Bay 01' }).click()
     await page.locator('#planner-start').fill('2026-08-21T09:00')
     await page.locator('#planner-end').fill('2026-08-21T10:00')
-    await page.getByRole('button', { name: P.page.createOrder }).click()
+    await page.getByRole('button', { name: P.createSheet.createButton }).click()
 
     await expect(
       page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.'),
@@ -1553,7 +1583,7 @@ test.describe('Blueprint: Workshop Planner', () => {
   }
 
   async function createAndLand(page: Page) {
-    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    await page.getByRole('button', { name: P.createSheet.createButton }).click()
     await expect(page.getByRole('heading', { name: 'WO-2026-0200' })).toBeVisible()
   }
 
@@ -1699,7 +1729,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await page.getByRole('option', { name: 'Planner Bay 01' }).click()
       await page.locator('#planner-start').fill('2026-08-21T08:30')
       await page.locator('#planner-end').fill('2026-08-21T09:30')
-      await page.getByRole('button', { name: P.page.createOrder }).click()
+      await page.getByRole('button', { name: P.createSheet.createButton }).click()
 
       const alert = page.getByTestId('planner-held-bay-alert')
       await expect(alert).toContainText('Dieser Arbeitsplatz ist durch eine Online-Anfrage von Klaus Kombi reserviert.')
@@ -1932,7 +1962,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(page.getByRole('button', { name: '2 h' })).toHaveAttribute('aria-pressed', 'true')
       await testInfo.attach(`aut-2077-type-chosen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByRole('button', { name: P.page.createOrder }).last().click()
+      await page.getByRole('button', { name: P.createSheet.createButton }).click()
       await expect(page.getByText(P.createSheet.toastScheduled)).toBeVisible()
       expect(body).toMatchObject({ appointmentTypeId: 'type-service', reportedIssue: 'Service', scheduledEndAt: '2026-08-21T09:30:00.000Z' })
       expect(problems.filter((problem) => !problem.includes('/api/workshop/orders/order-new'))).toEqual([])
