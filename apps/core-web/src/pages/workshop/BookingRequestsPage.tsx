@@ -47,7 +47,7 @@ import { filterBookingRequests } from '@/lib/booking-request-match'
 import { BookingRequestSearchField } from './booking-request-search'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
-import { BookingRequestsEmpty, BookingRequestsLoadError } from './BookingRequestsStates'
+import { BookingRequestsEmpty, BookingRequestsLoadError } from '@/components/workshop/BookingRequestsStates'
 import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
 import { contactHref } from '@/components/contact/contact-href'
 
