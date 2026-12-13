@@ -14,15 +14,16 @@ interface IntakeVehicleCardProps {
   canAssignOwner: boolean
   onAssignOwner: (vehicle: IntakeOwnerlessVehicle) => void
   onService: (vehicle: { id: string, description: string, customerId: string }) => void
+  active?: boolean
 }
 
 /** Vehicle hit of the intake search with its owner and "Service starten". */
-export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onAssignOwner, onService }: IntakeVehicleCardProps) {
+export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onAssignOwner, onService, active }: IntakeVehicleCardProps) {
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')
   const owner = vehicle.customer
   return (
-    <Card className="hover:bg-muted/50 transition-colors">
+    <Card className={`hover:bg-muted/50 transition-colors ${active ? 'ring-2 ring-ring' : ''}`} aria-current={active || undefined}>
       <CardContent className="p-4 flex flex-wrap justify-between items-center gap-2">
         <div className="min-w-0">
           <IntakePlate plate={vehicle.plate} className="block text-lg font-bold" />

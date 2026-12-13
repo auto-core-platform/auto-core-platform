@@ -7,6 +7,7 @@ import { IntakeWriteGate } from './IntakeWriteGate'
 import { IntakeSearchResults } from './IntakeSearchResults'
 import { IntakeNoResults } from './IntakeNoResults'
 import { IntakeTodayList } from './IntakeTodayList'
+import { useIntakeSearchKeys } from './use-intake-search-keys'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
@@ -42,6 +43,13 @@ export function IntakeDashboard() {
   }
 
   const { openAssign, assignDialog } = useIntakeAssignOwner(setSelectedVehicle)
+  const { inputRef, activeId, onKeyDown } = useIntakeSearchKeys({
+    data,
+    settled: { search, debouncedSearch, isLoading },
+    canCreateOrder,
+    onService: setSelectedVehicle,
+  })
+
   const { ownerlessVehicle } = useIntakeDashboardPrefill({ search, selectedVehicle, setSearch, setSelectedVehicle })
 
   return (
@@ -57,7 +65,7 @@ export function IntakeDashboard() {
         </IntakeWriteGate>
       </div>
 
-      <IntakeSearchCard search={search} onChange={setSearch} isLoading={isLoading} />
+      <IntakeSearchCard search={search} onChange={setSearch} isLoading={isLoading} inputRef={inputRef} onKeyDown={onKeyDown} />
 
       <IntakePrefillNoOwner vehicle={ownerlessVehicle} canAssign={canAssignOwner} onAssign={openAssign} />
 
@@ -72,11 +80,14 @@ export function IntakeDashboard() {
           onAssignOwner={openAssign}
           onAddVehicle={openRegister}
           onService={setSelectedVehicle}
+          activeVehicleId={activeId}
         />
       )}
 
       <IntakeNoResults
-        visible={Boolean(data) && debouncedSearch.length >= 2 && !isLoading && data?.data.vehicles.length === 0 && data.data.customers.length === 0}
+        results={data?.data}
+        search={debouncedSearch}
+        isLoading={isLoading}
         canRegister={canRegister}
         onRegister={() => openRegister()}
       />

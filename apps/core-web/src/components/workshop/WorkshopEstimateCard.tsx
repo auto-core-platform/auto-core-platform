@@ -138,7 +138,7 @@ export interface WorkshopEstimateCardProps {
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
-function latestVersionOf(estimate: WorkshopEstimate | null): WorkshopEstimateVersionSummary | null {
+export function latestVersionOf(estimate: WorkshopEstimate | null): WorkshopEstimateVersionSummary | null {
   const versions = estimate?.versions ?? []
   return versions.length > 0 ? versions[versions.length - 1] : null
 }

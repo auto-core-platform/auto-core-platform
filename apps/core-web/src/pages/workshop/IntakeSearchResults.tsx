@@ -12,10 +12,11 @@ interface IntakeSearchResultsProps {
   onAssignOwner: (vehicle: IntakeOwnerlessVehicle) => void
   onAddVehicle: (customer: { id: string, name: string }) => void
   onService: (vehicle: { id: string, description: string, customerId: string }) => void
+  activeVehicleId?: string | null
 }
 
 /** Vehicle and customer columns of the intake search. */
-export function IntakeSearchResults({ results, canRegister, canCreateOrder, canAssignOwner, onAssignOwner, onAddVehicle, onService }: IntakeSearchResultsProps) {
+export function IntakeSearchResults({ results, canRegister, canCreateOrder, canAssignOwner, onAssignOwner, onAddVehicle, onService, activeVehicleId }: IntakeSearchResultsProps) {
   const { t } = useTranslation('workshop')
   return (
     <div className="grid gap-6 md:grid-cols-2">
@@ -23,7 +24,7 @@ export function IntakeSearchResults({ results, canRegister, canCreateOrder, canA
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t('intakeDashboard.vehicles')}</h2>
           {results.vehicles.map(vehicle => (
-            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} />
+            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} active={vehicle.id === activeVehicleId} />
           ))}
         </div>
       )}
