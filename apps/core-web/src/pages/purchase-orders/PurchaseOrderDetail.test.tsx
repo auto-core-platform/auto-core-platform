@@ -710,13 +710,38 @@ describe('PurchaseOrderDetail behavior', () => {
       },
     )
 
-    it('does not autosave on a non-draft order', async () => {
-      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the unlocked order is %s and the quantity changes THEN it is saved with a toast',
+      async (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        unlockOrder()
+        openEditor()
+        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
+        fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+        await advance(0)
+        expect(updateMutateAsync).toHaveBeenCalledWith({
+          orderId: 'po-1',
+          itemId: 'item-1',
+          updates: { quantity: 4 },
+        })
+        expect(toast.success).toHaveBeenCalledWith('Menge auf 4 aktualisiert')
+      },
+    )
+
+    it('WHEN the unlocked SENT order gets a quantity below the received amount THEN it is rejected with a hint', async () => {
+      setPo({
+        ...draftPurchaseOrder,
+        status: 'SENT',
+        items: [{ ...draftPurchaseOrder.items[0], quantity: 10, quantity_received: 5 }],
+      })
       renderPage()
       unlockOrder()
-      openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
+      fireEvent.click(screen.getByRole('button', { name: '10' }))
+      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
+      fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
       await advance(1000)
+      expect(toast.error).toHaveBeenCalledTimes(1)
       expect(updateMutateAsync).not.toHaveBeenCalled()
     })
   })

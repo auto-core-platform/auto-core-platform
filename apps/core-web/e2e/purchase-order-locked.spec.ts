@@ -78,5 +78,34 @@ for (const viewport of [{ name: "375", width: 375, height: 812 }] as const) {
       });
       expect(errors).toEqual([]);
     });
+
+    test(`WHEN the unlocked sent order gets a new quantity THEN it is saved, confirmed and kept after reload (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      const errors = trackErrors(page);
+      const writes = await mockOrder(page, "SENT");
+      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${PO_ID}`);
+
+      await page.getByRole("button", { name: detail.editOrder }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: detail.editOrderConfirm.confirm })
+        .click();
+      await page.getByRole("button", { name: "12", exact: true }).click();
+      const input = page.getByRole("spinbutton");
+      await input.fill("14");
+      await input.press("Enter");
+
+      await expect(page.getByText("Menge auf 14 aktualisiert")).toBeVisible();
+      expect(writes).toContainEqual({ quantity: 14 });
+      await testInfo.attach(`po-sent-quantity-saved-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await page.reload();
+      await expect(page.getByText("14", { exact: true }).first()).toBeVisible();
+      expect(errors).toEqual([]);
+    });
   });
 }

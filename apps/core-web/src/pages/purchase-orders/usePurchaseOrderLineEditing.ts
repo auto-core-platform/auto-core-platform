@@ -32,6 +32,11 @@ export function usePurchaseOrderLineEditing(
     return () => cancelAnimationFrame(frame);
   }, [editingItemId]);
 
+  // Lines of SENT/PARTIAL orders are only editable after the unlock, so saving is allowed there too.
+  const canSaveLines = po !== undefined && po.status !== "COMPLETED";
+  // Drafts show the save indicator; for a sent order the vendor already has it, so confirm explicitly.
+  const confirmSave = po !== undefined && po.status !== "DRAFT";
+
   const saveLineQuantity = useCallback(
     async (snapshot: { itemId: string; quantity: number }) => {
       if (!id) return
@@ -40,12 +45,15 @@ export function usePurchaseOrderLineEditing(
         itemId: snapshot.itemId,
         updates: { quantity: snapshot.quantity },
       })
+      if (confirmSave) {
+        toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: snapshot.quantity }))
+      }
     },
-    [id],
+    [id, confirmSave, t],
   )
 
   const { saveStatus, triggerAutoSave, clearPendingSave } = useDebouncedAutoSave({
-    enabled: po?.status === "DRAFT",
+    enabled: canSaveLines,
     save: saveLineQuantity,
     shouldSave: (snapshot) => Number.isFinite(snapshot.quantity) && snapshot.quantity > 0,
   })
