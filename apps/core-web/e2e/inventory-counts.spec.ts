@@ -3,7 +3,8 @@ import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
-import { createMockInventoryCount, createMockInventoryCountLine } from './utils/mock-factories'
+import { createMockInventoryCount, createMockInventoryCountLine, createMockInventoryItem } from './utils/mock-factories'
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 
@@ -496,13 +497,13 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
   test('AUT-2133: posting confirms the number of corrections and posted lines link to the item ledger', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     const flow = collectFlowErrors(page)
-    await mockCounts(page, countIn('COMPLETED'))
+    await mockCounts(page, countIn('COMPLETED'), { preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 } })
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await expect(page.getByTestId('inventory-count-ledger-link')).toHaveCount(0)
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
 
-    await expect(page.getByText('2 Korrekturen gebucht.')).toBeVisible()
+    await expect(page.getByText('1 Korrektur gebucht.')).toBeVisible()
     await expect(page.getByTestId('inventory-count-history-posted')).toBeVisible()
     await attach(page, testInfo, 'inventory-count-post-toast-de-375')
 
@@ -511,6 +512,21 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(link).toHaveAttribute('href', /\/inventory\/[^/]+\/ledger$/)
     await link.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-posted-ledger-link-de-375')
+
+    const item = createMockInventoryItem({ id: 'catalog-1', sku: 'FILTER-01', name: 'Oil Filter' })
+    const reference = { kind: 'INVENTORY_COUNT', number: 'IV-2026-0001', document_id: COUNT_ID }
+    const row = { id: 't1', quantity: '-1', type: 'ADJUSTMENT', reference_id: 'IV-2026-0001', reference, cost_basis: '5', extended_value: '-5', createdAt: '2026-12-07T10:15:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'BIN-A1' } }
+    await page.route(/\/api\/inventory\/[^/]+\/history/, (route) => route.fulfill({ json: inventoryHistoryPage([row]) }))
+    await page.route(/\/api\/inventory\/[^/]+\/(stock-by-location|stock-other-sites)/, (route) => route.fulfill({ json: [] }))
+    await page.route(/\/api\/inventory\/catalog-1(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
+    await link.click()
+    const back = page.getByRole('link', { name: 'Inventur IV-2026-0001' }).first()
+    await expect(back).toHaveAttribute('href', `/inventory-counts/${COUNT_ID}`)
+    expect(await pageOverflow(page)).toBe(0)
+    await back.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-ledger-back-link-de-375')
+    await back.click()
+    await expect(page).toHaveURL(new RegExp(`/inventory-counts/${COUNT_ID}$`))
     expect(flow.errors).toEqual([])
   })
 
