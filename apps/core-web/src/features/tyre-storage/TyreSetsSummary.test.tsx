@@ -10,7 +10,7 @@ import { TyreSetsSummary } from './TyreSetsSummary'
 
 registerGermanUiForTests()
 
-const mocks = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), role: 'ADMIN' as 'ADMIN' | 'TECH' }))
+const mocks = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), role: 'ADMIN' as 'ADMIN' | 'TECH' | 'ACCOUNTING' | 'SALES' }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole(mocks.role) }
@@ -182,6 +182,35 @@ describe('TyreSetsSummary chips', () => {
     renderSummary({ vehicleId: 'veh-1', customerId: 'cust-1' })
     await screen.findByText('Winter 18"')
     expect(screen.queryByRole('button', { name: deInventory.tyreStorage.summary.addSet })).not.toBeInTheDocument()
+  })
+
+  it('sends no by-customer request and renders no card for ACCOUNTING (AUT-2233)', async () => {
+    mocks.role = 'ACCOUNTING'
+    renderSummary({ customerId: 'cust-1' })
+    await Promise.resolve()
+    expect(mocks.fetchWithAuth).not.toHaveBeenCalled()
+    expect(screen.queryByText(deInventory.tyreStorage.summary.title)).not.toBeInTheDocument()
+  })
+
+  it('sends no by-customer request for TECH (AUT-2233)', async () => {
+    mocks.role = 'TECH'
+    renderSummary({ customerId: 'cust-1' })
+    await Promise.resolve()
+    expect(mocks.fetchWithAuth).not.toHaveBeenCalled()
+  })
+
+  it.each(['ADMIN', 'SALES'] as const)('still loads the by-customer card for %s (AUT-2233)', async (role) => {
+    mocks.role = role
+    renderSummary({ customerId: 'cust-1' })
+    await screen.findByText('Winter 18"')
+    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/tyre-sets/by-customer/cust-1')
+  })
+
+  it('does not request by-customer on the vehicle card (AUT-2233)', async () => {
+    renderSummary({ vehicleId: 'veh-1', customerId: 'cust-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+    expect(mocks.fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/tyre-sets/by-vehicle/veh-1')
   })
 
   it('loads the chips from a single by-vehicle request', async () => {
