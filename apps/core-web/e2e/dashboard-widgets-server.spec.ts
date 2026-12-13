@@ -65,6 +65,7 @@ async function attachServer(context: BrowserContext, server: WidgetServer) {
     route.fulfill(json({ count: 0, isCapped: false })),
   )
   await context.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await context.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/gewaehrleistung-due'), (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 0 } })))
   await context.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
     route.fulfill(json(createMockListResponse([]))),
   )
