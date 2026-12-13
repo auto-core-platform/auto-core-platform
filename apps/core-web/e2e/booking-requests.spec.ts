@@ -1159,4 +1159,43 @@ test.describe('Booking requests (AUT-1153)', () => {
     await expect(expiredToast).toHaveCSS('opacity', '1')
     await attach(page, testInfo, 'booking-requests-409-expired-de-1280')
   })
+  for (const { language, copy, width, height } of [
+    { language: 'de', copy: de, width: 1280, height: 800 },
+    { language: 'en', copy: en, width: 375, height: 812 },
+  ] as const) {
+    test(`AUT-2330: WHEN the plate belongs to another customer (409) THEN the dialog stays open, names the owner and "use this vehicle" accepts (${language})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true, role: 'SALES', language })
+      const decisions = await mockRequests(page, {
+        decisionSequence: [
+          {
+            status: 409,
+            body: {
+              statusCode: 409,
+              code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
+              message: 'A vehicle with this plate belongs to another customer.',
+              vehicle: { id: 'veh-7', plate: 'W 123 AB', label: 'VW Golf VII', ownerName: 'Max Mustermann' },
+            },
+          },
+          { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1', orderNumber: ORDER_NUMBER } },
+        ],
+      })
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('button', { name: copy.accept }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('button', { name: copy.acceptConfirm }).click()
+      const notice = dialog.getByTestId('booking-request-owner-conflict')
+      await expect(notice).toContainText('Max Mustermann')
+      await expect(notice).toContainText('W 123 AB')
+      await expectNoOverflow(page)
+      const use = notice.getByRole('button', { name: copy.useVehicle })
+      await expectTapTarget(use)
+      await attach(page, testInfo, `booking-requests-owner-conflict-${language}-${width}`)
+
+      await use.click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(decisions[1]?.body).toEqual({ customerId: 'cust-1', vehicleId: 'veh-7' })
+      await attach(page, testInfo, `booking-requests-owner-conflict-accepted-${language}-${width}`)
+    })
+  }
 })

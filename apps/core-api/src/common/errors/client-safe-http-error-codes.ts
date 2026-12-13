@@ -1011,6 +1011,21 @@ function sanitizeClientSafeCustomerCandidates(
   return rows.length > 0 ? rows : undefined;
 }
 
+/** Vehicle of an owner-mismatch conflict (AUT-2330): only the listed scalar fields are forwarded. */
+function sanitizeClientSafeConflictVehicle(
+  value: unknown,
+): Record<string, string | null> | undefined {
+  if (!isRecord(value) || typeof value.id !== 'string') {
+    return undefined;
+  }
+  const picked: Record<string, string | null> = { id: value.id };
+  for (const key of ['plate', 'label', 'ownerName'] as const) {
+    const field = value[key];
+    picked[key] = typeof field === 'string' ? field : null;
+  }
+  return picked;
+}
+
 /**
  * Structured response fragments forwarded for specific client-safe codes. Values are validated before
  * inclusion so operational gates can return field-level guidance without exposing arbitrary internals.
@@ -1020,6 +1035,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
+  ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
@@ -1321,6 +1337,12 @@ export function pickClientSafeHttpErrorStructuredDetails(
       );
       if (candidates) {
         structured.candidates = candidates;
+      }
+    }
+    if (key === 'vehicle') {
+      const vehicle = sanitizeClientSafeConflictVehicle(responseBody.vehicle);
+      if (vehicle) {
+        structured.vehicle = vehicle;
       }
     }
   }
