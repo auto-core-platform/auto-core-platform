@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { VendorPayablesService } from './vendor-payables.service.js';
+import { isOverdue, VendorPayablesService } from './vendor-payables.service.js';
 
 const NOW = new Date('2026-12-09T10:00:00.000Z');
 const PAST = new Date('2026-11-30T00:00:00.000Z');
@@ -27,6 +27,17 @@ function bill(
     ...over,
   };
 }
+
+describe('isOverdue Vienna day cut-off (AUT-2165)', () => {
+  it('WHEN it is 00:30 Vienna THEN a bill due yesterday is overdue, a bill due today is not', () => {
+    const justAfterViennaMidnight = new Date('2026-12-09T23:30:00.000Z');
+    const dueYesterday = bill({ due_date: new Date('2026-12-09T12:00:00.000Z') });
+    const dueToday = bill({ due_date: new Date('2026-12-10T12:00:00.000Z') });
+
+    expect(isOverdue(dueYesterday, justAfterViennaMidnight)).toBe(true);
+    expect(isOverdue(dueToday, justAfterViennaMidnight)).toBe(false);
+  });
+});
 
 describe('VendorPayablesService (AUT-1841)', () => {
   let service: VendorPayablesService;

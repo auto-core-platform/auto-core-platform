@@ -18,11 +18,18 @@ tags:
 
 ## Context
 
-`invoices.date`, `supply_date_from/to` and `due_date` are stored as `<day>T12:00:00.000Z`. For an invoice issued at 08:00 Vienna time the stored value lies after `now()` until 13:00 (winter) or 14:00 (summer). The audit of AUT-2165 checked every query on document dates (reports, KPIs, dunning, receivables, accounting export, lists): none compares a document date with `now()` or with an instant. Range filters use either a day-exclusive end (`lt` next day), an end-of-day bound, or the site-local day start in UTC. Noon UTC therefore always lands inside the intended Vienna day.
+`invoices.date`, `supply_date_from/to`, `due_date` and credit-note dates are stored as `<day>T12:00:00.000Z`. For an invoice issued at 08:00 Vienna time the stored value lies after `now()` until 13:00 (winter) or 14:00 (summer). The audit of AUT-2165 checked every query on document dates. None compares a document date with `now()`. Range filters on invoices use a day-exclusive end, an end-of-day bound or the site-local day start in UTC, which all include noon-stamped values.
+
+Findings that were fixed in AUT-2165:
+
+- Workshop KPI report: credit notes were loaded with `lte: <to day at 00:00Z>`, which excluded a credit note dated on the last day of the range. It now uses the same half-open site-local range as the invoices.
+- Sales invoice list (`OVERDUE`) and vendor payables: the overdue cut-off used the UTC day of `now`. Between 00:00 and 01:00/02:00 Vienna time an item due yesterday was not yet overdue there while dunning already treated it as overdue. Both now use the Vienna calendar day.
+
+Known and accepted: the vehicle-stock margin report ends its range at `<to>T23:59:59.999Z` (UTC-day based). This includes noon-stamped values and is left as is.
 
 ## Decision
 
-1. A document date (invoice, credit note, purchase invoice, supply period, due date) is a **calendar day**. It is stored at `12:00:00.000Z` for invoices (noon UTC maps to the same calendar day from UTC-11 to UTC+11) and `00:00:00.000Z` for credit notes. The time part carries no meaning.
+1. A document date (invoice, credit note, purchase invoice, supply period, due date) is a **calendar day**. Invoice and credit-note dates are stored at `12:00:00.000Z` (noon UTC maps to the same calendar day from UTC-11 to UTC+11). The time part carries no meaning.
 2. **Never compare a document date with `now()` or any instant.** Derive today's calendar day in the site or tenant time zone (`calendarDateInTimeZone`) and compare days.
 3. Range filters on document dates use a half-open day range: `gte: <from day start>`, `lt: <day after to>`; never `lte: <to day at 00:00Z>` for noon-stamped values.
 4. Overdue checks compare `due_date` with the Vienna calendar day (`viennaMidnightUtc(today)`), as dunning and receivables already do.
@@ -30,4 +37,4 @@ tags:
 
 ## Consequences
 
-No data migration and no change to stored values. The invoice-date rule is covered by `accounting-export-period.spec.ts` (noon-stamped invoice of today at 08:00 Vienna falls in the export and report ranges).
+No data migration and no change to stored values. Regression tests: `workshop-kpi-reports.service.spec.ts` (credit-note range includes the last Vienna day), `invoice-list-cursor.spec.ts` and `vendor-payables.service.spec.ts` (overdue cut-off at 00:30 Vienna), and the existing noon-on-last-day case in `accounting-export-period.spec.ts`.
