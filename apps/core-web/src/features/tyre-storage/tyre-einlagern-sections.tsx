@@ -9,6 +9,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { orderOdometerText } from './odometer-input'
 import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
@@ -197,7 +198,7 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
       <Field id="einlagern-order" label={t('tyreStorage.einlagern.order')} invalid={false}>
         <WorkshopOrderPicker id="einlagern-order" ariaLabel={t('tyreStorage.einlagern.order')} vehicleId={vehicleId}
           customerId={customerId} value={draft.workshopOrderId} preselectToday
-          onChange={(workshopOrderId, order) => hydrate(draft.odometerEdited ? { workshopOrderId } : { workshopOrderId, odometer: order?.odometer == null ? '' : String(order.odometer) })} />
+          onChange={(workshopOrderId, order) => hydrate(draft.odometerEdited ? { workshopOrderId } : { workshopOrderId, odometer: orderOdometerText(order, false) })} />
       </Field>
       {feeCents != null && (
         <StorageFeeOption id="einlagern-fee" cents={feeCents} checked={draft.billStorageFee} onChange={(billStorageFee) => update({ billStorageFee })} />

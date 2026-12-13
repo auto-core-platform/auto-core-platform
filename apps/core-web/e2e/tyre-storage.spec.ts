@@ -659,11 +659,12 @@ test.describe('Reifenlager', () => {
     const flowErrors = trackFlowErrors(page)
     const bodies: unknown[] = []
     const order = { id: 'order-2098', order_number: 'WO-2026-0002', status: 'INTAKE', odometer: 112400, vehicle_id: 'veh-1', scheduledStartAt: new Date().toISOString(), createdAt: new Date().toISOString() }
+    const otherOrder = { id: 'order-2098-b', order_number: 'WO-2026-0003', status: 'INTAKE', odometer: 98000, vehicle_id: 'veh-1', scheduledStartAt: '2026-01-10T08:00:00.000Z', createdAt: '2026-01-01T08:00:00.000Z' }
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
     }
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
-      route.fulfill({ json: createMockListResponse([order]) }))
+      route.fulfill({ json: createMockListResponse([order, otherOrder]) }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
       if (route.request().method() !== 'GET') { await route.continue(); return }
@@ -681,10 +682,14 @@ test.describe('Reifenlager', () => {
     await expect(page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })).toContainText('WO-2026-0002')
     await expect(odometer).toHaveValue('112.400')
     await testInfo.attach('aut-2098-auslagern-odometer-prefilled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId }).click()
+    await page.getByRole('option', { name: /WO-2026-0003/ }).click()
+    await expect(odometer).toHaveValue('98.000')
+    await testInfo.attach('aut-2098-auslagern-odometer-order-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await odometer.fill('112500')
     await page.getByRole('dialog').getByRole('button', { name: DE_INVENTORY.actions.confirm }).click()
     await expect.poll(() => bodies.length).toBe(1)
-    expect(bodies[0]).toMatchObject({ odometer: 112500, workshopOrderId: 'order-2098' })
+    expect(bodies[0]).toMatchObject({ odometer: 112500, workshopOrderId: 'order-2098-b' })
     expect(flowErrors.consoleErrors).toEqual([])
     expect(flowErrors.failedResponses).toEqual([])
   })
@@ -724,6 +729,7 @@ test.describe('Reifenlager', () => {
     const order = {
       ...createMockWorkshopOrder({ id: 'wo-aut1127', order_number: 'WO-2026-0074', status: 'SCHEDULED' }),
       bay_id: 'bay-1',
+      odometer: 112400,
       scheduled_start_at: '2026-12-02T09:00:00.000Z',
       createdAt: '2026-11-01T08:00:00.000Z',
     }
@@ -828,6 +834,14 @@ test.describe('Reifenlager', () => {
       await expect(orderCombobox).toContainText('02.12.2026')
       await expectNoPageScroll(page)
       await testInfo.attach('aut-1127-order-picker-preselected-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      // AUT-2098: the km field follows the preselected order.
+      const odometer = page.locator('#einlagern-odometer')
+      await odometer.scrollIntoViewIfNeeded()
+      await expect(odometer).toHaveValue('112400')
+      await testInfo.attach('aut-2098-einlagern-odometer-prefilled-de-375', {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

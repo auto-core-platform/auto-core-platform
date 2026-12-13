@@ -17,7 +17,8 @@ export function formatOdometer(digits: string): string {
 }
 
 /** Prefill text from a workshop order's recorded km ("112.400"); empty when the order has none. */
-export function orderOdometerText(order?: { odometer?: number | null }): string {
+export function orderOdometerText(order?: { odometer?: number | null }, grouped = true): string {
   const km = order?.odometer
-  return typeof km === 'number' && km >= 0 ? formatOdometer(String(km)) : ''
+  if (typeof km !== 'number' || km < 0) return ''
+  return grouped ? formatOdometer(String(km)) : String(km)
 }
