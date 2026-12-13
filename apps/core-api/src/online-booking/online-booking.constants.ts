@@ -81,6 +81,11 @@ export const ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE =
   'ONLINE_BOOKING_REQUEST_NOT_FOUND';
 export const ONLINE_BOOKING_REQUEST_NOT_HELD_CODE =
   'ONLINE_BOOKING_REQUEST_NOT_HELD';
+/** AUT-1888: rejecting with reason OTHER needs a note for the customer. */
+export const ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE =
+  'ONLINE_BOOKING_REJECT_NOTE_REQUIRED';
+/** AUT-1888: max length of the staff note in the rejection mail. */
+export const ONLINE_BOOKING_REJECT_NOTE_MAX_LENGTH = 300;
 /** Accept without `customerId` found existing customers by phone or name + plate (AUT-1880). */
 export const ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE =
   'ONLINE_BOOKING_CUSTOMER_CANDIDATES';

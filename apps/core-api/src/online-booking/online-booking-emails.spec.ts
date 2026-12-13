@@ -133,6 +133,33 @@ describe('online booking emails', () => {
     },
   );
 
+  it.each(['de', 'en'] as const)(
+    'AUT-1888: writes the trimmed staff note after the reason in %s',
+    (locale) => {
+      const draft = renderOnlineBookingRejectedEmail({
+        recipientEmail: 'kunde@example.com',
+        locale,
+        workshop: WORKSHOP,
+        reason: 'OTHER',
+        note: '  Nur mit eingelagerten Reifen.  ',
+      });
+      expect(draft.text).toContain('\n\nNur mit eingelagerten Reifen.\n\n');
+      expect(draft.text).toContain('+43 1 234567');
+    },
+  );
+
+  it('AUT-1888: adds no extra paragraph without a note', () => {
+    const base = {
+      recipientEmail: 'kunde@example.com',
+      locale: 'de' as const,
+      workshop: WORKSHOP,
+      reason: 'NO_CAPACITY' as const,
+    };
+    expect(renderOnlineBookingRejectedEmail({ ...base, note: '  ' }).text).toBe(
+      renderOnlineBookingRejectedEmail(base).text,
+    );
+  });
+
   it('asks the customer to get in touch without a phone number', () => {
     const draft = renderOnlineBookingRejectedEmail({
       recipientEmail: 'kunde@example.com',
