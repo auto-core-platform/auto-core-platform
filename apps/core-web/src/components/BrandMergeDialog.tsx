@@ -54,9 +54,9 @@ export function BrandMergeDialog({ brand, brands, open, onClose }: BrandMergeDia
                 <AlertDialogHeader>
                     <div className="flex items-center gap-2">
                         <AlertDialogTitle>{t("brands.merge.title", { name: brand?.name ?? "" })}</AlertDialogTitle>
-                        <InfoHint label={t("brands.merge.hintLabel")}>{t("brands.merge.hint", { name: brand?.name ?? "" })}</InfoHint>
+                        <InfoHint label={t("brands.merge.hintLabel")}>{t("brands.merge.info", { name: brand?.name ?? "" })}</InfoHint>
                     </div>
-                    <AlertDialogDescription>{t("brands.merge.description")}</AlertDialogDescription>
+                    <AlertDialogDescription className="sr-only">{t("brands.merge.a11y")}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <div className="space-y-2">
                     <span id="brand-merge-target-label" className="text-sm font-medium">{t("brands.merge.target")}</span>

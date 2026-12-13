@@ -114,6 +114,7 @@ export function useDeleteBrand() {
 export function useMergeBrand() {
     const queryClient = useQueryClient()
     return useMutation({
+        mutationKey: ['brand', 'merge'],
         mutationFn: async ({ id, targetBrandId }: { id: number; targetBrandId: number }) => {
             const response = await fetchWithAuth(`/api/brands/${id}/merge`, {
                 method: 'POST',

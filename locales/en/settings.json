@@ -315,8 +315,8 @@
     "merge": {
       "title": "Merge {{name}}",
       "hintLabel": "About merging",
-      "hint": "All links move to the target brand. {{name}} is kept as an alias and deleted. This cannot be undone.",
-      "description": "Combine spelling variants into one brand.",
+      "info": "All links move to the target brand. {{name}} is kept as an alias and deleted. This cannot be undone.",
+      "a11y": "Combine spelling variants into one brand.",
       "target": "Merge into",
       "targetPlaceholder": "Choose target brand…",
       "cancel": "Cancel",

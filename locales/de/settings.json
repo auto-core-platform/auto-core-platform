@@ -315,8 +315,8 @@
     "merge": {
       "title": "{{name}} zusammenführen",
       "hintLabel": "Info zum Zusammenführen",
-      "hint": "Alle Verknüpfungen wechseln zur Zielmarke, {{name}} bleibt als Alias erhalten und wird gelöscht. Das lässt sich nicht rückgängig machen.",
-      "description": "Schreibvarianten zu einer Marke zusammenführen.",
+      "info": "Alle Verknüpfungen wechseln zur Zielmarke, {{name}} bleibt als Alias erhalten und wird gelöscht. Das lässt sich nicht rückgängig machen.",
+      "a11y": "Schreibvarianten zu einer Marke zusammenführen.",
       "target": "Zusammenführen in",
       "targetPlaceholder": "Zielmarke wählen…",
       "cancel": "Abbrechen",
