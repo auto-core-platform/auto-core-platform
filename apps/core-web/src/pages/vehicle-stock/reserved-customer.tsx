@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import type { Customer } from '@/api/types'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { isVehicleSaleUnsupportedRole } from '@/features/actions/vehicle-stock-actions'
@@ -55,9 +56,9 @@ export function VehicleSaleUnsupportedNotice({ vehicle }: { vehicle: VehicleStoc
   const { t } = useTranslation('vehicleStock')
   if (!isVehicleSaleUnsupportedRole(vehicle)) return null
   return (
-    <div role="alert" data-testid="sale-unsupported-role" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-      <p className="font-medium">{t('sale.unsupportedRole.title')}</p>
-      <p className="text-muted-foreground">{t('sale.unsupportedRole.body')}</p>
-    </div>
+    <Alert data-testid="sale-unsupported-role">
+      <AlertTitle as="h2">{t('sale.unsupportedRole.title')}</AlertTitle>
+      <AlertDescription>{t('sale.unsupportedRole.body')}</AlertDescription>
+    </Alert>
   )
 }
