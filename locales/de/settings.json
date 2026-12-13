@@ -2542,6 +2542,8 @@
     "archivedBadge": "Archiviert",
     "personalDataBadge": "Personenbezogen",
     "technicalBadge": "Rein technisch",
+    "searchableBadge": "Durchsuchbar",
+    "columnBadge": "Spalte",
     "entities": {
       "CUSTOMER": "Kunden",
       "VEHICLE": "Fahrzeuge"
@@ -2573,6 +2575,11 @@
       "purpose": "Zweckbindung (Pflichtfeld)",
       "purposePlaceholder": "Wofür wird dieses Feld benötigt?",
       "personalData": "Personenbezogene Daten (Art. 15 / Löschung)",
+      "display": "Anzeige",
+      "displayInfoAria": "Wo das Feld erscheint",
+      "displayHint": "Das Feld erscheint im Detail, als Spalte und Filter in der Liste sowie im CSV-Export (nur sichtbare Spalten).",
+      "searchable": "In Suche finden (Liste und Strg+K)",
+      "showAsColumn": "Als Spalte anzeigen",
       "customerPersonalReviewHint": "Bitte prüfen Sie, ob dieses Kundenfeld wirklich keinen Personenbezug hat (z. B. über die Zuordnung zum Kunden).",
       "vehiclePersonalReviewHint": "Bitte prüfen Sie, ob dieses Fahrzeugfeld wirklich keinen Personenbezug hat (z. B. über das Kennzeichen oder den Halter).",
       "art9Confirm": "Ich bestätige ausdrücklich, dass in diesem Feld keine besonderen Kategorien personenbezogener Daten (Art. 9 DSGVO) gespeichert werden.",

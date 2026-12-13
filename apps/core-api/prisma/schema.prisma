@@ -7432,6 +7432,10 @@ model CustomFieldDefinition {
   personal_data   Boolean           @default(true)
   retention_class String            @default("PARENT_OBJECT") @db.VarChar(64)
   archived        Boolean           @default(false)
+  /// AUT-2191: TEXT/SELECT values are found by the list search and the global search.
+  searchable      Boolean           @default(false)
+  /// AUT-2191: show the field as a list column (and in the CSV export) by default.
+  show_as_column  Boolean           @default(false)
   sort_order      Int               @default(0)
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt

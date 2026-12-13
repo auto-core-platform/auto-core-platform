@@ -40340,6 +40340,12 @@
           "archived": {
             "type": "boolean"
           },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
+          },
           "sort_order": {
             "type": "number"
           },
@@ -40362,6 +40368,8 @@
           "personal_data",
           "retention_class",
           "archived",
+          "searchable",
+          "show_as_column",
           "sort_order",
           "createdAt",
           "updatedAt"
@@ -40413,6 +40421,12 @@
             "maxLength": 64,
             "default": "PARENT_OBJECT"
           },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
+          },
           "confirmNoArt9": {
             "type": "boolean",
             "description": "Explicit confirmation that no GDPR Art. 9 special-category data will be stored."
@@ -40456,6 +40470,12 @@
           "sort_order": {
             "type": "number",
             "minimum": 0
+          },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
           },
           "confirmNoArt9": {
             "type": "boolean"

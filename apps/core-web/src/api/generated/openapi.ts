@@ -12251,6 +12251,8 @@ export interface components {
             personal_data: boolean;
             retention_class: string;
             archived: boolean;
+            searchable: boolean;
+            show_as_column: boolean;
             sort_order: number;
             /** Format: date-time */
             createdAt: string;
@@ -12269,6 +12271,8 @@ export interface components {
             personal_data: boolean;
             /** @default PARENT_OBJECT */
             retention_class: string;
+            searchable?: boolean;
+            show_as_column?: boolean;
             /** @description Explicit confirmation that no GDPR Art. 9 special-category data will be stored. */
             confirmNoArt9?: boolean;
         };
@@ -12280,6 +12284,8 @@ export interface components {
             retention_class?: string;
             archived?: boolean;
             sort_order?: number;
+            searchable?: boolean;
+            show_as_column?: boolean;
             confirmNoArt9?: boolean;
         };
         ReorderCustomFieldDefinitionsDto: {

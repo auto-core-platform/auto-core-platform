@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import {
   createGlobalValidationPipe,
   GlobalExceptionFilter,
@@ -230,6 +231,100 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       .send({ custom_fields: { stellplatz: 'B4' } })
       .expect(200);
     expect(vehPatch.body.custom_fields).toEqual({ stellplatz: 'B4' });
+  });
+
+  it('AUT-2191: WHEN a field is searchable THEN list search and global search find its value, a non-searchable field is not found', async () => {
+    const searchable = await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'VEHICLE',
+        label: 'Schluesselnummer',
+        type: 'TEXT',
+        purpose: 'Schluesselverwaltung',
+        searchable: true,
+        show_as_column: true,
+      })
+      .expect(201);
+    expect(searchable.body.searchable).toBe(true);
+    expect(searchable.body.show_as_column).toBe(true);
+    await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'VEHICLE',
+        label: 'Interne Notiz',
+        type: 'TEXT',
+        purpose: 'Interne Hinweise',
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/api/vehicles/${vehicleId}`)
+      .set(auth(salesToken))
+      .send({
+        custom_fields: {
+          schluesselnummer: 'Brett 17',
+          interne_notiz: 'Haken 99',
+        },
+      })
+      .expect(200);
+
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set(auth(salesToken))
+      .expect(200);
+    const scopeContext = (handshake.body as { scopeContext: string })
+      .scopeContext;
+    const listIds = async (term: string) => {
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/vehicles?pagination=cursor&limit=10&search=${encodeURIComponent(term)}`,
+        )
+        .set(auth(salesToken))
+        .set(SCOPE_CONTEXT_HEADER, scopeContext)
+        .expect(200);
+      return (res.body.data as Array<{ id: string }>).map((v) => v.id);
+    };
+    const globalIds = async (term: string) => {
+      const res = await request(app.getHttpServer())
+        .get('/api/search')
+        .set(auth(salesToken))
+        .query({ q: term })
+        .expect(200);
+      return (
+        res.body.groups as Array<{ results: Array<{ id: string }> }>
+      ).flatMap((g) => g.results.map((r) => r.id));
+    };
+
+    expect(await listIds('brett 17')).toContain(vehicleId);
+    expect(await globalIds('Brett 17')).toContain(vehicleId);
+    expect(await listIds('Haken 99')).not.toContain(vehicleId);
+    expect(await globalIds('Haken 99')).not.toContain(vehicleId);
+
+    await request(app.getHttpServer())
+      .patch(`/api/custom-fields/definitions/${searchable.body.id}`)
+      .set(auth(adminToken))
+      .send({ searchable: false })
+      .expect(200);
+    expect(await listIds('Brett 17')).not.toContain(vehicleId);
+    expect(await globalIds('Brett 17')).not.toContain(vehicleId);
+  });
+
+  it('AUT-2191: WHEN a non-OWNER/ADMIN role patches searchable or show_as_column THEN API returns 403 and the flags stay false', async () => {
+    const existing = await prismaA.customFieldDefinition.findFirstOrThrow({
+      where: { tenant_id: tenantAId, entity: 'VEHICLE', key: 'interne_notiz' },
+    });
+    const created = { body: { id: existing.id } };
+    await request(app.getHttpServer())
+      .patch(`/api/custom-fields/definitions/${created.body.id}`)
+      .set(auth(salesToken))
+      .send({ searchable: true, show_as_column: true })
+      .expect(403);
+    const row = await prismaA.customFieldDefinition.findFirstOrThrow({
+      where: { id: created.body.id, tenant_id: tenantAId },
+    });
+    expect(row.searchable).toBe(false);
+    expect(row.show_as_column).toBe(false);
   });
 
   it('Scenario 4: WHEN value exceeds max length or SELECT value is invalid THEN API returns 422', async () => {
