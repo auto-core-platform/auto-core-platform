@@ -22,6 +22,13 @@ describe('defaultWidgetsForAccess', () => {
     expect(keys(access)).toEqual(['purchaseBillsOpen'])
   })
 
+  it('WHEN a member may read Gewährleistung THEN the due widget is put in (role matrix: SALES yes, ACCOUNTING no)', () => {
+    const access = toAccess({ permissions: ['vehicle_stock.gewaehrleistung.read'], uiProfile: 'STANDARD', permissionsVersion: 'v4' })
+    expect(keys(access)).toEqual(['gewaehrleistungDue'])
+    expect(keys(accessForRole('SALES'))).toContain('gewaehrleistungDue')
+    expect(keys(accessForRole('ACCOUNTING'))).not.toContain('gewaehrleistungDue')
+  })
+
   it('WHEN the capacity permission is held too THEN the status donut is added', () => {
     const access = toAccess({
       permissions: ['workshop.order.read', 'workshop.capacity.read'],

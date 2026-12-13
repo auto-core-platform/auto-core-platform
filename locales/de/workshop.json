@@ -561,6 +561,10 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
+    "groupMechanics": "Mechaniker",
+    "groupBays": "Hebebühne/Arbeitsplatz",
+    "otherBay": "Bühne: {{name}}",
+    "otherMechanic": "Mechaniker: {{name}}",
     "removeMechanic": "Mechaniker entfernen",
     "removeBay": "Bühne entfernen",
     "dealerStock": "Händlerbestand",
@@ -591,6 +595,15 @@
       "WAITING_CUSTOMER": "Wartet auf Kunde",
       "PAUSED": "Pausiert",
       "DONE": "Erledigt"
+    },
+    "parts": {
+      "READY": "Teile: bereit",
+      "WAITING": "Teile: nicht kommissioniert ({{count}})",
+      "SHORTAGE": "Teile: fehlen ({{count}})",
+      "detailsAria": "{{label}}, Positionen anzeigen",
+      "borderAria": "Kartenrand: {{label}}",
+      "legend": "Linker Kartenrand: grün = Teile bereit, orange = nicht kommissioniert, rot = Teile fehlen, grau = keine Teile.",
+      "legendLabel": "Legende Kartenrand"
     }
   },
   "planner": {
@@ -2820,6 +2833,7 @@
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
@@ -2829,6 +2843,17 @@
     "rejectConfirm": "Ablehnen",
     "rejected": "Anfrage abgelehnt",
     "reason": "Grund",
+    "reasonPlaceholder": "Grund wählen",
+    "noteOptional": "Nachricht an den Kunden (optional)",
+    "noteRequired": "Nachricht an den Kunden (Pflicht)",
+    "previewTitle": "Der Kunde erhält:",
+    "previewContact": "Dazu: Telefonnummer der Werkstatt, falls hinterlegt.",
+    "previewReasons": {
+      "NO_CAPACITY": "Zu diesem Zeitpunkt ist kein Platz frei.",
+      "SERVICE_NOT_OFFERED": "Diese Leistung ist online nicht buchbar.",
+      "CONTACT_US": "Wir klären Ihr Anliegen gern persönlich.",
+      "OTHER": "Die Anfrage konnte nicht angenommen werden."
+    },
     "reasons": {
       "NO_CAPACITY": "Keine Kapazität",
       "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
@@ -2925,7 +2950,8 @@
       "workshopReady": "Fertig zur Abholung",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
-      "purchaseBillsOpen": "Offene Eingangsrechnungen"
+      "purchaseBillsOpen": "Offene Eingangsrechnungen",
+      "gewaehrleistungDue": "Gewährleistung endet bald"
     }
   },
   "estimateQuote": {

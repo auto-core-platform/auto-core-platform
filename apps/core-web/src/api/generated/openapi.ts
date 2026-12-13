@@ -10149,6 +10149,8 @@ export interface components {
             email: string | null;
             account_number: string | null;
             phone?: string | null;
+            /** @description Our customer number at this supplier (AUT-1831) */
+            own_customer_number?: string | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
@@ -13956,6 +13958,7 @@ export interface components {
             stagingLocationId?: string | null;
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
+            partsAffectedLineItemIds?: string[];
             /**
              * @description KVA state of the newest estimate version (AUT-1927).
              * @enum {string|null}
@@ -20854,6 +20857,8 @@ export interface components {
             attachToOrderId?: string;
             /** @description Explicit choice to create a new customer although candidates exist; ignored when customerId is set. */
             createCustomer?: boolean;
+            /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
+            newCustomerCompany?: boolean;
             /**
              * Format: uuid
              * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
@@ -20880,6 +20885,8 @@ export interface components {
         RejectBookingRequestDto: {
             /** @enum {string} */
             reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER";
+            /** @description Message to the customer, trimmed. Required when reason is OTHER. */
+            note?: string;
         };
         PublicAppointmentTypeDto: {
             /** Format: uuid */

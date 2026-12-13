@@ -465,8 +465,41 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     );
     await post(adminToken, `${randomUUID()}/reject`, {
       reason: 'OTHER',
+      note: 'Bitte rufen Sie uns an.',
     }).expect(404);
     await post(adminToken, `${id}/reject`, { reason: 'EXPIRED' }).expect(400);
+  });
+
+  it('AUT-1888: WHEN an advisor rejects with a note THEN the note is trimmed into the mail; OTHER without a note or a note over 300 characters is a 400 and the hold stays', async () => {
+    const { id } = await heldRequest();
+    const missing = await post(adminToken, `${id}/reject`, {
+      reason: 'OTHER',
+      note: '   ',
+    }).expect(400);
+    expect(missing.body).toMatchObject({
+      code: 'ONLINE_BOOKING_REJECT_NOTE_REQUIRED',
+    });
+    await post(adminToken, `${id}/reject`, {
+      reason: 'NO_CAPACITY',
+      note: 'x'.repeat(301),
+    }).expect(400);
+    expect(
+      await prisma.notificationOutbox.count({
+        where: { tenant_id: tenantId, source_entity_id: id },
+      }),
+    ).toBe(0);
+
+    await post(adminToken, `${id}/reject`, {
+      reason: 'OTHER',
+      note: '  Reifenwechsel nur mit eingelagerten Reifen, bitte melden.  ',
+    }).expect(200);
+    const mail = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, source_entity_id: id },
+    });
+    expect(mail.event_type).toBe('ONLINE_BOOKING_REJECTED');
+    expect(mail.body).toContain(
+      'Reifenwechsel nur mit eingelagerten Reifen, bitte melden.',
+    );
   });
 
   it('Scenario 3: WHEN the hold expired THEN accept returns a client-safe 409 and no order is created', async () => {
@@ -1042,7 +1075,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const { id } = await heldRequest();
     await getMatch(techToken, id).expect(403);
     await getMatch(salesToken, randomUUID()).expect(404);
-    await post(salesToken, `${id}/reject`, { reason: 'OTHER' }).expect(200);
+    await post(salesToken, `${id}/reject`, {
+      reason: 'CONTACT_US',
+    }).expect(200);
     await getMatch(salesToken, id).expect(404);
   });
 
@@ -1284,10 +1319,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       const rejected = await heldRequest();
       await post(salesToken, `${accepted.id}/accept`).expect(200);
       await post(salesToken, `${rejected.id}/reject`, {
-        reason: 'OTHER',
+        reason: 'CONTACT_US',
       }).expect(200);
       await post(salesToken, `${rejected.id}/reject`, {
-        reason: 'OTHER',
+        reason: 'CONTACT_US',
       }).expect(409);
       const events = emit.mock.calls.filter(
         ([, input]) =>

@@ -114,13 +114,27 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     sourceKey: 'pickerl-due',
     detailHref: detailRoute('/vehicles'),
     labelKey: 'dashboard.sources.pickerl-due',
-    listPreviewFields: ['plate', 'vehicle', 'customer', 'status', 'dueMonth'],
+    listPreviewFields: ['plate', 'vehicle', 'customer', 'status', 'pickerl_due.due_month'],
     fields: [
       { key: 'plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
       { key: 'vehicle', labelKey: 'dashboard.fields.vehicle', type: 'categorical' },
       { key: 'customer', labelKey: 'dashboard.fields.customer', type: 'categorical' },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'pickerlStatus' },
-      { key: 'dueMonth', labelKey: 'dashboard.fields.dueMonth', type: 'categorical' },
+      { key: 'pickerl_due.due_month', labelKey: 'dashboard.fields.dueMonth', type: 'categorical', enumFormat: 'isoMonth' },
+    ],
+  },
+  {
+    sourceKey: 'gewaehrleistung-due',
+    detailHref: (row) => {
+      const vehicleId = (row as { vehicle_id?: unknown } | null)?.vehicle_id
+      return typeof vehicleId === 'string' ? `/vehicles/${encodeURIComponent(vehicleId)}` : null
+    },
+    labelKey: 'dashboard.sources.gewaehrleistung-due',
+    listPreviewFields: ['vehicle.plate', 'customer.last_name', 'gewaehrleistung_ends_on'],
+    fields: [
+      { key: 'vehicle.plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
+      { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical' },
+      { key: 'gewaehrleistung_ends_on', labelKey: 'dashboard.fields.warrantyEnds', type: 'categorical' },
     ],
   },
 ]

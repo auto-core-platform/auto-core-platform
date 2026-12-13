@@ -14,6 +14,8 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { VendorAddressCard } from './VendorAddressCard'
 import { VendorDetailActions } from './VendorDetailActions'
+import { VendorMoreMenu } from './VendorMoreMenu'
+import { useVendorDeleteFromDetail } from './useVendorDeleteFromDetail'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorHeaderSummary } from './VendorHeaderSummary'
@@ -52,6 +54,7 @@ export default function VendorDetail() {
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
   const canEdit = canUpdateVendor(access)
+  const deleteVendor = useVendorDeleteFromDetail()
   const { setActive, brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
@@ -88,12 +91,20 @@ export default function VendorDetail() {
           </span>
         }
         actions={
-          <VendorDetailActions
-            vendorId={vendor.id}
-            isInactive={isInactive}
-            isUpdating={isUpdating}
-            onSetActive={(isActive) => void setActive(isActive)}
-          />
+          <>
+            <VendorDetailActions
+              vendorId={vendor.id}
+              isInactive={isInactive}
+              isUpdating={isUpdating}
+              onSetActive={(isActive) => void setActive(isActive)}
+            />
+            <VendorMoreMenu
+              vendorId={vendor.id}
+              vendorName={vendor.name}
+              linkedRecordsCount={vendor.linked_records_count ?? 0}
+              onDelete={deleteVendor}
+            />
+          </>
         }
       />
 

@@ -794,7 +794,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
   })
 })
 
-test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
+test.describe('Neue Plakette eintragen: suggested next plaque (AUT-1803)', () => {
   function localToday() {
     const now = new Date()
     const month = String(now.getMonth() + 1).padStart(2, '0')
@@ -843,8 +843,9 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
     await expect(page.getByText(plate).first()).toBeVisible()
-    await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
+    await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: `Neue Plakette eintragen · ${plate}` })).toBeVisible()
   }
 
   test('prefill and reason stay usable at 375px', async ({ page }, testInfo) => {
@@ -861,6 +862,14 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     const save = await page.getByRole('button', { name: 'Speichern' }).boundingBox()
     expect(save?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('pickerl-record-suggestion-mobile-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('dialog title names the action and the plate (AUT-1818)', async ({ page }, testInfo) => {
+    await openRecordDialog(page, null)
+    await testInfo.attach('pickerl-record-dialog-title-plate-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -1064,7 +1073,7 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
 
 test.describe('Pickerl grace period (AUT-1809)', () => {
   const graceRows = [
-    { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 },
+    { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', last_inspected_on: '2018-03-05', latest_valid_until: '2026-12-31', days_remaining: 25 },
     { id: 'v-soon', plate: 'G-482UA', status: 'DUE_SOON', due_month: '2027-01', latest_valid_until: '2027-05-31', days_remaining: 176 },
     { id: 'v-expired', plate: 'W-PK04', status: 'OVERDUE', due_month: '2026-07', latest_valid_until: '2026-11-30', days_remaining: null },
   ]
@@ -1089,6 +1098,7 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
               pickerl_due: {
                 status: row.status,
                 due_month: row.due_month,
+                last_inspected_on: row.last_inspected_on,
                 latest_valid_until: row.latest_valid_until,
                 days_remaining: row.days_remaining,
                 warnings: [],
@@ -1100,6 +1110,53 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
       })
     })
   }
+
+  test('dates show as TT.MM.JJJJ and due month as MM/JJJJ (AUT-1816, desktop and 375)', async ({ page }, testInfo) => {
+    await mockGraceList(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const row = page.locator('tr', { hasText: 'W-PK05' })
+    await expect(row).toContainText('08/2026')
+    await expect(row).toContainText('05.03.2018')
+    await expect(row).not.toContainText('2026-08')
+    await expect(row).not.toContainText('Mar 5, 2018')
+    await testInfo.attach('pickerl-due-date-formats-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const card = page.locator('li', { hasText: 'W-PK05' }).last()
+    await expect(card).toBeVisible()
+    await expect(card).toContainText('08/2026')
+    await expect(card).not.toContainText('2026-08')
+    await card.scrollIntoViewIfNeeded()
+    await expect(card).toBeInViewport()
+    await testInfo.attach('pickerl-due-date-formats-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('EN: last inspection shows as DD/MM/YYYY and due month as MM/YYYY (AUT-1816)', async ({ page }, testInfo) => {
+    await page.addInitScript(() => localStorage.setItem('acp:ui-language', 'en'))
+    await mockGraceList(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const row = page.locator('tr', { hasText: 'W-PK05' })
+    await expect(row).toContainText('05/03/2018')
+    await expect(row).toContainText('08/2026')
+    await expect(row).not.toContainText('05.03.2018')
+    await expect(row).not.toContainText('Mar 5, 2018')
+    await testInfo.attach('pickerl-due-date-formats-en-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 
   test('status filter offers "In Nachfrist" and sends status=IN_GRACE to the API', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })

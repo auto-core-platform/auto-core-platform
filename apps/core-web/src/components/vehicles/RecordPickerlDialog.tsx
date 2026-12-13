@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +22,8 @@ import { pickerlSuggestionReason, useNextPickerlSuggestion } from './pickerl-sug
 
 type RecordPickerlDialogProps = {
   vehicleId: string
+  /** Shown in the title so the user sees which vehicle the sticker is for. */
+  plate?: string
   open: boolean
   initialInspectedOn?: string
   /** Task the record belongs to when the caller already knows it (task completion flow). */
@@ -63,8 +66,19 @@ function buildRecordPayload(
   }
 }
 
+function suggestionForDate<T extends { inspected_on: string }>(suggestion: T | null | undefined, inspectedOn: string) {
+  return suggestion?.inspected_on === inspectedOn ? suggestion : null
+}
+
+function recordDialogTitle(t: TFunction<['vehicles', 'common']>, plate?: string) {
+  return plate
+    ? t('vehicles:recordPickerlDialog.titleWithPlate', { plate })
+    : t('vehicles:recordPickerlDialog.title')
+}
+
 export function RecordPickerlDialog({
   vehicleId,
+  plate,
   open,
   initialInspectedOn,
   workshopTaskId,
@@ -81,7 +95,7 @@ export function RecordPickerlDialog({
   const fieldErrors = usePickerlFieldErrors()
   const orderLink = useRecordPickerlOrderLink(vehicleId, open, workshopTaskId)
   const suggestion = useNextPickerlSuggestion(vehicleId, open)
-  const applied = suggestion?.inspected_on === inspectedOn ? suggestion : null
+  const applied = suggestionForDate(suggestion, inspectedOn)
 
   usePickerlFormSync({
     open,
@@ -119,7 +133,7 @@ export function RecordPickerlDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('vehicles:recordPickerlDialog.title')}</DialogTitle>
+          <DialogTitle>{recordDialogTitle(t, plate)}</DialogTitle>
         </DialogHeader>
         <div className='grid gap-4 py-2'>
           <PickerlOpenOrder link={orderLink} />

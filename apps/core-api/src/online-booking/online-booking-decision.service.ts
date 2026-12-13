@@ -67,6 +67,7 @@ import {
 } from './online-booking-notification.service.js';
 import {
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
+  ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
   ONLINE_BOOKING_REQUEST_EXPIRED_CODE,
@@ -767,6 +768,13 @@ export class OnlineBookingDecisionService {
     dto: RejectBookingRequestDto,
     now = new Date(),
   ): Promise<BookingRequestDecisionResponseDto> {
+    const note = dto.note?.trim() || undefined;
+    if (dto.reason === WorkshopBookingRequestReason.OTHER && !note) {
+      throw new BadRequestException({
+        code: ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
+        message: 'A note for the customer is required for reason OTHER.',
+      });
+    }
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const mail: OnlineBookingEmailResult = await this.prisma.$transaction(
@@ -781,6 +789,7 @@ export class OnlineBookingDecisionService {
           siteId,
           requestId: request.id,
           reason: dto.reason,
+          note,
         });
       },
     );
@@ -884,16 +893,20 @@ export class OnlineBookingDecisionService {
       throw customerCandidates(candidates);
     }
     const { first, last } = splitName(request.customer_name);
+    const company = dto.newCustomerCompany === true;
     assertCustomerNamePresent({
-      type: 'PRIVATE',
-      first_name: request.customer_name.trim() ? first : '',
-      last_name: request.customer_name.trim() ? last : '',
+      type: company ? 'COMPANY' : 'PRIVATE',
+      company_name: company ? request.customer_name : null,
+      first_name: first,
+      last_name: last,
     });
     const created = await tx.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,
-        first_name: first,
-        last_name: last,
+        type: company ? 'COMPANY' : 'PRIVATE',
+        company_name: company ? request.customer_name.trim() : null,
+        first_name: company ? '' : first,
+        last_name: company ? '' : last,
         email: request.email_normalized,
         phone: request.phone,
       }),

@@ -14,7 +14,7 @@ const orderRow = {
   vendor_id: 'v1',
   createdAt: new Date('2026-03-02T10:00:00Z'),
   expected_delivery_date: new Date('2027-01-15T00:00:00Z'),
-  vendor: { name: 'Mahle', email: 'sales@mahle.example', account_number: 'K1' },
+  vendor: { name: 'Mahle', email: 'sales@mahle.example', own_customer_number: 'K1' },
   site: {
     name: 'Site',
     legal_entity: {

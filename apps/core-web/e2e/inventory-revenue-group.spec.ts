@@ -26,6 +26,7 @@ async function mockPage(page: Page, onCreate: (body: CreateRequest) => void, gro
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
     route.fulfill({ json: { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } } }),
   )
+  await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) => route.fulfill({ json: { retail_price: null, rule_name: null } }))
   await page.route(/\/api\/inventory\/sku-lookup\//, (route) => route.fulfill({ json: { exists: false, itemId: null } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) =>
     groupsStatus === 200

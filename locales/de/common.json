@@ -186,9 +186,11 @@
       "customers": "Kunden",
       "vendors": "Lieferanten",
       "vehicles": "Fahrzeuge",
+      "gewaehrleistung-due": "Gewährleistung endet",
       "pickerl-due": "Pickerl fällig"
     },
     "fields": {
+      "warrantyEnds": "Frist endet",
       "orderNumber": "Auftragsnr.",
       "orderNumberShort": "Auftrag Nr.",
       "customer": "Kunde",

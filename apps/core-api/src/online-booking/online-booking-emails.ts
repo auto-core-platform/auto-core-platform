@@ -48,6 +48,8 @@ export type OnlineBookingRejectedEmailInput = {
   locale: DisplayLanguage;
   workshop: WorkshopFacts;
   reason: OnlineBookingRejectionReason;
+  /** Staff message to the customer (AUT-1888); trimmed, single block. */
+  note?: string;
 };
 
 export type OnlineBookingOtpEmailInput = {
@@ -156,13 +158,14 @@ export function renderOnlineBookingAcceptedEmail(
   );
 }
 
-/** Neutral text per reason; no free text from staff reaches the customer. */
+/** Neutral text per reason, plus the optional staff note (AUT-1888). */
 export function renderOnlineBookingRejectedEmail(
   input: OnlineBookingRejectedEmailInput,
 ): EmailDraft {
   const t = createEmailTranslator(input.locale);
   const workshop = singleLine('workshop', input.workshop.name);
   const phone = input.workshop.phone?.trim();
+  const note = input.note?.trim();
   return assemble(
     input,
     ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.rejected,
@@ -170,6 +173,7 @@ export function renderOnlineBookingRejectedEmail(
     [
       t('onlineBooking.rejected.intro'),
       t(`onlineBooking.rejected.reason.${input.reason}`),
+      ...(note ? [note] : []),
       phone
         ? t('onlineBooking.rejected.contact', {
             phone: singleLine('phone', phone),

@@ -144,6 +144,7 @@ export class OnlineBookingNotificationService {
       siteId: string;
       requestId: string;
       reason: OnlineBookingRejectionReason;
+      note?: string;
     },
   ): Promise<OnlineBookingEmailResult> {
     return this.enqueueInTx(tx, input, {
@@ -159,6 +160,7 @@ export class OnlineBookingNotificationService {
           locale,
           workshop: workshopFacts(row),
           reason: input.reason,
+          note: input.note,
         }),
       payload: { reason: input.reason },
     });

@@ -561,6 +561,10 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
+    "groupMechanics": "Mechanics",
+    "groupBays": "Lift/workstation",
+    "otherBay": "Bay: {{name}}",
+    "otherMechanic": "Mechanic: {{name}}",
     "removeMechanic": "Remove mechanic",
     "removeBay": "Remove bay",
     "dealerStock": "Dealer stock",
@@ -591,6 +595,15 @@
       "WAITING_CUSTOMER": "Waiting for customer",
       "PAUSED": "Paused",
       "DONE": "Done"
+    },
+    "parts": {
+      "READY": "Parts: ready",
+      "WAITING": "Parts: not picked ({{count}})",
+      "SHORTAGE": "Parts: missing ({{count}})",
+      "detailsAria": "{{label}}, show lines",
+      "borderAria": "Card border: {{label}}",
+      "legend": "Left card border: green = parts ready, orange = not picked, red = parts missing, grey = no parts.",
+      "legendLabel": "Card border legend"
     }
   },
   "planner": {
@@ -2820,6 +2833,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
@@ -2829,6 +2843,17 @@
     "rejectConfirm": "Reject",
     "rejected": "Request rejected",
     "reason": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "noteOptional": "Message to the customer (optional)",
+    "noteRequired": "Message to the customer (required)",
+    "previewTitle": "The customer receives:",
+    "previewContact": "Plus the workshop phone number, if set.",
+    "previewReasons": {
+      "NO_CAPACITY": "No slot is free at that time.",
+      "SERVICE_NOT_OFFERED": "This service cannot be booked online.",
+      "CONTACT_US": "We would like to talk it through in person.",
+      "OTHER": "The request could not be accepted."
+    },
     "reasons": {
       "NO_CAPACITY": "No capacity",
       "SERVICE_NOT_OFFERED": "Service not offered",
@@ -2925,7 +2950,8 @@
       "workshopReady": "Ready for pickup",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
-      "purchaseBillsOpen": "Open vendor bills"
+      "purchaseBillsOpen": "Open vendor bills",
+      "gewaehrleistungDue": "Warranty ending soon"
     }
   },
   "estimateQuote": {

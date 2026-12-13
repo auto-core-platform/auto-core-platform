@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
 
-/** AUT-1817: "Pickerl erfasst" checks month/year before sending and shows backend rule codes at the field. */
+/** AUT-1817: "Neue Plakette eintragen" checks month/year before sending and shows backend rule codes at the field. */
 const PICKERL_API = /\/api\/vehicles\/(vehicle-pk05\/(inspection-records|pickerl-open-order)|pickerl-due)/
 
 function collectBrowserErrors(page: Page) {
@@ -57,9 +57,10 @@ async function mockPickerl(page: Page, postResponse?: { status: number; body: un
 
 async function openDialog(page: Page) {
   await page.goto('/vehicles/pickerl-due')
-  await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
+  await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('Begutachtet am')).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: /^Neue Plakette eintragen · W-PK05$/ })).toBeVisible()
   return dialog
 }
 

@@ -1,34 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import {
-  BOOKING_REQUEST_REJECT_REASONS,
-  useBookingRequests,
-  useRejectBookingRequest,
-  type BookingRequestItem,
-  type BookingRequestRejectReason,
-} from '@/api/online-booking'
+import { useBookingRequests, useRejectBookingRequest, type BookingRequestItem } from '@/api/online-booking'
 import type { Access } from '@/access/access'
 import { BookingAcceptDialog } from '@/components/workshop/BookingAcceptDialog'
 import { OpenOrderNotice } from '@/components/workshop/BookingRequestOpenOrder'
+import { BookingRejectDialog, rejectPayload, useRejectDraft } from '@/components/workshop/BookingRejectDialog'
 import { BookingMatchBadges } from '@/components/workshop/BookingMatchBadges'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -246,60 +230,6 @@ function RequestList({
   )
 }
 
-function RejectDialog({
-  target,
-  pending,
-  reason,
-  onReason,
-  onCancel,
-  onConfirm,
-}: {
-  target: RequestItem | undefined
-  pending: boolean
-  reason: BookingRequestRejectReason
-  onReason: (reason: BookingRequestRejectReason) => void
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  const { t } = useTranslation('workshop')
-  return (
-    <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('bookingRequests.rejectTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{target ? bookingRequestLabel(target) : ''}</DialogDescription>
-          <p aria-hidden="true" className="text-sm font-medium">
-            {target ? bookingRequestLabel(target) : ''}
-          </p>
-        </DialogHeader>
-        <div className="space-y-2">
-          <Label htmlFor="booking-request-reason">{t('bookingRequests.reason')}</Label>
-          <Select value={reason} onValueChange={(value) => onReason(value as BookingRequestRejectReason)}>
-            <SelectTrigger id="booking-request-reason" className="max-md:min-h-11">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {BOOKING_REQUEST_REJECT_REASONS.map((value) => (
-                <SelectItem key={value} value={value} className="max-md:min-h-11">
-                  {t(`bookingRequests.reasons.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
-            {t('bookingRequests.cancel')}
-          </Button>
-          <Button variant="destructive" className="max-md:min-h-11" disabled={pending} onClick={onConfirm}>
-            {t('bookingRequests.rejectConfirm')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** The search hits, soonest hold first, and the clock that keeps their remaining time true. */
 function useVisibleRequests(items: RequestItem[], q: string) {
   const now = useNowTick()
@@ -315,8 +245,7 @@ export default function BookingRequestsPage() {
   const requests = useBookingRequests()
   const flow = useAcceptFlow()
   const reject = useRejectBookingRequest()
-  const [rejectId, setRejectId] = useState<string | null>(null)
-  const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
+  const { rejectId, draft, setDraft, open: openReject, close: closeReject } = useRejectDraft()
 
   const items = useMemo(() => requests.data ?? [], [requests.data])
   const { now, visibleItems } = useVisibleRequests(items, view.q)
@@ -330,10 +259,7 @@ export default function BookingRequestsPage() {
     page: {
       accept: flow.openAccept,
       reschedule: flow.openReschedule,
-      reject: (id) => {
-        setReason('NO_CAPACITY')
-        setRejectId(id)
-      },
+      reject: openReject,
     },
   }
   // A Cmd+K link waits for the list, so the id finds its request.
@@ -343,10 +269,10 @@ export default function BookingRequestsPage() {
   const rejectTarget = items.find((item) => item.id === rejectId)
 
   const confirmReject = () =>
-    runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
+    runDecision(rejectTarget, (id) => reject.mutateAsync({ id, ...rejectPayload(draft)! }), {
       ok: t('bookingRequests.rejected'),
       failed: t('bookingRequests.rejectFailed'),
-      done: () => setRejectId(null),
+      done: closeReject,
       orderLabel: t('bookingRequests.openOrderAction'),
       navigate,
     })
@@ -402,12 +328,13 @@ export default function BookingRequestsPage() {
           void flow.confirm(data, acceptTarget.slotStartAt, data.attachToOrderId ? acceptTarget.openOrder : null)
         }
       />
-      <RejectDialog
-        target={rejectTarget}
+      <BookingRejectDialog
+        open={rejectTarget !== undefined}
+        label={rejectTarget ? bookingRequestLabel(rejectTarget) : ''}
         pending={reject.isPending}
-        reason={reason}
-        onReason={setReason}
-        onCancel={() => setRejectId(null)}
+        draft={draft}
+        onDraft={setDraft}
+        onCancel={closeReject}
         onConfirm={() => void confirmReject()}
       />
     </div>

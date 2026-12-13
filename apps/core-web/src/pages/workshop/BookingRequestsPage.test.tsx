@@ -14,6 +14,7 @@ import BookingRequestsPage from './BookingRequestsPage'
 const copy = (deWorkshop as unknown as {
   bookingRequests: Record<string, string> & {
     reasons: Record<string, string>
+    previewReasons: Record<string, string>
     match: { customer: Record<string, string>; vehicle: Record<string, string> }
   }
 })
@@ -410,16 +411,44 @@ describe('BookingRequestsPage', () => {
     expect(await screen.findByText('order-detail')).toBeTruthy()
   })
 
-  it('rejects with the preselected reason', async () => {
+  it('AUT-1888: keeps reject locked until a reason is chosen, then sends reason and trimmed note and shows the preview', async () => {
     mockList({ data: [request] })
     const { reject } = mockMutations()
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: copy.reject }))
     const dialog = screen.getByRole('dialog')
-    expect(dialog.textContent).toContain(copy.reasons.NO_CAPACITY)
-    fireEvent.click(within(dialog).getByRole('button', { name: copy.rejectConfirm }))
-    await waitFor(() => expect(reject).toHaveBeenCalledWith({ id: 'req-1', reason: 'NO_CAPACITY' }))
+    const confirm = within(dialog).getByRole('button', { name: copy.rejectConfirm }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    expect(within(dialog).queryByTestId('booking-reject-preview')).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: copy.reasons.CONTACT_US }))
+    expect(confirm.disabled).toBe(false)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '  Bitte melden.  ' } })
+    const preview = within(dialog).getByTestId('booking-reject-preview')
+    expect(preview.textContent).toContain(copy.previewReasons.CONTACT_US)
+    expect(preview.textContent).toContain('Bitte melden.')
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(reject).toHaveBeenCalledWith({ id: 'req-1', reason: 'CONTACT_US', note: 'Bitte melden.' }),
+    )
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(copy.rejected))
+  })
+
+  it('AUT-1888: requires a note for the reason other', async () => {
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.reject }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: copy.reasons.OTHER }))
+    const confirm = within(dialog).getByRole('button', { name: copy.rejectConfirm }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '   ' } })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Nur mit Reifen' } })
+    expect(confirm.disabled).toBe(false)
   })
 
   it('opens the accept dialog from a Cmd+K link', async () => {
