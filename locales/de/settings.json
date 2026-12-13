@@ -367,7 +367,8 @@
     "createButton": "Margenregel",
     "priceJump": {
       "title": "Schwellenwert für Preissprünge",
-      "effect": "Warnung im Preislisten-Import, wenn sich der VK um mehr als diesen Wert ändert.",
+      "infoText": "Warnung im Preislisten-Import, wenn sich der VK um mehr als diesen Wert ändert.",
+      "infoAria": "Hinweis zum Schwellenwert anzeigen",
       "label": "Schwellenwert (%)",
       "save": "Schwellenwert speichern",
       "toastUpdated": "Schwellenwert für Preissprünge aktualisiert",

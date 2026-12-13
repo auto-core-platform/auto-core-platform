@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
 import { mockCommonSettingsApi } from './utils/settings-api-mocks'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 
@@ -27,18 +28,6 @@ const rules = [
   { ...base, id: 'r30', name: 'Alt (inaktiv)', priority: 30, is_active: false },
 ]
 
-function watchForErrors(page: Page) {
-  const problems: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('response', (response) => {
-    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
-  })
-  return problems
-}
-
 async function openRules(page: Page, list: unknown[]) {
   await mockCommonSettingsApi(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
@@ -56,7 +45,7 @@ for (const { width, height } of [
     test.use({ viewport: { width, height }, hasTouch: true })
 
     test('rules are cards without sideways scrolling and actions are 44px targets', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
+      const problems = trackErrors(page)
       await openRules(page, rules)
       await expect(page.getByTestId('margin-rule-card')).toHaveCount(3)
       await expect(page.getByRole('table')).toHaveCount(0)
@@ -68,7 +57,8 @@ for (const { width, height } of [
         expect(box?.height).toBeGreaterThanOrEqual(44)
       }
       await expect(page.getByText(copy.activeRules.title, { exact: true })).toBeVisible()
-      await expect(page.getByTestId('price-jump-description')).toHaveText(copy.priceJump.effect)
+      await page.getByRole('button', { name: copy.priceJump.infoAria }).click()
+      await expect(page.getByTestId('price-jump-description')).toHaveText(copy.priceJump.infoText)
       expect(problems).toEqual([])
       await testInfo.attach(`margin-rules-cards-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
@@ -77,7 +67,7 @@ for (const { width, height } of [
     })
 
     test('delete from the card asks for confirmation', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
+      const problems = trackErrors(page)
       await openRules(page, rules)
       await page.getByRole('button', { name: /^Löschen Kleinteile/ }).click()
       await expect(page.getByRole('alertdialog')).toBeVisible()
@@ -89,7 +79,7 @@ for (const { width, height } of [
     })
 
     test('empty list shows the empty state', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
+      const problems = trackErrors(page)
       await openRules(page, [])
       await expect(page.getByText(copy.empty)).toBeVisible()
       await expect(page.getByTestId('margin-rule-card')).toHaveCount(0)

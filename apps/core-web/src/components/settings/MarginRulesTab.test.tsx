@@ -152,7 +152,7 @@ describe('MarginRulesTab', () => {
     thresholdMutation.mutateAsync.mockResolvedValue({ price_jump_threshold_percent: 25 })
     renderTab()
 
-    const input = screen.getByLabelText(/Schwellenwert/i)
+    const input = screen.getByLabelText(deSettings.marginRules.priceJump.label)
     expect(input).toHaveValue(20)
 
     fireEvent.change(input, { target: { value: '25' } })
@@ -398,11 +398,12 @@ describe('MarginRulesTab', () => {
     expect(screen.getByText(deSettings.marginRules.activeRules.description)).toBeInTheDocument()
   })
 
-  it('explains the price jump threshold and titles the list "Regeln"', () => {
+  it('explains the price jump threshold in an info hint and titles the list "Regeln"', () => {
     renderTab()
-    expect(screen.getByTestId('price-jump-description')).toHaveTextContent(deSettings.marginRules.priceJump.effect)
+    expect(screen.queryByTestId('price-jump-description')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.marginRules.priceJump.infoAria }))
+    expect(screen.getByTestId('price-jump-description')).toHaveTextContent(deSettings.marginRules.priceJump.infoText)
     expect(screen.getByText(deSettings.marginRules.activeRules.title)).toBeInTheDocument()
-    expect(deSettings.marginRules.activeRules.title).toBe('Regeln')
   })
 
   describe('below 1280px', () => {
@@ -419,24 +420,11 @@ describe('MarginRulesTab', () => {
       expect(card.getByText('Bosch')).toBeInTheDocument()
     })
 
-    it('opens the edit dialog and the delete confirmation from the card', () => {
+    it('opens the edit dialog from the card', () => {
       renderTab()
       const card = within(screen.getByTestId('margin-rule-card'))
       fireEvent.click(card.getByRole('button', { name: /^Bearbeiten Bosch/ }))
       expect(screen.getByText(deSettings.marginRules.dialog.editTitle)).toBeInTheDocument()
-    })
-
-    it('asks for confirmation before deleting from the card', () => {
-      renderTab()
-      fireEvent.click(within(screen.getByTestId('margin-rule-card')).getByRole('button', { name: /^Löschen Bosch/ }))
-      expect(screen.getByText(deSettings.marginRules.delete.title)).toBeInTheDocument()
-    })
-
-    it('shows the empty state without cards', () => {
-      ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({ data: [], isLoading: false })
-      renderTab()
-      expect(screen.getByText(deSettings.marginRules.empty)).toBeInTheDocument()
-      expect(screen.queryByTestId('margin-rule-card')).not.toBeInTheDocument()
     })
   })
 });

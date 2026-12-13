@@ -327,10 +327,12 @@ export function MarginRulesTab() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-medium">{t('marginRules.priceJump.title')}</CardTitle>
-          <p className="text-sm text-muted-foreground" data-testid="price-jump-description">
-            {t('marginRules.priceJump.effect')}
-          </p>
+          <div className="flex items-center gap-1.5">
+            <CardTitle className="text-base font-medium">{t('marginRules.priceJump.title')}</CardTitle>
+            <InfoHint label={t('marginRules.priceJump.infoAria')}>
+              <span data-testid="price-jump-description">{t('marginRules.priceJump.infoText')}</span>
+            </InfoHint>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end max-w-md">
