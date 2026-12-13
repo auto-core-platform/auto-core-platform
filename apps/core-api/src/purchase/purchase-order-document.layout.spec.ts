@@ -20,7 +20,7 @@ const data: PurchaseOrderDocumentData = {
   vendor: {
     name: 'Mahle Parts',
     email: 'sales@mahle-parts.example',
-    accountNumber: 'K-4711',
+    customerNumber: 'K-4711',
   },
   lines: [
     {
@@ -71,11 +71,36 @@ describe('purchase order document layout (AUT-1568)', () => {
     },
   );
 
-  it('leaves out the vendor email and creditor number lines when the vendor has none (AUT-1832)', () => {
+  it.each([
+    ['de', 'Unsere Kundennummer: K-4711'],
+    ['en', 'Our customer no.: K-4711'],
+  ] as const)(
+    'prints our customer number at the vendor (%s, AUT-1831)',
+    (language, expected) => {
+      expect(buildPurchaseOrderHtml(data, language)).toContain(expected);
+    },
+  );
+
+  it('maps the vendor own_customer_number, not the creditor account number (AUT-1831)', () => {
+    const built = buildPurchaseOrderDocumentData(
+      {
+        order_number: 'PO-1',
+        createdAt: new Date('2026-03-02T10:00:00Z'),
+        expected_delivery_date: null,
+        vendor: { name: 'V', email: null, own_customer_number: 'KD-9' },
+        site: null,
+        items: [],
+      },
+      new Map(),
+    );
+    expect(built.vendor.customerNumber).toBe('KD-9');
+  });
+
+  it('leaves out the vendor email and customer number lines when the vendor has none (AUT-1832)', () => {
     const html = buildPurchaseOrderHtml(
       {
         ...data,
-        vendor: { name: 'Händler ums Eck', email: null, accountNumber: null },
+        vendor: { name: 'Händler ums Eck', email: null, customerNumber: null },
       },
       'de',
     );
@@ -104,7 +129,7 @@ describe('purchase order document data (AUT-1568)', () => {
     order_number: 'PO-1',
     createdAt: new Date('2026-03-02T10:00:00Z'),
     expected_delivery_date: null,
-    vendor: { name: 'V', email: 'v@example.test', account_number: 'A' },
+    vendor: { name: 'V', email: 'v@example.test', own_customer_number: 'A' },
     items: [
       {
         catalog_item_id: 'c1',

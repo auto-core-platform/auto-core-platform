@@ -10149,6 +10149,8 @@ export interface components {
             email: string | null;
             account_number: string | null;
             phone?: string | null;
+            /** @description Our customer number at this supplier (AUT-1831) */
+            own_customer_number?: string | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
