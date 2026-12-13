@@ -404,7 +404,7 @@
     "title": "Record Pickerl",
     "inspectedOn": "Inspected on",
     "dueYear": "Sticker due year",
-    "dueMonth": "Month (1–12)",
+    "dueMonth": "Month",
     "stationOptional": "Test station (optional)",
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
@@ -417,6 +417,13 @@
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
+    },
+    "dueMonthPlaceholder": "Select month",
+    "dueYearPlaceholder": "Select year",
+    "errors": {
+      "inspectedOnRequired": "Please enter the inspection date.",
+      "dueYearRequired": "Please select a year.",
+      "dueMonthRequired": "Please select a month."
     }
   },
   "inspectionImport": {

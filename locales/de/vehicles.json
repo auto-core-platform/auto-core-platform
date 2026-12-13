@@ -404,7 +404,7 @@
     "title": "Pickerl erfasst",
     "inspectedOn": "Begutachtet am",
     "dueYear": "Plakette Fälligkeit Jahr",
-    "dueMonth": "Monat (1–12)",
+    "dueMonth": "Monat",
     "stationOptional": "Prüfstelle (optional)",
     "notesOptional": "Notiz (optional)",
     "saved": "Pickerl erfasst",
@@ -417,6 +417,13 @@
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
       "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"
+    },
+    "dueMonthPlaceholder": "Monat wählen",
+    "dueYearPlaceholder": "Jahr wählen",
+    "errors": {
+      "inspectedOnRequired": "Bitte das Begutachtungsdatum angeben.",
+      "dueYearRequired": "Bitte ein Jahr wählen.",
+      "dueMonthRequired": "Bitte einen Monat wählen."
     }
   },
   "inspectionImport": {

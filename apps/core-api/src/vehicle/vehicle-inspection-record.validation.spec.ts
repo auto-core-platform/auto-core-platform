@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { assertVehicleInspectionRecordFields } from './vehicle-inspection-record.validation.js';
 
 describe('assertVehicleInspectionRecordFields', () => {
@@ -14,7 +13,13 @@ describe('assertVehicleInspectionRecordFields', () => {
         },
         referenceDate,
       ),
-    ).toThrow(BadRequestException);
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE',
+        }),
+      }),
+    );
   });
 
   it('allows inspected_on on the Vienna calendar day when UTC is still yesterday', () => {
@@ -38,6 +43,12 @@ describe('assertVehicleInspectionRecordFields', () => {
         },
         referenceDate,
       ),
-    ).toThrow(BadRequestException);
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION',
+        }),
+      }),
+    );
   });
 });
