@@ -38,11 +38,14 @@ import {
 import type { BillLine, StagedBillItem } from '../types'
 import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
+import { usePresetReceipt } from './usePresetReceipt'
 
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
   /** Vendor preselected on a new bill (e.g. from the vendor detail page). */
   initialVendorId?: string
+  /** Purchase order whose open receipts are preselected on a new bill. */
+  initialReceiptId?: string
   onSuccess: (invoice: PurchaseInvoice) => void
   onCancel: () => void
 }
@@ -659,7 +662,7 @@ export function useBillPaymentTerms(params: {
   }
 }
 
-export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, onCancel }: PurchaseBillFormProps) {
+export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
   const [vendorId, setVendorId] = useState(() => resolveInitialVendorId(initialData?.vendor_id, initialVendorId))
@@ -744,6 +747,14 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     onQueueSave: queueSave,
     onClearPendingSave: clearPendingSave,
     deleteLineMutation,
+  })
+
+  usePresetReceipt({
+    receiptId: initialReceiptId,
+    isEdit,
+    isAvailable: vendorData.receiptSummaries.some((receipt) => receipt.id === initialReceiptId),
+    applyReceipt: (id) => linesManager.toggleReceiptSelection(id, true),
+    lines: linesManager.lines,
   })
 
   const freeTextCandidate = getFreeTextCandidate({

@@ -809,7 +809,7 @@ describe('GlobalSearch context actions', () => {
       expect(screen.getByText('Create bill (2 items)')).toBeInTheDocument()
 
       fireEvent.click(screen.getByText('Create bill (2 items)'))
-      expect(mockNavigate).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
+      expect(mockNavigate).toHaveBeenCalledWith('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
     })
 
     it('hides PO actions from Cmd+K when role is TECH', () => {
