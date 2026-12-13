@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseSearchAmount } from './invoice-list'
+import { parseSearchAmount, splitInvoiceStatusFilter } from './invoice-list'
 
 describe('parseSearchAmount', () => {
   it.each([
@@ -14,5 +14,21 @@ describe('parseSearchAmount', () => {
     ['1.2.3', null],
   ])('WHEN the search is %s THEN the exact amount is %s', (search, amount) => {
     expect(parseSearchAmount(search)).toBe(amount)
+  })
+})
+
+describe('splitInvoiceStatusFilter', () => {
+  const split = (value: string) => splitInvoiceStatusFilter([{ field: 'status', value }])
+
+  it.each(['draft', 'DRAFT', 'Draft'])('WHEN the status is %s THEN it is the known DRAFT filter and nothing is unknown', (value) => {
+    expect(split(value)).toMatchObject({ known: ['DRAFT'], unknown: [], chipValue: 'DRAFT', single: 'DRAFT' })
+  })
+
+  it('WHEN the status is bogus THEN it stays unknown and no filter is applied', () => {
+    expect(split('bogus')).toMatchObject({ known: [], unknown: ['bogus'], chipValue: undefined, single: undefined })
+  })
+
+  it('WHEN known and unknown values are mixed THEN only the known ones are normalised and applied', () => {
+    expect(split('draft,Bogus,paid')).toMatchObject({ known: ['DRAFT', 'PAID'], unknown: ['Bogus'] })
   })
 })

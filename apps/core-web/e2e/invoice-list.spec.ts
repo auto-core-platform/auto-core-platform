@@ -378,6 +378,55 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       expect(problems).toEqual([]);
     });
 
+    test('WHEN ?filter_status=draft is opened THEN the list is filtered to drafts and no banner shows (desktop and 375px)', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const requests = await mockStatusList(page);
+      await openList(page, '?filter_status=draft');
+
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      await expect(page.getByText('RE-2026-0101')).toHaveCount(0);
+      await expect(page.getByText('Unbekannter Statusfilter ignoriert')).toHaveCount(0);
+      await expect(page.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
+      expect(cursorStatuses(requests)).toContain('DRAFT');
+      await testInfo.attach('aut-2266-status-filter-lowercase-draft-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      await expect(page.getByText('Unbekannter Statusfilter ignoriert')).toHaveCount(0);
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach('aut-2266-status-filter-lowercase-draft-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+      expect(problems).toEqual([]);
+    });
+
+    test('WHEN ?filter_status=DRAFT is opened THEN no banner shows (unchanged by AUT-2266)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await mockStatusList(page);
+      await openList(page, '?filter_status=DRAFT');
+
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      await expect(page.getByText('Unbekannter Statusfilter ignoriert')).toHaveCount(0);
+      await testInfo.attach('aut-2266-status-filter-uppercase-draft-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN ?filter_status=bogus is opened THEN the banner shows and the filter is ignored (desktop and 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const requests = await mockStatusList(page);
+      await openList(page, '?filter_status=bogus');
+
+      await expect(page.getByText('Unbekannter Statusfilter ignoriert')).toBeVisible();
+      await expect(page.getByText('RE-2026-0101')).toBeVisible();
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      expect(cursorStatuses(requests).every((status) => status === null || status === '')).toBe(true);
+      await testInfo.attach('aut-2266-status-filter-bogus-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(page.getByText('Unbekannter Statusfilter ignoriert')).toBeVisible();
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach('aut-2266-status-filter-bogus-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
     test('WHEN the quick filters Entwürfe, Offen and Überfällig are toggled THEN the URL, the request (with the derived OPEN and OVERDUE statuses) and the count follow and the chips are 44px high at 375px', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
       await page.setViewportSize({ width: 1280, height: 800 });
