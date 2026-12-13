@@ -366,6 +366,14 @@ export function WorkshopHoursSettingsPanel() {
   )
 }
 
+/** Stored-but-all-past lists say so instead of claiming nothing is stored, and offer no second import. */
+function holidayEmptyState(t: TFunction<'settings'>, importAction: React.ReactNode, nothingStored: boolean) {
+  return {
+    message: t(nothingStored ? 'workshopHours.holidays.empty' : 'workshopHours.holidays.noUpcoming'),
+    action: importAction,
+  }
+}
+
 function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
   const deleteHolidayMutation = useDeleteWorkshopHoliday()
   const importHolidaysMutation = useImportWorkshopHolidays()
@@ -490,10 +498,7 @@ function WorkshopHolidaysSection({
         </div>
         <DataTable
           columns={holidayColumns}
-          emptyState={{
-            message: showEmptyImport ? t('workshopHours.holidays.empty') : t('workshopHours.holidays.noUpcoming'),
-            action: canManage && showEmptyImport ? importButton : undefined,
-          }}
+          emptyState={holidayEmptyState(t, showEmptyImport && canManage ? importButton : undefined, showEmptyImport)}
           data={rows}
           pageCount={pageCount}
           isLoading={isLoadingHolidays}
