@@ -216,6 +216,8 @@
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Hebebühne zugewiesen",
     "bayUnassigned": "Hebebühnenzuweisung entfernt",
+    "movedToast": "{{orderNumber}} → {{target}}",
+    "undoMove": "Rückgängig",
     "a11y": {
       "orderFallback": "Werkstattauftrag",
       "unknownColumn": "eine unbekannte Spalte",
@@ -1384,7 +1386,16 @@
       "overdueSince": "Überfällig seit {{date}}",
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
-      "noLaborTime": "Keine Vorgabezeit"
+      "noLaborTime": "Keine Vorgabezeit",
+      "details": {
+        "open": "Details zu {{order}}",
+        "start": "Start",
+        "customer": "Kunde",
+        "vehicle": "Fahrzeug",
+        "mechanic": "Mechaniker",
+        "tasks": "Aufgaben",
+        "noTasks": "Keine Aufgaben"
+      }
     },
     "page": {
       "title": "Werkstattkapazität",
@@ -1484,7 +1495,12 @@
     "searchTitle": "Annahme-Suche",
     "searchPlaceholder": "FIN, Kennzeichen, Kunde",
     "searching": "Suche…",
-    "vehicleMeta": "FIN: {{vin}} | Kennzeichen: {{plate}}",
+    "vin": "FIN: {{vin}}",
+    "noPlate": "Ohne Kennzeichen",
+    "lastVisit": "Letzter Besuch: {{date}}",
+    "lastVisitKm": "Letzter Besuch: {{date}} · {{km}}",
+    "vehicleCount_one": "{{count}} Fahrzeug",
+    "vehicleCount_other": "{{count}} Fahrzeuge",
     "vehicles": "Fahrzeuge",
     "owner": "Halter: {{name}}",
     "startService": "Service starten",
@@ -1621,7 +1637,10 @@
         "ESTIMATE_AMOUNT_MISMATCH": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
         "ESTIMATE_DECISION_TIME_INVALID": "Der Zeitpunkt der Entscheidung muss nach dem Versand liegen und darf nicht in der Zukunft liegen.",
         "ESTIMATE_DECISION_CONFLICT": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
-        "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
+        "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
+        "ESTIMATE_NOTE_REQUIRED": "Bitte eine Notiz erfassen.",
+        "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Name und Bestätigung des Kunden gehören zusammen.",
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Die Bestätigung am Gerät gibt es nur persönlich."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "Der Auftrag weicht derzeit nicht vom Kostenvoranschlag ab.",
@@ -1650,7 +1669,13 @@
       "notePlaceholder": "Was der Kunde gesagt hat, zum Beispiel Termin oder Rückfragen",
       "cancel": "Abbrechen",
       "submit": "Bestätigung speichern",
-      "submitFailed": "Bestätigung konnte nicht erfasst werden."
+      "submitFailed": "Bestätigung konnte nicht erfasst werden.",
+      "counterTitle": "Kunde bestätigt am Gerät",
+      "counterName": "Name des Kunden",
+      "counterNamePlaceholder": "Vor- und Nachname",
+      "noteOptional": "Notiz (optional)",
+      "counterConfirmApproved": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
+      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier"
     },
     "overrun": {
       "title": "Kunden über Mehrbedarf informiert",
@@ -1712,7 +1737,9 @@
       "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
       "advisorApproved": "Die Freigabe {{genitive}} wurde vom Berater erfasst{{channel}}",
-      "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}"
+      "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
+      "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät freigegeben",
+      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
     },
     "overrunDetected": "Mehrbedarf gegenüber {{dative}} festgestellt",
     "overrunNotice": "Der Kunde wurde über den Mehrbedarf gegenüber {{dative}} informiert{{channel}}",
@@ -2120,6 +2147,8 @@
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
     "sendToCustomer": "An Kunden senden",
     "pdfGenerating": "PDF wird erstellt…",
+    "pdfGenerationFailed": "PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).",
+    "pdfRetry": "Erneut versuchen",
     "pdfDownload": "PDF herunterladen",
     "previewAction": "Vorschau",
     "previewTitle": "Vorschau · Version {{version}}",
@@ -2577,10 +2606,13 @@
     "totalNet": "Summe netto",
     "tax": "USt.",
     "totalGross": "Summe brutto",
-    "validUntil": "Gültig bis {{date}} Uhr",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",
     "b2cAccepted": "Ich bestätige die unverbindliche Erklärung für Verbraucher (KSchG § 5 Abs. 2).",
+    "missing": "Noch nötig: {{items}}",
+    "missingLegal": "Hinweise bestätigen",
+    "missingB2c": "Erklärung bestätigen",
+    "missingName": "Namen eintragen",
     "fullName": "Vollständiger Name",
     "approve": "Kostenvoranschlag annehmen",
     "decline": "Ablehnen",
@@ -2822,6 +2854,8 @@
     "slot": "Termin",
     "bay": "Hebebühne",
     "holdUntil": "Reserviert bis",
+    "expired": "Abgelaufen",
+    "expiresIn": "Läuft in {{duration}} ab",
     "accept": "Annehmen",
     "reschedule": "Anderer Termin",
     "rescheduleTitle": "Anderen Termin annehmen?",

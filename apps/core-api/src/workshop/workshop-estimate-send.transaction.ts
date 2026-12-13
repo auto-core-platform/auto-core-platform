@@ -73,6 +73,20 @@ export async function commitSendVersionInTx(
     validUntilOverride: options.validUntilOverride,
   });
 
+  // The highest earlier version that really went out, whatever became of it (approved, declined, expired).
+  const replaced =
+    version.version > 1
+      ? await tx.workshopEstimateVersion.findFirst({
+          where: {
+            tenant_id: scope.tenantId,
+            estimate_id: version.estimate_id,
+            version: { lt: version.version },
+            sent_at: { not: null },
+          },
+          orderBy: { version: 'desc' },
+          select: { version: true, sent_at: true },
+        })
+      : null;
   await tx.workshopEstimateVersion.updateMany({
     where: {
       tenant_id: scope.tenantId,
@@ -148,5 +162,14 @@ export async function commitSendVersionInTx(
     approvalBaseUrl,
     validUntil,
     issuedAt,
+    revision:
+      replaced?.sent_at != null
+        ? {
+            version: version.version,
+            replacesVersion: replaced.version,
+            replacesSentAt: replaced.sent_at,
+            totalGross: totals.total_gross,
+          }
+        : null,
   });
 }

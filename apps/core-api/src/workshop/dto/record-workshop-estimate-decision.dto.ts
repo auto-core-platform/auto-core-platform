@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EstimateCustomerReaction } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsISO8601,
   IsOptional,
@@ -45,13 +46,41 @@ export class RecordWorkshopEstimateDecisionDto {
   @Matches(WORKSHOP_AMOUNT_PATTERN)
   amount_quoted_gross!: string;
 
-  @ApiProperty({ minLength: 3, maxLength: 500 })
+  @ApiPropertyOptional({
+    minLength: 3,
+    maxLength: 500,
+    description:
+      'Required unless the customer confirmed in person on the device (customer_name and customer_confirmed).',
+  })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
+  @IsOptional()
   @IsString()
   @Length(3, 500)
-  note!: string;
+  note?: string;
+
+  @ApiPropertyOptional({
+    minLength: 2,
+    maxLength: 120,
+    description:
+      'Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed.',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsOptional()
+  @IsString()
+  @Length(2, 120)
+  customer_name?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  customer_confirmed?: boolean;
 
   @ApiPropertyOptional({ enum: EstimateCustomerReaction })
   @IsOptional()

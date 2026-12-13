@@ -55,7 +55,7 @@ test.describe('AUT-1872: Workshop board drop in own column', () => {
     await page.mouse.up()
 
     await expect(column.getByTestId('workshop-order-card-o1')).toBeVisible()
-    await expect(page.getByText('Mechaniker zugewiesen')).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     await page.waitForTimeout(500)
     expect(assignRequests).toEqual([])
     expect(errors).toEqual([])

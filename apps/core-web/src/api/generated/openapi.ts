@@ -13481,6 +13481,12 @@ export interface components {
             /** @enum {string} */
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
+            /** @example VW Golf */
+            vehicleLabel: string | null;
+            customerName: string | null;
+            mechanicName: string | null;
+            /** @description Task titles of the order. */
+            taskTitles: string[];
             /**
              * @description This day's share of the order's LABOR hours.
              * @example 2.5
@@ -13669,6 +13675,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        WorkshopSearchLastVisitDto: {
+            /** Format: date-time */
+            date: string;
+            odometer: number | null;
+        };
         WorkshopSearchVehicleDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -13737,6 +13748,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerVehicleDto: {
             /**
@@ -13806,6 +13818,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerDto: {
             /**
@@ -14815,6 +14828,8 @@ export interface components {
             decision: "APPROVED" | "DECLINED" | null;
             /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
+            /** @description Name the customer typed on the device at the counter. Set for an in-person approval only. */
+            customer_name?: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -14995,7 +15010,12 @@ export interface components {
              * @example 192.00
              */
             amount_quoted_gross: string;
-            note: string;
+            /** @description Required unless the customer confirmed in person on the device (customer_name and customer_confirmed). */
+            note?: string;
+            /** @description Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed. */
+            customer_name?: string;
+            /** @description The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name. */
+            customer_confirmed?: boolean;
             /** @enum {string} */
             customer_reaction?: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             /**

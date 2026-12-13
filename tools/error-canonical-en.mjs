@@ -1,5 +1,7 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  ONLINE_BOOKING_REQUEST_ACCEPTED: "Already accepted by a colleague ({{orderNumber}}).",
+  ONLINE_BOOKING_REQUEST_EXPIRED: "The reservation for this request has expired.",
   PURCHASE_INVOICE_CANCEL_REASON_REQUIRED: "Please enter a reason for the cancellation.",
   PURCHASE_INVOICE_HAS_PAYMENTS: "The bill has payments. Cancel the payments first.",
   PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",

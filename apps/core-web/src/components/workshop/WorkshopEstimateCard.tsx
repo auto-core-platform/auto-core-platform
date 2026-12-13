@@ -22,6 +22,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { Button } from '@/components/ui/button'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
@@ -584,7 +585,15 @@ function useVersionAnchor(version: number) {
   return { id, ref, className }
 }
 
-function VersionDetails({ version }: { version: WorkshopEstimateVersionSummary }) {
+function VersionDetails({
+  version,
+  isRetryBusy,
+  onRetry,
+}: {
+  version: WorkshopEstimateVersionSummary
+  isRetryBusy: boolean
+  onRetry: () => void
+}) {
   const { t } = useTranslation('workshop')
   return (
     <div className='min-w-0 space-y-1'>
@@ -600,9 +609,19 @@ function VersionDetails({ version }: { version: WorkshopEstimateVersionSummary }
         </p>
       )}
       {version.pdf_generation_error && (
-        <p className='text-xs text-destructive' role='alert'>
-          {version.pdf_generation_error}
-        </p>
+        <div className='flex flex-wrap items-center gap-2'>
+          <p className='text-xs text-destructive' role='alert'>{t('estimateCard.pdfGenerationFailed')}</p>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            className={estimatePhoneButton}
+            disabled={isRetryBusy}
+            onClick={onRetry}
+          >
+            {t('estimateCard.pdfRetry')}
+          </Button>
+        </div>
       )}
     </div>
   )
@@ -637,7 +656,7 @@ function VersionRow({
 
   return (
     <li ref={anchorRef} id={anchorId} className={anchorClassName} data-testid={anchorId}>
-      <VersionDetails version={version} />
+      <VersionDetails version={version} isRetryBusy={isDownloadBusy} onRetry={onDownload} />
 
       <div className='flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-4'>
         <VersionTotal version={version} liveDraftTotal={liveDraftTotal} />
@@ -896,6 +915,7 @@ function useEstimatePdfDownload(estimate: WorkshopEstimate | null, t: TFunction<
     },
   })
 
+  const queryClient = useQueryClient()
   const [downloadingVersionId, setDownloadingVersionId] = useState<string | null>(null)
 
   const handleDownload = useCallback(async (version: WorkshopEstimateVersionSummary) => {
@@ -910,8 +930,10 @@ function useEstimatePdfDownload(estimate: WorkshopEstimate | null, t: TFunction<
       })
     } finally {
       setDownloadingVersionId(null)
+      // The render clears or sets pdf_generation_error: refetch so the error line matches.
+      void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.all })
     }
-  }, [estimate, pdfDownload])
+  }, [estimate, pdfDownload, queryClient])
 
   const onDownloadSync = useCallback((version: WorkshopEstimateVersionSummary) => void handleDownload(version), [handleDownload])
   return { downloadingVersionId, onDownloadSync }

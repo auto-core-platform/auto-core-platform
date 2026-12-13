@@ -9,7 +9,10 @@
       "subject": "Estimate {{estimateNumber}}",
       "intro": "we have prepared estimate {{estimateNumber}} for your vehicle {{vehicleLabel}}.",
       "link": "You can view the estimate at the following link: {{approvalUrl}}",
-      "validity": "The estimate is valid until {{validUntil}}. Please review it at your convenience. {{contactSentence}}"
+      "validity": "The estimate is valid until {{validUntil}}. Please review it at your convenience. {{contactSentence}}",
+      "revisedSubject": "Updated estimate {{estimateNumber}} (version {{version}})",
+      "revisedIntro": "Your estimate {{estimateNumber}} for your vehicle {{vehicleLabel}} has been updated (version {{version}}, replaces version {{replacesVersion}} of {{replacesSentAt}}). New amount: {{totalGross}} gross.",
+      "revisedLink": "You can view the updated version at the following link: {{approvalUrl}}"
     },
     "estimateApprovalConfirmed": {
       "subject": "Confirmation of your approval: estimate {{estimateNumber}}",

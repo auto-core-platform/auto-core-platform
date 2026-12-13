@@ -25,6 +25,7 @@ import {
   withShopSupplies,
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
 
 export const DEFAULT_VAT_RATE = new Prisma.Decimal(
   resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
@@ -253,6 +254,7 @@ export async function findWorkshopOrderForDraftInvoice(
       tasks: {
         include: {
           line_items: {
+            orderBy: WORKSHOP_LINE_ITEM_ORDER,
             include: {
               parts_reservations: {
                 select: {
@@ -414,13 +416,6 @@ function compareWorkshopTasksForInvoice(
   return a.id.localeCompare(b.id);
 }
 
-function compareWorkshopLineItemsForInvoice(
-  a: { id: string },
-  b: { id: string },
-): number {
-  return a.id.localeCompare(b.id);
-}
-
 function comparePackageLines(
   a: { id: string; createdAt?: Date },
   b: { id: string; createdAt?: Date },
@@ -468,7 +463,7 @@ export function sortedBillableLinesOfTask<
           line.part_execution_status !==
           WorkshopPartLineExecutionStatus.CANCELLED,
       )
-      .sort(compareWorkshopLineItemsForInvoice),
+      .sort(comparePackageLines),
   );
 }
 

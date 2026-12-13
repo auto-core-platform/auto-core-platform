@@ -32,6 +32,13 @@ export type CapacityOrderRow = {
   /** Site-local day the order's planned hours count against. */
   localDate: string;
   plate: string | null;
+  /** Vehicle make and model; null when unknown. */
+  vehicleLabel: string | null;
+  /** Company name, else the person name; null without a customer. */
+  customerName: string | null;
+  mechanicName: string | null;
+  /** Task titles in order, for the chip and its detail popover. */
+  taskTitles: string[];
   /** Share of the order's labor hours that falls on `localDate`. */
   plannedLaborHours: Prisma.Decimal;
   /** POSITIONS = LABOR line items; APPOINTMENT = no positions, appointment window counted. */
@@ -63,9 +70,15 @@ export type CapacitySourceOrder = {
   mechanic_id: string | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
-  vehicle: { plate: string | null };
+  vehicle: { plate: string | null; make?: string; model?: string };
+  customer?: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null;
+  mechanic?: { name: string } | null;
   /** LABOR line items only; the query filters the type. */
-  tasks: { line_items: { quantity: Prisma.Decimal }[] }[];
+  tasks: { title?: string; line_items: { quantity: Prisma.Decimal }[] }[];
 };
 
 export type CapacityWindow = {
@@ -261,6 +274,10 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     status: order.status,
     occupancyKind: order.occupancyKind,
     plate: order.plate,
+    vehicleLabel: order.vehicleLabel,
+    customerName: order.customerName,
+    mechanicName: order.mechanicName,
+    taskTitles: order.taskTitles,
     plannedLaborHours: roundHours(order.plannedLaborHours),
     plannedHoursSource: order.plannedHoursSource,
     dayIndex: order.dayIndex,
@@ -327,6 +344,7 @@ export function toCapacityOrderRows(
       mechanicId: order.mechanic_id ?? null,
       localDate: share.date,
       plate: order.vehicle.plate,
+      ...orderLabels(order),
       plannedLaborHours: share.hours,
       plannedHoursSource: source,
       dayIndex: share.dayIndex,
@@ -334,6 +352,25 @@ export function toCapacityOrderRows(
       scheduledStartAt: scheduled,
       carriedOverFrom: carriedOver ? startDate : null,
     }));
+}
+
+/** Display labels of an order for the chip: vehicle, customer, mechanic and task titles. */
+function orderLabels(
+  order: CapacitySourceOrder,
+): Pick<
+  CapacityOrderRow,
+  'vehicleLabel' | 'customerName' | 'mechanicName' | 'taskTitles'
+> {
+  const { vehicle, customer } = order;
+  const personName = customer
+    ? `${customer.first_name} ${customer.last_name}`.trim()
+    : '';
+  return {
+    vehicleLabel: `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim() || null,
+    customerName: customer?.company_name?.trim() || personName || null,
+    mechanicName: order.mechanic?.name ?? null,
+    taskTitles: order.tasks.flatMap((task) => (task.title ? [task.title] : [])),
+  };
 }
 
 /** Local dates from start to end (inclusive); a single day without a later end. */

@@ -31,6 +31,52 @@ const APPROVED_AT = new Date('2026-10-13T22:30:00Z');
 const INFORMAL_FORM = /\b(du|dich|dir|dein\w*|euch|euer\w*)\b/i;
 
 describe('customer email templates (AUT-356 phase 3)', () => {
+  it('renders a revised estimate with version, replaced version, date and new amount (AUT-1930, DE)', () => {
+    const draft = renderEstimateSentEmail({
+      ...RECIPIENT,
+      estimateNumber: 'KV-2026-0005',
+      vehicleLabel: 'VW Golf VII',
+      approvalUrl: APPROVAL_URL,
+      validUntil: VALID_UNTIL,
+      revision: {
+        version: 2,
+        replacesVersion: 1,
+        replacesSentAt: APPROVED_AT,
+        totalGross: '456.00',
+      },
+    });
+
+    expect(draft.subject).toBe(
+      'Aktualisierter Kostenvoranschlag KV-2026-0005 (Version 2)',
+    );
+    expect(draft.text).toContain(
+      'wurde aktualisiert (Version 2, ersetzt Version 1 vom 14.10.2026). Neuer Betrag: 456,00\u00a0€',
+    );
+    expect(draft.text).toContain(APPROVAL_URL);
+    expect(draft.text).not.toContain('erstellt.');
+  });
+
+  it('renders a revised estimate in English (AUT-1930)', () => {
+    const draft = renderEstimateSentEmail({
+      ...RECIPIENT,
+      documentLocale: 'en',
+      estimateNumber: 'KV-2026-0005',
+      vehicleLabel: 'VW Golf VII',
+      approvalUrl: APPROVAL_URL,
+      validUntil: VALID_UNTIL,
+      revision: {
+        version: 3,
+        replacesVersion: 2,
+        replacesSentAt: APPROVED_AT,
+        totalGross: '1234.50',
+      },
+    });
+
+    expect(draft.subject).toBe('Updated estimate KV-2026-0005 (version 3)');
+    expect(draft.text).toContain('version 3, replaces version 2 of 14.10.2026');
+    expect(draft.text).toContain('New amount: €1,234.50 gross');
+  });
+
   it('renders the estimate-sent draft in the Sie form, linking the estimate with its validity date', () => {
     const draft = renderEstimateSentEmail({
       ...RECIPIENT,

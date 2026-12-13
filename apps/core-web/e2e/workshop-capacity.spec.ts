@@ -17,6 +17,10 @@ type DemoOrder = {
   dayCount?: number
   carriedOverFrom?: string
   hoursSource?: 'POSITIONS' | 'APPOINTMENT'
+  vehicle?: string
+  customer?: string
+  mechanic?: string
+  tasks?: string[]
 }
 
 const WEEK_DAYS = [
@@ -32,7 +36,7 @@ const WEEK_DAYS = [
 const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
   'Bay 1': {
     '2026-10-12': [
-      { id: 'demo-101', number: 'WO-DEMO-101', status: 'SCHEDULED', plate: 'W 123 AB', hours: 2.5, start: '2026-10-12T06:00:00.000Z' },
+      { id: 'demo-101', number: 'WO-DEMO-101', status: 'SCHEDULED', plate: 'W 123 AB', hours: 2.5, start: '2026-10-12T06:00:00.000Z', vehicle: 'VW Golf', customer: 'Johanna Huber', mechanic: 'Lukas Hofer', tasks: ['Kupplung wechseln', 'Ölwechsel'] },
       { id: 'demo-102', number: 'WO-DEMO-102', status: 'INTAKE', plate: 'W 456 CD', hours: 4, start: '2026-10-12T09:00:00.000Z' },
     ],
     '2026-10-13': [
@@ -90,6 +94,10 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate =
       status: order.status,
       occupancyKind: 'BOOKING',
       plate: order.plate,
+      vehicleLabel: order.vehicle ?? null,
+      customerName: order.customer ?? null,
+      mechanicName: order.mechanic ?? null,
+      taskTitles: order.tasks ?? [],
       plannedLaborHours: order.hours,
       plannedHoursSource: order.hoursSource ?? 'POSITIONS',
       dayIndex: order.dayIndex ?? 1,
@@ -177,6 +185,10 @@ function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12
           status: order.status,
           occupancyKind: 'BOOKING',
           plate: order.plate,
+          vehicleLabel: null,
+          customerName: null,
+          mechanicName: null,
+          taskTitles: [],
           plannedLaborHours: order.hours,
           plannedHoursSource: order.hoursSource ?? 'POSITIONS',
           scheduledStartAt: order.start,
@@ -203,6 +215,10 @@ const MECHANIC_ORDER = {
   status: 'SCHEDULED',
   occupancyKind: 'BOOKING',
   plate: 'W 100 LH',
+  vehicleLabel: null,
+  customerName: null,
+  mechanicName: null,
+  taskTitles: [],
   plannedLaborHours: 6,
   dayIndex: 1,
   dayCount: 1,
@@ -568,6 +584,46 @@ test.describe('Workshop capacity week board', () => {
           })
         })
       }
+    })
+  }
+
+  for (const device of [
+    { name: 'desktop-1280', viewport: { width: 1280, height: 900 }, touch: false },
+    { name: 'tablet-768', viewport: { width: 768, height: 1024 }, touch: true },
+  ]) {
+    test.describe(`AUT-1911 ${device.name}`, () => {
+      test.use({ viewport: device.viewport, hasTouch: device.touch })
+
+      test(`WHEN the week is opened at ${device.name} THEN start time, customer, mechanic and first task show without hover and the details open by tap`, async ({ page }, testInfo) => {
+        const { consoleErrors, failedResponses } = collectFlowErrors(page)
+        await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-12')
+        await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+        const chip = page.getByRole('link', { name: /WO-DEMO-101/ }).first()
+        await expect(chip).toBeVisible()
+        await expect(chip.getByTestId('capacity-chip-customer')).toHaveText('Johanna Huber')
+        await expect(chip.getByTestId('capacity-chip-mechanic')).toHaveText('LH')
+        await expect(chip.getByTestId('capacity-chip-task')).toHaveText('Kupplung wechseln')
+        await expect(chip.getByTestId('capacity-chip-meta')).toContainText(/\d{2}:\d{2}/)
+        // Readable on screen, not just in the DOM: the customer keeps a readable width.
+        const customer = chip.getByTestId('capacity-chip-customer')
+        // The customer may be shortened with an ellipsis, but must keep a readable width (not "J.").
+        expect((await customer.boundingBox())!.width).toBeGreaterThanOrEqual(60)
+
+        const trigger = page.getByRole('button', { name: /WO-DEMO-101/ }).first()
+        if (device.touch) await trigger.tap()
+        else await trigger.click()
+        const details = page.getByTestId('capacity-chip-details')
+        await expect(details).toBeVisible()
+        await expect(details).toContainText('VW Golf · W 123 AB')
+        await expect(details).toContainText('Ölwechsel')
+        expect(consoleErrors).toEqual([])
+        expect(failedResponses).toEqual([])
+        await testInfo.attach(`capacity-chip-details-de-${device.viewport.width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      })
     })
   }
 

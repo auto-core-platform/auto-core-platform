@@ -35,13 +35,6 @@ export function compareWorkshopTasksForBilling(a: WorkshopTask, b: WorkshopTask)
   return a.id.localeCompare(b.id)
 }
 
-export function compareWorkshopLineItemsForBilling(
-  a: WorkshopTaskLineItem,
-  b: WorkshopTaskLineItem,
-): number {
-  return a.id.localeCompare(b.id)
-}
-
 export interface CheckoutLineRow {
   rowKey: string
   taskId: string
@@ -53,7 +46,6 @@ export function buildBillableCheckoutLineRows(tasks: WorkshopTask[]): CheckoutLi
   return sortedTasks.flatMap((task) =>
     [...(task.lineItems ?? [])]
       .filter(isBillableWorkshopCheckoutLine)
-      .sort(compareWorkshopLineItemsForBilling)
       .map((lineItem, index) => ({
         rowKey: `${task.id}:${lineItem.id ?? `idx-${index}`}`,
         taskId: task.id,
