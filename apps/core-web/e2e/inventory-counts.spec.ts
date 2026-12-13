@@ -143,7 +143,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
       if (mock.blockPost) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
       }
-      mock.count = countIn('POSTED')
+      mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
     } else if (key === `POST /${COUNT_ID}/cancel`) {
       const body = request.postDataJSON() as { reason?: string } | null
       mock.cancelBodies.push(body)
@@ -416,7 +416,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('dialog').getByRole('button', { name: DE_COMMON_ACTIONS.close, exact: true }).first().click()
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
-    await expect(page.getByText(DE_STATUS.POSTED, { exact: true })).toBeVisible()
+    await expect(page.getByText(DE_STATUS.POSTED, { exact: true }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
   })
 
@@ -491,6 +491,27 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toBeDisabled()
     await attach(page, testInfo, 'inventory-count-post-preview-error-de-375')
+  })
+
+  test('AUT-2133: posting confirms the number of corrections and posted lines link to the item ledger', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-ledger-link')).toHaveCount(0)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    await expect(page.getByText('2 Korrekturen gebucht.')).toBeVisible()
+    await expect(page.getByTestId('inventory-count-history-posted')).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-post-toast-de-375')
+
+    const link = page.getByTestId('inventory-count-ledger-link').first()
+    await expect(link).toHaveText('Buchung ansehen')
+    await expect(link).toHaveAttribute('href', /\/inventory\/[^/]+\/ledger$/)
+    await link.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-posted-ledger-link-de-375')
+    expect(flow.errors).toEqual([])
   })
 
   test('Scenario 4: a back-office user without stock.adjust does not see Buchen', async ({ page }, testInfo) => {
