@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import GewaehrleistungDueList from './GewaehrleistungDueList'
@@ -354,7 +354,10 @@ describe('GewaehrleistungDueList site scope (AUT-1781)', () => {
 
     await waitFor(() => expect(screen.getByText(/Standort: Alle Standorte/)).toBeInTheDocument())
     expect(vi.mocked(dueListApi.useGewaehrleistungDueListState).mock.calls.at(-1)?.[3]).toBe('ALL')
-    expect(screen.getAllByText('Graz').length).toBeGreaterThan(0)
+    expect(screen.getByRole('columnheader', { name: 'Standort' })).toBeInTheDocument()
+    const grazRow = screen.getByText('G-GW20').closest('tr')
+    expect(grazRow).not.toBeNull()
+    expect(within(grazRow as HTMLElement).getByText('Graz')).toBeInTheDocument()
   })
 
   it('offers no site filter to a user with one site', () => {

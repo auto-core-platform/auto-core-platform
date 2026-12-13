@@ -130,7 +130,7 @@ export class GewaehrleistungDueCursorListService {
         const siteIds = await this.resolveSiteIds(query.siteId, siteId);
         return cappedGewaehrleistungDueListCount(
           tx,
-          { tenantId, siteId },
+          { tenantId, siteIds },
           buildGewaehrleistungDueCursorWhere(
             tenantId,
             siteIds,
