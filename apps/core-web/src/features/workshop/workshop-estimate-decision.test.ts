@@ -1,9 +1,15 @@
 import { describe, expect, it, beforeAll } from 'vitest'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
+  buildDecisionBody,
+  counterProofOf,
+  counterState,
   describeApproval,
   estimateBadgeLabel,
   estimateStatusTone,
+  isCounterChannel,
+  isCustomerNameValid,
+  isNoteAcceptable,
   isRecordableNote,
   isSameGrossAmount,
   messageForErrorCode,
@@ -121,5 +127,88 @@ describe('messageForErrorCode', () => {
     )
     expect(messageForErrorCode(overrunNoticeErrorMessages(), 'UNKNOWN', 'Fallback')).toBe('Fallback')
     expect(messageForErrorCode(overrunNoticeErrorMessages(), undefined, 'Fallback')).toBe('Fallback')
+  })
+})
+
+describe('counter confirmation on the device (AUT-1931)', () => {
+  it('only the in-person channel has a counter confirmation', () => {
+    expect(isCounterChannel('IN_PERSON')).toBe(true)
+    expect(isCounterChannel('PHONE')).toBe(false)
+    expect(isCounterChannel('')).toBe(false)
+  })
+
+  it('needs a customer name of two to a hundred and twenty characters', () => {
+    expect(isCustomerNameValid(' A ')).toBe(false)
+    expect(isCustomerNameValid('Al')).toBe(true)
+    expect(isCustomerNameValid('x'.repeat(121))).toBe(false)
+  })
+
+  it('yields the proof for an in-person decision with name and confirmation, and trims the name', () => {
+    expect(counterProofOf({ channel: 'IN_PERSON', name: '  Maria Muster ', confirmed: true })).toEqual({
+      customer_name: 'Maria Muster',
+      customer_confirmed: true,
+    })
+  })
+
+  it('yields no proof without the confirmation, without a valid name or on another channel', () => {
+    expect(counterProofOf({ channel: 'IN_PERSON', name: 'Maria Muster', confirmed: false })).toBeNull()
+    expect(counterProofOf({ channel: 'IN_PERSON', name: 'M', confirmed: true })).toBeNull()
+    expect(counterProofOf({ channel: 'PHONE', name: 'Maria Muster', confirmed: true })).toBeNull()
+  })
+
+  it('makes the note optional only with the proof, and still checks a note that is given', () => {
+    expect(isNoteAcceptable('', false)).toBe(false)
+    expect(isNoteAcceptable('', true)).toBe(true)
+    expect(isNoteAcceptable('ab', true)).toBe(false)
+    expect(isNoteAcceptable('Termin Montag', false)).toBe(true)
+  })
+
+  it('has texts for the new refusal codes', () => {
+    const messages = recordDecisionErrorMessages()
+    expect(messages.ESTIMATE_NOTE_REQUIRED).toBe('Bitte eine Notiz erfassen.')
+    expect(messages.ESTIMATE_CUSTOMER_PROOF_INCOMPLETE).toBe('Name und Bestätigung des Kunden gehören zusammen.')
+    expect(messages.ESTIMATE_CUSTOMER_PROOF_CHANNEL).toBe('Die Bestätigung am Gerät gibt es nur persönlich.')
+  })
+})
+
+describe('counterState and buildDecisionBody', () => {
+  it('is usable when nothing was started or the proof is complete, not when it is half done', () => {
+    expect(counterState({ channel: 'IN_PERSON', name: '', confirmed: false }).usable).toBe(true)
+    expect(counterState({ channel: 'IN_PERSON', name: 'Maria Muster', confirmed: false }).usable).toBe(false)
+    const done = counterState({ channel: 'IN_PERSON', name: 'Maria Muster', confirmed: true })
+    expect(done).toMatchObject({ usable: true, noteOptional: true })
+    expect(counterState({ channel: 'PHONE', name: 'Maria Muster', confirmed: true }).usable).toBe(true)
+  })
+
+  it('leaves out an empty note, reaction and time, and carries the proof', () => {
+    const proof = counterProofOf({ channel: 'IN_PERSON', name: 'Maria Muster', confirmed: true })
+    expect(
+      buildDecisionBody({
+        decision: 'APPROVED',
+        channel: 'IN_PERSON',
+        amount: '216.00',
+        note: ' ',
+        reaction: '',
+        decidedAt: '',
+        proof,
+      }),
+    ).toEqual({
+      decision: 'APPROVED',
+      channel: 'IN_PERSON',
+      amount_quoted_gross: '216.00',
+      customer_name: 'Maria Muster',
+      customer_confirmed: true,
+    })
+    const full = buildDecisionBody({
+      decision: 'DECLINED',
+      channel: 'PHONE',
+      amount: '216.00',
+      note: ' Nein ',
+      reaction: 'DECLINED',
+      decidedAt: '2026-10-12T09:00',
+      proof: null,
+    })
+    expect(full).toMatchObject({ note: 'Nein', customer_reaction: 'DECLINED' })
+    expect(full.decided_at).toMatch(/^2026-10-12T/)
   })
 })

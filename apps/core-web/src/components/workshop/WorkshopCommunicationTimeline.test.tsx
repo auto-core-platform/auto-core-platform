@@ -223,6 +223,31 @@ describe('describeCommunication for AUT-355 entries', () => {
     ).toBe('Die Freigabe des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)')
   })
 
+  it('names the customer who confirmed on the device at the counter', () => {
+    expect(
+      describeCommunication(
+        entry({
+          kind: 'ESTIMATE_APPROVAL',
+          channel: 'IN_PERSON',
+          decision: 'APPROVED',
+          status: null,
+          customer_name: 'Maria Muster',
+        }),
+      ),
+    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+    expect(
+      describeCommunication(
+        entry({
+          kind: 'ESTIMATE_APPROVAL',
+          channel: 'IN_PERSON',
+          decision: 'DECLINED',
+          status: null,
+          customer_name: 'Maria Muster',
+        }),
+      ),
+    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät abgelehnt')
+  })
+
   it('describes an advisor-recorded refusal by email with its channel', () => {
     expect(
       describeCommunication(

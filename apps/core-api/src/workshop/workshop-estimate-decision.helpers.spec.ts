@@ -1,4 +1,7 @@
-import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import {
   EstimateApprovalChannel,
@@ -14,6 +17,7 @@ import {
   decisionToVersionStatus,
   appendEstimateDecisionDomainEvent,
   resolveAdvisorDecidedAt,
+  resolveAdvisorProof,
 } from './workshop-estimate-decision.helpers.js';
 
 const NOW = new Date('2026-10-14T10:00:00.000Z');
@@ -47,21 +51,29 @@ describe('assertVersionDecidable', () => {
 
   it('refuses a sent version whose validity has passed', () => {
     const response = conflictCode(() =>
-      assertVersionDecidable({ status: WorkshopEstimateStatus.SENT, valid_until: PAST }, NOW),
+      assertVersionDecidable(
+        { status: WorkshopEstimateStatus.SENT, valid_until: PAST },
+        NOW,
+      ),
     ) as unknown as { code: string };
     expect(response.code).toBe('ESTIMATE_VERSION_EXPIRED');
   });
 
   it('accepts a sent version that is still valid', () => {
     expect(() =>
-      assertVersionDecidable({ status: WorkshopEstimateStatus.SENT, valid_until: FUTURE }, NOW),
+      assertVersionDecidable(
+        { status: WorkshopEstimateStatus.SENT, valid_until: FUTURE },
+        NOW,
+      ),
     ).not.toThrow();
   });
 });
 
 describe('assertAmountQuoted', () => {
   it('accepts the gross total of the sent version to the cent', () => {
-    expect(() => assertAmountQuoted('192.00', new Prisma.Decimal('192.00'))).not.toThrow();
+    expect(() =>
+      assertAmountQuoted('192.00', new Prisma.Decimal('192.00')),
+    ).not.toThrow();
   });
 
   it('refuses another amount with 422 and the expected total', () => {
@@ -70,7 +82,9 @@ describe('assertAmountQuoted', () => {
       throw new Error('expected a 422');
     } catch (error) {
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
         code: 'ESTIMATE_AMOUNT_MISMATCH',
         expected_amount_gross: '192.00',
       });
@@ -78,7 +92,9 @@ describe('assertAmountQuoted', () => {
   });
 
   it('refuses a version without a total', () => {
-    const response = conflictCode(() => assertAmountQuoted('192.00', null)) as unknown as { code: string };
+    const response = conflictCode(() =>
+      assertAmountQuoted('192.00', null),
+    ) as unknown as { code: string };
     expect(response.code).toBe('ESTIMATE_VERSION_NOT_DECIDABLE');
   });
 });
@@ -86,11 +102,7 @@ describe('assertAmountQuoted', () => {
 describe('resolveAdvisorDecidedAt', () => {
   it('reads an explicit null as no time given, so the decision is recorded now', () => {
     expect(
-      resolveAdvisorDecidedAt(
-        null,
-        new Date('2026-10-14T09:00:00.000Z'),
-        NOW,
-      ),
+      resolveAdvisorDecidedAt(null, new Date('2026-10-14T09:00:00.000Z'), NOW),
     ).toEqual(NOW);
   });
 
@@ -108,7 +120,9 @@ describe('resolveAdvisorDecidedAt', () => {
     ['before the version was sent', '2026-10-09T11:00:00.000Z'],
     ['not a date', 'not-a-date'],
   ])('refuses a time %s with 422', (_label, value) => {
-    expect(() => resolveAdvisorDecidedAt(value, SENT_AT, NOW)).toThrow(UnprocessableEntityException);
+    expect(() => resolveAdvisorDecidedAt(value, SENT_AT, NOW)).toThrow(
+      UnprocessableEntityException,
+    );
   });
 });
 
@@ -131,6 +145,7 @@ describe('buildAdvisorApprovalData', () => {
       amountGross: '192.00',
       reaction: undefined,
       note: 'Telefonisch bestätigt',
+      customerName: null,
       recordedByUserId: 'user-1',
     });
 
@@ -146,10 +161,32 @@ describe('buildAdvisorApprovalData', () => {
       customer_reaction: null,
       recorded_by_user_id: 'user-1',
       note: 'Telefonisch bestätigt',
+      typed_full_name: null,
     });
     expect(data).not.toHaveProperty('ip_address');
     expect(data).not.toHaveProperty('user_agent');
     expect(data.amount_quoted_gross).toEqual(new Prisma.Decimal('192.00'));
+  });
+
+  it('stores the name the customer typed at the counter and no note', () => {
+    const data = buildAdvisorApprovalData({
+      tenantId: 'tenant-1',
+      versionId: 'version-1',
+      version,
+      decision: EstimateApprovalDecision.APPROVED,
+      channel: EstimateApprovalChannel.IN_PERSON,
+      decidedAt: NOW,
+      amountGross: '192.00',
+      reaction: undefined,
+      note: null,
+      customerName: 'Maria Muster',
+      recordedByUserId: 'user-1',
+    });
+    expect(data).toMatchObject({
+      channel: 'IN_PERSON',
+      typed_full_name: 'Maria Muster',
+      note: null,
+    });
   });
 
   it('refuses a version that has no sent snapshot to decide against', () => {
@@ -164,6 +201,7 @@ describe('buildAdvisorApprovalData', () => {
         amountGross: '192.00',
         reaction: undefined,
         note: 'Per E-Mail abgelehnt',
+        customerName: null,
         recordedByUserId: 'user-1',
       }),
     ).toThrow(ConflictException);
@@ -210,9 +248,9 @@ describe('assertReactionFits', () => {
     }
 
     expect(caught).toBeInstanceOf(UnprocessableEntityException);
-    expect((caught as UnprocessableEntityException).getResponse()).toMatchObject(
-      { code: 'ESTIMATE_REACTION_MISMATCH' },
-    );
+    expect(
+      (caught as UnprocessableEntityException).getResponse(),
+    ).toMatchObject({ code: 'ESTIMATE_REACTION_MISMATCH' });
   });
 
   it('refuses agreement on a refusal, and no response with any decision', () => {
@@ -227,8 +265,12 @@ describe('assertReactionFits', () => {
 
 describe('decisionToVersionStatus', () => {
   it('maps the decision to the version status it moves to', () => {
-    expect(decisionToVersionStatus(EstimateApprovalDecision.APPROVED)).toBe(WorkshopEstimateStatus.APPROVED);
-    expect(decisionToVersionStatus(EstimateApprovalDecision.DECLINED)).toBe(WorkshopEstimateStatus.DECLINED);
+    expect(decisionToVersionStatus(EstimateApprovalDecision.APPROVED)).toBe(
+      WorkshopEstimateStatus.APPROVED,
+    );
+    expect(decisionToVersionStatus(EstimateApprovalDecision.DECLINED)).toBe(
+      WorkshopEstimateStatus.DECLINED,
+    );
   });
 });
 
@@ -236,7 +278,9 @@ describe('appendEstimateDecisionDomainEvent', () => {
   it('appends only the durable domain event in the caller transaction', async () => {
     const tx = asFake<Prisma.TransactionClient>({});
     const domainEventStore = {
-      appendInTx: jest.fn().mockResolvedValue({ eventId: 'e1', sequence: BigInt(1) }),
+      appendInTx: jest
+        .fn()
+        .mockResolvedValue({ eventId: 'e1', sequence: BigInt(1) }),
     };
 
     await appendEstimateDecisionDomainEvent(tx, {
@@ -252,5 +296,96 @@ describe('appendEstimateDecisionDomainEvent', () => {
     });
 
     expect(domainEventStore.appendInTx).toHaveBeenCalled();
+  });
+});
+
+describe('resolveAdvisorProof', () => {
+  const unprocessableCode = (fn: () => void): string => {
+    try {
+      fn();
+    } catch (error) {
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      return (
+        (error as UnprocessableEntityException).getResponse() as {
+          code: string;
+        }
+      ).code;
+    }
+    throw new Error('expected an UnprocessableEntityException');
+  };
+
+  it('accepts the customer name and the confirmation in person without a note', () => {
+    expect(
+      resolveAdvisorProof({
+        channel: 'IN_PERSON',
+        note: undefined,
+        customerName: 'Maria Muster',
+        customerConfirmed: true,
+      }),
+    ).toEqual({ note: null, customerName: 'Maria Muster' });
+  });
+
+  it('keeps an optional note next to the customer proof', () => {
+    expect(
+      resolveAdvisorProof({
+        channel: 'IN_PERSON',
+        note: 'Termin Montag',
+        customerName: 'Maria Muster',
+        customerConfirmed: true,
+      }),
+    ).toEqual({ note: 'Termin Montag', customerName: 'Maria Muster' });
+  });
+
+  it('requires the note when there is no customer proof', () => {
+    expect(
+      unprocessableCode(() =>
+        resolveAdvisorProof({
+          channel: 'IN_PERSON',
+          note: undefined,
+          customerName: undefined,
+          customerConfirmed: undefined,
+        }),
+      ),
+    ).toBe('ESTIMATE_NOTE_REQUIRED');
+    expect(
+      resolveAdvisorProof({
+        channel: 'PHONE',
+        note: 'Telefonisch bestätigt',
+        customerName: undefined,
+        customerConfirmed: undefined,
+      }),
+    ).toEqual({ note: 'Telefonisch bestätigt', customerName: null });
+  });
+
+  it('refuses a name without the confirmation and the other way round', () => {
+    for (const [customerName, customerConfirmed] of [
+      ['Maria Muster', undefined],
+      ['Maria Muster', false],
+      [undefined, true],
+    ] as const) {
+      expect(
+        unprocessableCode(() =>
+          resolveAdvisorProof({
+            channel: 'IN_PERSON',
+            note: 'Notiz',
+            customerName,
+            customerConfirmed,
+          }),
+        ),
+      ).toBe('ESTIMATE_CUSTOMER_PROOF_INCOMPLETE');
+    }
+  });
+
+  it('refuses a confirmation on the device for the phone and email channels', () => {
+    expect(
+      unprocessableCode(() =>
+        resolveAdvisorProof({
+          channel: 'PHONE',
+          note: 'Notiz',
+          customerName: 'Maria Muster',
+          customerConfirmed: true,
+        }),
+      ),
+    ).toBe('ESTIMATE_CUSTOMER_PROOF_CHANNEL');
   });
 });

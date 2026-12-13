@@ -1625,7 +1625,10 @@
         "ESTIMATE_AMOUNT_MISMATCH": "The amount does not match the estimate total.",
         "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
         "ESTIMATE_DECISION_CONFLICT": "The estimate changed just now. Reload and try again.",
-        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
+        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
+        "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
+        "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Customer name and confirmation belong together.",
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "The job does not currently exceed the estimate.",
@@ -1654,7 +1657,13 @@
       "notePlaceholder": "What the customer said, e.g. appointment or questions",
       "cancel": "Cancel",
       "submit": "Save confirmation",
-      "submitFailed": "Could not record confirmation."
+      "submitFailed": "Could not record confirmation.",
+      "counterTitle": "Customer confirms on device",
+      "counterName": "Customer name",
+      "counterNamePlaceholder": "First and last name",
+      "noteOptional": "Note (optional)",
+      "counterConfirmApproved": "Customer agrees to the amount and confirms here",
+      "counterConfirmDeclined": "Customer declines the estimate and confirms here"
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -1716,7 +1725,9 @@
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
       "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
-      "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}"
+      "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
+      "counterApproved": "Customer {{name}} approved {{accusative}} on device",
+      "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",

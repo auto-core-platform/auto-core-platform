@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type {
   RecordWorkshopEstimateDecisionBody,
@@ -25,7 +26,10 @@ import {
   type AdvisorChannel,
   type CustomerReaction,
   type EstimateDecision,
-  isRecordableNote,
+  buildDecisionBody,
+  counterState,
+  isCounterChannel,
+  isNoteAcceptable,
   isSameGrossAmount,
   messageForErrorCode,
   normalizeGrossAmount,
@@ -53,6 +57,31 @@ export function RecordEstimateDecisionDialog({ version, onSubmit, onClose }: Rec
   )
 }
 
+/** Runs the submit and keeps its busy flag and the refusal text, so the form itself stays small. */
+function useRecordSubmit(onSubmit: (body: RecordWorkshopEstimateDecisionBody) => Promise<void>) {
+  const { t } = useTranslation('workshop')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const run = async (body: RecordWorkshopEstimateDecisionBody) => {
+    setSubmitting(true)
+    setError(null)
+    try {
+      await onSubmit(body)
+    } catch (caught: unknown) {
+      setError(
+        messageForErrorCode(
+          recordDecisionErrorMessages(),
+          getErrorCode(caught),
+          t('estimateDecision.record.submitFailed'),
+        ),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+  return { submitting, error, run }
+}
+
 function DecisionForm({
   version,
   onSubmit,
@@ -69,8 +98,9 @@ function DecisionForm({
   const [reaction, setReaction] = useState<CustomerReaction | ''>('')
   const [decidedAt, setDecidedAt] = useState('')
   const [note, setNote] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [customerName, setCustomerName] = useState('')
+  const [customerConfirmed, setCustomerConfirmed] = useState(false)
+  const { submitting, error, run } = useRecordSubmit(onSubmit)
 
   const reactionOptions = reactionOptionsFor(decision)
   /** A reaction that does not fit the new decision is cleared, so the form never sends one. */
@@ -81,32 +111,15 @@ function DecisionForm({
 
   const normalizedAmount = normalizeGrossAmount(amount)
   const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, version.total_gross)
-  const canSubmit = channel !== '' && amountMatches && isRecordableNote(note) && !submitting
+  const counter = counterState({ channel, name: customerName, confirmed: customerConfirmed })
+  const noteOptional = counter.noteOptional
+  const canSubmit = channel !== '' && amountMatches && isNoteAcceptable(note, noteOptional) && counter.usable && !submitting
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (channel === '' || normalizedAmount === null || !canSubmit) return
-    setSubmitting(true)
-    setError(null)
-    try {
-      await onSubmit({
-        decision,
-        channel,
-        amount_quoted_gross: normalizedAmount,
-        note: note.trim(),
-        ...(reaction !== '' ? { customer_reaction: reaction } : {}),
-        ...(decidedAt !== '' ? { decided_at: new Date(decidedAt).toISOString() } : {}),
-      })
-    } catch (caught: unknown) {
-      setError(
-        messageForErrorCode(
-          recordDecisionErrorMessages(),
-          getErrorCode(caught),
-          t('estimateDecision.record.submitFailed'),
-        ),
-      )
-    } finally {
-      setSubmitting(false)
-    }
+    void run(
+      buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof }),
+    )
   }
 
   return (
@@ -114,7 +127,7 @@ function DecisionForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
-        void handleSubmit()
+        handleSubmit()
       }}
     >
       <DialogHeader>
@@ -197,16 +210,16 @@ function DecisionForm({
         <p className="text-xs text-muted-foreground">{t('estimateDecision.record.decidedAtHint')}</p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="decision-note">{t('estimateDecision.record.note')}</Label>
-        <Textarea
-          id="decision-note"
-          className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder={t('estimateDecision.record.notePlaceholder')}
-        />
-      </div>
+      <CounterConfirmation
+        channel={channel}
+        decision={decision}
+        name={customerName}
+        confirmed={customerConfirmed}
+        onNameChange={setCustomerName}
+        onConfirmedChange={setCustomerConfirmed}
+      />
+
+      <NoteField value={note} optional={noteOptional} onChange={setNote} />
 
       {error && (
         <Alert variant="destructive" role="alert">
@@ -223,5 +236,68 @@ function DecisionForm({
         </Button>
       </DialogFooter>
     </form>
+  )
+}
+
+/** The customer enters their name and confirms on the device at the counter; this replaces the required note. */
+function CounterConfirmation({
+  channel,
+  decision,
+  name,
+  confirmed,
+  onNameChange,
+  onConfirmedChange,
+}: {
+  channel: AdvisorChannel | ''
+  decision: EstimateDecision
+  name: string
+  confirmed: boolean
+  onNameChange: (value: string) => void
+  onConfirmedChange: (value: boolean) => void
+}) {
+  const { t } = useTranslation('workshop')
+  if (!isCounterChannel(channel)) return null
+  return (
+    <fieldset className="space-y-3 rounded-md border p-3" data-testid="decision-counter-proof">
+      <legend className="px-1 text-sm font-medium">{t('estimateDecision.record.counterTitle')}</legend>
+      <div className="space-y-2">
+        <Label htmlFor="decision-customer-name">{t('estimateDecision.record.counterName')}</Label>
+        <Input
+          id="decision-customer-name"
+          className="h-11"
+          autoComplete="off"
+          value={name}
+          onChange={(event) => onNameChange(event.target.value)}
+          placeholder={t('estimateDecision.record.counterNamePlaceholder')}
+        />
+      </div>
+      <label htmlFor="decision-customer-confirmed" className="flex min-h-11 items-center gap-3 text-sm">
+        <Checkbox
+          id="decision-customer-confirmed"
+          className="h-6 w-6"
+          checked={confirmed}
+          onCheckedChange={(value) => onConfirmedChange(value === true)}
+        />
+        <span>{t(decision === 'APPROVED' ? 'estimateDecision.record.counterConfirmApproved' : 'estimateDecision.record.counterConfirmDeclined')}</span>
+      </label>
+    </fieldset>
+  )
+}
+
+function NoteField({ value, optional, onChange }: { value: string; optional: boolean; onChange: (value: string) => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="decision-note">
+        {optional ? t('estimateDecision.record.noteOptional') : t('estimateDecision.record.note')}
+      </Label>
+      <Textarea
+        id="decision-note"
+        className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={t('estimateDecision.record.notePlaceholder')}
+      />
+    </div>
   )
 }

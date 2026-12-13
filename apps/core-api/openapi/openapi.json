@@ -48862,6 +48862,11 @@
             "type": "string",
             "nullable": true,
             "description": "Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown."
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name the customer typed on the device at the counter. Set for an in-person approval only."
           }
         },
         "required": [
@@ -49546,7 +49551,18 @@
           "note": {
             "type": "string",
             "minLength": 3,
-            "maxLength": 500
+            "maxLength": 500,
+            "description": "Required unless the customer confirmed in person on the device (customer_name and customer_confirmed)."
+          },
+          "customer_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "description": "Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed."
+          },
+          "customer_confirmed": {
+            "type": "boolean",
+            "description": "The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name."
           },
           "customer_reaction": {
             "type": "string",
@@ -49567,8 +49583,7 @@
         "required": [
           "decision",
           "channel",
-          "amount_quoted_gross",
-          "note"
+          "amount_quoted_gross"
         ]
       },
       "RecordWorkshopOverrunNoticeDto": {
