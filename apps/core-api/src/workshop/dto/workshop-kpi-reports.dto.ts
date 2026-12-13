@@ -49,6 +49,19 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty({ type: String, nullable: true }) mechanic_name!: string | null;
   @ApiProperty() mechanic_inactive!: boolean;
   @ApiProperty() period!: string;
+  @ApiProperty({
+    description:
+      'First day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_start!: string;
+  @ApiProperty({
+    description: 'Last day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_end!: string;
+  @ApiProperty({
+    description: 'True when the report range cuts the week or month short.',
+  })
+  period_partial!: boolean;
   @ApiProperty() available_hours!: string;
   @ApiProperty({
     type: String,

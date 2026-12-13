@@ -47870,6 +47870,18 @@
           "period": {
             "type": "string"
           },
+          "period_start": {
+            "type": "string",
+            "description": "First day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_end": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_partial": {
+            "type": "boolean",
+            "description": "True when the report range cuts the week or month short."
+          },
           "available_hours": {
             "type": "string"
           },
@@ -47938,6 +47950,9 @@
           "mechanic_name",
           "mechanic_inactive",
           "period",
+          "period_start",
+          "period_end",
+          "period_partial",
           "available_hours",
           "attended_hours",
           "clocked_hours",

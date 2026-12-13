@@ -148,7 +148,7 @@ test.describe("AUT-1982: workshop KPI lead time", () => {
       await new AutoCorePage(page, "").navigate("/workshop/reports/kpis");
 
       const card = page.getByTestId("kpi-throughput-card");
-      await expect(card.getByText("2026-W48")).toBeVisible();
+      await expect(card.getByText("KW 48 · 23.–29.11.")).toBeVisible();
       await expect(card.getByRole("cell", { name: "36,50 h" })).toBeVisible();
       await expect(
         card.getByRole("cell", { name: "1,50 Tage" }).first(),

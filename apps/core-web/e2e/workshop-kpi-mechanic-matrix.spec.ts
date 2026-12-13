@@ -92,7 +92,7 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
 
       const matrix = page.getByTestId('kpi-matrix')
       await expect(matrix).toBeVisible()
-      await expect(matrix.getByRole('columnheader', { name: '2026-W44' })).toBeVisible()
+      await expect(matrix.getByRole('columnheader', { name: 'KW 44 · 26.10.–1.11.' })).toBeVisible()
       await expect(matrix.locator('tbody tr')).toHaveCount(2)
       await expect(matrix.getByTestId('kpi-matrix-column-sum')).toHaveCount(3)
       // Grok Bot: clocked 93 of 120 available hours; Auslastung is recomputed from the summed hours.
@@ -113,9 +113,9 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
     await choose(page, 'Perioden', 'Woche')
-    await page.getByRole('button', { name: 'Details Grok Bot 2026-W44' }).click()
+    await page.getByRole('button', { name: 'Details Grok Bot KW 44 · 26.10.–1.11.' }).click()
     const dialog = page.getByTestId('kpi-matrix-details')
-    await expect(dialog).toContainText('Grok Bot · 2026-W44')
+    await expect(dialog).toContainText('Grok Bot · KW 44 · 26.10.–1.11.')
     await expect(dialog).toContainText('Fakturiert')
     await attach(dialog, testInfo, 'aut1981-kpi-matrix-cell-details-de-1280')
   })
