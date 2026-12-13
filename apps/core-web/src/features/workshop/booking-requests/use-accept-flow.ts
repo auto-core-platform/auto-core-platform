@@ -13,6 +13,7 @@ import {
   VEHICLE_HAS_ACTIVE_ORDER_CODE,
 } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { parseOwnerConflict, type OwnerConflictVehicle } from '@/features/booking-requests/owner-conflict'
 import { withSlot, type RescheduleSlot } from './reschedule-slot'
 
 type OpenOrder = NonNullable<BookingRequestItem['openOrder']>
@@ -37,13 +38,17 @@ export function useAcceptFlow() {
   const [acceptId, setAcceptId] = useState<string | null>(null)
   const [reschedule, setReschedule] = useState(false)
   const [slot, setSlot] = useState<RescheduleSlot | null>(null)
+  // AUT-2330: a plate held by another customer keeps the dialog open and names the owner; the choice is retried with the vehicle.
+  const [ownerConflict, setOwnerConflict] = useState<{ vehicle: OwnerConflictVehicle; selection: AcceptBookingRequestPayload } | null>(null)
 
   const open = (id: string, withSlot: boolean) => {
+    setOwnerConflict(null)
     setSlot(null)
     setReschedule(withSlot)
     setAcceptId(id)
   }
   const close = () => {
+    setOwnerConflict(null)
     setAcceptId(null)
     setReschedule(false)
     setSlot(null)
@@ -78,13 +83,23 @@ export function useAcceptFlow() {
       const result = await accept.mutateAsync({ id: acceptId, data: withSlot(selection, slot) })
       notifyAccepted(result, reservedStartAt, attachTo)
     } catch (error: unknown) {
+      const vehicle = parseOwnerConflict(error)
+      if (vehicle) {
+        setOwnerConflict({ vehicle, selection })
+        return
+      }
       toast.error(
         getErrorMessage(error, t('bookingRequests.acceptFailed')),
         activeOrderToastOptions(error, t('bookingRequests.openOrderAction'), navigate),
       )
-    } finally {
-      close()
     }
+    close()
+  }
+  const useConflictVehicle = (reservedStartAt: string) => {
+    if (!ownerConflict) return
+    const { vehicle, selection } = ownerConflict
+    setOwnerConflict(null)
+    return confirm({ ...selection, vehicleId: vehicle.id }, reservedStartAt)
   }
 
   return {
@@ -92,6 +107,8 @@ export function useAcceptFlow() {
     reschedule,
     slot,
     pending: accept.isPending,
+    ownerConflict: ownerConflict?.vehicle ?? null,
+    useConflictVehicle,
     setSlot,
     openAccept: (id: string) => open(id, false),
     openReschedule: (id: string) => open(id, true),

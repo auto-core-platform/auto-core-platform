@@ -1011,6 +1011,21 @@ function sanitizeClientSafeCustomerCandidates(
   return rows.length > 0 ? rows : undefined;
 }
 
+/** Vehicle of an owner-mismatch conflict (AUT-2330): only the listed scalar fields are forwarded. */
+function sanitizeClientSafeConflictVehicle(
+  value: unknown,
+): Record<string, string | null> | undefined {
+  if (!isRecord(value) || typeof value.id !== 'string') {
+    return undefined;
+  }
+  const picked: Record<string, string | null> = { id: value.id };
+  for (const key of ['plate', 'label', 'ownerName'] as const) {
+    const field = value[key];
+    picked[key] = typeof field === 'string' ? field : null;
+  }
+  return picked;
+}
+
 /**
  * Structured response fragments forwarded for specific client-safe codes. Values are validated before
  * inclusion so operational gates can return field-level guidance without exposing arbitrary internals.
@@ -1020,6 +1035,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
+  ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
@@ -1297,6 +1313,15 @@ function stringOrNullDetailValue(value: unknown): string | null | undefined {
   return undefined;
 }
 
+const STRUCTURED_DETAIL_SANITIZERS: Record<
+  string,
+  ((value: unknown) => unknown) | undefined
+> = {
+  field_issues: sanitizeClientSafeFieldIssues,
+  candidates: sanitizeClientSafeCustomerCandidates,
+  vehicle: sanitizeClientSafeConflictVehicle,
+};
+
 export function pickClientSafeHttpErrorStructuredDetails(
   responseBody: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -1307,21 +1332,9 @@ export function pickClientSafeHttpErrorStructuredDetails(
 
   const structured: Record<string, unknown> = {};
   for (const key of CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS[code] ?? []) {
-    if (key === 'field_issues') {
-      const fieldIssues = sanitizeClientSafeFieldIssues(
-        responseBody.field_issues,
-      );
-      if (fieldIssues) {
-        structured.field_issues = fieldIssues;
-      }
-    }
-    if (key === 'candidates') {
-      const candidates = sanitizeClientSafeCustomerCandidates(
-        responseBody.candidates,
-      );
-      if (candidates) {
-        structured.candidates = candidates;
-      }
+    const sanitized = STRUCTURED_DETAIL_SANITIZERS[key]?.(responseBody[key]);
+    if (sanitized) {
+      structured[key] = sanitized;
     }
   }
   return structured;
