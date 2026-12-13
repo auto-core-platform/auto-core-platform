@@ -389,7 +389,7 @@
       "open": "Öffnen",
       "complete": "Abschließen",
       "post": "Buchen",
-      "cancel": "Abbrechen",
+      "cancel": "Inventur stornieren",
       "print": "Zählliste drucken"
     },
     "detail": {
@@ -508,18 +508,21 @@
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "postFailed": "Inventur konnte nicht gebucht werden.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
-      "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
+      "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
       "recountFailed": "Nachzählung fehlgeschlagen."
     },
     "cancelConfirm": {
-      "title": "Inventur abbrechen?",
+      "title": "Inventur stornieren?",
       "discardInfo": "Nicht gebuchte Zählungen entfallen.",
-      "confirm": "Inventur abbrechen",
+      "lostCount_one": "{{count}} gezählte Position geht verloren.",
+      "lostCount_other": "{{count}} gezählte Positionen gehen verloren.",
+      "lostNone": "Es wurde noch nichts gezählt.",
+      "confirm": "Inventur stornieren",
       "reasonLabel": "Grund",
       "reasonRequired": "Bitte einen Grund angeben.",
       "back": "Zurück",
-      "hintLabel": "Hinweis zum Abbrechen"
+      "hintLabel": "Hinweis zum Stornieren"
     }
   },
   "stockTransfers": {

@@ -517,6 +517,22 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-completed-cancelled-by-admin-de-1280')
   })
 
+  test('AUT-2129: void button and status share one term; an empty count loses nothing', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('DRAFT'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(T.actions.cancel).toBe('Inventur stornieren')
+    await page.getByRole('button', { name: T.actions.cancel, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: T.cancelConfirm.title })).toBeVisible()
+    await expect(dialog.getByTestId('inventory-count-cancel-lost')).toHaveText(T.cancelConfirm.lostNone)
+    await attach(page, testInfo, 'inventory-count-void-dialog-nothing-counted-de-1280')
+    await dialog.getByLabel(T.cancelConfirm.reasonLabel).fill('Test')
+    await dialog.getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
+    await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
+    expect(DE_STATUS.CANCELLED).toBe('Storniert')
+  })
+
   test('AUT-2121: a counter cancels before review; the reason is mandatory', async ({ page }, testInfo) => {
     await setRole(page, 'SALES')
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -526,6 +542,8 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('button', { name: T.actions.cancel, exact: true }).click()
     await attach(page, testInfo, 'inventory-count-counting-cancel-visible-for-counter-de-1280')
     const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('inventory-count-cancel-lost')).toHaveText('1 gezählte Position geht verloren.')
+    await attach(page, testInfo, 'inventory-count-void-dialog-lost-count-de-1280')
     await dialog.getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
     await expect(dialog.getByRole('alert')).toHaveText(T.cancelConfirm.reasonRequired)
     expect(mock.cancelBodies).toEqual([])
