@@ -49,6 +49,13 @@ for (const viewport of VIEWPORTS) {
 
     test('clearing first then last name shows the reason at the field, without toast or reload offer', async ({ page }, testInfo) => {
       const patches = await mockCustomer(page);
+      const consoleErrors: string[] = [];
+      const pageErrors: string[] = [];
+      page.on('console', (message) => {
+        // The unmocked dev proxy (ECONNREFUSED) is not part of this flow; only app-side errors count.
+        if (message.type() === 'error' && !message.text().includes('Failed to load resource')) consoleErrors.push(message.text());
+      });
+      page.on('pageerror', (error) => pageErrors.push(error.message));
       await page.goto(`/customers/${CUSTOMER_ID}`);
 
       await page.getByRole('button', { name: 'Klaus', exact: true }).click();
@@ -67,6 +74,8 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText(DE_CUSTOMERS.detail.updateFailed)).toHaveCount(0);
       await expect(page.getByRole('button', { name: /Erneut/ })).toHaveCount(0);
       expect(patches).toEqual([{ first_name: '' }]);
+      expect(consoleErrors).toEqual([]);
+      expect(pageErrors).toEqual([]);
       await testInfo.attach(`customer-last-name-clear-refused-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

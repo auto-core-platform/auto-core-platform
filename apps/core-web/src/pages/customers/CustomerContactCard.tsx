@@ -92,7 +92,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.first_name}
                   onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
-                describeSaveError={describeNameError}
+                  describeSaveError={describeNameError}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                   placeholder={t('detail.placeholders.firstName')}
                   emptyText={t('detail.empty.firstName')}
@@ -104,7 +104,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.last_name}
                   onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
-                describeSaveError={describeNameError}
+                  describeSaveError={describeNameError}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                   placeholder={t('detail.placeholders.lastName')}
                   emptyText={t('detail.empty.lastName')}
