@@ -1,10 +1,18 @@
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
-import type { BoardAssignmentTarget } from '@/api/workshop'
+import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
+
+/** Column id an order currently sits in for the resource views (unassigned when it has no resource). */
+function currentColumnId(order: BoardOrder | undefined, viewMode: BoardViewMode): string | null {
+  if (!order) return null
+  const resourceId = viewMode === 'mechanic' ? order.mechanicId : order.bayId
+  return resourceId || WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
+}
 
 export function createWorkshopBoardDragHandlers(
   viewMode: BoardViewMode,
+  orders: BoardOrder[],
   setActiveId: (id: string | null) => void,
   performBoardAssign: (orderId: string, target: BoardAssignmentTarget | null) => void,
 ) {
@@ -24,6 +32,11 @@ export function createWorkshopBoardDragHandlers(
 
       const orderId = String(active.id)
       const targetColumnId = String(over.id)
+      // Dropping back into the column the order already sits in is a no-op: no request, no toast.
+      if (currentColumnId(orders.find((order) => order.id === orderId), viewMode) === targetColumnId) {
+        setActiveId(null)
+        return
+      }
       if (targetColumnId === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) {
         performBoardAssign(orderId, null)
       } else {
