@@ -278,6 +278,18 @@ describe('LoanerVehiclesPage', () => {
     )
   }
 
+  it('AUT-2017: marks the vehicle from ?vehicle= as selected and clears it on the second click', async () => {
+    renderPage()
+    const row = (await screen.findAllByText('Golf Ersatz'))
+      .map((node) => node.closest('[data-table-row="true"]'))
+      .find(Boolean) as HTMLElement
+    expect(row).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(row)
+    await waitFor(() => expect(row).toHaveAttribute('aria-selected', 'false'))
+    fireEvent.click(row)
+    await waitFor(() => expect(row).toHaveAttribute('aria-selected', 'true'))
+  })
+
   it('renders fleet header with overdue badge', () => {
     vi.mocked(loanerApi.useOverdueLoanerBookings).mockReturnValue({
       data: {
