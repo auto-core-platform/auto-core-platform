@@ -867,6 +867,13 @@
         "RECOMMENDED": "Grenzwertig",
         "URGENT": "Dringend"
       },
+      "position": {
+        "FL": "VL",
+        "FR": "VR",
+        "RL": "HL",
+        "RR": "HR"
+      },
+      "wheel": "Rad {{index}}/{{total}}",
       "qrAlt": "QR-Code zum Reifensatz"
     },
     "form": {

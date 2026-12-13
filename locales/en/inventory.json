@@ -867,6 +867,13 @@
         "RECOMMENDED": "Borderline",
         "URGENT": "Urgent"
       },
+      "position": {
+        "FL": "FL",
+        "FR": "FR",
+        "RL": "RL",
+        "RR": "RR"
+      },
+      "wheel": "Wheel {{index}}/{{total}}",
       "qrAlt": "QR code for tyre set"
     },
     "form": {
