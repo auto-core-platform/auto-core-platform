@@ -88,7 +88,8 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     type: String,
     required: false,
     nullable: true,
-    description: 'Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035).',
+    description:
+      'Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035).',
   })
   mechanic_name?: string | null;
 
