@@ -1313,6 +1313,15 @@ function stringOrNullDetailValue(value: unknown): string | null | undefined {
   return undefined;
 }
 
+const STRUCTURED_DETAIL_SANITIZERS: Record<
+  string,
+  ((value: unknown) => unknown) | undefined
+> = {
+  field_issues: sanitizeClientSafeFieldIssues,
+  candidates: sanitizeClientSafeCustomerCandidates,
+  vehicle: sanitizeClientSafeConflictVehicle,
+};
+
 export function pickClientSafeHttpErrorStructuredDetails(
   responseBody: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -1323,27 +1332,9 @@ export function pickClientSafeHttpErrorStructuredDetails(
 
   const structured: Record<string, unknown> = {};
   for (const key of CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS[code] ?? []) {
-    if (key === 'field_issues') {
-      const fieldIssues = sanitizeClientSafeFieldIssues(
-        responseBody.field_issues,
-      );
-      if (fieldIssues) {
-        structured.field_issues = fieldIssues;
-      }
-    }
-    if (key === 'candidates') {
-      const candidates = sanitizeClientSafeCustomerCandidates(
-        responseBody.candidates,
-      );
-      if (candidates) {
-        structured.candidates = candidates;
-      }
-    }
-    if (key === 'vehicle') {
-      const vehicle = sanitizeClientSafeConflictVehicle(responseBody.vehicle);
-      if (vehicle) {
-        structured.vehicle = vehicle;
-      }
+    const sanitized = STRUCTURED_DETAIL_SANITIZERS[key]?.(responseBody[key]);
+    if (sanitized) {
+      structured[key] = sanitized;
     }
   }
   return structured;
