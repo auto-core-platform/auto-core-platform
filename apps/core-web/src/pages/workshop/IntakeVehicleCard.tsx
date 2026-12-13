@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { Card, CardContent } from '@/components/ui/card'
 import type { WorkshopSearchResponse } from '@/api/types'
-import { IntakeActiveOrderLine, IntakeVehicleAction } from './IntakeVehicleOrder'
+import { IntakeActiveOrderLine, IntakeVehicleAction, isScheduledOrder } from './IntakeVehicleOrder'
+import { IntakeNoOwnerHint, type IntakeOwnerlessVehicle } from './IntakeAssignOwner'
 import { formatMakeModelYear, IntakeLastVisit, IntakePhoneLink, IntakePlate } from './IntakeVehicleFacts'
 
 type SearchVehicle = WorkshopSearchResponse['data']['vehicles'][number]
@@ -10,12 +11,14 @@ type SearchVehicle = WorkshopSearchResponse['data']['vehicles'][number]
 interface IntakeVehicleCardProps {
   vehicle: SearchVehicle
   canCreateOrder: boolean
+  canAssignOwner: boolean
+  onAssignOwner: (vehicle: IntakeOwnerlessVehicle) => void
   onService: (vehicle: { id: string, description: string, customerId: string }) => void
   active?: boolean
 }
 
 /** Vehicle hit of the intake search with its owner and "Service starten". */
-export function IntakeVehicleCard({ vehicle, canCreateOrder, onService, active }: IntakeVehicleCardProps) {
+export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onAssignOwner, onService, active }: IntakeVehicleCardProps) {
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')
   const owner = vehicle.customer
@@ -30,20 +33,26 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, onService, active }
           </div>
           <IntakeLastVisit visit={vehicle.last_visit} />
           <IntakeActiveOrderLine order={vehicle.active_order} />
-          {owner && (
+          {owner ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
               <span>{t('intakeDashboard.owner', { name: `${owner.first_name} ${owner.last_name}` })}</span>
               <IntakePhoneLink phone={owner.phone} />
             </div>
+          ) : (
+            <IntakeNoOwnerHint
+              canAssign={canAssignOwner}
+              onAssign={() => onAssignOwner({ id: vehicle.id, description: formatVehicleLabel(vehicle) })}
+            />
           )}
         </div>
-        <IntakeVehicleAction
-          order={vehicle.active_order}
-          canCreateOrder={canCreateOrder}
-          disabled={!owner}
-          idleLabel={t('intakeDashboard.startService')}
-          onStart={() => owner && onService({ id: vehicle.id, description: formatVehicleLabel(vehicle), customerId: owner.id })}
-        />
+        {(owner || (vehicle.active_order && !isScheduledOrder(vehicle.active_order))) && (
+          <IntakeVehicleAction
+            order={vehicle.active_order}
+            canCreateOrder={canCreateOrder}
+            idleLabel={t('intakeDashboard.startService')}
+            onStart={() => owner && onService({ id: vehicle.id, description: formatVehicleLabel(vehicle), customerId: owner.id })}
+          />
+        )}
       </CardContent>
     </Card>
   )

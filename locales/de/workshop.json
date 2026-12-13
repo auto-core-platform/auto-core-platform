@@ -1531,7 +1531,14 @@
         "overdue": "Überfällig",
         "accepted": "Angenommen"
       }
-    }
+    },
+    "noOwner": "Kein Halter hinterlegt",
+    "assignOwner": "Kunde zuordnen",
+    "assignOwnerTitle": "Kunde zuordnen",
+    "assignAndStart": "Zuordnen",
+    "cancel": "Abbrechen",
+    "ownerAssigned": "Halter zugeordnet",
+    "ownerAssignFailed": "Halter konnte nicht zugeordnet werden"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
