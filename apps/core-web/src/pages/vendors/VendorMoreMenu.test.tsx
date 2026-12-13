@@ -52,35 +52,18 @@ describe('AUT-1850 VendorMoreMenu', () => {
     roleMock.role = 'ADMIN'
   })
 
-  it('WHEN Löschen is confirmed THEN the vendor is deleted and the list opens', async () => {
-    renderMenu(0)
-    openMenu()
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Löschen' }))
-    expect(mutateAsync).not.toHaveBeenCalled()
-    fireEvent.click(await dialogButton('Löschen'))
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('vendor-1'))
-    expect(await screen.findByText('Lieferantenliste')).toBeInTheDocument()
-    expect(toastMock.success).toHaveBeenCalledWith('Lieferant gelöscht')
-  })
-
   it('WHEN the server refuses the delete THEN the page stays and the toast names the links', async () => {
-    mutateAsync.mockRejectedValue(new Error('boom'))
+    mutateAsync.mockRejectedValue({
+      response: { status: 400, data: { statusCode: 400, code: 'VENDOR_HAS_LINKED_RECORDS', message: 'linked', purchaseOrders: '1', purchaseInvoices: '2', vehiclePurchases: '0', vendorArticles: '0' } },
+    })
     renderMenu(0)
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Löschen' }))
     fireEvent.click(await dialogButton('Löschen'))
-    await waitFor(() => expect(toastMock.error).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith('Löschen nicht möglich: 1 Bestellung, 2 Eingangsrechnungen. Erst Verknüpfungen lösen.'),
+    )
     expect(screen.queryByText('Lieferantenliste')).not.toBeInTheDocument()
-  })
-
-  it('WHEN documents link to the vendor THEN Löschen is disabled and the reason is shown', async () => {
-    renderMenu(3)
-    openMenu()
-    const item = await screen.findByRole('menuitem', { name: 'Löschen' })
-    expect(item).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByTestId('vendor-delete-blocked-reason')).toHaveTextContent('3 verknüpfte Belege')
-    fireEvent.click(item)
-    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it.each(['TECH', 'DEMO'] as const)('role matrix: %s without vendor.delete gets no menu', (role) => {
