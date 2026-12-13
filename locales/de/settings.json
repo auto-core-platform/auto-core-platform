@@ -500,9 +500,10 @@
       "scopes": "Bereiche",
       "status": "Status",
       "lastUsed": "Zuletzt verwendet",
-      "expires": "Läuft ab"
+      "expires": "Läuft ab",
+      "revocation": "Widerruf"
     },
-    "revoke": "Widerrufen",
+    "revoke": "Schlüssel widerrufen…",
     "createDialog": {
       "title": "Neuer API-Schlüssel",
       "description": "Wählen Sie einen Namen und die Lesebereiche, die dieser Schlüssel nutzen darf.",
@@ -610,7 +611,16 @@
       "graceDays_other": "{{count}} Tage",
       "submit": "Erneuern",
       "renewing": "Wird erneuert…"
-    }
+    },
+    "filter": {
+      "label": "Status filtern",
+      "ACTIVE": "Aktiv",
+      "EXPIRED": "Abgelaufen",
+      "REVOKED": "Widerrufen",
+      "empty": "Keine Schlüssel in dieser Ansicht."
+    },
+    "revokedAt": "Widerrufen am {{date}}",
+    "revokedByAt": "Widerrufen am {{date}} von {{user}}"
   },
   "scanner": {
     "infoLabel": "Hinweise zu autoscan",

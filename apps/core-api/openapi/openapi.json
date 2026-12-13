@@ -70463,6 +70463,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "revokedByEmail": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "description": "Who revoked the key. Null while the key is not revoked or when the user no longer exists."
+          },
           "replacedByKeyId": {
             "type": "string",
             "format": "uuid",
@@ -70588,6 +70594,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "revokedByEmail": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "description": "Who revoked the key. Null while the key is not revoked or when the user no longer exists."
           },
           "replacedByKeyId": {
             "type": "string",
