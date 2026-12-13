@@ -31,7 +31,7 @@ const { mocks, defaultSettings, sampleHoliday } = vi.hoisted(() => {
   const sampleHoliday = {
     id: 'holiday-1',
     name: 'Betriebsurlaub',
-    observedOn: '2026-05-01',
+    observedOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
     repeatsAnnually: false,
     isClosed: true,
     openTime: null,
@@ -281,6 +281,30 @@ describe('WorkshopHoursSettingsPanel', () => {
         isClosed: true,
       })
     })
+  })
+
+  it('starts with upcoming holidays and shows past ones via the toggle', () => {
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+    mocks.holidays = [
+      { ...sampleHoliday, id: 'past', name: 'Vergangener Tag', observedOn: day(-60) },
+      { ...sampleHoliday, id: 'next', name: 'Naechster Tag', observedOn: day(30) },
+    ]
+    renderTab()
+
+    expect(screen.getByText('Naechster Tag')).toBeInTheDocument()
+    expect(screen.queryByText('Vergangener Tag')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText(deSettings.workshopHours.holidays.showPast))
+    expect(screen.getByText('Vergangener Tag')).toBeInTheDocument()
+    expect(screen.getByText('Naechster Tag')).toBeInTheDocument()
+  })
+
+  it('shows no holiday rows when all holidays are past', () => {
+    const past = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10)
+    mocks.holidays = [{ ...sampleHoliday, name: 'Vergangener Tag', observedOn: past }]
+    renderTab()
+
+    expect(screen.queryByText('Vergangener Tag')).not.toBeInTheDocument()
   })
 
   it('deletes a holiday from the row context menu', async () => {
