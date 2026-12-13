@@ -152,25 +152,52 @@ function formatTenantMemberDisplayName(member: {
 
 type AccountingExportSettingsTabProps = {
   canManageExports: boolean
-  /** False for roles without legal_entity.accounting_profile.read: the profile form is hidden. */
-  canSeeProfile?: boolean
+  /** True for roles without legal_entity.accounting_profile.read: no profile form, no profile/member calls. */
+  hideProfile?: boolean
 }
 
 /** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
+/** Profile and member list need admin rights; export-only roles (ACCOUNTING) skip both calls. */
+function profileEntityId(legalEntityId: string, hideProfile: boolean | undefined) {
+  return hideProfile ? null : legalEntityId
+}
+
+function useExportAdminData(legalEntityId: string, hideProfile: boolean | undefined) {
+  const { data: tenantMembersResponse } = useTenantMembers(
+    { includeInactive: true, limit: 100 },
+    { enabled: !hideProfile },
+  )
+  const { data: accountingProfile } = useAccountingProfile(profileEntityId(legalEntityId, hideProfile))
+  return { tenantMembersResponse, accountingProfile }
+}
+
+function ExportProfileSection({
+  entity,
+  hidden,
+  onSaveStatusChange,
+}: {
+  entity: React.ComponentProps<typeof LegalEntityAccountingProfileForm>['entity']
+  hidden: boolean | undefined
+  onSaveStatusChange: (status: DocumentSaveStatus) => void
+}) {
+  if (hidden) return null
+  return <LegalEntityAccountingProfileForm entity={entity} onSaveStatusChange={onSaveStatusChange} />
+}
+
 function ExportPeriodQuickSelect({
   legalEntityId,
-  canSeeProfile,
+  hideProfile,
   dateFrom,
   dateTo,
   onChange,
 }: {
   legalEntityId: string
-  canSeeProfile: boolean
+  hideProfile: boolean | undefined
   dateFrom: string
   dateTo: string
   onChange: (period: { dateFrom: string; dateTo: string }) => void
 }) {
-  const { data: profile } = useAccountingProfile(canSeeProfile ? legalEntityId : null)
+  const { data: profile } = useAccountingProfile(profileEntityId(legalEntityId, hideProfile))
   const { data: financeSettings } = useFinanceSettings()
   return (
     <PeriodQuickSelect
@@ -183,20 +210,14 @@ function ExportPeriodQuickSelect({
 
 export function AccountingExportSettingsPanel({
   canManageExports,
-  canSeeProfile = true,
+  hideProfile,
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
   const [searchParams, setSearchParams] = useSearchParams()
   const initialScope = readAccountingExportScope(searchParams)
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
-  // Profile and member list need admin rights; roles with export rights only (ACCOUNTING) skip both calls.
-  const { data: tenantMembersResponse } = useTenantMembers(
-    { includeInactive: true, limit: 100 },
-    { enabled: canSeeProfile },
-  )
-
   const [legalEntityId, setLegalEntityId] = React.useState(initialScope.legalEntityId)
-  const { data: accountingProfile } = useAccountingProfile(canSeeProfile ? legalEntityId : null)
+  const { tenantMembersResponse, accountingProfile } = useExportAdminData(legalEntityId, hideProfile)
   const exportSystem = exportSystemLabel(accountingProfile, t)
   const [dateFrom, setDateFrom] = React.useState(initialScope.dateFrom)
   const [dateTo, setDateTo] = React.useState(initialScope.dateTo)
@@ -580,7 +601,7 @@ export function AccountingExportSettingsPanel({
         <div className="md:col-span-3">
           <ExportPeriodQuickSelect
             legalEntityId={legalEntityId}
-            canSeeProfile={canSeeProfile}
+            hideProfile={hideProfile}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onChange={(next) => {
@@ -624,9 +645,10 @@ export function AccountingExportSettingsPanel({
         </div>
       </div>
 
-      {selectedEntity && canSeeProfile ? (
-        <LegalEntityAccountingProfileForm
+      {selectedEntity ? (
+        <ExportProfileSection
           entity={selectedEntity}
+          hidden={hideProfile}
           onSaveStatusChange={setProfileSaveStatus}
         />
       ) : null}

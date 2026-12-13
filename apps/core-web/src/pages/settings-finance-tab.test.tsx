@@ -45,8 +45,8 @@ vi.mock('@/components/settings/inventory-count-four-eyes-settings', () => ({
   InventoryCountFourEyesSettings: () => <div data-testid="inventory-count-four-eyes-settings" />,
 }))
 vi.mock('@/components/settings/accounting-export-settings-panel', () => ({
-  AccountingExportSettingsPanel: ({ canSeeProfile }: { canSeeProfile?: boolean }) => (
-    <div data-testid="accounting-export-panel" data-can-see-profile={String(canSeeProfile)} />
+  AccountingExportSettingsPanel: ({ hideProfile }: { hideProfile?: boolean }) => (
+    <div data-testid="accounting-export-panel" data-hide-profile={String(hideProfile)} />
   ),
 }))
 vi.mock('@/components/settings/split-invoicing-settings', () => ({
@@ -86,7 +86,7 @@ describe('FinanceSettingsTab export tab visibility (AUT-2297)', () => {
     render(<ExportTabHarness canManageExports={true} canSeeExportProfile={false} />)
 
     expect(screen.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeInTheDocument()
-    expect(screen.getByTestId('accounting-export-panel')).toHaveAttribute('data-can-see-profile', 'false')
+    expect(screen.getByTestId('accounting-export-panel')).toHaveAttribute('data-hide-profile', 'true')
   })
 
   // TECH / SALES: no accounting_export.*

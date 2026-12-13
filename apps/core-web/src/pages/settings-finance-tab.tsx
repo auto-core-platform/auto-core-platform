@@ -267,7 +267,7 @@ export function FinanceSettingsTab({
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">
-                    <AccountingExportSettingsPanel canManageExports={canManageExports} canSeeProfile={canSeeExportProfile} />
+                    <AccountingExportSettingsPanel canManageExports={canManageExports} hideProfile={!canSeeExportProfile} />
                 </TabsContent>
             ) : null}
         </Tabs>
