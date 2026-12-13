@@ -783,19 +783,31 @@ function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean;
   )
 }
 
+function canSendEstimate(flags: { canEdit: boolean; sendEnabled: boolean; draftHasNoLines: boolean; busy: boolean }): boolean {
+  return flags.canEdit && flags.sendEnabled && !flags.draftHasNoLines && !flags.busy
+}
+
 function EstimateDraftSendNotices({
+  latest,
+  orderStatus,
+  orderClosed,
   draftHasNoLines,
   sendFeatureEnabled,
   blockerCount,
 }: {
+  latest: WorkshopEstimateVersionSummary | null
+  orderStatus: string
+  orderClosed: boolean
   draftHasNoLines: boolean
   sendFeatureEnabled: boolean
   blockerCount: number
 }) {
+  const showSendNotices = latest?.status === 'DRAFT' && !orderClosed
   return (
     <>
-      {draftHasNoLines && <EstimateNoLinesHint />}
-      <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={blockerCount} />
+      <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
+      {showSendNotices && draftHasNoLines && <EstimateNoLinesHint />}
+      {showSendNotices && <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={blockerCount} />}
     </>
   )
 }
@@ -821,19 +833,19 @@ function EstimateVersions({
   onDownload,
 }: EstimateVersionsProps) {
   const newestFirst = [...versions].reverse()
-  const latestIsDraft = latest?.status === 'DRAFT'
   const orderClosed = isOrderClosedForEstimate(canEdit, orderStatus)
+  const canSendLatest = canSendEstimate({ canEdit, sendEnabled, draftHasNoLines, busy })
 
   return (
     <>
-      <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
-      {latestIsDraft && !orderClosed && (
-        <EstimateDraftSendNotices
-          draftHasNoLines={draftHasNoLines}
-          sendFeatureEnabled={sendFeatureEnabled}
-          blockerCount={customerSendBlockerCount}
-        />
-      )}
+      <EstimateDraftSendNotices
+        latest={latest}
+        orderStatus={orderStatus}
+        orderClosed={orderClosed}
+        draftHasNoLines={draftHasNoLines}
+        sendFeatureEnabled={sendFeatureEnabled}
+        blockerCount={customerSendBlockerCount}
+      />
 
       {newestFirst.length > 0 && (
         <ul className='divide-y rounded-md border'>
@@ -843,7 +855,7 @@ function EstimateVersions({
               version={version}
               isLatest={version.id === latest?.id}
               liveDraftTotal={liveDraftTotal}
-              canSend={canEdit && sendEnabled && !draftHasNoLines && version.id === latest?.id && !busy}
+              canSend={canSendLatest && version.id === latest?.id}
               orderClosed={orderClosed}
               busy={busy}
               onRecordDecision={() => onRecordDecision(version)}
