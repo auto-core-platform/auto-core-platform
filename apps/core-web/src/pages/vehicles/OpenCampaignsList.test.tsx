@@ -291,6 +291,50 @@ describe('OpenCampaignsList', () => {
     expect(screen.getByText(deVehicles.openCampaigns.empty).textContent).toBe(deVehicles.openCampaigns.empty)
   })
 
+  it('names the active filters in the empty state and resets them', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList('/?code=SYN-9')
+    expect(
+      screen.getByText(deVehicles.openCampaigns.emptyFor.replace('{{scope}}', deVehicles.openCampaigns.scope.code.replace('{{value}}', 'SYN-9'))),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.openCampaigns.empty)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('')
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.resetFilters })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['status', () => fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.state), { target: { value: 'DONE' } })],
+    ['ownership', () => fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.ownership), { target: { value: 'STOCK' } })],
+  ])('keeps the generic filter text and a working reset button when only the %s filter is set', (_name, setFilter) => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList()
+    setFilter()
+
+    expect(screen.getByText(deVehicles.openCampaigns.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownership: undefined, state: undefined }),
+    )
+  })
+
+  it('resets the type filter from the URL as well', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList('/?type=RECALL')
+    expect(screen.getByText(deVehicles.openCampaigns.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ type: undefined }))
+  })
+
   it('shows the error state', () => {
     mockQuery({ isError: true })
 
