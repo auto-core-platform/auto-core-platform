@@ -329,7 +329,7 @@ export function MarginRulesTab() {
         <CardHeader>
           <CardTitle className="text-base font-medium">{t('marginRules.priceJump.title')}</CardTitle>
           <p className="text-sm text-muted-foreground" data-testid="price-jump-description">
-            {t('marginRules.priceJump.description')}
+            {t('marginRules.priceJump.effect')}
           </p>
         </CardHeader>
         <CardContent>

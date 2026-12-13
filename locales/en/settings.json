@@ -367,7 +367,7 @@
     "createButton": "Margin rule",
     "priceJump": {
       "title": "Price jump threshold",
-      "description": "Warning in the price list import when the selling price changes by more than this value.",
+      "effect": "Warning in the price list import when the selling price changes by more than this value.",
       "label": "Threshold (%)",
       "save": "Save threshold",
       "toastUpdated": "Price jump threshold updated",

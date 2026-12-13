@@ -400,7 +400,7 @@ describe('MarginRulesTab', () => {
 
   it('explains the price jump threshold and titles the list "Regeln"', () => {
     renderTab()
-    expect(screen.getByTestId('price-jump-description')).toHaveTextContent(deSettings.marginRules.priceJump.description)
+    expect(screen.getByTestId('price-jump-description')).toHaveTextContent(deSettings.marginRules.priceJump.effect)
     expect(screen.getByText(deSettings.marginRules.activeRules.title)).toBeInTheDocument()
     expect(deSettings.marginRules.activeRules.title).toBe('Regeln')
   })

@@ -68,7 +68,7 @@ for (const { width, height } of [
         expect(box?.height).toBeGreaterThanOrEqual(44)
       }
       await expect(page.getByText(copy.activeRules.title, { exact: true })).toBeVisible()
-      await expect(page.getByTestId('price-jump-description')).toHaveText(copy.priceJump.description)
+      await expect(page.getByTestId('price-jump-description')).toHaveText(copy.priceJump.effect)
       expect(problems).toEqual([])
       await testInfo.attach(`margin-rules-cards-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
