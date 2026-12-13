@@ -119,7 +119,7 @@ function RequestCard({
   const shared = buttonProps
   const expired = isBookingRequestHoldExpired(request, now)
   return (
-    <Card data-testid="booking-request-card" data-expired={expired} className={expired ? 'opacity-60' : undefined}>
+    <Card data-testid="booking-request-card" data-expired={expired} className={expired ? 'border-dashed bg-muted' : undefined}>
       <CardContent className="space-y-3 pt-6">
         <div className="min-w-0">
           <p className="break-words font-medium">{request.customerName}</p>
