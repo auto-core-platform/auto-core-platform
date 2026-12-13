@@ -15,7 +15,10 @@ import { SettingsSubsectionHeading } from '@/components/settings/SettingsSection
 import {
   buildPackageVersionPayload,
   emptyPackageVersion,
+  isPackageCurrentlyValid,
   latestVersion,
+  listedVersion,
+  packageBrand,
   validatePackageVersion,
   type PackageVersionError,
   versionToForm,
@@ -28,6 +31,7 @@ import { Label } from '@/components/ui/label'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { normalizeApiError } from '@/api/api-error'
 import { formatCurrency } from '@/lib/utils'
+import { formatDate } from '@/lib/format'
 import { PackageVersionFields } from './PackageVersionFields'
 
 const ITEM_REFERENCE_CODES = new Set(['LABOR_PACKAGE_OPERATION_NOT_FOUND', 'LABOR_PACKAGE_PART_NOT_FOUND'])
@@ -47,6 +51,7 @@ export function LaborPackagesSection() {
   const update = useUpdateLaborPackage()
   const canManage = can(useAccess(), 'labor.operation.manage')
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [onlyCurrent, setOnlyCurrent] = useState(false)
 
   const toggleActive = async (pkg: LaborPackage) => {
     try {
@@ -56,7 +61,9 @@ export function LaborPackagesSection() {
     }
   }
 
-  const items = packages.data?.pages.flatMap((page) => page.items ?? []) ?? []
+  const today = todayIso()
+  const all = packages.data?.pages.flatMap((page) => page.items ?? []) ?? []
+  const items = onlyCurrent ? all.filter((pkg) => isPackageCurrentlyValid(pkg, today)) : all
   return (
     <section className="space-y-3" aria-labelledby="labor-packages-heading" data-testid="labor-packages-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -67,26 +74,48 @@ export function LaborPackagesSection() {
           </Button>
         ) : null}
       </div>
+      <Button
+        type="button"
+        variant={onlyCurrent ? 'default' : 'outline'}
+        className="min-h-11"
+        aria-pressed={onlyCurrent}
+        data-testid="labor-packages-filter-current"
+        onClick={() => setOnlyCurrent((value) => !value)}
+      >
+        {t('labor.packages.filterCurrent')}
+      </Button>
       {packages.isLoading ? (
         <p className="text-sm text-muted-foreground">{t('labor.packages.loading')}</p>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="labor-packages-empty">
-          {t('labor.packages.empty')}
+          {all.length > 0 ? t('labor.packages.emptyFiltered') : t('labor.packages.empty')}
         </p>
       ) : (
         <ul className="divide-y rounded-md border">
           {items.map((pkg) => {
-            const latest = latestVersion(pkg)
+            const latest = listedVersion(pkg, today)
+            const brand = packageBrand(pkg, latest)
             return (
               <li key={pkg.id} className="flex flex-wrap items-center gap-2 p-3" data-testid={`labor-package-${pkg.code}`}>
                 <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                   <p className="break-words font-medium">
                     {pkg.code} · {pkg.name}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {t('labor.packages.versionSummary', { version: latest?.version ?? 0 })}
-                    {latest?.fixed_price_net ? ` · ${formatCurrency(Number(latest.fixed_price_net))}` : ''}
-                    {pkg.is_active ? '' : ` · ${t('labor.packages.inactive')}`}
+                  <p className="text-xs text-muted-foreground" data-testid={`labor-package-meta-${pkg.code}`}>
+                    {[
+                      t('labor.packages.versionSummary', { version: latest?.version ?? 0 }),
+                      latest?.fixed_price_net
+                        ? `${t('labor.packages.priceFixed')} ${formatCurrency(Number(latest.fixed_price_net))}`
+                        : t('labor.packages.priceCalculated'),
+                      latest
+                        ? `${formatDate(latest.valid_from)} – ${latest.valid_to ? formatDate(latest.valid_to as unknown as string) : t('labor.packages.openEnd')}`
+                        : null,
+                      t('labor.packages.itemCount', { count: latest?.items.length ?? 0 }),
+                      brand ?? t('labor.packages.allBrands'),
+                      pkg.is_active ? null : t('labor.packages.inactive'),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 </div>
                 {canManage ? (
