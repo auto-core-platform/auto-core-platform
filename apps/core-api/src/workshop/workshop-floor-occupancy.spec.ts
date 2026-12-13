@@ -70,10 +70,21 @@ describe('AUT-2409 floor occupancy', () => {
       const occupancy = floorOccupancy(overdueOrder(), TODAY_WINDOW, NOW);
       expect(occupancy).toEqual({
         window: {
-          start: new Date('2026-12-08T08:00:00.000Z'),
+          start: TODAY_WINDOW.start,
           end: TODAY_WINDOW.end,
         },
         overdueSince: new Date('2026-12-08T10:00:00.000Z'),
+      });
+    });
+
+    it('keeps its start when the planned end passed earlier today', () => {
+      const order = overdueOrder({
+        scheduled_start_at: new Date('2026-12-09T07:00:00.000Z'),
+        scheduled_end_at: new Date('2026-12-09T07:30:00.000Z'),
+      });
+      expect(floorOccupancy(order, TODAY_WINDOW, NOW)?.window).toEqual({
+        start: order.scheduled_start_at,
+        end: TODAY_WINDOW.end,
       });
     });
 

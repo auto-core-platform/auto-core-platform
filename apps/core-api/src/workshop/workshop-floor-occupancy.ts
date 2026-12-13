@@ -26,7 +26,7 @@ export function isOnFloor(status: WorkshopOrderStatus): boolean {
 /**
  * The one occupancy rule for planner, slot search, online booking and the booking check (AUT-2409):
  * a booked order holds its planned window; an order on the floor whose planned end has passed keeps its bay
- * until today's closing time; an order on the floor without a window holds today. Null when it holds nothing.
+ * from today's opening (or its start, when it ended today) until today's closing time; an order on the floor without a window holds today. Null when it holds nothing.
  */
 export function floorOccupancy(
   order: FloorOccupancyOrder,
@@ -37,8 +37,12 @@ export function floorOccupancy(
   const end = order.scheduled_end_at;
   if (start && end) {
     if (isOnFloor(order.status) && end <= now) {
+      // Only the time from today on is held: a planned end on an earlier day leaves the past free.
       return {
-        window: { start, end: end > todayWindow.end ? end : todayWindow.end },
+        window: {
+          start: end < todayWindow.start ? todayWindow.start : start,
+          end: end > todayWindow.end ? end : todayWindow.end,
+        },
         overdueSince: end,
       };
     }
