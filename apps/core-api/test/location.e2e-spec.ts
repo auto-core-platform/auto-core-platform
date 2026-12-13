@@ -129,6 +129,25 @@ describe('Location Hierarchy (e2e)', () => {
     expect(locationIds).not.toContain(hiddenLocation.id);
   });
 
+  it('rejects a location code that differs only by case with 409 (AUT-2152)', async () => {
+    const first = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Case WH', code: 'ZZACC-L', type: 'warehouse' })
+      .expect(201);
+    expect(first.body.code).toBe('ZZACC-L');
+
+    const dup = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Case WH 2', code: 'zzacc-l', type: 'warehouse' })
+      .expect(409);
+    expect(dup.body).toMatchObject({
+      code: 'LOCATION_CODE_EXISTS',
+      field: 'code',
+    });
+  });
+
   it('should prevent invalid hierarchy', async () => {
     // Warehouse cannot have parent (assuming creating another WH first)
     const whRes = await request(app.getHttpServer())
@@ -294,5 +313,50 @@ describe('Location Hierarchy (e2e)', () => {
     // Ideally, I should strictly test the LedgerService validation.
     // Since this is E2E, I can't import the service easily to test directly.
     // I will stick to verifying the General Bin behavior which confirms "Stock is in BIN".
+  });
+
+  it.each(['name', 'code'])(
+    'rejects a whitespace-only %s on create with a field issue for that field',
+    async (field) => {
+      const body = { name: 'Valid', code: 'VALID-1', type: 'warehouse' };
+      const res = await request(app.getHttpServer())
+        .post('/api/inventory/locations')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...body, [field]: '   ' })
+        .expect(400);
+      expect(res.body.code).toBe('LOCATION_VALIDATION_FAILED');
+      expect(res.body.field_issues).toEqual([
+        { field, code: 'LOCATION_FIELD_BLANK' },
+      ]);
+    },
+  );
+
+  it.each(['name', 'code'])(
+    'rejects a whitespace-only %s on update with a field issue',
+    async (field) => {
+      const created = await request(app.getHttpServer())
+        .post('/api/inventory/locations')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: `Upd ${field}`, code: `UPD-${field}`, type: 'warehouse' })
+        .expect(201);
+      const res = await request(app.getHttpServer())
+        .patch(`/api/inventory/locations/${created.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ [field]: '   ' })
+        .expect(400);
+      expect(res.body.field_issues).toEqual([
+        { field, code: 'LOCATION_FIELD_BLANK' },
+      ]);
+    },
+  );
+
+  it('trims name and code on create', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: '  Trim WH  ', code: '  TRIM-WH  ', type: 'warehouse' })
+      .expect(201);
+    expect(res.body.name).toBe('Trim WH');
+    expect(res.body.code).toBe('TRIM-WH');
   });
 });

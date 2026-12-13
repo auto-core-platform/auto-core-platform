@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 
@@ -26,11 +27,22 @@ async function expectNoOverflow(page: Page) {
 
 async function expectTapTargets(page: Page) {
   const small = await page.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLElement>('main label[for^="push-event-"]'))
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'main label[for^="push-event-"], main label:has(#push-quiet-hours), #push-quiet-start, #push-quiet-end',
+      ),
+    )
       .filter((element) => element.getBoundingClientRect().height < 43.5)
-      .map((element) => element.textContent?.trim() ?? ''),
+      .map((element) => element.id || element.textContent?.trim() || ''),
   );
   expect(small).toEqual([]);
+}
+
+/** The settled toast, so the screenshot does not catch it mid-animation. */
+async function expectToastSettled(page: Page, text: string) {
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: text }).first();
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveCSS('opacity', '1');
 }
 
 test.describe('Notification recipients (AUT-2213)', () => {
@@ -132,5 +144,53 @@ test.describe('Notification recipients (AUT-2213)', () => {
     await box.click();
     expect((await saved).postDataJSON().enabledEvents).toEqual([]);
     await expect(box).toBeDisabled();
+  });
+
+  test.describe('autosave at tablet width (AUT-2215)', () => {
+    test.use({ viewport: { width: 768, height: 1024 } });
+
+    test('an event toggle saves at once and confirms', async ({ page }, testInfo) => {
+      await mockPush(page, EVENTS);
+      await new AutoCorePage(page, '').navigate('/settings/notifications');
+      const t = deSettings.notifications;
+      const saved = page.waitForRequest((request) => request.url().includes('/me/push/preferences') && request.method() === 'PUT');
+      await page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_PART_REQUESTED.label) }).click();
+      expect((await saved).postDataJSON().enabledEvents).toEqual(['WORKSHOP_PART_REQUESTED']);
+      await expectToastSettled(page, t.events.saved);
+      await expectTapTargets(page);
+      await testInfo.attach('notifications-event-saved-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('quiet hours save at once and confirm without a save button', async ({ page }, testInfo) => {
+      await mockPush(page, EVENTS);
+      await new AutoCorePage(page, '').navigate('/settings/notifications');
+      const t = deSettings.notifications;
+      const saved = page.waitForRequest((request) => request.url().includes('/me/push/preferences') && request.method() === 'PUT');
+      await page.getByRole('checkbox', { name: t.quietHours.enabled }).click();
+      const body = (await saved).postDataJSON();
+      expect([body.quietStartMin, body.quietEndMin]).toEqual([1320, 360]);
+      await expectToastSettled(page, t.quietHours.saved);
+      await expect(page.getByRole('button', { name: deCommon.actions.save, exact: true })).toHaveCount(0);
+      await expectTapTargets(page);
+      await testInfo.attach('notifications-quiet-saved-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('same start and end is rejected at the field and not sent', async ({ page }, testInfo) => {
+      await mockPush(page, EVENTS);
+      await new AutoCorePage(page, '').navigate('/settings/notifications');
+      const t = deSettings.notifications;
+      await page.getByRole('checkbox', { name: t.quietHours.enabled }).click();
+      const end = page.getByLabel(t.quietHours.to);
+      await expect(end).toBeVisible();
+      let puts = 0;
+      page.on('request', (request) => {
+        if (request.url().includes('/me/push/preferences') && request.method() === 'PUT') puts += 1;
+      });
+      await end.fill('22:00');
+      await expect(end).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByRole('alert').filter({ hasText: t.quietHours.sameTimes })).toBeVisible();
+      expect(puts).toBe(0);
+      await testInfo.attach('notifications-quiet-equal-error-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+    });
   });
 });

@@ -21,7 +21,7 @@ export function getSingleStatusFilter(filters: { field: string; value: string }[
 export function removeStatusFromColumnFilters(previous: ColumnFiltersState, statusToRemove: string): ColumnFiltersState {
   return previous.flatMap((filter) => {
     if (filter.id !== 'status') return [filter]
-    const remaining = parseStatusFilterValues(String(filter.value)).filter((value) => value !== statusToRemove)
+    const remaining = parseStatusFilterValues(String(filter.value)).filter((value) => value.toUpperCase() !== statusToRemove.toUpperCase())
     return remaining.length > 0 ? [{ ...filter, value: remaining.join(',') }] : []
   })
 }

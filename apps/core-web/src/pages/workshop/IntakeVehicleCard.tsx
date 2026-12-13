@@ -17,7 +17,7 @@ interface IntakeVehicleCardProps {
   active?: boolean
 }
 
-/** Vehicle hit of the intake search with its owner and "Service starten". */
+/** Vehicle hit of the intake search with its owner and "Annehmen". */
 export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onAssignOwner, onService, active }: IntakeVehicleCardProps) {
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')

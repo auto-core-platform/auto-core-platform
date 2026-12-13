@@ -4,6 +4,7 @@ import {
   InventoryCountStatus,
   StockAdjustmentValueSource,
 } from '@prisma/client';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 
 export class InventoryCountEntryResponseDto {
   @ApiProperty() id!: string;
@@ -84,6 +85,8 @@ export class InventoryCountResponseDto {
   @ApiProperty({ enum: InventoryCountScope }) scope!: InventoryCountScope;
   @ApiPropertyOptional({ type: String, nullable: true }) rootLocationId!:
     string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) rootLocationCode!:
+    string | null;
   @ApiProperty({ type: [String] }) itemIds!: string[];
   @ApiProperty() effectiveDate!: string;
   @ApiProperty() blindCount!: boolean;
@@ -115,6 +118,14 @@ export class InventoryCountResponseDto {
   @ApiProperty() countedLineCount!: number;
   @ApiProperty({ type: [InventoryCountLineResponseDto] })
   lines!: InventoryCountLineResponseDto[];
+}
+
+export class InventoryCountCursorPageResponseDto {
+  @ApiProperty({ type: [InventoryCountResponseDto] })
+  data!: InventoryCountResponseDto[];
+
+  @ApiProperty({ type: ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
 }
 
 export class InventoryCountPostingPreviewDto {

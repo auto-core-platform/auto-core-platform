@@ -12,10 +12,12 @@ type CancelDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCancelCount: (reason: string) => Promise<unknown>
+  /** Lines with a counted quantity; they are lost with the void. */
+  countedLines: number
 }
 
 /** Cancels a count with a mandatory reason; the reason is kept on the count. */
-export function InventoryCountCancelDialog({ open, onOpenChange, onCancelCount }: CancelDialogProps) {
+export function InventoryCountCancelDialog({ open, onOpenChange, onCancelCount, countedLines }: CancelDialogProps) {
   const { t } = useTranslation('inventory')
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -55,6 +57,9 @@ export function InventoryCountCancelDialog({ open, onOpenChange, onCancelCount }
             <InfoHint label={t('inventoryCounts.cancelConfirm.hintLabel')}>{t('inventoryCounts.cancelConfirm.discardInfo')}</InfoHint>
           </div>
         </DialogHeader>
+        <p className="text-sm" data-testid="inventory-count-cancel-lost">
+          {countedLines > 0 ? t('inventoryCounts.cancelConfirm.lostCount', { count: countedLines }) : t('inventoryCounts.cancelConfirm.lostNone')}
+        </p>
         <form onSubmit={(event) => void submit(event)} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="inventory-count-cancel-reason">{t('inventoryCounts.cancelConfirm.reasonLabel')}</Label>

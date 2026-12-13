@@ -67,6 +67,7 @@
     "salesOrders": "Sales Orders",
     "salesInvoices": "Invoices",
     "workshopPick": "Parts Picking",
+    "workshopIntake": "Intake",
     "workshopOrders": "Workshop Orders",
     "workshopBoard": "Workshop Board",
     "workshopPlanner": "Workshop Planner",
@@ -97,6 +98,7 @@
     "margin": "Open gross margin report"
   },
   "navKeywords": {
+    "inventoryCounts": "Inventory count stocktake stock count Inventur",
     "workshopPick": "Pick list picking parts staging commission parts service",
     "openCampaigns": "recall campaign manufacturer action recall code",
     "vehicleStockReports": "stock age days in stock long-term stock gross margin profit inventory value Standzeit Rohertrag Langsteher Marge",
@@ -180,6 +182,7 @@
       "purchaseOrder": "Purchase orders",
       "purchaseInvoice": "Purchase bills",
       "stockTransfer": "Stock transfers",
+      "inventoryCount": "Stocktakes",
       "vehicleNotice": "Campaigns",
       "employee": "Employees",
       "user": "Users",
@@ -214,7 +217,7 @@
       "create": "Create",
       "createKeywords": "new create add make",
       "createWorkOrder": {
-        "label": "Create workshop order",
+        "label": "Intake: create workshop order",
         "description": "Open intake for a new workshop order."
       },
       "createCustomer": {
@@ -294,7 +297,7 @@
     "hrEmployees": "Employees",
     "hrClock": "Time clock",
     "hrLeave": "Leave",
-    "workshopIntake": "Workshop intake",
+    "workshopIntake": "Intake",
     "workshopPick": "Parts pick queue",
     "workshopLoanerBookingPrint": "Loaner vehicle protocol",
     "workshopPickToteSlip": "Tote slip",

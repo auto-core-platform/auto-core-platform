@@ -222,10 +222,10 @@ export function useUpdateTyreSet() {
   })
 }
 
-export function useTyreSetsByCustomer(customerId: string | undefined) {
+export function useTyreSetsByCustomer(customerId: string | undefined, enabled = true) {
   return useQuery<{ data: TyreSet[]; meta?: components['schemas']['PaginationMetaDto'] }>({
     queryKey: tyreStorageKeys.byCustomer(customerId ?? ''),
-    enabled: Boolean(customerId),
+    enabled: enabled && Boolean(customerId),
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/tyre-sets/by-customer/${customerId}`)
       if (!response.ok) throw new Error('Failed to load tyre sets')

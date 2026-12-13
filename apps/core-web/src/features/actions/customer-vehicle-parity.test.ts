@@ -6,6 +6,7 @@ import { createCustomerPageActions, createVehicleInspectionActions, createVehicl
 import { executeEntityAction, filterEntityActions, resolveEntityActionChildren } from './entity-action'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { i18n } from '@/lib/i18n/init-i18n'
+import { filterPaletteContextActions, mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import baseline from './registry-parity.baseline.json'
 
 const customerT = ((key: string) => key) as TFunction<'customers'>
@@ -32,6 +33,20 @@ describe('customer and vehicle action parity', () => {
     const navigate = vi.fn()
     executeEntityAction(createCustomerPageActions(customerT).revoke, record, { navigate })
     expect(navigate).toHaveBeenCalledWith('/customers/record-1?tab=consent&action=customer.revokeConsent', { replace: false })
+  })
+
+  it('keeps the page button short but offers a verb label and search terms to the palette', () => {
+    const { addVehicle } = createCustomerPageActions(customerT)
+    expect(addVehicle.label).toBe('detail.addVehicle')
+    expect(addVehicle.paletteLabel).toBe('detail.addVehiclePalette')
+    expect(addVehicle.searchKeywords).toBe('detail.addVehicleKeywords')
+  })
+
+  it('maps the palette label and keywords for the customer add vehicle action', () => {
+    const [item] = mapRegistryActionsToPalette([createCustomerPageActions(customerT).addVehicle], accessForRole('SALES'), record, { navigate: vi.fn() }, () => 'desc')
+    expect(item).toMatchObject({ label: 'detail.addVehiclePalette', keywords: 'detail.addVehicleKeywords' })
+    expect(filterPaletteContextActions([{ ...item, label: 'Fahrzeug anlegen', keywords: 'anlegen neu neues' }], 'neues Fahrzeug')).toHaveLength(1)
+    expect(filterPaletteContextActions([{ ...item, label: 'Fahrzeug anlegen', keywords: 'anlegen neu neues' }], 'Rechnung')).toHaveLength(0)
   })
 
   it.each([

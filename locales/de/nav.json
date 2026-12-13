@@ -67,6 +67,7 @@
     "salesOrders": "Kundenaufträge",
     "salesInvoices": "Rechnungen",
     "workshopPick": "Teile-Kommissionierung",
+    "workshopIntake": "Annahme",
     "workshopOrders": "Werkstattaufträge",
     "workshopBoard": "Werkstattboard",
     "workshopPlanner": "Werkstattplaner",
@@ -98,6 +99,7 @@
   },
   "navKeywords": {
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
+    "inventoryCounts": "Inventur Inventuren Zählung Bestandszählung Zählliste",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
     "vehicleStockReports": "Standzeit Standtage Langsteher Rohertrag Marge Bestandswert Fahrzeugbestand",
     "vehicleStockReportAge": "Standzeit Standtage Langsteher Bestandswert Bericht",
@@ -180,6 +182,7 @@
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
       "stockTransfer": "Umlagerungen",
+      "inventoryCount": "Inventuren",
       "vehicleNotice": "Aktionen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
@@ -214,7 +217,7 @@
       "create": "Anlegen",
       "createKeywords": "neu neue neuer neues neuen anlegen erstellen erfassen hinzufügen",
       "createWorkOrder": {
-        "label": "Werkstattauftrag anlegen",
+        "label": "Annahme: Werkstattauftrag anlegen",
         "description": "Annahme für einen neuen Werkstattauftrag öffnen."
       },
       "createCustomer": {
@@ -294,7 +297,7 @@
     "hrEmployees": "Mitarbeiter",
     "hrClock": "Zeiterfassung",
     "hrLeave": "Urlaub",
-    "workshopIntake": "Fahrzeugannahme",
+    "workshopIntake": "Annahme",
     "workshopPick": "Teile-Kommissionierung",
     "workshopLoanerBookingPrint": "Ersatzwagen Protokoll",
     "workshopPickToteSlip": "Behälterzettel",

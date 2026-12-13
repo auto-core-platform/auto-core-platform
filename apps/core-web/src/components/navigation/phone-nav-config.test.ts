@@ -29,7 +29,7 @@ describe('phone bottom navigation destinations per role', () => {
   it('takes links and active rules from the sidebar config and short labels for the bar', () => {
     const [orders, planner] = getPhoneNavDestinations({ platformRole: null, access: accessForRole('SALES') })
     expect(orders.to).toBe('/workshop/orders')
-    expect(orders.isActive('/workshop/intake', '')).toBe(true)
+    expect(orders.isActive('/workshop/intake', '')).toBe(false)
     expect(planner.to).toBe('/workshop/planner')
     expect([orders.phoneLabelKey, planner.phoneLabelKey]).toEqual(['phoneNav.orders', 'phoneNav.appointments'])
   })

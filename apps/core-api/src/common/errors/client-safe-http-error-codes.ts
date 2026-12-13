@@ -121,6 +121,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_ODOMETER_IN_INVALID',
   'LOANER_PERIOD_END_IN_PAST',
   'LOANER_ODOMETER_OUT_BELOW_LAST',
+  'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED',
   'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED',
   'LOANER_FEE_REASON_REQUIRED',
   'LOANER_ALREADY_RETURNED',
@@ -161,6 +162,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REVENUE_GROUP_FIELD_BLANK',
   'REVENUE_GROUP_FIELD_TOO_LONG',
   'REVENUE_GROUP_NAME_TAKEN',
+  // AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED).
+  'LOCATION_VALIDATION_FAILED',
+  'LOCATION_FIELD_BLANK',
+  'LOCATION_FIELD_TOO_LONG',
   // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
   'WORKSHOP_REGISTER_VALIDATION_FAILED',
   'WORKSHOP_REGISTER_FIELD_BLANK',
@@ -801,6 +806,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
   // Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it.
   'BRAND_NAME_EXISTS',
+  // Bay name / location code duplicates (AUT-2152).
+  'BAY_NAME_EXISTS',
+  'LOCATION_CODE_EXISTS',
   'BRAND_IN_USE_CATALOG_ITEMS',
   'BRAND_IN_USE_VENDORS',
   'BRAND_IN_USE_MARGIN_RULES',
@@ -808,6 +816,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BRAND_IN_USE_VEHICLES',
   'BRAND_IN_USE_MAKE_ALIASES',
   'BRAND_IN_USE_OEM_CONCERNS',
+  // Workshop holiday dialog (AUT-2158): the date field names the holiday that already sits on that day.
+  'WORKSHOP_HOLIDAY_DATE_TAKEN',
   'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -828,6 +838,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
+  // Stocktake Stichtag outside today -1 year .. +3 months (AUT-2127).
+  'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
   // Stocktake differences are valued like manual corrections (AUT-2113).
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
@@ -846,6 +858,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',
   'CUSTOMER_VAT_ID_INVALID',
+  'WORKSHOP_HOLIDAY_REGION_INVALID',
+  'PUSH_QUIET_HOURS_EQUAL',
   'DUNNING_BLOCK_REASON_REQUIRED',
   'DUPLICATE_CUSTOMER',
   'DUPLICATE_VEHICLE',
@@ -1009,6 +1023,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
+  LOCATION_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
@@ -1046,6 +1061,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BRAND_IN_USE_VEHICLES: ['brandName', 'count'],
   BRAND_IN_USE_MAKE_ALIASES: ['brandName', 'count'],
   BRAND_IN_USE_OEM_CONCERNS: ['brandName', 'count'],
+  // Workshop holiday dialog (AUT-2158).
+  WORKSHOP_HOLIDAY_DATE_TAKEN: ['existingName', 'existingDate'],
   BRAND_IN_USE_PARTS_REQUISITIONS: ['brandName', 'count'],
   // AUT-1895: names the online request that holds the bay, so the client can link it.
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
@@ -1140,6 +1157,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
+  LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
@@ -1177,6 +1195,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Allowed Stichtag range (YYYY-MM-DD), so the client can show it.
+  INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE: ['minDate', 'maxDate'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],

@@ -16,12 +16,17 @@ const PRINT_STYLES = `
       left: 0;
       top: 0;
       width: 105mm;
+    }
+    .tyre-set-print-label {
+      width: 105mm;
       min-height: 148mm;
       padding: 8mm;
       box-sizing: border-box;
       background: white;
       color: black;
+      break-after: page;
     }
+    .tyre-set-print-label:last-child { break-after: auto; }
   }
   .tyre-set-print-tag { display: none; }
 `
@@ -56,6 +61,22 @@ function printTagConditionKey(
   }
 }
 
+const FOUR_WHEEL_POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const
+
+/** Label slot per wheel: the axle position for a 4-wheel set, otherwise a plain i/N counter. */
+function wheelSlots(count: number): Array<{
+  key: string
+  position: (typeof FOUR_WHEEL_POSITIONS)[number] | null
+  index: number
+}> {
+  const total = Math.max(1, count)
+  return Array.from({ length: total }, (_, index) => ({
+    key: `wheel-${index}`,
+    position: total === FOUR_WHEEL_POSITIONS.length ? FOUR_WHEEL_POSITIONS[index] : null,
+    index: index + 1,
+  }))
+}
+
 type TyreSetPrintTagProps = {
   tyreSet: TyreSet
   siteName?: string | null
@@ -63,7 +84,7 @@ type TyreSetPrintTagProps = {
   qrEnabled?: boolean
 }
 
-/** A6 storage label rendered only for print; rows without data are omitted. */
+/** One A6 storage label per wheel (`tyreCount`), rendered only for print; rows without data are omitted. */
 export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSetPrintTagProps) {
   const { t } = useTranslation('inventory')
   const measurement = tyreSet.latestMeasurement
@@ -72,34 +93,51 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
   const condition = measurement?.worstStatus ?? null
   const showsStorage = tyreSet.status === 'IN_STORAGE'
 
+  const slots = wheelSlots(tyreSet.tyreCount)
+
   return (
     <div className="tyre-set-print-tag">
       <style>{PRINT_STYLES}</style>
-      {siteName ? <p className="text-sm">{siteName}</p> : null}
-      <p className="font-mono text-lg font-bold">{t('tyreStorage.printTag.number', { value: tyreSet.number })}</p>
-      {tyreSet.customerName ? <p className="text-lg font-semibold">{tyreSet.customerName}</p> : null}
-      {tyreSet.vehiclePlate ? <p>{tyreSet.vehiclePlate}</p> : null}
-      <p className="font-medium">{tyreSet.label}</p>
-      <p className="text-xl font-semibold">{formatStatusLabel(tyreSet.season)}</p>
-      {showsStorage && tyreSet.locationCode ? (
-        <p className="text-2xl font-bold">{t('tyreStorage.printTag.rack', { value: tyreSet.locationCode })}</p>
-      ) : null}
-      {showsStorage && tyreSet.binLabel ? (
-        <p className="text-2xl font-bold">{t('tyreStorage.detail.bin', { value: tyreSet.binLabel })}</p>
-      ) : null}
-      {dots.length > 0 ? (
-        <p>{t('tyreStorage.printTag.dot', { value: dots.join(' · ') })}</p>
-      ) : null}
-      {tread != null ? (
-        <p>
-          {t('tyreStorage.printTag.tread', { value: formatNumber(tread) })}
-          {condition ? ` · ${t(printTagConditionKey(condition))}` : ''}
-        </p>
-      ) : null}
-      {showsStorage && tyreSet.storedSince ? (
-        <p>{t('tyreStorage.printTag.storedSince', { value: formatIsoDateOnly(tyreSet.storedSince) })}</p>
-      ) : null}
-      <TyreLabelQr tyreSetId={tyreSet.id} enabled={qrEnabled} />
+      {slots.map((slot) => (
+        <div key={slot.key} className="tyre-set-print-label">
+          {siteName ? <p className="text-sm">{siteName}</p> : null}
+          <p className="font-mono text-lg font-bold">{t('tyreStorage.printTag.number', { value: tyreSet.number })}</p>
+          <p className="text-2xl font-bold" data-testid="tyre-label-wheel">
+            {slot.position
+              ? t(`tyreStorage.printTag.position.${slot.position}`)
+              : t('tyreStorage.printTag.wheel', {
+                  index: slot.index,
+                  total: slots.length,
+                })}
+          </p>
+          {tyreSet.dimension ? <p className="text-lg font-semibold">{tyreSet.dimension}</p> : null}
+          {tyreSet.customerName ? <p className="text-lg font-semibold">{tyreSet.customerName}</p> : null}
+          {tyreSet.vehiclePlate ? <p>{tyreSet.vehiclePlate}</p> : null}
+          <p className="font-medium">{tyreSet.label}</p>
+          <p className="text-xl font-semibold">{formatStatusLabel(tyreSet.season)}</p>
+          {showsStorage && tyreSet.locationCode ? (
+            <p className="text-2xl font-bold">{t('tyreStorage.printTag.rack', { value: tyreSet.locationCode })}</p>
+          ) : null}
+          {showsStorage && tyreSet.binLabel ? (
+            <p className="text-2xl font-bold">{t('tyreStorage.detail.bin', { value: tyreSet.binLabel })}</p>
+          ) : null}
+          {dots.length > 0 ? <p>{t('tyreStorage.printTag.dot', { value: dots.join(' · ') })}</p> : null}
+          {tread != null ? (
+            <p>
+              {t('tyreStorage.printTag.tread', { value: formatNumber(tread) })}
+              {condition ? ` · ${t(printTagConditionKey(condition))}` : ''}
+            </p>
+          ) : null}
+          {showsStorage && tyreSet.storedSince ? (
+            <p>
+              {t('tyreStorage.printTag.storedSince', {
+                value: formatIsoDateOnly(tyreSet.storedSince),
+              })}
+            </p>
+          ) : null}
+          <TyreLabelQr tyreSetId={tyreSet.id} enabled={qrEnabled} />
+        </div>
+      ))}
     </div>
   )
 }

@@ -2309,7 +2309,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
           status: 'FINALIZED',
           date: {
             gte: new Date('2026-01-01T00:00:00.000Z'),
-            lte: new Date('2026-01-31T00:00:00.000Z'),
+            lt: new Date('2026-02-01T00:00:00.000Z'),
           },
           original_invoice: {
             is: {
@@ -2324,6 +2324,21 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
         },
       }),
     );
+  });
+
+  it('WHEN a credit note is dated on the last day of a Vienna range THEN the range ends at the next Vienna day start so the noon-stamped credit note is included', async () => {
+    const { prisma, service } = reportService({
+      ...base,
+      site: { id: 'site-1', timezone: 'Europe/Vienna' },
+    });
+
+    await service.getReport(query);
+
+    const where = prisma.creditNote.findMany.mock.calls[0][0].where;
+    const creditNoteOnLastDay = new Date('2026-01-31T12:00:00.000Z');
+    expect(where.date.gte.getTime()).toBeLessThanOrEqual(creditNoteOnLastDay.getTime());
+    expect(where.date.lt).toEqual(new Date('2026-01-31T23:00:00.000Z'));
+    expect(where.date.lt.getTime()).toBeGreaterThan(creditNoteOnLastDay.getTime());
   });
 
   it('counts no order when a partial credit and a FULL remainder add up to the invoice', async () => {

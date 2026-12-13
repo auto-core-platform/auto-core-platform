@@ -337,6 +337,7 @@ function TaskQuickAddForm({
         id={NEW_TASK_INPUT_ID}
         value={newTaskTitle}
         onChange={(e) => onNewTaskTitleChange(e.target.value)}
+        enterKeyHint='send'
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()

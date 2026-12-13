@@ -1,0 +1,53 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
+import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
+
+const CUSTOMER_ID = 'cust-tyre-role'
+
+async function openCustomerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN') {
+  const tyreRequests: string[] = []
+  await ensureDefaultScopeContextHandshake(page)
+  await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
+  for (const path of ['/api/me/sites', '/api/saved-views', `/api/customers/${CUSTOMER_ID}/notes`]) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  }
+  for (const path of [`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, '/api/finance/receivables/summary']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) => {
+    tyreRequests.push(route.request().url())
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+    route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_ID }) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+    route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } } }),
+  )
+  await page.goto(`/customers/${CUSTOMER_ID}`)
+  return tyreRequests
+}
+
+test.describe('Customer page tyre card by role (AUT-2233)', () => {
+  test('WHEN ACCOUNTING opens a customer THEN no tyre-sets request and no console errors', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const tyreRequests = await openCustomerAs(page, 'ACCOUNTING')
+    await expect(page.getByText('john.doe@example.com').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: deInventory.tyreStorage.summary.title })).toHaveCount(0)
+    expect(tyreRequests).toEqual([])
+    expect(errors).toEqual([])
+    await testInfo.attach('customer-tyre-card-accounting-hidden-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN ADMIN opens a customer THEN the tyre card is requested and shown', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const tyreRequests = await openCustomerAs(page, 'ADMIN')
+    await expect(page.getByRole('heading', { name: deInventory.tyreStorage.summary.title }).first()).toBeVisible()
+    expect(tyreRequests.length).toBeGreaterThan(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('customer-tyre-card-admin-visible-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

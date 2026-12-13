@@ -141,6 +141,21 @@ describe('SearchResults', () => {
     expect(screen.getByText('Angefragt · Wien → Graz')).toBeInTheDocument()
   })
 
+  it('renders a stocktake hit with localized status and site', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'inventory_count',
+          results: [result('inventory_count', 'ic1', 'IV-2026-0002', { subtitle: 'OPEN · Wien', href: '/inventory-counts/ic1' })],
+        },
+      ],
+    })
+
+    expect(screen.getByText('Inventuren')).toBeInTheDocument()
+    expect(screen.getByText('IV-2026-0002')).toBeInTheDocument()
+    expect(screen.getByText(/· Wien$/)).toBeInTheDocument()
+  })
+
   it('localizes the tyre set status when the set number leads the subtitle', () => {
     renderResults({
       groups: [

@@ -324,7 +324,10 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!vehicle) return fleetItems
   const bookings = (input.records.loanerBookings ?? [])
     .filter((booking) => booking.loanerVehicleId === vehicle.id)
-    .map((booking) => toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)))
+    .map((booking) => ({
+      ...toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)),
+      vehicleStatus: vehicle.status,
+    }))
   const bookingItems = mapRegistryActionsToPalette(
     createLoanerBookingActions(workshop),
     input.access,

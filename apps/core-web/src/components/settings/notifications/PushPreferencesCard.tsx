@@ -9,21 +9,21 @@ import {
   type PushPreferences,
   type PushUserEventType,
 } from '@/api/push'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { PushEventRow } from './PushEventRow'
 import { TimeField } from '@/components/ui/time-field'
+import { cn } from '@/lib/utils'
 import { minutesToTime, timeToMinutes } from '@/features/push/quiet-hours'
 
 const DEFAULT_QUIET_START = '22:00'
 const DEFAULT_QUIET_END = '06:00'
 
-/** Which events send a push, and the quiet hours. Event toggles save at once; the quiet hours have a save button. */
+/** Which events send a push, and the quiet hours. Both blocks save at once and confirm with a toast. */
 export function PushPreferencesCard() {
-  const { t } = useTranslation(['settings', 'common'])
+  const { t } = useTranslation('settings')
   const { data } = usePushPreferences()
   const update = useUpdatePushPreferences()
   const [quietOn, setQuietOn] = React.useState(false)
@@ -51,22 +51,37 @@ export function PushPreferencesCard() {
     const enabledEvents = checked
       ? [...data.enabledEvents, event]
       : data.enabledEvents.filter((current) => current !== event)
-    return save({ ...data, enabledEvents })
+    return save({ ...data, enabledEvents }, t('notifications.events.saved'))
   }
 
   const anyLocked = PUSH_USER_EVENT_TYPES.some((event) => !(data?.receivableEvents?.includes(event) ?? true))
 
   const startMin = timeToMinutes(start)
   const endMin = timeToMinutes(end)
-  const quietValid = !quietOn || (startMin !== null && endMin !== null && startMin !== endMin)
+  const sameTimes = startMin !== null && startMin === endMin
 
-  const saveQuietHours = () => {
-    if (!data || !quietValid) return
+  const saveQuietHours = (on: boolean, from: string, to: string) => {
+    const fromMin = timeToMinutes(from)
+    const toMin = timeToMinutes(to)
+    if (!data || (on && (fromMin === null || toMin === null || fromMin === toMin))) return
     return save(
-      { ...data, quietStartMin: quietOn ? startMin : null, quietEndMin: quietOn ? endMin : null },
+      { ...data, quietStartMin: on ? fromMin : null, quietEndMin: on ? toMin : null },
       t('notifications.quietHours.saved'),
       t('notifications.quietHours.saveFailed'),
     )
+  }
+
+  const changeQuietOn = (on: boolean) => {
+    setQuietOn(on)
+    return saveQuietHours(on, start, end)
+  }
+  const changeStart = (time: string) => {
+    setStart(time)
+    return saveQuietHours(quietOn, time, end)
+  }
+  const changeEnd = (time: string) => {
+    setEnd(time)
+    return saveQuietHours(quietOn, start, time)
   }
 
   return (
@@ -104,8 +119,8 @@ export function PushPreferencesCard() {
             <Checkbox
               id="push-quiet-hours"
               checked={quietOn}
-              disabled={!data}
-              onCheckedChange={(checked) => setQuietOn(checked === true)}
+              disabled={!data || update.isPending}
+              onCheckedChange={(checked) => void changeQuietOn(checked === true)}
             />
             {t('notifications.quietHours.enabled')}
           </Label>
@@ -113,17 +128,33 @@ export function PushPreferencesCard() {
             <div className="flex flex-wrap items-end gap-3">
               <div className="grid gap-1">
                 <Label htmlFor="push-quiet-start">{t('notifications.quietHours.from')}</Label>
-                <TimeField id="push-quiet-start" value={start} onChange={setStart} className="min-h-11 w-28" />
+                <TimeField
+                  id="push-quiet-start"
+                  value={start}
+                  disabled={update.isPending}
+                  onChange={(time) => void changeStart(time)}
+                  className="min-h-11 w-28"
+                />
               </div>
               <div className="grid gap-1">
                 <Label htmlFor="push-quiet-end">{t('notifications.quietHours.to')}</Label>
-                <TimeField id="push-quiet-end" value={end} onChange={setEnd} className="min-h-11 w-28" />
+                <TimeField
+                  id="push-quiet-end"
+                  value={end}
+                  disabled={update.isPending}
+                  invalid={sameTimes}
+                  aria-describedby={sameTimes ? 'push-quiet-error' : undefined}
+                  onChange={(time) => void changeEnd(time)}
+                  className={cn('min-h-11 w-28', sameTimes && 'border-destructive')}
+                />
               </div>
             </div>
           ) : null}
-          <Button className="min-h-11" disabled={!data || !quietValid || update.isPending} onClick={saveQuietHours}>
-            {t('common:actions.save')}
-          </Button>
+          {quietOn && sameTimes ? (
+            <p id="push-quiet-error" role="alert" className="text-sm text-destructive">
+              {t('notifications.quietHours.sameTimes')}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     </>

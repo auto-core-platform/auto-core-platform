@@ -30,12 +30,17 @@ import {
   type LoanerVehicleDialogMode,
 } from '@/features/actions/loaner-actions'
 
-function toBookingsRecord(vehicleId: string, bookings: LoanerBooking[]): LoanerBookingsActionRecord {
+function toBookingsRecord(
+  vehicleId: string,
+  bookings: LoanerBooking[],
+  vehicleStatus?: LoanerVehicle['status'],
+): LoanerBookingsActionRecord {
   return {
     id: vehicleId,
-    bookings: bookings.map((booking) =>
-      toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)),
-    ),
+    bookings: bookings.map((booking) => ({
+      ...toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)),
+      vehicleStatus,
+    })),
   }
 }
 
@@ -127,7 +132,7 @@ export function useLoanerPageActions({
   useRegistryActionParam(
     bookingActions,
     // Waits for the bookings, so a `?action=loanerBooking.*` link finds its booking.
-    selectedVehicleId && bookingsData ? toBookingsRecord(selectedVehicleId, vehicleBookings) : null,
+    selectedVehicleId && bookingsData ? toBookingsRecord(selectedVehicleId, vehicleBookings, selectedVehicle?.status) : null,
     runContext,
     access,
   )
@@ -143,7 +148,11 @@ export function useLoanerPageActions({
     fleetButtonProps: { definitions: fleetActions, record: fleetRecord, runContext, access },
     bookingButtonProps: (booking: LoanerBooking): LoanerBookingButtonProps => ({
       definitions: bookingActions,
-      record: toBookingsRecord(booking.loanerVehicleId, [booking]),
+      record: toBookingsRecord(
+        booking.loanerVehicleId,
+        [booking],
+        selectedVehicle?.id === booking.loanerVehicleId ? selectedVehicle.status : undefined,
+      ),
       runContext,
       access,
       showIcon: false,

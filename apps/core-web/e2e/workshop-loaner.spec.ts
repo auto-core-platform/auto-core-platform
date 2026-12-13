@@ -24,6 +24,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       dailyRateCents: null,
       insuranceNote: null,
       active: true,
+      prepareAfterReturn: false,
       createdAt: '2026-10-01T10:00:00.000Z',
       updatedAt: '2026-10-01T10:00:00.000Z',
       vehicle: {
@@ -224,6 +225,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     page: import('@playwright/test').Page,
     preview: Record<string, unknown>,
     onReturn: (body: Record<string, unknown>) => { status: number; body: unknown },
+    otherBookings: unknown[] = [],
   ) {
     const handedOver = {
       ...mockBookings.data[0],
@@ -239,7 +241,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         await route.fallback()
         return
       }
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver, ...otherBookings] }) })
     })
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return-cost-preview'),
@@ -285,6 +287,50 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(handedOver.id).toBe('booking-1')
   })
 
+  test('AUT-2018: return names the next reservation and the preparation step (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    const tomorrow = new Date(Date.now() + 86_400_000)
+    const dayAfter = new Date(Date.now() + 2 * 86_400_000)
+    const nextReservation = {
+      ...mockBookings.data[0],
+      id: 'booking-next',
+      customerId: 'cust-mustermann',
+      customer: { id: 'cust-mustermann', firstName: 'Max', lastName: 'Mustermann' },
+      plannedFrom: tomorrow.toISOString(),
+      plannedTo: dayAfter.toISOString(),
+      status: 'RESERVED',
+    }
+    await setupReturnRoutes(
+      page,
+      costPreview,
+      () => ({
+        status: 201,
+        body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED', vehicleStatus: 'PREPARATION' },
+      }),
+      [nextReservation],
+    )
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const toast = await expectMountedToast(page, 'Rückgabe protokolliert')
+    await expect(toast).toContainText('Max Mustermann')
+    await expect(toast).toContainText('Aufbereiten')
+    await attachToastShots(page, testInfo, toast, 'loaner-return-next-reservation-preparation-de-375')
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2018: return without reservation or preparation shows only the confirmation (empty state, de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 201,
+      body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED', vehicleStatus: 'AVAILABLE' },
+    }))
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const toast = await expectMountedToast(page, 'Rückgabe protokolliert')
+    await expect(toast).not.toContainText('Nächste Übergabe')
+    await expect(toast).not.toContainText('Aufbereiten')
+    await attachToastShots(page, testInfo, toast, 'loaner-return-plain-confirmation-de-375')
+  })
+
   const PIXEL_PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     'base64',
@@ -328,6 +374,68 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect.poll(() => handOverBody?.odometerOut).toBe(15000)
     expect(problems).toEqual([])
+  })
+
+  test.describe('AUT-2019: early hand-over', () => {
+    async function openEarlyHandOver(page: Page, handOver: (body: Record<string, unknown>) => { status: number; body: unknown }) {
+      const plannedFrom = new Date(Date.now() + 24 * 3_600_000).toISOString()
+      const plannedTo = new Date(Date.now() + 34 * 3_600_000).toISOString()
+      const early = { ...mockBookings.data[0], plannedFrom, plannedTo }
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [early] }) })
+      })
+      const bodies: Record<string, unknown>[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        bodies.push(body)
+        const result = handOver(body)
+        await route.fulfill({ status: result.status, contentType: 'application/json', body: JSON.stringify(result.body) })
+      })
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      await page.getByLabel('Kilometerstand').fill('15000')
+      await page.getByRole('radio', { name: '¾' }).click()
+      await page.getByLabel('Führerschein geprüft').check()
+      return bodies
+    }
+
+    test('hand-over of tomorrow\'s reservation needs the confirmation and then moves the start (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackBrowserErrors(page, 400)
+      const bodies = await openEarlyHandOver(page, () => ({ status: 201, body: { ...mockBookings.data[0], status: 'HANDED_OVER' } }))
+
+      await expect(page.getByTestId('handover-early-confirm')).toContainText('Beginn auf jetzt setzen')
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Bitte bestätigen: Beginn wird auf jetzt gesetzt')).toBeVisible()
+      expect(bodies).toHaveLength(0)
+      await testInfo.attach('loaner-early-handover-confirm-required-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByLabel(/Beginn auf jetzt setzen/).check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect.poll(() => bodies[0]?.confirmEarlyHandover).toBe(true)
+      expect(problems).toEqual([])
+    })
+
+    test('an overlap caused by the earlier start is reported (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await openEarlyHandOver(page, () => ({
+        status: 409,
+        body: { code: 'LOANER_BOOKING_OVERLAP', message: 'overlap', bookedFrom: '10.10.2026 10:00', bookedTo: '10.10.2026 18:00' },
+      }))
+
+      await page.getByLabel(/Beginn auf jetzt setzen/).check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      const toast = await expectMountedToast(page, 'Der Wagen ist von 10.10.2026 10:00 bis 10.10.2026 18:00 bereits gebucht.')
+      await attachToastShots(page, testInfo, toast, 'loaner-early-handover-overlap-de-375')
+    })
   })
 
   test('AUT-2013: hand-over fuel is picked by tap in eighths with 44px targets (de, tablet touch)', async ({ browser }, testInfo) => {
@@ -2167,15 +2275,72 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await dialog.getByLabel('Name').fill('Scala Ersatz')
       await dialog.getByLabel('Tagessatz').fill('45')
       await dialog.getByLabel('Versicherungshinweis').fill('Vollkasko, SB 500')
+      await dialog.getByLabel('Aufbereitung nach Rückgabe').check()
       await testInfo.attach('loaner-edit-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
       await dialog.getByRole('button', { name: 'Speichern' }).click()
       await expect.poll(() => requests.patch[0]).toEqual({
         displayName: 'Scala Ersatz',
         dailyRateCents: 4500,
         insuranceNote: 'Vollkasko, SB 500',
+        prepareAfterReturn: true,
       })
       await expect(page.getByRole('cell', { name: 'Scala Ersatz', exact: true })).toBeVisible()
       await testInfo.attach('loaner-edit-saved-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-2018: a vehicle in preparation shows its status and "Wieder verfügbar" sets it ready (de, desktop)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const requests = await mockManagedFleet(page, { bookings: [] })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [{ ...mockFleet[0], status: 'PREPARATION', prepareAfterReturn: true }] }),
+        })
+      })
+      await page.goto('/workshop/loaner-vehicles')
+      await expect(page.getByText('Aufbereitung', { exact: true }).first()).toBeVisible()
+      await openRowMenu(page)
+      await expect(page.getByRole('menuitem', { name: 'In Werkstatt' })).toHaveCount(0)
+      await testInfo.attach('loaner-preparation-status-ready-action-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await page.getByRole('menuitem', { name: 'Wieder verfügbar' }).click()
+      await expect.poll(() => requests.patch[0]).toEqual({ status: 'AVAILABLE', active: true })
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-2018: hand-over of a reserved booking is blocked with a reason while the vehicle is in preparation (de, 375px)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize({ width: 375, height: 812 })
+      await mockManagedFleet(page, { bookings: mockBookings.data })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [{ ...mockFleet[0], status: 'PREPARATION', prepareAfterReturn: true }] }),
+        })
+      })
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      const blocked = page.getByTestId('loaner-handover-blocked')
+      await expect(blocked).toContainText('Aufbereitung läuft')
+      await expect(page.getByRole('button', { name: 'Übergabe', exact: true })).toHaveCount(0)
+      await blocked.scrollIntoViewIfNeeded()
+      await testInfo.attach('loaner-handover-blocked-preparation-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       expect(errors).toEqual([])
     })
 

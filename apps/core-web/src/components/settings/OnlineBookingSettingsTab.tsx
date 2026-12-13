@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Pencil, Plus } from 'lucide-react'
+import { Copy, ExternalLink, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -34,6 +34,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { OnlineBookingSitesOverview } from './OnlineBookingSitesOverview'
 import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
+import { customerDurationMinutes } from './appointment-type-duration'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
 
 function BookingLinkCard({
@@ -108,6 +109,12 @@ function BookingLinkCard({
           <Copy className="mr-2 h-4 w-4" />
           {t('settings:onlineBooking.link.copy')}
         </Button>
+        <Button type="button" variant="outline" className="max-sm:min-h-11" asChild>
+          <a href={link} target="_blank" rel="noopener noreferrer" data-testid="online-booking-link-open">
+            <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('settings:onlineBooking.link.open')}
+          </a>
+        </Button>
       </div>
       )}
       {canManage && (
@@ -168,7 +175,7 @@ function BookingLinkCard({
   )
 }
 
-function AppointmentTypesCard() {
+function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
   const { t } = useTranslation(['settings'])
   const { data: types = [], isLoading, isError, refetch } = useAppointmentTypes()
   const updateMutation = useUpdateAppointmentType()
@@ -212,7 +219,9 @@ function AppointmentTypesCard() {
         </Empty>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border">
-          {types.map((type) => (
+          {types.map((type) => {
+            const customerMinutes = customerDurationMinutes(type.defaultDurationMinutes, slotMinutes)
+            return (
             <li key={type.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -220,6 +229,11 @@ function AppointmentTypesCard() {
                   <Badge variant="secondary" className="text-xs">
                     {t('settings:onlineBooking.types.minutes', { count: type.defaultDurationMinutes })}
                   </Badge>
+                  {customerMinutes !== type.defaultDurationMinutes && (
+                    <Badge variant="outline" className="text-xs">
+                      {t('settings:onlineBooking.types.customerBadge', { count: customerMinutes })}
+                    </Badge>
+                  )}
                   {type.isOnlineBookable && (
                     <Badge variant="outline" className="text-xs">
                       {t('settings:onlineBooking.types.bookableBadge')}
@@ -260,10 +274,11 @@ function AppointmentTypesCard() {
                 </Button>
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
-      <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} />
+      <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} slotMinutes={slotMinutes} />
     </section>
   )
 }
@@ -356,7 +371,7 @@ export function OnlineBookingSettingsTab() {
             <BookingLinkCard slug={settings.publicSlug} siteName={settings.siteName} canManage={canManage} />
           )}
           {settings.rules && <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />}
-          <AppointmentTypesCard />
+          <AppointmentTypesCard slotMinutes={settings.slotMinutes} />
         </>
       )}
     </div>

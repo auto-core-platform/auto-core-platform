@@ -4,6 +4,11 @@ export const LOANER_ODOMETER_IN_INVALID = 'LOANER_ODOMETER_IN_INVALID';
 export const LOANER_ODOMETER_OUT_BELOW_LAST = 'LOANER_ODOMETER_OUT_BELOW_LAST';
 export const LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED =
   'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED';
+export const LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED =
+  'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED';
+/** Hand-over earlier than this before the planned start needs a confirmation. */
+export const LOANER_EARLY_HANDOVER_THRESHOLD_MS = 2 * 60 * 60 * 1000;
+
 /** A hand-over reading more than this many km above the last known one needs confirmation. */
 export const LOANER_ODOMETER_JUMP_THRESHOLD_KM = 1000;
 export const LOANER_ALREADY_RETURNED = 'LOANER_ALREADY_RETURNED';

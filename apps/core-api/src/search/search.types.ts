@@ -19,6 +19,7 @@ export const SEARCH_RESULT_TYPES = [
   'purchase_order',
   'purchase_invoice',
   'stock_transfer',
+  'inventory_count',
   'vehicle_notice',
   'employee',
   'user',

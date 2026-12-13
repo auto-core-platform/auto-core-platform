@@ -31,6 +31,7 @@ const proto = BrandController.prototype;
 const writes: [string, Handler][] = [
   ['create', proto.create],
   ['update', proto.update],
+  ['merge', proto.merge],
   ['remove', proto.remove],
 ];
 const reads: [string, Handler][] = [

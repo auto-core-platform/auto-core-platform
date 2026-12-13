@@ -84,6 +84,14 @@ export class UpdateLoanerVehicleDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  prepareAfterReturn?: boolean;
 }
 
 export class ListLoanerVehiclesQueryDto {
@@ -137,6 +145,9 @@ export class LoanerVehicleResponseDto {
 
   @ApiProperty()
   active!: boolean;
+
+  @ApiProperty()
+  prepareAfterReturn!: boolean;
 
   @ApiProperty()
   createdAt!: Date;

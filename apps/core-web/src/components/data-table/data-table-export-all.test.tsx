@@ -8,6 +8,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { downloadCsv } from '@/lib/csv'
 import { DataTable } from './DataTable'
+import { DataTableColumnHeader } from './data-table-column-header'
 import type { DataTableExportAll } from './data-table-props'
 
 registerGermanUiForTests()
@@ -16,7 +17,10 @@ vi.mock('@/lib/csv', async (importOriginal) => ({ ...(await importOriginal<typeo
 vi.mock('sonner', () => ({ toast: { warning: vi.fn(), error: vi.fn() } }))
 
 type Row = { id: string; name: string }
-const columns: ColumnDef<Row>[] = [{ accessorKey: 'name', header: 'Name' }]
+const columns: ColumnDef<Row>[] = [
+  { accessorKey: 'name', header: 'Name' },
+  { id: 'party', accessorFn: (row) => row.name, header: ({ column }) => <DataTableColumnHeader column={column} title="Kunde" />, cell: ({ row }) => row.original.name },
+]
 const rowsOf = (from: number, to: number): Row[] => Array.from({ length: to - from + 1 }, (_, i) => ({ id: `r${from + i}`, name: `RE-${from + i}` }))
 
 function renderTable(exportAllRows: DataTableExportAll<Row> | undefined, pageCount: number) {
@@ -48,7 +52,7 @@ describe('CSV export of a list with several pages', () => {
     renderTable(vi.fn().mockResolvedValue({ rows: rowsOf(1, 5), capped: false }), 3)
     clickExport()
     await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
-    expect(csvLines()).toEqual(['Name', 'RE-1', 'RE-2', 'RE-3', 'RE-4', 'RE-5'])
+    expect(csvLines()).toEqual(['Name;Kunde', 'RE-1;RE-1', 'RE-2;RE-2', 'RE-3;RE-3', 'RE-4;RE-4', 'RE-5;RE-5'])
     expect(toast.warning).not.toHaveBeenCalled()
   })
 
@@ -74,6 +78,6 @@ describe('CSV export of a list with several pages', () => {
     clickExport()
     await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
     expect(exportAllRows).not.toHaveBeenCalled()
-    expect(csvLines()).toEqual(['Name', 'RE-1', 'RE-2'])
+    expect(csvLines()).toEqual(['Name;Kunde', 'RE-1;RE-1', 'RE-2;RE-2'])
   })
 })

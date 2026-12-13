@@ -319,6 +319,11 @@ export function canCreateTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
 }
 
+/** Reading a customer's tyre sets (customer card); ACCOUNTING and TECH get 403 from the API. */
+export function canReadTyreSetsByCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.read')
+}
+
 /** Sign and generate the Einlagerungsschein (same permission as Einlagern). */
 export function canGenerateTyreReceipt(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.check_in')
