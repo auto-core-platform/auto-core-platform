@@ -2398,6 +2398,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REJECT_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_REQUEST_GONE": {
       "public": true,
       "params": []
@@ -3925,6 +3929,10 @@
       "params": []
     },
     "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
     },

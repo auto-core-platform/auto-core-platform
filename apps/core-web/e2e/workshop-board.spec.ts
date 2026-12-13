@@ -1587,7 +1587,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
         mechanicId: MECHANIC_2_ID,
       })
       await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
-      await expect(page.getByText(DE_WORKSHOP.board.technicianAssigned)).toBeVisible()
+      await expect(page.getByText(DE_WORKSHOP.board.movedToast)).toBeVisible()
       await testInfo.attach('aut-1035-board-touch-longpress-375', {
         body: await page.screenshot(),
         contentType: 'image/png',

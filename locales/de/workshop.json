@@ -216,6 +216,8 @@
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
+    "movedToast": "{{orderNumber}} → {{target}}",
+    "undoMove": "Rückgängig",
     "a11y": {
       "orderFallback": "Werkstattauftrag",
       "unknownColumn": "eine unbekannte Spalte",
@@ -1384,7 +1386,16 @@
       "overdueSince": "Überfällig seit {{date}}",
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
-      "noLaborTime": "Keine Vorgabezeit"
+      "noLaborTime": "Keine Vorgabezeit",
+      "details": {
+        "open": "Details zu {{order}}",
+        "start": "Start",
+        "customer": "Kunde",
+        "vehicle": "Fahrzeug",
+        "mechanic": "Mechaniker",
+        "tasks": "Aufgaben",
+        "noTasks": "Keine Aufgaben"
+      }
     },
     "page": {
       "title": "Werkstattkapazität",
@@ -2113,6 +2124,8 @@
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
     "sendToCustomer": "An Kunden senden",
     "pdfGenerating": "PDF wird erstellt…",
+    "pdfGenerationFailed": "PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).",
+    "pdfRetry": "Erneut versuchen",
     "pdfDownload": "PDF herunterladen",
     "previewAction": "Vorschau",
     "previewTitle": "Vorschau · Version {{version}}",
@@ -2570,10 +2583,13 @@
     "totalNet": "Summe netto",
     "tax": "USt.",
     "totalGross": "Summe brutto",
-    "validUntil": "Gültig bis {{date}} Uhr",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",
     "b2cAccepted": "Ich bestätige die unverbindliche Erklärung für Verbraucher (KSchG § 5 Abs. 2).",
+    "missing": "Noch nötig: {{items}}",
+    "missingLegal": "Hinweise bestätigen",
+    "missingB2c": "Erklärung bestätigen",
+    "missingName": "Namen eintragen",
     "fullName": "Vollständiger Name",
     "approve": "Kostenvoranschlag annehmen",
     "decline": "Ablehnen",
@@ -2841,6 +2857,17 @@
     "rejectConfirm": "Ablehnen",
     "rejected": "Anfrage abgelehnt",
     "reason": "Grund",
+    "reasonPlaceholder": "Grund wählen",
+    "noteOptional": "Nachricht an den Kunden (optional)",
+    "noteRequired": "Nachricht an den Kunden (Pflicht)",
+    "previewTitle": "Der Kunde erhält:",
+    "previewContact": "Dazu: Telefonnummer der Werkstatt, falls hinterlegt.",
+    "previewReasons": {
+      "NO_CAPACITY": "Zu diesem Zeitpunkt ist kein Platz frei.",
+      "SERVICE_NOT_OFFERED": "Diese Leistung ist online nicht buchbar.",
+      "CONTACT_US": "Wir klären Ihr Anliegen gern persönlich.",
+      "OTHER": "Die Anfrage konnte nicht angenommen werden."
+    },
     "reasons": {
       "NO_CAPACITY": "Keine Kapazität",
       "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
@@ -2850,6 +2877,10 @@
       "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
+    "copyLink": "Buchungslink kopieren",
+    "viewHistory": "Verlauf ansehen",
+    "linkCopied": "Buchungslink kopiert",
+    "linkCopyFailed": "Kopieren fehlgeschlagen",
     "openSearchLabel": "Anfragen durchsuchen",
     "openSearchPlaceholder": "Name, Kennzeichen, E-Mail, Telefon",
     "noMatch": "Keine Anfrage passt zur Suche",
@@ -2901,6 +2932,7 @@
       "EXPIRED": "Abgelaufen"
     },
     "decidedAt": "Entschieden",
+    "decidedBy": "von {{name}}",
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",

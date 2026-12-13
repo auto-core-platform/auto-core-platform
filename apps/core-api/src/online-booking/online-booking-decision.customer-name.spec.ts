@@ -17,6 +17,7 @@ function heldRow(customer_name: string) {
 
 function setup(customerName: string) {
   const tx = {
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopBookingRequest: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -38,12 +39,16 @@ function setup(customerName: string) {
   };
   const service = new OnlineBookingDecisionService(
     prisma as never,
-    { getTenantId: () => Promise.resolve('t-1') } as never,
+    {
+      getTenantId: () => Promise.resolve('t-1'),
+      getAuthenticatedUser: () => ({ userId: 'u-1' }),
+    } as never,
     { getSiteId: () => Promise.resolve('s-1') } as never,
     {} as never,
     {} as never,
     {} as never,
     {} as never,
+    { recordTenantMutation: jest.fn() } as never,
   );
   return { service, tx };
 }

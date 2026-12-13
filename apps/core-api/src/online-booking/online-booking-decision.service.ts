@@ -18,7 +18,10 @@ import {
   VehicleRecordSource,
   WorkshopOrderStatus,
   type WorkshopBookingRequest,
+  AuditLogAction,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
+import { isApiKeyPrincipal } from '../auth/types/authenticated-user.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
@@ -67,6 +70,7 @@ import {
 } from './online-booking-notification.service.js';
 import {
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
+  ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
   ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
@@ -162,6 +166,11 @@ function parseHistoryCursor(
 }
 
 type HistoryRow = WorkshopBookingRequest & {
+  decided_by: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string;
+  } | null;
   appointment_type: { name: string };
   order: { id: string; order_number: string } | null;
 };
@@ -200,7 +209,17 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     ).toISOString(),
     orderId: row.order?.id ?? null,
     orderNumber: row.order?.order_number ?? null,
+    decidedByName: decidedByName(row.decided_by),
   };
+}
+
+/** AUT-1892: full name, else the email; null when nobody decided (cron expiry, API key, deleted user). */
+function decidedByName(user: HistoryRow['decided_by']): string | null {
+  if (!user) return null;
+  return (
+    [user.firstName, user.lastName].filter(Boolean).join(' ').trim() ||
+    user.email
+  );
 }
 
 /** Monday 00:00 UTC of the week of `now`. */
@@ -270,6 +289,7 @@ export class OnlineBookingDecisionService {
     private readonly domainEventStore: DomainEventStoreService,
     private readonly notifications: OnlineBookingNotificationService,
     private readonly realtime: DashboardRealtimeService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Open (undecided, unexpired) requests of the active site and the soonest hold expiry (AUT-1885). */
@@ -441,6 +461,9 @@ export class OnlineBookingDecisionService {
       include: {
         appointment_type: { select: { name: true } },
         order: { select: { id: true, order_number: true } },
+        decided_by: {
+          select: { firstName: true, lastName: true, email: true },
+        },
       },
     });
     const page = rows.slice(0, limit);
@@ -732,6 +755,13 @@ export class OnlineBookingDecisionService {
     dto: RejectBookingRequestDto,
     now = new Date(),
   ): Promise<BookingRequestDecisionResponseDto> {
+    const note = dto.note?.trim() || undefined;
+    if (dto.reason === WorkshopBookingRequestReason.OTHER && !note) {
+      throw new BadRequestException({
+        code: ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
+        message: 'A note for the customer is required for reason OTHER.',
+      });
+    }
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const mail: OnlineBookingEmailResult = await this.prisma.$transaction(
@@ -746,6 +776,7 @@ export class OnlineBookingDecisionService {
           siteId,
           requestId: request.id,
           reason: dto.reason,
+          note,
         });
       },
     );
@@ -766,6 +797,7 @@ export class OnlineBookingDecisionService {
       reason: WorkshopBookingRequestReason | null;
     },
   ): Promise<HeldRequest> {
+    const decider = await this.resolveDecider(tx, tenantId);
     const claimed = await tx.workshopBookingRequest.updateMany({
       where: {
         id: requestId,
@@ -774,7 +806,12 @@ export class OnlineBookingDecisionService {
         status: WorkshopBookingRequestStatus.HELD,
         hold_expires_at: { gt: now },
       },
-      data: { status: next.status, reason: next.reason, decided_at: now },
+      data: {
+        status: next.status,
+        reason: next.reason,
+        decided_at: now,
+        decided_by_user_id: decider?.id ?? null,
+      },
     });
     if (claimed.count === 0) {
       const exists = await tx.workshopBookingRequest.findFirst({
@@ -789,7 +826,45 @@ export class OnlineBookingDecisionService {
     if (!isHeld(request)) {
       throw notHeld();
     }
+    // AUT-1892: both outcomes leave an audit entry naming the deciding user (the cron expiry does not come here).
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'WorkshopBookingRequest',
+        entityId: request.id,
+        action: AuditLogAction.UPDATE,
+        // An API key is no person; otherwise the audit service falls back to the signed-in user.
+        actorUserId: isApiKeyPrincipal(
+          this.tenantContext.getAuthenticatedUser(),
+        )
+          ? null
+          : undefined,
+        before: { status: WorkshopBookingRequestStatus.HELD },
+        after: {
+          status: next.status,
+          reason: next.reason,
+          decided_by_user_id: request.decided_by_user_id,
+        },
+      },
+      tx,
+    );
     return request;
+  }
+
+  /**
+   * AUT-1892: the signed-in staff user as a `users` row (the principal carries the Firebase UID). An API-key
+   * principal is not a person, so it stays empty.
+   */
+  private async resolveDecider(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+  ): Promise<{ id: string } | null> {
+    const user = this.tenantContext.getAuthenticatedUser();
+    if (!user || isApiKeyPrincipal(user)) return null;
+    const row = await tx.user.findFirst({
+      where: { firebaseUid: user.userId, active_tenant_id: tenantId },
+      select: { id: true },
+    });
+    return row;
   }
 
   private async createOrder(

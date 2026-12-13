@@ -3,6 +3,7 @@ import {
   eachLocalDate,
   formatUtcDate,
   isValidIsoDate,
+  isWithinWorkshopDateRange,
   isoMondayOnOrBefore,
   upcomingIsoMonday,
 } from './workshop-planner.time.js';
@@ -70,6 +71,19 @@ describe('workshop-planner.time', () => {
       expect(formatUtcDate(new Date('2026-10-12T00:00:00.000Z'))).toBe(
         '2026-10-12',
       );
+    });
+  });
+
+  describe('isWithinWorkshopDateRange', () => {
+    it('accepts dates within 5 years and rejects the rest', () => {
+      const today = '2026-12-13';
+      expect(isWithinWorkshopDateRange('2026-12-13', today)).toBe(true);
+      expect(isWithinWorkshopDateRange('2031-12-13', today)).toBe(true);
+      expect(isWithinWorkshopDateRange('2021-12-13', today)).toBe(true);
+      expect(isWithinWorkshopDateRange('2031-12-14', today)).toBe(false);
+      expect(isWithinWorkshopDateRange('2021-12-12', today)).toBe(false);
+      expect(isWithinWorkshopDateRange('9999-12-31', today)).toBe(false);
+      expect(isWithinWorkshopDateRange('1900-01-01', today)).toBe(false);
     });
   });
 });
