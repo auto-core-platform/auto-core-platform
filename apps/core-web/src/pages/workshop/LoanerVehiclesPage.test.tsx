@@ -670,10 +670,24 @@ describe('LoanerVehiclesPage', () => {
   })
 
   it('WHEN the return dialog opens THEN the hand-over fuel is preselected and sent unchanged', async () => {
-    openReturnDialog()
-    fireEvent.click(screen.getByRole('radio', { name: '¾' }))
-    expect(screen.getByRole('radio', { name: '¾' })).toBeChecked()
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...handedOverBooking, fuelOut: 75 }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
     expect(screen.getAllByRole('radio')).toHaveLength(9)
+    expect(screen.getByRole('radio', { name: '¾' })).toBeChecked()
+
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    await waitFor(() => {
+      expect(returnMutate).toHaveBeenCalledWith({
+        id: 'booking-handed',
+        data: expect.objectContaining({ odometerIn: 1100, fuelIn: 75 }),
+      })
+    })
   })
 
   it('submits return with odometer and fuel payload', async () => {

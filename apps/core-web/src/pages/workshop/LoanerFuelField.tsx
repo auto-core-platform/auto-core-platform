@@ -37,9 +37,9 @@ export function LoanerFuelField({ id, value, error, onChange }: Props) {
             key={step.percent}
             value={String(step.percent)}
             aria-label={t(`loaner.fuelStep.${step.key}`)}
-            className='h-12 min-w-11 px-1 text-base'
+            className='h-12 min-w-11 px-1 text-base data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground'
           >
-            {step.label ?? t(`loaner.fuelStep.${step.key}`)}
+            {t(`loaner.fuelStep.${step.key}`)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

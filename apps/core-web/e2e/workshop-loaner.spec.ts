@@ -381,6 +381,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     const handedOver = { ...mockBookings.data[0], status: 'HANDED_OVER', odometerOut: 15000, fuelOut: 75, driverLicenceChecked: true }
     await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return-cost-preview'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...costPreview, fuelOut: 75 }) })
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
       if (route.request().method() !== 'GET') {
         await route.fallback()
