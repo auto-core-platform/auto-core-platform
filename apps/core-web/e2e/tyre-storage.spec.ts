@@ -818,7 +818,7 @@ test.describe('Reifenlager', () => {
       }
       await expect(labels.getByTestId('tyre-label-code')).toHaveCount(qr ? 4 : 0)
       expect(errors).toEqual([])
-      await testInfo.attach(`aut-2109-print-four-labels${qr ? '-qr' : ''}-de-1280`, {
+      await testInfo.attach(qr ? 'aut-2109-print-four-labels-qr-de-1280' : 'aut-2109-print-four-labels-de-1280', {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
