@@ -68,7 +68,7 @@ export default function WorkshopPickToteSlipPage() {
               <thead>
                 <tr className='border-b border-border text-left text-muted-foreground'>
                   <th className='py-1 pr-2 font-normal'>{t('toteSlip.itemNo')}</th>
-                  <th className='py-1 pr-2 font-normal'>{t('toteSlip.description')}</th>
+                  <th className='py-1 pr-2 font-normal'>{t('toteSlip.partName')}</th>
                   <th className='py-1 text-right font-normal'>{t('toteSlip.qty')}</th>
                 </tr>
               </thead>

@@ -2393,7 +2393,7 @@
     "mechanic": "Mechaniker",
     "parts": "Teile",
     "itemNo": "Artikel",
-    "description": "Bezeichnung",
+    "partName": "Bezeichnung",
     "qty": "Menge",
     "noParts": "Keine bereitgestellten Teile.",
     "emDash": "–"

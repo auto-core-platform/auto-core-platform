@@ -2393,7 +2393,7 @@
     "mechanic": "Mechanic",
     "parts": "Parts",
     "itemNo": "Item",
-    "description": "Description",
+    "partName": "Description",
     "qty": "Qty",
     "noParts": "No staged parts.",
     "emDash": "–"
