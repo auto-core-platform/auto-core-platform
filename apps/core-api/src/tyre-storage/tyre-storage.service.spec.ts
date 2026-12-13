@@ -276,14 +276,14 @@ describe('TyreStorageService', () => {
         ['SUMMER', '2027-10-15'],
         ['WINTER', '2027-04-15'],
       ] as const)(
-        'replaces a past plannedSwapOn on check-out of a %s set with %s',
+        'replaces the stored plannedSwapOn on check-out of a %s set with %s',
         async (season, expected) => {
           await service.create({
             customerId,
             label: 'Set 1',
             season,
             locationId,
-            plannedSwapOn: '2020-01-01',
+            plannedSwapOn: '2026-11-20',
           });
 
           const result = await service.checkOut(setId, {});
