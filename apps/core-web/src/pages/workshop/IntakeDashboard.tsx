@@ -59,9 +59,7 @@ export function IntakeDashboard() {
 
       <IntakeSearchCard search={search} onChange={setSearch} isLoading={isLoading} />
 
-      {ownerlessVehicle && (
-        <IntakePrefillNoOwner vehicle={ownerlessVehicle} canAssign={canAssignOwner} onAssign={() => openAssign(ownerlessVehicle)} />
-      )}
+      <IntakePrefillNoOwner vehicle={ownerlessVehicle} canAssign={canAssignOwner} onAssign={openAssign} />
 
       <IntakeTodayList search={debouncedSearch} />
 

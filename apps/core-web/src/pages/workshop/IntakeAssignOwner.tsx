@@ -91,12 +91,13 @@ function IntakeAssignOwnerDialog({ vehicle, onClose, onAssigned }: IntakeAssignO
 }
 
 /** Prefilled vehicle (Strg+K, `?vehicleId=`) without holder: the reason and the action instead of an empty page. */
-export function IntakePrefillNoOwner({ vehicle, canAssign, onAssign }: { vehicle: IntakeOwnerlessVehicle, canAssign: boolean, onAssign: () => void }) {
+export function IntakePrefillNoOwner({ vehicle, canAssign, onAssign }: { vehicle: IntakeOwnerlessVehicle | null, canAssign: boolean, onAssign: (vehicle: IntakeOwnerlessVehicle) => void }) {
+  if (!vehicle) return null
   return (
     <Card data-testid="intake-prefill-no-owner">
       <CardContent className="p-4">
         <div className="font-bold">{vehicle.description}</div>
-        <IntakeNoOwnerHint canAssign={canAssign} onAssign={onAssign} />
+        <IntakeNoOwnerHint canAssign={canAssign} onAssign={() => onAssign(vehicle)} />
       </CardContent>
     </Card>
   )
