@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Readable, Writable } from 'node:stream';
 import express, { type Request, type Response } from 'express';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ImportController } from './import.controller.js';
 import { ImportService } from './import.service.js';
 import { ImportDirectUploadService } from './import-direct-upload.service.js';
@@ -78,7 +79,10 @@ describe('ImportController', () => {
           useValue: mockImportUndoService,
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<ImportController>(ImportController);
     jest.clearAllMocks();

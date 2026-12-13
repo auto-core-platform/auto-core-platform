@@ -298,14 +298,14 @@ describe('ImportService getTemplate (characterization)', () => {
       },
     );
 
-    it('rejects non-admin callers', () => {
+    it('leaves access to the PermissionGuard (no admin check in the service)', () => {
       h.tenantContext.getAuthenticatedUser.mockReturnValue({
         userId: ACTOR_AUTH_UID,
-        role: 'TECH',
+        role: 'SALES',
       });
 
-      expect(() => h.service.getTemplate(ImportEntityType.CUSTOMER)).toThrow(
-        'Tenant admin access is required.',
+      expect(h.service.getTemplate(ImportEntityType.CUSTOMER).entity_type).toBe(
+        ImportEntityType.CUSTOMER,
       );
     });
   });
@@ -315,13 +315,13 @@ describe('ImportService getTemplate (characterization)', () => {
       expect(h.service.listEntityTypes()).toEqual(listImportEntityTypes());
     });
 
-    it('rejects sales users', () => {
+    it('leaves access to the PermissionGuard (no admin check in the service)', () => {
       h.tenantContext.getAuthenticatedUser.mockReturnValue({
         userId: ACTOR_AUTH_UID,
         role: 'SALES',
       });
 
-      expect(() => h.service.listEntityTypes()).toThrow(ForbiddenException);
+      expect(h.service.listEntityTypes()).toEqual(listImportEntityTypes());
     });
   });
 });
