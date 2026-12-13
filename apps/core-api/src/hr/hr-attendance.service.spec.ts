@@ -396,6 +396,123 @@ describe('HrAttendanceService', () => {
       );
     }
 
+    describe('closes open labor time (AUT-2316)', () => {
+      beforeEach(() => {
+        prisma.employee.findFirst.mockResolvedValue({
+          id: 'emp-2',
+          is_active: true,
+        });
+        prisma.attendanceEvent.create.mockResolvedValue(insertedRow);
+        prisma.attendanceEvent.findMany.mockResolvedValue([]);
+      });
+
+      it.each([
+        AttendanceEventType.CLOCK_OUT,
+        AttendanceEventType.PAUSE,
+        AttendanceEventType.DOCTOR,
+      ])(
+        '%s closes the open labor entry tenant-scoped and pauses the task',
+        async (type) => {
+          windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+          prisma.laborEntry.findMany.mockResolvedValue([
+            {
+              id: 'le-1',
+              workshop_task_id: 'task-1',
+              started_at: new Date('2026-08-22T09:00:00Z'),
+            },
+          ]);
+
+          await service.punchEmployee({
+            employeeId: 'emp-2',
+            type,
+            occurredAt: '2026-08-22T17:00:00Z',
+            note: 'Manager close',
+          });
+
+          expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              where: {
+                tenant_id: 'tenant-1',
+                employee_id: 'emp-2',
+                ended_at: null,
+              },
+            }),
+          );
+          const update = prisma.laborEntry.updateMany.mock.calls[0][0];
+          expect(update.where).toEqual({
+            id: 'le-1',
+            tenant_id: 'tenant-1',
+            ended_at: null,
+          });
+          expect(update.data.ended_at).toEqual(
+            new Date('2026-08-22T17:00:00Z'),
+          );
+          expect(prisma.workshopTask.updateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              where: expect.objectContaining({
+                tenant_id: 'tenant-1',
+                id: 'task-1',
+              }),
+              data: { status: 'PAUSED' },
+            }),
+          );
+          expect(realtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
+            type: 'WORKSHOP_TASK',
+            action: 'UPDATED',
+            entityId: 'task-1',
+          });
+        },
+      );
+
+      it('never ends a labor entry before it started (backdated punch)', async () => {
+        windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+        prisma.laborEntry.findMany.mockResolvedValue([
+          {
+            id: 'le-1',
+            workshop_task_id: 'task-1',
+            started_at: new Date('2026-08-22T18:00:00Z'),
+          },
+        ]);
+
+        await service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_OUT,
+          occurredAt: '2026-08-22T17:00:00Z',
+          note: 'Manager close',
+        });
+
+        expect(
+          prisma.laborEntry.updateMany.mock.calls[0][0].data.ended_at,
+        ).toEqual(new Date('2026-08-22T18:00:00Z'));
+      });
+
+      it('CLOCK_OUT without open labor entry writes no labor updates', async () => {
+        windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+        prisma.laborEntry.findMany.mockResolvedValue([]);
+
+        await service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_OUT,
+          occurredAt: '2026-08-22T17:00:00Z',
+          note: 'Manager close',
+        });
+
+        expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+        expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
+      });
+
+      it('CLOCK_IN never touches labor entries', async () => {
+        windowOf();
+        await service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt: '2026-08-22T08:00:00Z',
+          note: 'Manager open',
+        });
+        expect(prisma.laborEntry.findMany).not.toHaveBeenCalled();
+      });
+    });
+
     it('creates attendance event with MANAGER source', async () => {
       prisma.employee.findFirst.mockResolvedValue({
         id: 'emp-2',
