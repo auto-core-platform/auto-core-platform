@@ -158,7 +158,7 @@ export async function seedUiAuditAgent(
   });
   await seedTenantWideProposals(ctx, master, proposals);
   ctx.log(
-    'agent: 12 proposals (8 open incl. order group, Graz line and tenant-wide vehicle/discount, 2 HUMAN_ONLY open, approved, rejected, expired)',
+    'agent: 12 proposals (7 open without HUMAN_ONLY, 2 HUMAN_ONLY open, approved, rejected, expired)',
   );
 }
 
