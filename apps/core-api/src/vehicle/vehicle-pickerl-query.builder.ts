@@ -8,6 +8,7 @@ import {
   customerNameTermWhere,
   splitSearchTerms,
 } from '../workshop/workshop-customer-name-search.helpers.js';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { normalizePlate } from './vehicle-plate.util.js';
 import {
   compareUtcDates,
@@ -45,25 +46,25 @@ export class VehiclePickerlQueryBuilder {
     const or: Prisma.VehicleWhereInput[] = [];
     const plateNormalized = normalizePlate(text);
     if (plateNormalized) {
-      or.push({ plate_normalized: { contains: plateNormalized } });
+      or.push({ plate_normalized: { contains: escapeLike(plateNormalized) } });
     }
-    or.push({ plate: { contains: text, mode: 'insensitive' } });
+    or.push({ plate: { contains: escapeLike(text), mode: 'insensitive' } });
     const vinCompact = text.replace(/\s+/g, '');
-    or.push({ vin: { contains: vinCompact, mode: 'insensitive' } });
+    or.push({ vin: { contains: escapeLike(vinCompact), mode: 'insensitive' } });
 
     const terms = splitSearchTerms(text);
     // Every word must hit make or model, so "VW Golf" finds a Golf of make VW.
     or.push({
       AND: terms.map((term) => ({
         OR: [
-          { make: { contains: term, mode: 'insensitive' } },
-          { model: { contains: term, mode: 'insensitive' } },
+          { make: { contains: escapeLike(term), mode: 'insensitive' } },
+          { model: { contains: escapeLike(term), mode: 'insensitive' } },
         ],
       })),
     });
     const customer: Prisma.CustomerWhereInput[] = [
       { AND: terms.map(customerNameTermWhere) },
-      { email: { contains: text, mode: 'insensitive' } },
+      { email: { contains: escapeLike(text), mode: 'insensitive' } },
     ];
     if (/^[\d\s+/().-]+$/.test(text)) {
       const digits = normalizePhone(text);

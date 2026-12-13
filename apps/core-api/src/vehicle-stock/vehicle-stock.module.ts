@@ -22,6 +22,7 @@ import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
 import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
+import { GewaehrleistungDueListReadService } from './gewaehrleistung/gewaehrleistung-due-list.read.js';
 import { GewaehrleistungDueCursorListService } from './gewaehrleistung/gewaehrleistung-due-cursor-list.service.js';
 import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 import { VehicleStockController } from './vehicle-stock.controller.js';
@@ -70,6 +71,7 @@ import {
     VehicleSaleKaufvertragPdfService,
     VehicleStockQueryService,
     GewaehrleistungDueCursorListService,
+    GewaehrleistungDueListReadService,
     GewaehrleistungDueContactService,
     VehicleStockMoveService,
     VehicleStockReportsService,

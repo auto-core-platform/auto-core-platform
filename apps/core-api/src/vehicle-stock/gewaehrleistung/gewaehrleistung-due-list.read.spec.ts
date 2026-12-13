@@ -1,11 +1,9 @@
-import type { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { SiteContextService } from '../site/site-context.service.js';
-import { TenantContextService } from '../common/services/tenant-context.service.js';
-import type { AuditService } from '../audit/audit.service.js';
-import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { SiteContextService } from '../../common/services/site-context.service.js';
+import type { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { GewaehrleistungDueListReadService } from './gewaehrleistung-due-list.read.js';
 
-describe('VehicleStockQueryService Gewaehrleistung due list', () => {
+describe('GewaehrleistungDueListReadService', () => {
   const prisma = {
     vehicleSale: { findMany: jest.fn() },
   };
@@ -13,19 +11,17 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
     getTenantId: jest.fn().mockResolvedValue('tenant-a'),
   };
   const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-a') };
-  let service: VehicleStockQueryService;
+  let service: GewaehrleistungDueListReadService;
 
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-10-08T16:30:00.000Z'));
     jest.clearAllMocks();
     prisma.vehicleSale.findMany.mockResolvedValue([]);
-    service = new VehicleStockQueryService(
+    service = new GewaehrleistungDueListReadService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,
       siteContext as unknown as SiteContextService,
-      {} as ScopeContextSnapshotService,
-      {} as AuditService,
     );
   });
 
@@ -36,7 +32,7 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
   it.each([30, 60, 90] as const)(
     'queries the inclusive %i-day window with tenant and active-site scope',
     async (endsWithinDays) => {
-      await service.listGewaehrleistungDue({ endsWithinDays });
+      await service.list({ endsWithinDays });
       const windowEnd = new Date('2026-10-08T00:00:00.000Z');
       windowEnd.setUTCDate(windowEnd.getUTCDate() + endsWithinDays);
       windowEnd.setUTCHours(23, 59, 59, 999);
@@ -64,7 +60,7 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
   it('windows on the Vienna day once Vienna midnight has passed while UTC is still the day before', async () => {
     jest.setSystemTime(new Date('2026-10-14T22:30:00.000Z'));
 
-    await service.listGewaehrleistungDue({ endsWithinDays: 30 });
+    await service.list({ endsWithinDays: 30 });
 
     expect(prisma.vehicleSale.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -76,5 +72,20 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
         }),
       }),
     );
+  });
+
+  it('uses one select for REST and MCP and returns unpaged meta with follow-up fields', async () => {
+    prisma.vehicleSale.findMany.mockResolvedValue([]);
+
+    const result = await service.list({ endsWithinDays: 30 });
+
+    const select = prisma.vehicleSale.findMany.mock.calls[0][0].select;
+    expect(select.customer.select).toEqual(
+      expect.objectContaining({ type: true, phone: true, email: true }),
+    );
+    expect(result).toEqual({
+      data: [],
+      meta: { total: 0, page: 1, pageSize: 0, pageCount: 0 },
+    });
   });
 });

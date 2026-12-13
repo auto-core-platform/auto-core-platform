@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import type { ParsedSearchQuery, SiteScope } from './search.types.js';
 
 /** exact > prefix > contains; every tier is an ILIKE the trigram indexes (AUT-661) can serve. */
@@ -26,11 +27,6 @@ export interface ScoredRow<T> {
   score: number;
   /** Similarity hit (AUT-1248), ranked below every match tier. */
   fuzzy?: boolean;
-}
-
-/** Prisma binds the value into ILIKE as is, so `%` and `_` typed by a user would act as wildcards. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 export function tierFilter(tier: MatchTier, raw: string): Prisma.StringFilter {

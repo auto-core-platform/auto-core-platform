@@ -192,6 +192,52 @@ describe('OpenCampaignsList', () => {
     )
   })
 
+  it.each([
+    ['NEW', deVehicles.openCampaigns.ownership.NEW, 'cust-1'],
+    ['USED', deVehicles.openCampaigns.ownership.USED, null],
+    ['DEMO', deVehicles.openCampaigns.ownership.DEMO, null],
+    ['CUSTOMER', deVehicles.openCampaigns.ownership.noCustomer, null],
+  ])('marks %s vehicles in the row (AUT-1797)', (inventoryRole, label, customerId) => {
+    mockQuery({
+      data: {
+        data: [item('a', { vehicle: { id: 'v-1', make: 'VW', model: 'Golf', plate: 'E12-2', inventory_role: inventoryRole, customer_id: customerId } })],
+        total: 1,
+      },
+      isSuccess: true,
+    })
+
+    renderList()
+
+    expect(screen.getByTestId('open-campaign-ownership').textContent).toBe(label)
+  })
+
+  it('shows no ownership badge for a customer vehicle with a customer (AUT-1797)', () => {
+    mockQuery({
+      data: {
+        data: [item('a', { vehicle: { id: 'v-1', make: 'VW', model: 'Golf', plate: 'W-1', inventory_role: 'CUSTOMER', customer_id: 'cust-1' } })],
+        total: 1,
+      },
+      isSuccess: true,
+    })
+
+    renderList()
+
+    expect(screen.queryByTestId('open-campaign-ownership')).toBeNull()
+  })
+
+  it('filters by customer vehicles or stock and resets to page 1 (AUT-1797)', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList()
+    const select = screen.getByLabelText(deVehicles.openCampaigns.filters.ownership)
+    fireEvent.change(select, { target: { value: 'STOCK' } })
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: 'STOCK', page: 1 }))
+    expect(screen.getByText(deVehicles.openCampaigns.emptyState)).toBeTruthy()
+
+    fireEvent.change(select, { target: { value: 'all' } })
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: undefined }))
+  })
+
   it('shows the empty state', () => {
     mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
 
