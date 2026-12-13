@@ -90,7 +90,7 @@ function MarginRuleTable({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-destructive hover:text-destructive/80 hover:bg-destructive/10"
+                          className="text-destructive hover:text-destructive/80"
                           onClick={() => onDelete(rule)}
                           aria-label={t('marginRules.deleteAria', { name: rule.name })}
                         >
