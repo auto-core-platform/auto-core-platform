@@ -37,9 +37,9 @@ function guardFor(role: string, handler: string, path: string) {
 }
 
 describe('import template routes follow import.template.read (AUT-2216)', () => {
-  it.each(TEMPLATE_ROUTES)(
+  it.each(TEMPLATE_ROUTES.map(([handler]) => handler))(
     '%s is classified under import.template.read',
-    (handler) => {
+    (handler: string) => {
       expect(OPERATION_TABLE[`ImportController.${handler}`]).toMatchObject({
         permissions: ['import.template.read'],
       });
