@@ -1,7 +1,7 @@
 import { AgentPolicyTier } from '@prisma/client';
 import { AgentPolicyService } from '../../agent-policy/agent-policy.service.js';
 import { AgentProposalService } from '../../agent-proposal/agent-proposal.service.js';
-import { service, type UiAuditSeedContext } from './ui-audit-context.js';
+import { runAs, service, type UiAuditSeedContext } from './ui-audit-context.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
 
 /**
@@ -15,6 +15,8 @@ export const UI_AUDIT_PROPOSE_ACTIONS = [
 
 type LineProposal = {
   orderKey: string;
+  /** Zero-based task position (by sequence) the line goes to; defaults to the first task. */
+  taskIndex?: number;
   item_no: string;
   description: string;
   type: 'PART' | 'LABOR' | 'FEE';
@@ -42,6 +44,7 @@ export async function seedUiAuditAgent(
     const task = await ctx.prisma.workshopTask.findFirst({
       where: { tenant_id: ctx.tenantId, workshop_order_id: orderId },
       orderBy: { sequence: 'asc' },
+      skip: line.taskIndex ?? 0,
       select: { id: true, line_items_version: true },
     });
     if (!task)
@@ -86,6 +89,28 @@ export async function seedUiAuditAgent(
     unit_price_cents: 12800,
   });
   await submitCustomerUpdate(master.customers.pichler, '+43 664 9876543');
+  // AUT-2224: second open line on UIA-WO-03 for a different task, so the order group with
+  // bulk approval shows. Same-task lines would clash on the task version (AUT-2220).
+  await submitLine({
+    orderKey: 'UIA-WO-03',
+    taskIndex: 1,
+    type: 'FEE',
+    item_no: 'PLK',
+    description: 'Prüfplakette Ersatz',
+    quantity: 1,
+    unit_price_cents: 450,
+  });
+  // AUT-2224: open line on the Graz order; the site context decides, so submit it at GRZ.
+  await runAs(ctx, ctx.sites.graz, () =>
+    submitLine({
+      orderKey: 'UIA-WO-08',
+      type: 'PART',
+      item_no: 'BF-DOT4',
+      description: 'Bremsflüssigkeit DOT 4 nachfüllen',
+      quantity: 1,
+      unit_price_cents: 1490,
+    }),
+  );
 
   // Decided proposals: approved (executed), rejected, expired.
   const approved = await submitLine({
@@ -131,9 +156,58 @@ export async function seedUiAuditAgent(
       summary: 'Rechnung für abgeschlossenen Werkstattauftrag finalisieren',
     },
   });
+  await seedTenantWideProposals(ctx, master, proposals);
   ctx.log(
-    'agent: 7 proposals (3 open, approved, rejected, expired, HUMAN_ONLY)',
+    'agent: 12 proposals (8 open incl. order group, Graz line and tenant-wide vehicle/discount, 2 HUMAN_ONLY open, approved, rejected, expired)',
   );
+}
+
+/**
+ * AUT-2224: tenant-wide proposals without a site. They have no PROPOSE-tier submit path with an
+ * executor here, so the supervisor create path records them (like `invoice.finalize` above).
+ */
+async function seedTenantWideProposals(
+  ctx: UiAuditSeedContext,
+  master: UiAuditMasterData,
+  proposals: AgentProposalService,
+) {
+  const salesOrder = await ctx.prisma.salesOrder.findFirst({
+    where: { tenant_id: ctx.tenantId },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+  if (!salesOrder)
+    throw new Error('agent: no sales order for a discount proposal');
+  await proposals.createProposal({
+    action_type: 'vehicle.create',
+    payload_json: {
+      customer_id: master.customers.pichler,
+      make: 'Skoda',
+      model: 'Kodiaq',
+      plate: 'W 24224 A',
+      vin: 'TMBJC7NS5N8224224',
+    },
+    preview_json: { summary: 'Neues Fahrzeug für Kunden anlegen' },
+  });
+  await proposals.createProposal({
+    action_type: 'sales_order.apply_discount',
+    payload_json: {
+      sales_order_id: salesOrder.id,
+      discount_percent: 5,
+      reason: 'Treuerabatt für Stammkunden',
+    },
+    preview_json: { summary: '5 % Rabatt auf Kundenauftrag gewähren' },
+  });
+  await proposals.createProposal({
+    action_type: 'payment.refund_customer',
+    tier: AgentPolicyTier.HUMAN_ONLY,
+    payload_json: {
+      customer_id: master.customers.moser,
+      amount_cents: 4500,
+      reason: 'Doppelt bezahlte Rechnung',
+    },
+    preview_json: { summary: 'Zahlung an Kunden zurückerstatten' },
+  });
 }
 
 async function ensureProposeRules(ctx: UiAuditSeedContext) {
