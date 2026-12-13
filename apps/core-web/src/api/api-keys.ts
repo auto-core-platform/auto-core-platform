@@ -45,6 +45,11 @@ export function grantableApiKeyScopeOptions(publicApiWriteEnabled: boolean, acce
   )
 }
 
+/** Write scopes the platform flag keeps off: shown disabled with a reason instead of silently missing. */
+export function platformLockedApiKeyScopeOptions(publicApiWriteEnabled: boolean) {
+  return publicApiWriteEnabled ? [] : API_KEY_SCOPE_OPTIONS.filter((option) => option.write)
+}
+
 export const tenantApiKeyKeys = {
   all: ['tenant-api-keys'] as const,
   list: () => [...tenantApiKeyKeys.all, 'list'] as const,

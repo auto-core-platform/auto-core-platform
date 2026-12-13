@@ -44,7 +44,7 @@ import { BaySettingsTab } from "@/components/settings/BaySettingsTab"
 import { WorkshopHoursSettingsPanel } from "@/components/settings/workshop-hours-settings-panel"
 import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab"
 import { ApiKeysSettingsTab } from "@/components/settings/ApiKeysSettingsTab"
-import { WebhooksSettingsTab } from "@/components/settings/WebhooksSettingsTab"
+import { WebhooksSection } from "@/components/settings/WebhooksSection"
 import { ScannerSettingsTab } from "@/components/settings/scanner/ScannerSettingsTab"
 import { VoiceTranslationSettingsTab } from "@/components/settings/VoiceTranslationSettingsTab"
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
@@ -274,7 +274,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "tyre-storage": () => <TyreStorageSettingsTab />,
     "team": () => <TeamSettingsTab />,
     "api-keys": () => <ApiKeysSettingsTab />,
-    "webhooks": () => <WebhooksSettingsTab />,
+    "webhooks": () => <WebhooksSection />,
     "scanner": () => <ScannerSettingsTab />,
     "audit-logs": () => (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">

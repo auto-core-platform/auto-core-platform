@@ -80,13 +80,12 @@ export function isRestrictedSection(section: string, access: Access | null | und
     return (ADMIN_ONLY_TABS.has(section) && !canManage) || !canReadTab(access, section)
 }
 
-export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false, tyreSettingsVisible = canManage, webhooksVisible = false): readonly SettingsTab[] {
+export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false, tyreSettingsVisible = canManage): readonly SettingsTab[] {
     return SETTINGS_TABS.filter((tab) => {
         if (!canManage && ADMIN_ONLY_TABS.has(tab)) return false
         if (tab === "custom-fields" && !customFieldsEnabled) return false
         if (tab === "online-booking" && !onlineBookingVisible) return false
         if (tab === "tyre-storage" && !tyreSettingsVisible) return false
-        if (tab === "webhooks" && !webhooksVisible) return false
         return true
     })
 }
@@ -94,7 +93,6 @@ export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, 
 type SettingsSessionFlags = {
     customFieldsEnabled?: boolean
     onlineBookingEnabled?: boolean
-    publicApiWriteEnabled?: boolean
 }
 
 /** Tabs the signed-in session may open; a missing session sees the non-admin set. */
@@ -104,7 +102,6 @@ export function getVisibleTabsForSession(session: SettingsSessionFlags | undefin
         Boolean(session?.customFieldsEnabled),
         canSeeOnlineBookingTab(access, Boolean(session?.onlineBookingEnabled)),
         canSeeTyreSettingsTab(access),
-        Boolean(session?.publicApiWriteEnabled),
     ).filter((tab) => canReadTab(access, tab))
 }
 
