@@ -8,7 +8,7 @@ const loc = (id: string, code: string, type: StorageLocation['type'], parent_id:
   name: code.toLowerCase(),
   type,
   parent_id,
-  ...(stocks === undefined ? {} : { _count: { children: 0, stocks } }),
+  ...(stocks === undefined ? {} : { _count: { children: 0, stocks, countableStocks: stocks } }),
 })
 
 const LOCATIONS = [
@@ -38,6 +38,11 @@ describe('buildLocationRootOptions', () => {
     const options = buildLocationRootOptions([...LOCATIONS, loc('x', 'X-1', 'bin', null)], all)
     expect(options.filter((o) => o.empty).map((o) => o.code)).toEqual(['LOT', 'WH-TIRE-01', 'WH-VIE-01-GEN'])
     expect(options.find((o) => o.code === 'X-1')).toMatchObject({ positions: null, empty: false })
+  })
+
+  it('counts stock on hand, not stock rows: an emptied bin with rows at quantity 0 is empty', () => {
+    const emptied: StorageLocation = { ...loc('e', 'E-1', 'bin', null), _count: { children: 0, stocks: 4, countableStocks: 0 } }
+    expect(buildLocationRootOptions([emptied], all)).toMatchObject([{ code: 'E-1', positions: 0, empty: true }])
   })
 
   it('offers warehouses only without indentation when the filter says so', () => {

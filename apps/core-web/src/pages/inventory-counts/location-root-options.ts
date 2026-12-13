@@ -14,7 +14,7 @@ export type LocationRootOption = {
 const byCode = (a: StorageLocation, b: StorageLocation) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' })
 
 function subtreePositions(location: StorageLocation, childrenOf: Map<string, StorageLocation[]>): number | null {
-  const own = location._count?.stocks
+  const own = location._count?.countableStocks
   let total = own ?? null
   for (const child of childrenOf.get(location.id) ?? []) {
     const sub = subtreePositions(child, childrenOf)

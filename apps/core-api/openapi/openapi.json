@@ -31150,6 +31150,10 @@
           },
           "stocks": {
             "type": "number"
+          },
+          "countableStocks": {
+            "type": "number",
+            "description": "Positions with stock on hand above 0 in countable location types (list endpoints only)."
           }
         },
         "required": [

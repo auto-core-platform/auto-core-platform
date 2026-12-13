@@ -1190,7 +1190,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 })
 
 test.describe('Inventory counts (AUT-2130): location picker for a location-subtree count', () => {
-  const stock = (stocks: number, children = 0) => ({ _count: { children, stocks } })
+  const stock = (countableStocks: number, children = 0) => ({ _count: { children, stocks: countableStocks + 2, countableStocks } })
   const TREE = [
     { id: 'lot', code: 'LOT', name: 'Vehicle Lot', type: 'warehouse', parent_id: null, ...stock(0) },
     { id: 'a02', code: 'WH-VIE-01-A02', name: 'Regal A, Fach 02', type: 'bin', parent_id: 'wh', ...stock(3) },
@@ -1223,9 +1223,9 @@ test.describe('Inventory counts (AUT-2130): location picker for a location-subtr
     await expect(options).toHaveCount(6)
     const texts = await options.allInnerTexts()
     expect(texts.map((text) => text.split('\n')[0]?.split(' — ')[0])).toEqual(['LOT', 'WH-TIRE-01', 'WH-VIE-01', 'WH-VIE-01-A01', 'WH-VIE-01-A02', 'WH-VIE-01-GEN'])
-    await expect(options.nth(2)).toContainText('15 Positionen')
-    await expect(options.nth(3)).toContainText('12 Positionen')
-    await expect(options.nth(4)).toContainText('3 Positionen')
+    await expect(options.nth(2)).toContainText(T.create.positions_other.replace('{{count}}', '15'))
+    await expect(options.nth(3)).toContainText(T.create.positions_other.replace('{{count}}', '12'))
+    await expect(options.nth(4)).toContainText(T.create.positions_other.replace('{{count}}', '3'))
     await expect(options.nth(0)).toContainText(T.create.noStock)
     await expect(options.nth(0)).toHaveAttribute('aria-disabled', 'true')
     await expect(options.nth(5)).toHaveAttribute('aria-disabled', 'true')
