@@ -1120,7 +1120,12 @@
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
     "loanerExtend": "Extend",
-    "loanerReturn": "Return"
+    "loanerReturn": "Return",
+    "estimateBadge": {
+      "plain": "Estimate v{{version}} · {{status}}",
+      "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
+      "jump": "Go to card: {{number}} · {{label}}"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -2137,6 +2142,8 @@
     },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",
+    "noLines": "Add work or parts first",
+    "noLinesAction": "Go to tasks",
     "sendDisabledTitle": "Customer send is not available right now",
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",

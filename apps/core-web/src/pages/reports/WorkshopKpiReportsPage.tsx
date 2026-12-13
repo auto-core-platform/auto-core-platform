@@ -64,6 +64,8 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
   const headers = [
     t('workshopKpi.csv.headers.mechanic'),
     t('workshopKpi.csv.headers.period'),
+    t('workshopKpi.csv.headers.periodStart'),
+    t('workshopKpi.csv.headers.periodEnd'),
     ...WORK_METRIC_HEADERS.map((key) => t(`workshopKpi.csv.headers.${key}`)),
   ]
   const { rows: laborRows, totals: laborTotals } = splitKpiRows(report)
@@ -74,6 +76,8 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
         ? t('workshopKpi.unassignedRow.label')
         : (row.mechanic_name ?? ''),
     row.period,
+    row.period_start,
+    row.period_end,
     row.available_hours,
     row.clocked_hours,
     row.sold_hours,

@@ -24,6 +24,10 @@
       "month": "Month"
     },
     "totalPeriod": "Period total",
+    "periodLabel": {
+      "week": "Wk {{week}} · {{range}}",
+      "only": "only {{range}}"
+    },
     "inactive": "inactive",
     "unassignedRow": {
       "label": "No mechanic",
@@ -124,6 +128,8 @@
       "headers": {
         "mechanic": "Mechanic",
         "period": "Period",
+        "periodStart": "Period start",
+        "periodEnd": "Period end",
         "availableHours": "Available hours",
         "clockedHours": "Clocked hours (orders)",
         "soldHours": "Sold hours",

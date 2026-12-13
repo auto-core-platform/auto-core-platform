@@ -2,6 +2,7 @@ import { InvoiceStatus, Prisma, WorkshopOrderStatus } from '@prisma/client';
 import {
   localDateForInstant,
   localDateStartUtc,
+  reportPeriodBounds,
   reportPeriodKey,
 } from './workshop-kpi-reports.math.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -160,9 +161,14 @@ function averageHours(values: number[]): string | null {
 function periodRow(
   period: string,
   items: Measured[],
+  range: { from: string; to: string },
 ): WorkshopKpiThroughputPeriodDto {
+  const bounds = reportPeriodBounds(period, range.from, range.to);
   return {
     period,
+    period_start: bounds.start,
+    period_end: bounds.end,
+    period_partial: bounds.partial,
     completed_orders: items.length,
     avg_lead_time_hours: averageHours(items.map((item) => item.leadHours)),
     avg_ready_to_invoice_days: averageHours(
@@ -195,6 +201,8 @@ export function buildThroughput(
     groupBy: 'mechanic' | 'week' | 'month';
     timezone: string;
     rangeLabel: string;
+    rangeFrom: string;
+    rangeTo: string;
     rangeStart: Date;
     rangeEnd: Date;
   },
@@ -219,12 +227,13 @@ export function buildThroughput(
           );
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
+  const range = { from: options.rangeFrom, to: options.rangeTo };
   const periods = [...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, items]) => periodRow(key, items));
+    .map(([key, items]) => periodRow(key, items, range));
   return {
     periods,
-    totals: periodRow(options.rangeLabel, measured),
+    totals: periodRow(options.rangeLabel, measured, range),
     longest_orders: [...measured]
       .sort(
         (a, b) =>
@@ -261,6 +270,8 @@ export async function loadThroughput(
     groupBy: query.groupBy,
     timezone: site.timezone,
     rangeLabel: `${query.from}–${query.to}`,
+    rangeFrom: query.from,
+    rangeTo: query.to,
     rangeStart,
     rangeEnd,
   });

@@ -24,6 +24,10 @@
       "month": "Monat"
     },
     "totalPeriod": "Summe Zeitraum",
+    "periodLabel": {
+      "week": "KW {{week}} · {{range}}",
+      "only": "nur {{range}}"
+    },
     "inactive": "inaktiv",
     "unassignedRow": {
       "label": "Ohne Mechaniker",
@@ -124,6 +128,8 @@
       "headers": {
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
+        "periodStart": "Periodenbeginn",
+        "periodEnd": "Periodenende",
         "availableHours": "Verfügbare Stunden",
         "clockedHours": "Gestempelte Stunden (Aufträge)",
         "soldHours": "Fakturierte Stunden",

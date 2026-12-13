@@ -47,7 +47,7 @@
     "sites": "Standorte und Filialen konfigurieren.",
     "locations": "Lagerorte, Regale und Fächer strukturieren.",
     "employees": "Werkstattpersonal für Zuweisungen verwalten.",
-    "bays": "Arbeitsplätze und Hebebühnen einrichten.",
+    "bays": "Arbeitsplätze einrichten.",
     "hours": "Öffnungszeiten und Feiertage festlegen.",
     "labor": "Arbeitswerte, Kategorien und Stundensätze.",
     "vehicleData": "Fahrzeugkatalog und Marken-Vorgaben.",
@@ -72,7 +72,7 @@
     "sites": "Filiale, Werkstatt, Betriebsstätte, Adresse, Telefon, Standortadresse",
     "locations": "Lager, Regal, Fach, Lagerplatz, Lagerort",
     "employees": "Mechaniker, Werkstattpersonal, Personal, Zuweisung, Kürzel",
-    "bays": "Hebebühne, Arbeitsplatz, Box, Stellplatz, Werkstattplatz",
+    "bays": "Hebebühne, Hebebühnen, Arbeitsplatz, Box, Stellplatz, Werkstattplatz",
     "hours": "Öffnungszeit, Arbeitszeit, Feiertag, Urlaub, Betriebsferien, Geschäftszeiten",
     "labor": "Stundensatz, Stundensätze, Arbeitswert, Arbeitswerte, AW, Pauschale, Arbeitspauschale, Arbeitspreis, Lohn, Preisgruppe",
     "vehicleData": "Fahrzeugkatalog, Marke, Modell, Typschein, Eurotax, Vorgaben",
@@ -2602,8 +2602,8 @@
       "saved": "Regeln gespeichert"
     },
     "disableTitle": "Online-Buchung ausschalten?",
-    "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",
-    "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Bühnen werden frei.",
+    "disableBody_one": "{{count}} offene Anfrage wird abgesagt, der Arbeitsplatz wird frei.",
+    "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Arbeitsplätze werden frei.",
     "disableConfirm": "Ausschalten und absagen",
     "disableConfirmPlain": "Ausschalten"
   },
