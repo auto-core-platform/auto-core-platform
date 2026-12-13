@@ -201,6 +201,33 @@ export function buildBmdAllocationRules(
   return buildAtStandardVatRules('BMD', steuercodes);
 }
 
+/** Incoming bills are supported once the profile names the account that receives their net. */
+function withPurchaseSupport(
+  rules: AccountingExportAllocationRules,
+): AccountingExportAllocationRules {
+  return rules.purchaseExpenseAccount
+    ? { ...rules, supportsPurchaseInvoices: true }
+    : rules;
+}
+
+/** DATEV rules plus the configured rounding, stock-adjustment and purchase expense accounts. */
+function withAccountParams(
+  rules: AccountingExportAllocationRules,
+  params: ReturnType<typeof parseRoundingSerializerParams>,
+): AccountingExportAllocationRules {
+  const { roundingAccount, stockAdjustmentAccount, purchaseExpenseAccount } =
+    params;
+  if (!roundingAccount && !stockAdjustmentAccount && !purchaseExpenseAccount) {
+    return rules;
+  }
+  return withPurchaseSupport({
+    ...rules,
+    ...(roundingAccount ? { roundingAccount } : {}),
+    ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
+    ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
+  });
+}
+
 /** Rules for a profile code and its stored serializer params (null or unknown codes keep DATEV rules). */
 export function allocationRulesForProfile(
   profileCode: string | null,
@@ -216,35 +243,11 @@ export function allocationRulesForProfile(
     const rules = marginScheme
       ? buildDatevAllocationRules(marginScheme)
       : DATEV_ALLOCATION_RULES;
-    if (
-      !rounding.roundingAccount &&
-      !rounding.stockAdjustmentAccount &&
-      !rounding.purchaseExpenseAccount
-    ) {
-      return rules;
-    }
-    return {
-      ...rules,
-      ...(rounding.roundingAccount
-        ? { roundingAccount: rounding.roundingAccount }
-        : {}),
-      ...(rounding.stockAdjustmentAccount
-        ? { stockAdjustmentAccount: rounding.stockAdjustmentAccount }
-        : {}),
-      ...(rounding.purchaseExpenseAccount
-        ? {
-            purchaseExpenseAccount: rounding.purchaseExpenseAccount,
-            supportsPurchaseInvoices: true,
-          }
-        : {}),
-    };
+    return withAccountParams(rules, rounding);
   }
   const { rzl } = parseAccountingProfileSerializerParams(serializerParams);
-  return {
+  return withPurchaseSupport({
     ...buildRzlAllocationRules(rzl?.steuercodes ?? {}),
     ...rounding,
-    ...(rounding.purchaseExpenseAccount
-      ? { supportsPurchaseInvoices: true }
-      : {}),
-  };
+  });
 }
