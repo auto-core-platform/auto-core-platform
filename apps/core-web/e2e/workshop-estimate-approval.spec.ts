@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -205,6 +205,37 @@ async function openCounterDialog(page: Page, options: { refuse?: boolean } = {})
   await dialog.getByRole('combobox', { name: 'Kanal' }).click()
   await page.getByRole('option', { name: 'Persönlich' }).click()
   return recorded
+}
+
+async function checkCounterApproval(page: Page, testInfo: TestInfo, viewport: { width: number; height: number }) {
+  await page.setViewportSize(viewport)
+  const problems = watchForErrors(page)
+  const recorded = await openCounterDialog(page)
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Bestätigung speichern' })
+  await expect(dialog.getByText('Kunde bestätigt am Gerät')).toBeVisible()
+  await expect(dialog.getByLabel('Notiz (Pflicht)')).toBeVisible()
+  await expect(save).toBeDisabled()
+
+  await dialog.getByLabel('Name des Kunden').fill('Maria Muster')
+  await dialog.getByRole('checkbox').click()
+  await expect(dialog.getByLabel('Notiz (optional)')).toBeVisible()
+  await expect(save).toBeEnabled()
+  for (const control of [dialog.getByLabel('Name des Kunden'), dialog.getByRole('checkbox').locator('xpath=ancestor::label')]) {
+    expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+  }
+  await save.scrollIntoViewIfNeeded()
+  await testInfo.attach(`counter-proof-filled-note-optional-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+  await save.click()
+  await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
+  const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+  await expect(entry).toBeVisible()
+  expect(recorded[0]).toMatchObject({ channel: 'IN_PERSON', customer_name: 'Maria Muster', customer_confirmed: true })
+  expect(recorded[0]).not.toHaveProperty('note')
+  await entry.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await testInfo.attach(`counter-proof-timeline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  expect(problems).toEqual([])
 }
 
 test.describe('Workshop order: advisor-recorded approval and overrun notice', () => {
@@ -448,41 +479,13 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
       page.getByText('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)'),
     ).toBeVisible()
   })
-  for (const viewport of [
-    { width: 768, height: 1024 },
-    { width: 375, height: 812 },
-  ]) {
-    test(`counter approval at ${viewport.width}px: customer name and confirmation replace the required note, and the timeline names the customer`, async ({ page }, testInfo) => {
-      await page.setViewportSize(viewport)
-      const problems = watchForErrors(page)
-      const recorded = await openCounterDialog(page)
-      const dialog = page.getByRole('dialog')
-      const save = dialog.getByRole('button', { name: 'Bestätigung speichern' })
-      await expect(dialog.getByText('Kunde bestätigt am Gerät')).toBeVisible()
-      await expect(dialog.getByLabel('Notiz (Pflicht)')).toBeVisible()
-      await expect(save).toBeDisabled()
+  test('counter approval at 768px: customer name and confirmation replace the required note, and the timeline names the customer', async ({ page }, testInfo) => {
+    await checkCounterApproval(page, testInfo, { width: 768, height: 1024 })
+  })
 
-      await dialog.getByLabel('Name des Kunden').fill('Maria Muster')
-      await dialog.getByRole('checkbox').click()
-      await expect(dialog.getByLabel('Notiz (optional)')).toBeVisible()
-      await expect(save).toBeEnabled()
-      for (const control of [dialog.getByLabel('Name des Kunden'), dialog.getByRole('checkbox').locator('xpath=ancestor::label')]) {
-        expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
-      }
-      await save.scrollIntoViewIfNeeded()
-      await testInfo.attach(`counter-proof-filled-note-optional-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await save.click()
-      await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
-      const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
-      await expect(entry).toBeVisible()
-      expect(recorded[0]).toMatchObject({ channel: 'IN_PERSON', customer_name: 'Maria Muster', customer_confirmed: true })
-      expect(recorded[0]).not.toHaveProperty('note')
-      await entry.evaluate((element) => element.scrollIntoView({ block: 'center' }))
-      await testInfo.attach(`counter-proof-timeline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(problems).toEqual([])
-    })
-  }
+  test('counter approval at 375px: customer name and confirmation replace the required note, and the timeline names the customer', async ({ page }, testInfo) => {
+    await checkCounterApproval(page, testInfo, { width: 375, height: 812 })
+  })
 
   test('counter approval: without the customer proof the note stays required', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 })
