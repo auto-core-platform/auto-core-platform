@@ -7,7 +7,8 @@ import { getNavigationSection, getSettingsSection } from '@/components/global-se
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getVisibleTabs, getVisibleTabsForSession } from './settings-page-tabs'
 
-type Role = 'OWNER' | 'ADMIN' | 'TECH' | 'SALES'
+type Role = 'OWNER' | 'ADMIN' | 'TECH' | 'SALES' | 'DEMO' | 'ACCOUNTING'
+const NON_MANAGERS = ['TECH', 'SALES', 'DEMO', 'ACCOUNTING'] as const
 const context = (role: Role) => ({ access: accessForRole(role), platformRole: null })
 
 describe('webhooks settings visibility (AUT-1158)', () => {
@@ -17,8 +18,10 @@ describe('webhooks settings visibility (AUT-1158)', () => {
     expect(getVisibleTabs(true)).toContain('webhooks')
     expect(getVisibleTabsForSession({ customFieldsEnabled: false }, accessForRole('ADMIN'), true)).toContain('webhooks')
     expect(getVisibleTabsForSession({}, accessForRole('OWNER'), true)).toContain('webhooks')
-    expect(getVisibleTabsForSession({}, accessForRole('TECH'), false)).not.toContain('webhooks')
-    expect(getVisibleTabsForSession({}, accessForRole('SALES'), false)).not.toContain('webhooks')
+  })
+
+  it.each(NON_MANAGERS)('never lists the webhooks tab for %s', (role) => {
+    expect(getVisibleTabsForSession({}, accessForRole(role), false)).not.toContain('webhooks')
   })
 
   it('reaches the webhooks settings from Cmd+K only for managers', () => {
@@ -27,8 +30,11 @@ describe('webhooks settings visibility (AUT-1158)', () => {
 
     expect(hrefsFor('ADMIN')).toContain('/settings/webhooks')
     expect(hrefsFor('OWNER')).toContain('/settings/webhooks')
-    expect(hrefsFor('TECH')).not.toContain('/settings/webhooks')
-    expect(hrefsFor('SALES')).not.toContain('/settings/webhooks')
+  })
+
+  it.each(NON_MANAGERS)('keeps the webhooks settings out of Cmd+K for %s', (role) => {
+    const hrefs = getSettingsSection(context(role), getNavigationSection(context(role))).items.map((item) => item.href)
+    expect(hrefs).not.toContain('/settings/webhooks')
   })
 })
 

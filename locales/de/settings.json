@@ -2658,7 +2658,7 @@
   "webhooks": {
     "notEnabled": {
       "title": "Webhooks nicht freigeschaltet",
-      "message": "Webhooks und Schreibzugriff sind für Ihren Betrieb nicht freigeschaltet. Wenden Sie sich an den Support."
+      "message": "Support kontaktieren, um sie freizuschalten."
     },
     "createButton": "+ Webhook",
     "loadFailed": "Webhooks konnten nicht geladen werden",
