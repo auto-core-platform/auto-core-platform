@@ -1,5 +1,4 @@
 import type { Prisma } from '@prisma/client';
-
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export const ORDER_FOR_ESTIMATE_SELECT = {

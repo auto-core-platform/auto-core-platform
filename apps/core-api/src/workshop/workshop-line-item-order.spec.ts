@@ -1,49 +1,38 @@
-import {
-  lineItemCreatedAt,
-  WORKSHOP_LINE_ITEM_ORDER,
-} from './workshop-line-item-order.js';
+import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
+import { ORDER_FOR_ESTIMATE_SELECT } from './workshop-estimate-order.select.js';
+import { ORDER_WITH_RELATIONS } from './workshop-intake-query.helpers.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
-describe('workshop line item order (AUT-1934)', () => {
-  it('orders by capture time first and id only as tiebreak', () => {
-    expect(WORKSHOP_LINE_ITEM_ORDER).toEqual([
-      { createdAt: 'asc' },
-      { id: 'asc' },
-    ]);
-  });
-
-  it('keeps batch submission order despite equal transaction timestamps', () => {
-    const base = new Date('2026-01-01T10:00:00.000Z');
-    const stamps = [0, 1, 2].map((i) => lineItemCreatedAt(base, i).getTime());
-    expect(stamps).toEqual([...stamps].sort((a, b) => a - b));
-    expect(new Set(stamps).size).toBe(3);
-  });
-});
-
-describe('createNewTaskLineItems batch order (AUT-1934)', () => {
-  it('stamps strictly increasing createdAt in submitted order', async () => {
-    const { createNewTaskLineItems } = await import(
-      './workshop-task-line-items.helpers.js'
+describe('workshop line item capture order (AUT-1934)', () => {
+  it('estimate snapshot and order detail load lines in the shared capture order', () => {
+    expect(ORDER_FOR_ESTIMATE_SELECT.tasks.select.line_items.orderBy).toBe(
+      WORKSHOP_LINE_ITEM_ORDER,
     );
+    expect(ORDER_WITH_RELATIONS.tasks.include.line_items.orderBy).toBe(
+      WORKSHOP_LINE_ITEM_ORDER,
+    );
+  });
+
+  it('stamps strictly increasing createdAt in submitted order', async () => {
     const createMany = jest.fn().mockResolvedValue({ count: 3 });
     const tx = { workshopTaskLineItem: { createMany } };
     const item = (itemNo: string) => ({
-      type: 'LABOR',
+      type: 'LABOR' as const,
       itemNo,
       description: itemNo,
       qty: 1,
       unitPrice: 10,
     });
     await createNewTaskLineItems(
-      tx as never,
+      tx as unknown as Parameters<typeof createNewTaskLineItems>[0],
       'tenant',
       'task',
-      [item('BRK-003'), item('BP-1026-HEL'), item('BRK-004')] as never,
+      [item('BRK-003'), item('BP-1026-HEL'), item('BRK-004')],
     );
-    const data = (
-      createMany.mock.calls[0][0] as {
-        data: { item_no: string; createdAt: Date }[];
-      }
-    ).data;
+    const calls = createMany.mock.calls as [
+      { data: { item_no: string; createdAt: Date }[] },
+    ][];
+    const data = calls[0][0].data;
     expect(data.map((r) => r.item_no)).toEqual([
       'BRK-003',
       'BP-1026-HEL',

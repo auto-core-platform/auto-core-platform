@@ -31,6 +31,7 @@ import {
   persistWorkshopCheckInEvidencePdfArchiveRecord,
   uploadWorkshopCheckInEvidencePdfArchiveObject,
 } from './workshop-pdf-check-in-archive.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export type WorkshopPdfRequestGenerationResponse = {
   mode: 'cached' | 'enqueued' | 'generated';
@@ -70,7 +71,6 @@ type OrderRowForPdfGeneration = {
   } | null;
 };
 
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 @Injectable()
 export class WorkshopPdfService {
   private readonly logger = new Logger(WorkshopPdfService.name);

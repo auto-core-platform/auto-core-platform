@@ -29,6 +29,7 @@ import {
   validateLaborOperationIds,
   validateTaskForLineItemReplacement,
 } from './workshop-task.helpers.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export type WorkshopTaskServiceDeps = {
   prisma: PrismaService;
@@ -298,7 +299,7 @@ export class WorkshopTaskService {
               unit_price: true,
               catalog_item_id: true,
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: WORKSHOP_LINE_ITEM_ORDER,
           },
         },
       }),

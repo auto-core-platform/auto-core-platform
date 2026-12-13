@@ -53,8 +53,8 @@ import {
   updateExistingTaskLineItems,
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
-
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+
 export * from './workshop-task-line-items.helpers.js';
 
 export interface FindTaskAndAssertEditableParams {

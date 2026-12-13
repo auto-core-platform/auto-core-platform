@@ -26,12 +26,12 @@ import {
   resolveCustomerEstimateRecipientEmail,
 } from './workshop-estimate-customer-email.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { assertBackOfficeRole } from './workshop-estimate-scope.js';
 import {
   proposeEstimateSendInputSchema,
   type ProposeEstimateSendInput,
 } from './workshop-estimate-send-propose.schema.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export type EstimateSendProposeLinePreview = {
   description: string;
