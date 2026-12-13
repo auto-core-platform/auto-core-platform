@@ -8,6 +8,7 @@ import {
 } from '@/api/custom-fields'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DateField } from '@/components/ui/date-field'
 import {
   Select,
   SelectContent,
@@ -96,6 +97,26 @@ function CustomFieldRow({
     )
   }
 
+  if (def.type === 'DATE') {
+    const iso = typeof rawValue === 'string' ? rawValue.slice(0, 10) : ''
+    return (
+      <div>
+        <div className="text-xs text-muted-foreground mb-1" title={def.purpose}>
+          {def.label}
+        </div>
+        {/* DateField only reports complete, valid dates (or empty), so an invalid draft is never saved. */}
+        <DateField
+          value={iso}
+          aria-label={def.label}
+          onChange={(next) => {
+            if (next === iso) return
+            void saveWithToast(next === '' ? null : next).catch(() => undefined)
+          }}
+        />
+      </div>
+    )
+  }
+
   const displayValue =
     rawValue === undefined || rawValue === null ? '' : String(rawValue)
 
@@ -107,7 +128,7 @@ function CustomFieldRow({
       <InlineEdit
         value={displayValue}
         maxLength={500}
-        placeholder={def.type === 'DATE' ? 'YYYY-MM-DD' : t('customFields.placeholder')}
+        placeholder={t('customFields.placeholder')}
         emptyText={t('customFields.emptyValue')}
         ariaLabel={def.label}
         onSave={async (nextText) => {
