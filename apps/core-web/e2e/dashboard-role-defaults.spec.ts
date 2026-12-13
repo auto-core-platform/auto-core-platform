@@ -4,6 +4,7 @@ import { DE_COMMON } from './helpers/de-common'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
 
 /**
  * AUT-1260: a first-time user sees role defaults with real numbers; each links to the filtered order list; the empty
@@ -39,23 +40,8 @@ function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
   )
 }
 
-const GW_ROWS = [
-  {
-    id: 'gw1',
-    sale_number: 'VK-1',
-    vehicle_id: 'v1',
-    customer_id: 'c1',
-    handed_over_at: '2026-01-01',
-    gewaehrleistung_ends_on: '2026-12-31',
-    presumption_ends_on: null,
-    gewaehrleistung_rule_version: null,
-    vehicle: { id: 'v1', make: 'Example', model: 'Car', year: 2020, vin: null, plate: 'GW-100' },
-    customer: { id: 'c1', first_name: null, last_name: 'Gewaehr', company_name: null, email: null, phone: null },
-    follow_up: null,
-    work_order: null,
-    phone_consent_allowed: true,
-  },
-]
+const GW_ROWS = [mockGewaehrleistungDueRow(0)]
+const GW_DUE_PATH = '/api/vehicle-stock/gewaehrleistung-due'
 
 /** Collects console errors, failed requests and error responses of the whole flow. */
 function trackProblems(page: Page) {
@@ -116,9 +102,6 @@ async function mockDashboardRest(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0 } })),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/gewaehrleistung-due'), (route) =>
-    route.fulfill(json({ data: GW_ROWS, meta: { total: GW_ROWS.length, page: 1, pageSize: 25, pageCount: 1 } })),
-  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0 } })),
@@ -134,6 +117,7 @@ async function mockDashboardRest(page: Page) {
 async function mockDashboard(page: Page) {
   await mockDashboardRest(page)
   await mockWidgetStore(page)
+  await mockCursorList(page, { path: GW_DUE_PATH, rows: GW_ROWS })
   return mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
 }
 
@@ -223,7 +207,10 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page).toHaveURL(/\/vehicles\/gewaehrleistung-due\?days=30/)
       await expect(page.getByLabel('Zeitraum')).toHaveValue('30')
       await expect(page.getByText('GW-100')).toBeVisible()
+      await expect(page.getByText('Anzahl nicht verfügbar')).toHaveCount(0)
+      await expect(page.getByText(String(GW_ROWS.length), { exact: true }).first()).toBeVisible()
       await attach(page, testInfo, 'dashboard-gewaehrleistung-widget-link-list-de-desktop')
+      expect(problems).toEqual([])
       await page.goBack()
     })
 
