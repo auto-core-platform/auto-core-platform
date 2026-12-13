@@ -323,6 +323,19 @@ describe('client-safe HTTP error codes', () => {
     ).toEqual({ orderId: 'wo-live', orderNumber: 'WO-2026-0007' });
   });
 
+  it('AUT-1893: forwards the order of an already accepted booking request, and nothing for an expired one', () => {
+    expect(
+      pickClientSafeHttpErrorDetails({
+        code: 'ONLINE_BOOKING_REQUEST_ACCEPTED',
+        orderId: 'wo-1',
+        orderNumber: 'WO-2026-0001',
+        internalNote: 'not for the client',
+      }),
+    ).toEqual({ orderId: 'wo-1', orderNumber: 'WO-2026-0001' });
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('ONLINE_BOOKING_REQUEST_EXPIRED')).toBe(true);
+    expect(pickClientSafeHttpErrorDetails({ code: 'ONLINE_BOOKING_REQUEST_EXPIRED', orderId: 'x' })).toEqual({});
+  });
+
   it('keeps a value from params when a non-nullable detail is null at the top level', () => {
     expect(
       pickClientSafeHttpErrorParams({

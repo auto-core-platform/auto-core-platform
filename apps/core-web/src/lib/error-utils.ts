@@ -7,6 +7,7 @@ import { wireCodeForHttpStatus } from '@/api/http-status-fallback-codes'
 export { getErrorMessage } from '@/api/api-error'
 
 export const VEHICLE_HAS_ACTIVE_ORDER_CODE = 'VEHICLE_HAS_ACTIVE_ORDER'
+export const ONLINE_BOOKING_REQUEST_ACCEPTED_CODE = 'ONLINE_BOOKING_REQUEST_ACCEPTED'
 
 type ApiErrorLike = {
   message?: string | string[]

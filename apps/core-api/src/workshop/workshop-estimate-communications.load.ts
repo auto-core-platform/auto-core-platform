@@ -169,6 +169,7 @@ export async function loadWorkshopOrderCommunications(
             channel: true,
             decision: true,
             decided_at: true,
+            typed_full_name: true,
           },
         }),
     prisma.workshopEstimateOverrun.findMany({
