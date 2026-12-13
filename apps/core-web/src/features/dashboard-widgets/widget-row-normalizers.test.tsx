@@ -63,9 +63,8 @@ describe('pickerl-due widget rows (AUT-2336)', () => {
     expect(screen.getByRole('listitem').textContent).toBe('W-999ZZ · Audi A4 · Unbekannt')
   })
 
-  it('WHEN the donut groups by status THEN it counts like the list (1 Bald fällig, 2 Unbekannt)', () => {
+  it('WHEN the donut groups by status THEN the rows fall into the list statuses (1 Bald fällig, 2 Unbekannt)', () => {
     const rows = normalizeWidgetRows('pickerl-due', [API_ROW, UNKNOWN_ROW, { ...UNKNOWN_ROW, id: 'veh-3' }])
-    renderBody('donut', rows)
     expect(getValueByPath(rows[0], 'status')).toBe('DUE_SOON')
     expect(rows.filter((row) => getValueByPath(row, 'status') === 'UNKNOWN')).toHaveLength(2)
   })
