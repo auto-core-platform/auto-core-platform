@@ -91,6 +91,7 @@
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
+    "seasonRequired": "Choose season",
     "treadMin": "Tread depth min. 0 mm",
     "treadMax": "Tread depth max. 20 mm",
     "damages": "Damages",

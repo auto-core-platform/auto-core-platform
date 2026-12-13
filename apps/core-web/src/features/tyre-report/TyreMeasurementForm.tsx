@@ -26,6 +26,8 @@ type Props = {
   initial?: Measurement
   /** Season of the tyre set: inherited by all wheels. Without it the form asks for the season once. */
   season?: Season
+  /** Proposed season (mounted set, else calendar): prefilled, still visible and editable. */
+  suggestedSeason?: Season
   /** The caller asks for the season elsewhere and syncs it with `form.setValue('season', …)`. */
   seasonAskedElsewhere?: boolean
   /** Prefilled axle details show as a summary with a change button. */
@@ -79,7 +81,7 @@ function SeasonField({ form }: { form: Form }) {
       <Label htmlFor="tyre-season">{t('tyreReport.fields.season')}</Label>
       <select id="tyre-season" className={`${mobileNativeSelectClass} min-h-11`}
         aria-invalid={Boolean(error)} aria-describedby={error ? 'tyre-season-error' : undefined}
-        {...form.register('season', { required: t('tyreReport.invalidField') })}>
+        {...form.register('season', { required: t('tyreReport.seasonRequired') })}>
         <option value="" disabled>—</option>
         {(['SUMMER', 'WINTER', 'ALL_SEASON'] as const).map((season) => <option key={season} value={season}>{t(`tyreReport.seasons.${season}`)}</option>)}
       </select>
@@ -315,7 +317,7 @@ export function useTyreMeasurementForm(props: Props) {
   const { disabled, pendingMediaIds, mediaUrls } = withDefaults(props)
   const { t } = useTranslation('workshop')
   const formRef = useRef<HTMLFormElement>(null)
-  const [defaults] = useState(() => getInitialFormValues(initial, season))
+  const [defaults] = useState(() => getInitialFormValues(initial, season, props.suggestedSeason))
   const [modes] = useState(() => deriveAxleModes(defaults.wheels))
   const form = useForm<TyreMeasurementValues>({ defaultValues: defaults })
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'wheels' })

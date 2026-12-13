@@ -41,6 +41,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     vehicleId: VEHICLE_ID, measuredByName: 'Synthetic inspector',
   }
   let hotelStatus = 'IN_STORAGE'
+  let mountedSets: unknown[] = []
   let failSaves = false
   const submissions: Submission[] = []
   const forbiddenOrderFetches: string[] = []
@@ -142,12 +143,13 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     if (endpoint === '/api/workshop/resources') return json({ mechanics: [], bays: [] })
     if (endpoint === '/api/inventory/locations') return json([])
     if (endpoint === '/api/me/sites') return json([])
+    if (endpoint === `/api/tyre-sets/by-vehicle/${VEHICLE_ID}`) return json({ data: mountedSets })
     if (endpoint.startsWith('/api/tyre-sets/by-')) return json([])
     if (method !== 'GET') return json({ message: 'Unexpected synthetic write' }, 400)
     return json(createMockListResponse([]))
   })
   await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
-  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setFailSaves: (fail: boolean) => { failSaves = fail }, setHotelStatus: (status: string) => { hotelStatus = status },
+  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setFailSaves: (fail: boolean) => { failSaves = fail }, setHotelStatus: (status: string) => { hotelStatus = status }, mountSet: (season: string) => { mountedSets = [{ ...tyreSet(), status: 'ON_VEHICLE', season }] },
     setStatuses: (statuses: Partial<Record<(typeof POSITIONS)[number], 'GOOD' | 'RECOMMENDED' | 'URGENT'>>, worstStatus: 'RECOMMENDED' | 'URGENT') => {
       latest = {
         ...latest,
@@ -434,6 +436,28 @@ test.describe('Synthetic tyre reports', () => {
     await expect(dialog).not.toBeVisible()
     expect(state.submissions).toHaveLength(1)
     expect(state.submissions[0].body.wheels[0].mediaId).toBe('83200000-0000-4000-8000-000000000001')
+  })
+
+  test('TECH at 768px finds the season of the mounted set prefilled and saves without picking one', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const state = await mockTyreReport(page, 'TECH', false, false)
+    state.mountSet('WINTER')
+    const localeReady = waitForDeNamespace(page, 'workshop', 1000)
+    await new AutoCorePage(page, report.title).navigate(`${ORDER_PATH}?action=recordTyreMeasurement`)
+    await localeReady
+
+    const dialog = page.getByRole('dialog', { name: report.record })
+    const season = dialog.getByLabel(report.fields.season, { exact: true })
+    await expect(season).toHaveValue('WINTER')
+    await fillTreads(dialog)
+    await testInfo.attach('tyre-season-prefilled-mounted-set-tech-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: report.save, exact: true }).click()
+    await expect(dialog).not.toBeVisible()
+    expect(state.submissions).toHaveLength(1)
+    expect(state.submissions[0].body.wheels.map((wheel) => wheel.season)).toEqual(['WINTER', 'WINTER', 'WINTER', 'WINTER'])
   })
 
   for (const [locale, localeWorkshop] of [['de', deWorkshop]] as const) {
