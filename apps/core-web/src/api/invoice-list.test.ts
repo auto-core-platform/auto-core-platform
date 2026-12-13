@@ -28,6 +28,10 @@ describe('splitInvoiceStatusFilter', () => {
     expect(split('bogus')).toMatchObject({ known: [], unknown: ['bogus'], chipValue: undefined, single: undefined })
   })
 
+  it('WHEN the same status is given in two cases THEN it is applied once', () => {
+    expect(split('draft,DRAFT')).toMatchObject({ known: ['DRAFT'], single: 'DRAFT' })
+  })
+
   it('WHEN known and unknown values are mixed THEN only the known ones are normalised and applied', () => {
     expect(split('draft,Bogus,paid')).toMatchObject({ known: ['DRAFT', 'PAID'], unknown: ['Bogus'] })
   })

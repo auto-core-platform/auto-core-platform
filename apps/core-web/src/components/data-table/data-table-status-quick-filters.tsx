@@ -17,15 +17,15 @@ export function statusesWithoutQuickFilter(
 }
 
 function isQuickFilterActive(values: string[], statuses: readonly string[]) {
-  return statuses.every((status) => values.includes(status))
+  return statuses.every((status) => values.some((value) => value.toUpperCase() === status))
 }
 
 /** Adds or removes the statuses of one quick filter, keeping every other status in the URL value. */
 export function toggleQuickFilter(previous: ColumnFiltersState, statuses: readonly string[]): ColumnFiltersState {
   const current = parseStatusFilterValues(String(previous.find((filter) => filter.id === 'status')?.value ?? ''))
   const next = isQuickFilterActive(current, statuses)
-    ? current.filter((status) => !statuses.includes(status))
-    : [...current, ...statuses.filter((status) => !current.includes(status))]
+    ? current.filter((status) => !statuses.includes(status.toUpperCase()))
+    : [...current, ...statuses.filter((status) => !current.some((value) => value.toUpperCase() === status))]
   const others = previous.filter((filter) => filter.id !== 'status')
   return next.length > 0 ? [...others, { id: 'status', value: next.join(',') }] : others
 }
