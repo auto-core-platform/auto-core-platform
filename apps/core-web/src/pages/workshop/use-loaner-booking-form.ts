@@ -71,6 +71,7 @@ function useBookingFormFields(target: LoanerBookingFormTarget) {
   const customerId = editing?.customerId ?? customer?.id
   const { data: ordersData, isLoading: ordersLoading } = useWorkshopOrders(
     customerId ? { page: 1, pageSize: 50, filters: [{ field: 'customer_id', value: customerId }] } : undefined,
+    { enabled: Boolean(customerId) },
   )
   const orders = ordersData?.data ?? []
   const periodState = useLoanerBookingPeriod(orders, workshopOrderId, initialPeriodOf(target))

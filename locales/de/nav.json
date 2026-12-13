@@ -297,6 +297,7 @@
     "workshopIntake": "Fahrzeugannahme",
     "workshopPick": "Teile-Kommissionierung",
     "workshopLoanerBookingPrint": "Ersatzwagen Protokoll",
+    "workshopPickToteSlip": "Behälterzettel",
     "workshopOrderWarrantyClaims": "Garantie/Kulanz",
     "mechanicQueue": "Meine Warteschlange",
     "mechanicTask": "Aufgabe",

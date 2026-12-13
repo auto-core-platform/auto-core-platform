@@ -46,7 +46,7 @@ export function WorkshopOrderPeekSheet({
       notFoundTitle={t('orders.peek.notFound')}
       moreActions={listRow ? buildPeekMenuActions(actionDefinitions, access, listRow, runContext) : []}
     >
-      {listRow ? <WorkshopOrderPeekContent listRow={listRow} t={t} /> : null}
+      {order && listRow ? <WorkshopOrderPeekContent order={order} listRow={listRow} t={t} /> : null}
     </EntityPeekSheet>
   )
 }

@@ -92,6 +92,7 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.workshopOrders]: 'modules.workshopOrders',
   [APP_ROUTE_PATHS.workshopPick]: 'routeTitles.workshopPick',
   [APP_ROUTE_PATHS.workshopPickList]: 'routeTitles.workshopPick',
+  [APP_ROUTE_PATHS.workshopPickToteSlip]: 'routeTitles.workshopPickToteSlip',
   [APP_ROUTE_PATHS.workshopBoard]: 'modules.workshopBoard',
   [APP_ROUTE_PATHS.workshopPlanner]: 'modules.workshopPlanner',
   [APP_ROUTE_PATHS.workshopCapacity]: 'modules.workshopCapacity',

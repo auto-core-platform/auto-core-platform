@@ -13666,7 +13666,76 @@
     "/api/workshop/loaner-bookings": {
       "get": {
         "operationId": "LoanerBookingsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only bookings that end at or after this time.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size; without it the whole matching list is returned.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "loanerVehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Only bookings of this loaner vehicle.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma separated statuses.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "RESERVED",
+                  "HANDED_OVER",
+                  "RETURNED",
+                  "CANCELLED",
+                  "NO_SHOW"
+                ]
+              }
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Only bookings that start at or before this time.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -46866,7 +46935,7 @@
               "DEVIATES"
             ],
             "nullable": true,
-            "description": "KVA state of the newest estimate version; only set on list rows (AUT-1927)."
+            "description": "KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035)."
           },
           "customer_id": {
             "type": "string",
@@ -46910,7 +46979,7 @@
           "mechanic_name": {
             "type": "string",
             "nullable": true,
-            "description": "Assigned mechanic name; only set on list rows (AUT-2049)."
+            "description": "Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035)."
           },
           "scheduled_start_at": {
             "type": "string",
@@ -51509,6 +51578,11 @@
             "items": {
               "$ref": "#/components/schemas/LoanerBookingResponseDto"
             }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; null on the last page."
           }
         },
         "required": [

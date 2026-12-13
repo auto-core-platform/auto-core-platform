@@ -198,6 +198,18 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'workshop pick tote slip',
+    path: A11Y_SMOKE_PATHS_BY_NAME['workshop pick tote slip'],
+    mock: async (page) => {
+      await mockApi(
+        page,
+        `/api/workshop/orders/${WORKSHOP_ORDER_ID}`,
+        createMockWorkshopOrder({ id: WORKSHOP_ORDER_ID, order_number: 'WO-2026-0901' }),
+      );
+    },
+    ready: titleReady('Behälterzettel'),
+  },
+  {
     name: 'workshop order detail',
     path: A11Y_SMOKE_PATHS_BY_NAME['workshop order detail'],
     keyPage: true,

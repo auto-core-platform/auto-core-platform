@@ -43,6 +43,7 @@ import {
 } from './workshop-intake.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
+import { ORDER_ESTIMATE_STATE_INCLUDE } from './workshop-order-estimate-state.js';
 import { customerNameTermWhere } from './workshop-customer-name-search.helpers.js';
 
 describe('workshop-intake.helpers', () => {
@@ -1710,6 +1711,30 @@ describe('workshop-intake.helpers', () => {
       expect(
         findFirst.mock.calls[0][0].include.tasks.include.line_items.include.catalog_item,
       ).toEqual({ select: { ean: true, unit: true } });
+    });
+
+    it('findOne carries the mechanic name and the KVA-Stand for the peek (AUT-2035)', async () => {
+      const findFirst = jest.fn().mockResolvedValue({
+        id: 'wo-1',
+        order_number: 'WO-1',
+        tasks: [],
+        mechanic: { name: 'Max Mechaniker' },
+        estimates: [],
+      });
+
+      const result = await executeFindOneWorkshopOrder(
+        { workshopOrder: { findFirst } } as any,
+        'tenant-1',
+        'site-1',
+        'wo-1',
+      );
+
+      expect(result.mechanic_name).toBe('Max Mechaniker');
+      expect(result.estimateState).toBeNull();
+      expect(findFirst.mock.calls[0][0].include.mechanic).toEqual({ select: { name: true } });
+      expect(findFirst.mock.calls[0][0].include.estimates).toEqual(
+        ORDER_ESTIMATE_STATE_INCLUDE.estimates,
+      );
     });
 
     it('throws NotFoundException when order not found in findOne', async () => {

@@ -3449,11 +3449,23 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_LABEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_NOT_FOUND": {
       "public": true,
       "params": []
     },
     "TYRE_SET_STATE_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_SWAP_DATE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SWAP_DAY_INVALID": {
       "public": true,
       "params": []
     },

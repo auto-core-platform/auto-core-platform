@@ -56,10 +56,10 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
   return (
     <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @2xl:gap-12 mb-12">
       <div className="space-y-4">
-        <Label className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
+        <Label id="invoice-draft-bill-to-label" className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
           {t("invoices.draft.billTo")}
         </Label>
-        <CustomerSearch value={editor.customer} onChange={editor.setCustomer} />
+        <CustomerSearch value={editor.customer} onChange={editor.setCustomer} labelledBy="invoice-draft-bill-to-label" />
 
         {editor.customer && (
           <div className="text-sm text-muted-foreground mt-2 pl-1 border-l-2 border-border space-y-1">

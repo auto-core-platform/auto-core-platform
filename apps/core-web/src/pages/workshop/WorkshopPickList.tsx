@@ -1,11 +1,8 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
-import { ArrowRight, ListChecks } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useWorkshopPickList, useWorkshopPickShortages } from '@/api/workshop'
@@ -19,6 +16,7 @@ import {
 import { PickQueueProgressCell } from '@/features/workshop/components/PickQueueProgressCell'
 import { getPickStagingProgress, PICK_PROGRESS_FILTER_FIELD, type PickStagingProgress } from '@/features/workshop/pick-progress'
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
+import { PickQueueHeaderActions } from '@/features/workshop/components/PickQueueHeaderActions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useAccess } from '@/access/use-access'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
@@ -50,7 +48,6 @@ function CardValue({ label, children }: { label: string; children: ReactNode }) 
 
 export default function WorkshopPickList() {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null)
   const canPick = canManageWorkshopTasks(useAccess())
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -190,16 +187,7 @@ export default function WorkshopPickList() {
         <div className='min-w-0 max-sm:w-full'>
           <h1 className='text-2xl font-semibold tracking-tight'>{t('pick.queue.title')}</h1>
         </div>
-        <div className='flex items-center gap-2 max-sm:flex-wrap'>
-          <Button variant='outline' onClick={() => navigate('/workshop/orders')}>
-            <ListChecks className='h-4 w-4 mr-2' />
-            {t('pick.queue.workshopOrders')}
-          </Button>
-          <Button variant='outline' onClick={() => navigate('/workshop/intake')}>
-            {t('pick.queue.intake')}
-            <ArrowRight className='h-4 w-4 ml-2' />
-          </Button>
-        </div>
+        <PickQueueHeaderActions />
       </div>
 
       <WorkshopPartRequestsPanel />
@@ -226,6 +214,7 @@ export default function WorkshopPickList() {
       <WorkshopOrderPickDrawer
         open={isDrawerOpen}
         orderId={activeOrderId}
+        mechanicName={rows.find((row) => row.id === activeOrderId)?.mechanic}
         onOpenChange={(nextOpen) => {
           setIsDrawerOpen(nextOpen)
           if (!nextOpen) {
