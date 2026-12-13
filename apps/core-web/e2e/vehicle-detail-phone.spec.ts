@@ -85,6 +85,35 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     await expectNoPageScroll(page)
   })
 
+  // AUT-1818: the sticker action uses the same verb wording in the vehicle detail, in its dialog and in Strg+K.
+  test('AUT-1818 WHEN the vehicle detail opens THEN the Pickerl action, its dialog and the Strg+K entry say "Neue Plakette eintragen"', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views', `/api/vehicles/${vehicle.id}/notices`, `/api/tyre-sets/by-vehicle/${vehicle.id}`, `/api/tyre-sets/by-customer/${vehicle.customer.id}`]) {
+      await mockJson(page, path, [])
+    }
+    await openVehicle(page)
+
+    const section = page.getByTestId('pickerl-section')
+    const action = section.getByRole('button', { name: 'Neue Plakette eintragen' })
+    await expect(action).toBeVisible()
+    await expect(section.getByRole('button', { name: 'Pickerl erfasst' })).toHaveCount(0)
+    await section.scrollIntoViewIfNeeded()
+    await testInfo.attach('pickerl-vehicle-detail-record-action-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('Plakette')
+    await expect(page.getByRole('option', { name: /Neue Plakette eintragen/ })).toBeVisible()
+    await testInfo.attach('pickerl-vehicle-detail-cmdk-record-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.keyboard.press('Escape')
+
+    await action.click()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Neue Plakette eintragen' })).toBeVisible()
+    await testInfo.attach('pickerl-vehicle-detail-record-dialog-de', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
   // AUT-1760: the Pickerl records stay readable without cut-off values or sideways scroll at desktop, tablet and phone widths.
   for (const width of [1440, 768, 390]) {
     test(`AUT-1760 WHEN a vehicle with a long inspection station opens at ${width}px THEN no Pickerl value is cut off`, async ({ page }, testInfo) => {

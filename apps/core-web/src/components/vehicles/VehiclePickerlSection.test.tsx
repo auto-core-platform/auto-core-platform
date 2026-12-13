@@ -114,6 +114,18 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByText(/Vehicle class is not stored|Interval and tolerance|2027 transition|punching hint/)).not.toBeInTheDocument()
   })
 
+  it('AUT-1818 offers the sticker action as a verb and opens its dialog with the same title', async () => {
+    render(
+      <MemoryRouter>
+        <VehiclePickerlSection vehicleId='vehicle-1' />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Pickerl erfasst' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Neue Plakette eintragen' }))
+    expect(await screen.findByRole('heading', { name: 'Neue Plakette eintragen' })).toBeInTheDocument()
+  })
+
   it('links the existing open order instead of offering another intake', async () => {
     const vehiclesApi = await import('@/api/vehicles')
     vi.mocked(vehiclesApi.useOpenPickerlWorkshopOrder).mockReturnValue({

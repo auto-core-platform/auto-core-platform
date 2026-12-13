@@ -4,6 +4,8 @@ import { accessForRole } from '@/access/test-access'
 import type { Vehicle } from '@/api/types'
 import { createCustomerPageActions, createVehicleInspectionActions, createVehiclePageActions, customerServiceVehicleChoices } from './customer-vehicle-page-actions'
 import { executeEntityAction, filterEntityActions, resolveEntityActionChildren } from './entity-action'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { i18n } from '@/lib/i18n/init-i18n'
 import baseline from './registry-parity.baseline.json'
 
 const customerT = ((key: string) => key) as TFunction<'customers'>
@@ -93,5 +95,11 @@ describe('customer and vehicle action parity', () => {
   ] as const)('offers the inspection order action that matches the loaded order (%j)', (openOrder, id) => {
     const { openOrder: open, createOrder } = createVehicleInspectionActions(vehicleT)
     expect(filterEntityActions([open, createOrder], accessForRole('ADMIN'), { ...record, openOrder }).map((action) => action.id)).toEqual([id])
+  })
+
+  it('AUT-1818 labels the Strg+K sticker action as a verb', () => {
+    registerGermanUiForTests()
+    const { record: recordAction } = createVehicleInspectionActions(i18n.getFixedT('de', 'vehicles'))
+    expect(recordAction.label).toBe('Neue Plakette eintragen')
   })
 })
