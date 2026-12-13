@@ -310,6 +310,29 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     expect(await globalIds('Brett 17')).not.toContain(vehicleId);
   });
 
+  it('AUT-2191: WHEN a non-OWNER/ADMIN role patches searchable or show_as_column THEN API returns 403 and the flags stay false', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'VEHICLE',
+        label: 'Rollenpruefung',
+        type: 'TEXT',
+        purpose: 'Rollenmatrix',
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/api/custom-fields/definitions/${created.body.id}`)
+      .set(auth(salesToken))
+      .send({ searchable: true, show_as_column: true })
+      .expect(403);
+    const row = await prismaA.customFieldDefinition.findUniqueOrThrow({
+      where: { id: created.body.id },
+    });
+    expect(row.searchable).toBe(false);
+    expect(row.show_as_column).toBe(false);
+  });
+
   it('Scenario 4: WHEN value exceeds max length or SELECT value is invalid THEN API returns 422', async () => {
     await request(app.getHttpServer())
       .patch(`/api/customers/${customerId}`)

@@ -1059,6 +1059,63 @@ describe('customer provider and the TECH restriction', () => {
 });
 
 describe('vehicle providers and the shared plate normaliser', () => {
+  it('AUT-2191: scopes the definition lookup to tenant, VEHICLE and searchable fields and matches their values', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const definitionFindMany = jest.fn().mockResolvedValue([
+      {
+        key: 'schluessel',
+        type: 'TEXT',
+        options: null,
+        archived: false,
+        searchable: true,
+      },
+    ]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: { findMany: definitionFindMany },
+      } as never),
+      'vehicle',
+    ).search(ctx('Brett 17'));
+    expect(definitionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-a',
+          entity: 'VEHICLE',
+          searchable: true,
+          tenant: { custom_fields_enabled: true },
+        }),
+      }),
+    );
+    const containsWhere = findMany.mock.calls
+      .map(([args]) => args.where)
+      .find((where) => JSON.stringify(where).includes('custom_fields'));
+    expect(containsWhere).toMatchObject({ tenant_id: 'tenant-a' });
+    expect(containsWhere.OR).toContainEqual({
+      custom_fields: {
+        path: ['schluessel'],
+        string_contains: 'Brett 17',
+        mode: 'insensitive',
+      },
+    });
+  });
+
+  it('AUT-2191: adds no custom field clause when no field is searchable', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'vehicle',
+    ).search(ctx('Brett 17'));
+    expect(
+      findMany.mock.calls.some(([args]) =>
+        JSON.stringify(args.where).includes('custom_fields'),
+      ),
+    ).toBe(false);
+  });
+
   it('matches a plate typed with spaces, hyphens or dots on plate_normalized, exact and prefix only', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(

@@ -1,132 +1,320 @@
-import { readFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
-import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockVehicleListItem } from './utils/mock-factories';
-import { mockCursorList } from './utils/cursor-list-mock';
-import { trackErrors } from './utils/track-errors';
-import { DE_COMMON } from './helpers/de-common';
-import { DE_VEHICLES } from './helpers/de-vehicles';
-import vehiclesDe from '../../../locales/de/vehicles.json' with { type: 'json' };
+import { readFileSync } from "node:fs";
+import { test, expect } from "@playwright/test";
+import { AutoCorePage } from "./pom/AutoCorePage";
+import { createMockVehicleListItem } from "./utils/mock-factories";
+import { mockCursorList } from "./utils/cursor-list-mock";
+import { trackErrors } from "./utils/track-errors";
+import { DE_COMMON } from "./helpers/de-common";
+import { DE_VEHICLES } from "./helpers/de-vehicles";
+import vehiclesDe from "../../../locales/de/vehicles.json" with { type: "json" };
 
 /** AUT-2191: per-field "searchable" and "show as column" options for custom fields. */
 const definition = (overrides: Record<string, unknown>) => ({
-  id: 'def-key',
-  entity: 'VEHICLE',
-  key: 'schluesselnummer',
-  label: 'Schlüsselnummer',
-  type: 'TEXT',
+  id: "def-key",
+  entity: "VEHICLE",
+  key: "schluesselnummer",
+  label: "Schlüsselnummer",
+  type: "TEXT",
   options: null,
-  purpose: 'Schlüsselverwaltung',
+  purpose: "Schlüsselverwaltung",
   personal_data: false,
-  retention_class: 'PARENT_OBJECT',
+  retention_class: "PARENT_OBJECT",
   archived: false,
   searchable: false,
   show_as_column: false,
   sort_order: 0,
-  createdAt: '2026-11-24T00:00:00.000Z',
-  updatedAt: '2026-11-24T00:00:00.000Z',
+  createdAt: "2026-11-24T00:00:00.000Z",
+  updatedAt: "2026-11-24T00:00:00.000Z",
   ...overrides,
 });
 
-const ambientApis = async (page: import('@playwright/test').Page) => {
-  await page.addInitScript(() => window.localStorage.setItem('e2e-custom-fields-enabled', 'true'));
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+const ambientApis = async (page: import("@playwright/test").Page) => {
+  await page.addInitScript(() =>
+    window.localStorage.setItem("e2e-custom-fields-enabled", "true"),
   );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+  await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [] }),
+    }),
   );
 };
 
-for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 }]) {
+for (const viewport of [
+  { width: 1280, height: 900 },
+  { width: 375, height: 812 },
+]) {
   test.describe(`Custom field options at ${viewport.width}px (AUT-2191)`, () => {
     test.use({ viewport });
 
-    test('WHEN an admin ticks "searchable" and "show as column" for a TEXT field THEN both flags are saved; a NUMBER field offers no search option', async ({ page }, testInfo) => {
+    test('WHEN an admin ticks "searchable" and "show as column" for a TEXT field THEN both flags are saved; a NUMBER field offers no search option', async ({
+      page,
+    }, testInfo) => {
       await ambientApis(page);
       let created: Record<string, unknown> | null = null;
-      await page.route(AutoCorePage.apiRouteMatcher('/api/custom-fields/definitions'), async (route) => {
-        if (route.request().method() === 'POST') {
-          created = route.request().postDataJSON();
-          await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(definition(created ?? {})) });
-          return;
-        }
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-      });
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"),
+        async (route) => {
+          if (route.request().method() === "POST") {
+            created = route.request().postDataJSON();
+            await route.fulfill({
+              status: 201,
+              contentType: "application/json",
+              body: JSON.stringify(definition(created ?? {})),
+            });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: "[]",
+          });
+        },
+      );
 
-      await new AutoCorePage(page, '').navigate('/settings/custom-fields');
-      await page.locator('#main-content').getByRole('button', { name: 'Fahrzeuge' }).click();
-      await page.locator('#main-content').getByRole('button', { name: 'Eigenes Feld' }).click();
-      const dialog = page.getByRole('dialog');
-      await dialog.getByLabel('Bezeichnung').fill('Schlüsselnummer');
-      await dialog.getByLabel('Zweckbindung (Pflichtfeld)').fill('Schlüsselverwaltung');
-      await dialog.getByRole('checkbox', { name: 'In Suche finden (Liste und Strg+K)' }).click();
-      await dialog.getByRole('checkbox', { name: 'Als Spalte anzeigen' }).click();
-      await expect(dialog.getByRole('button', { name: 'Wo das Feld erscheint' })).toBeVisible();
-      await testInfo.attach(`custom-field-options-dialog-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await new AutoCorePage(page, "").navigate("/settings/custom-fields");
+      await page
+        .locator("#main-content")
+        .getByRole("button", { name: "Fahrzeuge" })
+        .click();
+      await page
+        .locator("#main-content")
+        .getByRole("button", { name: "Eigenes Feld" })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Bezeichnung").fill("Schlüsselnummer");
+      await dialog
+        .getByLabel("Zweckbindung (Pflichtfeld)")
+        .fill("Schlüsselverwaltung");
+      await dialog
+        .getByRole("checkbox", { name: "In Suche finden (Liste und Strg+K)" })
+        .click();
+      await dialog
+        .getByRole("checkbox", { name: "Als Spalte anzeigen" })
+        .click();
+      await expect(
+        dialog.getByRole("button", { name: "Wo das Feld erscheint" }),
+      ).toBeVisible();
+      await testInfo.attach(
+        `custom-field-options-dialog-de-${viewport.width}`,
+        { body: await page.screenshot(), contentType: "image/png" },
+      );
 
-      await dialog.getByRole('button', { name: 'Speichern' }).click();
-      await expect.poll(() => created).toMatchObject({ searchable: true, show_as_column: true, type: 'TEXT' });
+      await dialog.getByRole("button", { name: "Speichern" }).click();
+      await expect
+        .poll(() => created)
+        .toMatchObject({
+          searchable: true,
+          show_as_column: true,
+          type: "TEXT",
+        });
 
-      await page.locator('#main-content').getByRole('button', { name: 'Eigenes Feld' }).click();
-      await page.getByRole('combobox', { name: 'Feldtyp' }).click();
-      await page.getByRole('option', { name: 'Zahl' }).click();
-      await expect(dialog.getByRole('checkbox', { name: 'In Suche finden (Liste und Strg+K)' })).toHaveCount(0);
-      await expect(dialog.getByRole('checkbox', { name: 'Als Spalte anzeigen' })).toBeVisible();
-      await testInfo.attach(`custom-field-options-number-no-search-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page
+        .locator("#main-content")
+        .getByRole("button", { name: "Eigenes Feld" })
+        .click();
+      await page.getByRole("combobox", { name: "Feldtyp" }).click();
+      await page.getByRole("option", { name: "Zahl" }).click();
+      await expect(
+        dialog.getByRole("checkbox", {
+          name: "In Suche finden (Liste und Strg+K)",
+        }),
+      ).toHaveCount(0);
+      await expect(
+        dialog.getByRole("checkbox", { name: "Als Spalte anzeigen" }),
+      ).toBeVisible();
+      await testInfo.attach(
+        `custom-field-options-number-no-search-de-${viewport.width}`,
+        { body: await page.screenshot(), contentType: "image/png" },
+      );
     });
 
-    test('WHEN a field is set to "show as column" THEN the vehicle list shows it, finds "Brett 17" and the CSV contains it; a hidden field stays out', async ({ page }, testInfo) => {
+    test('WHEN "Brett 17" is typed into Strg+K THEN the vehicle with that custom field value is found', async ({
+      page,
+    }, testInfo) => {
       await ambientApis(page);
       const errors = trackErrors(page);
-      await page.route(AutoCorePage.apiRouteMatcher('/api/custom-fields/definitions'), (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([
-            definition({ searchable: true, show_as_column: true }),
-            definition({ id: 'def-note', key: 'interne_notiz', label: 'Interne Notiz', sort_order: 1 }),
-          ]),
-        }),
+      const requests: Array<{ q: string }> = [];
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/search/stream"),
+        async (route) => {
+          const query = route.request().postDataJSON() as { q: string };
+          requests.push(query);
+          const groups =
+            query.q === "Brett 17"
+              ? [
+                  {
+                    type: "vehicle",
+                    results: [
+                      {
+                        type: "vehicle",
+                        id: "e0000000-0000-4000-8000-000000000002",
+                        title: "Volkswagen Golf",
+                        subtitle: "W-1111A",
+                        href: "/vehicles/e0000000-0000-4000-8000-000000000002",
+                        score: 0.5,
+                      },
+                    ],
+                  },
+                ]
+              : [];
+          await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body: groups.map((group) => `${JSON.stringify(group)}\n`).join(""),
+          });
+        },
       );
-      const golf = { ...createMockVehicleListItem({ id: 'veh-golf', make: 'Volkswagen', model: 'Golf', plate: 'W-1111A' }), custom_fields: { schluesselnummer: 'Brett 17', interne_notiz: 'Haken 99' } };
-      const polo = { ...createMockVehicleListItem({ id: 'veh-polo', make: 'Volkswagen', model: 'Polo', plate: 'W-2222B' }), custom_fields: { schluesselnummer: 'Brett 3' } };
+
+      await page.goto("/dashboard");
+      await expect(
+        page
+          .locator("#main-content")
+          .getByRole("button", { name: "Seitenleiste ein- oder ausblenden" }),
+      ).toBeVisible();
+      await page.keyboard.press("ControlOrMeta+k");
+      const input = page.getByPlaceholder(
+        "Teile, Kunden, Fahrzeuge, Aufträge…",
+      );
+      await expect(input).toBeVisible();
+      await input.fill("Brett 17");
+      await expect(
+        page.getByRole("option", { name: /Volkswagen Golf/ }),
+      ).toBeVisible();
+      expect(requests.some((request) => request.q === "Brett 17")).toBe(true);
+      await testInfo.attach(
+        `global-search-custom-field-brett17-de-${viewport.width}`,
+        { body: await page.screenshot(), contentType: "image/png" },
+      );
+      expect(
+        errors.filter(
+          (error) =>
+            error.includes("/api/search") || error.startsWith("pageerror"),
+        ),
+      ).toEqual([]);
+    });
+
+    test('WHEN a field is set to "show as column" THEN the vehicle list shows it, finds "Brett 17" and the CSV contains it; a hidden field stays out', async ({
+      page,
+    }, testInfo) => {
+      await ambientApis(page);
+      const errors = trackErrors(page);
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"),
+        (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify([
+              definition({ searchable: true, show_as_column: true }),
+              definition({
+                id: "def-note",
+                key: "interne_notiz",
+                label: "Interne Notiz",
+                sort_order: 1,
+              }),
+            ]),
+          }),
+      );
+      const golf = {
+        ...createMockVehicleListItem({
+          id: "veh-golf",
+          make: "Volkswagen",
+          model: "Golf",
+          plate: "W-1111A",
+        }),
+        custom_fields: {
+          schluesselnummer: "Brett 17",
+          interne_notiz: "Haken 99",
+        },
+      };
+      const polo = {
+        ...createMockVehicleListItem({
+          id: "veh-polo",
+          make: "Volkswagen",
+          model: "Polo",
+          plate: "W-2222B",
+        }),
+        custom_fields: { schluesselnummer: "Brett 3" },
+      };
       // The server matches the searchable field; the mock does the same for the term "brett 17".
       const requests = await mockCursorList(page, {
-        path: '/api/vehicles',
+        path: "/api/vehicles",
         rows: [golf, polo],
         filterRows: (rows, params) => {
-          const term = params.get('search')?.toLowerCase();
-          return term ? rows.filter((row) => String(row.custom_fields.schluesselnummer).toLowerCase().includes(term)) : rows;
+          const term = params.get("search")?.toLowerCase();
+          return term
+            ? rows.filter((row) =>
+                String(row.custom_fields.schluesselnummer)
+                  .toLowerCase()
+                  .includes(term),
+              )
+            : rows;
         },
       });
 
-      await new AutoCorePage(page, DE_VEHICLES.list.addVehicle).navigate('/vehicles');
-      await expect(page.getByText('Volkswagen Golf').first()).toBeVisible();
-      await expect(page.getByText('Volkswagen Polo').first()).toBeVisible();
-      await expect(page.getByText('Brett 17').first()).toBeVisible();
-      await expect(page.getByText('Haken 99')).toHaveCount(0);
-      if (viewport.width >= 768) await expect(page.getByRole('columnheader', { name: 'Schlüsselnummer' })).toBeVisible();
-      await testInfo.attach(`vehicle-list-custom-column-default-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await new AutoCorePage(page, DE_VEHICLES.list.addVehicle).navigate(
+        "/vehicles",
+      );
+      await expect(page.getByText("Volkswagen Golf").first()).toBeVisible();
+      await expect(page.getByText("Volkswagen Polo").first()).toBeVisible();
+      await expect(page.getByText("Brett 17").first()).toBeVisible();
+      await expect(page.getByText("Haken 99")).toHaveCount(0);
+      if (viewport.width >= 768)
+        await expect(
+          page.getByRole("columnheader", { name: "Schlüsselnummer" }),
+        ).toBeVisible();
+      await testInfo.attach(
+        `vehicle-list-custom-column-default-de-${viewport.width}`,
+        { body: await page.screenshot(), contentType: "image/png" },
+      );
 
-      await page.getByPlaceholder(vehiclesDe.list.searchPlaceholder).fill('Brett 17');
-      await expect(page.getByText('Volkswagen Polo')).toHaveCount(0);
-      await expect(page.getByText('Volkswagen Golf').first()).toBeVisible();
-      expect(requests.list.some((url) => url.searchParams.get('search') === 'Brett 17')).toBe(true);
-      await testInfo.attach(`vehicle-list-custom-search-brett17-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page
+        .getByPlaceholder(vehiclesDe.list.searchPlaceholder)
+        .fill("Brett 17");
+      await expect(page.getByText("Volkswagen Polo")).toHaveCount(0);
+      await expect(page.getByText("Volkswagen Golf").first()).toBeVisible();
+      expect(
+        requests.list.some(
+          (url) => url.searchParams.get("search") === "Brett 17",
+        ),
+      ).toBe(true);
+      await testInfo.attach(
+        `vehicle-list-custom-search-brett17-de-${viewport.width}`,
+        { body: await page.screenshot(), contentType: "image/png" },
+      );
 
       if (viewport.width >= 768) {
-        const downloadPromise = page.waitForEvent('download');
-        await page.getByRole('button', { name: DE_COMMON.dataTable.exportCsv }).click();
+        const downloadPromise = page.waitForEvent("download");
+        await page
+          .getByRole("button", { name: DE_COMMON.dataTable.exportCsv })
+          .click();
         const download = await downloadPromise;
-        const csv = readFileSync((await download.path())!, 'utf8').replace(/^\uFEFF/, '');
-        const [header, row] = csv.split('\r\n');
-        expect(header).toContain('Schlüsselnummer');
-        expect(header).not.toContain('Interne Notiz');
-        expect(row).toContain('Brett 17');
-        await testInfo.attach(`vehicle-list-custom-csv-export-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+        const csv = readFileSync((await download.path())!, "utf8").replace(
+          /^\uFEFF/,
+          "",
+        );
+        const [header, row] = csv.split("\r\n");
+        expect(header).toContain("Schlüsselnummer");
+        expect(header).not.toContain("Interne Notiz");
+        expect(row).toContain("Brett 17");
+        await testInfo.attach(
+          `vehicle-list-custom-csv-export-de-${viewport.width}`,
+          { body: await page.screenshot(), contentType: "image/png" },
+        );
       }
-      expect(errors.filter((error) => error.includes('/api/vehicles') || error.includes('/api/custom-fields') || error.startsWith('pageerror'))).toEqual([]);
+      expect(
+        errors.filter(
+          (error) =>
+            error.includes("/api/vehicles") ||
+            error.includes("/api/custom-fields") ||
+            error.startsWith("pageerror"),
+        ),
+      ).toEqual([]);
     });
   });
 }

@@ -12,12 +12,17 @@ const def = (
 ) => ({ key, type, options: null, archived, searchable });
 
 describe('custom field search', () => {
-  it('stores searchable only for TEXT and SELECT fields', () => {
-    expect(searchableFor(CustomFieldType.TEXT, true)).toBe(true);
-    expect(searchableFor(CustomFieldType.SELECT, true)).toBe(true);
-    expect(searchableFor(CustomFieldType.NUMBER, true)).toBe(false);
-    expect(searchableFor(CustomFieldType.TEXT, undefined)).toBe(false);
-  });
+  it.each([
+    [CustomFieldType.TEXT, true, true],
+    [CustomFieldType.SELECT, true, true],
+    [CustomFieldType.NUMBER, true, false],
+    [CustomFieldType.TEXT, undefined, false],
+  ])(
+    'stores searchable for %s requested=%s as %s',
+    (type, requested, stored) => {
+      expect(searchableFor(type, requested)).toBe(stored);
+    },
+  );
 
   it('builds one case-insensitive contains clause per searchable field', () => {
     const clauses = buildCustomFieldSearchClauses(
