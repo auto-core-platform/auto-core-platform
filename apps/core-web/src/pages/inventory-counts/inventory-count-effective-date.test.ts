@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boundsFromErrorBody, displayIsoDate, effectiveDateBounds, endOfYear, isEffectiveDateOutOfRange } from './inventory-count-effective-date'
+import { boundsFromErrorBody, displayIsoDate, effectiveDateBounds, latestYearEnd, isEffectiveDateOutOfRange } from './inventory-count-effective-date'
 
 describe('inventory count effective date (AUT-2127)', () => {
   const bounds = effectiveDateBounds('2026-12-13')
@@ -21,9 +21,15 @@ describe('inventory count effective date (AUT-2127)', () => {
     expect(isEffectiveDateOutOfRange('', bounds)).toBe(false)
   })
 
+  it('picks this year or last year 31 December', () => {
+    expect(latestYearEnd('2026-12-13', bounds)).toBe('2026-12-31')
+    expect(latestYearEnd('2027-01-08', effectiveDateBounds('2027-01-08'))).toBe('2026-12-31')
+    expect(latestYearEnd('2027-09-30', effectiveDateBounds('2027-09-30'))).toBe('2026-12-31')
+    expect(latestYearEnd('2027-10-01', effectiveDateBounds('2027-10-01'))).toBe('2027-12-31')
+  })
+
   it('formats the helpers', () => {
-    expect(endOfYear('2026-12-13')).toBe('2026-12-31')
-    expect(displayIsoDate('2027-03-13')).toBe('13.03.2027')
+      expect(displayIsoDate('2027-03-13')).toBe('13.03.2027')
   })
 
   it('reads the range from an API error body', () => {

@@ -565,7 +565,7 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   INVENTORY_ITEM_SKU_EXISTS: '{{sku}} already exists.',
   INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE:
-    'Stichtag must be between {{minDate}} and {{maxDate}}.',
+    'Effective date must be between {{minDate}} and {{maxDate}}.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
   INVENTORY_COUNT_FOUR_EYES_REQUIRED:

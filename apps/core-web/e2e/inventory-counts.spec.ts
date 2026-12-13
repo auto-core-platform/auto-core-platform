@@ -6,7 +6,6 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 import { createMockInventoryCount, createMockInventoryCountLine } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
-import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 const T = DE_INVENTORY.inventoryCounts
 const COUNT_ID = 'count-1'
@@ -1194,18 +1193,22 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 const DE_DAY = (iso: string) => iso.split('-').reverse().join('.')
 
 test.describe('Inventory counts: Stichtag plausibility (AUT-2127)', () => {
-  const today = () => formatLocalDateInZone(new Date(), 'Europe/Vienna')
+  // The allowed range and the quick picks depend on today, so the clock is pinned.
+  const TODAY = '2026-12-13'
+  const today = () => TODAY
 
-  async function openCreate(page: Page, width: number) {
+  async function openCreate(page: Page, width: number, day = TODAY) {
+    await page.clock.setFixedTime(new Date(`${day}T10:00:00.000Z`))
     await page.setViewportSize({ width, height: 812 })
     await page.goto('/inventory-counts')
     await page.getByRole('button', { name: T.list.newCount }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(DE_DAY(today()))
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(DE_DAY(day))
     return dialog
   }
 
   test('a far-future Stichtag shows the error at the field, sends nothing and keeps the input', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const mock = await mockCounts(page, null)
     const dialog = await openCreate(page, 375)
     await dialog.getByLabel(T.create.scope).click()
@@ -1221,18 +1224,22 @@ test.describe('Inventory counts: Stichtag plausibility (AUT-2127)', () => {
     await expect(dialog.getByLabel(T.create.warehouse)).toContainText('WH-1')
     expect(await controlsShorterThan44(dialog.getByRole('button', { name: T.create.dateToday, exact: true }))).toEqual([])
     expect(await controlsShorterThan44(dialog.getByRole('button', { name: T.create.dateEndOfYear, exact: true }))).toEqual([])
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-date-future-error-de-375')
   })
 
   test('a far-past Stichtag shows the error at the field', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await mockCounts(page, null)
     const dialog = await openCreate(page, 1280)
     await dialog.getByLabel(T.create.effectiveDate).fill('01012019')
     await expect(dialog.getByTestId('inventory-count-date-error')).toBeVisible()
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-date-past-error-de-1280')
   })
 
   test('quick picks set today and 31 December without an error', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await mockCounts(page, null)
     const dialog = await openCreate(page, 375)
     await dialog.getByLabel(T.create.effectiveDate).fill('01012019')
@@ -1240,20 +1247,37 @@ test.describe('Inventory counts: Stichtag plausibility (AUT-2127)', () => {
     await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(DE_DAY(today()))
     await expect(dialog.getByTestId('inventory-count-date-error')).toHaveCount(0)
     await dialog.getByRole('button', { name: T.create.dateEndOfYear, exact: true }).click()
-    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(`31.12.${today().slice(0, 4)}`)
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue('31.12.2026')
     await expect(dialog.getByTestId('inventory-count-date-error')).toHaveCount(0)
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-date-quick-picks-de-375')
   })
 
+  test('in January the 31.12. pick is the last year end inside the range, not a disabled button', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockCounts(page, null)
+    const dialog = await openCreate(page, 375, '2027-01-08')
+    const yearEnd = dialog.getByRole('button', { name: T.create.dateEndOfYear, exact: true })
+    await expect(yearEnd).toBeEnabled()
+    await yearEnd.click()
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue('31.12.2026')
+    await expect(dialog.getByTestId('inventory-count-date-error')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'inventory-count-date-year-end-january-de-375')
+  })
+
   test('the default Stichtag (today) creates the count', async ({ page }) => {
+    const errors = trackErrors(page)
     const mock = await mockCounts(page, null)
     const dialog = await openCreate(page, 1280)
     await dialog.getByRole('button', { name: T.create.submit }).click()
     await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
     expect(mock.created[0]).toMatchObject({ scope: 'SITE', effectiveDate: today() })
+    expect(errors).toEqual([])
   })
 
   test('a server rejection (clock difference) shows the range at the field, keeps the input and raises no toast', async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 400, urlSuffix: '/api/inventory-counts' })
     const mock = await mockCounts(page, null, { rejectDate: { minDate: '2099-01-01', maxDate: '2099-02-01' } })
     const dialog = await openCreate(page, 375)
     await dialog.getByRole('button', { name: T.create.submit }).click()
@@ -1262,6 +1286,8 @@ test.describe('Inventory counts: Stichtag plausibility (AUT-2127)', () => {
     await expect(dialog.getByTestId('inventory-count-date-error')).toContainText('01.02.2099')
     await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(DE_DAY(today()))
     await expect(dialog).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-date-server-rejected-de-375')
   })
 })

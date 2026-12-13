@@ -14,9 +14,10 @@ export function isEffectiveDateOutOfRange(value: string, bounds: EffectiveDateBo
   return value !== '' && (value < bounds.min || value > bounds.max)
 }
 
-/** 31 December of the year of `today`, as `yyyy-MM-dd`. */
-export function endOfYear(today: string): string {
-  return `${today.slice(0, 4)}-12-31`
+/** The latest 31 December inside the range (this year's, else last year's); null when none is. */
+export function latestYearEnd(today: string, bounds: EffectiveDateBounds): string | null {
+  const year = Number(today.slice(0, 4))
+  return [`${year}-12-31`, `${year - 1}-12-31`].find((day) => !isEffectiveDateOutOfRange(day, bounds)) ?? null
 }
 
 /** `yyyy-MM-dd` as `TT.MM.JJJJ`, the format of the date field. */

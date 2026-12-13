@@ -6,7 +6,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
-import { displayIsoDate, effectiveDateBounds, endOfYear, isEffectiveDateOutOfRange, type EffectiveDateBounds } from './inventory-count-effective-date'
+import { displayIsoDate, effectiveDateBounds, latestYearEnd, isEffectiveDateOutOfRange, type EffectiveDateBounds } from './inventory-count-effective-date'
 
 /** Allowed Stichtag range: the client's own until the API names its range in a rejection. */
 export function useEffectiveDateRange(value: string) {
@@ -30,7 +30,7 @@ type FieldProps = {
 /** Stichtag input with quick picks and the range error at the field. */
 export function InventoryCountEffectiveDateField({ value, onChange, today, bounds, outOfRange }: FieldProps) {
   const { t } = useTranslation('inventory')
-  const yearEnd = endOfYear(today)
+  const yearEnd = latestYearEnd(today, bounds)
   return (
     <div className="space-y-2">
       <Label htmlFor="inventory-count-date">{t('inventoryCounts.create.effectiveDate')}</Label>
@@ -47,7 +47,7 @@ export function InventoryCountEffectiveDateField({ value, onChange, today, bound
         <button type="button" className={QUICK_PICK_CLASS} onClick={() => onChange(today)}>
           {t('inventoryCounts.create.dateToday')}
         </button>
-        <button type="button" className={QUICK_PICK_CLASS} disabled={isEffectiveDateOutOfRange(yearEnd, bounds)} onClick={() => onChange(yearEnd)}>
+        <button type="button" className={QUICK_PICK_CLASS} disabled={yearEnd === null} onClick={() => yearEnd && onChange(yearEnd)}>
           {t('inventoryCounts.create.dateEndOfYear')}
         </button>
       </div>
