@@ -114,13 +114,13 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     sourceKey: 'pickerl-due',
     detailHref: detailRoute('/vehicles'),
     labelKey: 'dashboard.sources.pickerl-due',
-    listPreviewFields: ['plate', 'vehicle', 'customer', 'status', 'dueMonth'],
+    listPreviewFields: ['plate', 'vehicle', 'customer', 'status', 'pickerl_due.due_month'],
     fields: [
       { key: 'plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
       { key: 'vehicle', labelKey: 'dashboard.fields.vehicle', type: 'categorical' },
       { key: 'customer', labelKey: 'dashboard.fields.customer', type: 'categorical' },
       { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'pickerlStatus' },
-      { key: 'dueMonth', labelKey: 'dashboard.fields.dueMonth', type: 'categorical', enumFormat: 'isoMonth' },
+      { key: 'pickerl_due.due_month', labelKey: 'dashboard.fields.dueMonth', type: 'categorical', enumFormat: 'isoMonth' },
     ],
   },
 ]

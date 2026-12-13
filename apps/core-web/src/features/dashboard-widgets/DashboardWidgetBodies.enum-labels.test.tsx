@@ -22,8 +22,14 @@ const ENUM_CASES = [
   { sourceKey: 'pickerl-due', field: 'status', raw: 'DUE_SOON', label: 'Bald fällig' },
   { sourceKey: 'pickerl-due', field: 'status', raw: 'IN_GRACE', label: 'In Nachfrist' },
   { sourceKey: 'pickerl-due', field: 'status', raw: 'OVERDUE', label: 'Abgelaufen' },
+  { sourceKey: 'pickerl-due', field: 'pickerl_due.due_month', raw: '2026-08', label: '08/2026' },
   { sourceKey: 'customers', field: 'type', raw: 'PRIVATE', label: 'Privat' },
 ] as const
+
+/** API rows nest some fields (`pickerl_due.due_month`); build the row the way the API sends it. */
+function rowWithValue(path: string, value: string): Record<string, unknown> {
+  return path.split('.').reduceRight<unknown>((inner, key) => ({ [key]: inner }), value) as Record<string, unknown>
+}
 
 function widgetFor(sourceKey: string): DashboardWidget {
   return {
@@ -54,7 +60,7 @@ describe('dashboard widget enum labels (AUT-1254)', () => {
     const source = dashboardWidgetSourcesByKey[sourceKey]
     render(
       <MemoryRouter>
-        <WidgetBody widget={widgetFor(sourceKey)} source={source} data={{ rows: [{ [field]: raw }], total: 1, fetchedCount: 1, hasClientFilters: false }} />
+        <WidgetBody widget={widgetFor(sourceKey)} source={source} data={{ rows: [rowWithValue(field, raw)], total: 1, fetchedCount: 1, hasClientFilters: false }} />
       </MemoryRouter>,
     )
     const text = screen.getByRole('listitem').textContent ?? ''

@@ -257,6 +257,7 @@ export function buildPickerlDueColumns({
     {
       accessorKey: 'dueMonth',
       enableSorting: false,
+      meta: { mobile: 'subtitle' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.dueMonth')} />
       ),

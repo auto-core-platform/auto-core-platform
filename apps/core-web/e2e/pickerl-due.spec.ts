@@ -1121,6 +1121,7 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
     await page.waitForLoadState('networkidle')
     const card = page.locator('li', { hasText: 'W-PK05' }).last()
     await expect(card).toBeVisible()
+    await expect(card).toContainText('08/2026')
     await expect(card).not.toContainText('2026-08')
     await testInfo.attach('pickerl-due-date-formats-de-375', {
       body: await page.screenshot(),
