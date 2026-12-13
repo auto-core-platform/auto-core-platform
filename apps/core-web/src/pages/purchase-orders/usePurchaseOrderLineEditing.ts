@@ -73,6 +73,8 @@ export function usePurchaseOrderLineEditing(
     const qty = Number(value)
     if (!Number.isFinite(qty) || qty <= 0) return
     if (qty === item.quantity) return
+    // A sent order already reached the vendor: save only on commit, not for every pause while typing.
+    if (confirmSave) return
     triggerAutoSave({ itemId: item.id, quantity: qty })
   };
 

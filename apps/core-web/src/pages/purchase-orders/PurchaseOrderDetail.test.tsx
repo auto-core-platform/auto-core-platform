@@ -729,21 +729,42 @@ describe('PurchaseOrderDetail behavior', () => {
       },
     )
 
-    it('WHEN the unlocked SENT order gets a quantity below the received amount THEN it is rejected with a hint', async () => {
-      setPo({
-        ...draftPurchaseOrder,
-        status: 'SENT',
-        items: [{ ...draftPurchaseOrder.items[0], quantity: 10, quantity_received: 5 }],
-      })
-      renderPage()
-      unlockOrder()
-      fireEvent.click(screen.getByRole('button', { name: '10' }))
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
-      fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
-      await advance(1000)
-      expect(toast.error).toHaveBeenCalledTimes(1)
-      expect(updateMutateAsync).not.toHaveBeenCalled()
-    })
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the unlocked order is %s and the value is typed but not committed THEN nothing is saved',
+      async (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        unlockOrder()
+        openEditor()
+        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
+        await advance(1000)
+        expect(updateMutateAsync).not.toHaveBeenCalled()
+        expect(toast.success).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the unlocked order is %s and the quantity goes below the received amount THEN it is rejected with a hint',
+      async (status) => {
+        setPo({
+          ...draftPurchaseOrder,
+          status,
+          items: [{ ...draftPurchaseOrder.items[0], quantity: 10, quantity_received: 5 }],
+        })
+        renderPage()
+        unlockOrder()
+        fireEvent.click(screen.getByRole('button', { name: '10' }))
+        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
+        await advance(1000)
+        fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+        await advance(1000)
+        expect(toast.error).toHaveBeenCalledTimes(1)
+        expect(toast.error).toHaveBeenCalledWith(detail.toast.invalidQuantity, {
+          description: 'Menge kann nicht unter 5 (bereits empfangen) reduziert werden',
+        })
+        expect(updateMutateAsync).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('locked after sending', () => {
