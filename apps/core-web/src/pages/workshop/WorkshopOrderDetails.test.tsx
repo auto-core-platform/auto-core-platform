@@ -1309,6 +1309,25 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
     });
 
+    it("hints send on the quick-add field and still adds on Enter (AUT-2269)", async () => {
+      const mockMutateAsync = vi.fn().mockResolvedValue({ id: "task-new" });
+      asMock(workshopApi.useCreateWorkshopTask).mockReturnValue(
+        createMutationMock({ mutateAsync: mockMutateAsync }),
+      );
+
+      renderComponent();
+
+      const input = screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder)[0];
+      expect(input).toHaveAttribute("enterkeyhint", "send");
+      expect(["done", "send", "next"]).toContain(input.getAttribute("enterkeyhint"));
+      fireEvent.change(input, { target: { value: "Alignment" } });
+      fireEvent.keyDown(screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder)[0], { key: "Enter" });
+
+      await waitFor(() => {
+        expect(mockMutateAsync).toHaveBeenCalledWith({ orderId: "order-1", title: "Alignment" });
+      });
+    });
+
     it("toasts error when create task fails", async () => {
       const mockMutateAsync = vi
         .fn()
