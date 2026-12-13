@@ -57,6 +57,11 @@ function CountHeader({ count, context, filter, onShowUncounted }: { count: Inven
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight">{count.countNumber}</h1>
             <StatusBadge status={count.status} />
+            {count.blindCount && can(access, 'stock.adjust') ? (
+              <InfoHint label={t('inventoryCounts.detail.blindHintLabel')} data-testid="inventory-count-blind-hint">
+                {t('inventoryCounts.detail.blindHint')}
+              </InfoHint>
+            ) : null}
           </div>
           <p className="text-sm text-muted-foreground">
             {t(`inventoryCounts.scope.${count.scope}`)} · {formatIsoDateOnly(count.effectiveDate)}
