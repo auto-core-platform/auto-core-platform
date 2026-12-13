@@ -93,7 +93,7 @@ export function useCreateInventoryCount() {
   })
 }
 
-export type InventoryCountAction = 'open' | 'complete' | 'post' | 'cancel'
+export type InventoryCountAction = 'open' | 'finish' | 'complete' | 'post' | 'cancel'
 
 /** An action, or completing with the user's decision to record uncounted lines as 0. */
 export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string }

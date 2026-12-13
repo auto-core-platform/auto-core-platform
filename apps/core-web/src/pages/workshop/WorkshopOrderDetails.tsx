@@ -137,9 +137,9 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 
         <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(18rem,1fr)_2fr] gap-6 items-start">
           <motion.div
-            className="order-2 space-y-6 lg:order-none lg:col-span-1"
+            className="order-2 space-y-6 lg:order-none"
             initial={{ opacity: 0, x: -8 }}
             animate={{
               opacity: 1,
@@ -162,7 +162,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           </motion.div>
 
           <motion.div
-            className="order-1 space-y-6 lg:order-none lg:col-span-2"
+            className="order-1 min-w-0 space-y-6 lg:order-none"
             initial={{ opacity: 0, x: 8 }}
             animate={{
               opacity: 1,

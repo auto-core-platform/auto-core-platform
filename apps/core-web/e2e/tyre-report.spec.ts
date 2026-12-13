@@ -722,7 +722,7 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
     await page.emulateMedia({ media: 'print' })
     const tag = page.locator('.tyre-set-print-tag')
     await expect(tag).toBeVisible()
-    await expect(tag.getByText('Nr.: TS-000042')).toBeVisible()
+    await expect(tag.getByText('Nr.: TS-000042').first()).toBeVisible()
     await expect(tag.locator('svg, canvas, img')).toHaveCount(0)
     await testInfo.attach('tyre-set-print-tag-number-de', {
       body: await page.screenshot(),

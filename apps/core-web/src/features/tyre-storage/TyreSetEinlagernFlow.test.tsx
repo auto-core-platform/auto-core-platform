@@ -322,6 +322,29 @@ describe('TyreSetEinlagernFlow', () => {
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
+  describe('odometer prefill from the order (AUT-2098)', () => {
+    const orders = [
+      { id: 'order-1', order_number: 'WO-2026-0074', odometer: 98000, status: 'INTAKE', scheduledStartAt: '2026-06-14T08:00:00.000Z', createdAt: '2026-06-01T08:00:00.000Z' },
+      { id: 'order-2', order_number: 'WO-2026-0002', odometer: 112400, status: 'INTAKE', scheduledStartAt: '2026-06-15T08:00:00.000Z', createdAt: '2026-06-02T08:00:00.000Z' },
+    ]
+    const pick = async (number: RegExp) => {
+      fireEvent.click(await screen.findByRole('combobox', { name: e.order }))
+      fireEvent.click(await screen.findByRole('option', { name: number }))
+    }
+
+    it('follows the chosen order until the user types a value', async () => {
+      mocks.orders = orders
+      renderFlow({ existing: storedSet })
+      await pick(/WO-2026-0074/)
+      await waitFor(() => expect(screen.getByLabelText(e.odometer)).toHaveValue('98000'))
+      await pick(/WO-2026-0002/)
+      await waitFor(() => expect(screen.getByLabelText(e.odometer)).toHaveValue('112400'))
+      fireEvent.change(screen.getByLabelText(e.odometer), { target: { value: '120000' } })
+      await pick(/WO-2026-0074/)
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('120000')
+    })
+  })
+
   describe('storage fee (AUT-2099)', () => {
     const order = { id: 'order-1', order_number: 'WO-2026-0074', status: 'INTAKE', scheduledStartAt: '2026-06-14T08:00:00.000Z', createdAt: '2026-06-01T08:00:00.000Z' }
 

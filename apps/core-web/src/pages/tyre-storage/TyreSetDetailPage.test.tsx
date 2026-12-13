@@ -234,7 +234,7 @@ describe('TyreSetDetailPage', () => {
     state.tyreSet.dimension = '205/55 R16 91H'
     state.tyreSet.binLabel = 'RACK/B-1'
     renderPage()
-    expect(await screen.findByText('205/55 R16 91H')).toBeVisible()
+    expect((await screen.findAllByText('205/55 R16 91H'))[0]).toBeVisible()
     expect(storageCard().queryByText(/91H/)).not.toBeInTheDocument()
     expect(storageCard().getByText('Lagerplatz: RACK/B-1')).toBeVisible()
     expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
@@ -280,7 +280,8 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByText(/Eingelagert seit/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerplatz/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()
-    expect(screen.getAllByText('205/55 R16')).toHaveLength(1)
+    // One on-screen row plus the dimension on each of the printed wheel labels (AUT-2109).
+    expect(screen.getAllByText('205/55 R16')).toHaveLength(1 + state.tyreSet.tyreCount)
     expect(storageCard().queryByText(/Dimension/)).not.toBeInTheDocument()
   })
 
@@ -299,7 +300,7 @@ describe('TyreSetDetailPage', () => {
     withStoredFixture()
     state.tyreSet.status = 'NEW'
     renderPage()
-    expect(await screen.findByText('205/55 R16')).toBeVisible()
+    expect((await screen.findAllByText('205/55 R16'))[0]).toBeVisible()
     expect(screen.queryByText(/Eingelagert seit/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerplatz/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()
@@ -465,7 +466,7 @@ describe('TyreSetDetailPage', () => {
   })
 
   function printTag() {
-    const tag = document.querySelector('.tyre-set-print-tag')
+    const tag = document.querySelector('.tyre-set-print-label')
     if (!(tag instanceof HTMLElement)) throw new Error('print tag not rendered')
     return within(tag)
   }
@@ -521,7 +522,7 @@ describe('TyreSetDetailPage label QR (AUT-1136)', () => {
     state.qrEnabled = true
     const { container, unmount } = renderPage()
     expect(container.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
-    expect(screen.getByTestId('tyre-label-code')).toHaveTextContent('SET1')
+    expect(screen.getAllByTestId('tyre-label-code')[0]).toHaveTextContent('SET1')
     unmount()
 
     state.qrEnabled = false

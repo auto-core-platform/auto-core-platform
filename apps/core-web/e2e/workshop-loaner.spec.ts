@@ -330,6 +330,68 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(problems).toEqual([])
   })
 
+  test.describe('AUT-2019: early hand-over', () => {
+    async function openEarlyHandOver(page: Page, handOver: (body: Record<string, unknown>) => { status: number; body: unknown }) {
+      const plannedFrom = new Date(Date.now() + 24 * 3_600_000).toISOString()
+      const plannedTo = new Date(Date.now() + 34 * 3_600_000).toISOString()
+      const early = { ...mockBookings.data[0], plannedFrom, plannedTo }
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [early] }) })
+      })
+      const bodies: Record<string, unknown>[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        bodies.push(body)
+        const result = handOver(body)
+        await route.fulfill({ status: result.status, contentType: 'application/json', body: JSON.stringify(result.body) })
+      })
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      await page.getByLabel('Kilometerstand').fill('15000')
+      await page.getByRole('radio', { name: '¾' }).click()
+      await page.getByLabel('Führerschein geprüft').check()
+      return bodies
+    }
+
+    test('hand-over of tomorrow\'s reservation needs the confirmation and then moves the start (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackBrowserErrors(page, 400)
+      const bodies = await openEarlyHandOver(page, () => ({ status: 201, body: { ...mockBookings.data[0], status: 'HANDED_OVER' } }))
+
+      await expect(page.getByTestId('handover-early-confirm')).toContainText('Beginn auf jetzt setzen')
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Bitte bestätigen: Beginn wird auf jetzt gesetzt')).toBeVisible()
+      expect(bodies).toHaveLength(0)
+      await testInfo.attach('loaner-early-handover-confirm-required-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByLabel(/Beginn auf jetzt setzen/).check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect.poll(() => bodies[0]?.confirmEarlyHandover).toBe(true)
+      expect(problems).toEqual([])
+    })
+
+    test('an overlap caused by the earlier start is reported (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await openEarlyHandOver(page, () => ({
+        status: 409,
+        body: { code: 'LOANER_BOOKING_OVERLAP', message: 'overlap', bookedFrom: '10.10.2026 10:00', bookedTo: '10.10.2026 18:00' },
+      }))
+
+      await page.getByLabel(/Beginn auf jetzt setzen/).check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      const toast = await expectMountedToast(page, 'Der Wagen ist von 10.10.2026 10:00 bis 10.10.2026 18:00 bereits gebucht.')
+      await attachToastShots(page, testInfo, toast, 'loaner-early-handover-overlap-de-375')
+    })
+  })
+
   test('AUT-2013: hand-over fuel is picked by tap in eighths with 44px targets (de, tablet touch)', async ({ browser }, testInfo) => {
     const context = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true })
     const page = await context.newPage()
@@ -647,6 +709,39 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test('AUT-2021: the customer combobox in the new booking dialog is named "Kunde" (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ id: 'cust-pilot', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+        }),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Buchung' }).click()
+    const dialog = page.getByRole('dialog')
+    const combobox = dialog.getByRole('combobox', { name: /Kunde/ })
+    await expect(combobox).toBeVisible()
+    // Linked label "Kunde" + button text "Kunde wählen…": the button text alone would not start with "Kunde Kunde".
+    await expect(combobox).toHaveAccessibleName(/^Kunde\s+Kunde wählen/)
+    await expect(combobox).toHaveAttribute('aria-labelledby', /loaner-booking-customer-label/)
+    await combobox.click()
+    await expect(page.getByRole('listbox', { name: 'Suggestions' }).getByText('Pilot Customer')).toBeVisible()
+    expect(problems).toEqual([])
+    await testInfo.attach('loaner-booking-customer-combobox-named-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   /** Collects browser errors so a test can assert nothing beyond the intended mocked 4xx appeared. */
   function trackBrowserErrors(page: Page, intendedStatus: number) {
     const problems: string[] = []
@@ -750,6 +845,57 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     workshopOrder: { id: '07ebb956-4410-402d-afdf-4e6f77b33018', orderNumber: 'WO-2026-0006' },
     loanerVehicle: { id: 'loaner-1', displayName: 'Golf Ersatz', siteId: 'site-1' },
   }
+
+  test('AUT-2020: opening the page loads current bookings only, no order list; older load on request (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 0)
+    await setupLoanerRoutes(page)
+    const requested: URL[] = []
+    const returned = { ...mockBookings.data[0], id: 'booking-old', status: 'RETURNED', notes: 'Alt-Buchung' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const url = new URL(route.request().url())
+      requested.push(url)
+      const history = url.searchParams.has('limit')
+      const body = history ? { data: [mockBookings.data[0], returned], nextCursor: null } : { data: mockBookings.data }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    })
+    const orderRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('/api/workshop/orders')) orderRequests.push(request.url())
+    })
+
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    const olderButton = page.getByRole('button', { name: 'Weitere laden' })
+    await expect(olderButton).toBeVisible()
+    expect(requested.length).toBeGreaterThan(0)
+    for (const url of requested) {
+      expect(url.searchParams.get('status')).toBe('RESERVED,HANDED_OVER')
+      expect(url.searchParams.has('cursor')).toBe(false)
+    }
+    expect(orderRequests).toEqual([])
+    await olderButton.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-bookings-current-only-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await olderButton.click()
+    await expect(page.getByText('Alt-Buchung')).toBeVisible()
+    const history = requested.find((url) => url.searchParams.has('limit'))
+    expect(history?.searchParams.get('loanerVehicleId')).toBe('loaner-1')
+    expect(history?.searchParams.has('status')).toBe(false)
+    await page.getByText('Alt-Buchung').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-bookings-older-loaded-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: 'Golf Ersatz buchen' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(orderRequests).toEqual([])
+    expect(problems).toEqual([])
+  })
 
   test('booking list shows the order number as link without UUID (de, desktop)', async ({ page }, testInfo) => {
     const problems = trackBrowserErrors(page, 0)

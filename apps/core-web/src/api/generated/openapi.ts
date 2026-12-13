@@ -14229,7 +14229,7 @@ export interface components {
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
             /**
-             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @description KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
@@ -14243,7 +14243,7 @@ export interface components {
             notes?: string | null;
             pickup_promised_at?: string | null;
             mechanic_id?: string | null;
-            /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
+            /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
@@ -15514,6 +15514,8 @@ export interface components {
         };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];
+            /** @description Cursor of the next page; null on the last page. */
+            nextCursor?: string | null;
         };
         CreateLoanerBookingDto: {
             loanerVehicleId: string;
@@ -15546,6 +15548,8 @@ export interface components {
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
+            /** @description Confirms a hand-over well before the planned start; the start moves to now. */
+            confirmEarlyHandover?: boolean;
             fuelOut: number;
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;
@@ -29815,7 +29819,20 @@ export interface operations {
     };
     LoanerBookingsController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description nextCursor of the previous page. */
+                cursor?: string;
+                /** @description Only bookings that end at or after this time. */
+                from?: string;
+                /** @description Page size; without it the whole matching list is returned. */
+                limit?: number;
+                /** @description Only bookings of this loaner vehicle. */
+                loanerVehicleId?: string;
+                /** @description Comma separated statuses. */
+                status?: ("RESERVED" | "HANDED_OVER" | "RETURNED" | "CANCELLED" | "NO_SHOW")[];
+                /** @description Only bookings that start at or before this time. */
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

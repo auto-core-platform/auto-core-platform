@@ -390,8 +390,9 @@
       "addLine": "Position hinzufügen",
       "open": "Öffnen",
       "complete": "Abschließen",
+      "finish": "Meine Zählung fertig",
       "post": "Buchen",
-      "cancel": "Abbrechen",
+      "cancel": "Inventur stornieren",
       "print": "Zählliste drucken"
     },
     "detail": {
@@ -485,13 +486,23 @@
       "stichtagWarning_other": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegungen.",
       "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem."
     },
+    "finish": {
+      "title": "Zählung fertig melden?",
+      "uncounted_one": "{{count}} Position in dieser Ansicht ist ungezählt.",
+      "uncounted_other": "{{count}} Positionen in dieser Ansicht sind ungezählt.",
+      "confirm": "Trotzdem fertig",
+      "done": "Als fertig gemeldet."
+    },
     "complete": {
       "title": "Zählung abschließen?",
       "uncounted_one": "{{count}} Position ist ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
       "uncounted_other": "{{count}} Positionen sind ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
       "showUncounted": "Nur ungezählt",
       "back": "Zurück zum Zählen",
-      "asZero": "Als 0 zählen"
+      "asZero": "Als 0 zählen",
+      "confirmAnyway": "Trotzdem abschließen",
+      "unfinished_one": "Noch nicht fertig: {{count}} Zähler",
+      "unfinished_other": "Noch nicht fertig: {{count}} Zähler"
     },
     "print": {
       "title": "Zählliste {{number}}",
@@ -508,20 +519,24 @@
       "createFailed": "Inventur konnte nicht angelegt werden.",
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
+      "finishFailed": "Fertigmeldung fehlgeschlagen.",
       "postFailed": "Inventur konnte nicht gebucht werden.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
-      "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
+      "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
       "recountFailed": "Nachzählung fehlgeschlagen."
     },
     "cancelConfirm": {
-      "title": "Inventur abbrechen?",
+      "title": "Inventur stornieren?",
       "discardInfo": "Nicht gebuchte Zählungen entfallen.",
-      "confirm": "Inventur abbrechen",
+      "lostCount_one": "{{count}} gezählte Position geht verloren.",
+      "lostCount_other": "{{count}} gezählte Positionen gehen verloren.",
+      "lostNone": "Es wurde noch nichts gezählt.",
+      "confirm": "Inventur stornieren",
       "reasonLabel": "Grund",
       "reasonRequired": "Bitte einen Grund angeben.",
       "back": "Zurück",
-      "hintLabel": "Hinweis zum Abbrechen"
+      "hintLabel": "Hinweis zum Stornieren"
     }
   },
   "stockTransfers": {
@@ -747,6 +762,7 @@
         "status": "Status",
         "location": "Lagerort",
         "dueFrom": "Fällig ab",
+        "dueRange": "Fälligkeitszeitraum",
         "dueTo": "Fällig bis",
         "toggle": "Filter",
         "all": "Alle",
@@ -869,6 +885,13 @@
         "RECOMMENDED": "Grenzwertig",
         "URGENT": "Dringend"
       },
+      "position": {
+        "FL": "VL",
+        "FR": "VR",
+        "RL": "HL",
+        "RR": "HR"
+      },
+      "wheel": "Rad {{index}}/{{total}}",
       "qrAlt": "QR-Code zum Reifensatz"
     },
     "form": {

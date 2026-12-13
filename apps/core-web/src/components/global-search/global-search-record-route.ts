@@ -19,6 +19,8 @@ export type GlobalSearchRecordRef =
   /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
   | { entity: 'loaner_vehicle'; id: string }
   | { entity: 'loaner_booking'; id: string }
+  /** The tote slip print page of a pick order (the id is the order id). */
+  | { entity: 'pick_tote_slip'; id: string }
   /** The booking request list: page-level accept and reject actions (the id stays empty). */
   | { entity: 'booking_request'; id: string }
   | { entity: 'vehicle_stock'; id: string }
@@ -124,6 +126,11 @@ export function parseGlobalSearchRecordRef(
     if (id && !route.reservedSegments?.has(id)) {
       return { entity: route.entity, id }
     }
+  }
+
+  const toteSlipOrderId = matchPath({ path: APP_ROUTE_PATHS.workshopPickToteSlip, end: true }, pathname)?.params.orderId
+  if (toteSlipOrderId) {
+    return { entity: 'pick_tote_slip', id: toteSlipOrderId }
   }
 
   const listingVehicleId = matchPath(

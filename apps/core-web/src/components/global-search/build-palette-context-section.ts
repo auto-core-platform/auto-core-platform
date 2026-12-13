@@ -79,6 +79,7 @@ import {
   type PaletteContextAction,
   type PaletteContextActionSection,
 } from './global-search-context-actions'
+import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
@@ -363,6 +364,18 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
 }
 
+/** The tote slip page: prints the slip like its page button. */
+function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const label = input.translations.workshop('toteSlip.print')
+  return mapRegistryActionsToPalette(
+    [createToteSlipPrintAction(label)],
+    input.access,
+    { orderId: input.ref.id },
+    {},
+    () => input.translations.workshop('toteSlip.title'),
+  )
+}
+
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
@@ -583,6 +596,7 @@ const PALETTE_ITEMS: Record<
   tyre_set: tyreSetItems,
   loaner_vehicle: loanerVehicleItems,
   loaner_booking: loanerBookingItems,
+  pick_tote_slip: toteSlipItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,

@@ -1,4 +1,9 @@
 import {
+  buildLoanerBookingListWhere,
+  encodeLoanerBookingCursor,
+  type LoanerBookingListFilters,
+} from './loaner-booking-list.helpers.js';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -38,6 +43,7 @@ import {
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
+import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 import {
   assertHandOverOdometerPlausible,
   findLoanerLastOdometer,
@@ -58,6 +64,7 @@ import {
   loanerOrderCustomerMismatchException,
   loanerOrderNotOpenException,
   loanerOverlapException,
+  loanerEarlyHandoverConfirmRequiredException,
   loanerReturnBeforeHandoverException,
   loanerVehicleCustomerOwnedException,
   loanerVehicleOnLoanException,
@@ -359,23 +366,30 @@ export class LoanerVehiclesService {
     };
   }
 
-  async listBookings() {
+  async listBookings(filters: LoanerBookingListFilters = {}) {
     this.authorization.assertReadAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
+    const limit = filters.limit;
     const rows = await this.prisma.loanerBooking.findMany({
-      where: {
-        tenant_id: tenantId,
-        loaner_vehicle: { site_id: siteId },
-      },
+      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
       include: LOANER_BOOKING_INCLUDE,
-      orderBy: [{ planned_from: 'desc' }],
+      orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
+      ...(limit ? { take: limit + 1 } : {}),
     });
 
-    return { data: rows.map((row) => mapLoanerBooking(row)) };
+    const page = limit ? rows.slice(0, limit) : rows;
+    const last = page[page.length - 1];
+    return {
+      data: page.map((row) => mapLoanerBooking(row)),
+      nextCursor:
+        limit && rows.length > limit && last
+          ? encodeLoanerBookingCursor(last)
+          : null,
+    };
   }
 
   async getBooking(id: string) {
@@ -829,8 +843,24 @@ export class LoanerVehiclesService {
     );
 
     const now = getLoanerNow();
+    const early = isEarlyLoanerHandover(existing.planned_from, now);
+    if (early && !dto.confirmEarlyHandover) {
+      throw loanerEarlyHandoverConfirmRequiredException(existing.planned_from);
+    }
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        if (early) {
+          const conflict = await this.findOverlappingPeriod(tx, {
+            tenantId,
+            vehicleId: existing.loaner_vehicle_id,
+            from: now,
+            to: existing.planned_to,
+            excludeBookingId: id,
+          });
+          if (conflict) {
+            throw loanerOverlapException(conflict);
+          }
+        }
         const result = await tx.loanerBooking.updateMany({
           where: {
             tenant_id: tenantId,
@@ -841,6 +871,7 @@ export class LoanerVehiclesService {
           data: {
             status: LoanerBookingStatus.HANDED_OVER,
             handed_over_at: now,
+            ...(early && { planned_from: now }),
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,

@@ -173,6 +173,14 @@ describe('LoanerVehiclesPage', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
 
+    vi.mocked(loanerApi.useLoanerBookingHistory).mockReturnValue({
+      data: undefined,
+      isFetching: false,
+      isError: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookingHistory>)
+
     vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
       data: {
         from: '2026-12-07T07:00:00.000Z',
@@ -502,6 +510,49 @@ describe('LoanerVehiclesPage', () => {
           driverLicenceChecked: true,
         }),
       })
+    })
+  })
+
+  describe('early hand-over (AUT-2019)', () => {
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+
+    function showReservedStartingIn(hours: number) {
+      vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+        data: { data: [{ ...reservedBooking, plannedFrom: inHours(hours), plannedTo: inHours(hours + 10) }] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+      fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
+      fireEvent.click(screen.getByRole('radio', { name: '¾' }))
+      fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    }
+
+    it('WHEN the reservation starts tomorrow THEN saving needs the confirmation and then sends it', async () => {
+      showReservedStartingIn(24)
+
+      expect(screen.getByTestId('handover-early-confirm')).toHaveTextContent('Beginn auf jetzt setzen')
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      expect(screen.getByText('Bitte bestätigen: Beginn wird auf jetzt gesetzt')).toBeInTheDocument()
+      expect(handOverMutate).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByLabelText(/Beginn auf jetzt setzen/))
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      await waitFor(() =>
+        expect(handOverMutate).toHaveBeenCalledWith({
+          id: 'booking-reserved',
+          data: expect.objectContaining({ odometerOut: 12000, confirmEarlyHandover: true }),
+        }),
+      )
+    })
+
+    it('WHEN the reservation starts within 2 hours THEN no confirmation is shown or sent', async () => {
+      showReservedStartingIn(1)
+
+      expect(screen.queryByTestId('handover-early-confirm')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      await waitFor(() => expect(handOverMutate).toHaveBeenCalled())
+      expect(handOverMutate.mock.calls[0][0].data.confirmEarlyHandover).toBeUndefined()
     })
   })
 
@@ -970,5 +1021,56 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
     expect(screen.queryByText('Flotte verwalten, Buchungen planen und Übergabe/Rückgabe dokumentieren.')).not.toBeInTheDocument()
   })
-})
 
+  it('WHEN the booking dialog opens without a customer THEN no order list is requested', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+
+    expect(vi.mocked(workshopApi.useWorkshopOrders)).toHaveBeenLastCalledWith(undefined, { enabled: false })
+    fireEvent.click(screen.getByTestId('customer-search'))
+    expect(vi.mocked(workshopApi.useWorkshopOrders)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: [{ field: 'customer_id', value: 'cust-1' }] }),
+      { enabled: true },
+    )
+  })
+
+  it('WHEN the page opens THEN only the current bookings load and older ones wait for the click', () => {
+    renderPage()
+
+    expect(vi.mocked(loanerApi.useLoanerBookingHistory)).toHaveBeenLastCalledWith('loaner-1', { enabled: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
+    expect(vi.mocked(loanerApi.useLoanerBookingHistory)).toHaveBeenLastCalledWith('loaner-1', { enabled: true })
+  })
+
+  it('WHEN older bookings are loaded THEN the history shows and "Weitere laden" pages on', () => {
+    const fetchNextPage = vi.fn()
+    const returned = { ...reservedBooking, id: 'booking-old', status: 'RETURNED' as const, notes: 'Alt-Buchung' }
+    vi.mocked(loanerApi.useLoanerBookingHistory).mockReturnValue({
+      data: { pages: [{ data: [reservedBooking, returned], nextCursor: 'c1' }] },
+      isFetching: false,
+      isError: false,
+      hasNextPage: true,
+      fetchNextPage,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookingHistory>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
+    expect(screen.getByText('Alt-Buchung')).toBeInTheDocument()
+    expect(fetchNextPage).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN loading older bookings fails THEN an error is shown', () => {
+    vi.mocked(loanerApi.useLoanerBookingHistory).mockReturnValue({
+      data: undefined,
+      isFetching: false,
+      isError: true,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookingHistory>)
+    renderPage()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Ältere Buchungen konnten nicht geladen werden.')
+  })
+})

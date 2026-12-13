@@ -64,6 +64,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ODOMETER_IN_INVALID: "Odometer must be at least {{minOdometer}} (reading at handover).",
   LOANER_PERIOD_END_IN_PAST: "The booking ends in the past. Please check the period.",
   LOANER_ODOMETER_OUT_BELOW_LAST: "Odometer must be at least {{minOdometer}} (last known reading).",
+  LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: "Odometer is more than 1,000 km above the last reading ({{lastOdometer}} km). Please confirm.",
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
@@ -167,6 +168,8 @@ export const CANONICAL_EN_MESSAGES = {
     'No tire set found for this code.',
   TYRE_SET_STATE_CHANGED:
     'The tire set status has changed in the meantime. Reload the page.',
+  TYRE_SWAP_DAY_INVALID:
+    'The swap day does not exist in the selected month (e.g. February 31). Check day and month.',
   TYRE_THRESHOLDS_INVALID:
     'The tire evaluation thresholds are invalid. Check the recommended thresholds; they must not be below the defaults or above 20 mm. Legal minimums cannot be changed.',
   TYRE_TREAD_INVALID:

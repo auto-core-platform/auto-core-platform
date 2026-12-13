@@ -390,8 +390,9 @@
       "addLine": "Add line",
       "open": "Open",
       "complete": "Complete",
+      "finish": "My count done",
       "post": "Post",
-      "cancel": "Cancel",
+      "cancel": "Void count",
       "print": "Print count sheet"
     },
     "detail": {
@@ -485,13 +486,23 @@
       "stichtagWarning_other": "Count date {{stichtag}}: {{count}} stock movements since.",
       "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since."
     },
+    "finish": {
+      "title": "Report count as done?",
+      "uncounted_one": "{{count}} line in this view is uncounted.",
+      "uncounted_other": "{{count}} lines in this view are uncounted.",
+      "confirm": "Done anyway",
+      "done": "Reported as done."
+    },
     "complete": {
       "title": "Complete counting?",
       "uncounted_one": "{{count}} line is not counted. Counted as 0, its stock is set to 0 on posting.",
       "uncounted_other": "{{count}} lines are not counted. Counted as 0, their stock is set to 0 on posting.",
       "showUncounted": "Uncounted only",
       "back": "Back to counting",
-      "asZero": "Count as 0"
+      "asZero": "Count as 0",
+      "confirmAnyway": "Complete anyway",
+      "unfinished_one": "Not done yet: {{count}} counter",
+      "unfinished_other": "Not done yet: {{count}} counters"
     },
     "print": {
       "title": "Count sheet {{number}}",
@@ -508,20 +519,24 @@
       "createFailed": "Could not create the stocktake.",
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
+      "finishFailed": "Could not report as done.",
       "postFailed": "Could not post the stocktake.",
       "postPreviewFailed": "Preview unavailable.",
-      "cancelFailed": "Could not cancel the stocktake.",
+      "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
       "recountFailed": "Could not request the recount."
     },
     "cancelConfirm": {
-      "title": "Cancel stocktake?",
+      "title": "Void count?",
       "discardInfo": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake",
+      "lostCount_one": "{{count}} counted line will be lost.",
+      "lostCount_other": "{{count}} counted lines will be lost.",
+      "lostNone": "Nothing has been counted yet.",
+      "confirm": "Void count",
       "reasonLabel": "Reason",
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
-      "hintLabel": "Cancel hint"
+      "hintLabel": "Void hint"
     }
   },
   "stockTransfers": {
@@ -747,6 +762,7 @@
         "status": "Status",
         "location": "Location",
         "dueFrom": "Due from",
+        "dueRange": "Due period",
         "dueTo": "Due to",
         "toggle": "Filters",
         "all": "All",
@@ -869,6 +885,13 @@
         "RECOMMENDED": "Borderline",
         "URGENT": "Urgent"
       },
+      "position": {
+        "FL": "FL",
+        "FR": "FR",
+        "RL": "RL",
+        "RR": "RR"
+      },
+      "wheel": "Wheel {{index}}/{{total}}",
       "qrAlt": "QR code for tyre set"
     },
     "form": {

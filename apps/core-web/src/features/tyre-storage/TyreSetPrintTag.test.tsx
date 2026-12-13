@@ -74,7 +74,7 @@ const goodMeasurement: NonNullable<TyreSet['latestMeasurement']> = {
 
 function renderTag(tyreSet: TyreSet, siteName?: string) {
   const { container } = render(<TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} />)
-  const tag = container.querySelector('.tyre-set-print-tag')
+  const tag = container.querySelector('.tyre-set-print-label')
   if (!(tag instanceof HTMLElement)) throw new Error('print tag not rendered')
   return within(tag)
 }
@@ -97,7 +97,7 @@ describe('TyreSetPrintTag (AUT-1121)', () => {
 
   it('prints the set number as text next to the label and adds no second QR code', () => {
     const { container } = render(<TyreSetPrintTag tyreSet={baseSet} />)
-    const tag = container.querySelector('.tyre-set-print-tag') as HTMLElement
+    const tag = container.querySelector('.tyre-set-print-label') as HTMLElement
     expect(within(tag).getByText('Nr.: TS-000042')).toBeInTheDocument()
     expect(tag.querySelector('svg, canvas, img')).toBeNull()
   })
@@ -165,6 +165,46 @@ describe('TyreSetPrintTag (AUT-1121)', () => {
     expect(style?.textContent).toContain('margin: 0')
   })
 })
+describe('TyreSetPrintTag per wheel (AUT-2109)', () => {
+  function labels(tyreSet: TyreSet) {
+    const { container } = render(<TyreSetPrintTag tyreSet={tyreSet} qrEnabled />)
+    return [...container.querySelectorAll<HTMLElement>('.tyre-set-print-label')]
+  }
+
+  it('prints four labels with VL/VR/HL/HR, dimension, set number and rack on each', () => {
+    const all = labels({ ...baseSet, dimension: '245/45 R18' })
+
+    expect(all).toHaveLength(4)
+    expect(all.map((label) => within(label).getByTestId('tyre-label-wheel').textContent)).toEqual(['VL', 'VR', 'HL', 'HR'])
+    for (const label of all) {
+      expect(within(label).getByText('245/45 R18')).toBeInTheDocument()
+      expect(within(label).getByText('Nr.: TS-000042')).toBeInTheDocument()
+      expect(within(label).getByText('Regal: RACK-A')).toBeInTheDocument()
+      expect(within(label).getByTestId('tyre-label-code')).toBeInTheDocument()
+    }
+  })
+
+  it('prints English positions FL/FR/RL/RR', async () => {
+    await changeUiLanguage('en')
+    const all = labels(baseSet)
+
+    expect(all.map((label) => within(label).getByTestId('tyre-label-wheel').textContent)).toEqual(['FL', 'FR', 'RL', 'RR'])
+  })
+
+  it('prints one numbered label per wheel for a set that is not four wheels', () => {
+    const all = labels({ ...baseSet, tyreCount: 2 })
+
+    expect(all.map((label) => within(label).getByTestId('tyre-label-wheel').textContent)).toEqual(['Rad 1/2', 'Rad 2/2'])
+  })
+
+  it('omits the dimension row without a dimension and still prints one label for a zero count', () => {
+    const all = labels({ ...baseSet, dimension: null, tyreCount: 0 })
+
+    expect(all).toHaveLength(1)
+    expect(within(all[0]).queryByText(/R\d\d/)).not.toBeInTheDocument()
+  })
+})
+
 describe('TyreSetPrintTag QR (AUT-1136)', () => {
   const SET_ID = '3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
 
@@ -180,7 +220,7 @@ describe('TyreSetPrintTag QR (AUT-1136)', () => {
     if (!svg) throw new Error('QR not rendered')
     const decoded = await decodeRenderedQr(svg)
     expect(decoded).toBe(`${window.location.origin}/workshop/tyre-storage/${SET_ID}`)
-    expect(within(container as HTMLElement).getByTestId('tyre-label-code')).toHaveTextContent('3F2A9C1E')
+    expect(within(container as HTMLElement).getAllByTestId('tyre-label-code')[0]).toHaveTextContent('3F2A9C1E')
     expect(container.querySelector('style')?.textContent).toMatch(/@page\s*\{\s*size:\s*A6/)
   })
 

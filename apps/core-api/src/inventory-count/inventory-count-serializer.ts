@@ -12,9 +12,15 @@ import { compareCountLineOrder } from './inventory-count-line-order.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
 import { isCountImplausible } from './inventory-count-plausibility.js';
 
-const ACTOR_SELECT = {
-  select: { firstName: true, lastName: true, email: true },
+/** AUT-2131: `employees` is filtered by tenant in `userLabel`, name resolution: employee name → first/last name → email. */
+const USER_LABEL_SELECT = {
+  firstName: true,
+  lastName: true,
+  email: true,
+  employees: { select: { tenant_id: true, name: true } },
 } as const;
+
+const ACTOR_SELECT = { select: USER_LABEL_SELECT } as const;
 
 /** AUT-2122: who created, opened, completed, posted and cancelled a count. */
 export const INVENTORY_COUNT_ACTOR_INCLUDE = {
@@ -35,9 +41,7 @@ export const INVENTORY_COUNT_INCLUDE = {
       entries: {
         orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }],
         include: {
-          counted_by: {
-            select: { firstName: true, lastName: true, email: true },
-          },
+          counted_by: ACTOR_SELECT,
         },
       },
     },
@@ -69,30 +73,40 @@ function isExpectedHidden(count: InventoryCountWithLines): boolean {
   );
 }
 
-function userLabel(user: {
-  firstName: string | null;
-  lastName: string | null;
-  email: string;
-}): string {
+function userLabel(
+  user: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string;
+    employees: { tenant_id: string; name: string }[];
+  },
+  tenantId: string,
+): string {
+  const employeeName = user.employees
+    .find((e) => e.tenant_id === tenantId)
+    ?.name.trim();
+  if (employeeName) return employeeName;
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
   return name || user.email;
 }
 
 function actorLabel(
   user: Parameters<typeof userLabel>[0] | null,
+  tenantId: string,
 ): string | null {
-  return user ? userLabel(user) : null;
+  return user ? userLabel(user, tenantId) : null;
 }
 
 function serializeEntry(
   entry: LineRow['entries'][number],
+  tenantId: string,
 ): InventoryCountEntryResponseDto {
   return {
     id: entry.id,
     quantity: entry.quantity.toString(),
     countedAt: entry.counted_at.toISOString(),
     countedByUserId: entry.counted_by_user_id,
-    countedByUserName: entry.counted_by ? userLabel(entry.counted_by) : null,
+    countedByUserName: actorLabel(entry.counted_by, tenantId),
     installationId: entry.installation_id,
     ledgerSeqAtCount: entry.ledger_seq_at_count.toString(),
   };
@@ -103,6 +117,7 @@ function serializeLine(
   hideExpected: boolean,
   state: CountLineState | undefined,
   costs: LineCostByKey | undefined,
+  tenantId: string,
 ): InventoryCountLineResponseDto {
   const cost = costs?.get(lineCostKey(line.catalog_item_id, line.location_id));
   return {
@@ -124,7 +139,7 @@ function serializeLine(
     countedQty: line.counted_qty?.toString() ?? null,
     onHandAtCount: state?.onHandAtCount.toString() ?? null,
     bookingDifference: state?.difference.toString() ?? null,
-    entries: line.entries.map(serializeEntry),
+    entries: line.entries.map((entry) => serializeEntry(entry, tenantId)),
   };
 }
 
@@ -159,11 +174,11 @@ export function serializeInventoryCount(
     completedAt: count.completed_at?.toISOString() ?? null,
     postedAt: count.posted_at?.toISOString() ?? null,
     cancelledAt: count.cancelled_at?.toISOString() ?? null,
-    createdByName: actorLabel(count.created_by),
-    openedByName: actorLabel(count.opened_by),
-    completedByName: actorLabel(count.completed_by),
-    postedByName: actorLabel(count.posted_by),
-    cancelledByName: actorLabel(count.cancelled_by),
+    createdByName: actorLabel(count.created_by, count.tenant_id),
+    openedByName: actorLabel(count.opened_by, count.tenant_id),
+    completedByName: actorLabel(count.completed_by, count.tenant_id),
+    postedByName: actorLabel(count.posted_by, count.tenant_id),
+    cancelledByName: actorLabel(count.cancelled_by, count.tenant_id),
     cancelReason: count.cancel_reason,
     createdAt: count.createdAt.toISOString(),
     lineCount: progress?.lineCount ?? count.lines.length,
@@ -186,7 +201,13 @@ export function serializeInventoryCount(
         ),
       )
       .map((line) =>
-        serializeLine(line, hideExpected, states?.get(line.id), costs),
+        serializeLine(
+          line,
+          hideExpected,
+          states?.get(line.id),
+          costs,
+          count.tenant_id,
+        ),
       ),
   };
 }

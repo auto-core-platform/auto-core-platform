@@ -4,8 +4,10 @@ import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
 import { BellRing, TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
@@ -16,6 +18,7 @@ import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
+import { isPlannerDragReschedulable } from '@/features/workshop/planner/planner-drag-reschedule'
 import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 
 interface PlannerBookingBlockProps {
@@ -34,6 +37,16 @@ interface PlannerBookingBlockProps {
   noDrag?: boolean
 }
 
+/** Week cards: two letters next to the dot so the status is readable without colour (AUT-2086). */
+function StatusAbbreviation({ status }: { status: string }) {
+  const label = useStatusLabel(status)
+  return (
+    <span aria-hidden="true" data-testid="planner-status-abbr" className="ml-auto text-xs font-semibold leading-none">
+      {label.slice(0, 2)}
+    </span>
+  )
+}
+
 function BookingStatus({
   booking,
   compact,
@@ -45,6 +58,7 @@ function BookingStatus({
 }) {
   return (
     <div className="flex items-center justify-between gap-1">
+      {compact && <StatusAbbreviation status={booking.status} />}
       <StatusBadge status={booking.status} compact={compact} className={compact ? undefined : 'px-1.5'} />
       {showMenu && !compact && (
         // Day cards: bottom-right corner, away from the card centre (a touch tap there must still open the order).
@@ -334,6 +348,42 @@ function PeekTrigger({
   )
 }
 
+function canDragBooking(
+  booking: PlannerBooking,
+  flags: { isMoving: boolean; isDragging: boolean; noDrag: boolean },
+): boolean {
+  return (
+    isPlannerDragReschedulable(booking) &&
+    booking.occupancyKind === 'BOOKING' &&
+    !flags.isMoving &&
+    !flags.isDragging &&
+    !flags.noDrag
+  )
+}
+
+function shouldReserveTrigger(
+  booking: PlannerBooking,
+  flags: { canExtend: boolean; week: boolean; isDragging: boolean },
+): boolean {
+  return flags.canExtend && !flags.week && !flags.isDragging && hasExtendTrigger(booking)
+}
+
+/** Running cards cannot be moved; the card explains why (AUT-2074). */
+function isLockedRunning(booking: PlannerBooking, flags: { isDragging: boolean; noDrag: boolean }): boolean {
+  return booking.status === 'IN_PROGRESS' && !flags.noDrag && !flags.isDragging
+}
+
+/** Locked running cards: hover title plus a toast on press, so touch and keyboard users see the reason too. */
+function useLockedRunningReason(booking: PlannerBooking, flags: { isDragging: boolean; noDrag: boolean }) {
+  const { t } = useTranslation('workshop')
+  const locked = isLockedRunning(booking, flags)
+  const reason = t('planner.grid.lockedRunning')
+  return {
+    title: locked ? reason : undefined,
+    onPointerDown: locked ? () => toast.info(reason, { id: `planner-locked-${booking.orderId}` }) : undefined,
+  }
+}
+
 export function PlannerBookingBlock({
   booking,
   style,
@@ -350,9 +400,9 @@ export function PlannerBookingBlock({
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
-  const reserveTrigger = canExtend && !week && !isDragging && hasExtendTrigger(booking)
-  const isDraggable =
-    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging && !noDrag
+  const reserveTrigger = shouldReserveTrigger(booking, { canExtend, week: !!week, isDragging })
+  const lockedReason = useLockedRunningReason(booking, { isDragging, noDrag })
+  const isDraggable = canDragBooking(booking, { isMoving, isDragging, noDrag })
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
@@ -373,6 +423,8 @@ export function PlannerBookingBlock({
       data-order-id={booking.orderId}
       data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
+      title={lockedReason.title}
+      onPointerDown={lockedReason.onPointerDown}
       className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
