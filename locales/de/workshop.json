@@ -1118,7 +1118,12 @@
     "loanerBook": "Ersatzwagen buchen",
     "loanerHandOver": "Übergeben",
     "loanerExtend": "Verlängern",
-    "loanerReturn": "Rückgabe"
+    "loanerReturn": "Rückgabe",
+    "estimateBadge": {
+      "plain": "KVA v{{version}} · {{status}}",
+      "withValidity": "KVA v{{version}} · {{status}} · gültig bis {{validUntil}}",
+      "jump": "Zur Karte: {{label}}"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",

@@ -1118,7 +1118,12 @@
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
     "loanerExtend": "Extend",
-    "loanerReturn": "Return"
+    "loanerReturn": "Return",
+    "estimateBadge": {
+      "plain": "Estimate v{{version}} · {{status}}",
+      "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
+      "jump": "Go to card: {{label}}"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
