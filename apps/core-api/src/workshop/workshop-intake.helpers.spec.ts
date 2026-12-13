@@ -1726,7 +1726,7 @@ describe('workshop-intake.helpers', () => {
   });
 
   describe('executeSearchWorkshop', () => {
-    const buildPrisma = (orders: unknown[]) =>
+    const buildPrisma = (orders: unknown[], finished: unknown[] = []) =>
       ({
         vehicle: {
           findMany: jest.fn().mockResolvedValue([{ id: 'v-1' }, { id: 'v-2' }]),
@@ -1738,7 +1738,15 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue([{ id: 'c-1', vehicles: [{ id: 'v-1' }] }]),
           count: jest.fn().mockResolvedValue(1),
         },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue(orders) },
+        workshopOrder: {
+          findMany: jest.fn(({ where }: any) =>
+            Promise.resolve(
+              where.status.in.includes(WorkshopOrderStatus.COMPLETED)
+                ? finished
+                : orders,
+            ),
+          ),
+        },
       }) as any;
 
     it('searches vehicles and customers and returns paginated result', async () => {
@@ -1814,6 +1822,40 @@ describe('workshop-intake.helpers', () => {
       expect(result.data.customers[0].vehicles?.[0].active_order).toMatchObject(
         { id: 'wo-near' },
       );
+    });
+
+    it('attaches the newest finished order as last visit, null without one', async () => {
+      const newest = new Date('2026-05-02T08:00:00Z');
+      const prisma = buildPrisma(
+        [],
+        [
+          { vehicle_id: 'v-1', updatedAt: newest, odometer: 120500 },
+          { vehicle_id: 'v-1', updatedAt: new Date('2025-01-01'), odometer: 90000 },
+        ],
+      );
+      const result = await executeSearchWorkshop(prisma, 't1', 's', 'x');
+
+      expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 't1',
+            vehicle_id: { in: ['v-1', 'v-2'] },
+            status: {
+              in: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+            },
+          },
+          orderBy: { updatedAt: 'desc' },
+        }),
+      );
+      expect(result.data.vehicles[0].last_visit).toEqual({
+        date: newest,
+        odometer: 120500,
+      });
+      expect(result.data.vehicles[1].last_visit).toBeNull();
+      expect(result.data.customers[0].vehicles?.[0].last_visit).toEqual({
+        date: newest,
+        odometer: 120500,
+      });
     });
 
     it('prefers a started order over a scheduled one', async () => {

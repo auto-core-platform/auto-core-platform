@@ -590,6 +590,42 @@ export async function findActiveOrdersByVehicle(
   return result;
 }
 
+/** Newest finished order per vehicle (date and odometer), so the counter sees at once whether it is a regular. */
+export async function findLastVisitsByVehicle(
+  prisma: PrismaService,
+  tenantId: string,
+  vehicleIds: string[],
+): Promise<Map<string, { at: Date; odometer: number | null }>> {
+  const result = new Map<string, { at: Date; odometer: number | null }>();
+  if (vehicleIds.length === 0) return result;
+  const orders = await prisma.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      vehicle_id: { in: vehicleIds },
+      status: {
+        in: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+      },
+    },
+    orderBy: { updatedAt: 'desc' },
+    select: { vehicle_id: true, updatedAt: true, odometer: true },
+  });
+  for (const order of orders) {
+    if (!result.has(order.vehicle_id)) {
+      result.set(order.vehicle_id, {
+        at: order.updatedAt,
+        odometer: order.odometer,
+      });
+    }
+  }
+  return result;
+}
+
+function toLastVisitPayload(
+  visit: { at: Date; odometer: number | null } | undefined,
+) {
+  return visit ? { date: visit.at, odometer: visit.odometer } : null;
+}
+
 function toActiveOrderPayload(order: SearchActiveOrder | undefined) {
   return order
     ? {
@@ -637,19 +673,18 @@ export async function executeSearchWorkshop(
   ]);
 
   const total = vehicleTotal + customerTotal;
-  const activeOrders = await findActiveOrdersByVehicle(
-    prisma,
-    tenantId,
-    siteId,
-    [
-      ...new Set([
-        ...vehicles.map((vehicle) => vehicle.id),
-        ...customers.flatMap((customer) =>
-          (customer.vehicles ?? []).map((vehicle) => vehicle.id),
-        ),
-      ]),
-    ],
-  );
+  const vehicleIds = [
+    ...new Set([
+      ...vehicles.map((vehicle) => vehicle.id),
+      ...customers.flatMap((customer) =>
+        (customer.vehicles ?? []).map((vehicle) => vehicle.id),
+      ),
+    ]),
+  ];
+  const [activeOrders, lastVisits] = await Promise.all([
+    findActiveOrdersByVehicle(prisma, tenantId, siteId, vehicleIds),
+    findLastVisitsByVehicle(prisma, tenantId, vehicleIds),
+  ]);
 
   return {
     data: {
@@ -659,12 +694,14 @@ export async function executeSearchWorkshop(
           ? omitCustomFields(vehicle.customer)
           : vehicle.customer,
         active_order: toActiveOrderPayload(activeOrders.get(vehicle.id)),
+        last_visit: toLastVisitPayload(lastVisits.get(vehicle.id)),
       })),
       customers: customers.map((customer) => ({
         ...omitCustomFields(customer),
         vehicles: customer.vehicles?.map((vehicle) => ({
           ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
           active_order: toActiveOrderPayload(activeOrders.get(vehicle.id)),
+          last_visit: toLastVisitPayload(lastVisits.get(vehicle.id)),
         })),
       })),
     },
