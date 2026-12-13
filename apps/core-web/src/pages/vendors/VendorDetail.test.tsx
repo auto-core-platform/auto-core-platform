@@ -343,7 +343,7 @@ describe('VendorDetail Price List & Articles integration', () => {
       renderComponent()
 
       expect(screen.getByText('45 offene Bestellungen')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Weiter', exact: true }))
       expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null)
     })
 
@@ -351,7 +351,7 @@ describe('VendorDetail Price List & Articles integration', () => {
       renderComponent()
 
       expect(screen.getByText('Keine aktiven Bestellungen')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Weiter', exact: true })).toBeNull()
     })
 
     it('WHEN loading the orders fails THEN an error row is shown', () => {
