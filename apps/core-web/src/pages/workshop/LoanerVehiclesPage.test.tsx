@@ -513,6 +513,49 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
+  describe('early hand-over (AUT-2019)', () => {
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+
+    function showReservedStartingIn(hours: number) {
+      vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+        data: { data: [{ ...reservedBooking, plannedFrom: inHours(hours), plannedTo: inHours(hours + 10) }] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+      fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
+      fireEvent.click(screen.getByRole('radio', { name: '¾' }))
+      fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    }
+
+    it('WHEN the reservation starts tomorrow THEN saving needs the confirmation and then sends it', async () => {
+      showReservedStartingIn(24)
+
+      expect(screen.getByTestId('handover-early-confirm')).toHaveTextContent('Beginn auf jetzt setzen')
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      expect(screen.getByText('Bitte bestätigen: Beginn wird auf jetzt gesetzt')).toBeInTheDocument()
+      expect(handOverMutate).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByLabelText(/Beginn auf jetzt setzen/))
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      await waitFor(() =>
+        expect(handOverMutate).toHaveBeenCalledWith({
+          id: 'booking-reserved',
+          data: expect.objectContaining({ odometerOut: 12000, confirmEarlyHandover: true }),
+        }),
+      )
+    })
+
+    it('WHEN the reservation starts within 2 hours THEN no confirmation is shown or sent', async () => {
+      showReservedStartingIn(1)
+
+      expect(screen.queryByTestId('handover-early-confirm')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      await waitFor(() => expect(handOverMutate).toHaveBeenCalled())
+      expect(handOverMutate.mock.calls[0][0].data.confirmEarlyHandover).toBeUndefined()
+    })
+  })
+
   it('WHEN the vehicle has known damage THEN hand-over shows it and needs the confirmation', async () => {
     mockKnownDamages([
       { id: 'd-1', loanerVehicleId: 'loaner-1', zone: 'REAR_RIGHT', note: 'Kratzer Stoßstange', hasPhoto: false, createdAt: '2026-12-01T08:00:00.000Z' },

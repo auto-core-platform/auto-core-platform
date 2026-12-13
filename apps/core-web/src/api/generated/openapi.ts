@@ -15548,6 +15548,8 @@ export interface components {
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
+            /** @description Confirms a hand-over well before the planned start; the start moves to now. */
+            confirmEarlyHandover?: boolean;
             fuelOut: number;
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;

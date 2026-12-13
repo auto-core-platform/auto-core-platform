@@ -1915,6 +1915,7 @@
     "odometer": "Odometer",
     "odometerLast": "Last {{km}} km",
     "odometerLastOn": "Last {{km}} km on {{date}}",
+    "earlyHandoverConfirm": "Reservation starts on {{date}} – set start to now",
     "odometerJumpConfirm": "Over 1,000 km more than last time – reading is correct",
     "fuel": "Fuel level",
     "fuelStep": {
@@ -2006,6 +2007,7 @@
       "odometerInvalid": "Odometer invalid",
       "fuelRequired": "Fuel level missing",
       "fuelRange": "Fuel level: 0–100%",
+      "earlyHandoverUnconfirmed": "Please confirm: start moves to now",
       "licenceRequired": "Driver licence must be confirmed"
     },
     "cost": {

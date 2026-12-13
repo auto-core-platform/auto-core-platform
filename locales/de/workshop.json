@@ -1915,6 +1915,7 @@
     "odometer": "Kilometerstand",
     "odometerLast": "Zuletzt {{km}} km",
     "odometerLastOn": "Zuletzt {{km}} km am {{date}}",
+    "earlyHandoverConfirm": "Reservierung beginnt erst am {{date}} – Beginn auf jetzt setzen",
     "odometerJumpConfirm": "Über 1.000 km mehr als zuletzt – Stand stimmt",
     "fuel": "Tankfüllung",
     "fuelStep": {
@@ -2006,6 +2007,7 @@
       "odometerInvalid": "Kilometerstand ungültig",
       "fuelRequired": "Tankfüllung fehlt",
       "fuelRange": "Tankfüllung: 0–100 %",
+      "earlyHandoverUnconfirmed": "Bitte bestätigen: Beginn wird auf jetzt gesetzt",
       "licenceRequired": "Führerschein muss bestätigt werden"
     },
     "cost": {
