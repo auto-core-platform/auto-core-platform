@@ -62657,6 +62657,10 @@
             "type": "string",
             "nullable": true
           },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
           "itemIds": {
             "type": "array",
             "items": {
