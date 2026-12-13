@@ -37,7 +37,7 @@ test.describe('AUT-1782: Gewährleistung cards on the dashboard', () => {
       await expect(page.getByText('GW-100')).toBeVisible()
       await expect(page.getByText('GW-102')).toBeVisible()
       await expect(page.getByText('Anzahl nicht verfügbar')).toHaveCount(0)
-      await expect(page.getByText(String(ROWS.length), { exact: true }).first()).toBeVisible()
+      await expect(page.getByText(`${ROWS.length} Treffer`)).toBeVisible()
       await testInfo.attach(`dashboard-gewaehrleistung-card-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })

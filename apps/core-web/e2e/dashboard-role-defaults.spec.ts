@@ -208,7 +208,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByLabel('Zeitraum')).toHaveValue('30')
       await expect(page.getByText('GW-100')).toBeVisible()
       await expect(page.getByText('Anzahl nicht verfügbar')).toHaveCount(0)
-      await expect(page.getByText(String(GW_ROWS.length), { exact: true }).first()).toBeVisible()
+      await expect(page.getByText(`${GW_ROWS.length} Treffer`)).toBeVisible()
       await attach(page, testInfo, 'dashboard-gewaehrleistung-widget-link-list-de-desktop')
       expect(problems).toEqual([])
       await page.goBack()
