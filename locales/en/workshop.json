@@ -2142,6 +2142,8 @@
     },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",
+    "noLines": "Add work or parts first",
+    "noLinesAction": "Go to tasks",
     "sendDisabledTitle": "Customer send is not available right now",
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
