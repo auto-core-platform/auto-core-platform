@@ -176,13 +176,30 @@ function customerCandidates(
   });
 }
 
+/** Company customers keep their name in company_name and empty first/last names. */
+function vehicleOwnerName(
+  customer: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null,
+): string | null {
+  if (!customer) return null;
+  const person = `${customer.first_name} ${customer.last_name}`.trim();
+  return customer.company_name?.trim() || person || null;
+}
+
 /** AUT-2330: the conflict names the vehicle and its owner so staff can decide in the dialog. */
 function vehicleOwnerMismatch(foreign: {
   id: string;
   plate: string | null;
   make: string;
   model: string;
-  customer: { first_name: string; last_name: string } | null;
+  customer: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null;
 }): ConflictException {
   return new ConflictException({
     code: ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
@@ -192,9 +209,7 @@ function vehicleOwnerMismatch(foreign: {
       id: foreign.id,
       plate: foreign.plate,
       label: [foreign.make, foreign.model].filter(Boolean).join(' ') || null,
-      ownerName: foreign.customer
-        ? `${foreign.customer.first_name} ${foreign.customer.last_name}`.trim()
-        : null,
+      ownerName: vehicleOwnerName(foreign.customer),
     },
   });
 }
@@ -1029,7 +1044,13 @@ export class OnlineBookingDecisionService {
         plate: true,
         make: true,
         model: true,
-        customer: { select: { first_name: true, last_name: true } },
+        customer: {
+          select: {
+            first_name: true,
+            last_name: true,
+            company_name: true,
+          },
+        },
       },
     });
     if (foreign) {

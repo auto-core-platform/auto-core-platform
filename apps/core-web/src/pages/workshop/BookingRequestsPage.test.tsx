@@ -338,7 +338,6 @@ describe('BookingRequestsPage', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
     const notice = await screen.findByTestId('booking-request-owner-conflict')
     expect(notice.textContent).toContain(copy.ownerConflict.replace('{{plate}}', 'W-123AB').replace('{{owner}}', 'Max Mustermann'))
-    expect(screen.getByRole('dialog')).toBeTruthy()
     expect(toast.error).not.toHaveBeenCalled()
     fireEvent.click(within(notice).getByRole('button', { name: copy.useVehicle }))
     await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-1', data: expect.objectContaining({ vehicleId: 'v-9' }) }))

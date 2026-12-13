@@ -1137,6 +1137,25 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(stored.status).toBe('HELD');
   });
 
+  it('AUT-2330: WHEN the plate belongs to a company THEN the 409 names the company', async () => {
+    const { id, makeVehicle } = await plateScenario();
+    const company = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: '',
+        last_name: '',
+        type: 'COMPANY',
+        company_name: 'Flotte Beispiel GmbH',
+      },
+    });
+    await makeVehicle(company.id);
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.vehicle).toEqual(
+      expect.objectContaining({ ownerName: 'Flotte Beispiel GmbH' }),
+    );
+  });
+
   it('AUT-1879: WHEN staff pick the other customer’s vehicle explicitly THEN the order uses it and no duplicate is created', async () => {
     const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
     const owner = await makeCustomer(null, 'Mustermann');
