@@ -15,7 +15,7 @@ export const DE_WORKSHOP = {
     emptyResources: deWorkshop.board.emptyResources,
     loadError: deWorkshop.board.loadError,
     assignError: deWorkshop.board.assignError,
-    technicianAssigned: /^WO-\S+ → /, // AUT-1875: board move toast reads "WO-… → <target>"
+    movedToast: /^WO-\S+ → /, // AUT-1875: board move toast reads "WO-… → <target>"
     a11y: deWorkshop.board.a11y,
     handover: deWorkshop.board.handover,
   },

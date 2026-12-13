@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import {
@@ -78,6 +79,24 @@ function getBoardAssignSuccessKey(
     : ('board.bayUnassigned' as const)
 }
 
+/**
+ * "WO-x → target" for the undoable move toast; null means a plain toast without "Rückgängig":
+ * a confirmed handover already ended labor time / pinned tasks (a PATCH cannot undo that), and removing the
+ * other kind than the open view has no column to name as target (null here too; the caller keeps the removal text).
+ */
+function getBoardMovedMessage(
+  t: TFunction<'workshop'>,
+  order: BoardOrder,
+  target: BoardAssignmentTarget | null,
+  payload: AssignBoardPayload,
+  clearKind: BoardAssignmentKind | undefined,
+  viewMode: BoardViewMode,
+) {
+  if (payload.handover) return null
+  if (!target && clearKind !== undefined && clearKind !== viewMode) return null
+  return t('board.movedToast', { orderNumber: order.orderNumber, target: target?.label ?? t('board.unassigned') })
+}
+
 export function useWorkshopBoardAssignment(
   viewMode: BoardViewMode,
   context: BoardHandoverContext = NO_HANDOVER_CONTEXT,
@@ -148,18 +167,14 @@ export function useWorkshopBoardAssignment(
             return
           }
           const previous = orders.find((candidate) => candidate.id === orderId)
-          if (!undoable || !previous) {
+          const movedMessage = undoable && previous
+            ? getBoardMovedMessage(t, previous, target, payload, clearKind, viewMode) ?? (payload.handover ? null : successMessage)
+            : null
+          if (!previous || movedMessage === null) {
             toast.success(successMessage)
             return
           }
-          toastSuccessWithUndo(
-            t('board.movedToast', {
-              orderNumber: previous.orderNumber,
-              target: target?.label ?? t('board.unassigned'),
-            }),
-            t('board.undoMove'),
-            () => undoMove(previous, payload),
-          )
+          toastSuccessWithUndo(movedMessage, t('board.undoMove'), () => undoMove(previous, payload))
         })
         .catch((error: unknown) => {
           // The server knows about open labor time the board data does not show: ask now.

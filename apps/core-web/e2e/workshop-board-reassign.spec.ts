@@ -10,6 +10,7 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
   const ACTIVE_ID = 'emp-active'
   const INACTIVE_ID = 'emp-inactive'
   const BAY_ID = 'bay-active'
+  const BAY_2_ID = 'bay-second'
 
   const baseOrder = {
     status: 'INTAKE',
@@ -30,7 +31,7 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
   ]
   const resources = {
     mechanics: [createMockEmployee({ id: ACTIVE_ID, name: 'Alex Novak', role: 'MECHANIC', isActive: true, sortOrder: 1 })],
-    bays: [createMockBay({ id: BAY_ID, name: 'Bay 01', isActive: true, sortOrder: 1 })],
+    bays: [createMockBay({ id: BAY_ID, name: 'Bay 01', isActive: true, sortOrder: 1 }), createMockBay({ id: BAY_2_ID, name: 'Bay 02', isActive: true, sortOrder: 2 })],
   }
 
   async function setup(page: Page, opts: { resourcesStatus?: number; viewMode?: 'mechanic' | 'bay' } = {}) {
@@ -110,6 +111,7 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
 
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'WO-4 → Alex Novak' })
     await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
     await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).toContainText('WO-4')
     await testInfo.attach('aut-1875-move-toast-undo-de', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -118,6 +120,25 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).not.toContainText('WO-4')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1875-move-undone-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a card is moved to another bay THEN Rückgängig puts it back on the previous bay (AUT-1875)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setup(page, { viewMode: 'bay' })
+    await expect(page.getByTestId(`board-column-${BAY_ID}`)).toContainText('WO-5')
+
+    await page.getByTestId('workshop-order-card-o5').getByRole('button', { name: workshopOrderAssignAria('WO-5') }).click()
+    await page.getByTestId(`assign-bay-${BAY_2_ID}`).click()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'WO-5 → Bay 02' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
+    await expect(page.getByTestId(`board-column-${BAY_2_ID}`)).toContainText('WO-5')
+
+    await toast.getByRole('button', { name: 'Rückgängig' }).click()
+    await expect(page.getByTestId(`board-column-${BAY_ID}`)).toContainText('WO-5')
+    await expect(page.getByTestId(`board-column-${BAY_2_ID}`)).not.toContainText('WO-5')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1875-bay-undone-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the resources request fails THEN the load error is shown instead of the Neu zuweisen column (AUT-1853)', async ({ page }, testInfo) => {
