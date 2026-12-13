@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -983,10 +984,15 @@ test.describe('Booking requests (AUT-1153)', () => {
     await expect(toast).toHaveCSS('opacity', '1')
     await attach(page, testInfo, 'booking-requests-409-accepted-order-link-de-1280')
 
+    // The first toast leaves before the second decision, so the screenshot shows only the expired reason.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     await expect.poll(() => mock.listCalls()).toBeGreaterThanOrEqual(2)
     await page.getByRole('button', { name: de.accept }).click()
     await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
-    await expect(page.locator('[data-sonner-toast]').first()).toContainText('abgelaufen')
+    const expiredToast = page.locator('[data-sonner-toast]').first()
+    await expect(expiredToast).toContainText(deErrors.codes.ONLINE_BOOKING_REQUEST_EXPIRED)
+    await expect(expiredToast).toBeInViewport({ ratio: 1 })
+    await expect(expiredToast).toHaveCSS('opacity', '1')
     await attach(page, testInfo, 'booking-requests-409-expired-de-1280')
   })
 })

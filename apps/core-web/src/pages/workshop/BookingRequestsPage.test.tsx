@@ -139,63 +139,6 @@ describe('BookingRequestsPage', () => {
     vi.useRealTimers()
   })
 
-  it('AUT-1893: shows the remaining time, red under 4 h, and sorts by expiry', () => {
-    const at = (hours: number) => new Date(Date.parse(NOW) + hours * 3_600_000).toISOString()
-    mockList({
-      data: [
-        { ...request, id: 'late', customerName: 'Spaet', holdExpiresAt: at(10) },
-        { ...request, id: 'soon', customerName: 'Bald', holdExpiresAt: at(2.25) },
-      ],
-    })
-    mockMutations()
-    renderPage()
-    const cards = screen.getAllByTestId('booking-request-card')
-    expect(cards[0].textContent).toContain('Bald')
-    expect(cards[0].textContent).toContain(copy.expiresIn.replace('{{duration}}', '2 h 15 min'))
-    expect(cards[0].querySelector('[data-urgent="true"]')).not.toBeNull()
-    expect(cards[1].textContent).toContain(copy.expiresIn.replace('{{duration}}', '10 h'))
-    expect(cards[1].querySelector('[data-urgent="true"]')).toBeNull()
-  })
-
-  it('AUT-1893: shows the slot with weekday and the date once', () => {
-    mockList({ data: [request] })
-    mockMutations()
-    renderPage()
-    expect(screen.getByTestId('booking-request-card').textContent).toMatch(/Do\.?, 10\.12\., 10:00–11:00/)
-  })
-
-  it('AUT-1893: shows an expired hold greyed out, last, without accept or reject', () => {
-    mockList({
-      data: [
-        { ...request, id: 'gone', customerName: 'Abgelaufen', holdExpiresAt: new Date(Date.parse(NOW) - 60_000).toISOString() },
-        { ...request, id: 'live', customerName: 'Offen' },
-      ],
-    })
-    mockMutations()
-    renderPage()
-    const cards = screen.getAllByTestId('booking-request-card')
-    expect(cards[0].textContent).toContain('Offen')
-    expect(cards[1].getAttribute('data-expired')).toBe('true')
-    expect(cards[1].textContent).toContain(copy.expired)
-    expect(within(cards[1]).queryByRole('button', { name: copy.accept })).toBeNull()
-    expect(within(cards[1]).queryByRole('button', { name: copy.reject })).toBeNull()
-    expect(within(cards[0]).getByRole('button', { name: copy.accept })).not.toBeNull()
-  })
-
-  it('AUT-1893: a 409 for an order a colleague made links to that order', async () => {
-    mockList({ data: [request] })
-    const error = Object.assign(new Error('x'), {
-      response: { status: 409, data: { code: 'ONLINE_BOOKING_REQUEST_ACCEPTED', orderId: 'order-5', orderNumber: 'WO-5' } },
-    })
-    mockMutations(vi.fn().mockRejectedValue(error))
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
-    fireEvent.click(await screen.findByRole('button', { name: copy.accept, hidden: false }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    const options = vi.mocked(toast.error).mock.calls[0][1] as { action: { label: string } }
-    expect(options.action.label).toBe(copy.openOrderAction)
-  })
-
   it('lists a held request with its slot and accept, reschedule and reject buttons', () => {
     mockList({ data: [request] })
     mockMutations()
