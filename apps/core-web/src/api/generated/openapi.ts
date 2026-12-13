@@ -7007,6 +7007,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the stocktake list (ADR-0035) */
+        get: operations["InventoryCountController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts": {
         parameters: {
             query?: never;
@@ -7014,7 +7031,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List stocktakes of the active site */
+        /** List stocktakes of the active site (newest 200 unpaged; `pagination=cursor` pages all, with search and filters) */
         get: operations["InventoryCountController_list"];
         put?: never;
         /** Create a stocktake (IV-YYYY-NNNN, DRAFT) */
@@ -9610,6 +9627,8 @@ export interface components {
         LocationCountsDto: {
             children: number;
             stocks: number;
+            /** @description Positions with stock on hand above 0 in countable location types (list endpoints only). */
+            countableStocks?: number;
         };
         LocationTreeNodeDto: {
             id: string;
@@ -18811,6 +18830,8 @@ export interface components {
             reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
         };
+        /** @enum {string} */
+        InventoryCountStatus: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
         InventoryCountEntryResponseDto: {
             id: string;
             quantity: string;
@@ -18879,6 +18900,10 @@ export interface components {
             lineCount: number;
             countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
+        };
+        InventoryCountCursorPageResponseDto: {
+            data: components["schemas"]["InventoryCountResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         CreateInventoryCountDto: {
             /** @enum {string} */
@@ -35473,10 +35498,31 @@ export interface operations {
             };
         };
     };
-    InventoryCountController_list: {
+    InventoryCountController_cappedCount: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Stocktake date (Stichtag) from, inclusive. */
+                effectiveFrom?: string;
+                /** @description Stocktake date (Stichtag) to, inclusive. */
+                effectiveTo?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not allowed in cursor mode. */
+                page?: number;
+                /** @description Not allowed in cursor mode. */
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                /** @description Free text: stocktake number or description. */
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "createdAt";
+                status?: components["schemas"]["InventoryCountStatus"];
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -35487,7 +35533,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InventoryCountResponseDto"][];
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Stocktake date (Stichtag) from, inclusive. */
+                effectiveFrom?: string;
+                /** @description Stocktake date (Stichtag) to, inclusive. */
+                effectiveTo?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not allowed in cursor mode. */
+                page?: number;
+                /** @description Not allowed in cursor mode. */
+                pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
+                /** @description Free text: stocktake number or description. */
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "createdAt";
+                status?: components["schemas"]["InventoryCountStatus"];
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"][] | components["schemas"]["InventoryCountCursorPageResponseDto"];
                 };
             };
         };

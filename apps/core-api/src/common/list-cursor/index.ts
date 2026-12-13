@@ -7,6 +7,7 @@ export {
   cappedCreditNoteListCount,
   cappedCustomerListCount,
   cappedGewaehrleistungDueListCount,
+  cappedInventoryCountListCount,
   cappedInvoiceListCount,
   cappedPurchaseInvoiceListCount,
   cappedPurchaseOrderListCount,
