@@ -66,6 +66,15 @@ describe('VoiceTranslationSettingsTab', () => {
     ).toBeInTheDocument()
   })
 
+  it('states what the translation is for and hints on the target language', () => {
+    renderTab()
+
+    expect(screen.getByText(deSettings.voiceTranslation.purpose)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: deSettings.voiceTranslation.targetLanguageInfoAria }),
+    ).toBeInTheDocument()
+  })
+
   it('shows an error with retry instead of default values when loading fails', () => {
     mockSettings.isError = true
     renderTab()

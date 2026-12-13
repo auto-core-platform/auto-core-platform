@@ -369,6 +369,7 @@ export default function SettingsPage() {
                     </Button>
                 }
                 title={sectionTitle}
+                description={t(SETTINGS_SECTION_META[activeSection].descriptionKey)}
             />
 
             <SettingsScopeNote section={activeSection} />

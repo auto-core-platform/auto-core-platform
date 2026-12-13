@@ -189,6 +189,16 @@ describe('VehicleDataSettingsPanel', () => {
     expect(screen.getByText(deSettings.vehicleData.oemConcerns.partsCredential)).toBeInTheDocument()
   })
 
+  it('explains each section and the default labor category', () => {
+    renderTab()
+
+    expect(screen.getByText(deSettings.vehicleData.catalog.description)).toBeInTheDocument()
+    expect(screen.getByText(deSettings.vehicleData.oemConcerns.description)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: deSettings.vehicleData.catalog.defaultLaborCategoryInfoAria }),
+    ).toBeInTheDocument()
+  })
+
   it('saves updated settings for admins', async () => {
     renderTab()
 

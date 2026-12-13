@@ -920,7 +920,10 @@
         "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
         "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
         "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
-      }
+      },
+      "description": "Applies to catalog lines in orders: adapters, category and labor-unit minutes.",
+      "defaultLaborCategoryHint": "Category and hourly rate for labor lines from the catalog. Without a selection, no catalog labor line can be added.",
+      "defaultLaborCategoryInfoAria": "Info about the default labor category"
     },
     "oemConcerns": {
       "title": "OEM concerns",
@@ -928,7 +931,8 @@
       "laborCredential": "OEM labor credentials",
       "memberMakesAria": "{{concern}} member makes",
       "awMinutes": "AW minutes",
-      "awMinutesPlaceholder": "Default ({{minutes}})"
+      "awMinutesPlaceholder": "Default ({{minutes}})",
+      "description": "Makes of a group share their own AW minutes. Leave empty to use the default."
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",
@@ -1346,7 +1350,10 @@
       "saved": "Voice translation settings saved",
       "saveFailed": "Failed to save voice translation settings"
     },
-    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable."
+    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable.",
+    "purpose": "Mechanics' voice notes are translated into the target language.",
+    "targetLanguageHint": "Language that voice notes are translated into, e.g. for the office.",
+    "targetLanguageInfoAria": "Info about the target language"
   },
   "sites": {
     "columns": {

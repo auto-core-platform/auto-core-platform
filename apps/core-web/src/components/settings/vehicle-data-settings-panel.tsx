@@ -192,6 +192,7 @@ export function VehicleDataSettingsPanel() {
     <form onSubmit={handleSave} className='space-y-8'>
       <SettingsTabPanel
         title={t('vehicleData.catalog.title')}
+        description={t('vehicleData.catalog.description')}
       >
         <div className='grid gap-4 md:grid-cols-2'>
           <VehicleDataAdapterSelect
@@ -231,7 +232,12 @@ export function VehicleDataSettingsPanel() {
             }}
           />
           <div className='space-y-2'>
-            <Label htmlFor='vehicle-default-labor-category'>{t('vehicleData.catalog.defaultLaborCategory')}</Label>
+            <div className='flex items-center gap-1'>
+              <Label htmlFor='vehicle-default-labor-category'>{t('vehicleData.catalog.defaultLaborCategory')}</Label>
+              <InfoHint label={t('vehicleData.catalog.defaultLaborCategoryInfoAria')}>
+                {t('vehicleData.catalog.defaultLaborCategoryHint')}
+              </InfoHint>
+            </div>
             <Select
               value={formState.defaultLaborCategoryId || '__none__'}
               disabled={!canManage}
@@ -306,6 +312,7 @@ export function VehicleDataSettingsPanel() {
 
       <SettingsTabPanel
         title={t('vehicleData.oemConcerns.title')}
+        description={t('vehicleData.oemConcerns.description')}
       >
         <div className='space-y-6'>
           {OEM_CONCERN_CODES.map((code) => {
