@@ -548,6 +548,12 @@
       "state": "Status",
       "ownership": "Fahrzeugart"
     },
+    "typeFilter": {
+      "label": "Typ",
+      "ALL": "Alle",
+      "RECALL": "Rückrufe",
+      "CAMPAIGN": "Kampagnen"
+    },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",
     "previous": "Zurück",
