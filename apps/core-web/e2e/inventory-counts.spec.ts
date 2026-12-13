@@ -4,7 +4,8 @@ import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
-import { createMockInventoryCount, createMockInventoryCountLine } from './utils/mock-factories'
+import { createMockInventoryCount, createMockInventoryCountLine, createMockInventoryItem } from './utils/mock-factories'
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 
@@ -85,7 +86,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
-async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; rejectDate?: { minDate: string; maxDate: string }; fail?: boolean; failRecount?: boolean; failFinish?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
+async function mockCounts(page: Page, initial: MockCount | null, options: { createdOverrides?: Partial<MockCount>; blockPost?: boolean; rejectDate?: { minDate: string; maxDate: string }; fail?: boolean; failRecount?: boolean; failFinish?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
   const mock: Mock = {
     count: initial ?? countIn('DRAFT'),
     calls: [],
@@ -115,7 +116,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     if (key === 'POST /') {
       mock.created.push(request.postDataJSON())
       if (options.rejectDate) return route.fulfill(json({ code: 'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE', ...options.rejectDate }, 400))
-      mock.count = countIn('DRAFT')
+      mock.count = countIn('DRAFT', options.createdOverrides)
       return route.fulfill(json(mock.count, 201))
     }
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
@@ -146,7 +147,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
       if (mock.blockPost) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
       }
-      mock.count = countIn('POSTED')
+      mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
     } else if (key === `POST /${COUNT_ID}/cancel`) {
       const body = request.postDataJSON() as { reason?: string } | null
       mock.cancelBodies.push(body)
@@ -419,7 +420,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('dialog').getByRole('button', { name: DE_COMMON_ACTIONS.close, exact: true }).first().click()
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
-    await expect(page.getByText(DE_STATUS.POSTED, { exact: true })).toBeVisible()
+    await expect(page.getByText(DE_STATUS.POSTED, { exact: true }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
   })
 
@@ -494,6 +495,42 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toBeDisabled()
     await attach(page, testInfo, 'inventory-count-post-preview-error-de-375')
+  })
+
+  test('AUT-2133: posting confirms the number of corrections and posted lines link to the item ledger', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('COMPLETED'), { preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 } })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-ledger-link')).toHaveCount(0)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    await expect(page.getByText('1 Korrektur gebucht.')).toBeVisible()
+    await expect(page.getByTestId('inventory-count-history-posted')).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-post-toast-de-375')
+
+    const link = page.getByTestId('inventory-count-ledger-link').first()
+    await expect(link).toHaveText('Buchung ansehen')
+    await expect(link).toHaveAttribute('href', /\/inventory\/[^/]+\/ledger$/)
+    await link.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-posted-ledger-link-de-375')
+
+    const item = createMockInventoryItem({ id: 'catalog-1', sku: 'FILTER-01', name: 'Oil Filter' })
+    const reference = { kind: 'INVENTORY_COUNT', number: 'IV-2026-0001', document_id: COUNT_ID }
+    const row = { id: 't1', quantity: '-1', type: 'ADJUSTMENT', reference_id: 'IV-2026-0001', reference, cost_basis: '5', extended_value: '-5', createdAt: '2026-12-07T10:15:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'BIN-A1' } }
+    await page.route(/\/api\/inventory\/[^/]+\/history/, (route) => route.fulfill({ json: inventoryHistoryPage([row]) }))
+    await page.route(/\/api\/inventory\/[^/]+\/(stock-by-location|stock-other-sites)/, (route) => route.fulfill({ json: [] }))
+    await page.route(/\/api\/inventory\/catalog-1(\?.*)?$/, (route) => route.fulfill({ json: { ...item, cost_price: 5 } }))
+    await link.click()
+    const back = page.getByRole('link', { name: 'Inventur IV-2026-0001' }).first()
+    await expect(back).toHaveAttribute('href', `/inventory-counts/${COUNT_ID}`)
+    expect(await pageOverflow(page)).toBe(0)
+    await back.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-ledger-back-link-de-375')
+    await back.click()
+    await expect(page).toHaveURL(new RegExp(`/inventory-counts/${COUNT_ID}$`))
+    expect(flow.errors).toEqual([])
   })
 
   test('Scenario 4: a back-office user without stock.adjust does not see Buchen', async ({ page }, testInfo) => {
@@ -1207,6 +1244,102 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByText('IV-2026-0001').first()).toBeVisible()
     await expect(page.getByTestId('inventory-count-overdue')).toHaveCount(0)
     await attach(page, testInfo, 'inventory-counts-list-posted-not-overdue-de-1280')
+  })
+})
+
+test.describe('Inventory counts: Bezeichnung and Lagerplatz (AUT-2128)', () => {
+  const NAMED = { description: 'Jahresinventur Regal A', rootLocationId: 'wh-1', rootLocationCode: 'WH-VIE-01' }
+
+  test('creating with a Bezeichnung sends it trimmed; the detail and the count sheet show it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = collectFlowErrors(page)
+    const mock = await mockCounts(page, null, { createdOverrides: { ...NAMED, scope: 'WAREHOUSE' } })
+    await page.goto('/inventory-counts')
+    await page.getByRole('button', { name: T.list.newCount }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(T.create.scope).click()
+    await page.getByRole('option', { name: T.scope.WAREHOUSE, exact: true }).click()
+    await dialog.getByLabel(T.create.warehouse).click()
+    await page.getByRole('option', { name: /WH-1/ }).click()
+    await dialog.getByLabel(T.create.designation).fill('  Jahresinventur Regal A ')
+    await attach(page, testInfo, 'inventory-count-create-description-de-1280')
+    await dialog.getByRole('button', { name: T.create.submit }).click()
+
+    await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
+    expect(mock.created[0]).toMatchObject({ scope: 'WAREHOUSE', rootLocationId: 'wh-1', description: 'Jahresinventur Regal A' })
+    await expect(page.getByTestId('inventory-count-description')).toHaveText('Jahresinventur Regal A')
+    await expect(page.getByText(new RegExp(`${T.scope.WAREHOUSE} WH-VIE-01`))).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-detail-description-de-1280')
+
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.getByTestId('inventory-count-print-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toContainText('Jahresinventur Regal A')
+    await attach(page, testInfo, 'inventory-count-print-description-de-1280')
+    expect(errors.errors).toEqual([])
+  })
+
+  test('without a Bezeichnung nothing is sent and the detail shows no description line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, null)
+    await page.goto('/inventory-counts')
+    await page.getByRole('button', { name: T.list.newCount }).click()
+    await page.getByRole('dialog').getByLabel(T.create.designation).fill('   ')
+    await page.getByRole('dialog').getByRole('button', { name: T.create.submit }).click()
+
+    await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await expect(page.getByText(new RegExp(`${T.scope.WAREHOUSE} · `))).toBeVisible()
+    expect(Object.keys(mock.created[0] as object)).not.toContain('description')
+    await expect(page.getByTestId('inventory-count-description')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-detail-no-description-de-1280')
+  })
+
+  test('error state: a refused creation keeps the dialog and the entered Bezeichnung', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, null)
+    await page.route(`**/api/inventory-counts`, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL_ERROR' }) })
+        : route.fallback(),
+    )
+    await page.goto('/inventory-counts')
+    await page.getByRole('button', { name: T.list.newCount }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(T.create.designation).fill('Stichprobe Bremsen')
+    await dialog.getByRole('button', { name: T.create.submit }).click()
+
+    await expect(dialog.getByLabel(T.create.designation)).toHaveValue('Stichprobe Bremsen')
+    await expect(page).toHaveURL(/\/inventory-counts$/)
+    await attach(page, testInfo, 'inventory-count-create-error-de-1280')
+  })
+
+  for (const width of [1280, 375]) {
+    test(`${width}px: the list shows Bezeichnung and the Lagerplatz code`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectFlowErrors(page)
+      await mockCounts(page, countIn('DRAFT', { ...NAMED, scope: 'LOCATION_SUBTREE' }))
+      await page.goto('/inventory-counts')
+
+      const row = page.locator('[data-table-row="true"]').first()
+      await expect(row).toContainText('Jahresinventur Regal A')
+      await expect(row.getByTestId('inventory-count-root-location')).toHaveText('WH-VIE-01')
+      if (width < 600) {
+        expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+        expect(await controlsShorterThan44(page.locator('#main-content')), 'controls under 44px').toEqual([])
+      }
+      await attach(page, testInfo, `inventory-counts-list-description-location-de-${width}`)
+      expect(errors.errors).toEqual([])
+    })
+  }
+
+  test('a SITE count without Lagerplatz shows no code in the list', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('DRAFT', { scope: 'SITE' }))
+    await page.goto('/inventory-counts')
+    await expect(page.locator('[data-table-row="true"]').first()).toBeVisible()
+    await expect(page.getByTestId('inventory-count-root-location')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-counts-list-site-scope-de-1280')
   })
 })
 

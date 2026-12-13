@@ -652,6 +652,7 @@ describe('work order page actions in the palette (AUT-703)', () => {
       vehicleMake: 'VW',
       vehicleModel: 'Golf',
       vehiclePlate: null,
+      loanerVehicleStatus: 'AVAILABLE',
     },
   }
   const draftClaim = {
@@ -841,13 +842,13 @@ describe('loaner fleet vehicle maintenance in Cmd+K', () => {
     { id: 'loaner-2', displayName: 'Golf', status: 'MAINTENANCE', active: true },
   ] as unknown as LoanerVehicle[]
 
-  function fleetSection(role: FixtureRole, id: string) {
+  function fleetSection(role: FixtureRole, id: string, loanerBookings: LoanerBooking[] = []) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'loaner_vehicle', id },
       accessForRole(role),
       '',
-      { loanerFleet: fleet, loanerBookings: [] },
+      { loanerFleet: fleet, loanerBookings },
       translations,
       {
         workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
@@ -861,6 +862,26 @@ describe('loaner fleet vehicle maintenance in Cmd+K', () => {
     )
     return { ids: section?.items.map((item) => item.id) ?? [], items: section?.items ?? [], navigate }
   }
+
+  // WHEN a reserved booking belongs to a car in preparation THEN Cmd+K offers no hand-over for it (AUT-2018).
+  it('offers no hand-over for a reserved booking of a loaner in preparation', () => {
+    const reserved = (loanerVehicleId: string) =>
+      ({
+        id: `booking-${loanerVehicleId}`,
+        loanerVehicleId,
+        status: 'RESERVED',
+        plannedFrom: '2026-12-01T07:00:00.000Z',
+        plannedTo: '2026-12-02T16:00:00.000Z',
+        customerId: 'c1',
+      }) as unknown as LoanerBooking
+    const handOverIds = (id: string, status: string) => {
+      fleet.find((vehicle) => vehicle.id === id)!.status = status as LoanerVehicle['status']
+      return fleetSection('SALES', id, [reserved(id)]).ids.filter((item) => item.startsWith(ENTITY_ACTION_IDS.loanerBookingHandOver))
+    }
+    expect(handOverIds('loaner-1', 'AVAILABLE')).not.toEqual([])
+    expect(handOverIds('loaner-1', 'PREPARATION')).toEqual([])
+    fleet[0]!.status = 'AVAILABLE'
+  })
 
   // WHEN an advisor opens Cmd+K on a bookable loaner THEN workshop, retire, edit and remove are offered and open the page action.
   it('offers the fleet maintenance actions and opens the loaner page with the action id', () => {

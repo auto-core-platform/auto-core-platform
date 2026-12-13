@@ -14202,6 +14202,8 @@ export interface components {
             vehicleMake: string | null;
             vehicleModel: string | null;
             vehiclePlate: string | null;
+            /** @enum {string} */
+            loanerVehicleStatus: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
         };
         WorkshopLaborSummaryLineDto: {
             id: string;
@@ -15386,10 +15388,11 @@ export interface components {
             vehicleId: string;
             displayName: string;
             /** @enum {string} */
-            status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents: number | null;
             insuranceNote: string | null;
             active: boolean;
+            prepareAfterReturn: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15434,7 +15437,7 @@ export interface components {
             vehicleId: string;
             displayName: string;
             /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents?: number;
             insuranceNote?: string;
             active?: boolean;
@@ -15442,10 +15445,12 @@ export interface components {
         UpdateLoanerVehicleDto: {
             displayName?: string;
             /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active?: boolean;
+            /** @description After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE. */
+            prepareAfterReturn?: boolean;
         };
         LoanerBookingCustomerSummaryDto: {
             id: string;
@@ -15525,6 +15530,11 @@ export interface components {
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
             /** @description Set on return: number of new damages recorded. */
             newDamageCount?: number;
+            /**
+             * @description Set on return: status of the vehicle after the return.
+             * @enum {string}
+             */
+            vehicleStatus?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
             workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
@@ -18866,6 +18876,7 @@ export interface components {
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
             rootLocationId?: string | null;
+            rootLocationCode?: string | null;
             itemIds: string[];
             effectiveDate: string;
             blindCount: boolean;
@@ -20578,7 +20589,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "inventory_count" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
             /** @description Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77). */
             id: string;
             title: string;
@@ -20603,7 +20614,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "inventory_count" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.

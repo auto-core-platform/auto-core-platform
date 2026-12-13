@@ -99,6 +99,7 @@
   },
   "navKeywords": {
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
+    "inventoryCounts": "Inventur Inventuren Zählung Bestandszählung Zählliste",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
     "vehicleStockReports": "Standzeit Standtage Langsteher Rohertrag Marge Bestandswert Fahrzeugbestand",
     "vehicleStockReportAge": "Standzeit Standtage Langsteher Bestandswert Bericht",
@@ -181,6 +182,7 @@
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
       "stockTransfer": "Umlagerungen",
+      "inventoryCount": "Inventuren",
       "vehicleNotice": "Aktionen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",

@@ -5,6 +5,8 @@ import { usePublishMountedRecordActions } from '@/features/actions/use-current-r
 import { createInventoryCountLineRecountAction, createInventoryCountLineRecountPaletteActions } from '@/features/actions/inventory-count-actions'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { generatePath, Link } from 'react-router-dom'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { InventoryCount, InventoryCountEntry, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -177,6 +179,21 @@ function AddedMark({ line }: { line: Pick<InventoryCountLine, 'addedOnWeb' | 'ad
   )
 }
 
+/** Posted lines with a booked difference link to the item's stock ledger, where the posting is referenced by the count number. */
+function LedgerLink({ line, status }: { line: InventoryCountLine; status: InventoryCountStatus }) {
+  const { t } = useTranslation('inventory')
+  if (status !== 'POSTED' || (lineDifference(line) ?? 0) === 0) return null
+  return (
+    <Link
+      to={generatePath(APP_ROUTE_PATHS.inventoryLedger, { itemId: line.catalogItemId })}
+      className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-2 hover:underline"
+      data-testid="inventory-count-ledger-link"
+    >
+      {t('inventoryCounts.detail.viewPosting')}
+    </Link>
+  )
+}
+
 function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
@@ -240,6 +257,7 @@ function LineCard({ line, actions, valued, active, onEntered }: { line: Inventor
       </div>
       <AddedMark line={line} />
       <LineStats line={line} valued={valued} />
+      <LedgerLink line={line} status={actions.count.status} />
       {moved == null ? null : (
         <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
           {t('inventoryCounts.detail.movedSinceOpen', { delta: formatNumber(moved, { signDisplay: 'exceptZero' }) })}

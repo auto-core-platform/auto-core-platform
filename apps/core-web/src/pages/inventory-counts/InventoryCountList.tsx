@@ -48,6 +48,7 @@ export default function InventoryCountList() {
       {
         accessorKey: 'countNumber',
         enableSorting: false,
+        meta: { mobile: 'title' },
         header: t('inventoryCounts.list.columns.countNumber'),
         cell: ({ row }) => (
           <Link to={`/inventory-counts/${row.original.id}`} className="font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">
@@ -56,14 +57,32 @@ export default function InventoryCountList() {
         ),
       },
       {
+        accessorKey: 'description',
+        enableSorting: false,
+        meta: { mobile: 'subtitle' },
+        header: t('inventoryCounts.list.columns.description'),
+        cell: ({ row }) => row.original.description ?? '',
+      },
+      {
         accessorKey: 'scope',
         enableSorting: false,
+        meta: { mobile: 'details' },
         header: t('inventoryCounts.list.columns.scope'),
-        cell: ({ row }) => t(`inventoryCounts.scope.${row.original.scope}`),
+        cell: ({ row }) => (
+          <span>
+            {t(`inventoryCounts.scope.${row.original.scope}`)}
+            {row.original.rootLocationCode ? (
+              <span className="block text-xs text-muted-foreground" data-testid="inventory-count-root-location">
+                {row.original.rootLocationCode}
+              </span>
+            ) : null}
+          </span>
+        ),
       },
       {
         accessorKey: 'status',
         enableSorting: false,
+        meta: { mobile: 'status' },
         header: t('inventoryCounts.list.columns.status'),
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },

@@ -1806,7 +1806,13 @@
     "addVehicle": "Loaner vehicle",
     "searchPlaceholder": "Search loaner vehicles…",
     "rowAria": "Loaner vehicle {{name}}",
+    "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
+    "returnNotice": {
+      "next": "Next hand-over {{from}} to {{customer}}.",
+      "prepare": "Prepare (fuel, clean, check damage), then set “Available again”."
+    },
     "manage": {
+      "prepareAfterReturn": "Preparation after return",
       "showInactive": "Show retired",
       "editTitle": "Edit loaner vehicle",
       "name": "Name",

@@ -83,6 +83,7 @@
     "VOID": "Ungültig",
     "AVAILABLE": "Verfügbar",
     "ON_LOAN": "Ausgeliehen",
+    "PREPARATION": "Aufbereitung",
     "MAINTENANCE": "Wartung",
     "RETIRED": "Ausgemustert",
     "HANDED_OVER": "Übergeben",

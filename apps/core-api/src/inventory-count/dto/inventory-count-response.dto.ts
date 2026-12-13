@@ -85,6 +85,8 @@ export class InventoryCountResponseDto {
   @ApiProperty({ enum: InventoryCountScope }) scope!: InventoryCountScope;
   @ApiPropertyOptional({ type: String, nullable: true }) rootLocationId!:
     string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) rootLocationCode!:
+    string | null;
   @ApiProperty({ type: [String] }) itemIds!: string[];
   @ApiProperty() effectiveDate!: string;
   @ApiProperty() blindCount!: boolean;
