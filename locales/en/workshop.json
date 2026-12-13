@@ -1510,7 +1510,14 @@
         "overdue": "Overdue",
         "accepted": "Accepted"
       }
-    }
+    },
+    "noOwner": "No owner on file",
+    "assignOwner": "Assign customer",
+    "assignOwnerTitle": "Assign customer",
+    "assignAndStart": "Assign",
+    "cancel": "Cancel",
+    "ownerAssigned": "Owner assigned",
+    "ownerAssignFailed": "Could not assign owner"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",

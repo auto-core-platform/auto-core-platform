@@ -8,10 +8,10 @@ import { IntakeSearchResults } from './IntakeSearchResults'
 import { IntakeNoResults } from './IntakeNoResults'
 import { IntakeTodayList } from './IntakeTodayList'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
+import { IntakePrefillNoOwner, useIntakeAssignOwner } from './IntakeAssignOwner'
+import { IntakeSearchCard } from './IntakeSearchCard'
 import { IntakeDashboardDialog } from './IntakeDashboardDialog'
 import { Plus } from 'lucide-react'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -22,6 +22,7 @@ export function IntakeDashboard() {
   // The shared dialog registers the vehicle and creates the order, so both permissions are needed.
   const canRegister = can(access, 'workshop.order.register') && can(access, 'workshop.order.create')
   const canCreateOrder = can(access, 'workshop.order.create')
+  const canAssignOwner = can(access, 'vehicle.update')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
@@ -40,7 +41,8 @@ export function IntakeDashboard() {
     setIsRegisterOpen(true)
   }
 
-  useIntakeDashboardPrefill({ search, selectedVehicle, setSearch, setSelectedVehicle })
+  const { openAssign, assignDialog } = useIntakeAssignOwner(setSelectedVehicle)
+  const { ownerlessVehicle } = useIntakeDashboardPrefill({ search, selectedVehicle, setSearch, setSelectedVehicle })
 
   return (
     <div className="space-y-6">
@@ -55,22 +57,11 @@ export function IntakeDashboard() {
         </IntakeWriteGate>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('intakeDashboard.searchTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex gap-4">
-            <Input
-              placeholder={t('intakeDashboard.searchPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="max-w-md"
-            />
-            {isLoading && <span className="flex items-center text-sm text-muted-foreground">{t('intakeDashboard.searching')}</span>}
-          </div>
-        </CardContent>
-      </Card>
+      <IntakeSearchCard search={search} onChange={setSearch} isLoading={isLoading} />
+
+      {ownerlessVehicle && (
+        <IntakePrefillNoOwner vehicle={ownerlessVehicle} canAssign={canAssignOwner} onAssign={() => openAssign(ownerlessVehicle)} />
+      )}
 
       <IntakeTodayList search={debouncedSearch} />
 
@@ -79,6 +70,8 @@ export function IntakeDashboard() {
           results={data.data}
           canRegister={canRegister}
           canCreateOrder={canCreateOrder}
+          canAssignOwner={canAssignOwner}
+          onAssignOwner={openAssign}
           onAddVehicle={openRegister}
           onService={setSelectedVehicle}
         />
@@ -89,6 +82,8 @@ export function IntakeDashboard() {
         canRegister={canRegister}
         onRegister={() => openRegister()}
       />
+
+      {assignDialog}
 
       <IntakeDashboardDialog
         registerOpen={isRegisterOpen}

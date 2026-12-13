@@ -2,17 +2,20 @@ import { useTranslation } from 'react-i18next'
 import type { WorkshopSearchResponse } from '@/api/types'
 import { IntakeCustomerCard } from './IntakeCustomerCard'
 import { IntakeVehicleCard } from './IntakeVehicleCard'
+import type { IntakeOwnerlessVehicle } from './IntakeAssignOwner'
 
 interface IntakeSearchResultsProps {
   results: WorkshopSearchResponse['data']
   canRegister: boolean
   canCreateOrder: boolean
+  canAssignOwner: boolean
+  onAssignOwner: (vehicle: IntakeOwnerlessVehicle) => void
   onAddVehicle: (customer: { id: string, name: string }) => void
   onService: (vehicle: { id: string, description: string, customerId: string }) => void
 }
 
 /** Vehicle and customer columns of the intake search. */
-export function IntakeSearchResults({ results, canRegister, canCreateOrder, onAddVehicle, onService }: IntakeSearchResultsProps) {
+export function IntakeSearchResults({ results, canRegister, canCreateOrder, canAssignOwner, onAssignOwner, onAddVehicle, onService }: IntakeSearchResultsProps) {
   const { t } = useTranslation('workshop')
   return (
     <div className="grid gap-6 md:grid-cols-2">
@@ -20,7 +23,7 @@ export function IntakeSearchResults({ results, canRegister, canCreateOrder, onAd
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t('intakeDashboard.vehicles')}</h2>
           {results.vehicles.map(vehicle => (
-            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} onService={onService} />
+            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} />
           ))}
         </div>
       )}
