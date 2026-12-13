@@ -744,6 +744,35 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2066-move-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2074: WHEN an intake booking is dragged THEN it moves like a scheduled one and a running card explains why it stays', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    const intake = { ...layoutBooking('0011', monday, '06:00', '07:30'), status: 'INTAKE' as const }
+    const running = { ...layoutBooking('0012', monday, '09:00', '10:00'), status: 'IN_PROGRESS' as const }
+    const consoleErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      await route.fulfill({ json: { id: '0011', status: 'INTAKE' } })
+    })
+    await openLayout(page, 'day', [intake, running])
+    const card = page.getByTestId('planner-booking-0011')
+    const target = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+    const patch = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+    expect((await patch).postDataJSON()).toMatchObject({ bayId: BAY_ID, scheduledStartAt: `${monday}T05:30:00.000Z` })
+
+    await expect(page.getByTestId('planner-booking-0012')).toHaveAttribute('title', P.grid.lockedRunning)
+    await expect(card).not.toHaveAttribute('title', P.grid.lockedRunning)
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2074-intake-moved-running-locked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2084: WHEN a booking is moved with the keyboard THEN ArrowUp moves it to the neighbouring bay and the German live region names order, bay and time without ids', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const orderPath = '/api/workshop/orders/0011'

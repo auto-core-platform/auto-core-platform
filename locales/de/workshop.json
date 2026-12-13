@@ -655,6 +655,7 @@
       "conflict": "Außerhalb der Zeiten",
       "customerNotInformed": "Nicht informiert",
       "customerNotInformedTitle": "Kunde noch nicht informiert",
+      "lockedRunning": "Läuft bereits – Ende verlängern",
       "bayKind": {
         "LIFT": "Hebebühne",
         "ALIGNMENT": "Achsmessstand",

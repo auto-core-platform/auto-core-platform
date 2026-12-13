@@ -29,7 +29,7 @@ export function isPlannerRescheduleNoOp(booking: PlannerBooking, request: Planne
 }
 
 export function isPlannerDragReschedulable(booking: PlannerBooking | undefined): booking is PlannerBooking {
-  return !!booking && booking.status === 'SCHEDULED'
+  return !!booking && (booking.status === 'SCHEDULED' || booking.status === 'INTAKE')
 }
 
 export function buildDaySlotReschedule(

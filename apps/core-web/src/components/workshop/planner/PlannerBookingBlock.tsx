@@ -16,6 +16,7 @@ import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
+import { isPlannerDragReschedulable } from '@/features/workshop/planner/planner-drag-reschedule'
 import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 
 interface PlannerBookingBlockProps {
@@ -351,8 +352,9 @@ export function PlannerBookingBlock({
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
   const reserveTrigger = canExtend && !week && !isDragging && hasExtendTrigger(booking)
+  const { t } = useTranslation('workshop')
   const isDraggable =
-    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging && !noDrag
+    isPlannerDragReschedulable(booking) && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging && !noDrag
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
@@ -373,6 +375,7 @@ export function PlannerBookingBlock({
       data-order-id={booking.orderId}
       data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
+      title={booking.status === 'IN_PROGRESS' && !noDrag && !isDragging ? t('planner.grid.lockedRunning') : undefined}
       className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
