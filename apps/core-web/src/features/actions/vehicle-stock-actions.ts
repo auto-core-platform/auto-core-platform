@@ -80,8 +80,10 @@ export function isVehicleStockSellable(
 }
 
 /** The API sells margin-scheme (used) stock only; new and demo vehicles are refused with a 409. */
+const SALE_UNSUPPORTED_INVENTORY_ROLES: readonly string[] = ['NEW', 'DEMO']
+
 export function isVehicleSaleUnsupportedRole(vehicle: { inventory_role?: string | null } | undefined): boolean {
-  return vehicle?.inventory_role === 'NEW' || vehicle?.inventory_role === 'DEMO'
+  return SALE_UNSUPPORTED_INVENTORY_ROLES.includes(vehicle?.inventory_role ?? '')
 }
 
 export type VehicleCostActionRecord = {
