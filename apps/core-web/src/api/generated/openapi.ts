@@ -14229,7 +14229,7 @@ export interface components {
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
             /**
-             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @description KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
@@ -14243,7 +14243,7 @@ export interface components {
             notes?: string | null;
             pickup_promised_at?: string | null;
             mechanic_id?: string | null;
-            /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
+            /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
