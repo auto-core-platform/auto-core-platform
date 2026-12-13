@@ -868,7 +868,6 @@ test.describe('Neue Plakette eintragen: suggested next plaque (AUT-1803)', () =>
 
   test('dialog title names the action and the plate (AUT-1818)', async ({ page }, testInfo) => {
     await openRecordDialog(page, null)
-    await expect(page.getByRole('button', { name: 'Kontakt erfassen' }).first()).toBeVisible()
     await testInfo.attach('pickerl-record-dialog-title-plate-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

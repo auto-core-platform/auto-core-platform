@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -64,6 +65,54 @@ function buildRecordPayload(
   }
 }
 
+function suggestionForDate<T extends { inspected_on: string }>(suggestion: T | null | undefined, inspectedOn: string) {
+  return suggestion?.inspected_on === inspectedOn ? suggestion : null
+}
+
+function recordDialogTitle(t: TFunction<['vehicles', 'common']>, plate?: string) {
+  return plate
+    ? t('vehicles:recordPickerlDialog.titleWithPlate', { plate })
+    : t('vehicles:recordPickerlDialog.title')
+}
+
+function PickerlDueFields({
+  dueYear,
+  dueMonth,
+  onChange,
+}: {
+  dueYear: string
+  dueMonth: string
+  onChange: (field: 'year' | 'month', value: string) => void
+}) {
+  const { t } = useTranslation(['vehicles'])
+  return (
+    <div className='grid grid-cols-2 gap-3'>
+      <div className='grid gap-2'>
+        <Label htmlFor='pickerl-due-year'>{t('vehicles:recordPickerlDialog.dueYear')}</Label>
+        <Input
+          id='pickerl-due-year'
+          type='number'
+          min={1980}
+          max={2100}
+          value={dueYear}
+          onChange={(event) => onChange('year', event.target.value)}
+        />
+      </div>
+      <div className='grid gap-2'>
+        <Label htmlFor='pickerl-due-month'>{t('vehicles:recordPickerlDialog.dueMonth')}</Label>
+        <Input
+          id='pickerl-due-month'
+          type='number'
+          min={1}
+          max={12}
+          value={dueMonth}
+          onChange={(event) => onChange('month', event.target.value)}
+        />
+      </div>
+    </div>
+  )
+}
+
 export function RecordPickerlDialog({
   vehicleId,
   plate,
@@ -82,7 +131,7 @@ export function RecordPickerlDialog({
   const [dueEdited, setDueEdited] = useState(false)
   const orderLink = useRecordPickerlOrderLink(vehicleId, open, workshopTaskId)
   const suggestion = useNextPickerlSuggestion(vehicleId, open)
-  const applied = suggestion?.inspected_on === inspectedOn ? suggestion : null
+  const applied = suggestionForDate(suggestion, inspectedOn)
 
   useEffect(() => {
     if (!open) {
@@ -122,7 +171,7 @@ export function RecordPickerlDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{plate ? t('vehicles:recordPickerlDialog.titleWithPlate', { plate }) : t('vehicles:recordPickerlDialog.title')}</DialogTitle>
+          <DialogTitle>{recordDialogTitle(t, plate)}</DialogTitle>
         </DialogHeader>
         <div className='grid gap-4 py-2'>
           <PickerlOpenOrder link={orderLink} />
@@ -130,36 +179,15 @@ export function RecordPickerlDialog({
             <Label htmlFor='pickerl-inspected-on'>{t('vehicles:recordPickerlDialog.inspectedOn')}</Label>
             <DateField id='pickerl-inspected-on' value={inspectedOn} onChange={setInspectedOn} />
           </div>
-          <div className='grid grid-cols-2 gap-3'>
-            <div className='grid gap-2'>
-              <Label htmlFor='pickerl-due-year'>{t('vehicles:recordPickerlDialog.dueYear')}</Label>
-              <Input
-                id='pickerl-due-year'
-                type='number'
-                min={1980}
-                max={2100}
-                value={dueYear}
-                onChange={(event) => {
-                  setDueEdited(true)
-                  setDueYear(event.target.value)
-                }}
-              />
-            </div>
-            <div className='grid gap-2'>
-              <Label htmlFor='pickerl-due-month'>{t('vehicles:recordPickerlDialog.dueMonth')}</Label>
-              <Input
-                id='pickerl-due-month'
-                type='number'
-                min={1}
-                max={12}
-                value={dueMonth}
-                onChange={(event) => {
-                  setDueEdited(true)
-                  setDueMonth(event.target.value)
-                }}
-              />
-            </div>
-          </div>
+          <PickerlDueFields
+            dueYear={dueYear}
+            dueMonth={dueMonth}
+            onChange={(field, value) => {
+              setDueEdited(true)
+              if (field === 'year') setDueYear(value)
+              else setDueMonth(value)
+            }}
+          />
           {applied && (
             <p className='text-sm text-muted-foreground' data-testid='pickerl-suggestion-reason'>
               {pickerlSuggestionReason(t, applied)}
