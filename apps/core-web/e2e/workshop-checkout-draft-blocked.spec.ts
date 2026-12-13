@@ -1,52 +1,24 @@
 import { test, expect, type Page } from '@playwright/test'
-import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
-import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { openAbrechnung } from './utils/checkout-abrechnung'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
-import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
-const orderId = 'wo-aut-2029'
+const ids = { orderId: 'wo-aut-2029', orderNumber: 'WO-2026-2029' }
 
-function task(id: string, title: string, status: 'NOT_STARTED' | 'DONE') {
-  return {
-    id,
-    title,
-    done: status === 'DONE',
-    status,
-    lineItems: [{ id: `l-${id}`, type: 'LABOR', itemNo: 'LAB', description: title, qty: 1, unitPrice: 50 }],
-    mechanicNotes: '',
-  }
-}
-
-async function openAbrechnung(page: Page, language: 'de' | 'en', statuses: Array<'NOT_STARTED' | 'DONE'>) {
-  if (language === 'en') {
-    await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
-  }
-  const order = createMockWorkshopOrder({
-    id: orderId,
-    order_number: 'WO-2026-2029',
-    status: 'IN_PROGRESS',
-    tasks: statuses.map((status, index) => task(`T${index + 1}`, `Aufgabe ${index + 1}`, status)),
-  })
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
+function openTasks(statuses: Array<'NOT_STARTED' | 'DONE'>, language: 'de' | 'en', page: Page) {
+  return openAbrechnung(
+    page,
+    language,
+    statuses.map((status, index) => ({ id: `T${index + 1}`, title: `Aufgabe ${index + 1}`, status })),
+    ids,
   )
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
-  )
-  const copy = language === 'en' ? enWorkshop : deWorkshop
-  await new AutoCorePage(page, copy.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
-  await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
-  return copy
 }
 
 test.describe('Abrechnung: reason for disabled draft button (AUT-2029)', () => {
   test('DE 375px: names the open tasks and opens one from the list', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
-    const copy = await openAbrechnung(page, 'de', ['NOT_STARTED', 'NOT_STARTED'])
+    const copy = await openTasks(['NOT_STARTED', 'NOT_STARTED'], 'de', page)
 
     const reason = page.getByTestId('checkout-draft-block-reason')
     await expect(reason).toContainText(copy.checkoutSummary.draftBlockedOpenTasks_other.replace('{{count}}', '2'))
@@ -76,7 +48,7 @@ test.describe('Abrechnung: reason for disabled draft button (AUT-2029)', () => {
 
   test('EN 375px: all tasks done but order not completed shows the order reason', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    const copy = await openAbrechnung(page, 'en', ['DONE'])
+    const copy = await openTasks(['DONE'], 'en', page)
 
     const reason = page.getByTestId('checkout-draft-block-reason')
     await expect(reason).toHaveText(copy.checkoutSummary.draftBlockedNotCompleted)

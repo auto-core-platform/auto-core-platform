@@ -1577,7 +1577,7 @@
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
-    "reopenTask": "Aufgabe wieder öffnen",
+    "reopenTask": "Positionen bearbeiten",
     "taskDiscount": "Gesamtrabatt Aufgabe (%)",
     "noDiscount": "Kein Rabatt",
     "discountNone": "Keiner",
