@@ -2647,7 +2647,7 @@
   "webhooks": {
     "notEnabled": {
       "title": "Webhooks not enabled",
-      "description": "Webhooks and write access are not enabled for your business. Contact support."
+      "message": "Webhooks and write access are not enabled for your business. Contact support."
     },
     "createButton": "+ Webhook",
     "loadFailed": "Webhooks could not be loaded",

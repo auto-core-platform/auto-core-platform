@@ -18,7 +18,7 @@ export function WebhooksSection() {
             <Webhook className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="space-y-1">
                 <p className="font-medium">{t("webhooks.notEnabled.title")}</p>
-                <p className="text-sm text-muted-foreground">{t("webhooks.notEnabled.description")}</p>
+                <p className="text-sm text-muted-foreground">{t("webhooks.notEnabled.message")}</p>
             </div>
         </div>
     )

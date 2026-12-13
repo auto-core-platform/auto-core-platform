@@ -435,7 +435,7 @@ test.describe("Blueprint: webhook settings", () => {
       await expect(page).toHaveURL(/\/settings\/webhooks$/);
       const notice = page.getByTestId("webhooks-not-enabled");
       await expect(notice).toContainText(W.notEnabled.title);
-      await expect(notice).toContainText(W.notEnabled.description);
+      await expect(notice).toContainText(W.notEnabled.message);
       await expect(page.getByTestId("webhook-row")).toHaveCount(0);
       await noHorizontalOverflow(page);
       expect(calls).toHaveLength(0);
