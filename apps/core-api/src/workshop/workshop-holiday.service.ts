@@ -29,6 +29,8 @@ import {
 import { isOpenWindowValid } from './workshop-hours.defaults.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
+export const WORKSHOP_HOLIDAY_DATE_TAKEN_CODE = 'WORKSHOP_HOLIDAY_DATE_TAKEN';
+
 type HolidayCollisionRow = {
   id: string;
   observed_on: Date;
@@ -66,15 +68,15 @@ export function monthDayKey(value: Date): string {
   return `${value.getUTCMonth() + 1}-${value.getUTCDate()}`;
 }
 
-export function holidayCollides(
-  existing: HolidayCollisionRow[],
+export function findHolidayCollision<T extends HolidayCollisionRow>(
+  existing: T[],
   candidate: { observedOn: Date; repeatsAnnually: boolean },
   excludeId?: string,
-): boolean {
+): T | undefined {
   const candidateKey = monthDayKey(candidate.observedOn);
   const candidateDate = formatUtcDateOnly(candidate.observedOn);
 
-  return existing.some((row) => {
+  return existing.find((row) => {
     if (excludeId && row.id === excludeId) {
       return false;
     }
@@ -85,6 +87,20 @@ export function holidayCollides(
     }
     return rowKey === candidateKey;
   });
+}
+
+export function holidayCollides(
+  existing: HolidayCollisionRow[],
+  candidate: { observedOn: Date; repeatsAnnually: boolean },
+  excludeId?: string,
+): boolean {
+  return findHolidayCollision(existing, candidate, excludeId) !== undefined;
+}
+
+/** `dd.MM.yyyy` of a date-only value, as the workshop reads it. */
+function formatDisplayDate(value: Date): string {
+  const [year, month, day] = formatUtcDateOnly(value).split('-');
+  return `${day}.${month}.${year}`;
 }
 
 function uniquePublicHolidayDays(days: PublicHolidayDay[]): PublicHolidayDay[] {
@@ -341,12 +357,22 @@ export class WorkshopHolidayService {
   ): Promise<void> {
     const existing = await this.prisma.workshopHoliday.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
-      select: { id: true, observed_on: true, repeats_annually: true },
+      select: {
+        id: true,
+        name: true,
+        observed_on: true,
+        repeats_annually: true,
+      },
     });
-    if (holidayCollides(existing, candidate, excludeId)) {
-      throw new ConflictException(
-        'A holiday already exists for that date after annual expansion',
-      );
+    const collision = findHolidayCollision(existing, candidate, excludeId);
+    if (collision) {
+      const existingDate = formatDisplayDate(collision.observed_on);
+      throw new ConflictException({
+        code: WORKSHOP_HOLIDAY_DATE_TAKEN_CODE,
+        message: `Holiday "${collision.name}" already exists on ${existingDate}`,
+        existingName: collision.name,
+        existingDate,
+      });
     }
   }
 

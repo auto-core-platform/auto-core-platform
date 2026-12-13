@@ -157,6 +157,8 @@ export function useUpdateLoanerVehicle() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+      // The vehicle status shows in the loaner summary of a work order (hand-over hint).
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   });
 }

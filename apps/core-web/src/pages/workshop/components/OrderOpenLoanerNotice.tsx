@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoanerHandOverBlockedNote } from './LoanerHandOverBlockedNote'
 import { useTranslation } from 'react-i18next'
 import { TriangleAlert } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -109,6 +110,7 @@ export function OrderOpenLoanerNotice({ order }: { order: WorkshopOrder }) {
           <div className='min-w-0'>
             <p className='font-medium'>{t(copy.title)}</p>
             <p className='text-muted-foreground'>{t(copy.body, { label, date: formatDateShort(loaner.plannedTo) })}</p>
+            <LoanerHandOverBlockedNote booking={loaner} />
           </div>
         </div>
         <div className='flex flex-wrap gap-2'>

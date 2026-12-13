@@ -1806,7 +1806,13 @@
     "addVehicle": "Ersatzfahrzeug",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
     "rowAria": "Ersatzfahrzeug {{name}}",
+    "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",
+    "returnNotice": {
+      "next": "Nächste Übergabe {{from}} an {{customer}}.",
+      "prepare": "Aufbereiten (tanken, reinigen, Schaden prüfen), dann „Wieder verfügbar“."
+    },
     "manage": {
+      "prepareAfterReturn": "Aufbereitung nach Rückgabe",
       "showInactive": "Außer Dienst anzeigen",
       "editTitle": "Ersatzfahrzeug bearbeiten",
       "name": "Name",

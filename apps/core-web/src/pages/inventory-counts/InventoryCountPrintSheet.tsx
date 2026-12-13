@@ -30,6 +30,7 @@ export function InventoryCountPrintSheet({ count }: { count: InventoryCount }) {
         <h1 className="text-xl font-semibold">
           {t('inventoryCounts.print.title', { number: count.countNumber })} · {formatIsoDateOnly(count.effectiveDate)}
         </h1>
+        {count.description ? <p className="text-sm">{count.description}</p> : null}
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr>

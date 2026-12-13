@@ -22,6 +22,7 @@ import {
   buildWorkshopHolidayColumns,
   formatHolidayHours,
 } from '@/components/settings/workshop-hours-holiday-columns'
+import { filterUpcomingHolidays } from '@/components/settings/workshop-holiday-upcoming'
 import {
   commitSettingsTabMutation,
   SettingsLoadFailedState,
@@ -35,6 +36,7 @@ import {
   WorkshopHoursBreak,
 } from '@/components/settings/workshop-hours-break'
 import { Button } from '@/components/ui/button'
+import { formatLocalDateInZone } from '@/lib/format'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
@@ -122,6 +124,7 @@ export function WorkshopHoursSettingsPanel() {
   const impactGuard = useCalendarImpactGuard(settings)
   const [holidayDialogOpen, setHolidayDialogOpen] = React.useState(false)
   const [editingHoliday, setEditingHoliday] = React.useState<WorkshopHoliday | null>(null)
+  const [showPastHolidays, setShowPastHolidays] = React.useState(false)
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
 
@@ -131,7 +134,11 @@ export function WorkshopHoursSettingsPanel() {
   }, [formState, settings])
 
   const filteredHolidays = React.useMemo(() => {
-    const holidays = holidaysResponse?.data ?? []
+    const holidays = filterUpcomingHolidays(
+      holidaysResponse?.data ?? [],
+      formatLocalDateInZone(new Date(), settings?.timezone ?? 'Europe/Vienna'),
+      showPastHolidays,
+    )
     const term = (queryParams.search ?? '').trim().toLowerCase()
     if (!term) return holidays
     return holidays.filter((holiday) =>
@@ -143,7 +150,7 @@ export function WorkshopHoursSettingsPanel() {
         formatHolidayHours(holiday, t('workshopHours.holidays.closedLabel')),
       ].some((value) => value.toLowerCase().includes(term)),
     )
-  }, [holidaysResponse?.data, queryParams.search, t])
+  }, [holidaysResponse?.data, queryParams.search, settings?.timezone, showPastHolidays, t])
 
   const closedLabel = t('workshopHours.holidays.closedLabel')
 
@@ -472,6 +479,18 @@ export function WorkshopHoursSettingsPanel() {
           ) : null
         }
       >
+        <div className='flex min-h-11 items-center gap-3'>
+          <Checkbox
+            id='workshop-holidays-show-past'
+            checked={showPastHolidays}
+            onCheckedChange={(value) => {
+              setShowPastHolidays(value === true)
+              setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+            }}
+            className='h-5 w-5'
+          />
+          <Label htmlFor='workshop-holidays-show-past'>{t('workshopHours.holidays.showPast')}</Label>
+        </div>
         <DataTable
           columns={holidayColumns}
           data={pagedHolidays}

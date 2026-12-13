@@ -117,6 +117,32 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     expect(Number(data.unit_price)).toBe(39);
   });
 
+  it('puts the vehicle into PREPARATION on return when the vehicle asks for it (AUT-2018)', async () => {
+    const { service, tx } = setup({ orderId: null });
+    tx.loanerVehicle.findFirst.mockResolvedValue({
+      status: 'ON_LOAN',
+      prepare_after_return: true,
+    });
+    const result = await service.returnBooking('b-1', dto);
+    expect(tx.loanerVehicle.update.mock.calls[0][0].data).toEqual({
+      status: 'PREPARATION',
+    });
+    expect(result.vehicleStatus).toBe('PREPARATION');
+  });
+
+  it('sets the vehicle straight to AVAILABLE on return without the flag (AUT-2018)', async () => {
+    const { service, tx } = setup({ orderId: null });
+    tx.loanerVehicle.findFirst.mockResolvedValue({
+      status: 'ON_LOAN',
+      prepare_after_return: false,
+    });
+    const result = await service.returnBooking('b-1', dto);
+    expect(tx.loanerVehicle.update.mock.calls[0][0].data).toEqual({
+      status: 'AVAILABLE',
+    });
+    expect(result.vehicleStatus).toBe('AVAILABLE');
+  });
+
   it('records new damages of the return tenant-scoped and reports the count', async () => {
     const { service, tx } = setup({ orderId: null });
     const result = await service.returnBooking('b-1', {
