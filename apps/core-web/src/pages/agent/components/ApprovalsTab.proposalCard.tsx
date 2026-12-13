@@ -391,15 +391,18 @@ function ProposalFooter({
   payload,
   isExpanded,
   onExpandedChange,
+  showAmount,
 }: {
   proposal: AgentProposal
   payload: Payload
   isExpanded: boolean
   onExpandedChange: (id: string | null) => void
+  /** False for grouped line cards: their title already carries the amount. */
+  showAmount: boolean
 }) {
   const { t } = useTranslation('agent')
   const formatMoney = useFormatMoneyWithTaxBasis()
-  const amountEur = resolveAmountEur(proposal, payload)
+  const amountEur = showAmount ? resolveAmountEur(proposal, payload) : undefined
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
@@ -693,6 +696,7 @@ export function ProposalCard({
         payload={payload}
         isExpanded={isExpanded}
         onExpandedChange={onExpandedChange}
+        showAmount={!compactLine}
       />
 
       {isExpanded && compactLine && (

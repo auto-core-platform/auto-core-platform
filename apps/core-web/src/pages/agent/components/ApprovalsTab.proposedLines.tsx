@@ -96,10 +96,12 @@ function ProposedLineList({
   const { t } = useTranslation('agent')
   const formatMoney = useFormatMoneyWithTaxBasis()
   const basis = resolveLineAmountTaxBasis(proposal)
+  // The title carries the amount; the unit price only adds information when quantity is not 1.
   const rows: Array<[string, string]> = [
     [t('approvals.lineQuantity'), line.quantity === null ? '—' : formatNumber(line.quantity)],
-    [t('approvals.lineUnitPrice'), formatMoney(line.unitPriceEur, basis)],
-    [t('approvals.amount'), formatMoney(line.amountEur, basis)],
+    ...(line.quantity === 1
+      ? []
+      : [[t('approvals.lineUnitPrice'), formatMoney(line.unitPriceEur, basis)] as [string, string]]),
   ]
   return (
     <dl

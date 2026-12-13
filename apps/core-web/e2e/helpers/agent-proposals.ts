@@ -9,6 +9,8 @@ export const ORDER_ID = '6fd17060-0000-4000-8000-000000000052'
 export type ProposalFixture = ReturnType<typeof agentProposal>
 
 type OrderSummary = {
+  customer_id: string | null
+  vehicle_id: string | null
   order_number: string
   customer_name: string
   vehicle_registration: string
@@ -18,6 +20,8 @@ type OrderSummary = {
 }
 
 export const DEFAULT_ORDER: OrderSummary = {
+  customer_id: null,
+  vehicle_id: null,
   order_number: 'WO-2026-0052',
   customer_name: 'Max Mustermann',
   vehicle_registration: 'G-12345AB',
@@ -46,7 +50,7 @@ export function agentProposal(
     status: 'PENDING',
     payload_json: opts.payload ?? {},
     effective_summary: { target_type: order ? 'WorkshopOrder' : null, target_id: order ? ORDER_ID : null, amount_eur: null },
-    workshop_order_summary: order ? { id: ORDER_ID, customer_id: null, vehicle_id: null, ...order } : null,
+    workshop_order_summary: order ? { id: ORDER_ID, ...order } : null,
     preview_json: null,
     decided_by: null,
     decided_at: null,
