@@ -61,6 +61,7 @@ export function buildWorkshopHolidayColumns(
     },
     {
       accessorKey: 'source',
+      meta: { mobile: 'additional' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('workshopHours.holidays.columns.source')} />
       ),
