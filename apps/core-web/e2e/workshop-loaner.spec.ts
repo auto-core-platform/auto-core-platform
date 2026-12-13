@@ -578,13 +578,31 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   test('AUT-2021: the customer combobox in the new booking dialog is named "Kunde" (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
     await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ id: 'cust-pilot', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+        }),
+      })
+    })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await page.getByRole('button', { name: 'Buchung' }).click()
     const dialog = page.getByRole('dialog')
     const combobox = dialog.getByRole('combobox', { name: /Kunde/ })
     await expect(combobox).toBeVisible()
-    await expect(combobox).toHaveAccessibleName(/^Kunde\b/)
+    // Linked label "Kunde" + button text "Kunde wählen…": the button text alone would not start with "Kunde Kunde".
+    await expect(combobox).toHaveAccessibleName(/^Kunde\s+Kunde wählen/)
+    await expect(combobox).toHaveAttribute('aria-labelledby', /loaner-booking-customer-label/)
+    await combobox.click()
+    await expect(page.getByRole('listbox', { name: 'Suggestions' }).getByText('Pilot Customer')).toBeVisible()
+    expect(problems).toEqual([])
     await testInfo.attach('loaner-booking-customer-combobox-named-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -684,7 +702,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await setupLoanerRoutes(page)
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
 
-    await expect(page.getByText('Pilot Customer')).toBeVisible()
+    await expect(page.getByRole('listbox', { name: 'Suggestions' }).getByText('Pilot Customer')).toBeVisible()
     await expect(page.getByText('Werkstattauftrag:')).toHaveCount(0)
     const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
     await row.scrollIntoViewIfNeeded()
