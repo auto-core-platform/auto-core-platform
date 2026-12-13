@@ -363,14 +363,14 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       mockQuery({ data: { ...draft, document_total: '300.00' } })
       await confirmPost(deFinance.purchaseBills.form.postAnyway)
       await waitFor(() => expect(postMutate).toHaveBeenCalledWith({ id: 'pb-1', acknowledgeTotalDifference: true }))
-      expect(toast.success).toHaveBeenCalled()
+      expect(toast.success).toHaveBeenCalledWith(deFinance.purchaseBills.form.toast.billPosted)
     })
 
     it('WHEN the server rejects the post THEN the error toast is shown', async () => {
       postMutate.mockRejectedValue(new Error('boom'))
       mockQuery({ data: draft })
       await confirmPost(deFinance.actions.postBill)
-      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('gebucht')))
     })
   })
 })
