@@ -5,6 +5,7 @@ import type { LocationType, StorageLocation, useCreateLocation } from '@/api/loc
 import { getErrorMessage } from '@/lib/error-utils'
 import { buildLocationSeries, MAX_LOCATION_SERIES } from '@/lib/location-series'
 import type { SeriesRange } from './location-series-fields'
+import { locationFieldErrorsFromApi, type LocationFieldErrors, type LocationTextField } from './location-text-field'
 
 const EMPTY_ITEM = { name: '', code: '', type: 'warehouse' as LocationType, parentId: '' }
 const DEFAULT_RANGE: SeriesRange = { from: '1', to: '50' }
@@ -31,6 +32,8 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
     const [newItem, setNewItem] = React.useState(EMPTY_ITEM)
     const [seriesEnabled, setSeriesEnabled] = React.useState(false)
     const [seriesRange, setSeriesRange] = React.useState(DEFAULT_RANGE)
+    const [fieldErrors, setFieldErrors] = React.useState<LocationFieldErrors>({})
+    const clearFieldError = (field: LocationTextField) => setFieldErrors(prev => ({ ...prev, [field]: undefined }))
     const isTote = newItem.type === 'staging_tote'
 
     const flatLocations = tree ? flattenLocations(tree) : []
@@ -46,6 +49,7 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
 
     const resetForm = () => {
         setNewItem(EMPTY_ITEM)
+        setFieldErrors({})
         setSeriesEnabled(false)
         setSeriesRange(DEFAULT_RANGE)
         refetch()
@@ -88,7 +92,9 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
             toast.success(t('storageLocations.toast.created'))
             resetForm()
         } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('storageLocations.toast.createFailed')))
+            const fromApi = locationFieldErrorsFromApi(error)
+            setFieldErrors(fromApi)
+            if (Object.keys(fromApi).length === 0) toast.error(getErrorMessage(error, t('storageLocations.toast.createFailed')))
         }
     }
 
@@ -107,6 +113,8 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
         setSeriesRange,
         flatLocations,
         toteNeedsParent: isTote && !newItem.parentId,
+        fieldErrors,
+        clearFieldError,
         handleCreate,
     }
 }
