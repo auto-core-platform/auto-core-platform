@@ -537,12 +537,7 @@ export async function executeFindOneWorkshopOrder(
   }
 
   // AUT-2035: the peek answers the phone question from this one read (mechanic, KVA-Stand).
-  const { estimates, mechanic, ...rest } = order;
-  return {
-    ...normalizeWorkshopOrder(rest),
-    mechanic_name: mechanic?.name ?? null,
-    estimateState: orderEstimateState({ estimates }),
-  };
+  return mapWorkshopOrderListRow(order);
 }
 
 const ACTIVE_ORDER_RANK: Record<string, number> = {

@@ -27,12 +27,17 @@ describe('workshopOrderToListRow (AUT-1882)', () => {
 })
 
 describe('peek total and phone (AUT-2035)', () => {
+  it('counts parts, fees and labor lines like the detail page', () => {
+    const o = { id: 'x', tasks: [{ id: 't', lineItems: [{ type: 'PART', qty: 1, unitPrice: 5 }, { type: 'FEE', qty: 2, unitPrice: 1 }, { type: 'LABOR', qty: 1, unitPrice: 10 }] }] } as unknown as WorkshopOrder
+    expect(workshopOrderPeekTotal(o)).toBe(17)
+  })
+
   const order = {
     id: 'wo-1',
     callback_phone: '0664 111 22',
     customer: { phone: '+43 664 123 45 67' },
     tasks: [
-      { id: 't1', lineItems: [{ qty: 2, unitPrice: 19.9 }, { qty: 1, unitPrice: 10 }] },
+      { id: 't1', lineItems: [{ type: 'PART', qty: 2, unitPrice: 19.9 }, { type: 'LABOR', qty: 1, unitPrice: 10 }] },
       { id: 't2' },
     ],
   } as unknown as WorkshopOrder

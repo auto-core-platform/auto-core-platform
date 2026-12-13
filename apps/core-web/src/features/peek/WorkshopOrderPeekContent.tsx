@@ -6,6 +6,8 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
+import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
+import { isReadyEmailProblem, noticeText } from '@/components/workshop/ready-email-actions'
 import { EstimateStateBadge } from '@/components/workshop/EstimateStateBadge'
 import type { ReactNode } from 'react'
 
@@ -27,11 +29,14 @@ export function workshopOrderToListRow(order: WorkshopOrder): WorkshopOrderListR
 
 /** Net sum of all task lines of the order. */
 export function workshopOrderPeekTotal(order: WorkshopOrder): number {
-  return (order.tasks ?? []).reduce(
-    (sum, task) =>
-      sum + (task.lineItems ?? []).reduce((acc, line) => acc + line.qty * line.unitPrice, 0),
-    0,
-  )
+  return (order.tasks ?? []).reduce((sum, task) => {
+    const totals = calculateTaskRawTotals(task)
+    return sum + totals.parts + totals.fees + totals.labor
+  }, 0)
+}
+
+function formatOptionalDateTime(value: string | null | undefined): string {
+  return value ? formatDateTime(value) : '–'
 }
 
 /** Phone of the customer, else the callback number of the order; digits and `+` only for `tel:`. */
@@ -100,17 +105,17 @@ export function WorkshopOrderPeekContent({
         </PeekField>
         <PeekField label={t('orders.peek.mechanic')}>{order.mechanic_name || '–'}</PeekField>
         <PeekField label={t('orders.peek.appointment')}>
-          {formatDateTime(listRow.scheduledStartAt)}
+          {formatOptionalDateTime(listRow.scheduledStartAt)}
         </PeekField>
-        <PeekField label={t('orders.peek.pickup')}>{formatDateTime(order.pickup_promised_at)}</PeekField>
+        <PeekField label={t('orders.peek.pickup')}>{formatOptionalDateTime(order.pickup_promised_at)}</PeekField>
         <PeekField label={t('orders.peek.estimate')}>
           {order.estimateState ? <EstimateStateBadge state={order.estimateState} orderId={order.id} /> : '–'}
         </PeekField>
         <PeekField label={t('orders.peek.total')}>
           {formatCurrency(workshopOrderPeekTotal(order))}
         </PeekField>
-        {notice && notice.code !== 'NOT_APPLICABLE' ? (
-          <PeekField label={t('orders.peek.readyNotice')}>{notice.message}</PeekField>
+        {notice && isReadyEmailProblem(notice.code) ? (
+          <PeekField label={t('orders.peek.readyNotice')}>{noticeText(t, notice.code)}</PeekField>
         ) : null}
       </dl>
       <section aria-labelledby="peek-order-tasks">
