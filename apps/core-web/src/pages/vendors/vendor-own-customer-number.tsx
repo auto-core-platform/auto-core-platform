@@ -3,7 +3,8 @@ import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { Vendor } from '@/api/types'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH } from './vendor-fields'
 
@@ -50,16 +51,15 @@ export function VendorOwnCustomerNumber({
           />
         </div>
         {value ? (
-          <Button
+          // Plain button: copying is a utility, not an entity action of the Cmd+K registry.
+          <button
             type='button'
-            variant='outline'
-            size='icon'
-            className='min-h-11 min-w-11 shrink-0'
+            className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'min-h-11 min-w-11 shrink-0')}
             aria-label={t('vendors.detail.ownCustomerNumber.copy')}
             onClick={() => void copy()}
           >
             <Copy className='h-4 w-4' aria-hidden='true' />
-          </Button>
+          </button>
         ) : null}
       </div>
     </div>
