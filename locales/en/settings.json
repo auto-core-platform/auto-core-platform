@@ -1001,6 +1001,8 @@
       "saving": "Saving...",
       "save": "Save",
       "create": "Create",
+      "pastWarning": "Date is in the past. Check it or save anyway.",
+      "saveAnyway": "Save anyway",
       "toast": {
         "nameRequired": "Holiday name is required",
         "dateRequired": "Date is required",

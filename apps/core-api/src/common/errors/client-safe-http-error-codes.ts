@@ -809,6 +809,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BRAND_IN_USE_VEHICLES',
   'BRAND_IN_USE_MAKE_ALIASES',
   'BRAND_IN_USE_OEM_CONCERNS',
+  // Workshop holiday dialog (AUT-2158): the date field names the holiday that already sits on that day.
+  'WORKSHOP_HOLIDAY_DATE_TAKEN',
   'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -1047,6 +1049,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BRAND_IN_USE_VEHICLES: ['brandName', 'count'],
   BRAND_IN_USE_MAKE_ALIASES: ['brandName', 'count'],
   BRAND_IN_USE_OEM_CONCERNS: ['brandName', 'count'],
+  // Workshop holiday dialog (AUT-2158).
+  WORKSHOP_HOLIDAY_DATE_TAKEN: ['existingName', 'existingDate'],
   BRAND_IN_USE_PARTS_REQUISITIONS: ['brandName', 'count'],
   // AUT-1895: names the online request that holds the bay, so the client can link it.
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
