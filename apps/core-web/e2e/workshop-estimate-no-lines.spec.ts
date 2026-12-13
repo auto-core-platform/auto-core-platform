@@ -87,6 +87,8 @@ for (const viewport of [
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/communications`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/mechanic-findings`), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) }),
     )
