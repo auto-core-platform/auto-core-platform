@@ -52,6 +52,13 @@ function find(parentId: string, status: LoanerBookingActionBooking['status'], co
 describe('loaner registry actions', () => {
   afterEach(() => vi.mocked(requestEntityActionConfirm).mockClear())
 
+  it('offers no hand-over for a reserved booking while the vehicle is in preparation (AUT-2018)', () => {
+    const inPreparation = { id: 'loaner-1', bookings: [{ ...booking('RESERVED'), vehicleStatus: 'PREPARATION' as const }] }
+    const handOver = bookingActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerBookingHandOver)
+    expect(handOver?.isEnabled(inPreparation)).toBe(false)
+    expect(handOver?.isEnabled(recordOf('RESERVED'))).toBe(true)
+  })
+
   // Catches a booking action offered in a state the page hides it in (e.g. return before hand-over).
   it.each([
     [

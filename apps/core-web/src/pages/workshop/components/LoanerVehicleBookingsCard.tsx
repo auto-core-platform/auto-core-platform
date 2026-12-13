@@ -75,7 +75,14 @@ export function LoanerVehicleBookingsCard({
                     <BookingOrderLink booking={booking} />
                     <LoanerBookingNote booking={booking} />
                   </div>
-                  <LoanerBookingActionButtons booking={booking} buttonProps={buttonProps(booking)} />
+                  <div className='space-y-2'>
+                    {vehicle.status === 'PREPARATION' && booking.status === 'RESERVED' ? (
+                      <p className='max-w-xs text-sm text-muted-foreground' data-testid='loaner-handover-blocked'>
+                        {t('loaner.handOverBlockedPreparation')}
+                      </p>
+                    ) : null}
+                    <LoanerBookingActionButtons booking={booking} buttonProps={buttonProps(booking)} />
+                  </div>
                 </div>
               </li>
             ))}

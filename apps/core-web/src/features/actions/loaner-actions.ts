@@ -25,6 +25,8 @@ export type LoanerBookingActionBooking = Pick<
   'id' | 'status' | 'plannedFrom' | 'plannedTo' | 'loanerVehicleId'
 > & {
   customerLabel: string
+  /** Status of the loaner vehicle when known (the page); a car in preparation cannot be handed over yet. */
+  vehicleStatus?: LoanerVehicle['status']
 }
 
 /** Bookings of one loaner vehicle: all of them in the palette, one per row on the page. */
@@ -207,7 +209,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       kind: 'dialog',
       label: t('registryActions.loanerHandOver'),
       icon: LogOut,
-      isAvailable: (booking) => booking.status === 'RESERVED',
+      isAvailable: (booking) => booking.status === 'RESERVED' && booking.vehicleStatus !== 'PREPARATION',
       runChild: (booking, context, childId) => {
         if (context.page?.handOver) context.page.handOver(booking.id)
         else openOnLoanerPage(booking, context, childId)

@@ -2049,6 +2049,33 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
 
+    test('AUT-2018: hand-over of a reserved booking is blocked with a reason while the vehicle is in preparation (de, 375px)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize({ width: 375, height: 812 })
+      await mockManagedFleet(page, { bookings: mockBookings.data })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [{ ...mockFleet[0], status: 'PREPARATION', prepareAfterReturn: true }] }),
+        })
+      })
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      const blocked = page.getByTestId('loaner-handover-blocked')
+      await expect(blocked).toContainText('Aufbereitung läuft')
+      await expect(page.getByRole('button', { name: 'Übergabe', exact: true })).toHaveCount(0)
+      await blocked.scrollIntoViewIfNeeded()
+      await testInfo.attach('loaner-handover-blocked-preparation-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
     for (const viewport of [
       { name: 'desktop', width: 1280, height: 800 },
       { name: '375', width: 375, height: 812 },

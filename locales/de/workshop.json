@@ -1786,6 +1786,7 @@
     "addVehicle": "Ersatzfahrzeug",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
     "rowAria": "Ersatzfahrzeug {{name}}",
+    "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",
     "returnNotice": {
       "next": "Nächste Übergabe {{from}} an {{customer}}.",
       "prepare": "Aufbereiten (tanken, reinigen, Schaden prüfen), dann „Wieder verfügbar“."
