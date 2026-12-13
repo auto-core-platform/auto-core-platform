@@ -112,6 +112,27 @@ export function formatDateShort(
   })
 }
 
+/** Appointment window with weekday, date once: "Mo., 07.12., 08:00–10:00" (a second day is named in full). */
+export function formatSlotRange(
+  start: Date | string | null | undefined,
+  end: Date | string | null | undefined,
+  options?: { timeZone?: string },
+): string {
+  const from = toDate(start)
+  const to = toDate(end)
+  if (!from || !to) {
+    return missingPlaceholder()
+  }
+  const timeZone = options?.timeZone ?? DEFAULT_TIME_ZONE
+  const day = (date: Date) =>
+    formatWithIntlDateTimeInZone(date, timeZone, { weekday: 'short', day: '2-digit', month: '2-digit' })
+  const time = (date: Date) =>
+    formatWithIntlDateTimeInZone(date, timeZone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return day(from) === day(to)
+    ? `${day(from)}, ${time(from)}–${time(to)}`
+    : `${day(from)}, ${time(from)} – ${day(to)}, ${time(to)}`
+}
+
 export function formatIsoDateTimeInZone(
   value: Date | string | number | null | undefined,
   timeZone: string,

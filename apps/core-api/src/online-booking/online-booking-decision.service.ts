@@ -69,6 +69,8 @@ import {
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
+  ONLINE_BOOKING_REQUEST_EXPIRED_CODE,
+  ONLINE_BOOKING_REQUEST_ACCEPTED_CODE,
   ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
@@ -92,6 +94,39 @@ function notHeld(): ConflictException {
     code: ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
     message: 'The booking request is no longer open.',
   });
+}
+
+/** AUT-1893: names why a request cannot be decided; an accepted one names its order. */
+function closedRequest(
+  request: {
+    status: WorkshopBookingRequestStatus;
+    hold_expires_at: Date | null;
+    order: { id: string; order_number: string } | null;
+  },
+  now: Date,
+): ConflictException {
+  if (
+    request.status === WorkshopBookingRequestStatus.ACCEPTED &&
+    request.order
+  ) {
+    return new ConflictException({
+      code: ONLINE_BOOKING_REQUEST_ACCEPTED_CODE,
+      message: 'The booking request was already accepted.',
+      orderId: request.order.id,
+      orderNumber: request.order.order_number,
+    });
+  }
+  const lapsed =
+    request.status === WorkshopBookingRequestStatus.EXPIRED ||
+    (request.status === WorkshopBookingRequestStatus.HELD &&
+      request.hold_expires_at !== null &&
+      request.hold_expires_at <= now);
+  return lapsed
+    ? new ConflictException({
+        code: ONLINE_BOOKING_REQUEST_EXPIRED_CODE,
+        message: 'The booking request has expired.',
+      })
+    : notHeld();
 }
 
 const BAY_HELD_CODES: readonly string[] = [
@@ -777,11 +812,15 @@ export class OnlineBookingDecisionService {
       data: { status: next.status, reason: next.reason, decided_at: now },
     });
     if (claimed.count === 0) {
-      const exists = await tx.workshopBookingRequest.findFirst({
+      const existing = await tx.workshopBookingRequest.findFirst({
         where: { id: requestId, tenant_id: tenantId, site_id: siteId },
-        select: { id: true },
+        select: {
+          status: true,
+          hold_expires_at: true,
+          order: { select: { id: true, order_number: true } },
+        },
       });
-      throw exists ? notHeld() : notFound();
+      throw existing ? closedRequest(existing, now) : notFound();
     }
     const request = await tx.workshopBookingRequest.findFirstOrThrow({
       where: { id: requestId, tenant_id: tenantId, site_id: siteId },

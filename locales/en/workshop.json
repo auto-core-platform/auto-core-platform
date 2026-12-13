@@ -2802,6 +2802,8 @@
     "slot": "Slot",
     "bay": "Bay",
     "holdUntil": "Held until",
+    "expired": "Expired",
+    "expiresIn": "Expires in {{duration}}",
     "accept": "Accept",
     "reschedule": "Other time",
     "rescheduleTitle": "Accept with another time?",

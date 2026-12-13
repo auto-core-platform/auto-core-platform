@@ -333,7 +333,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     ).not.toContain(id);
 
     const again = await post(salesToken, `${id}/accept`).expect(409);
-    expect(again.body.code).toBe('ONLINE_BOOKING_REQUEST_NOT_HELD');
+    // AUT-1893: names the order a colleague made.
+    expect(again.body.code).toBe('ONLINE_BOOKING_REQUEST_ACCEPTED');
+    expect(again.body.orderNumber).toEqual(expect.any(String));
+    expect(again.body.orderId).toEqual(expect.any(String));
     expect(await orderCount()).toBe(before + 1);
   });
 
@@ -471,7 +474,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const before = await orderCount();
 
     const res = await post(salesToken, `${id}/accept`).expect(409);
-    expect(res.body.code).toBe('ONLINE_BOOKING_REQUEST_NOT_HELD');
+    // AUT-1893: names the reason, a lapsed hold.
+    expect(res.body.code).toBe('ONLINE_BOOKING_REQUEST_EXPIRED');
     expect(await orderCount()).toBe(before);
     const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
       where: { id, tenant_id: tenantId },

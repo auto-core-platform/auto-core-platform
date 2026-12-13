@@ -6,6 +6,7 @@ export {
   formatIsoDateOnly,
   formatDateLabel,
   formatDateTime,
+  formatSlotRange,
   formatDateShort,
   formatDateUtcMedium,
   formatIsoDateTimeInZone,

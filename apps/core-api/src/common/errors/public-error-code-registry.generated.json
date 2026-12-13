@@ -2398,6 +2398,17 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_ACCEPTED": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
+    },
+    "ONLINE_BOOKING_REQUEST_EXPIRED": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_REQUEST_GONE": {
       "public": true,
       "params": []

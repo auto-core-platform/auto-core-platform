@@ -175,6 +175,8 @@ export function useBookingRequests(options?: { enabled?: boolean }) {
   return useQuery<BookingRequestItem[]>({
     queryKey: bookingRequestKeys.all,
     enabled: options?.enabled ?? true,
+    // A colleague's decision or an expired hold drops a card without any local event (AUT-1893).
+    refetchInterval: 60_000,
     queryFn: async ({ signal }) => {
       const body = await fetchJsonWithAuth<components['schemas']['BookingRequestListResponseDto']>(
         '/api/online-booking/requests',

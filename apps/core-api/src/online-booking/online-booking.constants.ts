@@ -81,6 +81,11 @@ export const ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE =
   'ONLINE_BOOKING_REQUEST_NOT_FOUND';
 export const ONLINE_BOOKING_REQUEST_NOT_HELD_CODE =
   'ONLINE_BOOKING_REQUEST_NOT_HELD';
+/** AUT-1893: the 409 names why the request is closed: hold ran out, or a colleague accepted it. */
+export const ONLINE_BOOKING_REQUEST_EXPIRED_CODE =
+  'ONLINE_BOOKING_REQUEST_EXPIRED';
+export const ONLINE_BOOKING_REQUEST_ACCEPTED_CODE =
+  'ONLINE_BOOKING_REQUEST_ACCEPTED';
 /** Accept without `customerId` found existing customers by phone or name + plate (AUT-1880). */
 export const ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE =
   'ONLINE_BOOKING_CUSTOMER_CANDIDATES';

@@ -2802,6 +2802,8 @@
     "slot": "Termin",
     "bay": "Hebebühne",
     "holdUntil": "Reserviert bis",
+    "expired": "Abgelaufen",
+    "expiresIn": "Läuft in {{duration}} ab",
     "accept": "Annehmen",
     "reschedule": "Anderer Termin",
     "rescheduleTitle": "Anderen Termin annehmen?",

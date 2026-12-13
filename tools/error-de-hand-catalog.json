@@ -894,6 +894,8 @@
   "ONLINE_BOOKING_OTP_INVALID": "Der Code ist nicht korrekt.",
   "ONLINE_BOOKING_REQUEST_GONE": "Diese Anfrage ist nicht mehr verfügbar.",
   "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Diese Buchungsanfrage wurde nicht gefunden.",
+  "ONLINE_BOOKING_REQUEST_ACCEPTED": "Diese Buchungsanfrage hat ein Kollege bereits angenommen ({{orderNumber}}).",
+  "ONLINE_BOOKING_REQUEST_EXPIRED": "Die Reservierung dieser Buchungsanfrage ist abgelaufen.",
   "ONLINE_BOOKING_REQUEST_NOT_HELD": "Diese Buchungsanfrage ist nicht mehr offen.",
   "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
   "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "Dieses Kennzeichen gehört einem anderen Kunden. Halter im Fahrzeug prüfen.",
