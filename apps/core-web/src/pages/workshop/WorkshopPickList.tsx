@@ -20,6 +20,8 @@ import { PickQueueProgressCell } from '@/features/workshop/components/PickQueueP
 import { getPickStagingProgress, PICK_PROGRESS_FILTER_FIELD, type PickStagingProgress } from '@/features/workshop/pick-progress'
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { useAccess } from '@/access/use-access'
+import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 
 interface WorkshopPickQueueRow {
   id: string
@@ -50,6 +52,7 @@ export default function WorkshopPickList() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null)
+  const canPick = canManageWorkshopTasks(useAccess())
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -209,10 +212,13 @@ export default function WorkshopPickList() {
         isLoading={isLoading}
         searchPlaceholder={t('pick.queue.searchPlaceholder')}
         rowBehaviour={{
-          onRowClick: (row) => {
-            setActiveOrderId(row.id)
-            setIsDrawerOpen(true)
-          },
+          // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
+          onRowClick: canPick
+            ? (row) => {
+                setActiveOrderId(row.id)
+                setIsDrawerOpen(true)
+              }
+            : undefined,
         }}
         {...tableState}
       />
