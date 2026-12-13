@@ -927,6 +927,38 @@ describe('customer provider and the TECH restriction', () => {
     ]);
   });
 
+  it('finds a vendor by part of its e-mail domain from 4 chars (AUT-1848)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('bosch-parts'));
+    const emailFilters = findMany.mock.calls.flatMap(([a]) =>
+      (a.where.OR ?? []).map((c: { email?: unknown }) => c.email),
+    );
+    expect(emailFilters).toContainEqual({
+      contains: 'bosch-parts',
+      mode: 'insensitive',
+    });
+    for (const [{ where }] of findMany.mock.calls) {
+      expect(where.tenant_id).toBeDefined();
+    }
+  });
+
+  it('does not search the vendor e-mail as contains below 4 chars (AUT-1848)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('bos'));
+    const emailFilters = findMany.mock.calls.flatMap(([a]) =>
+      (a.where.OR ?? []).map((c: { email?: unknown }) => c.email),
+    );
+    expect(emailFilters).not.toContainEqual(
+      expect.objectContaining({ contains: 'bos' }),
+    );
+  });
+
   it('never finds a deactivated vendor in the global search (AUT-1835)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
@@ -2236,18 +2268,26 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   });
 
   it('shows every matching code once even when one code fills the read window', async () => {
-    const notice = (external_ref: string) => ({ external_ref, type: 'RECALL', title: 'Airbag' });
+    const notice = (external_ref: string) => ({
+      external_ref,
+      type: 'RECALL',
+      title: 'Airbag',
+    });
     const crowded = Array.from({ length: 5 }, () => notice('BMW-77-A'));
     const findMany = jest.fn(({ where }) => {
       const excluded: string[] = where.external_ref.notIn ?? [];
       if (excluded.length === 0) return Promise.resolve(crowded);
-      return Promise.resolve(excluded.includes('UIA-RC-77') ? [] : [notice('UIA-RC-77')]);
+      return Promise.resolve(
+        excluded.includes('UIA-RC-77') ? [] : [notice('UIA-RC-77')],
+      );
     });
 
     const hits = await search(findMany, '77');
 
     expect(hits.map((hit) => hit.id)).toEqual(['BMW-77-A', 'UIA-RC-77']);
-    expect(findMany.mock.calls.map(([args]) => args.where.external_ref.notIn)).toContainEqual(['BMW-77-A']);
+    expect(
+      findMany.mock.calls.map(([args]) => args.where.external_ref.notIn),
+    ).toContainEqual(['BMW-77-A']);
     for (const [{ take }] of findMany.mock.calls) expect(take).toBe(5);
   });
 
@@ -2265,7 +2305,8 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   it('is limited to the roles that may plan open campaigns', () => {
     const p = provider(createSearchProviders({} as never), 'vehicle_notice');
     const operation = OPERATION_TABLE['VehicleNoticeController.listOpen'];
-    if (operation.kind !== 'protected') throw new Error('expected a protected operation');
+    if (operation.kind !== 'protected')
+      throw new Error('expected a protected operation');
     expect(operation.permissions).toEqual(['vehicle.notice.plan']);
     expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
   });
