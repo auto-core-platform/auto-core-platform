@@ -14,6 +14,7 @@ const order = {
     status: 'SCHEDULED',
     customer: createMockCustomer({ first_name: 'Alex', last_name: 'Example' }),
   }),
+  orderNumber: 'WO-2026-1212',
   bayId: 'bay-1',
   bay_id: 'bay-1',
   scheduledStartAt: '2026-08-21T06:00:00.000Z',
@@ -160,7 +161,7 @@ test.describe('375px DE/EN assign and unassign flows keep >=44px targets and toa
       listLabel: deWorkshop.orderHeader.assignedTech,
       unassigned: deWorkshop.orderHeader.unassigned,
       unassignedToast: deWorkshop.orderDetail.toast.technicianUnassigned,
-      assignedToast: deWorkshop.orderDetail.toast.technicianAssigned,
+      assignedToast: 'WO-2026-1212 → Alex Example', // AUT-1875: board move toast names order and target
       assignLabel: deWorkshop.orderCard.assign,
     },
   ] as const) {
