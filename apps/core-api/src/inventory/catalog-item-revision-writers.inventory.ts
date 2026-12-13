@@ -12,6 +12,7 @@
  * - Prisma `catalogItem.update` RETURNING: validated in `catalog-item-revision.e2e-spec.ts`.
  */
 export const REGISTERED_CATALOG_ITEM_WRITER_PATHS = [
+  'brand/brand-merge.helpers.ts',
   'import/import-undo-writer.ts',
   'import/import-undo.service.ts',
   'import/part-import.apply.ts',

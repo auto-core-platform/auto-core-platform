@@ -1,3 +1,4 @@
+import { normalizeLocationCode } from '../inventory/location-mutation.helpers.js';
 import { ImportRowAction, LocationType } from '@prisma/client';
 import {
   cell,
@@ -163,7 +164,7 @@ export function normalizeStockOpeningRow(
   const externalId = text('external_id');
   const partExternalId = text('part_external_id');
   const siteCode = text('site_code');
-  const binCode = text('bin_code');
+  const binCode = normalizeLocationCode(text('bin_code'));
   const quantity = parseQuantity(cell(record, mapping, 'quantity'), issues);
   const unitCost = parseUnitCost(cell(record, mapping, 'unit_cost'), issues);
   if (issues.length > 0 || quantity === null || unitCost === null) {
@@ -231,7 +232,7 @@ function resolveMissingBin(
       ],
     };
   }
-  const code = options.default_location_code ?? '';
+  const code = normalizeLocationCode(options.default_location_code ?? '');
   const fallback = siteLocations.get(code);
   const issue = fallback
     ? usableLocation(fallback, code)

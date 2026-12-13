@@ -375,6 +375,94 @@ test.describe('Data import settings wizard', () => {
     expect(failedImportCalls).toEqual([])
   })
 
+  test('AUT-2211: source management lives only in its own tab, wizard steps 1-5 show none, no console or network errors', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const flowErrors = trackFlowErrors(page)
+    const failedImportCalls: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports') && res.status() >= 400 && !res.url().includes('mapping-profiles')) {
+        failedImportCalls.push(`${res.status()} ${res.url()}`)
+      }
+    })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+    const sourcesRegion = page.getByRole('region', { name: DE_SETTINGS.dataImport.sources.title })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.source.title })).toBeVisible()
+    await expect(sourcesRegion).toHaveCount(0)
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.manageSources }).click()
+    await expect(sourcesRegion).toBeVisible()
+    await page.getByRole('tab', { name: DE_SETTINGS.dataImport.view.wizard }).click()
+    await expect(sourcesRegion).toHaveCount(0)
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;Nachname\n100;Demo\n101;Error\n', 'utf8'),
+    })
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.upload.title })).toBeVisible()
+    await expect(sourcesRegion).toHaveCount(0)
+    await testInfo.attach('settings-data-import-wizard-step2-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await expect(page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun })).toBeVisible()
+    await expect(sourcesRegion).toHaveCount(0)
+    await testInfo.attach('settings-data-import-wizard-step3-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    await expect(sourcesRegion).toHaveCount(0)
+    await testInfo.attach('settings-data-import-wizard-step4-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByLabel(DE_SETTINGS.dataImport.dryRun.maxErrors).fill('1')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible({
+      timeout: 15_000,
+    })
+    await expect(sourcesRegion).toHaveCount(0)
+    await testInfo.attach('settings-data-import-wizard-step5-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+    expect(failedImportCalls).toEqual([])
+  })
+
+  test('AUT-2210: template hint lists required fields and allowed values at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.templateFieldsInfo }).click()
+
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateRequired.replace('{{fields}}', 'Kunden-Nr'))).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateAllowedValues)).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateDateFormat)).toBeVisible()
+    await testInfo.attach('data-import-template-hint-allowed-values-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('error-rows path: filter and download errors CSV', async ({ page }) => {
     await installSettingsShellMocks(page)
     await installImportMocks(page, {

@@ -23,7 +23,7 @@ export function useCustomFieldList<Row extends { custom_fields?: Record<string, 
   const columns = useMemo<LegacyColumnDef<Row>[]>(() => definitions.map((definition) => ({
     id: `cf.${definition.key}`,
     header: definition.label,
-    meta: { defaultHidden: true, mobile: 'additional' },
+    meta: { defaultHidden: !definition.show_as_column, mobile: 'additional' },
     enableSorting: false,
     accessorFn: (row) => {
       const values = row.custom_fields

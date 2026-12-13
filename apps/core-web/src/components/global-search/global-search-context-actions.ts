@@ -33,6 +33,8 @@ export type PaletteContextAction = {
   label: string
   icon?: LucideIcon
   description: string
+  /** Extra search terms for the palette filter; never displayed. */
+  keywords?: string
   destructive?: boolean
   disabled?: boolean
   children?: PaletteContextAction[]
@@ -51,12 +53,12 @@ export function filterPaletteContextActions(
   const trimmed = query.trim()
   if (!trimmed) return actions
 
-  const lower = trimmed.toLowerCase()
-  return actions.filter(
-    (action) =>
-      action.label.toLowerCase().includes(lower) ||
-      action.description.toLowerCase().includes(lower),
-  )
+  // Every word must match the label, description or hidden keywords, in any order ("neues Fahrzeug").
+  const words = trimmed.toLowerCase().split(/\s+/)
+  return actions.filter((action) => {
+    const text = `${action.label} ${action.description} ${action.keywords ?? ''}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
 }
 
 function mapRegistryChildren<TRecord extends object, TRunContext>(
@@ -118,9 +120,10 @@ export function mapRegistryActionsToPalette<TRecord extends object, TRunContext>
     return [
       {
         id: definition.id,
-        label: definition.labelFor?.(record) ?? definition.label,
+        label: definition.labelFor?.(record) ?? definition.paletteLabel ?? definition.label,
         icon: definition.icon,
         description,
+        keywords: definition.searchKeywords,
         destructive: definition.destructive,
         disabled: !enabled,
         children,

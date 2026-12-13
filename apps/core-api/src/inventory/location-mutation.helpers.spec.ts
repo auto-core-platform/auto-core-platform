@@ -4,7 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { LocationType } from '@prisma/client';
-import { updateStorageLocation } from './location-mutation.helpers.js';
+import {
+  createStorageLocation,
+  normalizeLocationCode,
+  updateStorageLocation,
+} from './location-mutation.helpers.js';
 
 const scope = { tenantId: 'tenant-1', siteId: 'site-wien' };
 
@@ -104,9 +108,11 @@ describe('updateStorageLocation (AUT-2163)', () => {
   it('rejects a code that another location of the site already uses', async () => {
     await expect(
       updateStorageLocation(buildPrisma(fixture()), scope, 'shelf-1', {
-        code: 'WH-2',
+        code: 'wh-2',
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({
+      response: { code: 'LOCATION_CODE_EXISTS', field: 'code' },
+    });
   });
 
   it('moves a shelf to another warehouse', async () => {
@@ -206,5 +212,51 @@ describe('updateStorageLocation (AUT-2163)', () => {
         { name: 'x' },
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('location code normalisation (AUT-2152)', () => {
+  it('trims and upper-cases codes', () => {
+    expect(normalizeLocationCode('  zzacc-l ')).toBe('ZZACC-L');
+  });
+
+  it('stores the upper-case code on create', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'l1' });
+    const prisma = {
+      storageLocation: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create,
+      },
+    };
+    await createStorageLocation(prisma as never, scope, {
+      name: 'Acc',
+      code: ' zzacc-l',
+      type: LocationType.warehouse,
+    });
+    expect(prisma.storageLocation.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', site_id: 'site-wien', code: 'ZZACC-L' },
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ code: 'ZZACC-L' }),
+    });
+  });
+
+  it('rejects a differently cased duplicate with a 409 field error', async () => {
+    const prisma = {
+      storageLocation: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'existing' }),
+        create: jest.fn(),
+      },
+    };
+    const attempt = createStorageLocation(prisma as never, scope, {
+      name: 'Acc',
+      code: 'zzacc-l',
+      type: LocationType.warehouse,
+    });
+    await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+    await expect(attempt).rejects.toMatchObject({
+      response: { code: 'LOCATION_CODE_EXISTS', field: 'code' },
+    });
+    expect(prisma.storageLocation.create).not.toHaveBeenCalled();
   });
 });

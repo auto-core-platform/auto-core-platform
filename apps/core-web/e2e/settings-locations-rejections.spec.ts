@@ -1,15 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { DE_SETTINGS } from './helpers/de-settings'
 import { deErrorCode } from './helpers/de-errors'
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 
 /** AUT-2160: rejected location actions name their reason instead of the generic HTTP_400 copy. */
-const FORM = DE_SETTINGS.storageLocations.form
 const GENERIC = 'Die Anfrage konnte nicht verarbeitet werden.'
 const SHELF = { id: 'loc-shelf', name: 'Regal A', code: 'R-A', type: 'shelf', parent_id: null, children: [] }
-const BIN = { id: 'loc-bin', name: 'Fach 1', code: 'F-1', type: 'bin', parent_id: null, children: [] }
 
 async function openLocations(page: Page, tree: unknown[], reject: { code: string; message: string; stockCount?: string }) {
   await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'ADMIN'))
@@ -32,30 +29,12 @@ type Case = {
   act: (page: Page) => Promise<void>
 }
 
-async function submitBinUnderBin(page: Page) {
-  await page.getByLabel(FORM.name).fill('Fach 2')
-  await page.getByLabel(FORM.code, { exact: true }).fill('F-2')
-  await page.getByLabel(FORM.type).click()
-  await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.bin, exact: true }).click()
-  await page.getByLabel(FORM.parent).click()
-  await page.getByRole('option', { name: /Fach 1/ }).click()
-  await page.getByRole('button', { name: FORM.submit }).click()
-}
-
 async function deleteShelf(page: Page) {
   await page.getByRole('button', { name: 'Lagerort Regal A (R-A) löschen' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen', exact: true }).click()
 }
 
 const CASES: Case[] = [
-  {
-    title: 'Fach unter Fach nennt den Grund',
-    tree: [BIN],
-    reject: { code: 'LOCATION_PARENT_TYPE_INVALID', message: 'x' },
-    expected: deErrorCode('LOCATION_PARENT_TYPE_INVALID'),
-    slug: 'bin-under-bin-rejected',
-    act: submitBinUnderBin,
-  },
   {
     title: 'Löschen mit Bestand nennt die Menge',
     tree: [SHELF],

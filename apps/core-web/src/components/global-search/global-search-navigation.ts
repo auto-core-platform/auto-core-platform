@@ -67,7 +67,6 @@ export function getSettingsSection(
   navigation: QuickActionSection,
   customFieldsEnabled = false,
   onlineBookingEnabled = false,
-  publicApiWriteEnabled = false,
 ): QuickActionSection {
   // Same rule as the settings page: only members who manage the team see the admin-only tabs.
   const canManage = can(context.access, 'member.read')
@@ -76,7 +75,7 @@ export function getSettingsSection(
   return {
     heading: i18n.t('nav:modules.settings'),
     items: [
-      ...getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled).filter((tab) => canReadTab(context.access, tab)).map((tab) => ({
+      ...getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access)).filter((tab) => canReadTab(context.access, tab)).map((tab) => ({
         href: getSettingsSectionPath(tab),
         icon: Settings,
         label: i18n.t(`settings:${SETTINGS_SECTION_META[tab].labelKey}`),
@@ -270,13 +269,12 @@ export function getPaletteSections(
   customFieldsEnabled = false,
   onlineBookingEnabled = false,
   tyrePrepareListEnabled = false,
-  publicApiWriteEnabled = false,
   currentLocation?: { pathname: string; search: string },
 ): QuickActionSection[] {
   if (!canOfferPaletteSections(context, query)) return []
 
   const navigation = getNavigationSection(context)
-  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled, publicApiWriteEnabled)] : []
+  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled)] : []
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(

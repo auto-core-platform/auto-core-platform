@@ -511,7 +511,7 @@ test.describe('Page content on a phone (AUT-752)', () => {
       })
     })
 
-    test('WHEN Settings → Datenimport is opened at 375 and 390 THEN source actions are visible without page overflow', async ({ page }, testInfo) => {
+    test('WHEN Settings → Datenimport → Quellsysteme verwalten is opened at 375 and 390 THEN source actions are visible without page overflow', async ({ page }, testInfo) => {
       const source = {
         id: 'src-1110',
         key: 'dms_export_extended_source_key',
@@ -537,6 +537,9 @@ test.describe('Page content on a phone (AUT-752)', () => {
       for (const width of PHONE_WIDTHS) {
         await page.setViewportSize({ width, height: 812 })
         await openSettingsAsAdmin(page, '/data-import')
+        await expect(page.getByRole('region', { name: deSettings.dataImport.sources.title })).toHaveCount(0)
+        await page.getByRole('button', { name: deSettings.dataImport.source.manageSources }).click()
+        await expect(page.getByRole('region', { name: deSettings.dataImport.sources.title })).toBeVisible()
 
         const bottomNav = page.locator('nav[aria-label]').last()
         const navBox = (await bottomNav.isVisible()) ? (await bottomNav.boundingBox()) : null

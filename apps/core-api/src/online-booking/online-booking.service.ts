@@ -166,8 +166,16 @@ export class OnlineBookingService {
             },
           })
         : null;
+    const site =
+      enabled && siteId
+        ? await this.prisma.site.findFirst({
+            where: { id: siteId, tenant_id: tenantId },
+            select: { slot_minutes: true },
+          })
+        : null;
     return {
       enabled,
+      slotMinutes: site?.slot_minutes ?? null,
       openRequestCount,
       siteId: enabled ? siteId : null,
       siteName: active?.name ?? null,

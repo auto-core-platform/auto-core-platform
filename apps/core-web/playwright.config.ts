@@ -14,6 +14,8 @@ const DEV_SERVER_SPECS = /(?:^|[\\/])(?:login|landing-demo-email-link|i18n-en-lo
 const PWA_SPECS = /(?:^|[\\/])pwa-shell\.spec\.ts$/
 /** Advisory screenshot suite (AUT-657), its own `visual` project under e2e/visual. */
 const VISUAL_SPECS = /\.visual\.spec\.ts$/
+/** Advisory perf harness (AUT-2268), its own `perf` project under e2e/perf; run with `npm run test:perf`. */
+const PERF_SPECS = /\.perf\.spec\.ts$/
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -57,7 +59,7 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       // Everything except the specs that the dev-server, pwa and visual projects below own.
-      testIgnore: [DEV_SERVER_SPECS, PWA_SPECS, VISUAL_SPECS],
+      testIgnore: [DEV_SERVER_SPECS, PWA_SPECS, VISUAL_SPECS, PERF_SPECS],
       // Titles tagged @mobile run in the chromium-mobile project below.
       grepInvert: /@mobile/,
     },
@@ -95,6 +97,14 @@ export default defineConfig({
         colorScheme: 'light',
         reducedMotion: 'reduce',
       },
+    },
+    {
+      name: 'perf',
+      testDir: './e2e/perf',
+      testMatch: PERF_SPECS,
+      retries: 0,
+      workers: 1,
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 

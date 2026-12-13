@@ -151,6 +151,23 @@ describe('CustomFieldsSettingsTab', () => {
     })
   })
 
+  it('AUT-2191: sends searchable and show_as_column for a TEXT field and hides the search option for NUMBER', async () => {
+    mockCreateRejects(new Error('stop'))
+    renderTab()
+    const copy = await openCreateDialog()
+    fireEvent.change(screen.getByLabelText(copy.label), { target: { value: 'Schlüsselnummer' } })
+    fireEvent.change(screen.getByLabelText(copy.purpose), { target: { value: 'Schlüssel' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'In Suche finden (Liste und Strg+K)' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Als Spalte anzeigen' }))
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+    await waitFor(() => expect(createdDefinitionPayload()).toMatchObject({ searchable: true, show_as_column: true }))
+
+    fireEvent.click(screen.getByRole('combobox', { name: copy.type }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Zahl' }))
+    expect(screen.queryByRole('checkbox', { name: 'In Suche finden (Liste und Strg+K)' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Als Spalte anzeigen' })).toBeInTheDocument()
+  })
+
   it('shows loadFailed message with retry button when loading definitions fails', async () => {
     mockFetchJsonWithAuth
       .mockRejectedValueOnce(new Error('HTTP 500'))

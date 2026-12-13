@@ -10,6 +10,7 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import { projectVehicleListOperationalFields } from '../common/projections/vehicle-entity.projection.js';
+import { buildCustomFieldSearchClauses } from '../custom-fields/custom-field-search.js';
 import {
   assertNoCustomFieldFiltersInOffsetMode,
   buildCustomFieldListFilters,
@@ -42,6 +43,7 @@ function buildVehicleListWhere(
   kind: VehicleKind | undefined,
   authorizedSiteIds: readonly string[],
   customFilters: Prisma.VehicleWhereInput[],
+  customSearch: Prisma.VehicleWhereInput[] = [],
 ): Prisma.VehicleWhereInput {
   const baseWhere = VehicleQueryBuilder.buildWhere(
     tenantId,
@@ -50,6 +52,11 @@ function buildVehicleListWhere(
     authorizedSiteIds,
   );
   const baseAnd = baseWhere.AND;
+  const searchOr: Prisma.VehicleWhereInput[] = [
+    ...(baseWhere.OR ?? []),
+    ...(legacyEntityIds.length ? [{ id: { in: legacyEntityIds } }] : []),
+    ...customSearch,
+  ];
   return {
     ...baseWhere,
     tenant_id: tenantId,
@@ -58,9 +65,7 @@ function buildVehicleListWhere(
       ...(Array.isArray(baseAnd) ? baseAnd : baseAnd ? [baseAnd] : []),
       ...customFilters,
     ],
-    ...(legacyEntityIds.length
-      ? { OR: [...(baseWhere.OR ?? []), { id: { in: legacyEntityIds } }] }
-      : {}),
+    ...(searchOr.length ? { OR: searchOr } : {}),
   };
 }
 
@@ -161,6 +166,7 @@ export class VehicleListService {
               query.vehicleKind,
               authorizedSiteIds,
               customFilters,
+              buildCustomFieldSearchClauses(activeDefs, query.search),
             ),
           },
           {
@@ -215,7 +221,7 @@ export class VehicleListService {
     customFields?: URLSearchParams,
   ) {
     const activeDefs =
-      this.customFields && customFields?.size
+      this.customFields && (customFields?.size || query.search)
         ? await this.customFields.loadVisibilityDefs(CustomFieldEntity.VEHICLE)
         : null;
     return this.scopeContext.read(
@@ -241,6 +247,7 @@ export class VehicleListService {
             query.vehicleKind,
             authorizedSiteIds,
             buildCustomFieldListFilters(activeDefs, customFields),
+            buildCustomFieldSearchClauses(activeDefs, query.search),
           ),
         );
       },

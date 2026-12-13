@@ -415,6 +415,35 @@ test.describe("Blueprint: webhook settings", () => {
     });
   }
 
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`without public_api_write the webhooks page explains it instead of redirecting (${viewport.name}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "ADMIN", false);
+      const { calls } = await mockWebhooks(page, [seeded]);
+      for (const overviewPath of ["/api/legal-entities", "/api/sites"]) {
+        await page.route(AutoCorePage.apiRouteMatcher(overviewPath), (route) =>
+          route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+        );
+      }
+      await openSettings(page, "/settings");
+      await expect(page.getByRole("link", { name: DE_SETTINGS.tabs.webhooks })).toBeVisible();
+      await page.goto("/settings/webhooks");
+      await expect(page).toHaveURL(/\/settings\/webhooks$/);
+      const notice = page.getByTestId("webhooks-not-enabled");
+      await expect(notice).toContainText(W.notEnabled.title);
+      await expect(notice).toContainText(W.notEnabled.message);
+      await expect(page.getByTestId("webhook-row")).toHaveCount(0);
+      await noHorizontalOverflow(page);
+      expect(calls).toHaveLength(0);
+      expect(errors).toEqual([]);
+      await testInfo.attach(`webhooks-not-enabled-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+  }
+
   test("a mechanic gets no webhook tab and is sent back to the overview", async ({ page }, testInfo) => {
     await enableFlag(page, "TECH", true);
     const { calls } = await mockWebhooks(page, [seeded]);

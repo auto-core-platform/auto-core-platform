@@ -1226,7 +1226,7 @@ export class WorkshopKpiReportsService {
           tenant_id: tenantId,
           site_id: query.siteId,
           status: CreditNoteStatus.FINALIZED,
-          date: { gte: dateOnly(query.from), lte: dateOnly(query.to) },
+          date: { gte: rangeStart, lt: rangeEnd },
           original_invoice: {
             is: {
               tenant_id: tenantId,

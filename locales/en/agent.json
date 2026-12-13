@@ -43,6 +43,7 @@
     "lineQuantity": "Qty",
     "lineUnitPrice": "Unit price",
     "lineTypePart": "Part",
+    "lineTitle": "{{type}}: {{name}} · {{amount}}",
     "lineTypeLabor": "Labor",
     "lineTypeFee": "Fee",
     "previewDiff": "Preview / Diff",

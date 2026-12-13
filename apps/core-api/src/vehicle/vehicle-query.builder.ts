@@ -83,9 +83,9 @@ export class VehicleQueryBuilder {
     }
 
     // Same normalisation as the global search (AUT-662): "W 12345AB" / "w12345ab" find "W-12345AB",
-    // and a VIN typed with spaces still matches.
+    // and a VIN typed with spaces or hyphens still matches.
     const plateNormalized = normalizePlate(search);
-    const vinCompact = search.replace(/\s+/g, '');
+    const vinCompact = search.replace(/[\s-]+/g, '');
     const normalizedFilters: Prisma.VehicleWhereInput[] = [];
     if (plateNormalized) {
       normalizedFilters.push({

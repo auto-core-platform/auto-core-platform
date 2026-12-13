@@ -215,6 +215,20 @@ describe('invoice list cursor helpers', () => {
     });
   });
 
+  it('WHEN it is 00:30 Vienna THEN an invoice due yesterday is overdue (cut-off is the Vienna day, not the UTC day)', () => {
+    const justAfterViennaMidnight = new Date('2030-06-14T22:30:00.000Z');
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, justAfterViennaMidnight, ['inv-1']);
+    expect(where.AND).toContainEqual({
+      OR: [
+        {
+          status: { in: ['FINALIZED', 'ISSUED'] },
+          due_date: { lt: new Date('2030-06-15T00:00:00.000Z') },
+          id: { in: ['inv-1'] },
+        },
+      ],
+    });
+  });
+
   it('WHEN the status is OPEN THEN only issued or finalized invoices with a balance match, without a due date condition', () => {
     const where = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW, ['inv-1']);
     expect(where.AND).toContainEqual({

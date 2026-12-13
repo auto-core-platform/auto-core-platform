@@ -383,6 +383,10 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   label: string
   /** Palette label when it depends on the record. The page button should use the same text. */
   labelFor?: (record: TRecord) => string
+  /** Cmd+K label when the page button is shorter than the search term users type (e.g. "Fahrzeug" vs "Fahrzeug anlegen"). */
+  paletteLabel?: string
+  /** Extra Cmd+K search terms (verbs, synonyms), space separated; they match but are not displayed. */
+  searchKeywords?: string
   kind?: EntityActionKind
   icon?: LucideIcon
   /** Single-letter shortcut when a list row is focused (AUT-694). */
