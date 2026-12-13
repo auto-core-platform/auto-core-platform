@@ -84,8 +84,8 @@ function PickerlExportButton({
 }
 
 type PickerlDueDialogsProps = {
-  recordPickerlVehicleId: string | null
-  setRecordPickerlVehicleId: (id: string | null) => void
+  recordPickerlVehicle: { id: string; plate: string } | null
+  setRecordPickerlVehicle: (vehicle: { id: string; plate: string } | null) => void
   intakeVehicleId: string | null
   setIntakeVehicleId: (id: string | null) => void
   hideVehicle: PickerlDueRow | null
@@ -95,8 +95,8 @@ type PickerlDueDialogsProps = {
 }
 
 function PickerlDueDialogs({
-  recordPickerlVehicleId,
-  setRecordPickerlVehicleId,
+  recordPickerlVehicle,
+  setRecordPickerlVehicle,
   intakeVehicleId,
   setIntakeVehicleId,
   hideVehicle,
@@ -106,11 +106,12 @@ function PickerlDueDialogs({
 }: PickerlDueDialogsProps) {
   return (
     <>
-      {recordPickerlVehicleId && (
+      {recordPickerlVehicle && (
         <RecordPickerlDialog
-          vehicleId={recordPickerlVehicleId}
-          open={!!recordPickerlVehicleId}
-          onOpenChange={(open) => !open && setRecordPickerlVehicleId(null)}
+          vehicleId={recordPickerlVehicle.id}
+          plate={recordPickerlVehicle.plate}
+          open
+          onOpenChange={(open) => !open && setRecordPickerlVehicle(null)}
         />
       )}
 
@@ -178,13 +179,13 @@ type PickerlDueColumnsArgs = {
   unhide: Parameters<typeof buildPickerlDueColumns>[0]['onUnhide']
   setHideVehicle: (row: PickerlDueRow | null) => void
   setContactVehicle: (row: PickerlDueRow | null) => void
-  setRecordPickerlVehicleId: (id: string | null) => void
+  setRecordPickerlVehicle: (vehicle: { id: string; plate: string } | null) => void
   setIntakeVehicleId: (id: string | null) => void
 }
 
 function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
   const { hiddenView, canManagePickerl, emDash, t, unhide } = args
-  const { setHideVehicle, setContactVehicle, setRecordPickerlVehicleId, setIntakeVehicleId } = args
+  const { setHideVehicle, setContactVehicle, setRecordPickerlVehicle, setIntakeVehicleId } = args
   const openOrder = useOpenPickerlOrder()
   const columns = useMemo(
     () =>
@@ -195,11 +196,11 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
         emDash,
         canManagePickerl,
         onRecordContact: setContactVehicle,
-        onRecordPickerl: setRecordPickerlVehicleId,
+        onRecordPickerl: (row) => setRecordPickerlVehicle({ id: row.id, plate: row.plate }),
         onOpenOrder: openOrder.request,
         onCreateOrder: setIntakeVehicleId,
       }).filter((column) => hiddenView || column.id !== 'hidden'),
-    [canManagePickerl, emDash, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicleId, t, unhide],
+    [canManagePickerl, emDash, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicle, t, unhide],
   )
   return { columns, openOrder }
 }
@@ -240,7 +241,7 @@ export default function PickerlDueList() {
   )
   const { data: responseData, isLoading } = pickerlQuery
 
-  const [recordPickerlVehicleId, setRecordPickerlVehicleId] = useState<string | null>(null)
+  const [recordPickerlVehicle, setRecordPickerlVehicle] = useState<{ id: string; plate: string } | null>(null)
   const [intakeVehicleId, setIntakeVehicleId] = useState<string | null>(null)
   const [contactVehicle, setContactVehicle] = useState<PickerlDueRow | null>(null)
   const [hideVehicle, setHideVehicle] = useState<PickerlDueRow | null>(null)
@@ -264,7 +265,7 @@ export default function PickerlDueList() {
     unhide,
     setHideVehicle,
     setContactVehicle,
-    setRecordPickerlVehicleId,
+    setRecordPickerlVehicle,
     setIntakeVehicleId,
   })
 
@@ -320,8 +321,8 @@ export default function PickerlDueList() {
       />
 
       <PickerlDueDialogs
-        recordPickerlVehicleId={recordPickerlVehicleId}
-        setRecordPickerlVehicleId={setRecordPickerlVehicleId}
+        recordPickerlVehicle={recordPickerlVehicle}
+        setRecordPickerlVehicle={setRecordPickerlVehicle}
         intakeVehicleId={intakeVehicleId}
         setIntakeVehicleId={setIntakeVehicleId}
         hideVehicle={hideVehicle}

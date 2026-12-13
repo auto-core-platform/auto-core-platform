@@ -20,6 +20,8 @@ import { pickerlSuggestionReason, useNextPickerlSuggestion } from './pickerl-sug
 
 type RecordPickerlDialogProps = {
   vehicleId: string
+  /** Shown in the title so the user sees which vehicle the sticker is for. */
+  plate?: string
   open: boolean
   initialInspectedOn?: string
   /** Task the record belongs to when the caller already knows it (task completion flow). */
@@ -64,6 +66,7 @@ function buildRecordPayload(
 
 export function RecordPickerlDialog({
   vehicleId,
+  plate,
   open,
   initialInspectedOn,
   workshopTaskId,
@@ -119,7 +122,7 @@ export function RecordPickerlDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('vehicles:recordPickerlDialog.title')}</DialogTitle>
+          <DialogTitle>{plate ? t('vehicles:recordPickerlDialog.titleWithPlate', { plate }) : t('vehicles:recordPickerlDialog.title')}</DialogTitle>
         </DialogHeader>
         <div className='grid gap-4 py-2'>
           <PickerlOpenOrder link={orderLink} />

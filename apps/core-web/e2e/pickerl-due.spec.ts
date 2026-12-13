@@ -793,7 +793,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
   })
 })
 
-test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
+test.describe('Neue Plakette eintragen: suggested next plaque (AUT-1803)', () => {
   function localToday() {
     const now = new Date()
     const month = String(now.getMonth() + 1).padStart(2, '0')
@@ -842,8 +842,9 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
     await expect(page.getByText(plate).first()).toBeVisible()
-    await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
+    await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: `Neue Plakette eintragen · ${plate}` })).toBeVisible()
   }
 
   test('prefill and reason stay usable at 375px', async ({ page }, testInfo) => {
@@ -860,6 +861,15 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     const save = await page.getByRole('button', { name: 'Speichern' }).boundingBox()
     expect(save?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('pickerl-record-suggestion-mobile-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('dialog title names the action and the plate (AUT-1818)', async ({ page }, testInfo) => {
+    await openRecordDialog(page, null)
+    await expect(page.getByRole('button', { name: 'Kontakt erfassen' }).first()).toBeVisible()
+    await testInfo.attach('pickerl-record-dialog-title-plate-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
