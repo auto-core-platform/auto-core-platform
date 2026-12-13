@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockBay, createMockCustomer, createMockEmployee, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockBay, createMockCustomer, createMockEmployee, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-2037: mechanic and promised-date pickers in "Auftragsinfo" show their value untruncated. */
 const ORDER_ID = 'wo-info-width-2037'
@@ -36,7 +36,41 @@ async function openOrder(page: Page) {
     ),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  const empty: Array<[string, unknown]> = [
+    ['/api/saved-views', []],
+    ['/api/settings/catalog-providers', []],
+    ['/api/finance/settings', {}],
+    ['/api/tyre-sets/by-vehicle/veh-123', []],
+    ['/api/vehicles/veh-123/inspection-records', []],
+    ['/api/vehicles/veh-123/notices', []],
+    ['/api/workshop-orders/inspection-device-sources', { data: [] }],
+    [`/api/workshop-orders/${ORDER_ID}/tyre-measurements`, { data: [] }],
+    [`/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`, { data: [] }],
+    [`/api/workshop-orders/${ORDER_ID}/measurements`, { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } }],
+    [`/api/workshop/orders/${ORDER_ID}/communications`, { data: [] }],
+    [`/api/workshop/orders/${ORDER_ID}/mechanic-findings`, []],
+  ]
+  for (const [path, body] of empty) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body)))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}`), (route) => route.fulfill(json(createMockVehicle({ id: order.vehicle.id }))))
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+}
+
+/** Console errors, page errors and failed or >= 400 `/api/` responses. */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/')) errors.push(`requestfailed: ${request.url()}`)
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400 && response.url().includes('/api/')) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
+  return errors
 }
 
 async function expectUntruncated(page: Page, testId: string) {
@@ -53,11 +87,13 @@ for (const width of [1024, 1440]) {
     test.use({ viewport: { width, height: 900 } })
 
     test('WHEN the order info card is shown THEN mechanic and promised date are fully readable', async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
       await openOrder(page)
       await expect(page.getByTestId('assigned-tech-select')).toContainText(MECHANIC_NAME)
-      await expect(page.getByTestId('order-date-picker')).not.toContainText('…')
       await expectUntruncated(page, 'assigned-tech-select')
       await expectUntruncated(page, 'order-date-picker')
+      await page.waitForLoadState('networkidle')
+      expect(errors).toEqual([])
       await page.getByTestId('assigned-tech-select').scrollIntoViewIfNeeded()
       await testInfo.attach(`aut2037-order-info-pickers-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
