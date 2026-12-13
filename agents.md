@@ -10,3 +10,10 @@ Work in this repository. Implement only the requested change.
 ## E2E screenshots
 
 - Before writing or changing Playwright `testInfo.attach` screenshots in `apps/core-web/e2e`, or filling the PR body "Screenshots:" line, follow `.claude/skills/e2e-screenshots/SKILL.md`.
+
+## Modern Web Guidance (optional)
+
+- Optional reference for new UI building blocks and UX concepts; not mandatory for coding agents. Pinned, never `@latest`:
+  `npx -y modern-web-guidance@1.0.3 search "<2-5 English words>"`, then `npx -y modern-web-guidance@1.0.3 retrieve <id>`.
+- Search terms carry no framework or product names.
+- Some guides need newer browser features: check iOS Safari 16 support before using a guide.
