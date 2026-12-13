@@ -36,7 +36,7 @@ export function newWheel(position: Wheel['position'], initial?: Measurement): Wh
   }
 }
 
-/** The set's season is inherited by every wheel; without a set the last measurement proposes it. Never a silent default. */
+/** The set's season is inherited by every wheel; a caller can propose one (mounted set, else calendar), else the last measurement does. Without any, the form asks. */
 export function getInitialFormValues(initial?: Measurement, season?: Season, suggestedSeason?: Season): TyreMeasurementValues {
   return {
     weightClass: initial?.weightClass ?? 'UP_TO_3500_KG',

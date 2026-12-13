@@ -20,6 +20,7 @@ const ORDER_ENDPOINT = `/api/workshop-orders/${ORDER_ID}/tyre-measurements`
 const CHECK_IN_ENDPOINT = `/api/workshop-check-ins/${CHECK_IN_ID}/tyre-measurements`
 const HOTEL_ENDPOINT = `/api/tyre-sets/${TYRE_SET_ID}/inspect`
 const report = deWorkshop.tyreReport
+const TASK_ID = '80400000-0000-4000-8000-000000000005'
 const POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const
 
 type Measurement = typeof measurement
@@ -42,6 +43,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
   }
   let hotelStatus = 'IN_STORAGE'
   let mountedSets: unknown[] = []
+  let hasHistory = true
   let failSaves = false
   const submissions: Submission[] = []
   const forbiddenOrderFetches: string[] = []
@@ -115,7 +117,10 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
       }
       return json({ data: uploadedOrderMedia })
     }
-    if ([ORDER_ENDPOINT, CHECK_IN_ENDPOINT].includes(endpoint)) return json(createMockListResponse([latest]))
+    if ([ORDER_ENDPOINT, CHECK_IN_ENDPOINT].includes(endpoint)) return json(createMockListResponse(hasHistory ? [latest] : []))
+    if (endpoint === `/api/mechanic/tasks/${TASK_ID}`) {
+      return json({ taskId: TASK_ID, taskTitle: 'Reifen', taskStatus: 'IN_PROGRESS', orderId: ORDER_ID, orderNumber: 'WO-2026-0003', vehicle: { id: VEHICLE_ID, make: 'VW', model: 'Golf', year: 2018, plate: 'W-SYNTH-804' }, hasOpenLaborEntry: false, odometer: null, lineItems: [], partLines: [] })
+    }
     if (endpoint === `/api/workshop/orders/${ORDER_ID}`) {
       if (role === 'TECH') {
         forbiddenOrderFetches.push(endpoint)
@@ -149,7 +154,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     return json(createMockListResponse([]))
   })
   await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
-  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setFailSaves: (fail: boolean) => { failSaves = fail }, setHotelStatus: (status: string) => { hotelStatus = status }, mountSet: (season: string) => { mountedSets = [{ ...tyreSet(), status: 'ON_VEHICLE', season }] },
+  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setFailSaves: (fail: boolean) => { failSaves = fail }, setHotelStatus: (status: string) => { hotelStatus = status }, dropHistory: () => { hasHistory = false }, mountSet: (season: string) => { mountedSets = [{ ...tyreSet(), status: 'ON_VEHICLE', season }] },
     setStatuses: (statuses: Partial<Record<(typeof POSITIONS)[number], 'GOOD' | 'RECOMMENDED' | 'URGENT'>>, worstStatus: 'RECOMMENDED' | 'URGENT') => {
       latest = {
         ...latest,
@@ -458,6 +463,51 @@ test.describe('Synthetic tyre reports', () => {
     await expect(dialog).not.toBeVisible()
     expect(state.submissions).toHaveLength(1)
     expect(state.submissions[0].body.wheels.map((wheel) => wheel.season)).toEqual(['WINTER', 'WINTER', 'WINTER', 'WINTER'])
+  })
+
+  test('TECH opened from a task without a previous measurement finds the mounted season prefilled', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const state = await mockTyreReport(page, 'TECH', false, false)
+    state.dropHistory()
+    state.mountSet('WINTER')
+    const localeReady = waitForDeNamespace(page, 'workshop', 1000)
+    await new AutoCorePage(page, report.title).navigate(`${ORDER_PATH}?action=recordTyreMeasurement&taskId=${TASK_ID}`)
+    await localeReady
+
+    const dialog = page.getByRole('dialog', { name: report.record })
+    await expect(dialog.getByLabel(report.fields.season, { exact: true })).toHaveValue('WINTER')
+    await fillTreads(dialog)
+    await testInfo.attach('tyre-season-prefilled-task-no-history-tech-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: report.save, exact: true }).click()
+    await expect(dialog).not.toBeVisible()
+    expect(state.requestedPaths).toContain(`/api/mechanic/tasks/${TASK_ID}`)
+    expect(state.submissions[0].body.wheels.map((wheel) => wheel.season)).toEqual(['WINTER', 'WINTER', 'WINTER', 'WINTER'])
+  })
+
+  test('check-in without a previous measurement names the missing season', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const state = await mockTyreReport(page)
+    state.dropHistory()
+    const localeReady = waitForDeNamespace(page, 'workshop', 1000)
+    await new AutoCorePage(page, report.title).navigate(`${ORDER_PATH}/check-in`)
+    await localeReady
+    await page.getByTestId('check-in-next').click()
+    await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: report.save, exact: true }) })
+    await fillTreads(form)
+    await form.getByRole('button', { name: report.save, exact: true }).click()
+    const season = form.getByLabel(report.fields.season, { exact: true })
+    await expect(season).toHaveAttribute('aria-invalid', 'true')
+    await expect(form.getByText(report.seasonRequired, { exact: true })).toBeVisible()
+    await expect(form.getByText(report.invalidField, { exact: true })).toHaveCount(0)
+    expect(state.submissions).toHaveLength(0)
+    await testInfo.attach('tyre-season-required-check-in-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   for (const [locale, localeWorkshop] of [['de', deWorkshop]] as const) {
