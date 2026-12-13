@@ -172,7 +172,7 @@ async function seedTenantWideProposals(
   proposals: AgentProposalService,
 ) {
   const salesOrder = await ctx.prisma.salesOrder.findFirst({
-    where: { tenant_id: ctx.tenantId },
+    where: { tenant_id: ctx.tenantId, site_id: ctx.sites.main },
     orderBy: { createdAt: 'asc' },
     select: { id: true },
   });
