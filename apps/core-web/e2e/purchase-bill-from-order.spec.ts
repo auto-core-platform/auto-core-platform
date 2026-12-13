@@ -52,7 +52,14 @@ async function mockBackend(page: Page) {
     payments: [],
     document: null,
   }
-  const state = { created: null as unknown }
+  const state = { created: null as { items?: Array<{ purchaseOrderItemId?: string }> } | null, uploads: 0 }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/document`), (route) => {
+    if (route.request().method() === 'POST') {
+      state.uploads += 1
+      return route.fulfill(json({ filename: 'beleg.pdf', contentType: 'application/pdf', sizeBytes: 1, uploadedAt: new Date().toISOString() }))
+    }
+    return route.fulfill(json({ message: 'none' }, 404))
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) =>
     route.fulfill(
       json([
@@ -95,6 +102,8 @@ for (const width of [375, 1280]) {
       await expect(page).toHaveURL(new RegExp(`/purchase-bills/new\\?vendorId=${VENDOR_ID}&poId=${PO_ID}$`))
       await expect(page.getByRole('combobox').first()).toContainText('Teile Beispiel GmbH')
       await expect(page.getByLabel(DE_FINANCE.purchaseBills.form.vendorBillNumber)).toBeVisible()
+      await expect(page.getByTestId('purchase-bill-document-input')).toBeAttached()
+      await expect(page.getByRole('region', { name: DE_FINANCE.purchaseBills.document.title }).getByText(DE_FINANCE.purchaseBills.document.choose)).toBeVisible()
       await expect(page.getByRole('checkbox', { name: /PO-2431/ })).toBeChecked()
       await expect(page.getByRole('checkbox', { name: /PO-OTHER-2431/ })).not.toBeChecked()
       await expect(page.locator('input[value="Bremsscheibe"], :text("Bremsscheibe")').first()).toBeVisible()
@@ -111,12 +120,15 @@ for (const width of [375, 1280]) {
       await expect(page.getByRole('checkbox', { name: /PO-2431/ })).toBeChecked()
 
       await page.getByLabel(DE_FINANCE.purchaseBills.form.vendorBillNumber).fill('RE-2431')
+      await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') })
+      await expect(page.getByText('beleg.pdf')).toBeVisible()
       await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click()
 
       await expect(page).toHaveURL(new RegExp(`/purchase-bills/${BILL_ID}$`))
       await expect(page.getByTestId('purchase-bill-document-input')).toBeAttached()
       await expect(page.getByRole('region', { name: DE_FINANCE.purchaseBills.document.title }).getByText(DE_FINANCE.purchaseBills.document.choose)).toBeVisible()
-      expect(state.created).not.toBeNull()
+      expect(state.created?.items?.map((l) => l.purchaseOrderItemId)).toEqual(['poi-2431'])
+      expect(state.uploads).toBe(1)
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 })
       await testInfo.attach(`bill-from-order-saved-detail-upload-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])

@@ -38,6 +38,7 @@ import {
 import type { BillLine, StagedBillItem } from '../types'
 import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
+import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
 import { usePresetReceipt } from './usePresetReceipt'
 
 export type PurchaseBillFormProps = {
@@ -355,6 +356,8 @@ export async function executeCreatePurchaseBillDraft(params: {
   lines: BillLine[]
   vendorTerms?: VendorPaymentTerms | null
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
+  /** Original document staged on the new-bill form; uploaded right after the draft exists. */
+  documentFile?: File | null
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
@@ -375,6 +378,11 @@ export async function executeCreatePurchaseBillDraft(params: {
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
+    if (params.documentFile) {
+      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFile).catch(() =>
+        toast.error(i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' })),
+      )
+    }
     params.onSuccess(result)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.createFailed', { ns: 'finance' }), {
@@ -676,6 +684,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     formatDocumentTotalInput(initialData?.document_total),
   )
   const [receiptFilter, setReceiptFilter] = useState('')
+  const [documentFile, setDocumentFile] = useState<File | null>(null)
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
 
@@ -802,6 +811,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
       lines: linesManager.lines,
       vendorTerms: vendorData.selectedVendor,
       createMutation,
+      documentFile,
       onSuccess,
       setIsCreating,
     })
@@ -851,6 +861,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     setDueDate,
     documentTotal,
     setDocumentTotal,
+    documentFile,
+    setDocumentFile,
     totalDifference,
     receiptFilter,
     setReceiptFilter,

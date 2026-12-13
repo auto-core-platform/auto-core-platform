@@ -24,6 +24,14 @@ function documentUrl(invoiceId: string): string {
     return `/api/purchase-invoices/${invoiceId}/document`
 }
 
+/** Uploads the file of a bill that was just created (no cache to refresh yet). */
+export async function uploadNewPurchaseInvoiceDocument(invoiceId: string, file: File): Promise<void> {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    const response = await fetchWithAuth(documentUrl(invoiceId), { method: 'POST', body: form })
+    if (!response.ok) await throwHttpError(response)
+}
+
 /** Attaches or replaces the original supplier document of a draft bill. */
 export function useUploadPurchaseInvoiceDocument(invoiceId: string) {
     const queryClient = useQueryClient()
