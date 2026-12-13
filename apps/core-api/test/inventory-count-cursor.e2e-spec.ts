@@ -157,8 +157,8 @@ describe('Inventory count cursor list (AUT-2135 e2e)', () => {
     ).toHaveLength(2);
     const dated = {
       status: 'COMPLETED',
-      effectiveFrom: '2025-01-01',
-      effectiveTo: '2025-12-31',
+      effectiveFrom: new Date(Date.UTC(2025, 0, 1)).toISOString().slice(0, 10),
+      effectiveTo: new Date(Date.UTC(2025, 11, 31)).toISOString().slice(0, 10),
     };
     expect((await list(dated).expect(200)).body.data).toHaveLength(1);
     expect((await count(dated).expect(200)).body).toMatchObject({

@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
+import { mockCursorList } from './cursor-list-mock';
 import { DE_SETTINGS } from '../helpers/de-settings';
 import { A11Y_SMOKE_IDS, A11Y_SMOKE_PATHS_BY_NAME } from './a11y-smoke-route-paths';
 import inventoryDe from '../../../../locales/de/inventory.json' with { type: 'json' };
@@ -423,9 +424,10 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     name: 'inventory counts list',
     path: A11Y_SMOKE_PATHS_BY_NAME['inventory counts list'],
     mock: async (page) => {
-      await mockApi(page, '/api/inventory-counts', [
-        createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 }),
-      ]);
+      await mockCursorList(page, {
+        path: '/api/inventory-counts',
+        rows: [createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 })],
+      });
     },
     ready: titleReady(inventoryDe.inventoryCounts.list.title),
   },
