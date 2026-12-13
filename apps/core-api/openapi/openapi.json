@@ -51548,6 +51548,10 @@
             "type": "boolean",
             "description": "Confirms a reading far above the last known odometer of the vehicle."
           },
+          "confirmEarlyHandover": {
+            "type": "boolean",
+            "description": "Confirms a hand-over well before the planned start; the start moves to now."
+          },
           "fuelOut": {
             "type": "number",
             "minimum": 0,

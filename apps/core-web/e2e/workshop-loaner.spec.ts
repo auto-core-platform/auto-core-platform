@@ -330,6 +330,71 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(problems).toEqual([])
   })
 
+  test.describe('AUT-2019: early hand-over', () => {
+    async function openEarlyHandOver(page: Page, handOver: (body: Record<string, unknown>) => { status: number; body: unknown }) {
+      const plannedFrom = new Date(Date.now() + 24 * 3_600_000).toISOString()
+      const plannedTo = new Date(Date.now() + 34 * 3_600_000).toISOString()
+      const early = { ...mockBookings.data[0], plannedFrom, plannedTo }
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [early] }) })
+      })
+      const bodies: Record<string, unknown>[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        bodies.push(body)
+        const result = handOver(body)
+        await route.fulfill({ status: result.status, contentType: 'application/json', body: JSON.stringify(result.body) })
+      })
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      await page.getByLabel('Kilometerstand').fill('15000')
+      await page.getByLabel('Tankfüllung (%)').fill('80')
+      await page.getByLabel('Führerschein geprüft').check()
+      return bodies
+    }
+
+    test('hand-over of tomorrow\'s reservation needs the confirmation and then moves the start (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackBrowserErrors(page, 400)
+      const bodies = await openEarlyHandOver(page, () => ({ status: 201, body: { ...mockBookings.data[0], status: 'HANDED_OVER' } }))
+
+      await expect(page.getByTestId('handover-early-confirm')).toContainText('Beginn auf jetzt setzen')
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Bitte bestätigen: Beginn wird auf jetzt gesetzt')).toBeVisible()
+      expect(bodies).toHaveLength(0)
+      await testInfo.attach('loaner-early-handover-confirm-required-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByLabel(/Beginn auf jetzt setzen/).check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect.poll(() => bodies[0]?.confirmEarlyHandover).toBe(true)
+      expect(problems).toEqual([])
+    })
+
+    test('an overlap caused by the earlier start is reported (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await openEarlyHandOver(page, () => ({
+        status: 409,
+        body: { code: 'LOANER_BOOKING_OVERLAP', message: 'overlap', bookedFrom: '10.10.2026 10:00', bookedTo: '10.10.2026 18:00' },
+      }))
+
+      await page.getByLabel(/Beginn auf jetzt setzen/).check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Der Wagen ist von 10.10.2026 10:00 bis 10.10.2026 18:00 bereits gebucht.')).toBeVisible()
+      await testInfo.attach('loaner-early-handover-overlap-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  })
+
   test('AUT-2014: hand-over of a vehicle without known damage shows the empty state (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupLoanerRoutes(page)

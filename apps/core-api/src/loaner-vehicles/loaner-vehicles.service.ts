@@ -38,6 +38,7 @@ import {
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
+import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 import {
   assertHandOverOdometerPlausible,
   findLoanerLastOdometer,
@@ -58,6 +59,7 @@ import {
   loanerOrderCustomerMismatchException,
   loanerOrderNotOpenException,
   loanerOverlapException,
+  loanerEarlyHandoverConfirmRequiredException,
   loanerReturnBeforeHandoverException,
   loanerVehicleCustomerOwnedException,
   loanerVehicleOnLoanException,
@@ -829,8 +831,24 @@ export class LoanerVehiclesService {
     );
 
     const now = getLoanerNow();
+    const early = isEarlyLoanerHandover(existing.planned_from, now);
+    if (early && !dto.confirmEarlyHandover) {
+      throw loanerEarlyHandoverConfirmRequiredException(existing.planned_from);
+    }
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        if (early) {
+          const conflict = await this.findOverlappingPeriod(tx, {
+            tenantId,
+            vehicleId: existing.loaner_vehicle_id,
+            from: now,
+            to: existing.planned_to,
+            excludeBookingId: id,
+          });
+          if (conflict) {
+            throw loanerOverlapException(conflict);
+          }
+        }
         const result = await tx.loanerBooking.updateMany({
           where: {
             tenant_id: tenantId,
@@ -841,6 +859,7 @@ export class LoanerVehiclesService {
           data: {
             status: LoanerBookingStatus.HANDED_OVER,
             handed_over_at: now,
+            ...(early && { planned_from: now }),
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,

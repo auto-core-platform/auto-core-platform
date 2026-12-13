@@ -495,6 +495,7 @@
   "LOANER_ODOMETER_IN_INVALID": "Der Kilometerstand muss mindestens {{minOdometer}} sein (Stand bei Übergabe).",
   "LOANER_PERIOD_END_IN_PAST": "Das Ende der Buchung liegt in der Vergangenheit. Bitte Zeitraum prüfen.",
   "LOANER_ODOMETER_OUT_BELOW_LAST": "Der Kilometerstand muss mindestens {{minOdometer}} sein (letzter bekannter Stand).",
+  "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": "Die Reservierung beginnt erst am {{plannedFrom}}. Bitte bestätigen, dass der Beginn auf jetzt gesetzt wird.",
   "LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED": "Der Kilometerstand liegt über 1.000 km über dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
   "LOANER_ALREADY_RETURNED": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",
   "LOANER_INVALID_HANDOVER_STATE": "Nur reservierte Buchungen können übergeben oder geändert werden.",
