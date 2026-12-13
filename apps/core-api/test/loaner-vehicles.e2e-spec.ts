@@ -1345,6 +1345,7 @@ describe('Loaner vehicles (e2e)', () => {
 
     await patchVehicle({ prepareAfterReturn: true }).expect(200);
     try {
+      moveClockToStart(first);
       await handOver(first.id, 4000).expect(201);
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${first.id}/return`)
@@ -1358,6 +1359,7 @@ describe('Loaner vehicles (e2e)', () => {
         .expect(200);
       expect(prepared.body.status).toBe('PREPARATION');
 
+      moveClockToStart(second);
       const blocked = await handOver(second.id, 4100).expect(400);
       expect(blocked.body.code).toBe(LOANER_FLEET_NOT_BOOKABLE);
 
@@ -1373,6 +1375,7 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-12-01T08:00:00.000Z',
       plannedTo: '2026-12-05T18:00:00.000Z',
     });
+    moveClockToStart(booking);
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
