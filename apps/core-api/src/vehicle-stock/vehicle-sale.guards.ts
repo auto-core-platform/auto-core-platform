@@ -198,6 +198,7 @@ export function buildDraftUpdateData(
       dto.sale_price !== undefined
         ? new Prisma.Decimal(dto.sale_price)
         : undefined,
+    seller_employee_id: dto.seller_employee_id,
     ...warrantyFields,
   };
   if (isRetargeting) {

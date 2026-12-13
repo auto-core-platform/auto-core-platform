@@ -1,5 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 
+export const INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE =
+  'INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE';
+export const INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION =
+  'INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION';
+
 export type VehicleInspectionRecordFieldInput = {
   inspected_on: string;
   plaketten_valid_until_year: number;
@@ -34,7 +39,10 @@ export function assertVehicleInspectionRecordFields(
 
   const referenceCalendarDay = calendarDateInTimeZone(referenceDate);
   if (dto.inspected_on > referenceCalendarDay) {
-    throw new BadRequestException('inspected_on cannot be in the future');
+    throw new BadRequestException({
+      code: INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE,
+      message: 'inspected_on cannot be in the future',
+    });
   }
 
   const dueOrdinal = yearMonthOrdinal(
@@ -46,8 +54,9 @@ export function assertVehicleInspectionRecordFields(
     inspectedOn.getUTCMonth() + 1,
   );
   if (dueOrdinal < inspectedOrdinal) {
-    throw new BadRequestException(
-      'plaketten_valid_until cannot be before the inspection month',
-    );
+    throw new BadRequestException({
+      code: INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION,
+      message: 'plaketten_valid_until cannot be before the inspection month',
+    });
   }
 }

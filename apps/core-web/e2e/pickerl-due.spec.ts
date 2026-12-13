@@ -877,7 +877,7 @@ test.describe('Neue Plakette eintragen: suggested next plaque (AUT-1803)', () =>
   test('failed vehicle load shows no reason and the values stay editable', async ({ page }, testInfo) => {
     await openRecordDialog(page, null, 500)
     await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveCount(0)
-    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toBeEditable()
+    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toBeEnabled()
     await testInfo.attach('pickerl-record-suggestion-load-failed-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

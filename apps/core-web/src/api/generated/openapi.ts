@@ -15590,6 +15590,11 @@ export interface components {
         CreateVehicleSaleDto: {
             vehicle_id: string;
             customer_id: string;
+            /**
+             * Format: uuid
+             * @description Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.
+             */
+            seller_employee_id?: string | null;
             sale_price: number;
             /** Format: date */
             contract_concluded_at?: string;
@@ -15612,6 +15617,11 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+            /**
+             * Format: uuid
+             * @description Responsible salesperson (employee). Null clears it.
+             */
+            seller_employee_id?: string | null;
             /** Format: date */
             contract_concluded_at?: string | null;
             /** Format: date */
@@ -15697,6 +15707,8 @@ export interface components {
             /** Format: date */
             presumption_ends_on: string | null;
             gewaehrleistung_rule_version: string | null;
+            /** @description Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none. */
+            garantie_months: number | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
@@ -15786,6 +15798,16 @@ export interface components {
             days_to_sell: number | null;
             margin_taxed: boolean;
             site_id: string | null;
+            seller_employee_id: string | null;
+            seller_name: string | null;
+        };
+        VehicleStockMarginSellerTotalsDto: {
+            seller_employee_id: string | null;
+            seller_name: string | null;
+            count: number;
+            gross_margin_known_count: number;
+            gross_margin_total: string;
+            sale_price_total: string;
         };
         VehicleStockMarginReportTotalsDto: {
             count: number;
@@ -15802,6 +15824,7 @@ export interface components {
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
+            by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
         };
         VehicleStockMarginReportResponseDto: {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
@@ -17517,6 +17540,8 @@ export interface components {
         /** @enum {string} */
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
+        OpenVehicleNoticeOwnership: "CUSTOMER" | "STOCK";
+        /** @enum {string} */
         OpenVehicleNoticeState: "OPEN" | "PLANNED" | "DONE" | "DISMISSED";
         /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
@@ -17525,12 +17550,16 @@ export interface components {
          * @enum {string}
          */
         VehicleNoticeResolutionReason: "OTHER_DEALER" | "VEHICLE_SOLD" | "NOT_AFFECTED" | "CUSTOMER_DECLINED" | "OTHER";
+        /** @enum {string} */
+        VehicleInventoryRole: "CUSTOMER" | "USED" | "NEW" | "DEMO";
         OpenVehicleNoticeVehicleDto: {
             id: string;
             make: string;
             model: string;
             plate: string | null;
             vin: string | null;
+            inventory_role: components["schemas"]["VehicleInventoryRole"];
+            customer_id: string | null;
         };
         OpenVehicleNoticeOrderDto: {
             id: string;
@@ -30432,6 +30461,8 @@ export interface operations {
                 from: string;
                 limit?: number;
                 page?: number;
+                /** @description Only sales of this salesperson (employee). */
+                sellerEmployeeId?: string;
                 /** @description Site UUID, or ALL for every authorized site. Default: active site. */
                 siteId?: string;
                 /** @description Sort as field:direction, e.g. cost_basis:desc */
@@ -33546,6 +33577,8 @@ export interface operations {
                 limit?: number;
                 /** @description Make key from the open-makes list; accent-insensitive. */
                 make?: string;
+                /** @description CUSTOMER = customer vehicles, STOCK = dealer stock (new, used, demo). Omitted = both. */
+                ownership?: components["schemas"]["OpenVehicleNoticeOwnership"];
                 page?: number;
                 /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
                 search?: string;

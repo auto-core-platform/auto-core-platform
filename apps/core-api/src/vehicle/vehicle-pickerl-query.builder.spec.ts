@@ -10,6 +10,19 @@ describe('VehiclePickerlQueryBuilder', () => {
       expect(VehiclePickerlQueryBuilder.buildSearchWhere(undefined)).toBeNull();
     });
 
+    it.each(['%', '_', 'Muster%ann'])(
+      'matches %s literally (AUT-1800)',
+      (search) => {
+        const json = JSON.stringify(
+          VehiclePickerlQueryBuilder.buildSearchWhere(search),
+        );
+        const escaped = search.replace(/[\\%_]/g, '\\\\$&');
+
+        expect(json).toContain(`"contains":"${escaped}"`);
+        expect(json).not.toContain(`"contains":"${search}"`);
+      },
+    );
+
     it('normalises the plate ("w pk 20" finds W-PK20)', () => {
       expect(
         JSON.stringify(VehiclePickerlQueryBuilder.buildSearchWhere('w pk 20')),
@@ -137,7 +150,11 @@ describe('VehiclePickerlQueryBuilder', () => {
     it('always keeps IN_GRACE rows inside a window and filters them by status', () => {
       const row = { status: 'IN_GRACE', due_month: '2026-08' };
       expect(
-        VehiclePickerlQueryBuilder.isWithinWindow(row, { window: 30 }, windowEndDate),
+        VehiclePickerlQueryBuilder.isWithinWindow(
+          row,
+          { window: 30 },
+          windowEndDate,
+        ),
       ).toBe(true);
       expect(
         VehiclePickerlQueryBuilder.isWithinWindow(
@@ -295,16 +312,19 @@ describe('VehiclePickerlQueryBuilder', () => {
       ['no_answer', null, false],
       ['declined', 'DECLINED', true],
       ['declined', 'NO_ANSWER', false],
-    ] as const)('filter=%s outcome=%s returns %s', (contacted, outcome, expected) => {
-      expect(
-        VehiclePickerlQueryBuilder.matchesContactedFilter(
-          '2026-11-20T10:00:00.000Z',
-          { contacted },
-          today,
-          outcome,
-        ),
-      ).toBe(expected);
-    });
+    ] as const)(
+      'filter=%s outcome=%s returns %s',
+      (contacted, outcome, expected) => {
+        expect(
+          VehiclePickerlQueryBuilder.matchesContactedFilter(
+            '2026-11-20T10:00:00.000Z',
+            { contacted },
+            today,
+            outcome,
+          ),
+        ).toBe(expected);
+      },
+    );
   });
 
   describe('matchesContactedFilter', () => {

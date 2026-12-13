@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
@@ -10,11 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCreateVehicleInspectionRecord, type CreateVehicleInspectionRecordDto } from '@/api/vehicle-inspection-records'
-import { getErrorMessage } from '@/lib/error-utils'
+import { PickerlDueFields, PickerlInspectedOnField } from './PickerlDueFields'
+import { usePickerlFieldErrors } from './usePickerlFieldErrors'
+import { usePickerlFormSync } from './usePickerlFormSync'
 import { PickerlOpenOrder } from './PickerlOpenOrder'
 import { useRecordPickerlOrderLink } from './useRecordPickerlOrderLink'
 import { pickerlSuggestionReason, useNextPickerlSuggestion } from './pickerl-suggestion'
@@ -65,52 +66,10 @@ function buildRecordPayload(
   }
 }
 
-function suggestionForDate<T extends { inspected_on: string }>(suggestion: T | null | undefined, inspectedOn: string) {
-  return suggestion?.inspected_on === inspectedOn ? suggestion : null
-}
-
 function recordDialogTitle(t: TFunction<['vehicles', 'common']>, plate?: string) {
   return plate
     ? t('vehicles:recordPickerlDialog.titleWithPlate', { plate })
     : t('vehicles:recordPickerlDialog.title')
-}
-
-function PickerlDueFields({
-  dueYear,
-  dueMonth,
-  onChange,
-}: {
-  dueYear: string
-  dueMonth: string
-  onChange: (field: 'year' | 'month', value: string) => void
-}) {
-  const { t } = useTranslation(['vehicles'])
-  return (
-    <div className='grid grid-cols-2 gap-3'>
-      <div className='grid gap-2'>
-        <Label htmlFor='pickerl-due-year'>{t('vehicles:recordPickerlDialog.dueYear')}</Label>
-        <Input
-          id='pickerl-due-year'
-          type='number'
-          min={1980}
-          max={2100}
-          value={dueYear}
-          onChange={(event) => onChange('year', event.target.value)}
-        />
-      </div>
-      <div className='grid gap-2'>
-        <Label htmlFor='pickerl-due-month'>{t('vehicles:recordPickerlDialog.dueMonth')}</Label>
-        <Input
-          id='pickerl-due-month'
-          type='number'
-          min={1}
-          max={12}
-          value={dueMonth}
-          onChange={(event) => onChange('month', event.target.value)}
-        />
-      </div>
-    </div>
-  )
 }
 
 export function RecordPickerlDialog({
@@ -129,32 +88,31 @@ export function RecordPickerlDialog({
   const [stationName, setStationName] = useState('')
   const [notes, setNotes] = useState('')
   const [dueEdited, setDueEdited] = useState(false)
+  const fieldErrors = usePickerlFieldErrors()
   const orderLink = useRecordPickerlOrderLink(vehicleId, open, workshopTaskId)
   const suggestion = useNextPickerlSuggestion(vehicleId, open)
-  const applied = suggestionForDate(suggestion, inspectedOn)
+  const applied = suggestion?.inspected_on === inspectedOn ? suggestion : null
 
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const defaults = defaultFormValues(initialInspectedOn)
-    setInspectedOn(defaults.inspectedOn)
-    setDueYear(defaults.dueYear)
-    setDueMonth(defaults.dueMonth)
-    setStationName('')
-    setNotes('')
-    setDueEdited(false)
-  }, [open, initialInspectedOn])
+  usePickerlFormSync({
+    open,
+    initialInspectedOn,
+    applied,
+    dueEdited,
+    defaults: defaultFormValues,
+    setters: { setInspectedOn, setDueYear, setDueMonth, setStationName, setNotes, setDueEdited },
+    onReset: fieldErrors.reset,
+  })
 
-  useEffect(() => {
-    if (!open || dueEdited || !applied) {
-      return
-    }
-    setDueYear(String(applied.year))
-    setDueMonth(String(applied.month))
-  }, [open, dueEdited, applied])
+  function markDueEdited(field: 'dueYear' | 'dueMonth') {
+    setDueEdited(true)
+    fieldErrors.clear(field)
+    fieldErrors.clear('dueMonth')
+  }
 
   async function handleSubmit() {
+    if (!fieldErrors.validate({ inspectedOn, dueYear, dueMonth })) {
+      return
+    }
     try {
       await createRecord.mutateAsync(
         buildRecordPayload({ inspectedOn, dueYear, dueMonth, stationName, notes }, orderLink.linkedTaskId),
@@ -163,7 +121,7 @@ export function RecordPickerlDialog({
       await orderLink.completeTaskIfChosen()
       onOpenChange(false)
     } catch (error) {
-      toast.error(getErrorMessage(error, t('vehicles:recordPickerlDialog.saveFailed')))
+      fieldErrors.reportSaveFailure(error, t('vehicles:recordPickerlDialog.saveFailed'))
     }
   }
 
@@ -175,17 +133,27 @@ export function RecordPickerlDialog({
         </DialogHeader>
         <div className='grid gap-4 py-2'>
           <PickerlOpenOrder link={orderLink} />
-          <div className='grid gap-2'>
-            <Label htmlFor='pickerl-inspected-on'>{t('vehicles:recordPickerlDialog.inspectedOn')}</Label>
-            <DateField id='pickerl-inspected-on' value={inspectedOn} onChange={setInspectedOn} />
-          </div>
+          <PickerlInspectedOnField
+            value={inspectedOn}
+            error={fieldErrors.inspectedOn}
+            onChange={(value) => {
+              fieldErrors.clear('inspectedOn')
+              setInspectedOn(value)
+            }}
+          />
           <PickerlDueFields
+            inspectedOn={inspectedOn}
             dueYear={dueYear}
             dueMonth={dueMonth}
-            onChange={(field, value) => {
-              setDueEdited(true)
-              if (field === 'year') setDueYear(value)
-              else setDueMonth(value)
+            yearError={fieldErrors.dueYear}
+            monthError={fieldErrors.dueMonth}
+            onYearChange={(value) => {
+              markDueEdited('dueYear')
+              setDueYear(value)
+            }}
+            onMonthChange={(value) => {
+              markDueEdited('dueMonth')
+              setDueMonth(value)
             }}
           />
           {applied && (
