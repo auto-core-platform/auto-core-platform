@@ -315,7 +315,7 @@
       "parentNone": "Keiner (Stamm)",
       "parentSelect": "Übergeordneten Ort wählen",
       "submit": "Lagerort anlegen",
-      "toteParentRequired": "Lager als Übergeordneten Ort wählen."
+      "parentAllowed": "Pflicht. Erlaubt: {{types}}."
     },
     "types": {
       "warehouse": "Lager",
