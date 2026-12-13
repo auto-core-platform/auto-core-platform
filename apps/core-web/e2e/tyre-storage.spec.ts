@@ -805,6 +805,9 @@ test.describe('Reifenlager', () => {
       await page.addInitScript((value) => {
         window.localStorage.setItem('e2e-tyre-qr-scan-enabled', String(value))
       }, qr)
+      for (const path of ['/api/saved-views', '/api/tyre-sets/tyre-set-1/tyre-measurements/media']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
       const tag = await openTyreSetForPrint(page, { ...mockTyreSet, latestMeasurement: measurement })
       await page.emulateMedia({ media: 'print' })
       await expect(tag).toBeVisible()
