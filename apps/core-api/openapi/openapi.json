@@ -51936,6 +51936,13 @@
           "id": {
             "type": "string"
           },
+          "type": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "PRIVATE"
+            ]
+          },
           "first_name": {
             "type": "string",
             "nullable": true
@@ -51959,6 +51966,7 @@
         },
         "required": [
           "id",
+          "type",
           "first_name",
           "last_name",
           "company_name",

@@ -21,6 +21,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
+import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
@@ -74,11 +75,11 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           />
           <div className='min-w-0'>
             <h1 className='break-words text-xl font-semibold tracking-tight sm:text-2xl'>
-              {getVehicleTitle(vehicle, t('detail.idLabel', { id: vehicle.id.substring(0, 8) }))}
+              {getVehicleTitle(vehicle, t('detail.untitled'))}
             </h1>
             <div className='flex flex-wrap items-center gap-2 text-muted-foreground text-sm'>
-              <span>{t('detail.idLabel', { id: vehicle.id.substring(0, 8) })}</span>
               {vehicle.plate && <Badge variant='outline'>{vehicle.plate}</Badge>}
+              {vehicle.vin && <VehicleVinCopy vin={vehicle.vin} />}
             </div>
           </div>
         </div>

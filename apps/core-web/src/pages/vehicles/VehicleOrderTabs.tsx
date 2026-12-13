@@ -1,6 +1,6 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -90,27 +90,20 @@ type MobileOrderCardProps = {
   total: string
 }
 
-function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total }: MobileOrderCardProps) {
-  const navigate = useNavigate()
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      navigate(to)
-    }
-  }
+// Stretched link: the ::after layer covers the whole (relative) row/card, so the full row stays clickable.
+const ROW_LINK_CLASS =
+  'inline-flex min-h-11 items-center rounded-sm outline-none after:absolute after:inset-0 after:content-[""] focus-visible:ring-2 focus-visible:ring-ring'
 
+function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total }: MobileOrderCardProps) {
   return (
-    <li>
-      <div
-        role='button'
-        tabIndex={0}
-        aria-label={ariaLabel}
-        onClick={() => navigate(to)}
-        onKeyDown={handleKeyDown}
-        className='flex min-h-14 cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left hover:bg-accent/50'
-      >
+    <li className='relative'>
+      <div className='flex min-h-14 items-center justify-between gap-3 px-3 py-2 text-left hover:bg-accent/50'>
         <div className='min-w-0 flex-1'>
-          <div className='break-words font-medium'>{title}</div>
+          <div className='break-words font-medium'>
+            <Link to={to} aria-label={ariaLabel} className={ROW_LINK_CLASS}>
+              {title}
+            </Link>
+          </div>
           <div className='text-sm text-muted-foreground'>{subtitle}</div>
         </div>
         <div className='flex shrink-0 flex-col items-end gap-1'>
@@ -125,27 +118,18 @@ function MobileOrderCard({ to, ariaLabel, title, subtitle, status, total }: Mobi
 type NavigableRowProps = {
   to: string
   ariaLabel: string
+  number: string
   children: ReactNode
 }
 
-function NavigableRow({ to, ariaLabel, children }: NavigableRowProps) {
-  const navigate = useNavigate()
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      navigate(to)
-    }
-  }
-
+function NavigableRow({ to, ariaLabel, number, children }: NavigableRowProps) {
   return (
-    <TableRow
-      className='cursor-pointer hover:bg-accent/50'
-      onClick={() => navigate(to)}
-      tabIndex={0}
-      role='button'
-      aria-label={ariaLabel}
-      onKeyDown={handleKeyDown}
-    >
+    <TableRow className='relative hover:bg-accent/50'>
+      <TableCell className='font-medium'>
+        <Link to={to} aria-label={ariaLabel} className={ROW_LINK_CLASS}>
+          {number}
+        </Link>
+      </TableCell>
       {children}
     </TableRow>
   )
@@ -163,8 +147,8 @@ function ActiveOrderTableRow({ order }: { order: ActiveOrderRow }) {
           ? t('detail.aria.openServiceOrder', { number: order.number })
           : t('detail.aria.openSalesOrder', { number: order.number })
       }
+      number={order.number}
     >
-      <TableCell className='font-medium'>{order.number}</TableCell>
       <TableCell>{t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')}</TableCell>
       <TableCell>{formatDate(order.date)}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
@@ -180,8 +164,8 @@ function InvoiceTableRow({ invoice }: { invoice: VehicleInvoiceSummary }) {
     <NavigableRow
       to={`/sales/invoices/${invoice.id}`}
       ariaLabel={t('detail.aria.openInvoice', { number: invoice.invoice_number || invoice.id })}
+      number={invoice.invoice_number || t('shared.draft')}
     >
-      <TableCell className='font-medium'>{invoice.invoice_number || t('shared.draft')}</TableCell>
       <TableCell>{formatDate(invoice.date)}</TableCell>
       <TableCell><StatusBadge status={invoice.status} /></TableCell>
       <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_gross))}</TableCell>
@@ -196,8 +180,8 @@ function ServiceOrderTableRow({ order }: { order: VehicleWorkshopOrderSummary })
     <NavigableRow
       to={`/workshop/orders/${order.id}`}
       ariaLabel={t('detail.aria.openServiceOrder', { number: order.order_number ?? order.id })}
+      number={order.order_number ?? `#${order.id}`}
     >
-      <TableCell className='font-medium'>{order.order_number ?? `#${order.id}`}</TableCell>
       <TableCell>{formatDate(order.createdAt)}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
       <TableCell className='text-right'>{formatCurrency(getWorkshopOrderTotal(order))}</TableCell>

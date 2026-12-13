@@ -15680,6 +15680,8 @@ export interface components {
         };
         GewaehrleistungDueCustomerDto: {
             id: string;
+            /** @enum {string} */
+            type: "COMPANY" | "PRIVATE";
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
