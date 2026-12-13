@@ -384,8 +384,9 @@ test.describe('Data import settings wizard', () => {
     await corePage.navigate('/settings/data-import')
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.templateFieldsInfo }).click()
 
-    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateRequired.replace('{{fields}}', 'external_id'))).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateRequired.replace('{{fields}}', 'Kunden-Nr'))).toBeVisible()
     await expect(page.getByText(DE_SETTINGS.dataImport.source.templateAllowedValues)).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateDateFormat)).toBeVisible()
     await testInfo.attach('data-import-template-hint-allowed-values-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',

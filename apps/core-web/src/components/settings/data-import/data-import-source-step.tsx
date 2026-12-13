@@ -31,23 +31,27 @@ export type DataImportSourceStepProps = {
   selectedVendorId: string
   onVendorChange: (vendorId: string) => void
   vendors: { id: string; name: string }[]
-  templateFields?: { key: string; required: boolean }[]
+  templateFields?: TemplateField[]
   onDownloadTemplate: () => void
   onContinue: () => void
 }
 
-function TemplateFieldsHint(props: { fields?: { key: string; required: boolean }[] }) {
-  const { t } = useTranslation('settings')
+type TemplateField = { key: string; label_de?: string; required: boolean }
+
+function TemplateFieldsHint(props: { fields?: TemplateField[]; entityType: string }) {
+  const { t, i18n } = useTranslation('settings')
   const fields = props.fields ?? []
   if (fields.length === 0) return null
-  const required = fields.filter((field) => field.required).map((field) => field.key)
+  const name = (field: TemplateField) => (i18n.language.startsWith('de') && field.label_de ? field.label_de : field.key)
+  const required = fields.filter((field) => field.required).map(name)
   return (
     <InfoHint label={t('dataImport.source.templateFieldsInfo')}>
-      <p>{t('dataImport.source.templateFields', { fields: fields.map((field) => field.key).join(', ') })}</p>
+      <p>{t('dataImport.source.templateFields', { fields: fields.map(name).join(', ') })}</p>
       {required.length > 0 ? (
         <p>{t('dataImport.source.templateRequired', { fields: required.join(', ') })}</p>
       ) : null}
-      <p>{t('dataImport.source.templateAllowedValues')}</p>
+      {props.entityType === 'CUSTOMER' ? <p>{t('dataImport.source.templateAllowedValues')}</p> : null}
+      <p>{t('dataImport.source.templateDateFormat')}</p>
     </InfoHint>
   )
 }
@@ -169,7 +173,7 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
             <Download className="mr-2 h-4 w-4" />
             {t('dataImport.source.downloadTemplate')}
           </Button>
-          <TemplateFieldsHint fields={props.templateFields} />
+          <TemplateFieldsHint fields={props.templateFields} entityType={props.entityType} />
         </div>
         <Button
           type="button"
