@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { formatLocalDateInZone } from '@/lib/format'
@@ -15,6 +16,8 @@ export function useEffectiveDateRange(value: string) {
   const bounds = serverBounds ?? clientBounds
   return { today, bounds, outOfRange: isEffectiveDateOutOfRange(value, bounds), setServerBounds }
 }
+
+const QUICK_PICK_CLASS = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11')
 
 type FieldProps = {
   value: string
@@ -41,12 +44,12 @@ export function InventoryCountEffectiveDateField({ value, onChange, today, bound
         onChange={onChange}
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => onChange(today)}>
+        <button type="button" className={QUICK_PICK_CLASS} onClick={() => onChange(today)}>
           {t('inventoryCounts.create.dateToday')}
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={isEffectiveDateOutOfRange(yearEnd, bounds)} onClick={() => onChange(yearEnd)}>
+        </button>
+        <button type="button" className={QUICK_PICK_CLASS} disabled={isEffectiveDateOutOfRange(yearEnd, bounds)} onClick={() => onChange(yearEnd)}>
           {t('inventoryCounts.create.dateEndOfYear')}
-        </Button>
+        </button>
       </div>
       {outOfRange ? (
         <p id="inventory-count-date-error" role="alert" data-testid="inventory-count-date-error" className="text-sm text-destructive">
