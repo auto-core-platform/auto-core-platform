@@ -526,6 +526,7 @@ export function TaskLineItemEditor({
                                     item.actualHours != null ? String(item.actualHours) : ''
                                   }
                                   inputMode='decimal'
+                                  enterKeyHint='done'
                                   className='h-7 w-20 text-right text-xs'
                                   onKeyDown={(event) => {
                                     if (event.key === 'Enter') {
