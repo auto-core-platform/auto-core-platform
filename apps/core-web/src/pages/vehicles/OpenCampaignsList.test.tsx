@@ -138,22 +138,23 @@ describe('OpenCampaignsList', () => {
   })
 
   describe('type switch (AUT-1790)', () => {
+    // The list query is the call with the page size; the type switch adds three limit-1 count queries.
     const lastFilters = () => {
-      const calls = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls
-      return calls[calls.length - 1][0]
+      const lists = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls.filter(([filters]) => filters.limit === 25)
+      return lists[lists.length - 1][0]
     }
-    const countFor = (type: string | undefined) =>
+    const mockCounts = () =>
       vi.mocked(noticesApi.useOpenVehicleNotices).mockImplementation(((filters: { type?: string }) => ({
         data: { data: [item('a')], total: filters.type === 'RECALL' ? 4 : filters.type === 'CAMPAIGN' ? 6 : 10 },
         isError: false,
         isSuccess: true,
         isPending: false,
         refetch: vi.fn(),
-      })) as never) && type
+      })) as never)
 
     it('shows counts per type and filters by recalls, then back to all', () => {
       mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
-      countFor(undefined)
+      mockCounts()
       renderList()
       const group = screen.getByRole('group', { name: deVehicles.openCampaigns.typeFilter.label })
       expect(within(group).getByRole('button', { name: /Alle \(10\)/ })).toBeTruthy()

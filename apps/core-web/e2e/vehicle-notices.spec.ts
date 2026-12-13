@@ -235,6 +235,16 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await expect(page.getByText('Recall brake line')).toBeVisible()
     await attach(page, testInfo, 'open-campaigns-type-recalls-reloaded-de-375')
     expect(errors).toEqual([])
+
+    // Leave the list through the vehicle link, then go back: the type stays in the URL.
+    await mockVehicle(page)
+    await page.getByRole('link', { name: /Skoda Octavia/ }).first().click()
+    await expect(page).toHaveURL(new RegExp(`/vehicles/${vehicle.id}`))
+    await page.goBack()
+    await expect(page).toHaveURL(/type=RECALL/)
+    await expect(group.getByRole('button', { name: /Rückrufe/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('Recall brake line')).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-type-recalls-back-de-375')
   })
 
   test('375px: "Offene Aktionen" shows the open order and adds the campaign to it', async ({ page }, testInfo) => {
