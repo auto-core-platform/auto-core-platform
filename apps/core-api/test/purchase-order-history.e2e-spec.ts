@@ -233,7 +233,10 @@ describe('Purchase order history (e2e, AUT-1577)', () => {
 
       const extra = async (sku: string) =>
         (
-          await basePrisma.catalogItem.create({
+          await createTenantAwarePrisma(
+            basePrisma,
+            tenantId,
+          ).catalogItem.create({
             data: {
               tenant_id: tenantId,
               sku,

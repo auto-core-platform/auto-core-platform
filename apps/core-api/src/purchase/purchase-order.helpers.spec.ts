@@ -666,9 +666,11 @@ describe('purchase-order.helpers', () => {
         'tenant-1',
         { catalogItemId: 'cat-1', quantity: 5, unitCost: 20 },
         'po-1',
+        2,
       );
       expect(data).toEqual({
         tenant_id: 'tenant-1',
+        line_no: 2,
         purchase_order_id: 'po-1',
         catalog_item_id: 'cat-1',
         quantity: 5,
@@ -678,13 +680,14 @@ describe('purchase-order.helpers', () => {
     });
 
     it('toPurchaseOrderItemNestedCreateData should map fields without orderId', () => {
-      const data = toPurchaseOrderItemNestedCreateData('tenant-1', {
-        catalogItemId: 'cat-1',
-        quantity: 5,
-        unitCost: 20,
-      });
+      const data = toPurchaseOrderItemNestedCreateData(
+        'tenant-1',
+        { catalogItemId: 'cat-1', quantity: 5, unitCost: 20 },
+        1,
+      );
       expect(data).toEqual({
         tenant_id: 'tenant-1',
+        line_no: 1,
         catalog_item_id: 'cat-1',
         quantity: 5,
         unit_cost: 20,
@@ -738,7 +741,11 @@ describe('purchase-order.helpers', () => {
         expect.objectContaining({
           include: {
             items: expect.objectContaining({
-              orderBy: [{ line_no: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+              orderBy: [
+                { line_no: 'asc' },
+                { createdAt: 'asc' },
+                { id: 'asc' },
+              ],
             }),
           },
         }),
