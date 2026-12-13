@@ -55,10 +55,10 @@ test.describe('AUT-1870: Workshop board assign menu', () => {
     const errors = trackErrors(page)
     const requests: string[] = []
     await setup(page, 'mechanic', requests)
-    await expect(page.getByTestId('order-card-other-assignment-o1')).toHaveText('Bühne: Bühne 1')
+    await expect(page.getByTestId('order-card-other-assignment-o1')).toHaveText('Arbeitsplatz: Bühne 1')
     await openMenu(page)
     await expect(page.getByTestId('assign-group-mechanic')).toContainText('Mechaniker')
-    await expect(page.getByTestId('assign-group-bay')).toContainText('Hebebühne/Arbeitsplatz')
+    await expect(page.getByTestId('assign-group-bay')).toContainText('Arbeitsplatz')
     await expect(page.getByTestId('assign-mechanic-m1')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('assign-mechanic-m2')).toHaveAttribute('aria-checked', 'false')
     await expect(page.getByTestId('assign-bay-b1')).toHaveAttribute('aria-checked', 'true')

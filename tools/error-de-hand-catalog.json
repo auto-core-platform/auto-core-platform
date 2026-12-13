@@ -860,8 +860,8 @@
   "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": "Auftrag {{orderNumber}}: Mechaniker nicht gefunden. Board aktualisiert.",
   "WORKSHOP_BOARD_MECHANIC_INACTIVE": "Auftrag {{orderNumber}}: Mechaniker ist inaktiv. Board aktualisiert.",
   "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": "Auftrag {{orderNumber}}: Mitarbeiter ist kein Mechaniker. Board aktualisiert.",
-  "WORKSHOP_BOARD_BAY_NOT_FOUND": "Auftrag {{orderNumber}}: Hebebühne nicht gefunden. Board aktualisiert.",
-  "WORKSHOP_BOARD_BAY_INACTIVE": "Auftrag {{orderNumber}}: Hebebühne ist inaktiv. Board aktualisiert.",
+  "WORKSHOP_BOARD_BAY_NOT_FOUND": "Auftrag {{orderNumber}}: Arbeitsplatz nicht gefunden. Board aktualisiert.",
+  "WORKSHOP_BOARD_BAY_INACTIVE": "Auftrag {{orderNumber}}: Arbeitsplatz ist inaktiv. Board aktualisiert.",
   "WORKSHOP_DATE_OUT_OF_RANGE": "Datum außerhalb des Bereichs. Wählen Sie ein Datum innerhalb von 5 Jahren um heute.",
   "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "Für diesen Hinweis ist bereits eine Aufgabe geplant.",
   "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": "Der Hinweis ist bereits abgeschlossen.",
@@ -957,8 +957,8 @@
   "PURCHASE_INVOICE_TOTAL_MISMATCH": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
   "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
   "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
-  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Diese Bühne ist durch eine Online-Anfrage von {{customerName}} reserviert.",
-  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Diese Bühne ist durch eine Online-Anfrage reserviert.",
-  "WORKSHOP_BAY_OCCUPIED": "Diese Bühne ist durch {{orderNumber}} belegt.",
+  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Dieser Arbeitsplatz ist durch eine Online-Anfrage von {{customerName}} reserviert.",
+  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Dieser Arbeitsplatz ist durch eine Online-Anfrage reserviert.",
+  "WORKSHOP_BAY_OCCUPIED": "Dieser Arbeitsplatz ist durch {{orderNumber}} belegt.",
   "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto."
 }

@@ -36,7 +36,7 @@ async function setup(page: Page, withBookings: boolean) {
 }
 
 /** Waits until the toggle shows the state and its colour transition has finished, so screenshots are not caught halfway. */
-async function settleRowToggle(page: Page, name: 'Mechaniker' | 'Hebebühne') {
+async function settleRowToggle(page: Page, name: 'Mechaniker' | 'Arbeitsplatz') {
   await expect(page.getByRole('radio', { name })).toHaveAttribute('data-state', 'on')
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
 }
@@ -85,7 +85,7 @@ test('WHEN the week view is grouped by bay THEN week cards show the mechanic ini
 
   await expect(page.getByTestId('planner-mechanic-initials-order-0001')).toHaveText('LH')
   await expect(page.getByTestId('planner-mechanic-grid')).toHaveCount(0)
-  await settleRowToggle(page, 'Hebebühne')
+  await settleRowToggle(page, 'Arbeitsplatz')
   await testInfo.attach('planner-week-bay-initials-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
