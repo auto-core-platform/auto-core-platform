@@ -156,7 +156,6 @@ type AccountingExportSettingsTabProps = {
   hideProfile?: boolean
 }
 
-/** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
 /** Profile and member list need admin rights; export-only roles (ACCOUNTING) skip both calls. */
 function profileEntityId(legalEntityId: string, hideProfile: boolean | undefined) {
   return hideProfile ? null : legalEntityId
@@ -184,6 +183,7 @@ function ExportProfileSection({
   return <LegalEntityAccountingProfileForm entity={entity} onSaveStatusChange={onSaveStatusChange} />
 }
 
+/** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
 function ExportPeriodQuickSelect({
   legalEntityId,
   hideProfile,
