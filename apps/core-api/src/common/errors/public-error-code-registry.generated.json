@@ -3991,6 +3991,10 @@
         "estimateStatus"
       ]
     },
+    "WORKSHOP_HOLIDAY_REGION_INVALID": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
       "params": [
