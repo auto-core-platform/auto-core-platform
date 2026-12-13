@@ -31,6 +31,7 @@ import { filterBookingRequests } from '@/lib/booking-request-match'
 import { BookingRequestSearchField } from './booking-request-search'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { BookingRequestsEmpty, BookingRequestsLoadError } from '@/components/workshop/BookingRequestsStates'
 import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
 import { contactHref } from '@/components/contact/contact-href'
 
@@ -166,25 +167,26 @@ function RequestList({
   items,
   searching,
   buttonProps,
+  onShowHistory,
 }: {
   requests: ReturnType<typeof useBookingRequests>
   items: RequestItem[]
   searching: boolean
   buttonProps: ButtonProps
+  onShowHistory: () => void
 }) {
   const { t } = useTranslation('workshop')
   if (requests.isError && !requests.data) {
-    return (
-      <div role="alert" className="rounded-xl border p-6 text-sm text-destructive">
-        <p>{t('bookingRequests.loadFailed')}</p>
-      </div>
-    )
+    return <BookingRequestsLoadError onRetry={() => void requests.refetch()} />
   }
   if (!requests.data) return <Skeleton className="h-40 w-full rounded-xl" />
+  if (items.length === 0 && !searching) {
+    return <BookingRequestsEmpty access={buttonProps.access} onShowHistory={onShowHistory} />
+  }
   if (items.length === 0) {
     return (
       <Empty className="rounded-xl border">
-        <EmptyDescription>{t(searching ? 'bookingRequests.noMatch' : 'bookingRequests.empty')}</EmptyDescription>
+        <EmptyDescription>{t('bookingRequests.noMatch')}</EmptyDescription>
       </Empty>
     )
   }
@@ -266,7 +268,13 @@ export default function BookingRequestsPage() {
         </TabsList>
         <TabsContent value="open" className="mt-4 space-y-4">
           <BookingRequestSearchField value={view.draft} onChange={view.setDraft} />
-          <RequestList requests={requests} items={visibleItems} searching={view.q.trim() !== ''} buttonProps={buttonProps} />
+          <RequestList
+            requests={requests}
+            items={visibleItems}
+            searching={view.q.trim() !== ''}
+            buttonProps={buttonProps}
+            onShowHistory={() => view.setTab('done')}
+          />
         </TabsContent>
         <TabsContent value="done" className="mt-4 space-y-4">
           <BookingRequestDoneTab q={view.q} draft={view.draft} onDraft={view.setDraft} />
