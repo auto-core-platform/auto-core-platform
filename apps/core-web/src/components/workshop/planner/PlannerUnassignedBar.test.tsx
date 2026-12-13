@@ -27,7 +27,7 @@ function renderBar(orders: PlannerUnassignedOrder[], onSchedule = vi.fn(), total
 describe('PlannerUnassignedBar', () => {
   it('WHEN more orders exist than are listed THEN the heading shows the total and a show-all link', () => {
     renderBar([order], vi.fn(), 45)
-    expect(screen.getByRole('heading', { name: 'Ohne Bühne (45)' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Ohne Arbeitsplatz (45)' })).toBeVisible()
     expect(screen.getByTestId('planner-unassigned-show-all')).toHaveAttribute('href', '/workshop/orders')
   })
 
@@ -39,7 +39,7 @@ describe('PlannerUnassignedBar', () => {
   it('WHEN orders have no bay THEN it shows the count, order, mechanic and time and links the order', () => {
     renderBar([order])
 
-    expect(screen.getByRole('heading', { name: 'Ohne Bühne (1)' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Ohne Arbeitsplatz (1)' })).toBeVisible()
     const row = screen.getByTestId('planner-unassigned-wo-9')
     expect(row).toHaveTextContent('Lukas Hofer')
     expect(row).toHaveTextContent('12:00')
