@@ -516,6 +516,65 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedRequests).toEqual([])
   })
 
+  test('AUT-1896: WHEN loading the requests fails (500) THEN the error offers "Erneut versuchen" and the retry shows the list', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page)
+    let failing = true
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+        return
+      }
+      await route.fallback()
+    })
+
+    for (const { width, height } of SIZES) {
+      failing = true
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      const alert = page.getByRole('alert').filter({ hasText: deWorkshop.bookingRequests.loadFailed })
+      await expect(alert).toBeVisible()
+      await expect(page.getByText(deWorkshop.bookingRequests.empty)).toHaveCount(0)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-load-error-de-${width}`)
+      failing = false
+      await alert.getByRole('button', { name: 'Erneut versuchen' }).click()
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      await expect(alert).toHaveCount(0)
+    }
+  })
+
+  test('AUT-1896: WHEN there are no open requests THEN the empty state copies the booking link and links to the history', async ({ page, context }, testInfo) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ enabled: true, publicSlug: 'autohaus-test', siteName: 'Graz' }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) })
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await expect(page.getByText(deWorkshop.bookingRequests.empty)).toBeVisible()
+      const copy = page.getByRole('button', { name: deWorkshop.bookingRequests.copyLink })
+      await expect(copy).toBeVisible()
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-empty-de-${width}`)
+      await copy.click()
+      await expect(page.getByText(deWorkshop.bookingRequests.linkCopied).first()).toBeVisible()
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/book\/autohaus-test$/)
+    }
+    await page.getByRole('button', { name: deWorkshop.bookingRequests.viewHistory }).click()
+    await expect(page).toHaveURL(/tab=done/)
+  })
+
   test('WHEN the slot was taken (409) THEN the translated error shows and the list refetches', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
     await mockFreeSlots(page, [FREE_SLOT])

@@ -34,6 +34,7 @@ vi.mock('@/api/online-booking', async (importOriginal) => ({
   useAcceptBookingRequest: vi.fn(),
   useRejectBookingRequest: vi.fn(),
   useBookingRequestHistory: vi.fn(),
+  useOnlineBookingSettings: vi.fn(),
 }))
 
 const request: BookingRequestItem = {
@@ -88,11 +89,13 @@ function mockMatch(match: BookingRequestMatch | 'loading' | 'error' = exactMatch
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequestMatch>)
 }
 
+const refetchList = vi.fn()
+
 function mockList(state: { data?: BookingRequestItem[]; isError?: boolean }) {
   vi.mocked(onlineBookingApi.useBookingRequests).mockReturnValue({
     data: state.data,
     isError: state.isError ?? false,
-    refetch: vi.fn(),
+    refetch: refetchList,
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequests>)
 }
 
@@ -125,6 +128,10 @@ function renderPage(initialEntry = '/workshop/booking-requests') {
 describe('BookingRequestsPage', () => {
   beforeEach(() => {
     accessRole.current = 'OWNER'
+    refetchList.mockClear()
+    vi.mocked(onlineBookingApi.useOnlineBookingSettings).mockReturnValue({
+      data: { publicSlug: 'autohaus-test' },
+    } as unknown as ReturnType<typeof onlineBookingApi.useOnlineBookingSettings>)
     mockMatch()
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()
@@ -182,6 +189,46 @@ describe('BookingRequestsPage', () => {
     mockMutations()
     renderPage()
     expect(screen.getByRole('alert').textContent).toContain(copy.loadFailed)
+  })
+
+  it('AUT-1896: retries loading from the error state', () => {
+    mockList({ isError: true })
+    mockMutations()
+    renderPage()
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetchList).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-1896: empty state copies the booking link and opens the history', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    mockList({ data: [] })
+    mockMutations()
+    vi.mocked(onlineBookingApi.useBookingRequestHistory).mockReturnValue({
+      data: { pages: [{ items: [], nextCursor: null, expiredThisWeek: 0 }] },
+      isError: false,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
+    } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequestHistory>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.copyLink }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/book/autohaus-test`))
+    expect(toast.success).toHaveBeenCalledWith(copy.linkCopied)
+    fireEvent.click(screen.getByRole('button', { name: copy.viewHistory }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: copy.copyLink })).toBeNull())
+  })
+
+  it('AUT-1896: empty state hides the copy button without settings read access', () => {
+    vi.mocked(onlineBookingApi.useOnlineBookingSettings).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof onlineBookingApi.useOnlineBookingSettings>)
+    mockList({ data: [] })
+    mockMutations()
+    renderPage()
+    expect(screen.getByText(copy.empty)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: copy.copyLink })).toBeNull()
+    expect(screen.getByRole('button', { name: copy.viewHistory })).toBeTruthy()
   })
 
   it('shows the match status of customer and vehicle on the card', () => {
