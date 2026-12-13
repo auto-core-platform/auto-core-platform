@@ -17,7 +17,7 @@ function fieldErrorText(code: PickerlFieldErrorCode | undefined): string | undef
   return i18n.t(key, { defaultValue: '' })
 }
 
-/** Field errors of the "Pickerl erfasst" dialog: set by the pre-send check or a backend rule code, cleared when the field changes. */
+/** Field errors of the "Neue Plakette eintragen" dialog: set by the pre-send check or a backend rule code, cleared when the field changes. */
 export function usePickerlFieldErrors() {
   const [errors, setErrors] = useState<PickerlFieldErrors>({})
 
