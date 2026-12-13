@@ -199,7 +199,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     </div>
     <ul className="space-y-3" data-testid="kpi-mechanic-cards">
       {rows.map((row) => {
-        const period = formatKpiPeriod(row.period)
+        const period = formatKpiPeriod(row.period, row)
         const unassigned = row.key === KPI_UNASSIGNED_ROW_KEY
         const previous = previousRowFor(row, previousReport, report.meta.groupBy)
         const delta = (metric: KpiDeltaMetric) => <KpiDelta metric={metric} diff={deltaValue(metric, row, previous)} />

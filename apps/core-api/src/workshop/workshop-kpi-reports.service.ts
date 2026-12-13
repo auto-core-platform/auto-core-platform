@@ -42,6 +42,7 @@ import {
   localDateStartUtc,
   localDateForInstant,
   toIsoDate,
+  reportPeriodBounds,
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
@@ -145,7 +146,11 @@ function hourlyRates(
   return { effective: rate(soldHours), perClocked: rate(clockedHours) };
 }
 
-function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
+function rowFromAccumulator(
+  value: MetricAccumulator,
+  query: WorkshopKpiReportQueryDto,
+): WorkshopKpiReportRowDto {
+  const bounds = reportPeriodBounds(value.period, query.from, query.to);
   const availableHours = roundHours(value.availableMinutes);
   const attendedHours = roundHours(value.attendedMinutes);
   const avgRevenue =
@@ -158,6 +163,9 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   return {
     key: value.key,
     period: value.period,
+    period_start: bounds.start,
+    period_end: bounds.end,
+    period_partial: bounds.partial,
     mechanic_id: value.mechanicId,
     mechanic_name: value.mechanicName,
     mechanic_inactive: value.mechanicInactive,
@@ -949,7 +957,7 @@ function totalRow(
     totals.clockedHours,
   );
   return {
-    ...rowFromAccumulator(totals),
+    ...rowFromAccumulator(totals, query),
     closed_orders: orderCount,
     sold_hours: invoiceTotals.soldHours.toFixed(2),
     productivity_percent:
@@ -1049,7 +1057,10 @@ export class WorkshopKpiReportsService {
 
     return {
       data: entries.map((entry) =>
-        withAttendanceAccess(rowFromAccumulator(entry), canReadAttendance),
+        withAttendanceAccess(
+          rowFromAccumulator(entry, query),
+          canReadAttendance,
+        ),
       ),
       meta: {
         from: query.from,
