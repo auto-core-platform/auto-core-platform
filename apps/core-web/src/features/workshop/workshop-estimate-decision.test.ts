@@ -166,8 +166,8 @@ describe('counter confirmation on the device (AUT-1931)', () => {
   it('has texts for the new refusal codes', () => {
     const messages = recordDecisionErrorMessages()
     expect(messages.ESTIMATE_NOTE_REQUIRED).toBe('Bitte eine Notiz erfassen.')
-    expect(messages.ESTIMATE_CUSTOMER_PROOF_INCOMPLETE).toBeTruthy()
-    expect(messages.ESTIMATE_CUSTOMER_PROOF_CHANNEL).toBeTruthy()
+    expect(messages.ESTIMATE_CUSTOMER_PROOF_INCOMPLETE).toBe('Name und Bestätigung des Kunden gehören zusammen.')
+    expect(messages.ESTIMATE_CUSTOMER_PROOF_CHANNEL).toBe('Die Bestätigung am Gerät gibt es nur persönlich.')
   })
 })
 

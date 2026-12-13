@@ -63,6 +63,20 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
     expect(body).not.toHaveProperty('note')
   })
 
+  it('words the confirmation for a decline, not as an agreement', async () => {
+    const onSubmit = renderDialog()
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Entscheidung' }), { key: 'ArrowDown' })
+    fireEvent.click(await screen.findByRole('option', { name: 'Abgelehnt' }))
+    await chooseChannel('Persönlich')
+    expect(screen.getByText('Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier')).toBeTruthy()
+    expect(screen.queryByText('Der Kunde stimmt dem Betrag zu und bestätigt hier')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Name des Kunden'), { target: { value: 'Maria Muster' } })
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ decision: 'DECLINED', customer_name: 'Maria Muster' })
+  })
+
   it('requires the note again for an in-person decision without the customer proof', async () => {
     const onSubmit = renderDialog()
     await chooseChannel('Persönlich')

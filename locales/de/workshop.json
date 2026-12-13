@@ -1650,8 +1650,9 @@
       "counterTitle": "Kunde bestätigt am Gerät",
       "counterName": "Name des Kunden",
       "counterNamePlaceholder": "Vor- und Nachname",
-      "counterConfirm": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
-      "noteOptional": "Notiz (optional)"
+      "noteOptional": "Notiz (optional)",
+      "counterConfirmApproved": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
+      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier"
     },
     "overrun": {
       "title": "Kunden über Mehrbedarf informiert",

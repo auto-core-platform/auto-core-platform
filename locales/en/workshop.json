@@ -1650,8 +1650,9 @@
       "counterTitle": "Customer confirms on device",
       "counterName": "Customer name",
       "counterNamePlaceholder": "First and last name",
-      "counterConfirm": "Customer agrees to the amount and confirms here",
-      "noteOptional": "Note (optional)"
+      "noteOptional": "Note (optional)",
+      "counterConfirmApproved": "Customer agrees to the amount and confirms here",
+      "counterConfirmDeclined": "Customer declines the estimate and confirms here"
     },
     "overrun": {
       "title": "Customer notified about overrun",

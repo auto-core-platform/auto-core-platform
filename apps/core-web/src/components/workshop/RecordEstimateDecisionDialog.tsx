@@ -212,6 +212,7 @@ function DecisionForm({
 
       <CounterConfirmation
         channel={channel}
+        decision={decision}
         name={customerName}
         confirmed={customerConfirmed}
         onNameChange={setCustomerName}
@@ -241,12 +242,14 @@ function DecisionForm({
 /** The customer enters their name and confirms on the device at the counter; this replaces the required note. */
 function CounterConfirmation({
   channel,
+  decision,
   name,
   confirmed,
   onNameChange,
   onConfirmedChange,
 }: {
   channel: AdvisorChannel | ''
+  decision: EstimateDecision
   name: string
   confirmed: boolean
   onNameChange: (value: string) => void
@@ -275,7 +278,7 @@ function CounterConfirmation({
           checked={confirmed}
           onCheckedChange={(value) => onConfirmedChange(value === true)}
         />
-        <span>{t('estimateDecision.record.counterConfirm')}</span>
+        <span>{t(decision === 'APPROVED' ? 'estimateDecision.record.counterConfirmApproved' : 'estimateDecision.record.counterConfirmDeclined')}</span>
       </label>
     </fieldset>
   )

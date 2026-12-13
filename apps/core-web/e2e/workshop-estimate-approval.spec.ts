@@ -85,6 +85,128 @@ function estimateResponse(state: MockState) {
   }
 }
 
+type RecordedBody = {
+  decision: 'APPROVED' | 'DECLINED'
+  channel: 'PHONE' | 'IN_PERSON' | 'EMAIL'
+  amount_quoted_gross: string
+  note?: string
+  customer_reaction?: 'AGREED'
+  customer_name?: string
+  customer_confirmed?: boolean
+}
+
+/** Mocks the order page, its estimate, timeline and the advisor decision. Returns the bodies the page posted. */
+async function mockApprovalFlow(
+  page: Page,
+  state: MockState,
+  order: ReturnType<typeof createMockWorkshopOrder>,
+  customer: ReturnType<typeof createMockCustomer>,
+  options: { refuse?: boolean } = {},
+): Promise<RecordedBody[]> {
+  const recorded: RecordedBody[] = []
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: [estimateResponse(state)] }),
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(COMMUNICATIONS), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: state.communications }),
+    })
+  })
+  await page.route(APPROVE_ADVISOR, async (route) => {
+    const versionId = new URL(route.request().url()).pathname.split('/')[4] ?? ''
+    const body = route.request().postDataJSON() as RecordedBody
+    recorded.push(body)
+    if (options.refuse) {
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'ESTIMATE_CUSTOMER_PROOF_INCOMPLETE', message: 'refused' }),
+      })
+      return
+    }
+    state.versions = state.versions.map((version) =>
+      version.id === versionId
+        ? {
+            ...version,
+            status: 'APPROVED',
+            approval: {
+              id: 'approval-1',
+              channel: body.channel,
+              decision: body.decision,
+              decided_at: '2026-10-12T09:00:00.000Z',
+              amount_quoted_gross: body.amount_quoted_gross,
+              customer_reaction: body.customer_reaction ?? null,
+              note: body.note ?? null,
+              recorded_by_user_id: 'user-advisor',
+            },
+          }
+        : version,
+    )
+    state.communications = [
+      {
+        id: 'approval-1',
+        kind: 'ESTIMATE_APPROVAL',
+        channel: body.channel,
+        version: 1,
+        occurred_at: '2026-10-12T09:00:00.000Z',
+        status: null,
+        decision: 'APPROVED',
+        actor_name: null,
+        ...(body.customer_name ? { customer_name: body.customer_name } : {}),
+      },
+    ]
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...versionSummary(state.versions[0]), estimate_id: 'est-approval-1' }),
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) })
+  })
+  await page.route(VERSION_DETAIL, async (route) => {
+    const versionId = new URL(route.request().url()).pathname.split('/').pop() ?? ''
+    const version = state.versions.find((candidate) => candidate.id === versionId)
+    if (!version) {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...versionSummary(version), estimate_id: 'est-approval-1' }),
+    })
+  })
+  return recorded
+}
+
+/** Opens the order page and the decision dialog with the in-person channel chosen (AUT-1931). */
+async function openCounterDialog(page: Page, options: { refuse?: boolean } = {}): Promise<RecordedBody[]> {
+  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0931', status: 'INTAKE', vehicle_id: 'veh-est-1' })
+  const state: MockState = {
+    versions: [{ id: 'v1', version: 1, status: 'SENT', approval: null }],
+    communications: [],
+    overrunNotice: null,
+    overrunWarning: null,
+  }
+  const recorded = await mockApprovalFlow(page, state, order, createMockCustomer(), options)
+  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+  await page.getByRole('button', { name: 'Bestätigung erfassen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Kanal' }).click()
+  await page.getByRole('option', { name: 'Persönlich' }).click()
+  return recorded
+}
+
 test.describe('Workshop order: advisor-recorded approval and overrun notice', () => {
   test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
@@ -98,78 +220,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
       overrunWarning: null,
     }
 
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: [estimateResponse(state)] }),
-      })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher(COMMUNICATIONS), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: state.communications }),
-      })
-    })
-    await page.route(APPROVE_ADVISOR, async (route) => {
-      const versionId = new URL(route.request().url()).pathname.split('/')[4] ?? ''
-      const body = route.request().postDataJSON() as { decision: 'APPROVED' | 'DECLINED'; channel: 'PHONE'; amount_quoted_gross: string; note: string; customer_reaction: 'AGREED' }
-      state.versions = state.versions.map((version) =>
-        version.id === versionId
-          ? {
-              ...version,
-              status: 'APPROVED',
-              approval: {
-                id: 'approval-1',
-                channel: body.channel,
-                decision: body.decision,
-                decided_at: '2026-10-12T09:00:00.000Z',
-                amount_quoted_gross: body.amount_quoted_gross,
-                customer_reaction: body.customer_reaction,
-                note: body.note,
-                recorded_by_user_id: 'user-advisor',
-              },
-            }
-          : version,
-      )
-      state.communications = [
-        {
-          id: 'approval-1',
-          kind: 'ESTIMATE_APPROVAL',
-          channel: 'PHONE',
-          version: 1,
-          occurred_at: '2026-10-12T09:00:00.000Z',
-          status: null,
-          decision: 'APPROVED',
-          actor_name: null,
-        },
-      ]
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...versionSummary(state.versions[0]), estimate_id: 'est-approval-1' }),
-      })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) })
-    })
-    await page.route(VERSION_DETAIL, async (route) => {
-      const versionId = new URL(route.request().url()).pathname.split('/').pop() ?? ''
-      const version = state.versions.find((candidate) => candidate.id === versionId)
-      if (!version) {
-        await route.fallback()
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...versionSummary(version), estimate_id: 'est-approval-1' }),
-      })
-    })
+    await mockApprovalFlow(page, state, order, customer)
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
 
@@ -396,5 +447,69 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(
       page.getByText('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)'),
     ).toBeVisible()
+  })
+  for (const viewport of [
+    { width: 768, height: 1024 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`counter approval at ${viewport.width}px: customer name and confirmation replace the required note, and the timeline names the customer`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const problems = watchForErrors(page)
+      const recorded = await openCounterDialog(page)
+      const dialog = page.getByRole('dialog')
+      const save = dialog.getByRole('button', { name: 'Bestätigung speichern' })
+      await expect(dialog.getByText('Kunde bestätigt am Gerät')).toBeVisible()
+      await expect(dialog.getByLabel('Notiz (Pflicht)')).toBeVisible()
+      await expect(save).toBeDisabled()
+
+      await dialog.getByLabel('Name des Kunden').fill('Maria Muster')
+      await dialog.getByRole('checkbox').click()
+      await expect(dialog.getByLabel('Notiz (optional)')).toBeVisible()
+      await expect(save).toBeEnabled()
+      for (const control of [dialog.getByLabel('Name des Kunden'), dialog.getByRole('checkbox').locator('xpath=ancestor::label')]) {
+        expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+      }
+      await save.scrollIntoViewIfNeeded()
+      await testInfo.attach(`counter-proof-filled-note-optional-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await save.click()
+      await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
+      const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+      await expect(entry).toBeVisible()
+      expect(recorded[0]).toMatchObject({ channel: 'IN_PERSON', customer_name: 'Maria Muster', customer_confirmed: true })
+      expect(recorded[0]).not.toHaveProperty('note')
+      await entry.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`counter-proof-timeline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('counter approval: without the customer proof the note stays required', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await openCounterDialog(page)
+    const dialog = page.getByRole('dialog')
+    const save = dialog.getByRole('button', { name: 'Bestätigung speichern' })
+    await dialog.getByLabel('Name des Kunden').fill('Maria Muster')
+    await expect(save).toBeDisabled()
+    await dialog.getByLabel('Name des Kunden').fill('')
+    await expect(dialog.getByLabel('Notiz (Pflicht)')).toBeVisible()
+    await expect(save).toBeDisabled()
+    await save.scrollIntoViewIfNeeded()
+    await testInfo.attach('counter-proof-empty-note-required-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByLabel('Notiz (Pflicht)').fill('Am Tresen zugestimmt')
+    await expect(save).toBeEnabled()
+  })
+
+  test('counter approval: a refusal from the server shows its message and keeps the dialog open', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const recorded = await openCounterDialog(page, { refuse: true })
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name des Kunden').fill('Maria Muster')
+    await dialog.getByRole('checkbox').click()
+    await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('Name und Bestätigung des Kunden gehören zusammen.')
+    expect(recorded).toHaveLength(1)
+    await dialog.getByRole('alert').scrollIntoViewIfNeeded()
+    await testInfo.attach('counter-proof-server-refusal-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
