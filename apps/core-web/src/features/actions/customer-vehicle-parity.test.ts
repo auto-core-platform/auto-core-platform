@@ -12,6 +12,8 @@ const customerT = ((key: string) => key) as TFunction<'customers'>
 const vehicleT = ((key: string) => key) as TFunction<'vehicles'>
 const record = { id: 'record-1' }
 
+registerGermanUiForTests()
+
 describe('customer and vehicle action parity', () => {
   it('has no grandfathered buttons on customer or vehicle pages', () => {
     expect(baseline.filter((entry) => /^pages\/(customers|vehicles)\//.test(entry))).toEqual([])
@@ -98,7 +100,6 @@ describe('customer and vehicle action parity', () => {
   })
 
   it('AUT-1818 labels the Strg+K sticker action as a verb', () => {
-    registerGermanUiForTests()
     const { record: recordAction } = createVehicleInspectionActions(i18n.getFixedT('de', 'vehicles'))
     expect(recordAction.label).toBe('Neue Plakette eintragen')
   })
