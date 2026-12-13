@@ -95,6 +95,7 @@ describe('MarginRulesTab', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.innerWidth = 1440
     ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({
       data: mockRules,
       isLoading: false,
@@ -151,7 +152,7 @@ describe('MarginRulesTab', () => {
     thresholdMutation.mutateAsync.mockResolvedValue({ price_jump_threshold_percent: 25 })
     renderTab()
 
-    const input = screen.getByLabelText(/Schwellenwert/i)
+    const input = screen.getByLabelText(deSettings.marginRules.priceJump.label)
     expect(input).toHaveValue(20)
 
     fireEvent.change(input, { target: { value: '25' } })
@@ -395,5 +396,35 @@ describe('MarginRulesTab', () => {
 
     fireEvent.click(infoBtn)
     expect(screen.getByText(deSettings.marginRules.activeRules.description)).toBeInTheDocument()
+  })
+
+  it('explains the price jump threshold in an info hint and titles the list "Regeln"', () => {
+    renderTab()
+    expect(screen.queryByTestId('price-jump-description')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.marginRules.priceJump.infoAria }))
+    expect(screen.getByTestId('price-jump-description')).toHaveTextContent(deSettings.marginRules.priceJump.infoText)
+    expect(screen.getByText(deSettings.marginRules.activeRules.title)).toBeInTheDocument()
+  })
+
+  describe('below 1280px', () => {
+    beforeEach(() => {
+      window.innerWidth = 390
+    })
+
+    it('shows cards instead of the table', () => {
+      renderTab()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      const card = within(screen.getByTestId('margin-rule-card'))
+      expect(card.getByText('Bosch Verschleißteile')).toBeInTheDocument()
+      expect(card.getByText('35 %')).toBeInTheDocument()
+      expect(card.getByText('Bosch')).toBeInTheDocument()
+    })
+
+    it('opens the edit dialog from the card', () => {
+      renderTab()
+      const card = within(screen.getByTestId('margin-rule-card'))
+      fireEvent.click(card.getByRole('button', { name: /^Bearbeiten Bosch/ }))
+      expect(screen.getByText(deSettings.marginRules.dialog.editTitle)).toBeInTheDocument()
+    })
   })
 });

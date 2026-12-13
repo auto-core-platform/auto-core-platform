@@ -367,13 +367,15 @@
     "createButton": "Margenregel",
     "priceJump": {
       "title": "Schwellenwert für Preissprünge",
+      "infoText": "Warnung im Preislisten-Import, wenn sich der VK um mehr als diesen Wert ändert.",
+      "infoAria": "Hinweis zum Schwellenwert anzeigen",
       "label": "Schwellenwert (%)",
       "save": "Schwellenwert speichern",
       "toastUpdated": "Schwellenwert für Preissprünge aktualisiert",
       "toastSaveFailed": "Fehler beim Speichern des Schwellenwerts"
     },
     "activeRules": {
-      "title": "Aktive Regeln",
+      "title": "Regeln",
       "description": "Regeln werden von oben nach unten (niedrigste Priorität zuerst) ausgewertet. Die erste passende Regel greift.",
       "infoAria": "Auswertungsregel anzeigen",
       "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Lager-Wareneingang."
