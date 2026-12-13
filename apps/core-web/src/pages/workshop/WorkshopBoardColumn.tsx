@@ -51,6 +51,7 @@ function ColumnOrderCards({
   matchingIds,
   canAssign,
   quickAssignTargets,
+  assignmentHintKind,
   pendingMoves,
   mechanicNameById,
   onQuickAssign,
@@ -61,6 +62,7 @@ function ColumnOrderCards({
   matchingIds: ReadonlySet<string> | null
   canAssign: boolean
   quickAssignTargets: BoardAssignmentTarget[]
+  assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
@@ -78,6 +80,7 @@ function ColumnOrderCards({
           isMoving={pendingMoves.has(order.id)}
           searchMatch={boardSearchMatchOf(matchingIds, order.id)}
           quickAssignTargets={quickAssignTargets}
+          assignmentHintKind={assignmentHintKind}
           taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
           onQuickAssign={(target) => onQuickAssign(order.id, target)}
           onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
@@ -140,6 +143,7 @@ export function WorkshopBoardColumn({
   activeId,
   matchingIds,
   quickAssignTargets,
+  assignmentHintKind,
   pendingMoves,
   mechanicNameById,
   onQuickAssign,
@@ -155,6 +159,7 @@ export function WorkshopBoardColumn({
   /** Ids of cards that match the board search/filters; `null` = no filter, nothing is dimmed. */
   matchingIds: ReadonlySet<string> | null
   quickAssignTargets: BoardAssignmentTarget[]
+  assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
@@ -199,6 +204,7 @@ export function WorkshopBoardColumn({
           matchingIds={matchingIds}
           canAssign={canAssign}
           quickAssignTargets={quickAssignTargets}
+          assignmentHintKind={assignmentHintKind}
           pendingMoves={pendingMoves}
           mechanicNameById={mechanicNameById}
           onQuickAssign={onQuickAssign}

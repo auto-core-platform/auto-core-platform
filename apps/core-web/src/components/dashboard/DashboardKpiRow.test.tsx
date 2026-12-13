@@ -100,6 +100,34 @@ describe('dashboard KPI row Pickerl cards (AUT-686)', () => {
   })
 })
 
+describe('dashboard KPI row Gewährleistung cards (AUT-1782)', () => {
+  const GW_TITLE = /Gewährleistung endet in \d+ Tagen/
+  const gwRequests = () => mocks.fetchWithAuth.mock.calls.map(([url]) => url as string).filter((url) => url.includes('gewaehrleistung-due'))
+
+  it('renders the three Gewährleistung cards linking to the list with ?days= for SALES', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('SALES')
+
+    renderRow()
+
+    await waitFor(() => expect(screen.getAllByText(GW_TITLE)).toHaveLength(3))
+    const hrefs = screen.getAllByRole('link', { name: GW_TITLE }).map((link) => link.getAttribute('href'))
+    expect(hrefs).toEqual([30, 60, 90].map((days) => `/vehicles/gewaehrleistung-due?days=${days}`))
+    expect(gwRequests().some((url) => url.includes('endsWithinDays=30'))).toBe(true)
+  })
+
+  it('hides the Gewährleistung cards and sends no request for ACCOUNTING (403 role)', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('ACCOUNTING')
+
+    renderRow()
+
+    await settle()
+    expect(screen.queryByText(GW_TITLE)).not.toBeInTheDocument()
+    expect(gwRequests()).toEqual([])
+  })
+})
+
 describe('dashboard KPI row aged stock card (AUT-1776)', () => {
   const stockAgeRequests = () => mocks.fetchWithAuth.mock.calls.map(([url]) => url as string).filter((url) => url.includes('stock-age'))
 

@@ -894,6 +894,7 @@
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
+      "orderForCreated": "Bestellung anlegen",
       "createFailed": "Lieferant konnte nicht angelegt werden",
       "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
       "errors": {

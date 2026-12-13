@@ -22,6 +22,12 @@ describe('accept selection (AUT-1881)', () => {
     expect(buildAcceptPayload(selection)).toEqual({ createCustomer: true })
   })
 
+  it('marks a new customer as company only when chosen', () => {
+    const selection = initialSelection(match({}))
+    expect(buildAcceptPayload({ ...selection, company: true })).toEqual({ createCustomer: true, newCustomerCompany: true })
+    expect(buildAcceptPayload({ ...initialSelection(match({ customerStatus: 'MATCHED', customer })), company: true })).toEqual({ customerId: 'c-1' })
+  })
+
   it('leaves candidates and a foreign-owner vehicle undecided', () => {
     const selection = initialSelection(
       match({ customerStatus: 'CANDIDATES', candidates: [customer], vehicleStatus: 'OTHER_OWNER', vehicle }),

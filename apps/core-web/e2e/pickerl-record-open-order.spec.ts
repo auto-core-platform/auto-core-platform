@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 
-/** AUT-1808: "Pickerl erfasst" in the due list names the open §57a order and can complete its task. */
+/** AUT-1808: "Neue Plakette eintragen" in the due list names the open §57a order and can complete its task. */
 const OPEN_ORDER = {
   id: 'order-57a',
   order_number: 'WO-2026-0010',
@@ -79,7 +79,7 @@ for (const viewport of [
     const { created, taskPatches } = await mockPickerlList(page, OPEN_ORDER)
 
     await page.goto('/vehicles/pickerl-due')
-    await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
+    await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('link', { name: 'WO-2026-0010' })).toHaveAttribute('href', '/workshop/orders/order-57a')

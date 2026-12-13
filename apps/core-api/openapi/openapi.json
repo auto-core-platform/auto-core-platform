@@ -68691,6 +68691,10 @@
             "type": "boolean",
             "description": "Explicit choice to create a new customer although candidates exist; ignored when customerId is set."
           },
+          "newCustomerCompany": {
+            "type": "boolean",
+            "description": "A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set."
+          },
           "bayId": {
             "type": "string",
             "format": "uuid",
