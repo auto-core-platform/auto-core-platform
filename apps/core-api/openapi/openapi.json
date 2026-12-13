@@ -32858,6 +32858,11 @@
             "type": "string",
             "nullable": true
           },
+          "own_customer_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Our customer number at this supplier (AUT-1831)"
+          },
           "contacts": {
             "type": "array",
             "items": {

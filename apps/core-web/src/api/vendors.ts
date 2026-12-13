@@ -162,6 +162,7 @@ export function useUpdateVendor() {
                     email: data.email === '' ? null : data.email,
                     accountNumber: data.account_number === '' ? null : data.account_number,
                     phone: data.phone,
+                    ownCustomerNumber: data.own_customer_number,
                     contacts: data.contacts,
                     iban: data.iban,
                     bic: data.bic,

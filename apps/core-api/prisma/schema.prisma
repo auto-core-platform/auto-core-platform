@@ -2335,6 +2335,8 @@ model Vendor {
   email             String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
   account_number    String?
+  /// AUT-1831: our own customer number at this supplier (phone orders, portals, order PDF); optional, not the creditor number.
+  own_customer_number String?
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
   iban              String?
   bic               String?

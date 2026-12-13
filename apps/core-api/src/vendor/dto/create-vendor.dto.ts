@@ -41,6 +41,11 @@ export class VendorContactDto {
   @IsOptional()
   phone?: string | null;
 
+  @IsString()
+  @MaxLength(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH)
+  @IsOptional()
+  ownCustomerNumber?: string | null;
+
   @IsEmail()
   @IsOptional()
   email?: string | null;

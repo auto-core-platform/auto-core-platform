@@ -907,4 +907,31 @@ describe('VendorService', () => {
       expect(cleared.data.contacts).toEqual([]);
     });
   });
+
+  describe('own customer number (AUT-1831)', () => {
+    it('stores it trimmed on create and null when blank', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+      await service.create({ name: 'ZZ', ownCustomerNumber: ' KD-4711 ' });
+      await service.create({ name: 'ZY', ownCustomerNumber: '  ' });
+      const [first, second] = mockPrisma.vendor.create.mock.calls;
+      expect(first[0].data.own_customer_number).toBe('KD-4711');
+      expect(first[0].data.tenant_id).toBe('tenant-1');
+      expect(second[0].data.own_customer_number).toBeNull();
+    });
+
+    it('leaves it untouched on update when not sent and clears it when empty', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+      await service.update('v-1', { name: 'New' });
+      await service.update('v-1', { ownCustomerNumber: '' });
+      const [untouched, cleared] = mockPrisma.vendor.update.mock.calls;
+      expect(untouched[0].data.own_customer_number).toBeUndefined();
+      expect(cleared[0].data.own_customer_number).toBeNull();
+    });
+  });
 });

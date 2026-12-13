@@ -748,10 +748,21 @@
       "accountNumberPlaceholder": "Kreditorennummer",
       "addAccountNumber": "Kreditorennummer hinzufügen",
       "accountNumberAria": "Lieferanten-Kreditorennummer",
+      "ownCustomerNumber": {
+        "label": "Unsere Kundennr.:",
+        "placeholder": "Unsere Kundennummer",
+        "add": "Unsere Kundennummer hinzufügen",
+        "aria": "Unsere Kundennummer beim Lieferanten",
+        "tooLong": "Kundennummer darf höchstens {{max}} Zeichen haben",
+        "copy": "Kundennummer kopieren",
+        "copied": "Kundennummer kopiert.",
+        "copyFailed": "Kundennummer konnte nicht kopiert werden."
+      },
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
-        "account_number": "Kreditorennummer"
+        "account_number": "Kreditorennummer",
+        "own_customer_number": "Kundennummer bei Lieferant"
       },
       "tabs": {
         "activeOrders": "Bestellungen",

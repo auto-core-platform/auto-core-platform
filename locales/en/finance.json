@@ -748,10 +748,21 @@
       "accountNumberPlaceholder": "Creditor number",
       "addAccountNumber": "Add creditor number",
       "accountNumberAria": "Vendor creditor number",
+      "ownCustomerNumber": {
+        "label": "Our customer #:",
+        "placeholder": "Our customer number",
+        "add": "Add our customer number",
+        "aria": "Our customer number at the vendor",
+        "tooLong": "Customer number must be at most {{max}} characters",
+        "copy": "Copy customer number",
+        "copied": "Customer number copied.",
+        "copyFailed": "Could not copy customer number."
+      },
       "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
       "fieldLabels": {
         "name": "Name",
-        "account_number": "Creditor number"
+        "account_number": "Creditor number",
+        "own_customer_number": "Our customer number"
       },
       "tabs": {
         "activeOrders": "Orders",
