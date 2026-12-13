@@ -1001,7 +1001,11 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
 });
 
 describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
-  const part = (id: string, itemNo: string, status: string | null = 'PENDING_PICK') => ({
+  const part = (
+    id: string,
+    itemNo: string,
+    status: string | null = 'PENDING_PICK',
+  ) => ({
     id,
     type: 'PART',
     item_no: itemNo,
@@ -1014,7 +1018,11 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
   async function run(
     stagingLocationId: string | null,
     lines: ReturnType<typeof part>[],
-    stock: Array<{ location_id: string; catalog_item_id: string; quantity_on_hand: number }> = [],
+    stock: Array<{
+      location_id: string;
+      catalog_item_id: string;
+      quantity_on_hand: number;
+    }> = [],
   ) {
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1026,20 +1034,36 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
             order_number: 'WO-1',
             status: 'INTAKE',
             customer: null,
-            vehicle: { id: 'v', make: 'a', model: 'b', year: 2020, plate: null },
+            vehicle: {
+              id: 'v',
+              make: 'a',
+              model: 'b',
+              year: 2020,
+              plate: null,
+            },
             mechanic_id: null,
             bay_id: null,
             staging_location_id: stagingLocationId,
             scheduled_start_at: null,
             scheduled_end_at: null,
-            tasks: [{ id: 't1', title: 'A', status: 'OPEN', mechanic_id: null, line_items: lines }],
+            tasks: [
+              {
+                id: 't1',
+                title: 'A',
+                status: 'OPEN',
+                mechanic_id: null,
+                line_items: lines,
+              },
+            ],
             createdAt: new Date(),
             updatedAt: new Date(),
           },
         ]),
       },
       inventoryStock: { findMany: jest.fn().mockResolvedValue(stock) },
-      catalogItem: { findMany: jest.fn().mockResolvedValue([{ id: 'c1', sku: 'KAT-1' }]) },
+      catalogItem: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'c1', sku: 'KAT-1' }]),
+      },
     };
     const service = new WorkshopBoardService(
       prisma as never,
@@ -1055,7 +1079,11 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
   }
 
   it('WAITING lists the open part lines, not cancelled ones', async () => {
-    const order = await run(null, [part('a', 'KAT-1'), part('b', 'OEL-5W30'), part('c', 'X', 'CANCELLED')]);
+    const order = await run(null, [
+      part('a', 'KAT-1'),
+      part('b', 'OEL-5W30'),
+      part('c', 'X', 'CANCELLED'),
+    ]);
     expect(order.partsStatus).toBe('WAITING');
     expect(order.partsAffectedLineItemIds).toEqual(['a', 'b']);
   });
@@ -1073,6 +1101,23 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
   it('a free line without catalog article is no shortage', async () => {
     const order = await run('loc1', [part('b', 'OEL-5W30')]);
     expect(order.partsStatus).toBe('READY');
+    expect(order.partsAffectedLineItemIds).toEqual([]);
+  });
+
+  it('an open part request without catalog article keeps the order out of READY', async () => {
+    const order = await run('loc1', [
+      part('r', 'Bremsscheibe hinten', 'REQUESTED'),
+    ]);
+    expect(order.partsStatus).toBe('SHORTAGE');
+    expect(order.partsAffectedLineItemIds).toEqual(['r']);
+  });
+
+  it('only cancelled or consumed lines leave nothing to show', async () => {
+    const order = await run(null, [
+      part('a', 'KAT-1', 'CANCELLED'),
+      part('b', 'KAT-1', 'CONSUMED'),
+    ]);
+    expect(order.partsStatus).toBe('NO_PARTS');
     expect(order.partsAffectedLineItemIds).toEqual([]);
   });
 });

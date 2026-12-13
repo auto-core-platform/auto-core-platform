@@ -102,7 +102,7 @@ function partLinesOf<L extends { type: string }>(order: {
 /**
  * Parts state of an order (AUT-1873). WAITING: no staging location yet, so nothing is picked.
  * SHORTAGE: a catalog line exceeds the stock at the staging location. Free lines without a
- * catalog article cannot be checked and are no shortage. Cancelled and consumed lines are ignored.
+ * catalog article cannot be checked and are no shortage, unless they are open part requests (REQUESTED). Cancelled and consumed lines are ignored.
  */
 function computeBoardPartsStatus(
   partLines: BoardPartLine[],
@@ -118,6 +118,10 @@ function computeBoardPartsStatus(
       li.part_execution_status !== 'CANCELLED' &&
       li.part_execution_status !== 'CONSUMED',
   );
+  if (open.length === 0) {
+    // Everything cancelled or already consumed: nothing left to pick or to miss.
+    return { partsStatus: PartsStatus.NO_PARTS, partsAffectedLineItemIds: [] };
+  }
   if (!stagingLocationId) {
     return {
       partsStatus: PartsStatus.WAITING,
@@ -126,7 +130,8 @@ function computeBoardPartsStatus(
   }
   const short = open.filter((li) => {
     const catalogItemId = catalogIdBySku.get(li.item_no);
-    if (!catalogItemId) return false;
+    // An unresolved part request is not identified yet: it still counts as missing.
+    if (!catalogItemId) return li.part_execution_status === 'REQUESTED';
     const qty = stockMap.get(`${stagingLocationId}:${catalogItemId}`) ?? 0;
     return qty < Number(li.quantity);
   });
