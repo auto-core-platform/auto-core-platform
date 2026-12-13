@@ -18,7 +18,7 @@ function GarantieCell({ row }: { row: DueRow }) {
 }
 
 /** Columns of the warranty-due table: the dates of the case, with the follow-up stand and button right after the customer, so they are visible without scrolling sideways. */
-export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void): ColumnDef<DueRow>[] {
+export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void, showSite = false): ColumnDef<DueRow>[] {
   const { t } = useTranslation('vehicles')
   const emDash = t('shared.emDash')
   return useMemo(
@@ -40,6 +40,16 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />,
       cell: ({ row }) => <CustomerNameLink customerId={row.original.customerId} name={row.original.customer} />,
     },
+    ...(showSite
+      ? [
+          {
+            accessorKey: 'siteName',
+            meta: { mobile: 'additional' as const },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.site')} />,
+            cell: ({ row }) => row.original.siteName || emDash,
+          } satisfies ColumnDef<DueRow>,
+        ]
+      : []),
     ...buildFollowUpColumns<DueRow>({ t, canFollowUp, onFollowUp }),
     {
       accessorKey: 'phone',
@@ -124,6 +134,6 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
         ),
     },
     ],
-    [t, emDash, canFollowUp, onFollowUp],
+    [t, emDash, canFollowUp, onFollowUp, showSite],
   )
 }

@@ -304,8 +304,13 @@
       "garantieUntil": "Guarantee until {{date}}",
       "garantieNone": "No guarantee",
       "garantieMonths_one": "Guarantee {{count}} month",
-      "garantieMonths_other": "Guarantee {{count}} months"
-    }
+      "garantieMonths_other": "Guarantee {{count}} months",
+      "site": "Site"
+    },
+    "scope": "Site: {{site}}",
+    "siteLabel": "Site",
+    "siteAria": "Site",
+    "allSites": "All sites"
   },
   "novaPreview": {
     "title": "NoVA preview",
