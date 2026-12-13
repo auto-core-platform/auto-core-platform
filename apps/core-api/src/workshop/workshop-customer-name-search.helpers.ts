@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 
 /**
  * Name matching uses at most this many words. Extra words are ignored, so one
@@ -26,9 +27,9 @@ export function splitSearchTerms(query: string): string[] {
 export function customerNameTermWhere(term: string): Prisma.CustomerWhereInput {
   return {
     OR: [
-      { first_name: { contains: term, mode: 'insensitive' } },
-      { last_name: { contains: term, mode: 'insensitive' } },
-      { company_name: { contains: term, mode: 'insensitive' } },
+      { first_name: { contains: escapeLike(term), mode: 'insensitive' } },
+      { last_name: { contains: escapeLike(term), mode: 'insensitive' } },
+      { company_name: { contains: escapeLike(term), mode: 'insensitive' } },
     ],
   };
 }

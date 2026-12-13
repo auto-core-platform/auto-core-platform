@@ -416,7 +416,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicle) return []
   const t = input.translations.vehicles
   const context = input.runContexts.vehicle
-  const { edit, startService, changeCustomer, addParty, addNotice, back } = createVehiclePageActions(t)
+  const { edit, startService, changeCustomer, addParty, addNotice, back, copyVin } = createVehiclePageActions(t)
   const onEnd = context.onEndParty
   const activeParties = input.records.vehicleParties?.filter((party) => party.is_active) ?? []
   const endAction = createVehiclePartyEndAction(t)
@@ -448,6 +448,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
       input.translations.nav,
     ),
     ...endPartyItems,
+    ...(vehicle.vin ? mapRegistryActionsToPalette([copyVin], input.access, { vin: vehicle.vin }, undefined, () => '') : []),
     ...mapRegistryActionsToPalette(
       createVehicleNoticePaletteActions(t, input.records.vehicleNotices ?? []),
       input.access,

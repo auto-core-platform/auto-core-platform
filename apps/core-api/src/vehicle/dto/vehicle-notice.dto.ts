@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  VehicleInventoryRole,
   VehicleNoticeResolutionReason,
   VehicleNoticeStatus,
   VehicleNoticeType,
@@ -125,6 +126,8 @@ export const OPEN_NOTICE_STATES = [
   'DISMISSED',
 ] as const;
 
+export const OPEN_NOTICE_OWNERSHIPS = ['CUSTOMER', 'STOCK'] as const;
+
 export class ListOpenVehicleNoticesQueryDto {
   @ApiPropertyOptional({ description: 'Campaign code, case-insensitive part.' })
   @IsOptional()
@@ -156,6 +159,16 @@ export class ListOpenVehicleNoticesQueryDto {
   @IsOptional()
   @IsIn([VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL])
   type?: 'CAMPAIGN' | 'RECALL';
+
+  @ApiPropertyOptional({
+    enum: OPEN_NOTICE_OWNERSHIPS,
+    enumName: 'OpenVehicleNoticeOwnership',
+    description:
+      'CUSTOMER = customer vehicles, STOCK = dealer stock (new, used, demo). Omitted = both.',
+  })
+  @IsOptional()
+  @IsIn(OPEN_NOTICE_OWNERSHIPS)
+  ownership?: (typeof OPEN_NOTICE_OWNERSHIPS)[number];
 
   @ApiPropertyOptional({
     description: 'Exact campaign code of one action (summary row click).',
@@ -284,6 +297,12 @@ export class OpenVehicleNoticeVehicleDto {
 
   @ApiProperty({ type: String, nullable: true })
   vin!: string | null;
+
+  @ApiProperty({ enum: VehicleInventoryRole, enumName: 'VehicleInventoryRole' })
+  inventory_role!: VehicleInventoryRole;
+
+  @ApiProperty({ type: String, nullable: true })
+  customer_id!: string | null;
 }
 
 export class OpenVehicleNoticeOrderDto {

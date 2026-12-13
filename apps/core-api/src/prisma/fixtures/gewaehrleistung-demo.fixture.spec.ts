@@ -1,7 +1,13 @@
+import { computeGewaehrleistung } from '../../vehicle-stock/gewaehrleistung/compute-gewaehrleistung.js';
+import { addIsoDays } from '../../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import {
+  DEMO_GEWAHRLEISTUNG_CASES,
+  demoGewaehrleistungDates,
+} from './gewaehrleistung-demo.constants.js';
 import { seedDemoGewaehrleistungSales } from './gewaehrleistung-demo.fixture.js';
 
 describe('seedDemoGewaehrleistungSales', () => {
-  it('seeds distinct consumer, negotiated consumer, and B2B sale facts with the expected snapshots', async () => {
+  it('seeds relative-date consumer, negotiated, second-site, cancelled and B2B sale facts', async () => {
     const prisma = {
       customer: {
         create: jest
@@ -57,6 +63,7 @@ describe('seedDemoGewaehrleistungSales', () => {
       defaultTenant: { id: 'tenant-1' },
       defaultLegalEntity: { id: 'legal-entity-1' },
       mainSite: { id: 'site-main' },
+      grzSite: { id: 'site-grz' },
     } as any;
     const showroom = { id: 'showroom-1' } as any;
     const snapshotCommit = {
@@ -69,50 +76,47 @@ describe('seedDemoGewaehrleistungSales', () => {
       showroom,
       { id: 'vendor-1' },
       snapshotCommit,
+      new Date('2026-12-12T10:00:00.000Z'),
     );
 
-    expect(prisma.vehicleSale.create).toHaveBeenCalledTimes(3);
+    expect(prisma.vehicleSale.create).toHaveBeenCalledTimes(8);
     const sales = prisma.vehicleSale.create.mock.calls.map(
       ([{ data }]: [{ data: Record<string, any> }]) => data,
     );
-    expect(sales).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          sale_number: 'DEMO-GW-2Y',
-          contract_concluded_at: new Date('2024-10-20T00:00:00.000Z'),
-          handed_over_at: new Date('2024-10-25T00:00:00.000Z'),
-          buyer_is_consumer: true,
-          gewaehrleistung_shortened_negotiated: false,
-          gewaehrleistung_ends_on: new Date('2026-10-25T00:00:00.000Z'),
-          presumption_ends_on: new Date('2025-10-25T00:00:00.000Z'),
-          status: 'DRAFT',
-        }),
-        expect.objectContaining({
-          sale_number: 'DEMO-GW-1Y',
-          contract_concluded_at: new Date('2025-10-20T00:00:00.000Z'),
-          handed_over_at: new Date('2025-10-25T00:00:00.000Z'),
-          buyer_is_consumer: true,
-          gewaehrleistung_shortened_negotiated: true,
-          gewaehrleistung_ends_on: new Date('2026-10-25T00:00:00.000Z'),
-          presumption_ends_on: new Date('2026-10-25T00:00:00.000Z'),
-          status: 'DRAFT',
-        }),
-        expect.objectContaining({
-          sale_number: 'DEMO-GW-B2B',
-          contract_concluded_at: new Date('2026-10-01T00:00:00.000Z'),
-          handed_over_at: new Date('2026-10-06T00:00:00.000Z'),
-          buyer_is_consumer: false,
-          gewaehrleistung_shortened_negotiated: false,
-          gewaehrleistung_ends_on: null,
-          presumption_ends_on: null,
-          status: 'DRAFT',
-        }),
-      ]),
-    );
-    expect(prisma.invoice.create).toHaveBeenCalledTimes(3);
-    expect(snapshotCommit.commitV2Snapshot).toHaveBeenCalledTimes(3);
-    expect(prisma.vehicleLedgerEntry.create).toHaveBeenCalledTimes(3);
-    expect(prisma.vehicle.update).toHaveBeenCalledTimes(3);
+    const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+    const byNumber = (n: string) =>
+      sales.find((sale: Record<string, any>) => sale.sale_number === n)!;
+    // today = 2026-12-12 (Vienna)
+    const endsOn: Record<string, string | null> = {
+      'DEMO-GW-TODAY': '2026-12-12',
+      'DEMO-GW-YDAY': '2026-12-11',
+      'DEMO-GW-1Y': '2026-12-22',
+      'DEMO-GW-GRZ': '2027-01-01',
+      'DEMO-GW-2Y': '2027-01-26',
+      'DEMO-GW-80': '2027-03-02',
+      'DEMO-GW-CANC': '2026-12-27',
+      'DEMO-GW-B2B': null,
+    };
+    for (const [number, end] of Object.entries(endsOn)) {
+      expect(day(byNumber(number).gewaehrleistung_ends_on)).toBe(end);
+    }
+    expect(byNumber('DEMO-GW-1Y')).toMatchObject({
+      gewaehrleistung_shortened_negotiated: true,
+      presumption_ends_on: byNumber('DEMO-GW-1Y').gewaehrleistung_ends_on,
+    });
+    expect(byNumber('DEMO-GW-B2B')).toMatchObject({
+      buyer_is_consumer: false,
+      presumption_ends_on: null,
+    });
+    expect(byNumber('DEMO-GW-CANC').status).toBe('CANCELLED');
+    expect(byNumber('DEMO-GW-TODAY').status).toBe('DRAFT');
+    expect(byNumber('DEMO-GW-GRZ').site_id).toBe('site-grz');
+    expect(byNumber('DEMO-GW-2Y').site_id).toBe('site-main');
+    // The cancelled sale gets no invoice, ledger sale entry or vehicle hand-over.
+    expect(prisma.invoice.create).toHaveBeenCalledTimes(7);
+    expect(snapshotCommit.commitV2Snapshot).toHaveBeenCalledTimes(7);
+    expect(prisma.vehicleLedgerEntry.create).toHaveBeenCalledTimes(7);
+    expect(prisma.vehicle.update).toHaveBeenCalledTimes(7);
     for (const [{ data }] of prisma.vehicleSale.update.mock.calls) {
       expect(data).toMatchObject({
         status: 'INVOICED',
@@ -135,6 +139,10 @@ describe('seedDemoGewaehrleistungSales', () => {
       expect(data.ledger_entries.create.entry_type).toBe('PURCHASE');
       expect(data.ledger_entries.create).not.toHaveProperty('tenant_id');
       expect(data.ledger_entries.create.amount).toBe(data.stock_cost_basis);
+      expect(data.site_id === 'site-grz').toBe(data.plate === 'DEMO-GW-GRZ');
+      expect(data.location_id).toBe(
+        data.plate === 'DEMO-GW-GRZ' ? null : 'showroom-1',
+      );
     }
     for (const [{ data }] of prisma.invoice.create.mock.calls) {
       expect(data.status).toBe('FINALIZED');
@@ -159,54 +167,63 @@ describe('seedDemoGewaehrleistungSales', () => {
         reserved_for_customer_id: null,
       });
     }
-    expect(prisma.customer.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        tenant_id: 'tenant-1',
-        type: 'COMPANY',
-      }),
-    });
     const createdCustomers = prisma.customer.create.mock.calls.map(
       ([{ data }]: [{ data: Record<string, any> }]) => data,
     );
-    const demoPrivateCustomers = createdCustomers.filter(
-      (customer: Record<string, any>) => customer.type === 'PRIVATE',
-    );
-    expect(demoPrivateCustomers).toHaveLength(2);
+    expect(createdCustomers).toHaveLength(8);
     expect(
-      demoPrivateCustomers.map(
-        (customer: Record<string, any>) => customer.email,
-      ),
-    ).toEqual([
-      'demo.gewaehrleistung.2y@example.at',
-      'demo.gewaehrleistung.1y@example.at',
-    ]);
-    for (const customer of demoPrivateCustomers) {
+      createdCustomers.filter((c: Record<string, any>) => c.type === 'COMPANY'),
+    ).toHaveLength(1);
+    for (const customer of createdCustomers) {
       expect(customer).toMatchObject({
+        tenant_id: 'tenant-1',
+        email: expect.stringContaining('@example.at'),
+        phone: expect.stringMatching(/^\+43/),
         address_street: expect.any(String),
         address_zip: expect.any(String),
         address_city: expect.any(String),
         address_country: expect.any(String),
       });
     }
-    expect(
-      sales.find(
-        (sale: Record<string, any>) => sale.sale_number === 'DEMO-GW-2Y',
-      )?.customer_id,
-    ).toBe('customer-demo.gewaehrleistung.2y@example.at');
-    expect(
-      sales.find(
-        (sale: Record<string, any>) => sale.sale_number === 'DEMO-GW-1Y',
-      )?.customer_id,
-    ).toBe('customer-demo.gewaehrleistung.1y@example.at');
+    expect(byNumber('DEMO-GW-2Y').customer_id).toBe(
+      'customer-demo.gewaehrleistung.2y@example.at',
+    );
     expect(
       sales.filter((sale: Record<string, any>) => sale.buyer_is_consumer),
-    ).toHaveLength(2);
-    for (const [{ data }] of prisma.vehicle.create.mock.calls) {
-      expect(data.site_id).toBe('site-main');
-      expect(data.location_id).toBe('showroom-1');
-    }
+    ).toHaveLength(7);
     for (const sale of sales) {
       expect(sale.contract_concluded_at).not.toEqual(sale.handed_over_at);
+    }
+  });
+
+  it('keeps the 30/60/90 day windows filled for any seed date', async () => {
+    for (const today of [
+      '2026-12-12',
+      '2027-03-31',
+      '2028-03-02',
+      '2029-12-31',
+    ]) {
+      const ends = DEMO_GEWAHRLEISTUNG_CASES.filter(
+        (c) => c.endsInDays !== null && c.site === 'main' && !c.cancelled,
+      ).map((c) => {
+        const d = demoGewaehrleistungDates(today, c);
+        const r = computeGewaehrleistung({
+          ...d,
+          buyerIsConsumer: true,
+          shortenedNegotiated: c.shortened,
+        });
+        expect(r.error).toBeUndefined();
+        return r.baseEndsOn!.toISOString().slice(0, 10);
+      });
+      const within = (a: number, b: number) =>
+        ends.some(
+          (e) => e >= addIsoDays(today, a) && e <= addIsoDays(today, b),
+        );
+      expect(within(0, 0)).toBe(true);
+      expect(within(-1, -1)).toBe(true);
+      expect(within(0, 30)).toBe(true);
+      expect(within(31, 60)).toBe(true);
+      expect(within(61, 90)).toBe(true);
     }
   });
 });

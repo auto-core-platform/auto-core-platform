@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters } from '@/api/vehicle-notices'
+import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters, type OpenNoticeOwnership } from '@/api/vehicle-notices'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAccess } from '@/access/use-access'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -22,6 +22,7 @@ import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { CampaignBulkDone, CampaignResolveDialog, CampaignRowActions, useOpenCampaignActions, type OpenCampaignActionState } from './OpenCampaignActions'
 import { useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
+import { OwnershipBadge, OwnershipSelect, ownershipFromSelectValue } from './open-campaign-ownership'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 import { OpenCampaignsTypeFilter, typeFromParam, type OpenCampaignTypeFilter } from './OpenCampaignsTypeFilter'
 import { OpenCampaignsSummary, StateSelect, stateFromSelectValue, type OpenCampaignStateFilter } from './OpenCampaignsSummary'
@@ -161,6 +162,7 @@ function CampaignRow({ row, planning, state }: { row: OpenCampaignRow; planning:
             {[row.vehicle.make, row.vehicle.model].join(' ')}
             {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
           </Link>
+          <OwnershipBadge vehicle={row.vehicle} />
           {row.workshop_order_id ? (
             <Link
               className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
@@ -249,6 +251,7 @@ function useCampaignFilters() {
   const [make, setMake] = useState('')
   const [actionRef, setActionRef] = useState<string | undefined>()
   const [state, setState] = useState<OpenCampaignStateFilter>()
+  const [ownership, setOwnership] = useState<OpenNoticeOwnership>()
   const [page, setPage] = useState(1)
   const clampPage = useCallback((pageCount: number) => setPage((current) => Math.min(current, pageCount)), [])
   const [seenCode, setSeenCode] = useState(code)
@@ -280,6 +283,7 @@ function useCampaignFilters() {
     action_ref: actionRef,
     state,
     type,
+    ownership,
     page,
     limit: PAGE_SIZE,
   }
@@ -298,11 +302,13 @@ function useCampaignFilters() {
       setParam('type', value)
       setPage(1)
     },
+    ownership,
     onAction: (ref: string | undefined) => {
       setActionRef(ref)
       setPage(1)
     },
     onState: setFilter((value) => setState(stateFromSelectValue(value))),
+    onOwnership: setFilter((value) => setOwnership(ownershipFromSelectValue(value))),
     onCode: setFilter(setCode),
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
@@ -355,6 +361,7 @@ function CampaignFilterGrid({ f }: { f: CampaignFilterState }) {
       <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={f.code} onChange={f.onCode} />
       <MakeSelect value={f.make} onChange={f.onMake} />
       <StateSelect value={f.state} onChange={f.onState} />
+      <OwnershipSelect value={f.ownership} onChange={f.onOwnership} />
     </div>
   )
 }
@@ -370,7 +377,7 @@ function CampaignsTotal({ total }: { total: number | undefined }) {
 }
 
 function isFiltered(f: CampaignFilterState) {
-  return f.state !== undefined || f.type !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
+  return f.state !== undefined || f.type !== undefined || f.ownership !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
 }
 
 /** "Offene Aktionen": open campaigns and recalls across vehicles, filtered by campaign code and make. */

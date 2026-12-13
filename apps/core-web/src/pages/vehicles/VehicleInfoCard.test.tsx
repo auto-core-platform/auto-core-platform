@@ -33,6 +33,7 @@ vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({
     <div>
       <div>Regulatory section</div>
       {renderInlineField?.('co2_wltp_g_km', 'CO₂ WLTP (g/km)', '', async () => undefined)}
+      {renderInlineField?.('first_registration_date', 'Erstzulassung-Feld', '2021-04-10', async () => undefined)}
     </div>
   ),
 }))
@@ -102,6 +103,18 @@ describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
   })
 })
 
+describe('VehicleInfoCard first registration date (AUT-1759)', () => {
+  it('WHEN the first registration is 2021-04-10 THEN it is shown as 10.04.2021', () => {
+    mocks.capabilities = null
+
+    renderCard()
+
+    const field = screen.getByText('Erstzulassung-Feld').parentElement
+    expect(field?.querySelector('button')).toHaveTextContent('10.04.2021')
+    expect(screen.queryByText('2021-04-10')).not.toBeInTheDocument()
+  })
+})
+
 describe('VehicleInfoCard main contact (AUT-1766)', () => {
   it('shows the customer phone and e-mail as tel:/mailto: links', () => {
     renderCard({
@@ -121,5 +134,17 @@ describe('VehicleInfoCard main contact (AUT-1766)', () => {
     } as unknown as VehicleDetailResponse)
 
     expect(document.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull()
+  })
+})
+
+describe('VehicleInfoCard owner wording (AUT-1755)', () => {
+  it('labels the owner row "Halter" and never "Kunde"', () => {
+    renderCard({
+      ...vehicle,
+      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Andrea', last_name: 'Steiner', phone: '', email: null },
+    } as unknown as VehicleDetailResponse)
+
+    expect(screen.getByText('Halter')).toBeInTheDocument()
+    expect(screen.queryByText('Kunde')).not.toBeInTheDocument()
   })
 })

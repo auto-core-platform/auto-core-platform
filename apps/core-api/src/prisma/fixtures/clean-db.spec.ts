@@ -1,6 +1,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { TABLE_CLEANERS, cleanDb } from './clean-db.js';
+import {
+  DEMO_GEWAHRLEISTUNG_CUSTOMER_EMAILS,
+  DEMO_GEWAHRLEISTUNG_PURCHASE_NUMBERS,
+  DEMO_GEWAHRLEISTUNG_SALE_NUMBERS,
+  DEMO_GEWAHRLEISTUNG_VINS,
+} from './gewaehrleistung-demo.constants.js';
 
 describe('cleanDb', () => {
   it('discovers existing tables in single query and deletes in topological order', async () => {
@@ -290,7 +296,7 @@ describe('cleanDb', () => {
         tenant: { is: { slug: 'default-workshop' } },
         vehicle_sale: {
           is: {
-            sale_number: { in: ['DEMO-GW-2Y', 'DEMO-GW-1Y', 'DEMO-GW-B2B'] },
+            sale_number: { in: DEMO_GEWAHRLEISTUNG_SALE_NUMBERS },
           },
         },
       },
@@ -301,7 +307,7 @@ describe('cleanDb', () => {
       where: {
         tenant: { is: { slug: 'default-workshop' } },
         vin: {
-          in: ['WARRANTYDEMO00001', 'WARRANTYDEMO00002', 'WARRANTYDEMO00003'],
+          in: DEMO_GEWAHRLEISTUNG_VINS,
         },
       },
       select: { id: true },
@@ -315,11 +321,7 @@ describe('cleanDb', () => {
       where: {
         tenant: { is: { slug: 'default-workshop' } },
         purchase_number: {
-          in: [
-            'AUT408-GW-DEMO-GW-2Y',
-            'AUT408-GW-DEMO-GW-1Y',
-            'AUT408-GW-DEMO-GW-B2B',
-          ],
+          in: [...DEMO_GEWAHRLEISTUNG_PURCHASE_NUMBERS],
         },
       },
     });
@@ -330,7 +332,7 @@ describe('cleanDb', () => {
     expect(vehicleSale.deleteMany).toHaveBeenCalledWith({
       where: {
         tenant: { is: { slug: 'default-workshop' } },
-        sale_number: { in: ['DEMO-GW-2Y', 'DEMO-GW-1Y', 'DEMO-GW-B2B'] },
+        sale_number: { in: DEMO_GEWAHRLEISTUNG_SALE_NUMBERS },
       },
     });
     expect(vehicleSale.deleteMany).toHaveBeenNthCalledWith(2);
@@ -339,11 +341,7 @@ describe('cleanDb', () => {
       where: {
         tenant: { is: { slug: 'default-workshop' } },
         email: {
-          in: [
-            'demo.gewaehrleistung.2y@example.at',
-            'demo.gewaehrleistung.1y@example.at',
-            'demo.gewaehrleistung.b2b@example.at',
-          ],
+          in: DEMO_GEWAHRLEISTUNG_CUSTOMER_EMAILS,
         },
       },
     });
