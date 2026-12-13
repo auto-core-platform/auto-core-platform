@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { Card, CardContent } from '@/components/ui/card'
 import type { WorkshopSearchResponse } from '@/api/types'
-import { IntakeActiveOrderLine, IntakeVehicleAction } from './IntakeVehicleOrder'
+import { IntakeActiveOrderLine, IntakeVehicleAction, isScheduledOrder } from './IntakeVehicleOrder'
 import { IntakeNoOwnerHint, type IntakeOwnerlessVehicle } from './IntakeAssignOwner'
 
 type SearchVehicle = WorkshopSearchResponse['data']['vehicles'][number]
@@ -39,12 +39,12 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
             />
           )}
         </div>
-        {owner && (
+        {(owner || (vehicle.active_order && !isScheduledOrder(vehicle.active_order))) && (
           <IntakeVehicleAction
             order={vehicle.active_order}
             canCreateOrder={canCreateOrder}
             idleLabel={t('intakeDashboard.startService')}
-            onStart={() => onService({ id: vehicle.id, description: formatVehicleLabel(vehicle), customerId: owner.id })}
+            onStart={() => owner && onService({ id: vehicle.id, description: formatVehicleLabel(vehicle), customerId: owner.id })}
           />
         )}
       </CardContent>

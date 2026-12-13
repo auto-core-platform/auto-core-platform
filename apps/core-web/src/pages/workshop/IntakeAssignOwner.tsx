@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { UserPlus } from 'lucide-react'
 import type { Customer } from '@/api/types'
+import { useQueryClient } from '@tanstack/react-query'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { workshopKeys } from '@/api/workshop'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -39,6 +41,7 @@ interface IntakeAssignOwnerDialogProps {
 function IntakeAssignOwnerDialog({ vehicle, onClose, onAssigned }: IntakeAssignOwnerDialogProps) {
   const { t } = useTranslation('workshop')
   const updateVehicle = useUpdateVehicle()
+  const queryClient = useQueryClient()
   const [selected, setSelected] = useState<Customer | null>(null)
 
   const close = () => {
@@ -49,6 +52,7 @@ function IntakeAssignOwnerDialog({ vehicle, onClose, onAssigned }: IntakeAssignO
     if (!vehicle || !selected) return
     try {
       await updateVehicle.mutateAsync({ id: vehicle.id, data: { customer_id: selected.id } })
+      void queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'search'] })
       toast.success(t('intakeDashboard.ownerAssigned'))
       onAssigned(vehicle, selected.id)
       setSelected(null)
