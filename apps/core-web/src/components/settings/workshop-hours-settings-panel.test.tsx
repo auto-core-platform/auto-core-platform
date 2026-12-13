@@ -367,6 +367,15 @@ describe('WorkshopHoursSettingsPanel', () => {
     })
   })
 
+  it('says no upcoming holidays and offers a single import when only past ones remain', () => {
+    mocks.holidays = [{ ...sampleHoliday, observedOn: '2020-01-01', source: 'IMPORTED' }]
+    renderTab()
+
+    expect(screen.queryByText(deSettings.workshopHours.holidays.empty)).not.toBeInTheDocument()
+    expect(screen.getByText(deSettings.workshopHours.holidays.noUpcoming)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: deSettings.workshopHours.holidays.import })).toHaveLength(1)
+  })
+
   it('offers retry that refetches when the settings load fails', () => {
     mocks.isSettingsError = true
     renderTab()

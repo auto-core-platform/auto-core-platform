@@ -491,8 +491,8 @@ function WorkshopHolidaysSection({
         <DataTable
           columns={holidayColumns}
           emptyState={{
-            message: t('workshopHours.holidays.empty'),
-            action: canManage ? importButton : undefined,
+            message: showEmptyImport ? t('workshopHours.holidays.empty') : t('workshopHours.holidays.noUpcoming'),
+            action: canManage && showEmptyImport ? importButton : undefined,
           }}
           data={rows}
           pageCount={pageCount}
