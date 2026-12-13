@@ -167,7 +167,7 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     renderList()
     await submitVendor()
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
-    const [, options] = vi.mocked(toast.success).mock.calls[0] as [string, { action: { label: string }; cancel?: unknown }]
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { label: string }; cancel?: unknown }]
     expect(options.action.label).toBe(deCommon.actions.open)
     expect(options.cancel).toBeUndefined()
   })
