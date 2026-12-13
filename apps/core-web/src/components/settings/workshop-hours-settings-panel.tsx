@@ -20,6 +20,7 @@ import { WorkshopCopyFromSite } from '@/components/settings/workshop-copy-from-s
 import { WorkshopHolidayDialog } from '@/components/settings/WorkshopHolidayDialog'
 import {
   buildWorkshopHolidayColumns,
+  importedHolidaysCoveredUntilYear,
   formatHolidayHours,
 } from '@/components/settings/workshop-hours-holiday-columns'
 import {
@@ -137,7 +138,9 @@ export function WorkshopHoursSettingsPanel() {
       [
         holiday.name,
         holiday.observedOn,
-        holiday.source,
+        holiday.source === 'IMPORTED'
+          ? t('workshopHours.holidays.sourceImported')
+          : t('workshopHours.holidays.sourceManual'),
         holiday.repeatsAnnually ? t('workshopHours.holidays.yes') : t('workshopHours.holidays.no'),
         formatHolidayHours(holiday, t('workshopHours.holidays.closedLabel')),
       ].some((value) => value.toLowerCase().includes(term)),
@@ -145,6 +148,8 @@ export function WorkshopHoursSettingsPanel() {
   }, [holidaysResponse?.data, queryParams.search, t])
 
   const closedLabel = t('workshopHours.holidays.closedLabel')
+  const showEmptyImport = !isLoadingHolidays && (holidaysResponse?.data.length ?? 0) === 0
+  const coveredUntilYear = importedHolidaysCoveredUntilYear(holidaysResponse?.data ?? [])
 
   const sortedHolidays = React.useMemo(() => {
     const field = queryParams.sortField
@@ -475,6 +480,37 @@ export function WorkshopHoursSettingsPanel() {
           canManage ? (
             <div className='flex items-center gap-2 max-sm:flex-wrap'>
               <WorkshopCopyFromSite kind='holidays' />
+              {showEmptyImport ? null : (
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={importHolidaysMutation.isPending}
+                  onClick={() => {
+                    void handleImportHolidays()
+                  }}
+                >
+                  {importHolidaysMutation.isPending
+                    ? t('workshopHours.holidays.importing')
+                    : t('workshopHours.holidays.import')}
+                </Button>
+              )}
+              <Button type='button' onClick={openCreateHoliday}>
+                {t('workshopHours.holidays.createButton')}
+              </Button>
+            </div>
+          ) : null
+        }
+      >
+        {coveredUntilYear !== null ? (
+          <p className='mb-3 text-sm text-muted-foreground' data-testid='holidays-covered-until'>
+            {t('workshopHours.holidays.coveredUntil', { date: `31.12.${coveredUntilYear}` })}
+          </p>
+        ) : null}
+        <DataTable
+          columns={holidayColumns}
+          emptyState={{
+            message: t('workshopHours.holidays.empty'),
+            action: canManage ? (
               <Button
                 type='button'
                 variant='outline'
@@ -487,15 +523,8 @@ export function WorkshopHoursSettingsPanel() {
                   ? t('workshopHours.holidays.importing')
                   : t('workshopHours.holidays.import')}
               </Button>
-              <Button type='button' onClick={openCreateHoliday}>
-                {t('workshopHours.holidays.createButton')}
-              </Button>
-            </div>
-          ) : null
-        }
-      >
-        <DataTable
-          columns={holidayColumns}
+            ) : undefined,
+          }}
           data={pagedHolidays}
           pageCount={pageCount}
           isLoading={isLoadingHolidays}

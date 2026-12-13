@@ -305,6 +305,33 @@ describe('WorkshopHoursSettingsPanel', () => {
     })
   })
 
+  it('shows translated sources and the covered-until hint (AUT-2157)', () => {
+    mocks.holidays = [
+      sampleHoliday,
+      { ...sampleHoliday, id: 'h2', name: 'Neujahr', observedOn: '2027-01-01', source: 'IMPORTED' as never },
+    ]
+    renderTab()
+
+    expect(screen.getByText(deSettings.workshopHours.holidays.sourceImported)).toBeInTheDocument()
+    expect(screen.getByText(deSettings.workshopHours.holidays.sourceManual)).toBeInTheDocument()
+    expect(screen.queryByText('IMPORTED')).not.toBeInTheDocument()
+    expect(screen.queryByText('MANUAL')).not.toBeInTheDocument()
+    expect(screen.getByTestId('holidays-covered-until')).toHaveTextContent('31.12.2027')
+    mocks.holidays = []
+  })
+
+  it('offers the import in the empty state (AUT-2157)', async () => {
+    mocks.holidays = []
+    renderTab()
+
+    expect(screen.getByText(deSettings.workshopHours.holidays.empty)).toBeInTheDocument()
+    expect(screen.queryByTestId('holidays-covered-until')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import }))
+    await waitFor(() => {
+      expect(mocks.importHolidaysMutateAsync).toHaveBeenCalledWith({})
+    })
+  })
+
   it('offers retry that refetches when the settings load fails', () => {
     mocks.isSettingsError = true
     renderTab()

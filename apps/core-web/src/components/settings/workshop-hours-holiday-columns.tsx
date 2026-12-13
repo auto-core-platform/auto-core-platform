@@ -14,6 +14,17 @@ export function formatHolidayHours(holiday: WorkshopHoliday, closedLabel: string
   return '—'
 }
 
+/** Last year (YYYY) that has an imported public holiday, or null when nothing was imported yet. */
+export function importedHolidaysCoveredUntilYear(holidays: WorkshopHoliday[]): number | null {
+  let year: number | null = null
+  for (const holiday of holidays) {
+    if (holiday.source !== 'IMPORTED') continue
+    const candidate = Number(holiday.observedOn.slice(0, 4))
+    if (Number.isInteger(candidate) && (year === null || candidate > year)) year = candidate
+  }
+  return year
+}
+
 export function buildWorkshopHolidayColumns(
   t: TFunction<'settings'>,
   closedLabel: string,
@@ -53,7 +64,11 @@ export function buildWorkshopHolidayColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('workshopHours.holidays.columns.source')} />
       ),
-      cell: ({ row }) => <Badge variant="outline">{row.original.source}</Badge>,
+      cell: ({ row }) => <Badge variant="outline">
+          {row.original.source === 'IMPORTED'
+            ? t('workshopHours.holidays.sourceImported')
+            : t('workshopHours.holidays.sourceManual')}
+        </Badge>,
     },
   ]
 }

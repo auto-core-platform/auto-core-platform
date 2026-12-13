@@ -972,6 +972,10 @@
         "hours": "Zeiten",
         "source": "Quelle"
       },
+      "sourceImported": "Importiert (AT)",
+      "sourceManual": "Manuell",
+      "coveredUntil": "Feiertage bis {{date}} hinterlegt. Danach neu importieren.",
+      "empty": "Keine Feiertage hinterlegt.",
       "yes": "Ja",
       "no": "Nein",
       "closedLabel": "Geschlossen",
