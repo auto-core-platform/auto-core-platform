@@ -1,4 +1,5 @@
 import { Plus, Search, Trash2 } from 'lucide-react'
+import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -333,6 +334,7 @@ function TaskQuickAddForm({
     <div className='flex w-full items-center gap-2 sm:max-w-md'>
       <Input
         ref={inputRef}
+        id={NEW_TASK_INPUT_ID}
         value={newTaskTitle}
         onChange={(e) => onNewTaskTitleChange(e.target.value)}
         onKeyDown={(e) => {

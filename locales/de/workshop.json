@@ -2110,6 +2110,8 @@
     },
     "gross": "Brutto {{amount}}",
     "preview": "(Vorschau)",
+    "noLines": "Zuerst Arbeit oder Teile erfassen",
+    "noLinesAction": "Zur Erfassung",
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
     "sendToCustomer": "An Kunden senden",
     "pdfGenerating": "PDF wird erstellt…",

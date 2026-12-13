@@ -22,6 +22,8 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
+import { Button } from '@/components/ui/button'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
@@ -177,10 +179,34 @@ function estimateControls(estimate: WorkshopEstimate | null, orderStatus: string
 }
 
 /** The total of the open draft, live from its preview. A sent version has a fixed total and needs no read. */
-function useLiveDraftTotal(latest: WorkshopEstimateVersionSummary | null): string | null {
+function useLiveDraft(latest: WorkshopEstimateVersionSummary | null): { total: string | null; hasNoLines: boolean } {
   const draftId = latest?.status === 'DRAFT' ? latest.id : null
-  const draftQuery = useWorkshopEstimateVersion(draftId)
-  return draftQuery.data?.draft_preview?.totals.total_gross ?? null
+  const preview = useWorkshopEstimateVersion(draftId).data?.draft_preview
+  return { total: preview?.totals.total_gross ?? null, hasNoLines: preview != null && preview.lines.length === 0 }
+}
+
+/** AUT-1932: jump to the first task (or the new-task field) so the advisor can capture work or parts. */
+function focusTaskCapture() {
+  const task = document.querySelector<HTMLElement>('[data-workshop-task-id]')
+  if (task) {
+    task.scrollIntoView?.({ block: 'center' })
+    return
+  }
+  const input = document.getElementById(NEW_TASK_INPUT_ID)
+  input?.scrollIntoView?.({ block: 'center' })
+  input?.focus()
+}
+
+function EstimateNoLinesHint() {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='flex flex-wrap items-center gap-2' data-testid='estimate-no-lines-hint'>
+      <p className='text-sm text-warning'>{t('estimateCard.noLines')}</p>
+      <Button type='button' size='sm' variant='outline' className='min-h-11' onClick={focusTaskCapture}>
+        {t('estimateCard.noLinesAction')}
+      </Button>
+    </div>
+  )
 }
 
 interface EstimateHeaderProps {
@@ -699,6 +725,7 @@ interface EstimateVersionsProps {
   orderStatus: string
   sendEnabled: boolean
   sendFeatureEnabled: boolean
+  draftHasNoLines: boolean
   customerSendBlockerCount: number
   busy: boolean
   downloadingVersionId: string | null
@@ -764,6 +791,7 @@ function EstimateVersions({
   orderStatus,
   sendEnabled,
   sendFeatureEnabled,
+  draftHasNoLines,
   customerSendBlockerCount,
   busy,
   downloadingVersionId,
@@ -782,6 +810,7 @@ function EstimateVersions({
   return (
     <>
       <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
+      {latestIsDraft && !orderClosed && draftHasNoLines && <EstimateNoLinesHint />}
       {latestIsDraft && !orderClosed && (
         <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={customerSendBlockerCount} />
       )}
@@ -794,7 +823,7 @@ function EstimateVersions({
               version={version}
               isLatest={version.id === latest?.id}
               liveDraftTotal={liveDraftTotal}
-              canSend={canEdit && sendEnabled && version.id === latest?.id && !busy}
+              canSend={canEdit && sendEnabled && !draftHasNoLines && version.id === latest?.id && !busy}
               orderClosed={orderClosed}
               busy={busy}
               onRecordDecision={() => onRecordDecision(version)}
@@ -821,6 +850,7 @@ function useEstimateCardActionBinding({
   isLocked,
   estimate,
   latest,
+  draftHasNoLines,
   isLoading,
   t,
   onCreate,
@@ -838,6 +868,7 @@ function useEstimateCardActionBinding({
   isLocked: boolean
   estimate: WorkshopEstimate | null
   latest: WorkshopEstimateVersionSummary | null
+  draftHasNoLines: boolean
   isLoading: boolean
   t: TFunction<'workshop'>
   onCreate: () => void
@@ -856,8 +887,8 @@ function useEstimateCardActionBinding({
     [t],
   )
   const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
-    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId }),
-    [estimate, isLocked, orderId, orderStatus, vehicleId],
+    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId, draftHasNoLines }),
+    [draftHasNoLines, estimate, isLocked, orderId, orderStatus, vehicleId],
   )
   const runContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
@@ -1096,7 +1127,7 @@ export function WorkshopEstimateCard({
     orderStatus,
     isLocked,
   )
-  const liveDraftTotal = useLiveDraftTotal(latest)
+  const { total: liveDraftTotal, hasNoLines: draftHasNoLines } = useLiveDraft(latest)
   const overrun = overrunOf(estimate)
   const {
     busy,
@@ -1131,6 +1162,7 @@ export function WorkshopEstimateCard({
     isLocked,
     estimate,
     latest,
+    draftHasNoLines,
     isLoading: estimateQuery.isLoading,
     t,
     onCreate: onCreateSync,
@@ -1196,6 +1228,7 @@ export function WorkshopEstimateCard({
           orderStatus={orderStatus}
           sendEnabled={sendEnabled}
           sendFeatureEnabled={sendFeatureEnabled}
+          draftHasNoLines={draftHasNoLines}
           customerSendBlockerCount={customerSendBlockers.length}
           busy={busy}
           downloadingVersionId={downloadingVersionId}
