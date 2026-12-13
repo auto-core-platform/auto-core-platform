@@ -495,6 +495,8 @@ test.describe('Blueprint: Workshop Board', () => {
   test('AUT-1874: WHEN the bay view has no bays THEN the empty state says Keine Arbeitsplätze konfiguriert and links to /settings/bays', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.addInitScript(() => window.localStorage.setItem('workshop-board-view-mode', 'bay'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
     )
