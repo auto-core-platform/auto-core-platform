@@ -254,8 +254,8 @@ test.describe("Settings sub-pages explain themselves (AUT-2188)", () => {
     await openAs(page, "OWNER", "/settings/vehicle-data");
 
     await expect(page.getByText(DE_SETTINGS.descriptions.vehicleData)).toBeVisible();
-    await expect(page.getByText(V.catalog.description)).toBeVisible();
-    await expect(page.getByText(V.oemConcerns.description)).toBeVisible();
+    await expect(page.getByText(V.catalog.purpose)).toBeVisible();
+    await expect(page.getByText(V.oemConcerns.purpose)).toBeVisible();
     await page.getByRole("button", { name: V.catalog.defaultLaborCategoryInfoAria }).click();
     await expect(page.getByText(V.catalog.defaultLaborCategoryHint)).toBeVisible();
     await noHorizontalOverflow(page);

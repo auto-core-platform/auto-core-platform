@@ -192,8 +192,8 @@ describe('VehicleDataSettingsPanel', () => {
   it('explains each section and the default labor category', () => {
     renderTab()
 
-    expect(screen.getByText(deSettings.vehicleData.catalog.description)).toBeInTheDocument()
-    expect(screen.getByText(deSettings.vehicleData.oemConcerns.description)).toBeInTheDocument()
+    expect(screen.getByText(deSettings.vehicleData.catalog.purpose)).toBeInTheDocument()
+    expect(screen.getByText(deSettings.vehicleData.oemConcerns.purpose)).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: deSettings.vehicleData.catalog.defaultLaborCategoryInfoAria }),
     ).toBeInTheDocument()

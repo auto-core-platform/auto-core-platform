@@ -921,7 +921,7 @@
         "sandbox-aftermarket-parts": "Demo-Teilekatalog (Testdaten)",
         "sandbox-aftermarket-labor": "Demo-Arbeitskatalog (Testdaten)"
       },
-      "description": "Gilt für Katalog-Positionen im Auftrag: Adapter, Kategorie und Arbeitswert-Minuten.",
+      "purpose": "Gilt für Katalog-Positionen im Auftrag: Adapter, Kategorie und Arbeitswert-Minuten.",
       "defaultLaborCategoryHint": "Kategorie und Stundensatz für Arbeitspositionen aus dem Katalog. Ohne Auswahl kann keine Katalog-Arbeitsposition hinzugefügt werden.",
       "defaultLaborCategoryInfoAria": "Info zur Standard-Arbeitskategorie"
     },
@@ -932,7 +932,7 @@
       "memberMakesAria": "Zugehörige Marken von {{concern}}",
       "awMinutes": "AW-Minuten",
       "awMinutesPlaceholder": "Standard ({{minutes}})",
-      "description": "Marken eines Konzerns teilen sich eigene AW-Minuten. Leer lassen übernimmt den Standardwert."
+      "purpose": "Marken eines Konzerns teilen sich eigene AW-Minuten. Leer lassen übernimmt den Standardwert."
     },
     "toast": {
       "awMinutesInvalid": "AW-Minuten müssen eine positive ganze Zahl sein",
