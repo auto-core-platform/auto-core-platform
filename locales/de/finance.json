@@ -838,6 +838,9 @@
         "saveFailed": "Kontaktdaten konnten nicht gespeichert werden"
       },
       "deactivate": "Deaktivieren",
+      "moreActions": "Weitere Aktionen",
+      "deleteBlockedReason_one": "{{count}} verknüpfter Beleg – stattdessen deaktivieren",
+      "deleteBlockedReason_other": "{{count}} verknüpfte Belege – stattdessen deaktivieren",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",

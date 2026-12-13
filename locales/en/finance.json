@@ -838,6 +838,9 @@
         "saveFailed": "Could not save contact details"
       },
       "deactivate": "Deactivate",
+      "moreActions": "More actions",
+      "deleteBlockedReason_one": "{{count}} linked record – deactivate instead",
+      "deleteBlockedReason_other": "{{count}} linked records – deactivate instead",
       "activate": "Activate",
       "inactiveBadge": "Inactive",
       "inactiveHintLabel": "About inactive vendors",
