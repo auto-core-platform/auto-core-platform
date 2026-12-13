@@ -215,7 +215,7 @@
       "create": "Create",
       "createKeywords": "new create add make",
       "createWorkOrder": {
-        "label": "Start intake",
+        "label": "Intake: create workshop order",
         "description": "Open intake for a new workshop order."
       },
       "createCustomer": {

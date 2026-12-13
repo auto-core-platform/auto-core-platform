@@ -10,6 +10,10 @@ for (const [width, height] of [[1280, 800], [375, 800]] as const) {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) => route.fulfill({ json: { timezone: 'Europe/Vienna' } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
+      route.fulfill({ json: { timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings: [], onlineRequests: [] } }),
+    )
     await page.goto('/workshop/intake')
     await expect(page.getByRole('heading', { name: 'Annahme', exact: true })).toBeVisible()
     await expect(page).toHaveTitle(/Annahme/)
