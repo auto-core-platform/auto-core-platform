@@ -66,6 +66,10 @@ function buildRecordPayload(
   }
 }
 
+function suggestionForDate<T extends { inspected_on: string }>(suggestion: T | null | undefined, inspectedOn: string) {
+  return suggestion?.inspected_on === inspectedOn ? suggestion : null
+}
+
 function recordDialogTitle(t: TFunction<['vehicles', 'common']>, plate?: string) {
   return plate
     ? t('vehicles:recordPickerlDialog.titleWithPlate', { plate })
@@ -91,7 +95,7 @@ export function RecordPickerlDialog({
   const fieldErrors = usePickerlFieldErrors()
   const orderLink = useRecordPickerlOrderLink(vehicleId, open, workshopTaskId)
   const suggestion = useNextPickerlSuggestion(vehicleId, open)
-  const applied = suggestion?.inspected_on === inspectedOn ? suggestion : null
+  const applied = suggestionForDate(suggestion, inspectedOn)
 
   usePickerlFormSync({
     open,
