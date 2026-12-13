@@ -146,6 +146,9 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
         return
       }
       if (action === 'pdf' && route.request().method() === 'POST') {
+        state.versions = state.versions.map((version) =>
+          version.id === versionId ? { ...version, pdf_generation_error: null } : version,
+        )
         await route.fulfill({
           status: 201,
           contentType: 'application/json',
@@ -235,6 +238,21 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     const download = page.waitForEvent('download')
     await page.getByTestId('estimate-version-2').getByRole('button', { name: 'PDF herunterladen' }).click()
     expect((await download).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')
+
+    // 7. A failed render shows a German message with a retry next to it, never the stored backend text.
+    state.versions = state.versions.map((version) =>
+      version.id === 'v2'
+        ? { ...version, pdf_generated_at: null, pdf_generation_error: 'PDF generation failed. Please try again or contact support.' }
+        : version,
+    )
+    await page.reload()
+    const failedRow = page.getByTestId('estimate-version-2')
+    await expect(failedRow.getByRole('alert')).toContainText('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
+    await expect(failedRow).not.toContainText('PDF generation failed')
+    await testInfo.attach('estimate-pdf-error-retry-de', { body: await page.screenshot(), contentType: 'image/png' })
+    const retryDownload = page.waitForEvent('download')
+    await failedRow.getByRole('button', { name: 'Erneut versuchen' }).click()
+    expect((await retryDownload).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')
 
     // No console, page or API errors in the whole flow.
     expect(flowErrors).toEqual([])

@@ -578,7 +578,9 @@ describe('WorkshopEstimateCard', () => {
     renderCard()
 
     const row = screen.getByTestId('estimate-version-1')
-    expect(within(row).getByRole('alert').textContent).toBe('PDF generation failed. Please try again or contact support.')
+    expect(within(row).getByRole('alert').textContent).toContain('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
+    expect(within(row).queryByText(/PDF generation failed/)).toBeNull()
+    expect(within(row).getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy()
     expect(within(row).getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
   })
 })
