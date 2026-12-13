@@ -154,10 +154,12 @@ describe('DataImportSettingsTab characterization', () => {
 
       expect(screen.getByText(di.mapping.title)).toBeInTheDocument()
       expect(screen.queryByText(di.upload.title)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: di.mapping.back }))
 
       expect(screen.getByText(di.upload.title)).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
     })
 
     it('returns to the mapping step from the dry run report', async () => {
@@ -165,10 +167,12 @@ describe('DataImportSettingsTab characterization', () => {
 
       await goToMappingStep()
       await runDryRun()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: di.dryRun.editMapping }))
 
       expect(screen.getByText(di.mapping.title)).toBeInTheDocument()
       expect(screen.queryByText(di.dryRun.title)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
     })
   })
 
@@ -696,6 +700,7 @@ describe('DataImportSettingsTab characterization', () => {
         expect(mocks.apply.mutateAsync).toHaveBeenCalledWith('job-customer-1')
       })
       expect(await screen.findByText(di.result.title)).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
       expect(toast.success).toHaveBeenCalledWith(di.toast.applied)
     })
 
