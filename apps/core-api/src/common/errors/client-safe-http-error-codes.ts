@@ -806,6 +806,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
   // Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it.
   'BRAND_NAME_EXISTS',
+  // Bay name / location code duplicates (AUT-2152).
+  'BAY_NAME_EXISTS',
+  'LOCATION_CODE_EXISTS',
   'BRAND_IN_USE_CATALOG_ITEMS',
   'BRAND_IN_USE_VENDORS',
   'BRAND_IN_USE_MARGIN_RULES',
@@ -813,6 +816,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BRAND_IN_USE_VEHICLES',
   'BRAND_IN_USE_MAKE_ALIASES',
   'BRAND_IN_USE_OEM_CONCERNS',
+  // Workshop holiday dialog (AUT-2158): the date field names the holiday that already sits on that day.
+  'WORKSHOP_HOLIDAY_DATE_TAKEN',
   'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -853,6 +858,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',
   'CUSTOMER_VAT_ID_INVALID',
+  'WORKSHOP_HOLIDAY_REGION_INVALID',
   'DUNNING_BLOCK_REASON_REQUIRED',
   'DUPLICATE_CUSTOMER',
   'DUPLICATE_VEHICLE',
@@ -1054,6 +1060,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BRAND_IN_USE_VEHICLES: ['brandName', 'count'],
   BRAND_IN_USE_MAKE_ALIASES: ['brandName', 'count'],
   BRAND_IN_USE_OEM_CONCERNS: ['brandName', 'count'],
+  // Workshop holiday dialog (AUT-2158).
+  WORKSHOP_HOLIDAY_DATE_TAKEN: ['existingName', 'existingDate'],
   BRAND_IN_USE_PARTS_REQUISITIONS: ['brandName', 'count'],
   // AUT-1895: names the online request that holds the bay, so the client can link it.
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [

@@ -338,10 +338,14 @@
       "newCount": "Inventur anlegen",
       "saveViewTitle": "Inventuren",
       "searchPlaceholder": "Inventuren suchen…",
+      "toPost": "Zu buchen",
+      "statusFilterLabel": "Status",
+      "dateFilter": "Stichtag",
       "overdue_one": "seit {{count}} Tag ungebucht",
       "overdue_other": "seit {{count}} Tagen ungebucht",
       "columns": {
         "countNumber": "Inventur #",
+        "description": "Bezeichnung",
         "scope": "Umfang",
         "status": "Status",
         "effectiveDate": "Stichtag",
@@ -370,6 +374,7 @@
     },
     "create": {
       "title": "Inventur anlegen",
+      "designation": "Bezeichnung",
       "scope": "Umfang",
       "location": "Lagerplatz",
       "pickLocation": "Lagerplatz wählen",
@@ -385,7 +390,12 @@
       "blindCount": "Blindzählung",
       "submit": "Anlegen",
       "warehouse": "Lager",
-      "pickWarehouse": "Lager wählen"
+      "pickWarehouse": "Lager wählen",
+      "rootSearch": "Code oder Name suchen…",
+      "rootEmpty": "Kein Lagerplatz gefunden",
+      "positions_one": "{{count}} Position",
+      "positions_other": "{{count}} Positionen",
+      "noStock": "Kein Bestand"
     },
     "actions": {
       "addLine": "Position hinzufügen",
@@ -518,7 +528,6 @@
     },
     "errors": {
       "addLineFailed": "Position konnte nicht hinzugefügt werden.",
-      "listLoadFailed": "Inventuren konnten nicht geladen werden.",
       "detailLoadFailed": "Inventur konnte nicht geladen werden.",
       "createFailed": "Inventur konnte nicht angelegt werden.",
       "openFailed": "Inventur konnte nicht geöffnet werden.",

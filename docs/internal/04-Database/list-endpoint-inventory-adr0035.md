@@ -61,6 +61,14 @@ The offset contracts (`page` / `limit` on credit notes, `page` / `pageSize` / `s
 The offset contracts (`page` / `pageSize` / `sortField` / `sortDirection`, `{ data, meta: { total, page, pageSize, pageCount } }`) stay the default and are unchanged. Purchase order `status` and the vendor name (relation) and supplier `email` and `account_number` sorts stay offset. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility is the offset resolver: purchase orders by tenant, active site, `status` (`open` is draft, sent and partial; `all` is no filter) and `search` (order number, supplier name); suppliers by tenant and `search` (name, email, account number). The cursor binds tenant, active site, sort, direction, the filter hash and the Scope Context digest. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permissions: `purchase.order.read` (site; TECH gets 403) and `vendor.read` (tenant; TECH gets 403). No new error codes. Indexes: migration `20261205120000_aut961_purchase_orders_vendors_cursor_indexes`. Plans: [aut961-purchase-orders-vendors-explain-evidence.md](./aut961-purchase-orders-vendors-explain-evidence.md).
 
 
+## Stocktakes (AUT-2135)
+
+| Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
+| --- | --- | --- | --- | --- | --- |
+| `GET /api/inventory-counts?pagination=cursor` | `createdAt` (default, newest first; `id` tiebreaker in the same direction) | yes | yes | 50 / 100 | `GET /api/inventory-counts/capped-count` |
+
+The unpaged array (newest 200, no filters) stays when `pagination=cursor` is omitted; the web list no longer uses it. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility: tenant and active site, plus `search` (stocktake number, description; contains, case-insensitive), `status` and the stocktake-date (Stichtag) range `effectiveFrom` / `effectiveTo` (inclusive). The cursor binds tenant, active site, sort, direction, the filter hash and the Scope Context digest. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permission: `stock.count.read` (site; TECH gets 403 on list and count). No new error codes. Sorting is fixed to newest first; the existing `(tenant_id, site_id, status)` index serves the status filter. No migration.
+
 ## Tyre storage (AUT-962)
 
 | Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |

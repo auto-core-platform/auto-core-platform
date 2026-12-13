@@ -1,3 +1,4 @@
+import { normalizeLocationCode } from '../../../inventory/location-mutation.helpers.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma, PutawayLineStatus } from '@prisma/client';
 import {
@@ -174,7 +175,7 @@ export class ScannerStoringWriteService {
     const location = await this.prisma.storageLocation.findFirst({
       where: {
         site_id: siteId,
-        code: code.trim(),
+        code: normalizeLocationCode(code),
         deletedAt: null,
         type: 'bin',
       },

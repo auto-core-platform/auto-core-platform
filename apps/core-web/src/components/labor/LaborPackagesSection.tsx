@@ -15,7 +15,10 @@ import { SettingsSubsectionHeading } from '@/components/settings/SettingsSection
 import {
   buildPackageVersionPayload,
   emptyPackageVersion,
+  isPackageCurrentlyValid,
   latestVersion,
+  listedVersion,
+  packageBrand,
   validatePackageVersion,
   type PackageVersionError,
   versionToForm,
@@ -28,6 +31,7 @@ import { Label } from '@/components/ui/label'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { normalizeApiError } from '@/api/api-error'
 import { formatCurrency } from '@/lib/utils'
+import { formatDate } from '@/lib/format'
 import { PackageVersionFields } from './PackageVersionFields'
 
 const ITEM_REFERENCE_CODES = new Set(['LABOR_PACKAGE_OPERATION_NOT_FOUND', 'LABOR_PACKAGE_PART_NOT_FOUND'])
@@ -47,6 +51,7 @@ export function LaborPackagesSection() {
   const update = useUpdateLaborPackage()
   const canManage = can(useAccess(), 'labor.operation.manage')
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [onlyCurrent, setOnlyCurrent] = useState(false)
 
   const toggleActive = async (pkg: LaborPackage) => {
     try {
@@ -56,7 +61,9 @@ export function LaborPackagesSection() {
     }
   }
 
-  const items = packages.data?.pages.flatMap((page) => page.items ?? []) ?? []
+  const today = todayIso()
+  const all = packages.data?.pages.flatMap((page) => page.items ?? []) ?? []
+  const items = onlyCurrent ? all.filter((pkg) => isPackageCurrentlyValid(pkg, today)) : all
   return (
     <section className="space-y-3" aria-labelledby="labor-packages-heading" data-testid="labor-packages-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -67,43 +74,17 @@ export function LaborPackagesSection() {
           </Button>
         ) : null}
       </div>
-      {packages.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('labor.packages.loading')}</p>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground" data-testid="labor-packages-empty">
-          {t('labor.packages.empty')}
-        </p>
-      ) : (
-        <ul className="divide-y rounded-md border">
-          {items.map((pkg) => {
-            const latest = latestVersion(pkg)
-            return (
-              <li key={pkg.id} className="flex flex-wrap items-center gap-2 p-3" data-testid={`labor-package-${pkg.code}`}>
-                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-                  <p className="break-words font-medium">
-                    {pkg.code} · {pkg.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {t('labor.packages.versionSummary', { version: latest?.version ?? 0 })}
-                    {latest?.fixed_price_net ? ` · ${formatCurrency(Number(latest.fixed_price_net))}` : ''}
-                    {pkg.is_active ? '' : ` · ${t('labor.packages.inactive')}`}
-                  </p>
-                </div>
-                {canManage ? (
-                  <>
-                    <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditing({ mode: 'version', pkg })}>
-                      {t('labor.packages.newVersion')}
-                    </Button>
-                    <Button type="button" variant="outline" className="min-h-11" disabled={update.isPending} onClick={() => void toggleActive(pkg)}>
-                      {pkg.is_active ? t('labor.packages.deactivate') : t('labor.packages.activate')}
-                    </Button>
-                  </>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <CurrentFilter active={onlyCurrent} onToggle={() => setOnlyCurrent((value) => !value)} />
+      <PackageList
+        loading={packages.isLoading}
+        total={all.length}
+        items={items}
+        today={today}
+        canManage={canManage}
+        busy={update.isPending}
+        onNewVersion={(pkg) => setEditing({ mode: 'version', pkg })}
+        onToggle={(pkg) => void toggleActive(pkg)}
+      />
       {packages.hasNextPage ? (
         <Button type='button' variant='outline' className='min-h-11' disabled={packages.isFetchingNextPage} onClick={() => void packages.fetchNextPage()}>
           {t('labor.packages.loadMore')}
@@ -111,6 +92,115 @@ export function LaborPackagesSection() {
       ) : null}
       {editing ? <PackageDialog editing={editing} onClose={() => setEditing(null)} /> : null}
     </section>
+  )
+}
+
+type PackageVersionView = NonNullable<ReturnType<typeof listedVersion>>
+
+function PackagePrice({ version }: { version: PackageVersionView | undefined }) {
+  const { t } = useTranslation('settings')
+  return version?.fixed_price_net
+    ? `${t('labor.packages.priceFixed')} ${formatCurrency(Number(version.fixed_price_net))}`
+    : t('labor.packages.priceCalculated')
+}
+
+function PackageValidity({ version }: { version: PackageVersionView }) {
+  const { t } = useTranslation('settings')
+  const validTo = version.valid_to as unknown as string | null
+  return `${formatDate(version.valid_from)} – ${validTo ? formatDate(validTo) : t('labor.packages.openEnd')}`
+}
+
+type PackageListProps = {
+  loading: boolean
+  total: number
+  items: LaborPackage[]
+  today: string
+  canManage: boolean
+  busy: boolean
+  onNewVersion: (pkg: LaborPackage) => void
+  onToggle: (pkg: LaborPackage) => void
+}
+
+function PackageList({ loading, total, items, today, canManage, busy, onNewVersion, onToggle }: PackageListProps) {
+  const { t } = useTranslation('settings')
+  if (loading) return <p className="text-sm text-muted-foreground">{t('labor.packages.loading')}</p>
+  if (items.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground" data-testid="labor-packages-empty">
+        {total > 0 ? t('labor.packages.emptyFiltered') : t('labor.packages.empty')}
+      </p>
+    )
+  }
+  return (
+    <ul className="divide-y rounded-md border">
+      {items.map((pkg) => (
+        <PackageRow
+          key={pkg.id}
+          pkg={pkg}
+          today={today}
+          canManage={canManage}
+          busy={busy}
+          onNewVersion={() => onNewVersion(pkg)}
+          onToggle={() => onToggle(pkg)}
+        />
+      ))}
+    </ul>
+  )
+}
+
+function CurrentFilter({ active, onToggle }: { active: boolean; onToggle: () => void }) {
+  const { t } = useTranslation('settings')
+  return (
+    <Button
+      type="button"
+      variant={active ? 'default' : 'outline'}
+      className="min-h-11"
+      aria-pressed={active}
+      data-testid="labor-packages-filter-current"
+      onClick={onToggle}
+    >
+      {t('labor.packages.filterCurrent')}
+    </Button>
+  )
+}
+
+function PackageMeta({ pkg, today }: { pkg: LaborPackage; today: string }) {
+  const { t } = useTranslation('settings')
+  const latest = listedVersion(pkg, today)
+  return (
+    <p className="text-xs text-muted-foreground" data-testid={`labor-package-meta-${pkg.code}`}>
+      {t('labor.packages.versionSummary', { version: latest?.version ?? 0 })} · <PackagePrice version={latest} />
+      {latest ? <> · <PackageValidity version={latest} /></> : null}
+      {' · '}
+      {t('labor.packages.itemCount', { count: latest?.items.length ?? 0 })} · {packageBrand(pkg, latest) ?? t('labor.packages.allBrands')}
+      {pkg.is_active ? '' : ` · ${t('labor.packages.inactive')}`}
+    </p>
+  )
+}
+
+type PackageRowProps = { pkg: LaborPackage; today: string; canManage: boolean; busy: boolean; onNewVersion: () => void; onToggle: () => void }
+
+function PackageRow({ pkg, today, canManage, busy, onNewVersion, onToggle }: PackageRowProps) {
+  const { t } = useTranslation('settings')
+  return (
+    <li className="flex flex-wrap items-center gap-2 p-3" data-testid={`labor-package-${pkg.code}`}>
+      <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <p className="break-words font-medium">
+          {pkg.code} · {pkg.name}
+        </p>
+        <PackageMeta pkg={pkg} today={today} />
+      </div>
+      {canManage ? (
+        <>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onNewVersion}>
+            {t('labor.packages.newVersion')}
+          </Button>
+          <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={onToggle}>
+            {pkg.is_active ? t('labor.packages.deactivate') : t('labor.packages.activate')}
+          </Button>
+        </>
+      ) : null}
+    </li>
   )
 }
 

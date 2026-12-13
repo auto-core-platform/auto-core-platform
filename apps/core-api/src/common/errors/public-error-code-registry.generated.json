@@ -123,6 +123,10 @@
       "public": true,
       "params": []
     },
+    "BAY_NAME_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -2203,6 +2207,10 @@
       "public": true,
       "params": []
     },
+    "LOCATION_CODE_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "LOCATION_FIELD_BLANK": {
       "public": true,
       "params": []
@@ -4002,6 +4010,17 @@
         "estimateNumber",
         "estimateStatus"
       ]
+    },
+    "WORKSHOP_HOLIDAY_DATE_TAKEN": {
+      "public": true,
+      "params": [
+        "existingName",
+        "existingDate"
+      ]
+    },
+    "WORKSHOP_HOLIDAY_REGION_INVALID": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,

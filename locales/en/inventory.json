@@ -338,10 +338,14 @@
       "newCount": "New stocktake",
       "saveViewTitle": "Stocktakes",
       "searchPlaceholder": "Search stocktakes…",
+      "toPost": "To post",
+      "statusFilterLabel": "Status",
+      "dateFilter": "Count date",
       "overdue_one": "unposted for {{count}} day",
       "overdue_other": "unposted for {{count}} days",
       "columns": {
         "countNumber": "Stocktake #",
+        "description": "Description",
         "scope": "Scope",
         "status": "Status",
         "effectiveDate": "Effective date",
@@ -370,6 +374,7 @@
     },
     "create": {
       "title": "New stocktake",
+      "designation": "Description",
       "scope": "Scope",
       "location": "Location",
       "pickLocation": "Pick a location",
@@ -385,7 +390,12 @@
       "blindCount": "Blind count",
       "submit": "Create",
       "warehouse": "Warehouse",
-      "pickWarehouse": "Pick a warehouse"
+      "pickWarehouse": "Pick a warehouse",
+      "rootSearch": "Search code or name…",
+      "rootEmpty": "No location found",
+      "positions_one": "{{count}} position",
+      "positions_other": "{{count}} positions",
+      "noStock": "No stock"
     },
     "actions": {
       "addLine": "Add line",
@@ -518,7 +528,6 @@
     },
     "errors": {
       "addLineFailed": "Could not add the line.",
-      "listLoadFailed": "Could not load stocktakes.",
       "detailLoadFailed": "Could not load the stocktake.",
       "createFailed": "Could not create the stocktake.",
       "openFailed": "Could not open the stocktake.",

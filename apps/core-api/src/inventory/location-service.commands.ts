@@ -16,6 +16,7 @@ import {
   findScopedLocationBins,
   findScopedLocationChildren,
   findScopedLocations,
+  withCountableStocks,
   type LocationTreeNode,
   toLocationTree,
 } from './location-query.helpers.js';
@@ -42,11 +43,15 @@ export class LocationService {
       this.tenantContext,
       this.siteContext,
     );
-    return findScopedLocations(
+    return withCountableStocks(
       this.prisma,
       scope,
-      locationInclude,
-      includeInactive,
+      await findScopedLocations(
+        this.prisma,
+        scope,
+        locationInclude,
+        includeInactive,
+      ),
     );
   }
 

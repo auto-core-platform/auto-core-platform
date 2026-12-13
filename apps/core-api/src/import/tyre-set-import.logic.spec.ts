@@ -149,6 +149,17 @@ describe('planTyreSetRows', () => {
     });
   });
 
+  it('matches a lower-case bin_code against the upper-case stored code (AUT-2152)', () => {
+    const [result] = planTyreSetRows(
+      [{ rowNo: 1, record: makeRecord({ bin_code: ' tyres-a1 ' }) }],
+      IDENTITY_MAPPING,
+      makeCtx(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(result.normalized).toMatchObject({ location_id: 'loc-uuid-1' });
+  });
+
   it('supports spare positions (SPARE_1, SPARE_2) in tread_depth_mm_json', () => {
     const [result] = planTyreSetRows(
       [

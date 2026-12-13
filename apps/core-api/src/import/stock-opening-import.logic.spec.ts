@@ -69,6 +69,26 @@ describe('planStockOpeningRow', () => {
     });
   });
 
+  it('matches a lower-case bin_code against the upper-case stored code (AUT-2152)', () => {
+    const row = plan(record({ bin_code: ' a-01 ' }));
+    expect(row.action).toBe(ImportRowAction.CREATE);
+    expect(row.normalized).toMatchObject({ location_id: 'loc-1' });
+    expect(row.warnings ?? []).toEqual([]);
+  });
+
+  it('maps a lower-case default_location_code to the stored code (AUT-2152)', () => {
+    const row = plan(
+      record({ bin_code: 'missing' }),
+      context({
+        options: {
+          missing_bin_mode: 'default_location',
+          default_location_code: 'def',
+        },
+      }),
+    );
+    expect(row.normalized).toMatchObject({ location_id: 'loc-def' });
+  });
+
   it('is a no-op when the posted opening already matches', () => {
     const ctx = context({
       openingByKey: new Map([

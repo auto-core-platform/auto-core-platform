@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useInventory } from '@/api/inventory'
-import { useLocations } from '@/api/locations'
 import { useCreateInventoryCount, type CreateInventoryCountPayload, type InventoryCountScope } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -12,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { RootLocationField } from './LocationRootPicker'
 import { getErrorBody, getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
@@ -24,6 +24,7 @@ const SCOPES: readonly InventoryCountScope[] = ['SITE', 'WAREHOUSE', 'LOCATION_S
 type PickedItem = { id: string; sku: string; name: string }
 
 type Draft = {
+  description: string
   scope: InventoryCountScope
   rootLocationId: string
   items: PickedItem[]
@@ -33,6 +34,7 @@ type Draft = {
 
 function initialDraft(): Draft {
   return {
+    description: '',
     scope: 'SITE',
     rootLocationId: '',
     items: [],
@@ -43,8 +45,10 @@ function initialDraft(): Draft {
 
 function toPayload(draft: Draft): CreateInventoryCountPayload {
   const needsRoot = draft.scope === 'WAREHOUSE' || draft.scope === 'LOCATION_SUBTREE'
+  const description = draft.description.trim()
   return {
     scope: draft.scope,
+    ...(description ? { description } : {}),
     effectiveDate: draft.effectiveDate,
     blindCount: draft.blindCount,
     ...(needsRoot ? { rootLocationId: draft.rootLocationId } : {}),
@@ -127,9 +131,6 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
   const [draft, setDraft] = useState<Draft>(initialDraft)
   const { today, bounds, outOfRange: dateOutOfRange, setServerBounds } = useEffectiveDateRange(draft.effectiveDate)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
-  const needsRoot = draft.scope === 'WAREHOUSE' || draft.scope === 'LOCATION_SUBTREE'
-  const { data: locations = [] } = useLocations({ enabled: open && needsRoot })
-  const rootOptions = locations.filter((location) => draft.scope !== 'WAREHOUSE' || location.type === 'warehouse')
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -167,6 +168,15 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
+            <Label htmlFor="inventory-count-description">{t('inventory:inventoryCounts.create.designation')}</Label>
+            <Input
+              id="inventory-count-description"
+              value={draft.description}
+              maxLength={500}
+              onChange={(event) => patch({ description: event.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="inventory-count-scope">{t('inventory:inventoryCounts.create.scope')}</Label>
             <Select value={draft.scope} onValueChange={(scope) => patch({ scope: scope as InventoryCountScope, rootLocationId: '', items: [] })}>
               <SelectTrigger id="inventory-count-scope">
@@ -181,23 +191,7 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
               </SelectContent>
             </Select>
           </div>
-          {needsRoot ? (
-            <div className="space-y-2">
-              <Label htmlFor="inventory-count-root">{t(draft.scope === 'WAREHOUSE' ? 'inventory:inventoryCounts.create.warehouse' : 'inventory:inventoryCounts.create.location')}</Label>
-              <Select value={draft.rootLocationId} onValueChange={(rootLocationId) => patch({ rootLocationId })}>
-                <SelectTrigger id="inventory-count-root">
-                  <SelectValue placeholder={t(draft.scope === 'WAREHOUSE' ? 'inventory:inventoryCounts.create.pickWarehouse' : 'inventory:inventoryCounts.create.pickLocation')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {rootOptions.map((location) => (
-                    <SelectItem key={location.id} value={location.id}>
-                      {t('inventory:shared.locationCodeName', { code: location.code, name: location.name })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
+          <RootLocationField scope={draft.scope} open={open} value={draft.rootLocationId} onChange={(rootLocationId) => patch({ rootLocationId })} />
           {draft.scope === 'ITEM_LIST' ? <ItemPicker items={draft.items} onChange={(items) => patch({ items })} /> : null}
           <InventoryCountEffectiveDateField
             value={draft.effectiveDate}

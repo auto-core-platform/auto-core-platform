@@ -129,6 +129,25 @@ describe('Location Hierarchy (e2e)', () => {
     expect(locationIds).not.toContain(hiddenLocation.id);
   });
 
+  it('rejects a location code that differs only by case with 409 (AUT-2152)', async () => {
+    const first = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Case WH', code: 'ZZACC-L', type: 'warehouse' })
+      .expect(201);
+    expect(first.body.code).toBe('ZZACC-L');
+
+    const dup = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Case WH 2', code: 'zzacc-l', type: 'warehouse' })
+      .expect(409);
+    expect(dup.body).toMatchObject({
+      code: 'LOCATION_CODE_EXISTS',
+      field: 'code',
+    });
+  });
+
   it('should prevent invalid hierarchy', async () => {
     // Warehouse cannot have parent (assuming creating another WH first)
     const whRes = await request(app.getHttpServer())
