@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import deCommon from '../../../../../../locales/de/common.json'
 import deSettings from '../../../../../../locales/de/settings.json'
 import { NotificationsSettingsTab } from './NotificationsSettingsTab'
 
@@ -160,7 +159,6 @@ describe('NotificationsSettingsTab', () => {
     renderTab()
 
     fireEvent.click(screen.getByRole('checkbox', { name: t.quietHours.enabled }))
-    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.save }))
 
     await waitFor(() =>
       expect(mocks.updatePreferences).toHaveBeenCalledWith({ enabledEvents: [], quietStartMin: 1320, quietEndMin: 360 }),

@@ -2446,6 +2446,7 @@
     "events": {
       "title": "Ereignisse",
       "info": "Gesendet werden nur die gewählten Ereignisse. Ohne eigene Wahl gilt der Standard für Ihre Rolle.",
+      "saved": "Gespeichert.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2475,6 +2476,7 @@
       "from": "Von",
       "to": "Bis",
       "saved": "Ruhezeiten gespeichert.",
+      "sameTimes": "Beginn und Ende dürfen nicht gleich sein.",
       "saveFailed": "Ruhezeiten konnten nicht gespeichert werden."
     },
     "test": {

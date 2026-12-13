@@ -192,6 +192,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The VAT ID is invalid. Use the country prefix, for example ATU12345678.',
   VENDOR_COUNTRY_INVALID:
     'The country is invalid. Use a two-letter code such as AT or DE.',
+  PUSH_QUIET_HOURS_EQUAL:
+    'Start and end of the quiet hours must differ. Choose different times.',
   WORKSHOP_HOLIDAY_REGION_INVALID:
     'The holiday country or region is invalid. Choose a region of the selected country.',
   CUSTOMER_VAT_ID_INVALID:

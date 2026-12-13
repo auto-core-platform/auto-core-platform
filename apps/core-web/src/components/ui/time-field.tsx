@@ -27,6 +27,9 @@ interface TimeFieldProps {
   className?: string
   disabled?: boolean
   required?: boolean
+  /** Marks the field invalid for a reason the parent shows (for example a clash with another field). */
+  invalid?: boolean
+  'aria-describedby'?: string
   'aria-label'?: string
 }
 
@@ -38,6 +41,8 @@ export function TimeField({
   className,
   disabled,
   required,
+  invalid,
+  'aria-describedby': describedBy,
   'aria-label': ariaLabel,
 }: TimeFieldProps) {
   const { t } = useTranslation('common')
@@ -67,7 +72,8 @@ export function TimeField({
       disabled={disabled}
       required={required}
       aria-label={ariaLabel}
-      aria-invalid={draft !== '' && !isValidTime(draft) ? true : undefined}
+      aria-describedby={describedBy}
+      aria-invalid={invalid || (draft !== '' && !isValidTime(draft)) ? true : undefined}
       className={cn('max-sm:min-h-11 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive', className)}
       onChange={(event) => handleChange(event.target.value)}
       // Inside a form an invalid text stays (red, and the browser blocks the submit); reverting it here would let a click on Submit save the old time unnoticed.

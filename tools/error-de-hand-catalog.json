@@ -152,6 +152,7 @@
   "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": "Für ein Auswahlfeld muss mindestens eine Option angegeben werden.",
   "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": "Dieses eigene Feld ist unbekannt oder archiviert.",
   "CUSTOM_FIELD_VALUE_INVALID": "Der Wert für dieses eigene Feld ist ungültig.",
+  "PUSH_QUIET_HOURS_EQUAL": "Beginn und Ende der Ruhezeiten müssen sich unterscheiden. Bitte unterschiedliche Zeiten wählen.",
   "WORKSHOP_HOLIDAY_REGION_INVALID": "Feiertagsland oder Region ist ungültig. Bitte eine Region des gewählten Landes wählen.",
   "CUSTOMER_VAT_ID_INVALID": "Die UID ist ungültig. Bitte prüfen Sie das Format für Österreich oder Deutschland.",
   "CUSTOMER_NAME_REQUIRED": "Bitte einen Namen eingeben: Nachname oder Vorname, bei Firmen den Firmennamen.",
