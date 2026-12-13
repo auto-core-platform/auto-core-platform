@@ -137,6 +137,19 @@ export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
   return new Prisma.Decimal(Math.max(0, minutes)).div(60);
 }
 
+function staffingFigures(
+  staffing: CapacityDayStaffing | undefined,
+): Pick<
+  WorkshopCapacityDayDto,
+  'mechanicCount' | 'presentMechanicCount' | 'absentMechanicNames'
+> {
+  return {
+    mechanicCount: staffing?.mechanicCount ?? null,
+    presentMechanicCount: staffing?.presentMechanicCount ?? null,
+    absentMechanicNames: staffing?.absentMechanicNames ?? [],
+  };
+}
+
 export function buildCapacityDays(
   days: CapacityDayInput[],
   orders: CapacityOrderRow[],
@@ -158,9 +171,7 @@ export function buildCapacityDays(
       ...poolFigures(available, booked),
       holidayName: hours.holidayName ?? null,
       isOverbooked: !hours.isClosed && booked.greaterThan(available),
-      mechanicCount: dayStaffing?.mechanicCount ?? null,
-      presentMechanicCount: dayStaffing?.presentMechanicCount ?? null,
-      absentMechanicNames: dayStaffing?.absentMechanicNames ?? [],
+      ...staffingFigures(dayStaffing),
     };
   });
 }

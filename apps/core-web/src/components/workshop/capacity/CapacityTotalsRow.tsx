@@ -34,38 +34,46 @@ export function CapacityTotalsRow({ week }: { week: WorkshopCapacityWeek }) {
                 level !== 'normal' && 'text-destructive',
               )}
             >
-              {isPast ? (
-                day.bookedHours > 0 ? (
-                  <span className="block text-muted-foreground">
-                    {t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}
-                  </span>
-                ) : null
-              ) : day.availableHours === 0 && level === 'over' ? (
-                <>
-                  <span className="block font-semibold">{formatTotalBooked(day)}</span>
-                  <span className="block font-medium">
-                    {t('capacity.cell.overbooked', { hours: formatHours(day.bookedHours) })}
-                  </span>
-                </>
-              ) : day.availableHours > 0 ? (
-                <>
-                  <span className="block font-semibold">{formatTotalBooked(day)}</span>
-                  <span className="block">{formatTotalFree(day)}</span>
-                  {level !== 'normal' ? (
-                    <span className="block font-medium">{t('capacity.weekGrid.totalHigh')}</span>
-                  ) : null}
-                </>
-              ) : (
-                <span className="block text-muted-foreground">
-                  {day.bookedHours > 0
-                    ? t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })
-                    : t('capacity.cell.closed')}
-                </span>
-              )}
+              <CapacityTotalsBody day={day} level={level} isPast={isPast} />
             </TableCell>
           )
         })}
       </TableRow>
     </TableFooter>
+  )
+}
+
+type CapacityDay = WorkshopCapacityWeek['days'][number]
+
+function BookedOnly({ day }: { day: CapacityDay }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <span className="block text-muted-foreground">
+      {day.bookedHours > 0
+        ? t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })
+        : t('capacity.cell.closed')}
+    </span>
+  )
+}
+
+/** Cell content: past days show booked hours only, a day booked above no hours says overbooked. */
+function CapacityTotalsBody({ day, level, isPast }: { day: CapacityDay; level: string; isPast: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (isPast) return day.bookedHours > 0 ? <BookedOnly day={day} /> : null
+  if (day.availableHours === 0 && level === 'over') {
+    return (
+      <>
+        <span className="block font-semibold">{formatTotalBooked(day)}</span>
+        <span className="block font-medium">{t('capacity.cell.overbooked', { hours: formatHours(day.bookedHours) })}</span>
+      </>
+    )
+  }
+  if (day.availableHours === 0) return <BookedOnly day={day} />
+  return (
+    <>
+      <span className="block font-semibold">{formatTotalBooked(day)}</span>
+      <span className="block">{formatTotalFree(day)}</span>
+      {level !== 'normal' ? <span className="block font-medium">{t('capacity.weekGrid.totalHigh')}</span> : null}
+    </>
   )
 }
