@@ -9,6 +9,7 @@ import {
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { resolveProposalAmountTaxBasis } from '../agent-proposal-tax-basis'
 import type { ProposalGroup } from '../proposal-groups'
+import { OrderContext } from './ApprovalsTab.proposalCard'
 import { useFormatMoneyWithTaxBasis } from './ApprovalsTab.proposedLines'
 import type { useBatchApproval } from './use-batch-approval'
 
@@ -87,15 +88,8 @@ export function ProposalGroupSection({
     >
       <div className="flex flex-wrap items-center justify-between gap-3 px-2">
         <div className="min-w-0 space-y-0.5" data-testid={`proposal-group-header-${group.key}`}>
-          <div className="break-words text-sm font-semibold text-foreground">
-            {summary?.order_number ?? t('approvals.orderNumberMissing')}
-            {' · '}
-            {summary?.customer_name ?? t('approvals.dealerStock')}
-          </div>
-          <div className="break-words text-xs text-muted-foreground">
-            {[summary?.vehicle_description, summary?.vehicle_registration]
-              .filter(Boolean)
-              .join(' · ') || t('approvals.vehicleMissing')}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 break-words text-sm text-foreground">
+            <OrderContext summary={summary} />
           </div>
           <div
             className="text-xs font-semibold text-foreground"

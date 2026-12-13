@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { AgentProposal } from '@/api/agent-proposals'
 import { formatDate, formatDateTime } from '@/lib/format'
@@ -31,6 +32,7 @@ import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
   useFormatMoneyWithTaxBasis,
+  useProposedLineTitle,
 } from './ApprovalsTab.proposedLines'
 
 type Payload = Record<string, unknown>
@@ -126,7 +128,7 @@ function MetaField({
   )
 }
 
-function OrderContext({
+export function OrderContext({
   summary,
 }: {
   summary: AgentProposal['workshop_order_summary']
@@ -174,7 +176,27 @@ function OrderContext({
   )
 }
 
-function ProposalSummary({
+/** Cards in an order group name their line; other cards get the plain-language action title. */
+function ProposalTitle({
+  proposal,
+  payload,
+  inGroup,
+}: {
+  proposal: AgentProposal
+  payload: Payload
+  inGroup: boolean
+}) {
+  const { t } = useTranslation('agent')
+  const lineTitle = useProposedLineTitle()
+  if (inGroup) return <>{lineTitle(payload)}</>
+  return (
+    <>
+      {resolveActionLabel(t, proposal.action_type, proposal.workshop_order_summary?.order_number)}
+    </>
+  )
+}
+
+function ProposalTarget({
   proposal,
   payload,
   isWorkshopOrderLine,
@@ -182,6 +204,24 @@ function ProposalSummary({
   proposal: AgentProposal
   payload: Payload
   isWorkshopOrderLine: boolean
+}) {
+  return isWorkshopOrderLine || proposal.workshop_order_summary ? (
+    <OrderContext summary={proposal.workshop_order_summary} />
+  ) : (
+    <TargetLabel proposal={proposal} payload={payload} />
+  )
+}
+
+function ProposalSummary({
+  proposal,
+  payload,
+  isWorkshopOrderLine,
+  inGroup,
+}: {
+  proposal: AgentProposal
+  payload: Payload
+  isWorkshopOrderLine: boolean
+  inGroup: boolean
 }) {
   const { t } = useTranslation('agent')
   const isPending = proposal.status === 'PENDING'
@@ -193,11 +233,7 @@ function ProposalSummary({
           className="text-sm font-semibold text-foreground"
           data-testid={`proposal-title-${proposal.id}`}
         >
-          {resolveActionLabel(
-            t,
-            proposal.action_type,
-            proposal.workshop_order_summary?.order_number,
-          )}
+          <ProposalTitle proposal={proposal} payload={payload} inGroup={inGroup} />
         </span>
         <StatusBadge status={proposal.tier} />
         <StatusBadge status={proposal.status} />
@@ -229,10 +265,8 @@ function ProposalSummary({
             <strong className="text-foreground">{proposal.reason}</strong>
           </span>
         ) : null}
-        {isWorkshopOrderLine || proposal.workshop_order_summary ? (
-          <OrderContext summary={proposal.workshop_order_summary} />
-        ) : (
-          <TargetLabel proposal={proposal} payload={payload} />
+        {inGroup ? null : (
+          <ProposalTarget proposal={proposal} payload={payload} isWorkshopOrderLine={isWorkshopOrderLine} />
         )}
         <span>
           <Clock className="inline mr-1 h-3 w-3" aria-hidden="true" />
@@ -576,7 +610,15 @@ interface ProposalCardProps {
   selection?: ProposalCardSelection
   /** Why the last bulk approval of this card failed. */
   failureReason?: string
+  /** Shown inside an order group: the group header carries the order context, the title names the line. */
+  inGroup?: boolean
 }
+
+const cardClassName = (compact: boolean) =>
+  cn(
+    'rounded-lg border border-border bg-card shadow-sm transition hover:border-muted-foreground/40',
+    compact ? 'space-y-2 p-3' : 'space-y-4 p-5',
+  )
 
 export function ProposalCard({
   proposal,
@@ -588,10 +630,12 @@ export function ProposalCard({
   onSelectTraceId,
   selection,
   failureReason,
+  inGroup = false,
 }: ProposalCardProps) {
   const { t } = useTranslation('agent')
   const payload = (proposal.payload_json ?? {}) as Payload
   const isWorkshopOrderLine = isWorkshopOrderLineAction(proposal.action_type)
+  const compactLine = inGroup && isWorkshopOrderLine
   const defaultChanges = supervisionChangesForProposal(
     proposal.action_type,
     proposal.preview_json,
@@ -600,7 +644,7 @@ export function ProposalCard({
 
   return (
     <div
-      className="rounded-lg border border-border bg-card p-5 shadow-sm transition hover:border-muted-foreground/40 space-y-4"
+      className={cardClassName(compactLine)}
       data-testid={`proposal-card-${proposal.id}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -610,6 +654,7 @@ export function ProposalCard({
             proposal={proposal}
             payload={payload}
             isWorkshopOrderLine={isWorkshopOrderLine}
+            inGroup={compactLine}
           />
         </div>
         <ProposalActions
@@ -639,7 +684,7 @@ export function ProposalCard({
 
       <ChangePreview proposal={proposal} changes={defaultChanges} />
 
-      {isWorkshopOrderLine && (
+      {isWorkshopOrderLine && !compactLine && (
         <ProposedLinesTable proposal={proposal} payload={payload} />
       )}
 
@@ -649,6 +694,10 @@ export function ProposalCard({
         isExpanded={isExpanded}
         onExpandedChange={onExpandedChange}
       />
+
+      {isExpanded && compactLine && (
+        <ProposedLinesTable proposal={proposal} payload={payload} compact />
+      )}
 
       {isExpanded && (
         <ProposalDetailsPanel
