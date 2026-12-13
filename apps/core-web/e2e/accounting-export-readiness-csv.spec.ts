@@ -42,6 +42,7 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
 
     expect(lines).toHaveLength(TOTAL + 1);
     expect(lines.at(-1)).toContain('RE-2026-0011');
+    expect(lines[0]).not.toContain('dataTableColumn.');
     expect(limits).toContain(100);
     expect(errors).toEqual([]);
     await testInfo.attach('accounting-export-readiness-csv-all-pages-de', {
@@ -129,6 +130,28 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
     expect(lines[1]).not.toContain(deFinance.accountingExportReadiness.whatToDoLabel);
     expect(errors).toEqual([]);
     await testInfo.attach('accounting-export-readiness-csv-reason-only-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-2298: WHEN the list has 2 pages and the user exports CSV THEN the header equals the one of a single-page export, without i18n keys', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockReadiness(page, [], 2);
+    const route = new AutoCorePage(page, deFinance.accountingExportReadiness.title);
+    await route.navigate('/finance/accounting-export-readiness');
+    await expect(page.getByText('RE-2026-0002')).toBeVisible();
+    const singlePageHeader = (await downloadCsvLines(page))[0];
+
+    await mockReadiness(page, [], TOTAL);
+    await route.navigate('/finance/accounting-export-readiness?pageSize=10');
+    await expect(page.getByText('RE-2026-0010')).toBeVisible();
+    const allPagesHeader = (await downloadCsvLines(page))[0];
+
+    expect(allPagesHeader).toBe(singlePageHeader);
+    expect(allPagesHeader).not.toContain('dataTableColumn.');
+    expect(errors).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-csv-header-all-pages-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
