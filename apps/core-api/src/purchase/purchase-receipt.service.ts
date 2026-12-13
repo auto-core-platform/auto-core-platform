@@ -25,6 +25,7 @@ import {
   createReceiptDocument,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
@@ -669,7 +670,7 @@ export class PurchaseReceiptService {
   ): Promise<PurchaseOrderWithItems> {
     const updatedPO = await tx.purchaseOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      include: { items: true },
+      include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
     });
 
     if (!updatedPO) {
@@ -696,7 +697,7 @@ export class PurchaseReceiptService {
 
     const refreshedPO = await tx.purchaseOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      include: { items: true },
+      include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
     });
 
     if (!refreshedPO) {

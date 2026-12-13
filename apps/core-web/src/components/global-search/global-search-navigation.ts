@@ -25,6 +25,7 @@ function sidebarSettingsKeywords(href: string): string | undefined {
 function navItemKeywords(id: string): string | undefined {
   if (id === 'open-campaigns') return i18n.t('nav:navKeywords.openCampaigns')
   if (id === 'vehicle-stock-reports') return i18n.t('nav:navKeywords.vehicleStockReports')
+  if (id === 'inventory-counts') return i18n.t('nav:navKeywords.inventoryCounts')
   if (id === 'workshop-pick') return i18n.t('nav:navKeywords.workshopPick')
   return undefined
 }

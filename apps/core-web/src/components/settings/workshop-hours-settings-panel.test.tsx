@@ -32,7 +32,7 @@ const { mocks, defaultSettings, sampleHoliday } = vi.hoisted(() => {
   const sampleHoliday = {
     id: 'holiday-1',
     name: 'Betriebsurlaub',
-    observedOn: '2026-05-01',
+    observedOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
     repeatsAnnually: false,
     isClosed: true,
     openTime: null,
@@ -284,6 +284,30 @@ describe('WorkshopHoursSettingsPanel', () => {
     })
   })
 
+  it('starts with upcoming holidays and shows past ones via the toggle', () => {
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+    mocks.holidays = [
+      { ...sampleHoliday, id: 'past', name: 'Vergangener Tag', observedOn: day(-60) },
+      { ...sampleHoliday, id: 'next', name: 'Naechster Tag', observedOn: day(30) },
+    ]
+    renderTab()
+
+    expect(screen.getByText('Naechster Tag')).toBeInTheDocument()
+    expect(screen.queryByText('Vergangener Tag')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText(deSettings.workshopHours.holidays.showPast))
+    expect(screen.getByText('Vergangener Tag')).toBeInTheDocument()
+    expect(screen.getByText('Naechster Tag')).toBeInTheDocument()
+  })
+
+  it('shows no holiday rows when all holidays are past', () => {
+    const past = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10)
+    mocks.holidays = [{ ...sampleHoliday, name: 'Vergangener Tag', observedOn: past }]
+    renderTab()
+
+    expect(screen.queryByText('Vergangener Tag')).not.toBeInTheDocument()
+  })
+
   it('deletes a holiday from the row context menu', async () => {
     mocks.holidays = [sampleHoliday]
     renderTab()
@@ -353,6 +377,9 @@ describe('WorkshopHoursSettingsPanel', () => {
 
     expect(mocks.refetchSettings).toHaveBeenCalledTimes(1)
   })
+
+  /** A one-off holiday in the past asks for confirmation first, so these tests use a day ahead of the test clock. */
+  const FUTURE_DAY = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
 
   describe('calendar impact check (AUT-2137)', () => {
     const conflict = {
@@ -439,7 +466,7 @@ describe('WorkshopHoursSettingsPanel', () => {
         target: { value: 'Betriebsversammlung' },
       })
       fireEvent.change(screen.getByLabelText(deSettings.workshopHours.holidayDialog.date), {
-        target: { value: '2026-12-07' },
+        target: { value: FUTURE_DAY },
       })
       fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidayDialog.create }))
 
@@ -448,7 +475,7 @@ describe('WorkshopHoursSettingsPanel', () => {
       expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
         holiday: {
           holidayId: undefined,
-          observedOn: '2026-12-07',
+          observedOn: FUTURE_DAY,
           repeatsAnnually: false,
           isClosed: true,
           openTime: undefined,
@@ -470,7 +497,7 @@ describe('WorkshopHoursSettingsPanel', () => {
 
       fireEvent.click(screen.getByText('Betriebsurlaub'))
       fireEvent.change(screen.getByLabelText(deSettings.workshopHours.holidayDialog.date), {
-        target: { value: '2026-12-12' },
+        target: { value: FUTURE_DAY },
       })
       fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidayDialog.save }))
 
@@ -478,7 +505,7 @@ describe('WorkshopHoursSettingsPanel', () => {
       expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
         holiday: {
           holidayId: 'holiday-1',
-          observedOn: '2026-12-12',
+          observedOn: FUTURE_DAY,
           repeatsAnnually: false,
           isClosed: true,
           openTime: undefined,
@@ -493,7 +520,7 @@ describe('WorkshopHoursSettingsPanel', () => {
       })
       expect(mocks.updateHolidayMutateAsync).toHaveBeenCalledWith({
         id: 'holiday-1',
-        payload: expect.objectContaining({ observedOn: '2026-12-12' }),
+        payload: expect.objectContaining({ observedOn: FUTURE_DAY }),
       })
     })
   })

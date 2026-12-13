@@ -14,6 +14,7 @@ describe('parseSearchInput', () => {
     ['a:WO-2026-0004', 'WO-2026-0004', ['workshop_order']],
     ['r:RE-2026-0012', 'RE-2026-0012', ['invoice']],
     ['T:bremse', 'bremse', ['part']],
+    ['iv:IV-2026-0002', 'IV-2026-0002', ['inventory_count']],
   ])('maps the prefix of %s to its types and strips it', (input, q, types) => {
     expect(parseSearchInput(input)).toEqual({ q, types })
   })
@@ -64,6 +65,7 @@ describe('search type registry', () => {
       'b',
       'er',
       'um',
+      'iv',
       'ak',
       'm',
       'u',

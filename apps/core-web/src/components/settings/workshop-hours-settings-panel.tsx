@@ -27,6 +27,7 @@ import {
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnlyLocalized } from '@/lib/format/display'
+import { filterUpcomingHolidays } from '@/components/settings/workshop-holiday-upcoming'
 import {
   commitSettingsTabMutation,
   SettingsLoadFailedState,
@@ -40,6 +41,7 @@ import {
   WorkshopHoursBreak,
 } from '@/components/settings/workshop-hours-break'
 import { Button } from '@/components/ui/button'
+import { formatLocalDateInZone } from '@/lib/format'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
@@ -429,14 +431,20 @@ function WorkshopHolidaysSection({
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
 
-  const holidays = holidaysResponse?.data ?? []
+  const allHolidays = React.useMemo(() => holidaysResponse?.data ?? [], [holidaysResponse?.data])
+  const [showPastHolidays, setShowPastHolidays] = React.useState(false)
+  const today = formatLocalDateInZone(new Date(), timezone)
+  const holidays = React.useMemo(
+    () => filterUpcomingHolidays(allHolidays, today, showPastHolidays),
+    [allHolidays, showPastHolidays, today],
+  )
   const onPageOverflow = React.useCallback(
     (pageIndex: number) => setPagination((previous) => ({ ...previous, pageIndex })),
     [setPagination],
   )
   const { rows, pageCount, closedLabel } = useHolidayRows(holidays, queryParams, t, countryIso, onPageOverflow)
-  const showEmptyImport = !isLoadingHolidays && holidays.length === 0
-  const coveredUntilYear = importedHolidaysCoveredUntilYear(holidays)
+  const showEmptyImport = !isLoadingHolidays && allHolidays.length === 0
+  const coveredUntilYear = importedHolidaysCoveredUntilYear(allHolidays)
 
   const { importPending, handleImportHolidays, handleDeleteHoliday } = useHolidayActions(canManage, t)
   const openCreateHoliday = () => {
@@ -490,6 +498,18 @@ function WorkshopHolidaysSection({
             {t('workshopHours.holidays.coveredUntil', { date: formatIsoDateOnlyLocalized(`${coveredUntilYear}-12-31`, i18n.language) })}
           </p>
         ) : null}
+        <div className='flex min-h-11 items-center gap-3'>
+          <Checkbox
+            id='workshop-holidays-show-past'
+            checked={showPastHolidays}
+            onCheckedChange={(value) => {
+              setShowPastHolidays(value === true)
+              setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+            }}
+            className='h-5 w-5'
+          />
+          <Label htmlFor='workshop-holidays-show-past'>{t('workshopHours.holidays.showPast')}</Label>
+        </div>
         <DataTable
           columns={holidayColumns}
           emptyState={{
