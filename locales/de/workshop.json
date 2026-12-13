@@ -2570,7 +2570,6 @@
     "totalNet": "Summe netto",
     "tax": "USt.",
     "totalGross": "Summe brutto",
-    "validUntil": "Gültig bis {{date}} Uhr",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",
     "b2cAccepted": "Ich bestätige die unverbindliche Erklärung für Verbraucher (KSchG § 5 Abs. 2).",

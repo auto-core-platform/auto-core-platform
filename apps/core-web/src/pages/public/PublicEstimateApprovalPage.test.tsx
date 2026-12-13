@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as publicApi from '@/api/public-estimate-approvals'
 import type { PublicEstimateView } from '@/api/public-estimate-approvals'
-import { changeUiLanguage, ensureNamespaceLoaded, i18n } from '@/lib/i18n'
+import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PublicEstimateApprovalPage } from './PublicEstimateApprovalPage'
 import { readApprovalToken } from './PublicEstimateApprovalRoot'
 
@@ -98,20 +98,25 @@ describe('PublicEstimateApprovalPage', () => {
 
     await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
     expect(document.body.textContent).not.toMatch(/publicEstimateApproval\./)
-    expect(screen.getByText(/Gültig bis 24\.10\.2026, 10:05 Uhr/)).toBeTruthy()
 
     await ensureNamespaceLoaded('workshop')
   })
 
-  it('formats validity without a German Uhr suffix in English', async () => {
-    await changeUiLanguage('en')
-    await ensureNamespaceLoaded('workshop')
-    asMock(publicApi.fetchPublicEstimate).mockResolvedValue(VIEW)
-
+  it('does not repeat the validity or free-of-charge notice next to the legal text (AUT-1935)', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      document: { ...VIEW.document, free_of_charge: true },
+      legal: {
+        ...VIEW.legal,
+        paragraphs: ['Die Erstellung dieses Kostenvoranschlags ist für Sie kostenlos.', 'Gültig bis 24.10.2026, 10:05 Uhr.'],
+      },
+    })
     render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
 
-    const validUntil = await screen.findByText(/Valid until 24\.10\.2026, 10:05/)
-    expect(validUntil.textContent).not.toMatch(/Uhr/)
+    expect(screen.getAllByText(/kostenlos/)).toHaveLength(1)
+    expect(screen.getAllByText(/Gültig bis/)).toHaveLength(1)
+    expect(screen.getByTestId('legal-paragraphs').textContent).toContain('kostenlos')
   })
 
   it('sizes the page root with dvh, not min-h-screen (AUT-2270)', async () => {
@@ -130,7 +135,7 @@ describe('PublicEstimateApprovalPage', () => {
     expect(readApprovalToken('/approve/abc/extra')).toBe('abc')
   })
 
-  it('shows the estimate, with the legal text above the buttons and the validity in Vienna time', async () => {
+  it('shows the estimate, with the legal text above the buttons', async () => {
     await renderLoaded()
 
     expect(screen.getByText('Version 2')).toBeTruthy()
@@ -140,8 +145,6 @@ describe('PublicEstimateApprovalPage', () => {
     expect(screen.getByText('Bremsen prüfen')).toBeTruthy()
     expect(screen.getByText(/Summe netto/)).toBeTruthy()
     expect(screen.getByText(/Summe brutto/)).toBeTruthy()
-    // 08:05 UTC on 24 Oct 2026 is 10:05 in Vienna (CEST).
-    expect(screen.getByText('Gültig bis 24.10.2026, 10:05 Uhr')).toBeTruthy()
 
     const legal = screen.getByTestId('legal-paragraphs')
     const approve = screen.getByRole('button', { name: APPROVE_LABEL })
