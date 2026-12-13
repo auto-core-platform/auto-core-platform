@@ -46748,6 +46748,16 @@
           "vehiclePlate": {
             "type": "string",
             "nullable": true
+          },
+          "loanerVehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ]
           }
         },
         "required": [
@@ -46759,7 +46769,8 @@
           "displayName",
           "vehicleMake",
           "vehicleModel",
-          "vehiclePlate"
+          "vehiclePlate",
+          "loanerVehicleStatus"
         ]
       },
       "WorkshopLaborSummaryLineDto": {
@@ -50976,7 +50987,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -50988,6 +51000,9 @@
             "nullable": true
           },
           "active": {
+            "type": "boolean"
+          },
+          "prepareAfterReturn": {
             "type": "boolean"
           },
           "createdAt": {
@@ -51008,6 +51023,7 @@
           "dailyRateCents",
           "insuranceNote",
           "active",
+          "prepareAfterReturn",
           "createdAt",
           "updatedAt"
         ]
@@ -51169,7 +51185,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51199,7 +51216,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51212,6 +51230,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "prepareAfterReturn": {
+            "type": "boolean",
+            "description": "After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE."
           }
         }
       },
@@ -51509,6 +51531,17 @@
             "type": "number",
             "description": "Set on return: number of new damages recorded."
           },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ],
+            "description": "Set on return: status of the vehicle after the return."
+          },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
           },
@@ -51665,6 +51698,10 @@
           "confirmOdometerJump": {
             "type": "boolean",
             "description": "Confirms a reading far above the last known odometer of the vehicle."
+          },
+          "confirmEarlyHandover": {
+            "type": "boolean",
+            "description": "Confirms a hand-over well before the planned start; the start moves to now."
           },
           "fuelOut": {
             "type": "number",
@@ -62626,6 +62663,10 @@
             "type": "string",
             "nullable": true
           },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
           "itemIds": {
             "type": "array",
             "items": {
@@ -62761,7 +62802,7 @@
           "effectiveDate": {
             "type": "string",
             "example": "2027-01-31",
-            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now."
+            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
           },
           "blindCount": {
             "type": "boolean",
@@ -67688,6 +67729,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",
@@ -67774,6 +67816,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",

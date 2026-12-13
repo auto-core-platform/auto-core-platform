@@ -17,6 +17,7 @@ describe('TyreStorageController mechanic access', () => {
     'prepareList',
     'tickPreparation',
     'untickPreparation',
+    'byVehicle',
   ] as const)('permits mechanics to %s', (method) => {
     expect(
       Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController.prototype[method]),

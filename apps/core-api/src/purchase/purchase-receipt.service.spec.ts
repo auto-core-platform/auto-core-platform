@@ -187,8 +187,11 @@ describe('PurchaseReceiptService', () => {
 
     mockPrismaService.purchaseOrder.findFirst.mockImplementation(
       async (args: { include?: unknown }) => {
-        const include = args?.include as { items?: unknown } | undefined;
-        if (include?.items && typeof include.items === 'object') {
+        const include = args?.include as
+          | { items?: { include?: unknown } }
+          | undefined;
+        // The relation load nests `include`; the final status fetch only orders the items.
+        if (include?.items?.include) {
           return relationOrder;
         }
         return finalOrder;

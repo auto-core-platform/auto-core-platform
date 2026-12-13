@@ -55,7 +55,7 @@ describe('createTyreStorageListColumns', () => {
     expect(screen.getByText('TS-000042')).toBeInTheDocument()
     unmount()
     renderCell(columns, 'label', { label: 'Winter', number: 'TS-000042' })
-    expect(screen.getByText(/TS-000042/)).toHaveClass('md:hidden')
+    expect(screen.getByText(/TS-000042/)).toHaveClass('2xl:hidden')
   })
 
   // AUT-1122 scenario 1

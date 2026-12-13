@@ -83,6 +83,7 @@
     "VOID": "Void",
     "AVAILABLE": "Available",
     "ON_LOAN": "On Loan",
+    "PREPARATION": "Preparation",
     "MAINTENANCE": "Maintenance",
     "RETIRED": "Retired",
     "HANDED_OVER": "Handed Over",

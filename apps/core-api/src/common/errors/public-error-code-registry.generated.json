@@ -1664,6 +1664,13 @@
       "public": false,
       "params": []
     },
+    "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [
+        "minDate",
+        "maxDate"
+      ]
+    },
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
       "public": true,
       "params": []
@@ -2116,6 +2123,12 @@
       "params": [
         "bookedFrom",
         "bookedTo"
+      ]
+    },
+    "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedFrom"
       ]
     },
     "LOANER_FEE_REASON_REQUIRED": {
@@ -3984,6 +3997,13 @@
       "params": [
         "estimateNumber",
         "estimateStatus"
+      ]
+    },
+    "WORKSHOP_HOLIDAY_DATE_TAKEN": {
+      "public": true,
+      "params": [
+        "existingName",
+        "existingDate"
       ]
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {

@@ -162,6 +162,7 @@ export class TyreStorageController {
   }
 
   @Get('by-vehicle/:vehicleId')
+  @MechanicAccessible()
   @ApiOkResponse({ type: TyreSetListEnvelopeDto })
   byVehicle(@Param('vehicleId') vehicleId: string) {
     return this.tyreStorageService.findByVehicle(vehicleId);

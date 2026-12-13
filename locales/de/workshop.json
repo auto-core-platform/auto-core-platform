@@ -91,6 +91,7 @@
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
     "includeSpare": "Reserverad erfassen",
     "invalidField": "Bitte prüfen Sie diesen Wert.",
+    "seasonRequired": "Saison wählen",
     "treadMin": "Profiltiefe min. 0 mm",
     "treadMax": "Profiltiefe max. 20 mm",
     "damages": "Schäden",
@@ -1805,7 +1806,13 @@
     "addVehicle": "Ersatzfahrzeug",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
     "rowAria": "Ersatzfahrzeug {{name}}",
+    "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",
+    "returnNotice": {
+      "next": "Nächste Übergabe {{from}} an {{customer}}.",
+      "prepare": "Aufbereiten (tanken, reinigen, Schaden prüfen), dann „Wieder verfügbar“."
+    },
     "manage": {
+      "prepareAfterReturn": "Aufbereitung nach Rückgabe",
       "showInactive": "Außer Dienst anzeigen",
       "editTitle": "Ersatzfahrzeug bearbeiten",
       "name": "Name",
@@ -1915,6 +1922,7 @@
     "odometer": "Kilometerstand",
     "odometerLast": "Zuletzt {{km}} km",
     "odometerLastOn": "Zuletzt {{km}} km am {{date}}",
+    "earlyHandoverConfirm": "Reservierung beginnt erst am {{date}} – Beginn auf jetzt setzen",
     "odometerJumpConfirm": "Über 1.000 km mehr als zuletzt – Stand stimmt",
     "fuel": "Tankfüllung",
     "fuelStep": {
@@ -2006,6 +2014,7 @@
       "odometerInvalid": "Kilometerstand ungültig",
       "fuelRequired": "Tankfüllung fehlt",
       "fuelRange": "Tankfüllung: 0–100 %",
+      "earlyHandoverUnconfirmed": "Bitte bestätigen: Beginn wird auf jetzt gesetzt",
       "licenceRequired": "Führerschein muss bestätigt werden"
     },
     "cost": {

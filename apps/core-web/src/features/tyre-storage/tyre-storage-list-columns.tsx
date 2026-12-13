@@ -107,12 +107,14 @@ export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<
       cell: ({ row }) => (
         <>
           <span className="font-medium">{row.original.label}</span>
-          <span className="font-mono text-xs text-muted-foreground md:hidden"> · {row.original.number}</span>
+          <span className="font-mono text-xs text-muted-foreground 2xl:hidden"> · {row.original.number}</span>
         </>
       ),
     },
     {
       accessorKey: 'number',
+      // Below 2xl the number sits next to the label, so the key columns fit without horizontal scroll (AUT-2107).
+      meta: { hideBelow2xl: true },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.number')} />
       ),

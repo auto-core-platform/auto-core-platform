@@ -121,6 +121,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_ODOMETER_IN_INVALID',
   'LOANER_PERIOD_END_IN_PAST',
   'LOANER_ODOMETER_OUT_BELOW_LAST',
+  'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED',
   'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED',
   'LOANER_FEE_REASON_REQUIRED',
   'LOANER_ALREADY_RETURNED',
@@ -811,6 +812,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BRAND_IN_USE_VEHICLES',
   'BRAND_IN_USE_MAKE_ALIASES',
   'BRAND_IN_USE_OEM_CONCERNS',
+  // Workshop holiday dialog (AUT-2158): the date field names the holiday that already sits on that day.
+  'WORKSHOP_HOLIDAY_DATE_TAKEN',
   'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -831,6 +834,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
+  // Stocktake Stichtag outside today -1 year .. +3 months (AUT-2127).
+  'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
   // Stocktake differences are valued like manual corrections (AUT-2113).
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
@@ -1049,6 +1054,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BRAND_IN_USE_VEHICLES: ['brandName', 'count'],
   BRAND_IN_USE_MAKE_ALIASES: ['brandName', 'count'],
   BRAND_IN_USE_OEM_CONCERNS: ['brandName', 'count'],
+  // Workshop holiday dialog (AUT-2158).
+  WORKSHOP_HOLIDAY_DATE_TAKEN: ['existingName', 'existingDate'],
   BRAND_IN_USE_PARTS_REQUISITIONS: ['brandName', 'count'],
   // AUT-1895: names the online request that holds the bay, so the client can link it.
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
@@ -1143,6 +1150,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
+  LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
@@ -1180,6 +1188,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Allowed Stichtag range (YYYY-MM-DD), so the client can show it.
+  INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE: ['minDate', 'maxDate'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],

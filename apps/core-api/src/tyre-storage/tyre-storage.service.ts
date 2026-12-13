@@ -917,6 +917,11 @@ export class TyreStorageService {
       draft.toLocationId,
       draft.occurredAt,
     );
+    const nextPlannedSwapOn = await this.nextPlannedSwapOnForEvent(
+      tenantId,
+      set,
+      draft,
+    );
     const nextBinLabel =
       (draft.eventType === 'CHECK_IN' || draft.eventType === 'MOVED') &&
       dto.binLabel !== undefined
@@ -935,6 +940,9 @@ export class TyreStorageService {
         status: patch.status,
         location_id: patch.location_id,
         stored_since: patch.stored_since,
+        ...(nextPlannedSwapOn !== undefined
+          ? { planned_swap_on: nextPlannedSwapOn }
+          : {}),
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         ...(draft.eventType === 'CHECK_IN'
           ? summarizeTyreSetWheels(draft.wheels)
@@ -948,6 +956,22 @@ export class TyreStorageService {
         message: 'Tyre set status changed concurrently. Please refresh.',
       });
     }
+  }
+
+  /** Check-out and re-check-in replace a stale swap date with the next one. */
+  private async nextPlannedSwapOnForEvent(
+    tenantId: string,
+    set: Pick<TyreSet, 'status' | 'season'>,
+    draft: Pick<LocationEventDraft, 'eventType' | 'occurredAt'>,
+  ): Promise<Date | null | undefined> {
+    const refreshes =
+      draft.eventType === 'CHECK_OUT' ||
+      (draft.eventType === 'CHECK_IN' && set.status === 'ON_VEHICLE');
+    if (!refreshes) return undefined;
+    const settings = await this.ensureSettings(tenantId);
+    const now = this.clock.now();
+    const asOf = draft.occurredAt > now ? draft.occurredAt : now;
+    return derivePlannedSwapOn(set.season, settings, asOf);
   }
 
   private async writeEventMeasurement(
