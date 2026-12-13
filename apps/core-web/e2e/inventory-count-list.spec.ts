@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { DE_COMMON } from './helpers/de-common'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -51,9 +51,6 @@ async function openList(page: Page, rows: Row[] = ROWS, path = '/inventory-count
   return requests
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 test.describe('Inventory count list: every stocktake reachable, server-side filters (AUT-2135)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -71,7 +68,7 @@ test.describe('Inventory count list: every stocktake reachable, server-side filt
       await expect.poll(() => requestedBlocks(requests).has(block)).toBe(true)
     }
     await expect(loadMore).toHaveCount(0)
-    await attach(page, testInfo, 'inventory-counts-list-paged-de-1280')
+    await testInfo.attach('inventory-counts-list-paged-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
@@ -84,7 +81,7 @@ test.describe('Inventory count list: every stocktake reachable, server-side filt
     await expect(page.getByTestId('data-table-count')).toHaveText('1 Treffer')
     expect(requests.list.at(-1)?.searchParams.get('search')).toBe('Jahresinventur')
     expect(requests.count.at(-1)?.searchParams.get('search')).toBe('Jahresinventur')
-    await attach(page, testInfo, 'inventory-counts-list-search-old-de-1280')
+    await testInfo.attach('inventory-counts-list-search-old-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
@@ -97,7 +94,7 @@ test.describe('Inventory count list: every stocktake reachable, server-side filt
     await expect(toPost).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('data-table-count')).toHaveText('52 Treffer')
     expect(requests.list.at(-1)?.searchParams.get('status')).toBe('COMPLETED')
-    await attach(page, testInfo, 'inventory-counts-list-to-post-de-1280')
+    await testInfo.attach('inventory-counts-list-to-post-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.reload()
     await expect(page.getByRole('button', { name: T.list.toPost })).toHaveAttribute('aria-pressed', 'true')
@@ -114,7 +111,7 @@ test.describe('Inventory count list: every stocktake reachable, server-side filt
     expect(params?.get('effectiveTo')).toBe('2025-12-31')
     await expect(page.getByText('IV-2026-0040', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: new RegExp(T.list.dateFilter) })).toContainText('2025')
-    await attach(page, testInfo, 'inventory-counts-list-stichtag-de-1280')
+    await testInfo.attach('inventory-counts-list-stichtag-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.reload()
     await expect(page.getByTestId('data-table-count')).toHaveText('40 Treffer')
   })
@@ -123,13 +120,13 @@ test.describe('Inventory count list: every stocktake reachable, server-side filt
     const requests = await openList(page, [])
     await expect(page.locator('[data-table-row="true"]')).toHaveCount(0)
     await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible()
-    await attach(page, testInfo, 'inventory-counts-list-empty-de-1280')
+    await testInfo.attach('inventory-counts-list-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     requests.failList = true
     await page.getByRole('button', { name: T.list.toPost }).click()
     await expect(page.getByText(DE_COMMON.dataTable.loading.loadFailed)).toBeVisible()
     await expect(page.getByRole('button', { name: DE_COMMON.dataTable.loading.retry })).toBeVisible()
-    await attach(page, testInfo, 'inventory-counts-list-error-de-1280')
+    await testInfo.attach('inventory-counts-list-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
@@ -141,6 +138,6 @@ test.describe('Inventory count list at 375 px (AUT-2135)', () => {
     await expect(page.getByText('IV-2026-0260').first()).toBeVisible()
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     expect(await controlsShorterThan44(page.getByRole('group', { name: T.list.statusFilterLabel }))).toEqual([])
-    await attach(page, testInfo, 'inventory-counts-list-filters-de-375')
+    await testInfo.attach('inventory-counts-list-filters-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
