@@ -26,7 +26,8 @@ import {
   type AdvisorChannel,
   type CustomerReaction,
   type EstimateDecision,
-  counterProofOf,
+  buildDecisionBody,
+  counterState,
   isCounterChannel,
   isNoteAcceptable,
   isSameGrossAmount,
@@ -56,6 +57,31 @@ export function RecordEstimateDecisionDialog({ version, onSubmit, onClose }: Rec
   )
 }
 
+/** Runs the submit and keeps its busy flag and the refusal text, so the form itself stays small. */
+function useRecordSubmit(onSubmit: (body: RecordWorkshopEstimateDecisionBody) => Promise<void>) {
+  const { t } = useTranslation('workshop')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const run = async (body: RecordWorkshopEstimateDecisionBody) => {
+    setSubmitting(true)
+    setError(null)
+    try {
+      await onSubmit(body)
+    } catch (caught: unknown) {
+      setError(
+        messageForErrorCode(
+          recordDecisionErrorMessages(),
+          getErrorCode(caught),
+          t('estimateDecision.record.submitFailed'),
+        ),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+  return { submitting, error, run }
+}
+
 function DecisionForm({
   version,
   onSubmit,
@@ -74,8 +100,7 @@ function DecisionForm({
   const [note, setNote] = useState('')
   const [customerName, setCustomerName] = useState('')
   const [customerConfirmed, setCustomerConfirmed] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { submitting, error, run } = useRecordSubmit(onSubmit)
 
   const reactionOptions = reactionOptionsFor(decision)
   /** A reaction that does not fit the new decision is cleared, so the form never sends one. */
@@ -86,41 +111,15 @@ function DecisionForm({
 
   const normalizedAmount = normalizeGrossAmount(amount)
   const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, version.total_gross)
-  const counterProof = counterProofOf({ channel, name: customerName, confirmed: customerConfirmed })
-  const counterStarted = isCounterChannel(channel) && (customerName.trim() !== '' || customerConfirmed)
-  const noteOptional = counterProof !== null
-  const canSubmit =
-    channel !== '' &&
-    amountMatches &&
-    isNoteAcceptable(note, noteOptional) &&
-    (counterProof !== null || !counterStarted) &&
-    !submitting
+  const counter = counterState({ channel, name: customerName, confirmed: customerConfirmed })
+  const noteOptional = counter.noteOptional
+  const canSubmit = channel !== '' && amountMatches && isNoteAcceptable(note, noteOptional) && counter.usable && !submitting
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (channel === '' || normalizedAmount === null || !canSubmit) return
-    setSubmitting(true)
-    setError(null)
-    try {
-      await onSubmit({
-        decision,
-        channel,
-        amount_quoted_gross: normalizedAmount,
-        ...(note.trim() !== '' ? { note: note.trim() } : {}),
-        ...(counterProof ?? {}),
-        ...(reaction !== '' ? { customer_reaction: reaction } : {}),
-        ...(decidedAt !== '' ? { decided_at: new Date(decidedAt).toISOString() } : {}),
-      })
-    } catch (caught: unknown) {
-      setError(
-        messageForErrorCode(
-          recordDecisionErrorMessages(),
-          getErrorCode(caught),
-          t('estimateDecision.record.submitFailed'),
-        ),
-      )
-    } finally {
-      setSubmitting(false)
-    }
+    void run(
+      buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof }),
+    )
   }
 
   return (
@@ -128,7 +127,7 @@ function DecisionForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
-        void handleSubmit()
+        handleSubmit()
       }}
     >
       <DialogHeader>
@@ -211,27 +210,15 @@ function DecisionForm({
         <p className="text-xs text-muted-foreground">{t('estimateDecision.record.decidedAtHint')}</p>
       </div>
 
-      {isCounterChannel(channel) && (
-        <CounterConfirmation
-          name={customerName}
-          confirmed={customerConfirmed}
-          onNameChange={setCustomerName}
-          onConfirmedChange={setCustomerConfirmed}
-        />
-      )}
+      <CounterConfirmation
+        channel={channel}
+        name={customerName}
+        confirmed={customerConfirmed}
+        onNameChange={setCustomerName}
+        onConfirmedChange={setCustomerConfirmed}
+      />
 
-      <div className="space-y-2">
-        <Label htmlFor="decision-note">
-          {noteOptional ? t('estimateDecision.record.noteOptional') : t('estimateDecision.record.note')}
-        </Label>
-        <Textarea
-          id="decision-note"
-          className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder={t('estimateDecision.record.notePlaceholder')}
-        />
-      </div>
+      <NoteField value={note} optional={noteOptional} onChange={setNote} />
 
       {error && (
         <Alert variant="destructive" role="alert">
@@ -253,17 +240,20 @@ function DecisionForm({
 
 /** The customer enters their name and confirms on the device at the counter; this replaces the required note. */
 function CounterConfirmation({
+  channel,
   name,
   confirmed,
   onNameChange,
   onConfirmedChange,
 }: {
+  channel: AdvisorChannel | ''
   name: string
   confirmed: boolean
   onNameChange: (value: string) => void
   onConfirmedChange: (value: boolean) => void
 }) {
   const { t } = useTranslation('workshop')
+  if (!isCounterChannel(channel)) return null
   return (
     <fieldset className="space-y-3 rounded-md border p-3" data-testid="decision-counter-proof">
       <legend className="px-1 text-sm font-medium">{t('estimateDecision.record.counterTitle')}</legend>
@@ -288,5 +278,23 @@ function CounterConfirmation({
         <span>{t('estimateDecision.record.counterConfirm')}</span>
       </label>
     </fieldset>
+  )
+}
+
+function NoteField({ value, optional, onChange }: { value: string; optional: boolean; onChange: (value: string) => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="decision-note">
+        {optional ? t('estimateDecision.record.noteOptional') : t('estimateDecision.record.note')}
+      </Label>
+      <Textarea
+        id="decision-note"
+        className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={t('estimateDecision.record.notePlaceholder')}
+      />
+    </div>
   )
 }

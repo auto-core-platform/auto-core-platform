@@ -142,6 +142,37 @@ export function counterProofOf(input: CounterProofInput): { customer_name: strin
   return { customer_name: input.name.trim(), customer_confirmed: true }
 }
 
+/** What the form knows about the counter confirmation: the proof, and whether it is ready to be sent. */
+export function counterState(input: CounterProofInput) {
+  const proof = counterProofOf(input)
+  const started = isCounterChannel(input.channel) && (input.name.trim() !== '' || input.confirmed)
+  return { proof, noteOptional: proof !== null, usable: proof !== null || !started }
+}
+
+export interface DecisionFormValues {
+  decision: EstimateDecision
+  channel: AdvisorChannel
+  amount: string
+  note: string
+  reaction: CustomerReaction | ''
+  decidedAt: string
+  proof: ReturnType<typeof counterProofOf>
+}
+
+/** The request body: optional parts are left out, never sent empty. */
+export function buildDecisionBody(values: DecisionFormValues) {
+  const note = values.note.trim()
+  return {
+    decision: values.decision,
+    channel: values.channel,
+    amount_quoted_gross: values.amount,
+    ...(note !== '' ? { note } : {}),
+    ...(values.proof ?? {}),
+    ...(values.reaction !== '' ? { customer_reaction: values.reaction } : {}),
+    ...(values.decidedAt !== '' ? { decided_at: new Date(values.decidedAt).toISOString() } : {}),
+  }
+}
+
 /** The note is required unless the customer proved the decision on the device. A given note keeps its length rules. */
 export function isNoteAcceptable(note: string, proofGiven: boolean): boolean {
   if (note.trim() === '') return proofGiven
