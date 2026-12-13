@@ -844,8 +844,10 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
       "description": "Auftragszeile wählen, um die Kommissionierung zu öffnen und Teile bereitzustellen.",
-      "workshopOrders": "Werkstattaufträge",
-      "intake": "Annahme",
+      "openRequests": "Anforderungen ({{count}})",
+      "openRequestsAria": "{{count}} offene Anforderungen",
+      "orderShortages": "Fehlteile",
+      "manageContainers": "Behälter",
       "saveViewTitle": "Teile-Kommissionierung",
       "searchPlaceholder": "Kommissionierung durchsuchen…",
       "columns": {

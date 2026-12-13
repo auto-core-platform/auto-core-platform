@@ -389,6 +389,56 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     })
   })
 
+  for (const viewport of [{ name: '375', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 800 }]) {
+    // AUT-2056: parts-staff header actions replace "Werkstattaufträge" and "Annahme".
+    test(`shows parts-staff header actions without intake at ${viewport.name}`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockPickQueueBaseRoutes(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                lineItemId: 'li-req-1',
+                orderId: 'ws-123',
+                orderNumber: 'WO-2026-0099',
+                itemNo: 'X-1',
+                description: 'Bremsbelag',
+                qty: 1,
+                mechanicName: 'Max',
+                requestedAt: '2026-12-10T08:00:00.000Z',
+              },
+            ],
+          },
+        }),
+      );
+      await page.goto('/workshop/pick-list');
+
+      const requests = page.getByRole('button', { name: '1 offene Anforderungen' });
+      const shortages = page.getByRole('button', { name: PICK.queue.orderShortages });
+      const containers = page.getByRole('button', { name: PICK.queue.manageContainers });
+      await expect(requests).toBeVisible();
+      await expect(shortages).toBeVisible();
+      await expect(containers).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Annahme' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Werkstattaufträge' })).toHaveCount(0);
+
+      const boxes = await Promise.all([requests, shortages, containers].map((button) => button.boundingBox()));
+      const tops = boxes.map((box) => Math.round(box?.y ?? -1));
+      expect(new Set(tops).size, 'header actions share one row').toBe(1);
+      for (const box of boxes) {
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 32);
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+      }
+      expect(flowErrors.consoleErrors).toEqual([]);
+      await testInfo.attach(`pick-header-actions-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('lists the order with an open line in the queue at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mockMixedQueue(page);
