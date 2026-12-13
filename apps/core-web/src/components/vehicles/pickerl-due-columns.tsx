@@ -226,7 +226,7 @@ export function buildPickerlDueColumns({
   emDash: string
   canManagePickerl: boolean
   onRecordContact: (row: PickerlDueRow) => void
-  onRecordPickerl: (vehicleId: string) => void
+  onRecordPickerl: (row: PickerlDueRow) => void
   onOpenOrder: (order: NonNullable<PickerlDueRow['openPickerlOrder']>) => void
   onCreateOrder: (vehicleId: string) => void
   onHide: (row: PickerlDueRow) => void
@@ -384,7 +384,7 @@ export function buildPickerlDueColumns({
           {canManagePickerl && !row.original.hidden ? (
             <>
               <Button
-                variant="outline"
+                variant="default"
                 size="sm"
                 className="max-sm:min-h-11"
                 data-action-id={ENTITY_ACTION_IDS.vehiclePickerlContact}
@@ -396,7 +396,7 @@ export function buildPickerlDueColumns({
                 variant="outline"
                 size="sm"
                 className="max-sm:min-h-11"
-                onClick={() => onRecordPickerl(row.original.id)}
+                onClick={() => onRecordPickerl(row.original)}
               >
                 {t('pickerlDue.recordPickerl')}
               </Button>

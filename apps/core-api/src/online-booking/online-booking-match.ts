@@ -30,8 +30,9 @@ const CUSTOMER_SELECT = {
 } as const;
 
 export function splitName(name: string): { first: string; last: string } {
-  const [first = name, ...rest] = name.trim().split(/\s+/);
-  return { first, last: rest.join(' ') || '-' };
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const last = parts.pop() ?? '';
+  return { first: parts.join(' '), last };
 }
 
 /** Same e-mail (case-insensitive) is the exact match; everything else is a candidate list. */

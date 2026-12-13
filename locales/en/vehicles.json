@@ -150,7 +150,7 @@
     "statusPlaceholder": "Status",
     "statusAll": "All statuses",
     "searchPlaceholder": "Search plate, vehicle, customer, phone, or email…",
-    "recordPickerl": "Record Pickerl",
+    "recordPickerl": "Enter new sticker",
     "openOrder": "Open §57a order",
     "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "Create §57a order",
@@ -390,7 +390,7 @@
     },
     "title": "Pickerl (§57a)",
     "subtitle": "Due date from first registration and recorded inspections",
-    "recordPickerl": "Record Pickerl",
+    "recordPickerl": "Enter new sticker",
     "importInspection": "Import inspection",
     "openOrder": "Open §57a order",
     "checkingOrder": "Checking order…",
@@ -411,13 +411,14 @@
     "openOrderOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open."
   },
   "recordPickerlDialog": {
-    "title": "Record Pickerl",
+    "title": "Enter new sticker",
+    "titleWithPlate": "Enter new sticker · {{plate}}",
     "inspectedOn": "Inspected on",
     "dueYear": "Sticker due year",
     "dueMonth": "Month",
     "stationOptional": "Test station (optional)",
     "notesOptional": "Note (optional)",
-    "saved": "Pickerl recorded",
+    "saved": "Sticker entered",
     "saveFailed": "Could not save Pickerl",
     "openOrder": "Open §57a order:",
     "markTaskDone": "Mark task in order {{order}} as done",
@@ -477,7 +478,8 @@
   "dashboardWidgets": {
     "agedStockTitle": "Aged stock · over 90 days",
     "agedStockCostBasis": "Cost basis {{amount}}",
-    "pickerlDueTitle": "Pickerl due in {{count}} days"
+    "pickerlDueTitle": "Pickerl due in {{count}} days",
+    "gewaehrleistungDueTitle": "Warranty ends in {{count}} days"
   },
   "parties": {
     "title": "Parties",
@@ -615,6 +617,13 @@
       "DISMISSED": "Dismissed"
     },
     "emptyState": "No cases for these filters.",
+    "emptyFor": "No open campaigns for {{scope}}.",
+    "resetFilters": "Reset filters",
+    "scope": {
+      "make": "Make ‘{{value}}’",
+      "code": "Code ‘{{value}}’",
+      "search": "Search ‘{{value}}’"
+    },
     "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
     "due": {
       "on": "Due {{date}}",

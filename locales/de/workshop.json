@@ -561,6 +561,10 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
+    "groupMechanics": "Mechaniker",
+    "groupBays": "Hebebühne/Arbeitsplatz",
+    "otherBay": "Bühne: {{name}}",
+    "otherMechanic": "Mechaniker: {{name}}",
     "removeMechanic": "Mechaniker entfernen",
     "removeBay": "Bühne entfernen",
     "dealerStock": "Händlerbestand",
@@ -2818,6 +2822,7 @@
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
@@ -2923,7 +2928,8 @@
       "workshopReady": "Fertig zur Abholung",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
-      "purchaseBillsOpen": "Offene Eingangsrechnungen"
+      "purchaseBillsOpen": "Offene Eingangsrechnungen",
+      "gewaehrleistungDue": "Gewährleistung endet bald"
     }
   },
   "estimateQuote": {

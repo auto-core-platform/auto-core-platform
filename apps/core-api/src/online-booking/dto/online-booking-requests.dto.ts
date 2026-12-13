@@ -214,6 +214,14 @@ export class AcceptBookingRequestDto {
   createCustomer?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  newCustomerCompany?: boolean;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description:
       'Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.',

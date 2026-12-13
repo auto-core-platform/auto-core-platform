@@ -80,3 +80,20 @@ describe('dashboard widget enum labels (AUT-1254)', () => {
     expect(formatFieldValue('WO-2026-0003', source, 'order_number')).toBe('WO-2026-0003')
   })
 })
+
+describe('dashboard metric widget label (AUT-1782)', () => {
+  it('WHEN a role-template widget stores the source key as label THEN the metric shows the translated source name, not the key', () => {
+    const source = dashboardWidgetSourcesByKey['gewaehrleistung-due']
+    render(
+      <MemoryRouter>
+        <WidgetBody
+          widget={{ ...widgetFor('gewaehrleistung-due'), displayType: 'metric', metricCalculation: 'count' }}
+          source={source}
+          data={{ rows: [], total: 3, fetchedCount: 0, hasClientFilters: false }}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Gewährleistung endet')).toBeInTheDocument()
+    expect(screen.queryByText('gewaehrleistung-due')).not.toBeInTheDocument()
+  })
+})

@@ -84,3 +84,30 @@ describe('Pickerl grace column (AUT-1809)', () => {
     expect(document.body.textContent).toBe('—')
   })
 })
+
+describe('Pickerl row actions (AUT-1818)', () => {
+  it('words the sticker action as a verb and makes "Kontakt erfassen" the single primary button', () => {
+    const recorded: string[] = []
+    const columns = buildPickerlDueColumns({
+      t: i18n.getFixedT('de', 'vehicles'),
+      emDash: '—',
+      canManagePickerl: true,
+      onRecordContact: () => {},
+      onRecordPickerl: (row) => recorded.push(row.plate),
+      onOpenOrder: () => {},
+      onCreateOrder: () => {},
+      onHide: () => {},
+      onUnhide: () => {},
+    })
+    const column = columns.find((c) => 'id' in c && c.id === 'actions')!
+    const Cell = column.cell as (ctx: { row: { original: PickerlDueRow } }) => ReactElement
+    render(<Cell row={{ original: rowWith({ status: 'DUE_SOON', due_month: '2026-08' }) }} />)
+    expect(screen.queryByRole('button', { name: 'Pickerl erfasst' })).toBeNull()
+    screen.getByRole('button', { name: 'Neue Plakette eintragen' }).click()
+    expect(recorded).toEqual(['W-PK05'])
+    const contact = screen.getByRole('button', { name: 'Kontakt erfassen' })
+    expect(contact.className).toContain('bg-primary')
+    const primary = screen.getAllByRole('button').filter((b) => b.className.includes('bg-primary'))
+    expect(primary).toHaveLength(1)
+  })
+})

@@ -159,6 +159,17 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     },
   },
   {
+    key: 'gewaehrleistung-due',
+    pathPrefix: '/vehicles/gewaehrleistung-due',
+    searchSentToApi: false,
+    // Same list as the page: window from `?days=` (30 by default, 60, 90) and the page's default stand "Aktiv".
+    buildApiUrl: (_queryParams, searchParams) => {
+      const days = searchParams.get('days')
+      const window = days === '60' || days === '90' ? days : '30'
+      return `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ endsWithinDays: window, followUpStand: 'ACTIVE' })}`
+    },
+  },
+  {
     key: 'vehicles',
     pathPrefix: '/vehicles',
     // The list's `kind` (AUT-1758): a widget made from "Bestand" must not show customer vehicles. Links without
