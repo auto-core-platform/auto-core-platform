@@ -100,6 +100,7 @@ function toPublicTyreReportProps(
 }
 
 function EstimateSummary({ token, view }: { token: string; view: PublicEstimateView }) {
+  // While the decision form is open, its legal text already states "kostenlos" and "Gültig bis" (AUT-1935).
   const { t } = useTranslation('workshop')
   const { document: doc, seller, customer, vehicle, order, lines, totals, tyre_report } = view
   const showGross = doc.price_display === 'GROSS'
@@ -142,7 +143,7 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
         {order.odometer != null && order.odometer > 0 && ` · ${formatQuantity(String(order.odometer))} km`}
       </p>
 
-      {doc.free_of_charge && <p className='text-sm text-slate-600'>{t('publicEstimateApproval.freeOfCharge')}</p>}
+      {doc.free_of_charge && view.decision && <p className='text-sm text-slate-600'>{t('publicEstimateApproval.freeOfCharge')}</p>}
 
       {tyreReportProps && (
         <section className='rounded-md border bg-white p-4'>
@@ -420,11 +421,6 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <EstimateSummary token={token} view={state.view} />
               {!state.view.decision && (
                 <>
-                  <p className='text-sm font-medium'>
-                    {t('publicEstimateApproval.validUntil', {
-                      date: formatDateTime(state.view.document.valid_until),
-                    })}
-                  </p>
                   <DecisionForm
                     token={token}
                     paragraphs={state.view.legal.paragraphs}
