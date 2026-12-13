@@ -113,12 +113,27 @@ describe('TyreMeasurementForm payload', () => {
     fillTreads()
     fireEvent.click(screen.getByRole('button', SAVE))
     await waitFor(() => expect(screen.getByLabelText('Saison')).toHaveAttribute('aria-invalid', 'true'))
+    expect(screen.getByText('Saison wählen')).toBeInTheDocument()
+    expect(screen.queryByText('Bitte prüfen Sie diesen Wert.')).not.toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
     selectSeason('WINTER')
     fireEvent.click(screen.getByRole('button', SAVE))
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       wheels: expect.arrayContaining([expect.objectContaining({ position: 'RR', season: 'WINTER' })]),
     })))
+  })
+
+  it('prefills the suggested season, keeps it editable and saves without asking', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm onSave={onSave} suggestedSeason="WINTER" initial={measurement} />)
+    expect(screen.getByLabelText('Saison')).toHaveValue('WINTER')
+    fillTreads()
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      wheels: expect.arrayContaining([expect.objectContaining({ season: 'WINTER' })]),
+    })))
+    selectSeason('ALL_SEASON')
+    expect(screen.getByLabelText('Saison')).toHaveValue('ALL_SEASON')
   })
 
   it('proposes the season of the last measurement but lets the set season win', () => {

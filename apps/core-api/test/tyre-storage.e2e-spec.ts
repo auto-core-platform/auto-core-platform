@@ -1209,6 +1209,7 @@ describe('Tyre storage (e2e)', () => {
     ['/api/tyre-sets/due-for-swap/export', 'TECH'],
     ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
     [`/api/tyre-sets/resolve?code=${randomUUID()}`, 'ACCOUNTING'],
+    [`/api/tyre-sets/by-vehicle/${randomUUID()}`, 'ACCOUNTING'],
   ] as const)('returns 403 for GET %s as %s', async (path, role) => {
     await tenantPrisma.tenantMember.updateMany({
       where: { tenant_id: tenantId, user_id: userId },
@@ -1219,6 +1220,29 @@ describe('Tyre storage (e2e)', () => {
         .get(path)
         .set('Authorization', `Bearer ${authToken}`)
         .expect(403);
+    } finally {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'ADMIN' },
+      });
+    }
+  });
+
+  it('lets TECH read the sets of a vehicle', async () => {
+    await tenantPrisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId, user_id: userId },
+      data: { role: 'TECH' },
+    });
+    try {
+      const res = await request(app.getHttpServer())
+        .get(`/api/tyre-sets/by-vehicle/${vehicleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(
+        res.body.data.every(
+          (row: { vehicleId: string }) => row.vehicleId === vehicleId,
+        ),
+      ).toBe(true);
     } finally {
       await tenantPrisma.tenantMember.updateMany({
         where: { tenant_id: tenantId, user_id: userId },

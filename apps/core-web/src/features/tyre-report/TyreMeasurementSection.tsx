@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { generateId } from '@/lib/id'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { TyreReport } from './TyreReport'
+import { useSuggestedSeason } from './suggested-season'
 import { TyreMeasurementForm, type TyreMeasurementFormState } from './TyreMeasurementForm'
 
 type Props = {
@@ -128,6 +129,8 @@ function OrderTyreSection({
   const editable = !readOnly
   const { isModalOpen, closeModal } = useOrderModalAction(editable)
   const media = useOrderTyreMedia(orderId, editable)
+  const lastMeasurement = measurements.data?.data[0]
+  const suggested = useSuggestedSeason({ taskId: search.get('taskId'), lastMeasurement })
   const urls = { ...media.urls, ...mediaUrls }
 
   const handleSave = async (body: Parameters<typeof create.mutateAsync>[0]) => {
@@ -153,11 +156,12 @@ function OrderTyreSection({
         <TyreMeasurementHistory measurements={measurements} mediaUrls={urls} />
       </CardContent>
       <OrderMeasurementDialog open={isModalOpen} onClose={closeModal} title={t('tyreReport.record')}>
-        {editable && measurements.data && (
+        {editable && measurements.data && suggested.ready && (
           <TyreMeasurementForm
             key={siteId ?? 'no-site'}
             onStateChange={onFormStateChange}
-            initial={measurements.data.data[0]}
+            initial={lastMeasurement}
+            suggestedSeason={suggested.season}
             mediaUrls={urls}
             onPhoto={media.uploadPhoto}
             onSave={handleSave}
