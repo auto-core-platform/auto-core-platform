@@ -290,6 +290,22 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(problems).toEqual([])
   })
 
+  test('AUT-2086: create dialog uses the new wording and a save button distinct from the header button at 375px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openLayout(page, 'day', [huberBooking])
+
+    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(P.createSheet.description)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: P.createSheet.createButton, exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: P.page.createOrder, exact: true })).toHaveCount(0)
+    await expect(dialog.getByText('Slot', { exact: false })).toHaveCount(0)
+    await testInfo.attach('aut-2086-create-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
   test('AUT-2082: search finds a booking folded into the week "+N" chip', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellRoutes(page)
