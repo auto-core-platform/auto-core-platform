@@ -45,6 +45,8 @@ describe('toEstimateListRowDto', () => {
         current_total_gross: '456.00',
         deviation_pct: '37.7',
         deviates: true,
+        draft_preview_total_gross: null,
+        draft_line_count: null,
       }),
     ).toMatchObject({
       total_gross: '1200.00',
