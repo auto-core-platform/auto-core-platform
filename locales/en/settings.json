@@ -966,6 +966,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "noUpcoming": "No upcoming holidays.",
       "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
       "columns": {
@@ -975,6 +976,10 @@
         "hours": "Hours",
         "source": "Source"
       },
+      "sourceImported": "Imported ({{country}})",
+      "sourceManual": "Manual",
+      "coveredUntil": "Holidays stored until {{date}}. Import again afterwards.",
+      "empty": "No holidays stored yet.",
       "yes": "Yes",
       "no": "No",
       "closedLabel": "Closed",
