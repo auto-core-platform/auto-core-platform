@@ -1,4 +1,6 @@
-/** Stable line order: creation time, `id` as tie-break for items created in one batch. */
+/** Stable line order: entry position, then creation time and `id` as tie-breaks. */
 export const PURCHASE_ORDER_ITEMS_ORDERED = {
-  orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-} satisfies { orderBy: Array<{ createdAt?: 'asc'; id?: 'asc' }> };
+  orderBy: [{ line_no: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+} satisfies {
+  orderBy: Array<{ line_no?: 'asc'; createdAt?: 'asc'; id?: 'asc' }>;
+};

@@ -723,7 +723,7 @@ describe('purchase-order.helpers', () => {
       expect(items).toEqual([{ id: 'item-1' }]);
     });
 
-    it('executeGetPurchaseOrderItems requests items in a fixed createdAt/id order', async () => {
+    it('executeGetPurchaseOrderItems requests items in a fixed line_no/createdAt/id order', async () => {
       mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
         id: 'po-1',
         items: [],
@@ -738,7 +738,7 @@ describe('purchase-order.helpers', () => {
         expect.objectContaining({
           include: {
             items: expect.objectContaining({
-              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              orderBy: [{ line_no: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
             }),
           },
         }),
