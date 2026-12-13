@@ -760,6 +760,7 @@
         "status": "Status",
         "location": "Lagerort",
         "dueFrom": "Fällig ab",
+        "dueRange": "Fälligkeitszeitraum",
         "dueTo": "Fällig bis",
         "toggle": "Filter",
         "all": "Alle",

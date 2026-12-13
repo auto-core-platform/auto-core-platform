@@ -760,6 +760,7 @@
         "status": "Status",
         "location": "Location",
         "dueFrom": "Due from",
+        "dueRange": "Due period",
         "dueTo": "Due to",
         "toggle": "Filters",
         "all": "All",
