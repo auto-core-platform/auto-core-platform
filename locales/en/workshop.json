@@ -844,8 +844,9 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
       "description": "Select an order row to open the pick drawer and stage required parts.",
-      "workshopOrders": "Workshop Orders",
-      "intake": "Intake",
+      "openRequests": "Requests ({{count}})",
+      "orderShortages": "Shortages",
+      "manageContainers": "Containers",
       "saveViewTitle": "Parts pick queue",
       "searchPlaceholder": "Search parts pick queue...",
       "columns": {
