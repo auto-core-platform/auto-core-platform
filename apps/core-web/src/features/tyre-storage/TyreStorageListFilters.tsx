@@ -177,7 +177,7 @@ function CollapsibleFilterFields({
           </SelectContent>
         </Select>
       </div>
-      <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-2" role="group" aria-label={t('tyreStorage.list.filters.dueRange')} data-testid="tyre-due-range">
+      <div className="col-span-2 grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2" role="group" aria-label={t('tyreStorage.list.filters.dueRange')} data-testid="tyre-due-range">
         <div className="min-w-0 space-y-1 xl:min-w-[10.5rem]">
           <Label>{t('tyreStorage.list.filters.dueFrom')}</Label>
           <DateField
