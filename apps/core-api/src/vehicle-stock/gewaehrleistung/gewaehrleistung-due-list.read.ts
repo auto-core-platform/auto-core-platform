@@ -43,12 +43,16 @@ export class GewaehrleistungDueListReadService {
     );
 
     const data = await this.prisma.vehicleSale.findMany({
-      where: gewaehrleistungDueWhere(
-        tenantId,
-        siteIds,
-        { windowStart, windowEnd },
-        query.followUpStand,
-      ),
+      where: {
+        ...gewaehrleistungDueWhere(
+          tenantId,
+          siteIds,
+          { windowStart, windowEnd },
+          query.followUpStand,
+        ),
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+      },
       select: gewaehrleistungDueRowSelect,
       orderBy: GEWAEHRLEISTUNG_DUE_ORDER_BY,
     });

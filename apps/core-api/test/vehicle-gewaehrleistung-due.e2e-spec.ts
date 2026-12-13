@@ -24,6 +24,11 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
   let siteId: string;
   let unauthorizedSiteId: string;
 
+  const getDue = (query: string) =>
+    request(app.getHttpServer())
+      .get(`/api/vehicle-stock/gewaehrleistung-due?${query}`)
+      .set('Authorization', `Bearer ${token}`);
+
   beforeAll(async () => {
     app = await createE2eApp();
     prisma = app.get(PrismaService);
@@ -69,9 +74,7 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
   });
 
   it('returns consumer invoices inside the selected window in stable order and excludes other scopes', async () => {
-    const response = await request(app.getHttpServer())
-      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30')
-      .set('Authorization', `Bearer ${token}`)
+    const response = await getDue('endsWithinDays=30')
       .expect(200);
 
     expect(response.body.data.map((sale: { id: string }) => sale.id)).toEqual([
@@ -87,9 +90,7 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
   });
 
   it('WHEN siteId is ALL THEN only sales of sites the user is a member of are listed, with the sale site', async () => {
-    const response = await request(app.getHttpServer())
-      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30&siteId=ALL')
-      .set('Authorization', `Bearer ${token}`)
+    const response = await getDue('endsWithinDays=30&siteId=ALL')
       .expect(200);
 
     expect(response.body.data.map((sale: { id: string }) => sale.id)).toEqual([
@@ -103,18 +104,11 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
   });
 
   it('WHEN siteId is a site without membership THEN 403 instead of its sales', async () => {
-    await request(app.getHttpServer())
-      .get(
-        `/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30&siteId=${unauthorizedSiteId}`,
-      )
-      .set('Authorization', `Bearer ${token}`)
-      .expect(403);
+    await getDue(`endsWithinDays=30&siteId=${unauthorizedSiteId}`).expect(403);
   });
 
   it('returns buyer phone and email and flags missing phone consent', async () => {
-    const response = await request(app.getHttpServer())
-      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30')
-      .set('Authorization', `Bearer ${token}`)
+    const response = await getDue('endsWithinDays=30')
       .expect(200);
 
     const [row] = response.body.data as Array<{
@@ -140,9 +134,7 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
       '00000000-0000-4000-8000-000000000007',
     ]],
   ] as const)('returns the expected boundary rows for %i days', async (days, expectedIds) => {
-    const response = await request(app.getHttpServer())
-      .get(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=${days}`)
-      .set('Authorization', `Bearer ${token}`)
+    const response = await getDue(`endsWithinDays=${days}`)
       .expect(200);
     expect(response.body.data.map((sale: { id: string }) => sale.id)).toEqual(
       expectedIds,
@@ -150,16 +142,12 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
   });
 
   it('rejects an unsupported window', async () => {
-    await request(app.getHttpServer())
-      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=31')
-      .set('Authorization', `Bearer ${token}`)
+    await getDue('endsWithinDays=31')
       .expect(400);
   });
 
   it('returns Basisfristen that expired in the last 30 days, oldest first, without running or other-scope sales', async () => {
-    const response = await request(app.getHttpServer())
-      .get('/api/vehicle-stock/gewaehrleistung-due?expiredWithinDays=30')
-      .set('Authorization', `Bearer ${token}`)
+    const response = await getDue('expiredWithinDays=30')
       .expect(200);
 
     expect(response.body.data.map((sale: { id: string }) => sale.id)).toEqual([
@@ -187,10 +175,7 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
     'expiredWithinDays=30&endsWithinDays=30',
     '',
   ])('rejects an invalid expired or combined window (%s)', async (queryString) => {
-    await request(app.getHttpServer())
-      .get(`/api/vehicle-stock/gewaehrleistung-due?${queryString}`)
-      .set('Authorization', `Bearer ${token}`)
-      .expect(400);
+    await getDue(queryString).expect(400);
   });
 
   async function seedDueSales(
