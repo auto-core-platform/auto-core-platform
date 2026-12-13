@@ -25,6 +25,8 @@ export type EinlagernDraft = {
   binLabel: string
   workshopOrderId: string
   odometer: string
+  /** The user typed a km value: an order change no longer replaces it. */
+  odometerEdited: boolean
   /** Storage fee position on the order; only sent while the fee is offered. */
   billStorageFee: boolean
   /** The user accepted a second stored set of the same season for this vehicle. */

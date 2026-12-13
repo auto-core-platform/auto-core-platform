@@ -45,6 +45,7 @@ import {
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import { allocateTyreSetNumber } from './tyre-set-number.js';
+import { assertTyreSetInput, normalizeTyreSetLabel } from './tyre-set-input.js';
 import {
   DUE_FOR_SWAP_CSV_HEADER,
   dueForSwapCsvLine,
@@ -511,6 +512,7 @@ export class TyreStorageService {
     }
 
     const now = this.clock.now();
+    assertTyreSetInput(dto, now);
     const planned =
       dto.plannedSwapOn != null
         ? new Date(dto.plannedSwapOn)
@@ -636,6 +638,7 @@ export class TyreStorageService {
     if (dto.vehicleId) {
       await this.assertVehicle(tenantId, dto.vehicleId, existing.customer_id);
     }
+    assertTyreSetInput(dto, this.clock.now());
     const settings = await this.ensureSettings(tenantId);
     const season = dto.season ?? existing.season;
     const planned =
@@ -651,7 +654,10 @@ export class TyreStorageService {
       where: { id },
       data: {
         vehicle_id: dto.vehicleId === undefined ? undefined : dto.vehicleId,
-        label: dto.label,
+        label:
+          dto.label === undefined
+            ? undefined
+            : normalizeTyreSetLabel(dto.label),
         season: dto.season,
         tyre_count: dto.tyreCount,
         rim_type: dto.rimType,
@@ -1252,7 +1258,7 @@ function buildTyreSetCreateData(
     vehicle_id: dto.vehicleId ?? null,
     site_id: ctx.siteId,
     location_id: dto.locationId ?? null,
-    label: dto.label,
+    label: normalizeTyreSetLabel(dto.label),
     season: dto.season,
     tyre_count: dto.tyreCount ?? 4,
     rim_type: dto.rimType ?? 'NONE',

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { NoRackHint } from './NoRackHint'
 import { TyreBinField } from './TyreBinField'
 import { useBinOccupancyGate, type BinOccupancyGate } from './use-bin-occupancy-gate'
-import { formatOdometer, parseOdometer } from './odometer-input'
+import { formatOdometer, orderOdometerText, parseOdometer } from './odometer-input'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
@@ -70,8 +70,14 @@ type HotelEventFields = {
   locationId: string
   binLabel: string
   odometer: string
+  /** The user typed a km value: an order change no longer replaces it. */
+  odometerEdited: boolean
   note: string
   workshopOrderId: string
+}
+
+function withPickedOrder(fields: HotelEventFields, workshopOrderId: string, order?: { odometer?: number | null }): HotelEventFields {
+  return fields.odometerEdited ? { ...fields, workshopOrderId } : { ...fields, workshopOrderId, odometer: orderOdometerText(order) }
 }
 
 type HotelEventFieldsProps = {
@@ -134,7 +140,7 @@ function HotelEventFields({
         <Label htmlFor="tyre-action-odometer">{t('tyreStorage.actionDialog.odometer')}</Label>
         <Input id="tyre-action-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="next" disabled={disabled}
           aria-invalid={odometerInvalid} aria-describedby={odometerInvalid ? 'tyre-action-odometer-error' : undefined}
-          value={fields.odometer} onChange={(e) => onChange({ ...fields, odometer: e.target.value })}
+          value={fields.odometer} onChange={(e) => onChange({ ...fields, odometer: e.target.value, odometerEdited: true })}
           onBlur={() => { const { valid, value } = parseOdometer(fields.odometer); if (valid && value !== undefined) onChange({ ...fields, odometer: formatOdometer(String(value)) }) }} />
         {odometerInvalid && <p id="tyre-action-odometer-error" role="alert" className="text-sm text-destructive">{t('tyreStorage.actionDialog.odometerInvalid')}</p>}
       </div>
@@ -150,7 +156,7 @@ function HotelEventFields({
           vehicleId={vehicleId}
           customerId={customerId}
           value={fields.workshopOrderId}
-          onChange={(workshopOrderId) => onChange({ ...fields, workshopOrderId })}
+          onChange={(workshopOrderId, order) => onChange(withPickedOrder(fields, workshopOrderId, order))}
           preselectToday={preselectToday}
           disabled={disabled}
         />
@@ -268,7 +274,7 @@ function useActionDialogState(tyreSetId: string, action: ActionKind, currentLoca
   const { requiresLocation, storageLocations, hasAnyRack } = useStorageLocations(action, currentLocationId)
   const runAction = useTyreSetAction()
   const [eventFields, setEventFields] = useState<HotelEventFields>({
-    locationId: '', binLabel: '', odometer: '', note: '', workshopOrderId: '',
+    locationId: '', binLabel: '', odometer: '', odometerEdited: false, note: '', workshopOrderId: '',
   })
   const bin = useBinOccupancyGate({ locationId: requiresLocation ? eventFields.locationId : '', binLabel: eventFields.binLabel, excludeSetId: tyreSetId })
   const [includeMeasurement, setIncludeMeasurement] = useState(false)
