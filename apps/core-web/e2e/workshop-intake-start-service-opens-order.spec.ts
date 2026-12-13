@@ -5,7 +5,7 @@ import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
-/** AUT-1951: after "Service starten" the advisor lands in the created order. */
+/** AUT-1951: after "Annehmen" the advisor lands in the created order. */
 const ORDER_ID = 'order-aut1951'
 const SEARCH_RESULT = {
   data: {
@@ -61,13 +61,13 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-123'), (route) => route.fulfill({ json: [] }))
   await page.goto('/workshop/intake')
   await page.getByPlaceholder(copy.search).fill('W-12345AB')
-  await page.getByRole('button', { name: copy.start }).first().click()
+  await page.getByRole('button', { name: copy.start, exact: true }).first().click()
   await page.getByRole('dialog').getByPlaceholder(copy.odometer).fill('87450')
   await page.getByRole('dialog').getByPlaceholder(copy.fuel).fill('25')
   await page.getByRole('dialog').getByRole('button', { name: copy.later, exact: true }).click()
 }
 
-test.describe('AUT-1951: Service starten öffnet den Auftrag', () => {
+test.describe('AUT-1951: Annehmen öffnet den Auftrag', () => {
   for (const locale of ['de', 'en'] as const) {
     for (const [width, height] of [[1280, 800], [375, 800]]) {
       test(`WHEN the advisor starts a service THEN the order opens with a toast naming the number (${locale}-${width})`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {

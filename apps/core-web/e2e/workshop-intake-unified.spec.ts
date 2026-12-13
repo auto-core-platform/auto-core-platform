@@ -48,7 +48,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await testInfo.attach('intake-page-shared-dialog-new-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('Service starten preselects the vehicle in the shared dialog', async ({ page }, testInfo) => {
+  test('Annehmen preselects the vehicle in the shared dialog', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await openIntake(page, SEARCH_RESULT)
     await page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).fill('Skoda')

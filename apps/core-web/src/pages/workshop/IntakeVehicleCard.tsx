@@ -12,7 +12,7 @@ interface IntakeVehicleCardProps {
   onService: (vehicle: { id: string, description: string, customerId: string }) => void
 }
 
-/** Vehicle hit of the intake search with its owner and "Service starten". */
+/** Vehicle hit of the intake search with its owner and "Annehmen". */
 export function IntakeVehicleCard({ vehicle, canCreateOrder, onService }: IntakeVehicleCardProps) {
   const { t } = useTranslation('workshop')
   const owner = vehicle.customer
