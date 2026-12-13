@@ -44,8 +44,22 @@ function estimate(versions: ReturnType<typeof version>[]) {
 }
 
 async function mockOrder(page: Page, estimates: ReturnType<typeof estimate>[]) {
-  // Shell and side-panel reads this flow does not care about get an empty answer (registered first = lowest priority).
-  await page.route(/\/api\//, (route) => route.fulfill({ status: 200, json: { data: [] } }))
+  // Shell and side-panel reads this flow does not care about get an empty answer.
+  const empty = { data: [] }
+  const stubs: Array<[string | RegExp, unknown]> = [
+    ['/api/me/sites', []],
+    ['/api/workshop/resources', { mechanics: [], bays: [] }],
+    ['/api/settings/catalog-providers', empty],
+    [/\/api\/vehicles\/[^/]+\/notices/, empty],
+    ['/api/purchase-orders/capped-count', { count: 0, isCapped: false }],
+    [`/api/workshop/orders/${ORDER_ID}/check-in`, null],
+    [/\/api\/workshop-orders\/[^/]+\/(tyre-measurements|measurements)/, empty],
+    ['/api/vehicles/pickerl-due', empty],
+    ['/api/vehicle-stock/gewaehrleistung-due', empty],
+  ]
+  for (const [matcher, body] of stubs) {
+    await page.route(AutoCorePage.apiRouteMatcher(matcher), (route) => route.fulfill({ status: 200, json: body }))
+  }
   for (const matcher of [
     /\/api\/workshop-orders\/inspection-device-sources/,
     /\/api\/workshop\/orders\/[^/]+\/mechanic-findings/,
