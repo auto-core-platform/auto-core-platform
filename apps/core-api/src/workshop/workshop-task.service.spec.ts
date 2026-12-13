@@ -457,6 +457,7 @@ describe('WorkshopTaskService', () => {
     ]);
     mockPrisma.workshopOrder.findFirst
       .mockResolvedValueOnce({ status: WorkshopOrderStatus.IN_PROGRESS })
+      .mockResolvedValueOnce({ status: WorkshopOrderStatus.IN_PROGRESS })
       .mockResolvedValueOnce({ status: WorkshopOrderStatus.INTAKE });
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 0 });
 
