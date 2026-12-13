@@ -99,6 +99,14 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsBoolean()
   confirmOdometerJump?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Confirms a hand-over well before the planned start; the start moves to now.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmEarlyHandover?: boolean;
+
   @ApiProperty({ minimum: 0, maximum: 100 })
   @IsInt()
   @Min(0)

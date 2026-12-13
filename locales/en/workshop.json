@@ -1507,7 +1507,7 @@
     "conflictFallback": "Failed to create workshop order"
   },
   "intakeDashboard": {
-    "title": "Workshop intake",
+    "title": "Intake",
     "quickRegister": "Quick register",
     "searchTitle": "Intake search",
     "searchPlaceholder": "VIN, plate, customer",
@@ -1520,7 +1520,7 @@
     "vehicleCount_other": "{{count}} vehicles",
     "vehicles": "Vehicles",
     "owner": "Owner: {{name}}",
-    "startService": "Start service",
+    "startService": "Accept",
     "customers": "Customers",
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
@@ -1921,6 +1921,7 @@
     "odometer": "Odometer",
     "odometerLast": "Last {{km}} km",
     "odometerLastOn": "Last {{km}} km on {{date}}",
+    "earlyHandoverConfirm": "Reservation starts on {{date}} – set start to now",
     "odometerJumpConfirm": "Over 1,000 km more than last time – reading is correct",
     "fuel": "Fuel level",
     "fuelStep": {
@@ -2012,6 +2013,7 @@
       "odometerInvalid": "Odometer invalid",
       "fuelRequired": "Fuel level missing",
       "fuelRange": "Fuel level: 0–100%",
+      "earlyHandoverUnconfirmed": "Please confirm: start moves to now",
       "licenceRequired": "Driver licence must be confirmed"
     },
     "cost": {

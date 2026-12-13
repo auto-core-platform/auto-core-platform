@@ -82,7 +82,7 @@ for (const viewport of [{ width: 375, height: 900 }, { width: 1280, height: 900 
       await expect(lines.nth(1)).toContainText(/^Termin 07\.12\.2026, \d{2}:\d{2} · WO-2026-0001$/)
       await expect(page.getByRole('link', { name: 'Auftrag öffnen' }).first()).toBeVisible()
       await expect(page.getByRole('button', { name: 'Termin annehmen' }).first()).toBeVisible()
-      await expect(page.getByRole('button', { name: /Service starten/ })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Annehmen', exact: true })).toBeVisible()
       for (const action of [page.getByRole('link', { name: 'Auftrag öffnen' }).first(), page.getByRole('button', { name: 'Termin annehmen' }).first()]) {
         const box = await action.boundingBox()
         if (viewport.width < 768) expect(box?.height).toBeGreaterThanOrEqual(44)

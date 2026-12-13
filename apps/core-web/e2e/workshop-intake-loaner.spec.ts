@@ -48,7 +48,7 @@ async function openDialog(page: Page, permissions: string[], viewport = { width:
   await page.route(/\/api\/vehicles\/veh-1\/notices/, (route) => route.fulfill({ json: { data: [] } }))
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Skoda')
-  await page.getByRole('button', { name: 'Service starten' }).click()
+  await page.getByRole('button', { name: 'Annehmen', exact: true }).click()
   await page.getByPlaceholder('Kilometerstand (km)').fill('12000')
   await page.getByPlaceholder('Tankfüllung (%)').fill('50')
 }

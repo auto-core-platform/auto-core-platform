@@ -2114,6 +2114,12 @@
         "bookedTo"
       ]
     },
+    "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedFrom"
+      ]
+    },
     "LOANER_FEE_REASON_REQUIRED": {
       "public": true,
       "params": []

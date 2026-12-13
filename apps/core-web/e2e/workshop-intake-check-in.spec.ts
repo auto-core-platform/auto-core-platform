@@ -78,14 +78,14 @@ async function mockWorkshop(page: Page, checkInStatus: 'DRAFT' | 'COMPLETED' = '
 async function startService(page: Page, buttonName: string) {
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Golf')
-  await page.getByRole('button', { name: 'Service starten' }).first().click()
+  await page.getByRole('button', { name: 'Annehmen', exact: true }).first().click()
   await page.getByPlaceholder(DE_WORKSHOP.orderIntake.odometerPlaceholder).fill('88000')
   await page.getByPlaceholder(DE_WORKSHOP.orderIntake.fuelPlaceholder).fill('60')
   await page.getByRole('dialog').getByRole('button', { name: buttonName, exact: true }).click()
 }
 
 test.describe('AUT-1952: Annahme führt in den Check-in', () => {
-  test('WHEN Service starten THEN the check-in opens with km and fuel prefilled (tablet)', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
+  test('WHEN Annehmen THEN the check-in opens with km and fuel prefilled (tablet)', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 768, height: 1024 })
     await mockWorkshop(page)
