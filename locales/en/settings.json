@@ -2499,6 +2499,8 @@
     "archivedBadge": "Archived",
     "personalDataBadge": "Personal data",
     "technicalBadge": "Technical only",
+    "searchableBadge": "Searchable",
+    "columnBadge": "Column",
     "entities": {
       "CUSTOMER": "Customers",
       "VEHICLE": "Vehicles"
@@ -2530,6 +2532,11 @@
       "purpose": "Purpose (required)",
       "purposePlaceholder": "Why is this field collected?",
       "personalData": "Personal data (Art. 15 / erasure)",
+      "display": "Display",
+      "displayInfoAria": "Where the field appears",
+      "displayHint": "The field appears in the detail view, as a list column and filter, and in the CSV export (visible columns only).",
+      "searchable": "Find in search (list and Ctrl+K)",
+      "showAsColumn": "Show as column",
       "customerPersonalReviewHint": "Please verify that this customer field truly contains no personal data (e.g. via the link to the customer).",
       "vehiclePersonalReviewHint": "Please verify that this vehicle field truly contains no personal data (e.g. via plate number or owner link).",
       "art9Confirm": "I explicitly confirm that no special-category personal data (GDPR Art. 9) will be stored in this field.",
