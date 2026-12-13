@@ -787,7 +787,10 @@ jobs:
             *) echo "Unexpected need_backend value: '$NEED_BACKEND'"; exit 1 ;;
           esac
           case "$NEED_DOCKER" in
-            true) test "$PDF_WORKER_IMAGE" = success ;;
+            # 2026-12-13: temporarily non-blocking. The BuildKit GHA cache read fails in the merge queue
+            # (connection reset, then 403 on the expired blob URL) and blocked every queue run since 19:10.
+            # Restore `test "$PDF_WORKER_IMAGE" = success` once the cache problem is fixed.
+            true) test "$PDF_WORKER_IMAGE" = success || echo "::warning title=pdf-worker-image non-blocking::pdf-worker-image result: $PDF_WORKER_IMAGE (temporarily not required)" ;;
             false) test "$PDF_WORKER_IMAGE" = skipped ;;
             *) echo "Unexpected need_docker value: '$NEED_DOCKER'"; exit 1 ;;
           esac
