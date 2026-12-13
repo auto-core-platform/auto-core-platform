@@ -92,6 +92,8 @@ test.describe('AUT-2159 Feiertagsland und Region als Auswahl', () => {
     await page.getByRole('button', { name: 'Zeiten speichern' }).click()
     const toast = page.locator('[data-sonner-toast]', { hasText: 'Region des gewählten Landes' })
     await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
     await testInfo.attach('hours-region-rejected-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

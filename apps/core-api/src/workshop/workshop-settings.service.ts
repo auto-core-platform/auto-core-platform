@@ -68,7 +68,7 @@ export class WorkshopSettingsService {
           timezone: dto.timezone,
           slot_minutes: dto.slotMinutes,
           holiday_country_iso: dto.holidayCountryIso,
-          holiday_subdivision_code: dto.holidaySubdivisionCode ?? null,
+          holiday_subdivision_code: dto.holidaySubdivisionCode?.trim() || null,
         },
       });
 
