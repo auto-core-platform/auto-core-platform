@@ -20,8 +20,11 @@ jest.setTimeout(60000);
 
 const BILLS = '/api/purchase-invoices';
 
-/** AUT-1520: PurchaseInvoiceController and VendorUnbilledController enforce the operation table. */
-describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
+/**
+ * AUT-1520: PurchaseInvoiceController and VendorUnbilledController enforce the operation table.
+ * AUT-1521: ACCOUNTING reads, posts, cancels and pays; create, update, copy, delete and unbilled receipts stay closed.
+ */
+describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
   let prisma: PrismaService;
@@ -150,24 +153,68 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
     ],
   ];
 
+  const accountingAllowed = new Set([
+    'offset list',
+    'capped count',
+    'detail',
+    'post',
+    'pay',
+    'cancel',
+  ]);
+
   describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it.each(denied)(
-      'refuses %s with 403',
-      async (_name, method, url, withBody) => {
-        await call(
-          method,
-          url(),
-          bearers[role],
-          withBody ? body(`deny-${role}`) : undefined,
-        ).expect(403);
-      },
-    );
+    it.each(
+      denied.filter(
+        ([name]) => role !== 'ACCOUNTING' || !accountingAllowed.has(name),
+      ),
+    )('refuses %s with 403', async (_name, method, url, withBody) => {
+      await call(
+        method,
+        url(),
+        bearers[role],
+        withBody ? body(`deny-${role}`) : undefined,
+      ).expect(403);
+    });
 
     it('leaves the invoice untouched', async () => {
       const stored = await prisma.purchaseInvoice.findFirstOrThrow({
         where: { id: invoiceId },
       });
       expect(stored.status).toBe('DRAFT');
+    });
+  });
+
+  describe('role ACCOUNTING (AUT-1521)', () => {
+    it('lists and reads invoices', async () => {
+      const auth = bearers.ACCOUNTING;
+      await call('get', `${BILLS}?status=DRAFT&page=1`, auth).expect(200);
+      await call('get', `${BILLS}/${invoiceId}`, auth).expect(200);
+    });
+
+    it('posts, pays and cancels an invoice created by back office', async () => {
+      const create = async (n: string) =>
+        (await call('post', BILLS, bearers.OWNER, body(n)).expect(201)).body
+          .id as string;
+      const paidId = await create('acc-pay');
+      await call('patch', `${BILLS}/${paidId}/post`, bearers.ACCOUNTING).expect(
+        200,
+      );
+      await call('patch', `${BILLS}/${paidId}/pay`, bearers.ACCOUNTING).expect(
+        200,
+      );
+      const cancelId = await create('acc-cancel');
+      await call(
+        'patch',
+        `${BILLS}/${cancelId}/post`,
+        bearers.ACCOUNTING,
+      ).expect(200);
+      const cancelled = await call(
+        'patch',
+        `${BILLS}/${cancelId}/cancel`,
+        bearers.ACCOUNTING,
+        { reason: 'Zahlendreher' },
+      ).expect(200);
+      expect(cancelled.body.status).toBe('CANCELLED');
     });
   });
 

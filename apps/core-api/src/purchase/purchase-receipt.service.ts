@@ -273,6 +273,61 @@ export class PurchaseReceiptService {
   }
 
   /**
+   * The general bin is identified by its stable code `<warehouse code>-GEN`,
+   * never by its display name (bins can be renamed). Site-scoped.
+   */
+  private async findOrCreateGeneralBin(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    warehouse: StorageLocation,
+  ): Promise<StorageLocation> {
+    const code = `${warehouse.code}-GEN`;
+    const lookup = () =>
+      tx.storageLocation.findFirst({
+        where: { tenant_id: tenantId, site_id: warehouse.site_id, code },
+      });
+    const conflict = () =>
+      new ConflictException({
+        code: PURCHASE_ERROR_CODES.RECEIPT_GENERAL_BIN_CONFLICT,
+        message: `Location code ${code} is already used by another location.`,
+      });
+    const usable = (bin: StorageLocation | null): StorageLocation | null => {
+      if (!bin) return null;
+      if (
+        bin.type !== 'bin' ||
+        bin.parent_id !== warehouse.id ||
+        bin.deletedAt
+      ) {
+        throw conflict();
+      }
+      return bin;
+    };
+
+    const existing = usable(await lookup());
+    if (existing) return existing;
+    // skipDuplicates = ON CONFLICT DO NOTHING: a lost race must not abort the
+    // surrounding PostgreSQL transaction, so we can look the winner up again.
+    await tx.storageLocation.createMany({
+      data: [
+        {
+          tenant_id: tenantId,
+          site_id: warehouse.site_id,
+          name: 'General Bin',
+          code,
+          type: 'bin',
+          parent_id: warehouse.id,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    const created = usable(await lookup());
+    if (!created) {
+      throw conflict();
+    }
+    return created;
+  }
+
+  /**
    * Resolves the warehouse and general bin of the receipt's own site
    * (optionally narrowed to a given warehouse root).
    * If either does not exist in that site, it is created automatically.
@@ -303,28 +358,11 @@ export class PurchaseReceiptService {
       });
     }
 
-    let generalBin = await tx.storageLocation.findFirst({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        parent_id: warehouse.id,
-        type: 'bin',
-        name: 'General Bin',
-      },
-    });
-
-    if (!generalBin) {
-      generalBin = await tx.storageLocation.create({
-        data: {
-          tenant_id: tenantId,
-          site_id: warehouse.site_id,
-          name: 'General Bin',
-          code: `${warehouse.code}-GEN`,
-          type: 'bin',
-          parent_id: warehouse.id,
-        },
-      });
-    }
+    const generalBin = await this.findOrCreateGeneralBin(
+      tx,
+      tenantId,
+      warehouse,
+    );
 
     return { warehouse, generalBin };
   }
