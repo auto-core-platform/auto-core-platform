@@ -1,3 +1,5 @@
+import { Printer } from 'lucide-react'
+import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
 export const TOTE_SLIP_MECHANIC_PARAM = 'mechanic'
@@ -16,4 +18,17 @@ export function toteSlipHref(orderId: string, mechanicName: string | null | unde
 /** Sonner options of the success toast: one action that opens the slip. */
 export function toteSlipToastOptions(label: string, navigate: (href: string) => void, href: string) {
   return { action: { label, onClick: () => navigate(href) } }
+}
+
+/** The print button of the tote slip page. */
+export function createToteSlipPrintAction(label: string): EntityActionDefinition<null, Record<string, never>> {
+  return {
+    id: ENTITY_ACTION_IDS.pickToteSlipPrint,
+    kind: 'run',
+    label,
+    icon: Printer,
+    isAllowed: () => true,
+    isEnabled: () => true,
+    run: () => window.print(),
+  }
 }

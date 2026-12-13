@@ -1,11 +1,14 @@
+import { useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrder } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { getPickDrawerLines } from '@/features/workshop/pick-quantities'
-import { TOTE_SLIP_MECHANIC_PARAM, TOTE_SLIP_TOTE_PARAM } from '@/features/workshop/tote-slip'
+import { createToteSlipPrintAction, TOTE_SLIP_MECHANIC_PARAM, TOTE_SLIP_TOTE_PARAM } from '@/features/workshop/tote-slip'
 
 const SLIP_PRINT_CSS = `
 @page { size: A6; margin: 6mm; }
@@ -29,6 +32,8 @@ export default function WorkshopPickToteSlipPage() {
   const { t } = useTranslation('workshop')
   const { orderId = '' } = useParams<{ orderId: string }>()
   const [searchParams] = useSearchParams()
+  const access = useActionAccess()
+  const printAction = useMemo(() => createToteSlipPrintAction(t('toteSlip.print')), [t])
   const { data: order, isLoading, isError } = useWorkshopOrder(orderId)
   useDocumentTitle(order?.order_number)
 
@@ -46,9 +51,14 @@ export default function WorkshopPickToteSlipPage() {
           <Button variant='outline' className='min-h-11' asChild>
             <Link to={APP_ROUTE_PATHS.workshopPickList}>{t('toteSlip.back')}</Link>
           </Button>
-          <Button className='min-h-11' onClick={() => window.print()}>
-            {t('toteSlip.print')}
-          </Button>
+          <RegistryActionButton
+            action={printAction}
+            record={null}
+            runContext={{}}
+            access={access}
+            className='min-h-11'
+            showIcon={false}
+          />
         </div>
 
         <h1 className='text-lg font-semibold'>{t('toteSlip.title')}</h1>

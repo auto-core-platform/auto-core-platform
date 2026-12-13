@@ -5,6 +5,10 @@ import * as workshopApi from '@/api/workshop'
 import WorkshopPickToteSlipPage from './WorkshopPickToteSlipPage'
 
 vi.mock('@/api/workshop')
+vi.mock('@/features/actions/use-action-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useActionAccess: () => accessForRole('SALES') }
+})
 
 const order = {
   id: 'order-1',
