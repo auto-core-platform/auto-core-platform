@@ -26,6 +26,7 @@ import {
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { EstimateStateBadge } from './EstimateStateBadge'
+import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -372,9 +373,7 @@ function OrderBadgesRow({
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
       <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
-      {order.partsStatus !== 'NO_PARTS' ? (
-        <StatusBadge status={order.partsStatus} label={formatStatusLabel(order.partsStatus)} />
-      ) : null}
+      <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
@@ -420,6 +419,7 @@ export function WorkshopOrderCardContent({
       )}
       {...dragListeners}
     >
+      <PartsBorderText order={order} />
       <DragGrip
         orderNumber={order.orderNumber}
         activatorRef={setActivatorNodeRef}

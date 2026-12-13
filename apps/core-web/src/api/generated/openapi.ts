@@ -13956,6 +13956,7 @@ export interface components {
             stagingLocationId?: string | null;
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
+            partsAffectedLineItemIds?: string[];
             /**
              * @description KVA state of the newest estimate version (AUT-1927).
              * @enum {string|null}
