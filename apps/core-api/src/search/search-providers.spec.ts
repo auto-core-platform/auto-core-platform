@@ -1726,15 +1726,16 @@ describe('inventory count provider', () => {
     });
   });
 
-  it('WHEN the query is a plain name THEN nothing is queried', async () => {
+  it('WHEN the query is a name THEN the count description is matched', async () => {
     const findMany = jest.fn().mockResolvedValue([row]);
-    const hits = await provider(
+    await provider(
       createSearchProviders({ inventoryCount: { findMany } } as never),
       'inventory_count',
-    ).search(ctx('Inventur'));
+    ).search(ctx('Jahresinventur'));
 
-    expect(hits).toEqual([]);
-    expect(findMany).not.toHaveBeenCalled();
+    expect(findMany.mock.calls[0][0].where.AND[0]).toHaveProperty(
+      'description',
+    );
   });
 
   it('is limited to roles with stock.count.read, so TECH and DEMO get no group', () => {

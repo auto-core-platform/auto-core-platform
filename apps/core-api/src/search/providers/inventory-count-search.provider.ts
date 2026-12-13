@@ -43,6 +43,10 @@ function matchWhere(
   if (query.kind === 'number') {
     return { count_number: tierFilter(tier, query.text) };
   }
+  if (query.kind === 'name') {
+    // The free-text description on the count sheet, e.g. "Jahresinventur Reifenlager".
+    return { description: tierFilter(tier, query.text) };
+  }
   return null;
 }
 

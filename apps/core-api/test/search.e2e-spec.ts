@@ -592,6 +592,17 @@ describe('Global search (e2e)', () => {
     });
     ids.stock_transfer = stockTransfer.id;
 
+    const inventoryCount = await prismaA.inventoryCount.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        count_number: `IV-SRCH-${SUFFIX}`,
+        scope: 'WAREHOUSE',
+        effective_date: new Date('2026-01-15'),
+      },
+    });
+    ids.inventory_count = inventoryCount.id;
+
     await prismaA.vehicleNotice.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -988,6 +999,18 @@ describe('Global search (e2e)', () => {
     });
     umlautIds.stock_transfer = umlautTransfer.id;
 
+    const umlautCount = await prismaA.inventoryCount.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        count_number: `IV-UML-${SUFFIX}`,
+        description: `Müller${SUFFIX} Lager`,
+        scope: 'WAREHOUSE',
+        effective_date: new Date('2026-01-15'),
+      },
+    });
+    umlautIds.inventory_count = umlautCount.id;
+
     await prismaA.vehicleNotice.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -1080,6 +1103,12 @@ describe('Global search (e2e)', () => {
         `TR-SRCH-${SUFFIX}`,
         'stock_transfer',
         `/stock-transfers/`,
+      ],
+      [
+        'inventory_count',
+        `IV-SRCH-${SUFFIX}`,
+        'inventory_count',
+        `/inventory-counts/`,
       ],
       [
         'vehicle_notice',
@@ -1368,6 +1397,7 @@ describe('Global search (e2e)', () => {
         purchase_order: `PO-SRCH-${SUFFIX}`,
         purchase_invoice: `ER-SRCH-${SUFFIX}`,
         stock_transfer: `TR-SRCH-${SUFFIX}`,
+        inventory_count: `IV-SRCH-${SUFFIX}`,
         vehicle_notice: `UIA-RC-${SUFFIX}`,
         employee: `Searchable Mechanic ${SUFFIX}`,
         user: `User${SUFFIX}`,
