@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 
-/** AUT-1963: a vehicle without holder explains itself and offers "Kunde zuordnen" instead of a dead "Service starten". */
+/** AUT-1963: a vehicle without holder explains itself and offers "Kunde zuordnen" instead of a dead "Annehmen". */
 const VEHICLE_ID = 'e0000000-0000-4000-8000-000000001963'
 const CUSTOMER = {
   id: 'cus-1963', type: 'PERSON', first_name: 'Anna', last_name: 'Muster', company_name: null, email: 'anna@example.com',
@@ -53,13 +53,13 @@ async function assignViaDialog(page: Page) {
 }
 
 test.describe('AUT-1963: Fahrzeug ohne Halter', () => {
-  test('WHEN searching an ownerless vehicle THEN the card explains it and assigning opens "Service starten"', async ({ page }, testInfo) => {
+  test('WHEN searching an ownerless vehicle THEN the card explains it and assigning opens "Annehmen"', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const patches = await setup(page, OPERATOR)
     await page.goto('/workshop/intake')
     await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('W-ERS1UA')
     await expect(page.getByTestId('intake-no-owner')).toContainText('Kein Halter hinterlegt')
-    await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Annehmen', exact: true })).toHaveCount(0)
     await testInfo.attach('intake-no-owner-card-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await assignViaDialog(page)

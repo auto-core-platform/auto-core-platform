@@ -51664,6 +51664,10 @@
             "type": "boolean",
             "description": "Confirms a reading far above the last known odometer of the vehicle."
           },
+          "confirmEarlyHandover": {
+            "type": "boolean",
+            "description": "Confirms a hand-over well before the planned start; the start moves to now."
+          },
           "fuelOut": {
             "type": "number",
             "minimum": 0,
@@ -62759,7 +62763,7 @@
           "effectiveDate": {
             "type": "string",
             "example": "2027-01-31",
-            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now."
+            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
           },
           "blindCount": {
             "type": "boolean",

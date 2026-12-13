@@ -121,6 +121,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_ODOMETER_IN_INVALID',
   'LOANER_PERIOD_END_IN_PAST',
   'LOANER_ODOMETER_OUT_BELOW_LAST',
+  'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED',
   'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED',
   'LOANER_FEE_REASON_REQUIRED',
   'LOANER_ALREADY_RETURNED',
@@ -751,6 +752,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_SET_NOT_FOUND',
   'TYRE_SET_STATE_CHANGED',
   'TYRE_SET_SWAP_DATE_PAST',
+  'TYRE_SWAP_DAY_INVALID',
   'TYRE_THRESHOLDS_INVALID',
   'TYRE_TREAD_INVALID',
   'VEHICLE_LISTING_ID_CONFLICT',
@@ -827,6 +829,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
+  // Stocktake Stichtag outside today -1 year .. +3 months (AUT-2127).
+  'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
   // Stocktake differences are valued like manual corrections (AUT-2113).
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
@@ -1139,6 +1143,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
+  LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
@@ -1176,6 +1181,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Allowed Stichtag range (YYYY-MM-DD), so the client can show it.
+  INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE: ['minDate', 'maxDate'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],

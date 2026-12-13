@@ -58,7 +58,7 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
     unmount()
     mocks.result = WITH_CUSTOMER
     render(<IntakeDashboard />)
-    expect(screen.getByRole('button', { name: /Service starten/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Annehmen/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Service' })).toBeInTheDocument()
   })
 
@@ -75,7 +75,7 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
     render(<IntakeDashboard />)
     expect(screen.getByText('Anna Muster')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Service' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Service starten/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull()
   })
 
   describe('active order actions (AUT-1954)', () => {
@@ -91,7 +91,7 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
       const actions = screen.getAllByRole(role, { name })
       expect(actions).toHaveLength(2)
       if (role === 'link') expect(actions[0]).toHaveAttribute('href', '/workshop/orders/wo-7')
-      expect(screen.queryByRole('button', { name: /Service starten/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull()
       expect(screen.getAllByTestId('intake-active-order')).toHaveLength(2)
     })
 
@@ -99,7 +99,7 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
       mocks.result = withOrder(null)
       renderWithRouter()
       expect(screen.queryByTestId('intake-active-order')).toBeNull()
-      expect(screen.getByRole('button', { name: /Service starten/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Annehmen/ })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Service' })).toBeInTheDocument()
     })
 
@@ -112,7 +112,7 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
       mocks.result = ownerless(null)
       renderWithRouter()
       expect(screen.getByText('Kein Halter hinterlegt')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Service starten/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull()
     })
 
     it('lets a read-only role open the order but not accept an appointment', () => {

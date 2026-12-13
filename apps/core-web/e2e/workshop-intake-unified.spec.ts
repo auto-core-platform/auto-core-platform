@@ -48,7 +48,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await testInfo.attach('intake-page-shared-dialog-new-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('Service starten preselects the vehicle in the shared dialog', async ({ page }, testInfo) => {
+  test('Annehmen preselects the vehicle in the shared dialog', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await openIntake(page, SEARCH_RESULT)
     await page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).fill('Skoda')
@@ -107,7 +107,7 @@ test.describe('AUT-1965: Tastaturfluss der Annahme', () => {
   test.use({ viewport: { width: 375, height: 812 } })
   const second = { ...SEARCH_RESULT.data.vehicles[0], id: 'veh-2', vin: 'TMBJJ7NE0L0000002', plate: 'W-22222CD' }
 
-  test('search field is focused on open and Enter on one hit opens Service starten', async ({ page }, testInfo) => {
+  test('search field is focused on open and Enter on one hit opens Annehmen', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await openIntake(page, SEARCH_RESULT)
     await expect(page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder)).toBeFocused()

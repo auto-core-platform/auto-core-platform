@@ -18,6 +18,8 @@ vi.mock('@/api/tyre-measurements', () => ({
   useCreateTyreMeasurement: () => ({ mutateAsync: mocks.create }),
 }))
 
+vi.mock('./suggested-season', () => ({ useSuggestedSeason: () => ({ ready: true, season: 'SUMMER' }) }))
+
 function show(kind: 'order' | 'check-in', role: FixtureRole | null = 'TECH', readOnly = false) {
   mocks.role = role
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['?action=recordTyreMeasurement']}>

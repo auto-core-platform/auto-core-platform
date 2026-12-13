@@ -1660,6 +1660,13 @@
       "public": false,
       "params": []
     },
+    "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [
+        "minDate",
+        "maxDate"
+      ]
+    },
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
       "public": true,
       "params": []
@@ -2112,6 +2119,12 @@
       "params": [
         "bookedFrom",
         "bookedTo"
+      ]
+    },
+    "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedFrom"
       ]
     },
     "LOANER_FEE_REASON_REQUIRED": {
@@ -3462,6 +3475,10 @@
       "params": []
     },
     "TYRE_SET_SWAP_DATE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SWAP_DAY_INVALID": {
       "public": true,
       "params": []
     },

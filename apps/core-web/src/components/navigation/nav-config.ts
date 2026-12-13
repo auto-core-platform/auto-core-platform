@@ -22,6 +22,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
+  LogIn,
   Package,
   PackageCheck,
   ReceiptEuro,
@@ -145,14 +146,20 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     labelKey: 'groups.workshop',
     items: [
       {
+        id: 'workshop-intake',
+        labelKey: 'modules.workshopIntake',
+        to: APP_ROUTE_PATHS.workshopIntake,
+        icon: LogIn,
+        isVisible: alwaysVisible,
+        isActive: prefixMatch('/workshop/intake'),
+      },
+      {
         id: 'workshop-orders',
         labelKey: 'modules.workshopOrders',
         to: '/workshop/orders',
         icon: Wrench,
         isVisible: alwaysVisible,
-        isActive: (pathname) =>
-          pathname.startsWith('/workshop/orders') ||
-          pathname.startsWith('/workshop/intake'),
+        isActive: prefixMatch('/workshop/orders'),
       },
       {
         id: 'workshop-estimates',
