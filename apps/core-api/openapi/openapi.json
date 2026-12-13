@@ -52045,6 +52045,11 @@
             "type": "string",
             "nullable": true
           },
+          "garantie_months": {
+            "type": "number",
+            "nullable": true,
+            "description": "Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none."
+          },
           "vehicle": {
             "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
           },
@@ -52083,6 +52088,7 @@
           "gewaehrleistung_ends_on",
           "presumption_ends_on",
           "gewaehrleistung_rule_version",
+          "garantie_months",
           "vehicle",
           "customer",
           "follow_up",

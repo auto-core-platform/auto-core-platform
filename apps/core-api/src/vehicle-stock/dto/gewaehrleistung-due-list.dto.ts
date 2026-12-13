@@ -183,6 +183,14 @@ export class GewaehrleistungDueListItemDto {
   @ApiProperty({ type: String, nullable: true })
   gewaehrleistung_rule_version!: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none.',
+  })
+  garantie_months!: number | null;
+
   @ApiProperty({ type: () => GewaehrleistungDueVehicleDto })
   vehicle!: GewaehrleistungDueVehicleDto;
 
