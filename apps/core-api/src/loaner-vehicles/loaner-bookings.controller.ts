@@ -29,7 +29,6 @@ import {
   ReturnLoanerBookingDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
-import { LOANER_BOOKING_LIST_DEFAULT_LIMIT } from './loaner-booking-list.helpers.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
@@ -43,11 +42,8 @@ export class LoanerBookingsController {
   @ApiOkResponse({ type: LoanerBookingListResponseDto })
   list(@Query() query: LoanerBookingListQueryDto) {
     const { status, ...rest } = query;
-    return this.loanerService.listBookings({
-      ...rest,
-      statuses: status,
-      limit: query.limit ?? LOANER_BOOKING_LIST_DEFAULT_LIMIT,
-    });
+    // No limit: the current list (reserved, handed over) is returned whole; only the history pages.
+    return this.loanerService.listBookings({ ...rest, statuses: status });
   }
 
   @Get('overdue')

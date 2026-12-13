@@ -1,8 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { LoanerBookingStatus, Prisma } from '@prisma/client';
 
-export const LOANER_BOOKING_LIST_DEFAULT_LIMIT = 100;
-
 export type LoanerBookingListFilters = {
   loanerVehicleId?: string;
   from?: string;

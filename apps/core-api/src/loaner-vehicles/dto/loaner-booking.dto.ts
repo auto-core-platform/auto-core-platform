@@ -440,7 +440,11 @@ export class LoanerBookingListQueryDto {
   @IsIn(Object.values(LoanerBookingStatus), { each: true })
   status?: LoanerBookingStatus[];
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 200, default: 100 })
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 200,
+    description: 'Page size; without it the whole matching list is returned.',
+  })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
     value === undefined ? value : Number(value),

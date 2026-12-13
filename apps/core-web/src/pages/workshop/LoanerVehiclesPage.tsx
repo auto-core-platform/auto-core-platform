@@ -212,6 +212,7 @@ export default function LoanerVehiclesPage() {
 
       {selectedVehicleId && selectedVehicle ? (
         <LoanerVehicleBookingsCard
+          key={selectedVehicle.id}
           vehicle={selectedVehicle}
           vehicleLabel={fleetVehicleLabel(selectedVehicle)}
           bookings={vehicleBookings}

@@ -29811,6 +29811,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Only bookings that end at or after this time. */
                 from?: string;
+                /** @description Page size; without it the whole matching list is returned. */
                 limit?: number;
                 /** @description Only bookings of this loaner vehicle. */
                 loanerVehicleId?: string;

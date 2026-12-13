@@ -980,8 +980,9 @@ describe('LoanerVehiclesPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
     expect(screen.getByText('Alt-Buchung')).toBeInTheDocument()
+    expect(fetchNextPage).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
-    expect(fetchNextPage).toHaveBeenCalled()
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
 
   it('WHEN loading older bookings fails THEN an error is shown', () => {

@@ -42,7 +42,7 @@ function useVehicleTimeline(vehicleId: string, currentBookings: LoanerBooking[])
   const showHistory = historyRequested && historyBookings.length > 0
   return {
     bookings: showHistory ? historyBookings : currentBookings,
-    canLoadMore: !historyRequested || Boolean(history.hasNextPage),
+    canLoadMore: !historyRequested || Boolean(history.hasNextPage) || history.isError,
     loading: history.isFetching,
     failed: history.isError,
     loadMore: () => (historyRequested ? void history.fetchNextPage() : setHistoryRequested(true)),

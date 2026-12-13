@@ -514,7 +514,37 @@ describe('LoanerVehiclesService', () => {
       }),
     );
     expect(result.data).toHaveLength(2);
-    expect(result.nextCursor).toEqual(expect.any(String));
+    expect(
+      JSON.parse(
+        Buffer.from(result.nextCursor as string, 'base64url').toString(),
+      ),
+    ).toEqual({ f: rows[1].planned_from.toISOString(), i: 'b2' });
+  });
+
+  it('returns every current booking when no limit is sent (no silent cut)', async () => {
+    const rows = Array.from({ length: 150 }, (_, i) => ({
+      id: `b${i}`,
+      planned_from: new Date(Date.UTC(2026, 5, 1, 0, i)),
+    }));
+    const prisma = {
+      loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+
+    const result = await svc.listBookings({
+      statuses: ['RESERVED', 'HANDED_OVER'],
+    });
+
+    expect(result.data).toHaveLength(150);
+    expect(result.nextCursor).toBeNull();
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.not.objectContaining({ take: expect.anything() }),
+    );
   });
 
   it('lists not-picked-up reservations by planned pickup, not by planned return', async () => {
