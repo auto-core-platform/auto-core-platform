@@ -315,7 +315,7 @@
       "parentNone": "None (Root)",
       "parentSelect": "Select Parent",
       "submit": "Create Location",
-      "toteParentRequired": "Choose a warehouse as parent."
+      "parentAllowed": "Required. Allowed: {{types}}."
     },
     "types": {
       "warehouse": "Warehouse",

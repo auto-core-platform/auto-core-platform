@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { LocationType, StorageLocation, useCreateLocation } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
+import { parentRequired, selectableParents } from '@/lib/location-parent-rules'
 import { buildLocationSeries, MAX_LOCATION_SERIES } from '@/lib/location-series'
 import type { SeriesRange } from './location-series-fields'
 
@@ -43,6 +44,14 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
             setNewItem(prev => (prev.type === 'staging_tote' && !prev.parentId ? { ...prev, parentId: onlyWarehouseId } : prev))
         }
     }, [isTote, onlyWarehouseId])
+
+    // Drop a chosen parent the new type does not accept, so the form never holds a combination the backend rejects.
+    const changeType = (type: LocationType) =>
+        setNewItem(prev => ({
+            ...prev,
+            type,
+            parentId: selectableParents(type, flatLocations).some(loc => loc.id === prev.parentId) ? prev.parentId : '',
+        }))
 
     const resetForm = () => {
         setNewItem(EMPTY_ITEM)
@@ -106,7 +115,8 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
         seriesRange,
         setSeriesRange,
         flatLocations,
-        toteNeedsParent: isTote && !newItem.parentId,
+        changeType,
+        needsParent: parentRequired(newItem.type) && !newItem.parentId,
         handleCreate,
     }
 }
