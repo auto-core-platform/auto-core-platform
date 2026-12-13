@@ -99,6 +99,27 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     })
   })
 
+  test('WHEN a card is moved THEN the toast names order and target and Rückgängig puts it back (AUT-1875)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setup(page)
+
+    const card = page.getByTestId('workshop-order-card-o4')
+    await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-4')
+    await card.getByRole('button', { name: workshopOrderAssignAria('WO-4') }).click()
+    await page.getByTestId(`assign-mechanic-${ACTIVE_ID}`).click()
+
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'WO-4 → Alex Novak' })
+    await expect(toast).toBeVisible()
+    await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).toContainText('WO-4')
+    await testInfo.attach('aut-1875-move-toast-undo-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await toast.getByRole('button', { name: 'Rückgängig' }).click()
+    await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-4')
+    await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).not.toContainText('WO-4')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1875-move-undone-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN the resources request fails THEN the load error is shown instead of the Neu zuweisen column (AUT-1853)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await setup(page, { resourcesStatus: 500 })

@@ -8,6 +8,7 @@ import {
   type BoardOrder,
   useAssignBoard,
 } from '@/api/workshop'
+import { toastSuccessWithUndo } from '@/lib/toast-actions'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { boardAbsentAssignedMessage, type BoardPresence } from './workshop-board-presence'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
@@ -98,12 +99,37 @@ export function useWorkshopBoardAssignment(
     [mechanicNameById, orders, t],
   )
 
+  const executeRef = React.useRef<(
+    orderId: string,
+    target: BoardAssignmentTarget | null,
+    payload: AssignBoardPayload,
+    clearKind?: BoardAssignmentKind,
+    undoable?: boolean,
+  ) => void>(() => undefined)
+
+  /** Puts the order back on the mechanic or bay it had before the move (PATCH with the old value, null = unassigned). */
+  const undoMove = React.useCallback(
+    (previous: BoardOrder, payload: AssignBoardPayload) => {
+      if (payload.mechanicId !== undefined) {
+        const id = previous.mechanicId ?? null
+        const target = id ? { kind: 'mechanic' as const, id, label: mechanicNameById.get(id) ?? '' } : null
+        executeRef.current(previous.id, target, { orderId: previous.id, mechanicId: id }, id ? undefined : 'mechanic', false)
+        return
+      }
+      const id = previous.bayId ?? null
+      const target = id ? { kind: 'bay' as const, id, label: '' } : null
+      executeRef.current(previous.id, target, { orderId: previous.id, bayId: id }, id ? undefined : 'bay', false)
+    },
+    [mechanicNameById],
+  )
+
   const execute = React.useCallback(
     (
       orderId: string,
       target: BoardAssignmentTarget | null,
       payload: AssignBoardPayload,
       clearKind?: BoardAssignmentKind,
+      undoable = true,
     ) => {
       // One move per card at a time: the second drop would be validated against a board the first has not changed yet.
       if (inFlight.current.has(orderId)) return
@@ -121,7 +147,19 @@ export function useWorkshopBoardAssignment(
             toast.warning(absentMessage)
             return
           }
-          toast.success(successMessage)
+          const previous = orders.find((candidate) => candidate.id === orderId)
+          if (!undoable || !previous) {
+            toast.success(successMessage)
+            return
+          }
+          toastSuccessWithUndo(
+            t('board.movedToast', {
+              orderNumber: previous.orderNumber,
+              target: target?.label ?? t('board.unassigned'),
+            }),
+            t('board.undoMove'),
+            () => undoMove(previous, payload),
+          )
         })
         .catch((error: unknown) => {
           // The server knows about open labor time the board data does not show: ask now.
@@ -147,8 +185,11 @@ export function useWorkshopBoardAssignment(
           })
         })
     },
-    [buildHandoverRequest, mutateAsync, orders, presenceByMechanicId, t, viewMode],
+    [buildHandoverRequest, mutateAsync, orders, presenceByMechanicId, t, undoMove, viewMode],
   )
+  React.useEffect(() => {
+    executeRef.current = execute
+  }, [execute])
 
   const assign = React.useCallback(
     (orderId: string, target: BoardAssignmentTarget | null, clearKind?: BoardAssignmentKind) => {

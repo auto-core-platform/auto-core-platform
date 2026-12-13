@@ -216,6 +216,8 @@
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
     "bayUnassigned": "Bay unassigned",
+    "movedToast": "{{orderNumber}} → {{target}}",
+    "undoMove": "Undo",
     "a11y": {
       "orderFallback": "Workshop order",
       "unknownColumn": "an unknown column",

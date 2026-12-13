@@ -244,6 +244,35 @@ describe('WorkshopBoard integration', () => {
       expect(within(screen.getByTestId('board-column-mech-2')).getByTestId(card)).toBeInTheDocument()
     })
     expect(within(screen.getByTestId('board-column-unassigned')).queryByTestId(card)).toBeNull()
-    expect(toast.success).toHaveBeenCalledWith(deWorkshop.orderDetail.toast.technicianAssigned)
+    expect(toast.success).toHaveBeenCalledWith(
+      'WO-2026-0001 → Demo Mechanic A',
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Rückgängig' }) }),
+    )
+  })
+
+  // AUT-1875: the success toast offers "Rückgängig", which sends the previous assignment (unassigned) back via PATCH.
+  it('undo in the toast restores the previous (unassigned) mechanic', async () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const assignTrigger = await screen.findByRole('button', {
+      name: deWorkshop.orderCard.assignAria.replace('{{orderNumber}}', 'WO-2026-0001'),
+    })
+    fireEvent.keyDown(assignTrigger, { key: 'Enter' })
+    fireEvent.click(await screen.findByTestId('assign-mechanic-mech-2'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+
+    const options = vi.mocked(toast.success).mock.calls[0][1] as { action: { onClick: () => void } }
+    options.action.onClick()
+
+    await waitFor(() => {
+      const patches = vi
+        .mocked(fetchWithAuth)
+        .mock.calls.filter(([url, init]) => url === '/api/workshop/board/assign' && init?.method === 'PATCH')
+      expect(patches).toHaveLength(2)
+      expect(JSON.parse(patches[1][1]?.body as string)).toEqual({ orderId: 'order-1', mechanicId: null })
+    })
   })
 })
