@@ -576,6 +576,21 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test('AUT-2021: the customer combobox in the new booking dialog is named "Kunde" (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Buchung' }).click()
+    const dialog = page.getByRole('dialog')
+    const combobox = dialog.getByRole('combobox', { name: /Kunde/ })
+    await expect(combobox).toBeVisible()
+    await expect(combobox).toHaveAccessibleName(/^Kunde\b/)
+    await testInfo.attach('loaner-booking-customer-combobox-named-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   /** Collects browser errors so a test can assert nothing beyond the intended mocked 4xx appeared. */
   function trackBrowserErrors(page: Page, intendedStatus: number) {
     const problems: string[] = []

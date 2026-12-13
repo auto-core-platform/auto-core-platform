@@ -304,8 +304,9 @@ export default function VehiclePurchasePage() {
           </div>
         ) : (
           <div className="space-y-1 text-sm">
-            <span className="text-muted-foreground">{t('purchase.privateSeller')} *</span>
+            <span id="purchase-private-seller-label" className="text-muted-foreground">{t('purchase.privateSeller')} *</span>
             <CustomerSearch
+              labelledBy="purchase-private-seller-label"
               value={customer}
               onChange={(next) => {
                 setCustomer(next)

@@ -131,10 +131,10 @@ export function ChangeCustomerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
-          <DialogTitle>{t('detail.changeCustomerDialog.title')}</DialogTitle>
+          <DialogTitle id='change-customer-title'>{t('detail.changeCustomerDialog.title')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
-          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} />
+          <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} labelledBy='change-customer-title' />
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
           <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />
           <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
