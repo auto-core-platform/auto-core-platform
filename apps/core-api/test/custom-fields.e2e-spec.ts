@@ -320,8 +320,8 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       .set(auth(salesToken))
       .send({ searchable: true, show_as_column: true })
       .expect(403);
-    const row = await prismaA.customFieldDefinition.findUniqueOrThrow({
-      where: { id: created.body.id },
+    const row = await prismaA.customFieldDefinition.findFirstOrThrow({
+      where: { id: created.body.id, tenant_id: tenantAId },
     });
     expect(row.searchable).toBe(false);
     expect(row.show_as_column).toBe(false);
