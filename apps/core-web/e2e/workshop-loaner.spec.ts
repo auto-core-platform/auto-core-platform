@@ -629,6 +629,57 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     loanerVehicle: { id: 'loaner-1', displayName: 'Golf Ersatz', siteId: 'site-1' },
   }
 
+  test('AUT-2020: opening the page loads current bookings only, no order list; older load on request (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 0)
+    await setupLoanerRoutes(page)
+    const requested: URL[] = []
+    const returned = { ...mockBookings.data[0], id: 'booking-old', status: 'RETURNED', notes: 'Alt-Buchung' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const url = new URL(route.request().url())
+      requested.push(url)
+      const history = url.searchParams.has('limit')
+      const body = history ? { data: [mockBookings.data[0], returned], nextCursor: null } : { data: mockBookings.data }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    })
+    const orderRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('/api/workshop/orders')) orderRequests.push(request.url())
+    })
+
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    const olderButton = page.getByRole('button', { name: 'Ältere laden' })
+    await expect(olderButton).toBeVisible()
+    expect(requested.length).toBeGreaterThan(0)
+    for (const url of requested) {
+      expect(url.searchParams.get('status')).toBe('RESERVED,HANDED_OVER')
+      expect(url.searchParams.has('cursor')).toBe(false)
+    }
+    expect(orderRequests).toEqual([])
+    await olderButton.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-bookings-current-only-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await olderButton.click()
+    await expect(page.getByText('Alt-Buchung')).toBeVisible()
+    const history = requested.find((url) => url.searchParams.has('limit'))
+    expect(history?.searchParams.get('loanerVehicleId')).toBe('loaner-1')
+    expect(history?.searchParams.has('status')).toBe(false)
+    await page.getByText('Alt-Buchung').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-bookings-older-loaded-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: 'Golf Ersatz buchen' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(orderRequests).toEqual([])
+    expect(problems).toEqual([])
+  })
+
   test('booking list shows the order number as link without UUID (de, desktop)', async ({ page }, testInfo) => {
     const problems = trackBrowserErrors(page, 0)
     await setupLoanerRoutes(page)

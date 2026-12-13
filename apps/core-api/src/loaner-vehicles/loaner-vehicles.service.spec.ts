@@ -485,6 +485,38 @@ describe('LoanerVehiclesService', () => {
     );
   });
 
+  it('pages the booking list and reports the next cursor', async () => {
+    const mk = (id: string, day: number) => ({
+      id,
+      planned_from: new Date(Date.UTC(2026, 5, day)),
+    });
+    const rows = [mk('b3', 3), mk('b2', 2), mk('b1', 1)];
+    const prisma = {
+      loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+
+    const result = await svc.listBookings({ limit: 2, loanerVehicleId: 'v1' });
+
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        take: 3,
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          loaner_vehicle: { site_id: 'site-1' },
+          loaner_vehicle_id: 'v1',
+        }),
+      }),
+    );
+    expect(result.data).toHaveLength(2);
+    expect(result.nextCursor).toEqual(expect.any(String));
+  });
+
   it('lists not-picked-up reservations by planned pickup, not by planned return', async () => {
     const fixedNow = new Date('2026-10-05T12:00:00.000Z');
     setLoanerNowForTests(fixedNow);

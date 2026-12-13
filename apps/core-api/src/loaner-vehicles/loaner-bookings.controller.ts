@@ -21,6 +21,7 @@ import { MechanicAccessible } from '../common/decorators/mechanic-accessible.dec
 import {
   CreateLoanerBookingDto,
   HandOverLoanerBookingDto,
+  LoanerBookingListQueryDto,
   LoanerBookingListResponseDto,
   LoanerBookingResponseDto,
   LoanerOverdueQueryDto,
@@ -28,6 +29,7 @@ import {
   ReturnLoanerBookingDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
+import { LOANER_BOOKING_LIST_DEFAULT_LIMIT } from './loaner-booking-list.helpers.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
@@ -39,8 +41,13 @@ export class LoanerBookingsController {
   @Get()
   @MechanicAccessible()
   @ApiOkResponse({ type: LoanerBookingListResponseDto })
-  list() {
-    return this.loanerService.listBookings();
+  list(@Query() query: LoanerBookingListQueryDto) {
+    const { status, ...rest } = query;
+    return this.loanerService.listBookings({
+      ...rest,
+      statuses: status,
+      limit: query.limit ?? LOANER_BOOKING_LIST_DEFAULT_LIMIT,
+    });
   }
 
   @Get('overdue')

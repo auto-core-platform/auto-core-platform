@@ -173,6 +173,14 @@ describe('LoanerVehiclesPage', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
 
+    vi.mocked(loanerApi.useLoanerBookingHistory).mockReturnValue({
+      data: undefined,
+      isFetching: false,
+      isError: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookingHistory>)
+
     vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
       data: {
         from: '2026-12-07T07:00:00.000Z',
@@ -937,5 +945,55 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
     expect(screen.queryByText('Flotte verwalten, Buchungen planen und Übergabe/Rückgabe dokumentieren.')).not.toBeInTheDocument()
   })
-})
 
+  it('WHEN the booking dialog opens without a customer THEN no order list is requested', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+
+    expect(vi.mocked(workshopApi.useWorkshopOrders)).toHaveBeenLastCalledWith(undefined, { enabled: false })
+    fireEvent.click(screen.getByTestId('customer-search'))
+    expect(vi.mocked(workshopApi.useWorkshopOrders)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: [{ field: 'customer_id', value: 'cust-1' }] }),
+      { enabled: true },
+    )
+  })
+
+  it('WHEN the page opens THEN only the current bookings load and older ones wait for the click', () => {
+    renderPage()
+
+    expect(vi.mocked(loanerApi.useLoanerBookingHistory)).toHaveBeenLastCalledWith('loaner-1', { enabled: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Ältere laden' }))
+    expect(vi.mocked(loanerApi.useLoanerBookingHistory)).toHaveBeenLastCalledWith('loaner-1', { enabled: true })
+  })
+
+  it('WHEN older bookings are loaded THEN the history shows and "Mehr laden" pages on', () => {
+    const fetchNextPage = vi.fn()
+    const returned = { ...reservedBooking, id: 'booking-old', status: 'RETURNED' as const, notes: 'Alt-Buchung' }
+    vi.mocked(loanerApi.useLoanerBookingHistory).mockReturnValue({
+      data: { pages: [{ data: [reservedBooking, returned], nextCursor: 'c1' }] },
+      isFetching: false,
+      isError: false,
+      hasNextPage: true,
+      fetchNextPage,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookingHistory>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ältere laden' }))
+    expect(screen.getByText('Alt-Buchung')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr laden' }))
+    expect(fetchNextPage).toHaveBeenCalled()
+  })
+
+  it('WHEN loading older bookings fails THEN an error is shown', () => {
+    vi.mocked(loanerApi.useLoanerBookingHistory).mockReturnValue({
+      data: undefined,
+      isFetching: false,
+      isError: true,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookingHistory>)
+    renderPage()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Ältere Buchungen konnten nicht geladen werden.')
+  })
+})
