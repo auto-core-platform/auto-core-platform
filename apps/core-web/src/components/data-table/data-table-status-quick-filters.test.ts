@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { statusesWithoutQuickFilter, toggleQuickFilter } from './data-table-status-quick-filters'
+import { removeStatusFromColumnFilters } from './data-table-status-filter-chips'
 
 const OPTIONS = [
   { key: 'draft', label: 'Entwürfe', statuses: ['DRAFT'] },
@@ -25,6 +26,13 @@ describe('toggleQuickFilter', () => {
     ])
   })
 
+  it('WHEN the URL holds a lowercase status THEN switching the quick filter off removes it instead of adding DRAFT', () => {
+    expect(toggleQuickFilter([{ id: 'status', value: 'draft' }], ['DRAFT'])).toEqual([])
+    expect(toggleQuickFilter([{ id: 'status', value: 'draft,cancelled' }], ['DRAFT'])).toEqual([
+      { id: 'status', value: 'cancelled' },
+    ])
+  })
+
   it('WHEN there is no status filter yet THEN switching on creates it', () => {
     expect(toggleQuickFilter([], ['OPEN'])).toEqual([{ id: 'status', value: 'OPEN' }])
   })
@@ -38,5 +46,14 @@ describe('statusesWithoutQuickFilter', () => {
   it('WHEN every status is covered or the filter is empty THEN no removable chip is left', () => {
     expect(statusesWithoutQuickFilter('DRAFT,OPEN', OPTIONS)).toBeUndefined()
     expect(statusesWithoutQuickFilter(undefined, OPTIONS)).toBeUndefined()
+  })
+})
+
+describe('removeStatusFromColumnFilters', () => {
+  it('WHEN a chip is removed THEN the lowercase URL value goes too', () => {
+    expect(removeStatusFromColumnFilters([{ id: 'status', value: 'cancelled' }], 'CANCELLED')).toEqual([])
+    expect(removeStatusFromColumnFilters([{ id: 'status', value: 'cancelled,DRAFT' }], 'CANCELLED')).toEqual([
+      { id: 'status', value: 'DRAFT' },
+    ])
   })
 })

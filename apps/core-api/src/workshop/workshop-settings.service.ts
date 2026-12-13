@@ -1,3 +1,4 @@
+import { assertValidHolidayRegion } from './holiday-region.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -67,7 +68,7 @@ export class WorkshopSettingsService {
           timezone: dto.timezone,
           slot_minutes: dto.slotMinutes,
           holiday_country_iso: dto.holidayCountryIso,
-          holiday_subdivision_code: dto.holidaySubdivisionCode ?? null,
+          holiday_subdivision_code: dto.holidaySubdivisionCode?.trim() || null,
         },
       });
 
@@ -256,6 +257,8 @@ export class WorkshopSettingsService {
     if (!isValidIanaTimeZone(dto.timezone)) {
       throw new BadRequestException(`Invalid timezone '${dto.timezone}'`);
     }
+
+    assertValidHolidayRegion(dto.holidayCountryIso, dto.holidaySubdivisionCode);
 
     if (!SLOT_MINUTES.includes(dto.slotMinutes)) {
       throw new BadRequestException('slotMinutes must be 15, 30, or 60');

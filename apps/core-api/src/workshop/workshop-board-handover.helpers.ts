@@ -2,6 +2,9 @@ import { ConflictException } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 
+/** Requested date outside ± 5 years around today (AUT-1914). */
+export const WORKSHOP_DATE_OUT_OF_RANGE = 'WORKSHOP_DATE_OUT_OF_RANGE';
+
 export const WORKSHOP_BOARD_ERROR_CODES = {
   HANDOVER_CONFIRMATION_REQUIRED:
     'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',

@@ -20,7 +20,12 @@ export function useInfiniteListRefresh(queryKey: QueryKey | undefined) {
   const needsRefresh = useSyncExternalStore(
     (onStoreChange) => {
       const stopScope = subscribeScopeContextClient(onStoreChange)
-      const stopQuery = queryClient?.getQueryCache().subscribe(onStoreChange) ?? (() => undefined)
+      // A list page builds its query while it renders; that 'added' event must not update this component then.
+      // A new query holds no data and is not invalidated, and a pending scope change is read on the next render.
+      const stopQuery =
+        queryClient?.getQueryCache().subscribe((event) => {
+          if (event.type !== 'added') onStoreChange()
+        }) ?? (() => undefined)
       return () => {
         stopScope()
         stopQuery()

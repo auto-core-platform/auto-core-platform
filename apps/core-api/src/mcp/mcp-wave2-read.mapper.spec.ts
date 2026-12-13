@@ -27,6 +27,7 @@ describe('mcp-wave2-read.mapper', () => {
       id: '00000000-0000-4000-8000-000000000040',
       version: 1,
       status: WorkshopEstimateStatus.SENT,
+      created_at: new Date('2026-09-30T10:00:00.000Z'),
       valid_until: null,
       sent_at: new Date('2026-10-01T10:00:00.000Z'),
       decided_at: null,

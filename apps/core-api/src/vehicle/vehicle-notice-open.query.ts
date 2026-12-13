@@ -3,6 +3,7 @@ import type {
   ListOpenVehicleNoticesQueryDto,
   OpenVehicleNoticeActionDto,
 } from './dto/vehicle-notice.dto.js';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { dateToDay } from './vehicle-party-date.util.js';
 
 const ACTION_TYPES = [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL];
@@ -23,7 +24,10 @@ export function openNoticeScope(
       ? { external_ref: query.action_ref }
       : query.external_ref
         ? {
-            external_ref: { contains: query.external_ref, mode: 'insensitive' },
+            external_ref: {
+              contains: escapeLike(query.external_ref),
+              mode: 'insensitive',
+            },
           }
         : {}),
     ...vehicleFilter,

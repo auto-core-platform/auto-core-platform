@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
+import { mockCursorList } from './cursor-list-mock';
 import { DE_SETTINGS } from '../helpers/de-settings';
 import { A11Y_SMOKE_IDS, A11Y_SMOKE_PATHS_BY_NAME } from './a11y-smoke-route-paths';
 import inventoryDe from '../../../../locales/de/inventory.json' with { type: 'json' };
@@ -196,6 +197,18 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       // The tyre-set summary reads the lazy `inventory` namespace and shows raw keys until it loads.
       await expect(page.getByRole('button', { name: inventoryDe.tyreStorage.summary.addSet })).toBeVisible();
     },
+  },
+  {
+    name: 'workshop pick tote slip',
+    path: A11Y_SMOKE_PATHS_BY_NAME['workshop pick tote slip'],
+    mock: async (page) => {
+      await mockApi(
+        page,
+        `/api/workshop/orders/${WORKSHOP_ORDER_ID}`,
+        createMockWorkshopOrder({ id: WORKSHOP_ORDER_ID, order_number: 'WO-2026-0901' }),
+      );
+    },
+    ready: titleReady('Behälterzettel'),
   },
   {
     name: 'workshop order detail',
@@ -411,9 +424,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     name: 'inventory counts list',
     path: A11Y_SMOKE_PATHS_BY_NAME['inventory counts list'],
     mock: async (page) => {
-      await mockApi(page, '/api/inventory-counts', [
-        createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 }),
-      ]);
+      const rows = [createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 })];
+      await mockCursorList(page, { path: '/api/inventory-counts', rows });
     },
     ready: titleReady(inventoryDe.inventoryCounts.list.title),
   },

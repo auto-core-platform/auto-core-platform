@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -38,6 +39,9 @@ const REQUEST: MockRequest = {
   slotEndAt: '2026-12-10T10:00:00.000Z',
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
 }
+
+/** The browser clock of every test: a day before the fixture hold ends, so its card stays open whatever day CI runs. */
+const SPEC_NOW = '2026-12-08T09:00:00.000Z'
 
 const ORDER_NUMBER = 'WO-2026-0010'
 
@@ -75,7 +79,12 @@ const SIZES = [
   { width: 375, height: 812 },
 ] as const
 
-async function setFlags(page: Page, flags: { enabled: boolean; role?: string; language?: 'de' | 'en' }) {
+async function setFlags(
+  page: Page,
+  flags: { enabled: boolean; role?: string; language?: 'de' | 'en' },
+  options: { fixedClock?: boolean } = {},
+) {
+  if (options.fixedClock ?? true) await page.clock.setFixedTime(new Date(SPEC_NOW))
   await page.addInitScript(({ enabled, role, language }) => {
     window.localStorage.setItem('e2e-online-booking-enabled', enabled ? 'true' : 'false')
     if (role) window.localStorage.setItem('e2e-active-role', role)
@@ -295,6 +304,70 @@ test.describe('Booking requests (AUT-1153)', () => {
     })
   })
 
+  test('AUT-1888: WHEN an advisor rejects THEN the button stays locked until a reason is chosen, the preview shows the mail and the note is sent', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, {
+      decision: { status: 200, body: { requestId: REQUEST.id, status: 'REJECTED', orderId: null, orderNumber: null } },
+    })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.reset()
+      decisions.length = 0
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.reject }).click()
+      const dialog = page.getByRole('dialog')
+      const confirm = dialog.getByRole('button', { name: de.rejectConfirm })
+      await expect(confirm).toBeDisabled()
+      await expect(dialog.getByTestId('booking-reject-preview')).toHaveCount(0)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-reject-locked-de-${width}`)
+
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: de.reasons.OTHER }).click()
+      await expect(confirm).toBeDisabled()
+      await expect(dialog.getByTestId('booking-reject-preview')).toContainText(de.previewReasons.OTHER)
+      await dialog.getByRole('textbox').fill('  Reifenwechsel nur mit eingelagerten Reifen, bitte melden.  ')
+      await expect(confirm).toBeEnabled()
+      await expect(dialog.getByTestId('booking-reject-preview')).toContainText('Reifenwechsel nur mit eingelagerten Reifen')
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(confirm)
+      await attach(page, testInfo, `booking-reject-preview-note-de-${width}`)
+
+      await confirm.click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      expect(decisions[0]?.url).toContain('/requests/req-1/reject')
+      expect(decisions[0]?.body).toEqual({
+        reason: 'OTHER',
+        note: 'Reifenwechsel nur mit eingelagerten Reifen, bitte melden.',
+      })
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test('AUT-1888: WHEN the server rejects a missing note with 400 THEN the localized error shows and the request stays', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
+    await mockRequests(page, {
+      decision: {
+        status: 400,
+        body: { statusCode: 400, code: 'ONLINE_BOOKING_REJECT_NOTE_REQUIRED', message: 'Note required' },
+      },
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/booking-requests')
+    await page.getByRole('button', { name: en.reject }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').click()
+    await page.getByRole('option', { name: en.reasons.CONTACT_US }).click()
+    await dialog.getByRole('button', { name: en.rejectConfirm }).click()
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText(enErrors.codes.ONLINE_BOOKING_REJECT_NOTE_REQUIRED)
+    await expect(toast).toHaveCSS('opacity', '1')
+    await attach(page, testInfo, 'booking-reject-note-required-error-en-375')
+  })
+
   test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -392,6 +465,32 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedBookingCalls).toEqual([])
   })
 
+  test('WHEN a single-word name is accepted as new company THEN the checkbox is offered and accept sends newCustomerCompany', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { match: NEW_MATCH, items: [{ ...REQUEST, customerName: 'Schmidt', email: 'office@schmidt-bau.at' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.length = 0
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+      const dialog = page.getByRole('dialog')
+      const company = dialog.getByRole('checkbox', { name: de.newCustomerCompany })
+      await expect(company).not.toBeChecked()
+      await company.check()
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(dialog.getByText(de.newCustomerCompany))
+      await attach(page, testInfo, `booking-requests-new-company-de-${width}`)
+      await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      expect(decisions[0]?.body).toEqual({ createCustomer: true, newCustomerCompany: true })
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
   test('WHEN the advisor searches another customer and vehicle THEN accept sends the searched ids', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const decisions = await mockRequests(page, { match: NEW_MATCH })
@@ -450,9 +549,10 @@ test.describe('Booking requests (AUT-1153)', () => {
       decidedAt: '2026-12-09T08:30:00.000Z',
       orderId: null,
       orderNumber: null,
+      decidedByName: 'Anna Berger',
     }
     const accepted = { ...rejected, id: 'req-2', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', status: 'ACCEPTED', reason: null, orderId: 'order-7', orderNumber: 'WO-7' }
-    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED' }
+    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED', decidedByName: null }
     const searches: string[] = []
     await mockRequests(page, { items: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
@@ -491,6 +591,8 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(cards).toHaveCount(3)
       await expect(cards.first()).toContainText(de.reasons.NO_CAPACITY)
       await expect(cards.first()).toContainText(de.status.REJECTED)
+      await expect(cards.first().getByTestId('booking-request-decided')).toContainText('von Anna Berger')
+      await expect(cards.nth(2).getByTestId('booking-request-decided')).not.toContainText('von ')
       await expect(cards.nth(1).getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-7')
       await expect(page.getByTestId('booking-requests-expired-week')).toContainText('1')
       await expectNoOverflow(page)
@@ -514,6 +616,77 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(searches).toContain('w 777')
     expect(consoleErrors).toEqual([])
     expect(failedRequests).toEqual([])
+  })
+
+  test('AUT-1896: WHEN loading the requests fails (500) THEN the error offers "Erneut versuchen" and the retry shows the list', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page)
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    let failing = true
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+        return
+      }
+      await route.fallback()
+    })
+
+    for (const { width, height } of SIZES) {
+      failing = true
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      const alert = page.getByRole('alert').filter({ hasText: deWorkshop.bookingRequests.loadFailed })
+      await expect(alert).toBeVisible()
+      await expect(page.getByText(deWorkshop.bookingRequests.empty)).toHaveCount(0)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-load-error-de-${width}`)
+      failing = false
+      await alert.getByRole('button', { name: 'Erneut versuchen' }).click()
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      await expect(alert).toHaveCount(0)
+      // Only the intentional 500s of the failing list call; the retry adds none.
+      const failedBeforeRetry = failedResponses.length
+      await page.reload()
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      expect(failedResponses).toHaveLength(failedBeforeRetry)
+    }
+    expect(failedResponses.length).toBeGreaterThan(0)
+    expect(failedResponses.every((status) => status === 500)).toBe(true)
+    expect(consoleErrors).toEqual([])
+  })
+
+  test('AUT-1896: WHEN there are no open requests THEN the empty state copies the booking link and links to the history', async ({ page, context }, testInfo) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ enabled: true, publicSlug: 'autohaus-test', siteName: 'Graz' }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) })
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await expect(page.getByText(deWorkshop.bookingRequests.empty)).toBeVisible()
+      const copy = page.getByRole('button', { name: deWorkshop.bookingRequests.copyLink })
+      await expect(copy).toBeVisible()
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-empty-de-${width}`)
+      await copy.click()
+      await expect(page.getByText(deWorkshop.bookingRequests.linkCopied).first()).toBeVisible()
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/book\/autohaus-test$/)
+    }
+    await page.getByRole('button', { name: deWorkshop.bookingRequests.viewHistory }).click()
+    await expect(page).toHaveURL(/tab=done/)
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
   })
 
   test('WHEN the slot was taken (409) THEN the translated error shows and the list refetches', async ({ page }, testInfo) => {
@@ -900,5 +1073,90 @@ test.describe('Booking requests (AUT-1153)', () => {
       await attach(page, testInfo, `booking-requests-counter-hidden-${flags.role.toLowerCase()}-de-1280`)
     }
     expect(summaryCalls).toEqual([])
+  })
+
+  test('AUT-1893: WHEN holds differ THEN cards show the remaining time, red under 4 h, sorted by expiry, with weekday and one date', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const at = (hours: number) => new Date(Date.parse(SPEC_NOW) + hours * 3_600_000).toISOString()
+    await mockRequests(page, {
+      items: [
+        { ...REQUEST, id: 'req-late', customerName: 'Spaet Kunde', holdExpiresAt: at(10) },
+        { ...REQUEST, id: 'req-soon', customerName: 'Bald Kunde', holdExpiresAt: at(2.25) },
+      ],
+    })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      const cards = page.getByTestId('booking-request-card')
+      await expect(cards).toHaveCount(2)
+      await expect(cards.first()).toContainText('Bald Kunde')
+      await expect(cards.first()).toContainText(de.expiresIn.replace('{{duration}}', '2 h 15 min'))
+      await expect(cards.first().locator('[data-urgent="true"]')).toBeVisible()
+      await expect(cards.last()).toContainText(de.expiresIn.replace('{{duration}}', '10 h'))
+      await expect(cards.last().locator('[data-urgent="true"]')).toHaveCount(0)
+      await expect(cards.first()).toContainText(/Do\.?, 10\.12\., 10:00–11:00/)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-remaining-urgent-de-${width}`)
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test('AUT-1893: WHEN a hold runs out while the page is open THEN the card is greyed with "Abgelaufen" and offers no accept', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' }, { fixedClock: false })
+    await page.clock.install({ time: new Date(SPEC_NOW) })
+    const soon = new Date(Date.parse(SPEC_NOW) + 10 * 60_000).toISOString()
+    await mockRequests(page, { items: [{ ...REQUEST, holdExpiresAt: soon }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/workshop/booking-requests')
+    const card = page.getByTestId('booking-request-card')
+    await expect(card.getByRole('button', { name: de.accept })).toBeVisible()
+    await page.clock.fastForward('15:00')
+    await expect(card).toHaveAttribute('data-expired', 'true')
+    await expect(card).toContainText(de.expired)
+    await expect(card.getByRole('button', { name: de.accept })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: de.reject })).toHaveCount(0)
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-expired-greyed-de-${width}`)
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test('AUT-1893: WHEN a colleague accepted or the hold expired THEN the 409 names the reason, with an order link', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const mock = await mockRequests(page, {
+      decisionSequence: [
+        {
+          status: 409,
+          body: { statusCode: 409, code: 'ONLINE_BOOKING_REQUEST_ACCEPTED', message: 'accepted', orderId: 'order-77', orderNumber: 'WO-2026-0077' },
+        },
+        { status: 409, body: { statusCode: 409, code: 'ONLINE_BOOKING_REQUEST_EXPIRED', message: 'expired' } },
+      ],
+    })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/workshop/booking-requests')
+    await page.getByRole('button', { name: de.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText('WO-2026-0077')
+    await expect(toast.getByRole('button', { name: de.openOrderAction })).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
+    await attach(page, testInfo, 'booking-requests-409-accepted-order-link-de-1280')
+
+    // The first toast leaves before the second decision, so the screenshot shows only the expired reason.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await expect.poll(() => mock.listCalls()).toBeGreaterThanOrEqual(2)
+    await page.getByRole('button', { name: de.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+    const expiredToast = page.locator('[data-sonner-toast]').first()
+    await expect(expiredToast).toContainText(deErrors.codes.ONLINE_BOOKING_REQUEST_EXPIRED)
+    await expect(expiredToast).toBeInViewport({ ratio: 1 })
+    await expect(expiredToast).toHaveCSS('opacity', '1')
+    await attach(page, testInfo, 'booking-requests-409-expired-de-1280')
   })
 })

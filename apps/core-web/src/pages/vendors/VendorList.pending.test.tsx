@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toAccess } from '@/access/access'
+import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 
 import { fetchWithAuth } from '@/api/client'
@@ -14,7 +16,14 @@ import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import VendorList from './VendorList'
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+let withoutPurchaseOrder = false
+const vendorOnlyAccess = () =>
+  toAccess({
+    permissions: ROLE_PERMISSIONS.ADMIN.filter((permission) => permission !== 'purchase.order.create'),
+    uiProfile: 'STANDARD',
+    permissionsVersion: 'test-vendor-only',
+  })
+vi.mock('@/access/use-access', () => ({ useAccess: () => (withoutPurchaseOrder ? vendorOnlyAccess() : accessForRole('ADMIN')) }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -42,6 +51,11 @@ const activatedSkeleton = () => document.querySelector('tbody .animate-pulse')
 /** A non-cursor sort keeps the paged offset list whose refetch lifecycle these tests cover (AUT-961). */
 const OFFSET_LIST = '/vendors?sortField=email&sortDirection=asc'
 
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{location.pathname + location.search}</output>
+}
+
 function renderList(initialEntry = OFFSET_LIST) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
@@ -50,6 +64,7 @@ function renderList(initialEntry = OFFSET_LIST) {
         <DashboardWidgetsProvider userKey="test-user">
           <MemoryRouter initialEntries={[initialEntry]}>
             <VendorList />
+            <LocationProbe />
           </MemoryRouter>
         </DashboardWidgetsProvider>
       </SavedViewsProvider>
@@ -72,6 +87,7 @@ async function submitVendor(clicks = 1) {
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 
 beforeEach(() => {
+  withoutPurchaseOrder = false
   vendors = []
   posts = []
   listGate = null
@@ -127,6 +143,33 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     expect(rows()[0]).toHaveTextContent('K-88')
     expect(screen.queryByLabelText(deCommon.dataTable.loading.pendingRow)).not.toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers Open and Create order on the created toast and passes the new vendor id (AUT-1851)', async () => {
+    post = http(201, { id: 'vendor-9' })
+    renderList()
+    await submitVendor()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] as [string, { action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } }]
+    expect(message).toBe(copy.dialog.created)
+    expect(options.action.label).toBe(deCommon.actions.open)
+    expect(options.cancel.label).toBe(copy.dialog.orderForCreated)
+
+    act(() => options.cancel.onClick())
+    expect(screen.getByTestId('location')).toHaveTextContent('/purchase-orders/new?vendorId=vendor-9')
+    act(() => options.action.onClick())
+    expect(screen.getByTestId('location')).toHaveTextContent('/vendors/vendor-9')
+  })
+
+  it('offers only Open on the created toast without purchase-order permission (AUT-1851)', async () => {
+    withoutPurchaseOrder = true
+    post = http(201, { id: 'vendor-9' })
+    renderList()
+    await submitVendor()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { label: string }; cancel?: unknown }]
+    expect(options.action.label).toBe(deCommon.actions.open)
+    expect(options.cancel).toBeUndefined()
   })
 
   it('creates a vendor with the name only and sends no email or creditor number', async () => {

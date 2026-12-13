@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { WorkshopSearchResponse } from '@/api/types'
 import { IntakeWriteGate } from './IntakeWriteGate'
 import { IntakeActiveOrderLine, IntakeVehicleAction } from './IntakeVehicleOrder'
+import { formatMakeModelYear, IntakeLastVisit, IntakePhoneLink, IntakePlate } from './IntakeVehicleFacts'
 
 type SearchCustomer = WorkshopSearchResponse['data']['customers'][number]
 
@@ -26,7 +27,17 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="font-bold">{customer.first_name} {customer.last_name}</div>
-            <div className="text-sm text-muted-foreground">{customer.email}</div>
+            <div className="flex flex-wrap items-center gap-x-3 text-sm">
+              <IntakePhoneLink phone={customer.phone} />
+              {customer.email && (
+                <a href={`mailto:${customer.email}`} className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0">
+                  {customer.email}
+                </a>
+              )}
+            </div>
+            <div className="text-sm text-muted-foreground" data-testid="intake-vehicle-count">
+              {t('intakeDashboard.vehicleCount', { count: customer.vehicles?.length ?? 0 })}
+            </div>
           </div>
           <IntakeWriteGate allowed={canRegister}>
             <Button
@@ -46,7 +57,9 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
             {customer.vehicles.map(v => (
               <div key={v.id} className="text-sm flex flex-wrap justify-between items-center gap-2 bg-card p-2 rounded border">
                 <div className="min-w-0">
-                  <span>{v.make} {v.model} ({v.plate})</span>
+                  <IntakePlate plate={v.plate} className="font-bold" />
+                  <span> · {formatMakeModelYear(v)}</span>
+                  <IntakeLastVisit visit={v.last_visit} />
                   <IntakeActiveOrderLine order={v.active_order} />
                 </div>
                 <IntakeVehicleAction

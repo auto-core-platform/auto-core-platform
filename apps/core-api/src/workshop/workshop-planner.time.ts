@@ -110,6 +110,23 @@ export function isValidIsoDate(value: string): boolean {
   return formatUtcDate(new Date(Date.UTC(year, month - 1, day))) === value;
 }
 
+/** Accepted distance of a requested workshop date from today, in years (AUT-1914). */
+export const WORKSHOP_DATE_RANGE_YEARS = 5;
+
+/** True when `isoDate` lies within ± WORKSHOP_DATE_RANGE_YEARS of `today` (both `YYYY-MM-DD`). */
+export function isWithinWorkshopDateRange(
+  isoDate: string,
+  today: string,
+): boolean {
+  const { year, month, day } = parseLocalDate(today);
+  const shift = (years: number) =>
+    formatUtcDate(new Date(Date.UTC(year + years, month - 1, day)));
+  return (
+    isoDate >= shift(-WORKSHOP_DATE_RANGE_YEARS) &&
+    isoDate <= shift(WORKSHOP_DATE_RANGE_YEARS)
+  );
+}
+
 /** Calendar arithmetic on a `YYYY-MM-DD` string; no timezone involved. */
 export function addIsoDays(isoDate: string, days: number): string {
   const { year, month, day } = parseLocalDate(isoDate);

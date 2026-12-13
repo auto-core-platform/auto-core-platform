@@ -231,7 +231,22 @@ test.describe('Blueprint: Workshop Board', () => {
     const statusOrders = [
       statusOrder('st-1', 'WO-2026-0001', { status: 'SCHEDULED' }),
       statusOrder('st-2', 'WO-2026-0002', { status: 'INTAKE' }),
-      statusOrder('st-3', 'WO-2026-0003', { status: 'IN_PROGRESS', partsStatus: 'WAITING' }),
+      statusOrder('st-3', 'WO-2026-0003', {
+        status: 'IN_PROGRESS',
+        partsStatus: 'WAITING',
+        partsAffectedLineItemIds: ['li-oil'],
+        tasks: [
+          {
+            id: 't-3',
+            title: 'Ölwechsel',
+            status: 'OPEN',
+            mechanicId: null,
+            lineItems: [
+              { id: 'li-oil', type: 'PART', itemNo: 'OEL-5W30', description: 'Motoröl 5W30', quantity: 5, unitPrice: 9, partExecutionStatus: 'PENDING_PICK' },
+            ],
+          },
+        ],
+      }),
       statusOrder('st-4', 'WO-2026-0004', { status: 'INTAKE', partsStatus: 'SHORTAGE' }),
       statusOrder('st-5', 'WO-2026-0005', {
         status: 'IN_PROGRESS',
@@ -293,12 +308,34 @@ test.describe('Blueprint: Workshop Board', () => {
       await testInfo.attach('status-view-waiting-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
+    test('WHEN a card waits for picking THEN the badge says "Teile: nicht kommissioniert (1)" and lists the line (AUT-1873)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      const card = page.getByTestId('workshop-order-card-st-3')
+      await expect(card.getByTestId('parts-status-st-3')).toContainText('Teile: nicht kommissioniert (1)')
+      await expect(card.getByText('Kartenrand: Teile: nicht kommissioniert (1)')).toBeAttached()
+      await card.getByTestId('parts-status-st-3').click()
+      const lines = page.getByTestId('parts-status-lines-st-3')
+      await expect(lines).toContainText('Motoröl 5W30')
+      await expect(lines).toContainText('OEL-5W30')
+      await testInfo.attach('parts-status-lines-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: DE_WORKSHOP.orderCard.parts.legendLabel }).first().click()
+      await expect(page.getByText(DE_WORKSHOP.orderCard.parts.legend)).toBeVisible()
+      await testInfo.attach('parts-border-legend-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
     test('WHEN a card is in the status view THEN it offers no assign menu and no move handle (display only)', async ({ page }, testInfo) => {
       await setup(page)
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
       const card = page.getByTestId('workshop-order-card-st-3')
       await expect(card).toBeVisible()
-      await expect(card.getByRole('button')).toHaveCount(0)
+      // Only the read-only controls remain: task toggle and parts details (AUT-1873).
+      await expect(card.getByRole('button')).toHaveCount(2)
+      await expect(card.getByTestId('parts-status-st-3')).toBeVisible()
+      await expect(card.locator('[data-dnd-grip-handle]')).toHaveCount(0)
       await testInfo.attach('status-view-readonly-de-1920', {
         body: await page.getByTestId('board-column-waiting').screenshot(),
         contentType: 'image/png',
@@ -490,6 +527,24 @@ test.describe('Blueprint: Workshop Board', () => {
       await page.getByRole('link', { name: new RegExp(DE_WORKSHOP.board.emptyResources.goToSettings, 'i') }).click()
       await expect(page).toHaveURL(/\/settings\/employees/)
     })
+  })
+
+  test('AUT-1874: WHEN the bay view has no bays THEN the empty state says Keine Arbeitsplätze konfiguriert and links to /settings/bays', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.addInitScript(() => window.localStorage.setItem('workshop-board-view-mode', 'bay'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+    await expect(page.getByText('Keine Arbeitsplätze konfiguriert')).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(DE_WORKSHOP.board.emptyResources.goToSettings, 'i') })).toHaveAttribute('href', /\/settings\/bays$/)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1874-board-empty-bays-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('Quick assign button calls PATCH /api/workshop/board/assign and moves the card', { tag: ['@golden-workshop'] }, async ({ page }) => {
@@ -1001,7 +1056,7 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   })
 
-  test('WHEN /workshop/board is opened at 375px THEN Mechaniker/Hebebühne controls sit on one row without overflow', async ({ page }, testInfo) => {
+  test('WHEN /workshop/board is opened at 375px THEN Mechaniker/Arbeitsplatz controls sit on one row without overflow', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupBoardRoutes(page)
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
@@ -1009,6 +1064,7 @@ test.describe('Blueprint: Workshop Board', () => {
     const mechanic = page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byMechanic })
     const bay = page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay })
     await expect(mechanic).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Nach Arbeitsplatz' })).toBeVisible()
     const mechanicBox = (await mechanic.boundingBox())!
     const bayBox = (await bay.boundingBox())!
     expect(Math.abs(mechanicBox.y - bayBox.y), 'controls share one row').toBeLessThan(8)
@@ -1017,6 +1073,7 @@ test.describe('Blueprint: Workshop Board', () => {
     expect(mechanicBox.height).toBeGreaterThanOrEqual(43.5)
     expect(bayBox.height).toBeGreaterThanOrEqual(43.5)
     await expectNoPageScroll(page)
+    await testInfo.attach('aut-1874-board-nach-arbeitsplatz-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await testInfo.attach('aut-953-board-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -1530,7 +1587,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
         mechanicId: MECHANIC_2_ID,
       })
       await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
-      await expect(page.getByText(DE_WORKSHOP.board.technicianAssigned)).toBeVisible()
+      await expect(page.getByText(DE_WORKSHOP.board.movedToast)).toBeVisible()
       await testInfo.attach('aut-1035-board-touch-longpress-375', {
         body: await page.screenshot(),
         contentType: 'image/png',

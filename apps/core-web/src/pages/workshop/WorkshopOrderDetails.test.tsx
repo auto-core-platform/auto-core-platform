@@ -1309,6 +1309,25 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
     });
 
+    it("hints send on the quick-add field and still adds on Enter (AUT-2269)", async () => {
+      const mockMutateAsync = vi.fn().mockResolvedValue({ id: "task-new" });
+      asMock(workshopApi.useCreateWorkshopTask).mockReturnValue(
+        createMutationMock({ mutateAsync: mockMutateAsync }),
+      );
+
+      renderComponent();
+
+      const input = screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder)[0];
+      expect(input).toHaveAttribute("enterkeyhint", "send");
+      expect(["done", "send", "next"]).toContain(input.getAttribute("enterkeyhint"));
+      fireEvent.change(input, { target: { value: "Alignment" } });
+      fireEvent.keyDown(screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder)[0], { key: "Enter" });
+
+      await waitFor(() => {
+        expect(mockMutateAsync).toHaveBeenCalledWith({ orderId: "order-1", title: "Alignment" });
+      });
+    });
+
     it("toasts error when create task fails", async () => {
       const mockMutateAsync = vi
         .fn()
@@ -1518,7 +1537,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         });
       });
       expect(
-        screen.queryByRole("heading", { name: "Pickerl erfasst" }),
+        screen.queryByRole("heading", { name: "Neue Plakette eintragen" }),
       ).not.toBeInTheDocument();
     });
 
@@ -1560,7 +1579,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(workshopApi.useUpdateWorkshopTask).toHaveBeenCalled();
       });
       expect(
-        screen.queryByRole("heading", { name: "Pickerl erfasst" }),
+        screen.queryByRole("heading", { name: "Neue Plakette eintragen" }),
       ).not.toBeInTheDocument();
     });
     it("offers the Pickerl recording dialog when the §57a task is completed", async () => {
@@ -1584,7 +1603,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
 
       expect(
-        await screen.findByRole("heading", { name: "Pickerl erfasst" }, { timeout: 4000 }),
+        await screen.findByRole("heading", { name: "Neue Plakette eintragen" }, { timeout: 4000 }),
       ).toBeInTheDocument();
       expect(
         (screen.getByLabelText("Begutachtet am") as HTMLInputElement).value,
@@ -1607,7 +1626,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       expect(
-        await screen.findByRole("heading", { name: "Pickerl erfasst" }),
+        await screen.findByRole("heading", { name: "Neue Plakette eintragen" }),
       ).toBeInTheDocument();
     });
 
@@ -1629,7 +1648,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(await screen.findByRole("heading", { name: "Pickerl erfasst" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Neue Plakette eintragen" })).toBeInTheDocument();
     });
 
     it("does not re-prompt when a Pickerl record was created after task completion", async () => {
@@ -1650,7 +1669,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.queryByRole("heading", { name: "Pickerl erfasst" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Neue Plakette eintragen" })).not.toBeInTheDocument();
     });
   });
 
@@ -3126,16 +3145,16 @@ describe("WorkshopOrderDetails Characterization", () => {
         });
         renderComponent();
 
-        expect(screen.queryByRole("heading", { name: "Pickerl erfasst" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Neue Plakette eintragen" })).not.toBeInTheDocument();
       });
 
       it("prompts only once per completed task", async () => {
         setupDefaultMocks(pickerlOrder);
         const view = renderComponent();
-        expect(await screen.findByRole("heading", { name: "Pickerl erfasst" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Neue Plakette eintragen" })).toBeInTheDocument();
         fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
         await waitFor(() =>
-          expect(screen.queryByRole("heading", { name: "Pickerl erfasst" })).not.toBeInTheDocument(),
+          expect(screen.queryByRole("heading", { name: "Neue Plakette eintragen" })).not.toBeInTheDocument(),
         );
 
         asMock(vehicleInspectionApi.useVehicleInspectionRecords).mockReturnValue({
@@ -3153,7 +3172,7 @@ describe("WorkshopOrderDetails Characterization", () => {
           </QueryClientProvider>,
         );
 
-        expect(screen.queryByRole("heading", { name: "Pickerl erfasst" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Neue Plakette eintragen" })).not.toBeInTheDocument();
       });
     });
 

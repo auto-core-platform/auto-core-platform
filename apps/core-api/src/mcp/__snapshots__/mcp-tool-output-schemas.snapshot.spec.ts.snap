@@ -6977,7 +6977,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "AVAILABLE",
                 "ON_LOAN",
                 "MAINTENANCE",
-                "RETIRED"
+                "RETIRED",
+                "PREPARATION"
               ]
             }
           },
@@ -17302,7 +17303,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "AVAILABLE",
                 "ON_LOAN",
                 "MAINTENANCE",
-                "RETIRED"
+                "RETIRED",
+                "PREPARATION"
               ]
             }
           },

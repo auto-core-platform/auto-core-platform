@@ -19,6 +19,7 @@ import {
   type ReservationSliceState,
 } from '../parts-requisition/parts-requisition.helpers.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
+import { lineItemCreatedAt } from './workshop-line-item-order.js';
 import { customerSharePctFor } from './workshop-cost-bearer.helpers.js';
 import type { NewPartLine } from './workshop-line-reservation.helpers.js';
 import {
@@ -530,6 +531,7 @@ export function buildNewTaskLineItemRecord(
   tenantId: string,
   taskId: string,
   item: ReplaceWorkshopTaskLineItemsDto['items'][number],
+  createdAt?: Date,
 ): Prisma.WorkshopTaskLineItemCreateManyInput {
   const lineType = resolveWorkshopLineItemType(item.type);
   const isLabor = lineType === WorkshopLineItemType.LABOR;
@@ -539,6 +541,7 @@ export function buildNewTaskLineItemRecord(
       : null;
   return {
     id: item.id ?? randomUUID(),
+    ...(createdAt ? { createdAt } : {}),
     tenant_id: tenantId,
     workshop_task_id: taskId,
     type: lineType,
@@ -574,8 +577,14 @@ export async function createNewTaskLineItems(
     return [];
   }
 
-  const records = newItems.map((item) =>
-    buildNewTaskLineItemRecord(tenantId, taskId, item),
+  const batchStart = new Date();
+  const records = newItems.map((item, index) =>
+    buildNewTaskLineItemRecord(
+      tenantId,
+      taskId,
+      item,
+      lineItemCreatedAt(batchStart, index),
+    ),
   );
   await tx.workshopTaskLineItem.createMany({ data: records });
   return records.map((record) => ({

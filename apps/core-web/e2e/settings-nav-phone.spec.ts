@@ -36,6 +36,21 @@ for (const width of [1280, 375] as const) {
   test.describe(`Settings overview and navigation at ${width}px (AUT-1051)`, () => {
     test.use({ viewport: { width, height: 900 } })
 
+    test('AUT-1874: WHEN the settings overview is open THEN the bays tile reads Arbeitsplätze and links to /settings/bays', async ({ page }, testInfo) => {
+      await mockApi(page)
+      await new AutoCorePage(page, '').navigate('/settings')
+
+      const tile = page.locator('main a[href="/settings/bays"]')
+      await expect(tile).toContainText('Arbeitsplätze')
+      await expect(tile).toContainText('Arbeitsplätze einrichten.')
+      await expect(tile).not.toContainText('Hebebühne')
+      await tile.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-1874-settings-bays-tile-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
     test('AUT-2264: Finanzen appears once on the overview and every section stays reachable', async ({ page }, testInfo) => {
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/settings')
@@ -46,7 +61,7 @@ for (const width of [1280, 375] as const) {
       await expect(main.getByRole('heading', { level: 2, name: deSettings.groups.finance })).toBeVisible()
 
       const tiles = page.locator('[data-testid^="settings-group-"] a')
-      await expect(tiles).toHaveCount(21)
+      await expect(tiles).toHaveCount(22)
       for (const href of await tiles.evaluateAll((links) => links.map((link) => link.getAttribute('href')))) {
         expect(href).toMatch(/^\/settings\/[a-z-]+$/)
       }
@@ -59,7 +74,7 @@ for (const width of [1280, 375] as const) {
       })
     })
 
-    test('admin sees all 21 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
+    test('admin sees all 22 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/settings')
 
@@ -74,7 +89,7 @@ for (const width of [1280, 375] as const) {
       }
 
       const tiles = page.locator('[data-testid^="settings-group-"] a')
-      await expect(tiles).toHaveCount(21)
+      await expect(tiles).toHaveCount(22)
 
       if (width === 375) {
         const firstBox = (await tiles.first().boundingBox())!
@@ -97,7 +112,7 @@ for (const width of [1280, 375] as const) {
           contentType: 'image/png',
         })
         await search.fill('')
-        await expect(tiles).toHaveCount(21)
+        await expect(tiles).toHaveCount(22)
       }
 
       await page.getByRole('link', { name: new RegExp(deSettings.tabs.hours) }).click()

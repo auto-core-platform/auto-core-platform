@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { useNavigate } from 'react-router-dom'
 
+import { useAccess } from '@/access/use-access'
+import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { useCreateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
+import { toastSuccessWithOpen, toastSuccessWithOpenAnd } from '@/lib/toast-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseAccountNumberTaken } from './vendor-duplicate'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
@@ -13,6 +16,9 @@ export type VendorCreateRequest = {
   account_number: string | null
   brandIds: number[]
 }
+
+/** Long enough to reach the next step after creating (AUT-1851). */
+const CREATED_TOAST_MS = 10000
 
 /** The entered name and email (if any) only. The account number and brands wait for the server. */
 function buildPendingVendor(localId: string, payload: VendorCreateRequest): Vendor {
@@ -32,6 +38,8 @@ function buildPendingVendor(localId: string, payload: VendorCreateRequest): Vend
 export function useVendorPendingCreate(serverRows: Vendor[], dataUpdatedAt: number) {
   const { t } = useTranslation('finance')
   const createVendor = useCreateVendor()
+  const navigate = useNavigate()
+  const access = useAccess()
   return useListPendingCreate<VendorCreateRequest, Vendor>({
     create: createVendor.mutateAsync,
     buildRow: buildPendingVendor,
@@ -44,6 +52,18 @@ export function useVendorPendingCreate(serverRows: Vendor[], dataUpdatedAt: numb
             unconfirmed: t('vendors.dialog.createUnconfirmed'),
             failed: t('vendors.dialog.createFailed'),
           }),
-    onCreated: () => toast.success(t('vendors.dialog.created')),
+    onCreated: (created) => {
+      const open = () => navigate(`/vendors/${created.id}`)
+      if (canCreatePurchaseOrder(access)) {
+        toastSuccessWithOpenAnd(
+          t('vendors.dialog.created'),
+          open,
+          { label: t('vendors.dialog.orderForCreated'), onClick: () => navigate(`/purchase-orders/new?vendorId=${created.id}`) },
+          CREATED_TOAST_MS,
+        )
+      } else {
+        toastSuccessWithOpen(t('vendors.dialog.created'), open, CREATED_TOAST_MS)
+      }
+    },
   })
 }

@@ -11,6 +11,7 @@ import {
   LOANER_FLEET_NOT_BOOKABLE,
   LOANER_FORBIDDEN_WRITE,
   LOANER_INVALID_HANDOVER_STATE,
+  LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED,
   LOANER_ODOMETER_IN_INVALID,
   LOANER_PERIOD_END_IN_PAST,
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
@@ -126,6 +127,17 @@ export function loanerOdometerJumpConfirmRequiredException(
     message:
       'Handover odometer is far above the last known odometer; confirm to proceed.',
     lastOdometer: String(lastOdometer),
+  });
+}
+
+export function loanerEarlyHandoverConfirmRequiredException(
+  plannedFrom: Date,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED,
+    message:
+      'Booking starts later; confirm to hand over now and move the start to now.',
+    plannedFrom: formatLoanerPeriodBound(plannedFrom),
   });
 }
 

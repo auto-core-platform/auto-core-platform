@@ -294,7 +294,6 @@ export class ImportService {
   }
 
   getTemplate(entityType: ImportEntityType) {
-    assertTenantAdmin(this.tenantContext);
     assertImplementedImportEntityType(entityType);
     const template = getImportTemplate(entityType);
     return {
@@ -305,7 +304,6 @@ export class ImportService {
   }
 
   listEntityTypes() {
-    assertTenantAdmin(this.tenantContext);
     return listImportEntityTypes();
   }
 

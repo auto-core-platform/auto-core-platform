@@ -10,7 +10,10 @@ import type { Access } from '@/access/access'
 import { canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
+import { latestEstimateVersion } from '@/features/actions/work-order-estimate-actions'
 import {
+  draftPreviewState,
+  type WorkshopEstimate,
   useWorkshopEstimateVersion,
   useWorkshopOrderEstimate,
 } from '@/api/workshop-estimates'
@@ -78,15 +81,24 @@ function useVehiclePaletteData(vehicleId: string, access: Access | null | undefi
   }
 }
 
+/** Whether the open draft of the order's estimate has no lines yet; sending it would fail (AUT-1932). */
+function useLatestDraftLineState(estimate: WorkshopEstimate | null | undefined) {
+  const latest = latestEstimateVersion(estimate ?? null)
+  const query = useWorkshopEstimateVersion(latest?.status === 'DRAFT' ? latest.id : null)
+  return { hasNoLines: draftPreviewState(query.data).hasNoLines, isLoading: query.isLoading }
+}
+
 function useOrderPaletteData(workshopOrderId: string, access: Access | null | undefined) {
   const orderQuery = useWorkshopOrder(workshopOrderId)
   const estimateQuery = useWorkshopOrderEstimate(workshopOrderId)
+  const draft = useLatestDraftLineState(estimateQuery.data)
   const notices = useVehicleNotices(canOpenBackOfficeDetail(access) ? (orderQuery.data?.vehicle?.id ?? '') : '', 'OPEN')
   return {
     order: orderQuery.data,
     noticeTargets: selectNoticeTargets(notices.data?.data ?? []),
     workOrderEstimate: estimateQuery.data,
-    isLoading: orderQuery.isLoading || estimateQuery.isLoading,
+    workOrderDraftHasNoLines: draft.hasNoLines,
+    isLoading: orderQuery.isLoading || estimateQuery.isLoading || draft.isLoading,
   }
 }
 
@@ -144,6 +156,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     tyre_set: tyreSetQuery.isLoading,
     loaner_vehicle: isLoadingLoaners,
     loaner_booking: loanerBookingQuery.isLoading,
+    pick_tote_slip: false,
     booking_request: isLoadingBookingRequests,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
@@ -165,6 +178,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   return {
     order: orderData.order,
     workOrderEstimate: orderData.workOrderEstimate,
+    workOrderDraftHasNoLines: orderData.workOrderDraftHasNoLines,
     ...actionLists,
     loanerBooking: loanerBookingQuery.data,
     customer: customerQuery.data,

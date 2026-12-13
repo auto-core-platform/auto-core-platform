@@ -6,6 +6,7 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildWorkshopEstimateLines,
+  buildWorkshopEstimateTotals,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
 import { ORDER_LINES_SELECT } from './workshop-estimate-overrun-sync.js';
@@ -19,12 +20,18 @@ export type EstimateListDeviation = {
   current_total_gross: string | null;
   deviation_pct: string | null;
   deviates: boolean;
+  /** Gross total of the order now, for a draft whose own total is not fixed until it is sent (AUT-1933). */
+  draft_preview_total_gross: string | null;
+  /** Number of estimate lines of a draft; 0 marks an empty draft (AUT-1933). */
+  draft_line_count: number | null;
 };
 
 export const NO_ESTIMATE_DEVIATION: EstimateListDeviation = {
   current_total_gross: null,
   deviation_pct: null,
   deviates: false,
+  draft_preview_total_gross: null,
+  draft_line_count: null,
 };
 
 /**
@@ -80,9 +87,8 @@ export function computeEstimateDeviation(params: {
   const current = currentGross.toFixed(2);
   if (approvedGross.lessThanOrEqualTo(0)) {
     return {
+      ...NO_ESTIMATE_DEVIATION,
       current_total_gross: current,
-      deviation_pct: null,
-      deviates: false,
     };
   }
   const limit = approvedGross.mul(
@@ -94,6 +100,7 @@ export function computeEstimateDeviation(params: {
     notified_amount_gross: null,
   };
   return {
+    ...NO_ESTIMATE_DEVIATION,
     current_total_gross: current,
     deviation_pct: currentGross
       .sub(approvedGross)
@@ -118,19 +125,35 @@ export async function loadEstimateDeviations(
   const approved = rows.filter(
     (row) => row.status === WorkshopEstimateStatus.APPROVED && row.total_gross,
   );
+  const drafts = rows.filter(
+    (row) => row.status === WorkshopEstimateStatus.DRAFT,
+  );
+  const relevant = [...approved, ...drafts];
   const result = new Map<string, EstimateListDeviation>();
-  if (approved.length === 0) {
+  if (relevant.length === 0) {
     return result;
   }
   const orderRows = await orders.findMany({
     where: {
       tenant_id: scope.tenantId,
       site_id: scope.siteId,
-      id: { in: approved.map((row) => row.estimate.workshop_order_id) },
+      id: { in: relevant.map((row) => row.estimate.workshop_order_id) },
     },
     select: { id: true, status: true, ...ORDER_LINES_SELECT },
   });
   const byId = new Map(orderRows.map((order) => [order.id, order]));
+  for (const row of drafts) {
+    const order = byId.get(row.estimate.workshop_order_id);
+    if (!order) continue;
+    const lines = buildWorkshopEstimateLines(
+      collectEstimateSourceLines(order.tasks),
+    );
+    result.set(row.id, {
+      ...NO_ESTIMATE_DEVIATION,
+      draft_preview_total_gross: buildWorkshopEstimateTotals(lines).total_gross,
+      draft_line_count: lines.length,
+    });
+  }
   for (const row of approved) {
     const order = byId.get(row.estimate.workshop_order_id);
     // An invoiced order is no longer open: neither the filter nor the chip report it.

@@ -253,7 +253,7 @@ async function exerciseAssignWithTouch(page: Page, testInfo?: TestInfo) {
   }
   await menuItem.tap()
   if (testInfo) {
-    await expect(page.getByText(DE_WORKSHOP.board.technicianAssigned)).toBeVisible()
+    await expect(page.getByText(DE_WORKSHOP.board.movedToast)).toBeVisible()
     await testInfo.attach('aut-1865-assigned-toast-de-768', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -262,7 +262,7 @@ async function exerciseAssignWithTouch(page: Page, testInfo?: TestInfo) {
 }
 
 async function waitForAssignToastToClear(page: Page) {
-  const toast = page.getByText(DE_WORKSHOP.board.technicianAssigned)
+  const toast = page.getByText(DE_WORKSHOP.board.movedToast)
   await expect(toast).toBeVisible()
   await expect(toast).toHaveCount(0, { timeout: 10_000 })
 }

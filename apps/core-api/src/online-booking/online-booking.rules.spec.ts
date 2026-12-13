@@ -56,6 +56,7 @@ describe('OnlineBookingService.updateSettings rules', () => {
       workshopBookingRequest: { count: jest.fn().mockResolvedValue(0) },
       site: {
         findMany: jest.fn().mockResolvedValue([{ id: 's1', name: 'Wien' }]),
+        findFirst: jest.fn().mockResolvedValue({ slot_minutes: 30 }),
       },
       workshopOnlineBookingSettings: {
         findFirst: jest.fn().mockResolvedValue(row),
@@ -90,6 +91,7 @@ describe('OnlineBookingService.updateSettings rules', () => {
       where: { tenant_id: 't1', site_id: 's1' },
       data: { min_lead_hours: 48, hold_ttl_hours: 12 },
     });
+    expect(result.slotMinutes).toBe(30);
     expect(result.rules).toEqual({
       minLeadHours: 48,
       maxDaysAhead: 42,

@@ -35,12 +35,12 @@ async function open(page: Page, permissions: string[], viewport = { width: 1280,
 }
 
 test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
-  test('WHEN accounting opens the intake THEN no Schnellanlage and no Service starten', async ({ page }, testInfo) => {
+  test('WHEN accounting opens the intake THEN no Schnellanlage and no Annehmen', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await open(page, ['customer.read', 'workshop.order.read', 'loaner.vehicle.read'])
     await expect(page.getByText('Skoda Octavia')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Annehmen', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '+ Fahrzeug' })).toHaveCount(0)
     expect(errors).toEqual([])
@@ -52,17 +52,17 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await open(page, ['customer.read', 'workshop.order.read'], { width: 375, height: 800 })
     await expect(page.getByText('Skoda Octavia')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Annehmen', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '+ Fahrzeug' })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-accounting-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN sales opens the intake THEN Schnellanlage and Service starten stay available', async ({ page }, testInfo) => {
+  test('WHEN sales opens the intake THEN Schnellanlage and Annehmen stay available', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await open(page, ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create'])
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Service starten' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Annehmen', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Service', exact: true })).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-sales-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

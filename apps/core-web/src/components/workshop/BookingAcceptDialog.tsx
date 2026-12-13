@@ -9,6 +9,8 @@ import {
 } from '@/api/online-booking'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
 import type { RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
@@ -54,6 +56,18 @@ function CustomerSection({ match, selection, copy, onChange }: SectionProps) {
         }}
         testId="booking-request-candidates"
       />
+      {selection.customer?.kind === 'new' ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="booking-request-new-company"
+            checked={selection.company === true}
+            onCheckedChange={(checked) => onChange({ company: checked === true })}
+          />
+          <Label htmlFor="booking-request-new-company" className="flex min-h-11 flex-1 items-center font-normal">
+            {t('bookingRequests.newCustomerCompany')}
+          </Label>
+        </div>
+      ) : null}
       <BillToCustomerPicker
         value={null}
         testId="booking-request-customer-search"

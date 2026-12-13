@@ -316,6 +316,37 @@ describe('buildWorkshopOrderCommunications', () => {
       });
     },
   );
+
+  it('names the customer who confirmed in person, and only for that channel', () => {
+    const entries = buildWorkshopOrderCommunications({
+      emails: [],
+      readyEmails: [],
+      approvals: [
+        {
+          id: 'approval-p',
+          workshop_estimate_version_id: VERSION_1,
+          channel: 'IN_PERSON',
+          decision: 'APPROVED',
+          decided_at: new Date('2026-10-11T09:30:00.000Z'),
+          typed_full_name: 'Maria Muster',
+        },
+        {
+          id: 'approval-l',
+          workshop_estimate_version_id: VERSION_1,
+          channel: 'LINK',
+          decision: 'APPROVED',
+          decided_at: new Date('2026-10-11T08:30:00.000Z'),
+          typed_full_name: 'Link Kunde',
+        },
+      ],
+      overrunRecords: [],
+      versionNumbers,
+    });
+    expect(entries.map((entry) => entry.customer_name)).toEqual([
+      'Maria Muster',
+      undefined,
+    ]);
+  });
 });
 
 describe('buildWorkshopOrderCommunications for sent versions (AUT-1922)', () => {

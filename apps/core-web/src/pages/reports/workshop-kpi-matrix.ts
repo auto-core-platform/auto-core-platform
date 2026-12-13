@@ -1,4 +1,4 @@
-import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
+import type { WorkshopKpiReport, WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { KPI_UNASSIGNED_ROW_KEY } from './workshop-kpi-format'
 
 export type KpiMatrixMetric = 'utilisation' | 'productivity' | 'sold'
@@ -18,6 +18,8 @@ export type KpiMatrixLine = {
 
 export type KpiMatrix = {
   periods: string[]
+  /** The days each period column covers inside the range (for the cut-short label). */
+  periodDays: Map<string, WorkshopKpiReportRow>
   lines: KpiMatrixLine[]
   columnSums: Map<string, KpiMatrixSums>
   grand: KpiMatrixSums
@@ -41,6 +43,7 @@ function addRow(sums: KpiMatrixSums, row: KpiMatrixRow): void {
 /** Rows (mechanic or "unassigned") x periods; row, column and grand sums are built from the same cells. */
 export function buildKpiMatrix(report: WorkshopKpiReport): KpiMatrix {
   const periods = [...new Set(report.data.map((row) => row.period))].sort()
+  const periodDays = new Map(report.data.map((row) => [row.period, row]))
   const lines = new Map<string, KpiMatrixLine>()
   const columnSums = new Map(periods.map((period) => [period, emptySums()]))
   const grand = emptySums()
@@ -54,7 +57,7 @@ export function buildKpiMatrix(report: WorkshopKpiReport): KpiMatrix {
     addRow(columnSums.get(row.period) as KpiMatrixSums, row)
     addRow(grand, row)
   }
-  return { periods, lines: [...lines.values()], columnSums, grand }
+  return { periods, periodDays, lines: [...lines.values()], columnSums, grand }
 }
 
 /** Metric of a cell or of a row/column sum (ratios are recomputed from the summed hours); null without a base. */

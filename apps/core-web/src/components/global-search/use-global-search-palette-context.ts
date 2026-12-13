@@ -14,6 +14,7 @@ import { createCreditNoteListActions } from '@/features/actions/credit-note-row-
 import { createPurchaseOrderListActions, createVendorListActions, PURCHASE_ORDER_OVERDUE_HREF } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
+import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
 import { createInventoryCountCreateAction } from '@/features/actions/inventory-count-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
@@ -44,6 +45,7 @@ type PageActionsCtx = {
   access: Access
   translations: ReturnType<typeof usePaletteContextTranslations>
   inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
+  reportsT: ReturnType<typeof useTranslation<'reports'>>['t']
   dueCount: number
   reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
   /** Global (any page) palette actions, listed before the page's own. */
@@ -114,6 +116,16 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   [APP_ROUTE_PATHS.receivables]: (c) => {
     const action = createReceivablesExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.workshopKpiReports]: (c) => {
+    const { exportWork, exportStock } = createWorkshopKpiExportActions(c.reportsT)
+    return mapRegistryActionsToPalette(
+      [exportWork, exportStock],
+      c.access,
+      { hasReport: true },
+      { exportWork: () => openDialog(c, exportWork.id), exportStock: () => openDialog(c, exportStock.id) },
+      () => '',
+    )
   },
   [APP_ROUTE_PATHS.accountingExportReadiness]: (c) => {
     const actions = createAccountingExportReadinessEmptyActions(c.translations.finance)
@@ -261,10 +273,11 @@ function useTyreLabelScanPaletteItems(
 function usePalettePageItems(
   enabled: boolean,
   query: string,
-  base: Omit<PageActionsCtx, 'scanItems'>,
+  base: Omit<PageActionsCtx, 'scanItems' | 'reportsT'>,
 ): PaletteItems {
   const scanItems = useTyreLabelScanPaletteItems(base.access, base.inventoryT)
-  return enabled ? filterPaletteContextActions(listPageActions({ ...base, scanItems }), query) : []
+  const { t: reportsT } = useTranslation('reports')
+  return enabled ? filterPaletteContextActions(listPageActions({ ...base, scanItems, reportsT }), query) : []
 }
 
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {

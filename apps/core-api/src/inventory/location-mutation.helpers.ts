@@ -3,16 +3,40 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  LocationType,
-  type Prisma,
-  type StorageLocation,
-} from '@prisma/client';
+import { LocationType, Prisma, type StorageLocation } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   type LocationScope,
   validateLocationHierarchy,
 } from './location-hierarchy.helpers.js';
+
+/** Codes are stored trimmed and upper-case so scanner and typed input hit the same location. */
+export function normalizeLocationCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
+function locationCodeExists(): ConflictException {
+  return new ConflictException({
+    code: 'LOCATION_CODE_EXISTS',
+    field: 'code',
+    message: 'Location code already exists at this site',
+  });
+}
+
+/** A concurrent write that slips past the pre-check hits the unique index: same 409 as the check. */
+async function mapCodeConflict<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw locationCodeExists();
+    }
+    throw error;
+  }
+}
 
 export async function createStorageLocation(
   prisma: PrismaService,
@@ -26,27 +50,21 @@ export async function createStorageLocation(
 ) {
   await validateLocationHierarchy(prisma, data.type, data.parentId, scope);
 
-  const existingCode = await prisma.storageLocation.findFirst({
-    where: {
-      tenant_id: scope.tenantId,
-      site_id: scope.siteId,
-      code: data.code,
-    },
-  });
-  if (existingCode) {
-    throw new BadRequestException('Location code must be unique per site');
-  }
+  const code = normalizeLocationCode(data.code);
+  await assertCodeAvailable(prisma, scope, code);
 
-  return prisma.storageLocation.create({
-    data: {
-      tenant_id: scope.tenantId,
-      site_id: scope.siteId,
-      name: data.name,
-      code: data.code,
-      type: data.type,
-      parent_id: data.parentId,
-    },
-  });
+  return mapCodeConflict(() =>
+    prisma.storageLocation.create({
+      data: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        name: data.name,
+        code,
+        type: data.type,
+        parent_id: data.parentId,
+      },
+    }),
+  );
 }
 
 export async function updateStorageLocation(
@@ -76,18 +94,28 @@ export async function updateStorageLocation(
     throw new ConflictException('System locations cannot be changed');
   }
 
-  await validateLocationUpdatePayload(prisma, scope, id, data, location);
+  const code =
+    data.code === undefined ? undefined : normalizeLocationCode(data.code);
+  await validateLocationUpdatePayload(
+    prisma,
+    scope,
+    id,
+    { ...data, code },
+    location,
+  );
 
-  await prisma.storageLocation.updateMany({
-    where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
-    data: {
-      name: data.name,
-      code: data.code,
-      type: data.type,
-      parent_id: data.parentId,
-      is_active: data.isActive,
-    },
-  });
+  await mapCodeConflict(() =>
+    prisma.storageLocation.updateMany({
+      where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
+      data: {
+        name: data.name,
+        code,
+        type: data.type,
+        parent_id: data.parentId,
+        is_active: data.isActive,
+      },
+    }),
+  );
   if (data.isActive === false) {
     await deactivateDescendants(prisma, scope, id);
   }
@@ -150,7 +178,7 @@ async function assertCodeAvailable(
     where: { tenant_id: scope.tenantId, site_id: scope.siteId, code },
   });
   if (existing) {
-    throw new BadRequestException('Code already in use at this site');
+    throw locationCodeExists();
   }
 }
 

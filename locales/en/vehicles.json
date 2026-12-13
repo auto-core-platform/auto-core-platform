@@ -150,7 +150,7 @@
     "statusPlaceholder": "Status",
     "statusAll": "All statuses",
     "searchPlaceholder": "Search plate, vehicle, customer, phone, or email…",
-    "recordPickerl": "Record Pickerl",
+    "recordPickerl": "Enter new sticker",
     "openOrder": "Open §57a order",
     "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "Create §57a order",
@@ -166,6 +166,11 @@
     "contactedDeclined": "Declined",
     "contactedDaysAria": "Days since last contact",
     "noPhoneConsentHint": "No phone consent – do not call for marketing purposes",
+    "noConsentBadge": "No consent",
+    "phoneConsentAria": "Filter phone consent",
+    "phoneConsentAll": "Consent: All",
+    "phoneConsentYes": "Consent: yes",
+    "phoneConsentNo": "Consent: no",
     "obtainConsentHint": "Obtain consent at next contact",
     "statusOk": "OK",
     "statusDueSoon": "Due soon",
@@ -294,8 +299,18 @@
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
       "presumptionEnds": "Presumption period ends",
-      "remaining": "Time left"
-    }
+      "remaining": "Time left",
+      "garantie": "Dealer guarantee until",
+      "garantieUntil": "Guarantee until {{date}}",
+      "garantieNone": "No guarantee",
+      "garantieMonths_one": "Guarantee {{count}} month",
+      "garantieMonths_other": "Guarantee {{count}} months",
+      "site": "Site"
+    },
+    "scope": "Site: {{site}}",
+    "siteLabel": "Site",
+    "siteAria": "Site",
+    "allSites": "All sites"
   },
   "novaPreview": {
     "title": "NoVA preview",
@@ -375,7 +390,7 @@
     },
     "title": "Pickerl (§57a)",
     "subtitle": "Due date from first registration and recorded inspections",
-    "recordPickerl": "Record Pickerl",
+    "recordPickerl": "Enter new sticker",
     "importInspection": "Import inspection",
     "openOrder": "Open §57a order",
     "checkingOrder": "Checking order…",
@@ -396,13 +411,14 @@
     "openOrderOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open."
   },
   "recordPickerlDialog": {
-    "title": "Record Pickerl",
+    "title": "Enter new sticker",
+    "titleWithPlate": "Enter new sticker · {{plate}}",
     "inspectedOn": "Inspected on",
     "dueYear": "Sticker due year",
-    "dueMonth": "Month (1–12)",
+    "dueMonth": "Month",
     "stationOptional": "Test station (optional)",
     "notesOptional": "Note (optional)",
-    "saved": "Pickerl recorded",
+    "saved": "Sticker entered",
     "saveFailed": "Could not save Pickerl",
     "openOrder": "Open §57a order:",
     "markTaskDone": "Mark task in order {{order}} as done",
@@ -412,6 +428,13 @@
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
+    },
+    "dueMonthPlaceholder": "Select month",
+    "dueYearPlaceholder": "Select year",
+    "errors": {
+      "inspectedOnRequired": "Please enter the inspection date.",
+      "dueYearRequired": "Please select a year.",
+      "dueMonthRequired": "Please select a month."
     }
   },
   "inspectionImport": {
@@ -455,7 +478,8 @@
   "dashboardWidgets": {
     "agedStockTitle": "Aged stock · over 90 days",
     "agedStockCostBasis": "Cost basis {{amount}}",
-    "pickerlDueTitle": "Pickerl due in {{count}} days"
+    "pickerlDueTitle": "Pickerl due in {{count}} days",
+    "gewaehrleistungDueTitle": "Warranty ends in {{count}} days"
   },
   "parties": {
     "title": "Parties",
@@ -540,7 +564,14 @@
       "code": "Campaign code",
       "make": "Make",
       "allMakes": "All makes",
-      "state": "Status"
+      "state": "Status",
+      "ownership": "Vehicle type"
+    },
+    "typeFilter": {
+      "label": "Type",
+      "ALL": "All",
+      "RECALL": "Recalls",
+      "CAMPAIGN": "Campaigns"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",
@@ -586,6 +617,13 @@
       "DISMISSED": "Dismissed"
     },
     "emptyState": "No cases for these filters.",
+    "emptyFor": "No open campaigns for {{scope}}.",
+    "resetFilters": "Reset filters",
+    "scope": {
+      "make": "Make ‘{{value}}’",
+      "code": "Code ‘{{value}}’",
+      "search": "Search ‘{{value}}’"
+    },
     "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
     "due": {
       "on": "Due {{date}}",
@@ -595,6 +633,15 @@
       "today": "Due today",
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
+    },
+    "ownership": {
+      "all": "All",
+      "CUSTOMER": "Customer vehicles",
+      "STOCK": "Stock",
+      "NEW": "Stock · New",
+      "USED": "Stock · Used",
+      "DEMO": "Stock · Demo",
+      "noCustomer": "No customer"
     }
   },
   "plateConflict": {

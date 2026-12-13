@@ -1,3 +1,4 @@
+import { formatIsoDateOnly } from '@/lib/format/display'
 import { useTranslation } from 'react-i18next'
 import type { VehicleInspectionRecord } from '@/api/vehicle-inspection-records'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -39,7 +40,7 @@ export function PickerlRecordsTable({
       {records.map((record) => (
         <li key={record.id} className='space-y-0.5 py-2' data-testid='pickerl-record'>
           <div className='flex flex-wrap items-baseline justify-between gap-x-3'>
-            <span className='font-medium'>{String(record.inspected_on).slice(0, 10)}</span>
+            <span className='font-medium'>{formatIsoDateOnly(String(record.inspected_on))}</span>
             <span>
               <span className='text-muted-foreground'>{t('pickerlSection.columns.sticker')}: </span>
               {String(record.plaketten_valid_until_month).padStart(2, '0')}/{record.plaketten_valid_until_year}

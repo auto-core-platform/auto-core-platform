@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -14,14 +15,19 @@ import {
   useWorkshopHolidays,
   useWorkshopSettings,
 } from '@/api/workshop'
-import { DataTable } from '@/components/data-table/DataTable'
 import { useCalendarImpactGuard } from '@/components/settings/calendar-impact-guard'
 import { WorkshopCopyFromSite } from '@/components/settings/workshop-copy-from-site'
+import { DataTable } from '@/components/data-table/DataTable'
 import { WorkshopHolidayDialog } from '@/components/settings/WorkshopHolidayDialog'
+import { useHolidayRows } from '@/components/settings/workshop-holiday-rows'
 import {
   buildWorkshopHolidayColumns,
-  formatHolidayHours,
+  importedHolidaysCoveredUntilYear,
 } from '@/components/settings/workshop-hours-holiday-columns'
+import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { getErrorMessage } from '@/lib/error-utils'
+import { formatIsoDateOnlyLocalized } from '@/lib/format/display'
+import { filterUpcomingHolidays } from '@/components/settings/workshop-holiday-upcoming'
 import {
   commitSettingsTabMutation,
   SettingsLoadFailedState,
@@ -35,6 +41,7 @@ import {
   WorkshopHoursBreak,
 } from '@/components/settings/workshop-hours-break'
 import { Button } from '@/components/ui/button'
+import { formatLocalDateInZone } from '@/lib/format'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
@@ -46,8 +53,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { getErrorMessage } from '@/lib/error-utils'
+import { HolidayRegionFields } from '@/components/settings/holiday-region-fields'
 
 type WeekdayNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
@@ -112,68 +118,15 @@ export function WorkshopHoursSettingsPanel() {
     isError: isSettingsError,
     refetch: refetchSettings,
   } = useWorkshopSettings()
-  const { data: holidaysResponse, isLoading: isLoadingHolidays } = useWorkshopHolidays()
   const updateSettingsMutation = useUpdateWorkshopSettings()
-  const deleteHolidayMutation = useDeleteWorkshopHoliday()
-  const importHolidaysMutation = useImportWorkshopHolidays()
 
   const [formState, setFormState] = React.useState<SettingsFormState | null>(null)
   const impactGuard = useCalendarImpactGuard(settings)
-  const [holidayDialogOpen, setHolidayDialogOpen] = React.useState(false)
-  const [editingHoliday, setEditingHoliday] = React.useState<WorkshopHoliday | null>(null)
-
-  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
 
   React.useEffect(() => {
     if (!settings || formState) return
     setFormState(settingsToFormState(settings))
   }, [formState, settings])
-
-  const filteredHolidays = React.useMemo(() => {
-    const holidays = holidaysResponse?.data ?? []
-    const term = (queryParams.search ?? '').trim().toLowerCase()
-    if (!term) return holidays
-    return holidays.filter((holiday) =>
-      [
-        holiday.name,
-        holiday.observedOn,
-        holiday.source,
-        holiday.repeatsAnnually ? t('workshopHours.holidays.yes') : t('workshopHours.holidays.no'),
-        formatHolidayHours(holiday, t('workshopHours.holidays.closedLabel')),
-      ].some((value) => value.toLowerCase().includes(term)),
-    )
-  }, [holidaysResponse?.data, queryParams.search, t])
-
-  const closedLabel = t('workshopHours.holidays.closedLabel')
-
-  const sortedHolidays = React.useMemo(() => {
-    const field = queryParams.sortField
-    if (!field) return filteredHolidays
-    const direction = queryParams.sortDirection === 'desc' ? -1 : 1
-    return [...filteredHolidays].sort((left, right) => {
-      if (field === 'repeatsAnnually') {
-        return direction * (Number(left.repeatsAnnually) - Number(right.repeatsAnnually))
-      }
-      const leftValue = String(
-        field === 'hours' ? formatHolidayHours(left, closedLabel) : left[field as keyof WorkshopHoliday] ?? '',
-      )
-      const rightValue = String(
-        field === 'hours' ? formatHolidayHours(right, closedLabel) : right[field as keyof WorkshopHoliday] ?? '',
-      )
-      return direction * leftValue.localeCompare(rightValue)
-    })
-  }, [closedLabel, filteredHolidays, queryParams.sortDirection, queryParams.sortField])
-
-  const pageSize = queryParams.pageSize
-  const pageCount = Math.max(1, Math.ceil(sortedHolidays.length / pageSize))
-  const currentPage = Math.min(queryParams.page, pageCount)
-  const pageStart = (currentPage - 1) * pageSize
-  const pagedHolidays = sortedHolidays.slice(pageStart, pageStart + pageSize)
-
-  React.useEffect(() => {
-    if (queryParams.page <= pageCount) return
-    setPagination((previous) => ({ ...previous, pageIndex: pageCount - 1 }))
-  }, [pageCount, queryParams.page, setPagination])
 
   const updateOpeningHour = (
     weekday: number,
@@ -241,48 +194,6 @@ export function WorkshopHoursSettingsPanel() {
 
     await impactGuard.run({ openingHours: payload.openingHours }, persistSettings(payload))
   }
-
-  const handleImportHolidays = async () => {
-    if (!canManage) return
-
-    try {
-      const result = await importHolidaysMutation.mutateAsync({})
-      toast.success(
-        t('workshopHours.toast.importSuccess', {
-          imported: result.imported,
-          skipped: result.skipped,
-        }),
-      )
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('workshopHours.toast.importFailed')))
-    }
-  }
-
-  const handleDeleteHoliday = async (id: string) => {
-    if (!canManage) return
-
-    try {
-      await deleteHolidayMutation.mutateAsync(id)
-      toast.success(t('workshopHours.toast.holidayDeleted'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('workshopHours.toast.holidayDeleteFailed')))
-    }
-  }
-
-  const openCreateHoliday = () => {
-    setEditingHoliday(null)
-    setHolidayDialogOpen(true)
-  }
-
-  const openEditHoliday = (holiday: WorkshopHoliday) => {
-    setEditingHoliday(holiday)
-    setHolidayDialogOpen(true)
-  }
-
-  const holidayColumns = React.useMemo(
-    () => buildWorkshopHolidayColumns(t, closedLabel),
-    [closedLabel, t],
-  )
 
   if (isSettingsError) {
     return (
@@ -357,39 +268,16 @@ export function WorkshopHoursSettingsPanel() {
               </Select>
             </div>
 
-            <div className='space-y-2'>
-              <Label htmlFor='workshop-country'>{t('workshopHours.holidayCountry')}</Label>
-              <Input
-                id='workshop-country'
-                value={formState.holidayCountryIso}
-                disabled={!canManage}
-                maxLength={2}
-                onChange={(event) => {
-                  setFormState((previous) =>
-                    previous
-                      ? { ...previous, holidayCountryIso: event.target.value.toUpperCase() }
-                      : previous,
-                  )
-                }}
-              />
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='workshop-subdivision'>{t('workshopHours.subdivision')}</Label>
-              <Input
-                id='workshop-subdivision'
-                value={formState.holidaySubdivisionCode}
-                disabled={!canManage}
-                placeholder={t('workshopHours.subdivisionPlaceholder')}
-                onChange={(event) => {
-                  setFormState((previous) =>
-                    previous
-                      ? { ...previous, holidaySubdivisionCode: event.target.value }
-                      : previous,
-                  )
-                }}
-              />
-            </div>
+            <HolidayRegionFields
+              country={formState.holidayCountryIso}
+              region={formState.holidaySubdivisionCode}
+              disabled={!canManage}
+              onChange={(holidayCountryIso, holidaySubdivisionCode) => {
+                setFormState((previous) =>
+                  previous ? { ...previous, holidayCountryIso, holidaySubdivisionCode } : previous,
+                )
+              }}
+            />
           </div>
 
           <div className='space-y-3'>
@@ -468,6 +356,114 @@ export function WorkshopHoursSettingsPanel() {
         </SettingsTabPanel>
       </form>
 
+      <WorkshopHolidaysSection
+        canManage={canManage}
+        timezone={formState.timezone}
+        countryIso={settings?.holidayCountryIso ?? formState.holidayCountryIso}
+      />
+      {impactGuard.dialog}
+    </div>
+  )
+}
+
+/** Stored-but-all-past lists say so instead of claiming nothing is stored, and offer no second import. */
+function holidayEmptyState(t: TFunction<'settings'>, importAction: React.ReactNode, nothingStored: boolean) {
+  return {
+    message: t(nothingStored ? 'workshopHours.holidays.empty' : 'workshopHours.holidays.noUpcoming'),
+    action: importAction,
+  }
+}
+
+function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
+  const deleteHolidayMutation = useDeleteWorkshopHoliday()
+  const importHolidaysMutation = useImportWorkshopHolidays()
+
+  const handleImportHolidays = async () => {
+    if (!canManage) return
+    try {
+      const result = await importHolidaysMutation.mutateAsync({})
+      toast.success(t('workshopHours.toast.importSuccess', { imported: result.imported, skipped: result.skipped }))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('workshopHours.toast.importFailed')))
+    }
+  }
+
+  const handleDeleteHoliday = async (id: string) => {
+    if (!canManage) return
+    try {
+      await deleteHolidayMutation.mutateAsync(id)
+      toast.success(t('workshopHours.toast.holidayDeleted'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('workshopHours.toast.holidayDeleteFailed')))
+    }
+  }
+
+  return { importPending: importHolidaysMutation.isPending, handleImportHolidays, handleDeleteHoliday }
+}
+
+function WorkshopHolidaysSection({
+  canManage,
+  timezone,
+  countryIso,
+}: {
+  canManage: boolean
+  timezone: string
+  countryIso: string
+}) {
+  const { t, i18n } = useTranslation('settings')
+  const { data: holidaysResponse, isLoading: isLoadingHolidays } = useWorkshopHolidays()
+  const [holidayDialogOpen, setHolidayDialogOpen] = React.useState(false)
+  const [editingHoliday, setEditingHoliday] = React.useState<WorkshopHoliday | null>(null)
+
+  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+
+  const allHolidays = React.useMemo(() => holidaysResponse?.data ?? [], [holidaysResponse?.data])
+  const [showPastHolidays, setShowPastHolidays] = React.useState(false)
+  const today = formatLocalDateInZone(new Date(), timezone)
+  const holidays = React.useMemo(
+    () => filterUpcomingHolidays(allHolidays, today, showPastHolidays),
+    [allHolidays, showPastHolidays, today],
+  )
+  const onPageOverflow = React.useCallback(
+    (pageIndex: number) => setPagination((previous) => ({ ...previous, pageIndex })),
+    [setPagination],
+  )
+  const { rows, pageCount, closedLabel } = useHolidayRows(holidays, queryParams, t, countryIso, onPageOverflow)
+  const showEmptyImport = !isLoadingHolidays && allHolidays.length === 0
+  const coveredUntilYear = importedHolidaysCoveredUntilYear(allHolidays)
+
+  const { importPending, handleImportHolidays, handleDeleteHoliday } = useHolidayActions(canManage, t)
+  const openCreateHoliday = () => {
+    setEditingHoliday(null)
+    setHolidayDialogOpen(true)
+  }
+
+  const openEditHoliday = (holiday: WorkshopHoliday) => {
+    setEditingHoliday(holiday)
+    setHolidayDialogOpen(true)
+  }
+  const holidayColumns = React.useMemo(
+    () => buildWorkshopHolidayColumns(t, closedLabel, countryIso),
+    [closedLabel, countryIso, t],
+  )
+
+  const importButton = (
+    <Button
+      type='button'
+      variant='outline'
+      disabled={importPending}
+      onClick={() => {
+        void handleImportHolidays()
+      }}
+    >
+      {importPending
+        ? t('workshopHours.holidays.importing')
+        : t('workshopHours.holidays.import')}
+    </Button>
+  )
+
+  return (
+    <>
       <SettingsTabPanel
         density="compact"
         title={t('workshopHours.holidays.title')}
@@ -475,18 +471,7 @@ export function WorkshopHoursSettingsPanel() {
           canManage ? (
             <div className='flex items-center gap-2 max-sm:flex-wrap'>
               <WorkshopCopyFromSite kind='holidays' />
-              <Button
-                type='button'
-                variant='outline'
-                disabled={importHolidaysMutation.isPending}
-                onClick={() => {
-                  void handleImportHolidays()
-                }}
-              >
-                {importHolidaysMutation.isPending
-                  ? t('workshopHours.holidays.importing')
-                  : t('workshopHours.holidays.import')}
-              </Button>
+              {showEmptyImport ? null : importButton}
               <Button type='button' onClick={openCreateHoliday}>
                 {t('workshopHours.holidays.createButton')}
               </Button>
@@ -494,9 +479,27 @@ export function WorkshopHoursSettingsPanel() {
           ) : null
         }
       >
+        {coveredUntilYear !== null ? (
+          <p className='mb-3 text-sm text-muted-foreground' data-testid='holidays-covered-until'>
+            {t('workshopHours.holidays.coveredUntil', { date: formatIsoDateOnlyLocalized(`${coveredUntilYear}-12-31`, i18n.language) })}
+          </p>
+        ) : null}
+        <div className='flex min-h-11 items-center gap-3'>
+          <Checkbox
+            id='workshop-holidays-show-past'
+            checked={showPastHolidays}
+            onCheckedChange={(value) => {
+              setShowPastHolidays(value === true)
+              setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+            }}
+            className='h-5 w-5'
+          />
+          <Label htmlFor='workshop-holidays-show-past'>{t('workshopHours.holidays.showPast')}</Label>
+        </div>
         <DataTable
           columns={holidayColumns}
-          data={pagedHolidays}
+          emptyState={holidayEmptyState(t, showEmptyImport && canManage ? importButton : undefined, showEmptyImport)}
+          data={rows}
           pageCount={pageCount}
           isLoading={isLoadingHolidays}
           searchPlaceholder={t('workshopHours.holidays.searchPlaceholder')}
@@ -523,9 +526,8 @@ export function WorkshopHoursSettingsPanel() {
         open={holidayDialogOpen}
         onOpenChange={setHolidayDialogOpen}
         holiday={editingHoliday}
-        timezone={formState.timezone}
+        timezone={timezone}
       />
-      {impactGuard.dialog}
-    </div>
+    </>
   )
 }

@@ -8,13 +8,28 @@ import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 const SITE = { id: 'site-main', code: 'MAIN', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Default Workshop' }
 const TOTAL_PERIOD = '2026-11-01 – 2026-11-30'
 
-function periodReport(groupBy: 'week' | 'month', periods: string[]) {
+type PeriodSpan = { period: string; start: string; end: string; partial: boolean }
+
+const WEEK_SPANS: PeriodSpan[] = [
+  { period: '2026-W44', start: '2026-11-01', end: '2026-11-01', partial: true },
+  { period: '2026-W45', start: '2026-11-02', end: '2026-11-08', partial: false },
+  { period: '2026-W46', start: '2026-11-09', end: '2026-11-15', partial: false },
+  { period: '2026-W47', start: '2026-11-16', end: '2026-11-22', partial: false },
+  { period: '2026-W48', start: '2026-11-23', end: '2026-11-29', partial: false },
+  { period: '2026-W49', start: '2026-11-30', end: '2026-11-30', partial: true },
+]
+const MONTH_SPANS: PeriodSpan[] = [{ period: '2026-11', start: '2026-11-01', end: '2026-11-30', partial: false }]
+
+function periodReport(groupBy: 'week' | 'month', spans: PeriodSpan[]) {
   const base = seeded.report.totals
   return {
     ...seeded.report,
     meta: { ...seeded.report.meta, from: '2026-11-01', to: '2026-11-30', groupBy },
-    data: periods.map((period, index) => ({ ...base, key: period, period, mechanic_id: null, mechanic_name: null, sold_hours: String(100 + index) })),
-    totals: { ...base, period: TOTAL_PERIOD },
+    data: spans.map(({ period, start, end, partial }, index) => ({
+      ...base, key: period, period, period_start: start, period_end: end, period_partial: partial,
+      mechanic_id: null, mechanic_name: null, sold_hours: String(100 + index),
+    })),
+    totals: { ...base, period: TOTAL_PERIOD, period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false },
   }
 }
 
@@ -39,9 +54,9 @@ async function mockApi(page: Page) {
     const groupBy = new URL(route.request().url()).searchParams.get('groupBy')
     const body =
       groupBy === 'week'
-        ? periodReport('week', ['2026-W44', '2026-W45', '2026-W46'])
+        ? periodReport('week', WEEK_SPANS)
         : groupBy === 'month'
-          ? periodReport('month', ['2026-11'])
+          ? periodReport('month', MONTH_SPANS)
           : seeded.report
     return route.fulfill({ json: body })
   })
@@ -68,15 +83,15 @@ test.describe('AUT-1971: KPI grouping labels', () => {
       if (width < 1280) {
         // Below 1280px the cards replace the table; the period labels each card and the sum sits in the tiles.
         const cards = page.getByTestId('kpi-mechanic-card')
-        await expect(cards).toHaveCount(3)
-        await expect(cards.first()).toContainText('2026-W44')
+        await expect(cards).toHaveCount(6)
+        await expect(cards.first()).toContainText('KW 44 · nur 1.11.')
         await expect(cards.getByText('Gesamt')).toHaveCount(0)
         await expect(page.getByTestId('kpi-tile-utilisation')).toBeVisible()
       } else {
         const table = page.getByRole('table').first()
-        await expect(table.getByText('2026-W44')).toBeVisible()
+        await expect(table.getByText('KW 44 · nur 1.11.')).toBeVisible()
         await expect(table.getByText('Gesamt')).toHaveCount(0)
-        await expect(table.locator('tbody tr')).toHaveCount(3)
+        await expect(table.locator('tbody tr')).toHaveCount(6)
         await expect(table.locator('tfoot').getByRole('rowheader')).toContainText('Summe Zeitraum')
         await table.locator('tfoot').scrollIntoViewIfNeeded()
       }
@@ -94,8 +109,8 @@ test.describe('AUT-1971: KPI grouping labels', () => {
     await selectGroupBy(page, 'Monat')
 
     const table = page.getByRole('table').first()
-    await expect(table.getByText('2026-W44')).toHaveCount(0)
-    await expect(table.getByText('2026-11')).toBeVisible()
+    await expect(table.getByText('KW 44')).toHaveCount(0)
+    await expect(table.getByText('November 2026')).toBeVisible()
     await expect(table.locator('tbody tr')).toHaveCount(1)
     await expect(table.locator('tfoot')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
@@ -112,5 +127,45 @@ test.describe('AUT-1971: KPI grouping labels', () => {
     await expect(table.locator('tfoot').getByRole('rowheader')).toContainText('Summe Zeitraum')
     await expect(table.getByText('Gesamt')).toHaveCount(0)
     await attach(page.getByRole('region', { name: 'Scrollbare Tabelle' }).first(), testInfo, 'aut1971-kpi-mechanic-sum-footer-de-1280')
+  })
+})
+
+test.describe('AUT-1972: KPI period labels', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN grouped by week THEN rows read KW with dates and cut-short weeks name their days (${width})`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      await mockApi(page)
+      await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+      await selectGroupBy(page, 'Woche')
+
+      const scope = width < 1280 ? page.getByTestId('kpi-mechanic-cards') : page.getByRole('table').first()
+      await expect(scope.getByText('KW 47 · 16.–22.11.')).toBeVisible()
+      await expect(scope.getByText('KW 44 · nur 1.11.')).toBeVisible()
+      await expect(scope.getByText('KW 49 · nur 30.11.')).toBeVisible()
+      await expect(scope.getByText('2026-W47')).toHaveCount(0)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'no console, page or API errors').toEqual([])
+      await attach(
+        width < 1280 ? page.getByTestId('kpi-mechanic-cards') : page.getByRole('region', { name: 'Scrollbare Tabelle' }).first(),
+        testInfo,
+        `aut1972-kpi-week-labels-cut-short-de-${width}`,
+      )
+    })
+  }
+
+  test('WHEN grouped by month THEN the row reads the month name', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockApi(page)
+    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+    await selectGroupBy(page, 'Monat')
+
+    const table = page.getByRole('table').first()
+    await expect(table.getByText('November 2026')).toBeVisible()
+    await expect(table.getByText('2026-11', { exact: true })).toHaveCount(0)
+    await page.waitForLoadState('networkidle')
+    expect(errors, 'no console, page or API errors').toEqual([])
+    await attach(page.getByRole('region', { name: 'Scrollbare Tabelle' }).first(), testInfo, 'aut1972-kpi-month-label-de-1280')
   })
 })

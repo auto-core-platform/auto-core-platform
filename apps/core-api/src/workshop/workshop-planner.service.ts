@@ -41,6 +41,7 @@ import {
   addIsoDays,
   formatLocalDate,
   isValidIsoDate,
+  isWithinWorkshopDateRange,
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
@@ -58,6 +59,7 @@ import {
   loadSiteSlotData,
   roundUpToSlotGrid,
 } from './workshop-planner.slot-data.js';
+import { WORKSHOP_DATE_OUT_OF_RANGE } from './workshop-board-handover.helpers.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 /** Most unassigned orders listed on the planner; the response carries the real total. */
@@ -248,6 +250,12 @@ export class WorkshopPlannerService {
     const requestedFrom = query.fromDate ?? today;
     if (!isValidIsoDate(requestedFrom)) {
       throw new BadRequestException('fromDate must be a valid date');
+    }
+    if (!isWithinWorkshopDateRange(requestedFrom, today)) {
+      throw new BadRequestException({
+        code: WORKSHOP_DATE_OUT_OF_RANGE,
+        message: 'fromDate is outside the allowed range',
+      });
     }
     // A date in the past starts the search today: slots in the past are never offered.
     const fromDate = requestedFrom < today ? today : requestedFrom;

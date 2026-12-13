@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Readable, Writable } from 'node:stream';
 import express, { type Request, type Response } from 'express';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ImportController } from './import.controller.js';
 import { ImportService } from './import.service.js';
 import { ImportDirectUploadService } from './import-direct-upload.service.js';
@@ -78,7 +79,10 @@ describe('ImportController', () => {
           useValue: mockImportUndoService,
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<ImportController>(ImportController);
     jest.clearAllMocks();
@@ -175,6 +179,30 @@ describe('ImportController', () => {
         'Cache-Control',
         'private, no-store',
       );
+    });
+  });
+
+  describe('downloadTemplateCsv', () => {
+    it.each([
+      ImportEntityType.CUSTOMER,
+      ImportEntityType.VEHICLE,
+      ImportEntityType.PART,
+      ImportEntityType.VENDOR,
+    ])('prefixes the %s template with a UTF-8 BOM', (entityType) => {
+      mockImportService.getTemplate.mockReturnValue({
+        entity_type: entityType,
+        fields: [],
+        csv: 'Kunden-Nr;Straße\n',
+      });
+      const res = { setHeader: jest.fn(), send: jest.fn() };
+
+      controller.downloadTemplateCsv(entityType, res as unknown as Response);
+
+      const sent = res.send.mock.calls[0][0] as string;
+      expect(Buffer.from(sent, 'utf8').subarray(0, 3)).toEqual(
+        Buffer.from([0xef, 0xbb, 0xbf]),
+      );
+      expect(sent.slice(1)).toBe('Kunden-Nr;Straße\n');
     });
   });
 

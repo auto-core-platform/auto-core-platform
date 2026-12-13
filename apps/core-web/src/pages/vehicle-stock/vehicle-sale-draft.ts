@@ -4,6 +4,7 @@ import type { Customer } from '@/api/types'
 export type VehicleSaleDraftFacts = {
   vehicle_id: string
   customer_id: string
+  seller_employee_id: string | null
   sale_price: number
   contract_concluded_at: string | null
   handed_over_at: string | null
@@ -29,6 +30,7 @@ export type VehicleSaleFormValues = {
 export function buildVehicleSaleDraftFacts(input: {
   vehicleId: string
   customerId: string
+  sellerEmployeeId: string | null
   salePrice: number
   contractDate: string
   handoverDate: string
@@ -41,6 +43,7 @@ export function buildVehicleSaleDraftFacts(input: {
   return {
     vehicle_id: input.vehicleId,
     customer_id: input.customerId,
+    seller_employee_id: input.sellerEmployeeId,
     sale_price: input.salePrice,
     contract_concluded_at: input.contractDate || null,
     handed_over_at: input.handoverDate || null,
@@ -77,6 +80,7 @@ export function storedSaleSerialized(sale: VehicleSale) {
   return JSON.stringify(buildVehicleSaleDraftFacts({
     vehicleId: sale.vehicle_id,
     customerId: sale.customer_id,
+    sellerEmployeeId: sale.seller_employee_id ?? null,
     salePrice: Number(sale.sale_price),
     contractDate: stored.contractDate,
     handoverDate: stored.handoverDate,

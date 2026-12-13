@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
-import { formatDate, formatLocalDateInZone } from '@/lib/format'
+import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
+import { formatDate, formatDateTime, formatLocalDateInZone } from '@/lib/format'
 import { daysUntil, viennaToday } from '@/lib/remaining-days'
 import { FollowUpStandCell } from '@/pages/vehicles/gewaehrleistung-follow-up'
 
@@ -79,5 +80,37 @@ export function EstimateFollowUpCell({
         </div>
       ) : null}
     </div>
+  )
+}
+
+/** "Brutto": a sent estimate shows its fixed total; a draft shows the current order total as an italic preview, or marks itself empty. */
+export function EstimateTotalCell({ row }: { row: EstimateListRow }) {
+  const { t } = useTranslation('workshop')
+  if (row.status !== 'DRAFT') return <span>{formatEstimateMoney(row.total_gross)}</span>
+  if (row.draft_line_count === 0) {
+    return (
+      <span className="italic text-muted-foreground" data-testid="estimate-draft-empty">
+        {t('estimateList.draft.empty')}
+      </span>
+    )
+  }
+  if (row.draft_line_count == null) return <span>{formatEstimateMoney(row.total_gross)}</span>
+  return (
+    <span className="italic" data-testid="estimate-draft-preview">
+      {formatEstimateMoney(row.draft_preview_total_gross)}
+      <span className="ml-1 text-xs text-muted-foreground">{t('estimateList.draft.preview')}</span>
+    </span>
+  )
+}
+
+/** "Gesendet am"; a draft was never sent, so it shows when it was created. */
+export function EstimateSentAtCell({ row }: { row: EstimateListRow }) {
+  const { t } = useTranslation('workshop')
+  if (row.sent_at) return <span>{formatDateTime(row.sent_at)}</span>
+  if (row.status !== 'DRAFT') return <span>{EMPTY_CELL}</span>
+  return (
+    <span className="text-muted-foreground" data-testid="estimate-draft-created">
+      {t('estimateList.draft.createdOn', { date: formatDate(row.created_at) })}
+    </span>
   )
 }

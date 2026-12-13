@@ -23,7 +23,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'DomainEventFeedController',
   'DunningBlockController',
   'HrController',
-  'ImportController',
   'InspectionCatalogController',
   'InspectionExchangeController',
   'InspectionMeasurementController',

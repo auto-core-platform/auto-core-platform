@@ -13,7 +13,11 @@ import {
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { BrandService } from './brand.service.js';
-import { CreateBrandDto, UpdateBrandDto } from './dto/brand.dto.js';
+import {
+  CreateBrandDto,
+  MergeBrandDto,
+  UpdateBrandDto,
+} from './dto/brand.dto.js';
 import { BrandResponseDto } from './dto/brand-response.dto.js';
 
 @UseGuards(PermissionGuard)
@@ -32,8 +36,10 @@ export class BrandController {
   findAll(
     @Query('isVehicleMake') isVehicleMake?: string,
     @Query('isPartManufacturer') isPartManufacturer?: string,
+    @Query('includeInactive') includeInactive?: string,
   ) {
     return this.brandService.findAll({
+      includeInactive: includeInactive === 'true',
       isVehicleMake:
         isVehicleMake === 'true'
           ? true
@@ -62,6 +68,15 @@ export class BrandController {
     @Body() updateBrandDto: UpdateBrandDto,
   ) {
     return this.brandService.update(id, updateBrandDto);
+  }
+
+  @Post(':id/merge')
+  @ApiOkResponse({ type: BrandResponseDto })
+  merge(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() mergeBrandDto: MergeBrandDto,
+  ) {
+    return this.brandService.merge(id, mergeBrandDto.targetBrandId);
   }
 
   @Delete(':id')

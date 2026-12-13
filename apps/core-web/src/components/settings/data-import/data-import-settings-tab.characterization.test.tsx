@@ -154,10 +154,12 @@ describe('DataImportSettingsTab characterization', () => {
 
       expect(screen.getByText(di.mapping.title)).toBeInTheDocument()
       expect(screen.queryByText(di.upload.title)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: di.mapping.back }))
 
       expect(screen.getByText(di.upload.title)).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
     })
 
     it('returns to the mapping step from the dry run report', async () => {
@@ -165,10 +167,12 @@ describe('DataImportSettingsTab characterization', () => {
 
       await goToMappingStep()
       await runDryRun()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: di.dryRun.editMapping }))
 
       expect(screen.getByText(di.mapping.title)).toBeInTheDocument()
       expect(screen.queryByText(di.dryRun.title)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
     })
   })
 
@@ -242,14 +246,36 @@ describe('DataImportSettingsTab characterization', () => {
     })
 
 
+    it('keeps source management out of the wizard and opens it from the source step link', async () => {
+      renderImportSettingsTab()
+
+      expect(screen.queryByLabelText(di.sources.keyLabel)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: di.source.manageSources }))
+
+      const sourcesPanel = await screen.findByRole('region', { name: di.sources.title })
+      expect(within(sourcesPanel).getByLabelText(di.sources.keyLabel)).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.source.title })).not.toBeInTheDocument()
+    })
+
+    it('shows the failed source load with retry inside the source management view', async () => {
+      const refetch = failMockImportSources()
+
+      renderImportSettingsTab()
+      fireEvent.click(screen.getByRole('button', { name: di.source.manageSources }))
+
+      const sourcesPanel = await screen.findByRole('region', { name: di.sources.title })
+      expect(within(sourcesPanel).getByText(di.sources.loadFailed)).toBeInTheDocument()
+      fireEvent.click(within(sourcesPanel).getByRole('button', { name: deCommon.actions.retry }))
+      expect(refetch).toHaveBeenCalledTimes(1)
+    })
+
     it('reports a failed source load with a retry instead of no-sources guidance', () => {
       const refetch = failMockImportSources()
 
       renderImportSettingsTab()
 
-      const sourcesPanel = screen.getByRole('region', { name: di.sources.title })
-      expect(within(sourcesPanel).getByText(di.sources.loadFailed)).toBeInTheDocument()
-      expect(within(sourcesPanel).queryByText(di.sources.empty)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
 
       const sourceStep = screen.getByRole('region', { name: di.source.title })
       expect(within(sourceStep).getByText(di.sources.loadFailed)).toBeInTheDocument()
@@ -395,7 +421,10 @@ describe('DataImportSettingsTab characterization', () => {
       renderImportSettingsTab()
 
       fireEvent.click(screen.getByRole('button', { name: di.source.templateFieldsInfo }))
-      expect(screen.getByText(di.source.templateFields.replace('{{fields}}', 'external_id'))).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateFields.replace('{{fields}}', 'Kunden-Nr'))).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateRequired.replace('{{fields}}', 'Kunden-Nr'))).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateAllowedValues)).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateDateFormat)).toBeInTheDocument()
     })
 
     it('downloads the CSV template of the selected entity type', async () => {
@@ -674,6 +703,7 @@ describe('DataImportSettingsTab characterization', () => {
         expect(mocks.apply.mutateAsync).toHaveBeenCalledWith('job-customer-1')
       })
       expect(await screen.findByText(di.result.title)).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
       expect(toast.success).toHaveBeenCalledWith(di.toast.applied)
     })
 

@@ -29,6 +29,9 @@ const emptyThroughput = {
   periods: [],
   totals: {
     period: "2026-11-07–2026-12-06",
+    period_start: "2026-11-07",
+    period_end: "2026-12-06",
+    period_partial: false,
     completed_orders: 0,
     avg_lead_time_hours: null,
     avg_ready_to_invoice_days: null,
@@ -39,12 +42,18 @@ const throughput = {
   periods: [
     {
       period: "2026-W48",
+      period_start: "2026-11-23",
+      period_end: "2026-11-29",
+      period_partial: false,
       completed_orders: 3,
       avg_lead_time_hours: "36.50",
       avg_ready_to_invoice_days: "1.50",
     },
     {
       period: "2026-W49",
+      period_start: "2026-11-30",
+      period_end: "2026-12-06",
+      period_partial: false,
       completed_orders: 1,
       avg_lead_time_hours: "72.00",
       avg_ready_to_invoice_days: null,
@@ -52,6 +61,9 @@ const throughput = {
   ],
   totals: {
     period: "2026-11-07–2026-12-06",
+    period_start: "2026-11-07",
+    period_end: "2026-12-06",
+    period_partial: false,
     completed_orders: 4,
     avg_lead_time_hours: "45.12",
     avg_ready_to_invoice_days: "1.50",
@@ -148,7 +160,7 @@ test.describe("AUT-1982: workshop KPI lead time", () => {
       await new AutoCorePage(page, "").navigate("/workshop/reports/kpis");
 
       const card = page.getByTestId("kpi-throughput-card");
-      await expect(card.getByText("2026-W48")).toBeVisible();
+      await expect(card.getByText("KW 48 · 23.–29.11.")).toBeVisible();
       await expect(card.getByRole("cell", { name: "36,50 h" })).toBeVisible();
       await expect(
         card.getByRole("cell", { name: "1,50 Tage" }).first(),

@@ -79,6 +79,7 @@ import {
   type PaletteContextAction,
   type PaletteContextActionSection,
 } from './global-search-context-actions'
+import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
@@ -99,6 +100,7 @@ type PaletteContextRunContexts = {
 type PaletteRecords = {
   order?: WorkshopOrder
   workOrderEstimate?: WorkshopEstimate | null
+  workOrderDraftHasNoLines?: boolean
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
@@ -211,6 +213,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
       orderStatus: order.status,
       isLocked: isWorkshopOrderLockedStatus(order.status),
       estimate: input.records.workOrderEstimate ?? null,
+      draftHasNoLines: input.records.workOrderDraftHasNoLines,
       vehicleId: order.vehicle_id,
       waitingCustomerTaskCount: (order.tasks ?? []).filter(
         (task) => task.status === 'WAITING_CUSTOMER',
@@ -321,7 +324,10 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!vehicle) return fleetItems
   const bookings = (input.records.loanerBookings ?? [])
     .filter((booking) => booking.loanerVehicleId === vehicle.id)
-    .map((booking) => toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)))
+    .map((booking) => ({
+      ...toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)),
+      vehicleStatus: vehicle.status,
+    }))
   const bookingItems = mapRegistryActionsToPalette(
     createLoanerBookingActions(workshop),
     input.access,
@@ -358,6 +364,18 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
     booking,
     {},
     () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking),
+  )
+}
+
+/** The tote slip page: prints the slip like its page button. */
+function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const label = input.translations.workshop('toteSlip.print')
+  return mapRegistryActionsToPalette(
+    [createToteSlipPrintAction(label)],
+    input.access,
+    { orderId: input.ref.id },
+    {},
+    () => input.translations.workshop('toteSlip.title'),
   )
 }
 
@@ -581,6 +599,7 @@ const PALETTE_ITEMS: Record<
   tyre_set: tyreSetItems,
   loaner_vehicle: loanerVehicleItems,
   loaner_booking: loanerBookingItems,
+  pick_tote_slip: toteSlipItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,

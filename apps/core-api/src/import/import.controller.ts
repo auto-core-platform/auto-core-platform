@@ -13,6 +13,7 @@ import {
   Req,
   Res,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -32,6 +33,7 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ImportService } from './import.service.js';
 import { ImportDirectUploadService } from './import-direct-upload.service.js';
 import { parseImportEntityType } from './import-entity-type.guard.js';
@@ -71,6 +73,7 @@ import { ImportUndoService } from './import-undo.service.js';
 import { UndoImportJobDto } from './dto/undo-import-job.dto.js';
 
 @ApiTags('imports')
+@UseGuards(PermissionGuard)
 @Controller('imports')
 export class ImportController {
   constructor(
@@ -267,7 +270,8 @@ export class ImportController {
       'Content-Disposition',
       `attachment; filename="${entityType.toLowerCase()}-import-template.csv"`,
     );
-    res.send(template.csv);
+    // UTF-8 BOM so Excel (de-AT) opens umlauts correctly instead of Windows-1252.
+    res.send(`\uFEFF${template.csv}`);
   }
 
   @Get('entity-types')

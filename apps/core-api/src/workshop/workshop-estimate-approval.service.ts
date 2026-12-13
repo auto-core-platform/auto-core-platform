@@ -27,6 +27,7 @@ import {
   decisionToVersionStatus,
   appendEstimateDecisionDomainEvent,
   resolveAdvisorDecidedAt,
+  resolveAdvisorProof,
 } from './workshop-estimate-decision.helpers.js';
 import { runEstimateDecidedConsumerAfterCommit } from './wake-estimate-decided-consumer.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
@@ -124,6 +125,12 @@ export class WorkshopEstimateApprovalService {
       version.sent_at,
       now,
     );
+    const proof = resolveAdvisorProof({
+      channel: dto.channel,
+      note: dto.note,
+      customerName: dto.customer_name,
+      customerConfirmed: dto.customer_confirmed,
+    });
     const decision = dto.decision;
     const channel = dto.channel;
     await this.moveVersion(tx, scope, versionId, decision);
@@ -138,7 +145,8 @@ export class WorkshopEstimateApprovalService {
         decidedAt,
         amountGross: dto.amount_quoted_gross,
         reaction: dto.customer_reaction,
-        note: dto.note,
+        note: proof.note,
+        customerName: proof.customerName,
         recordedByUserId: actorUserId,
       }),
       select: { id: true },
@@ -158,7 +166,8 @@ export class WorkshopEstimateApprovalService {
           amount_quoted_gross: dto.amount_quoted_gross,
           customer_reaction: dto.customer_reaction ?? null,
           content_sha256: version.snapshot_sha256,
-          note: dto.note,
+          note: proof.note,
+          customer_name: proof.customerName,
           recorded_by_user_id: actorUserId,
         },
       },

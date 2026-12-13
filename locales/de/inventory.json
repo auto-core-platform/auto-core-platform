@@ -338,10 +338,14 @@
       "newCount": "Inventur anlegen",
       "saveViewTitle": "Inventuren",
       "searchPlaceholder": "Inventuren suchen…",
+      "toPost": "Zu buchen",
+      "statusFilterLabel": "Status",
+      "dateFilter": "Stichtag",
       "overdue_one": "seit {{count}} Tag ungebucht",
       "overdue_other": "seit {{count}} Tagen ungebucht",
       "columns": {
         "countNumber": "Inventur #",
+        "description": "Bezeichnung",
         "scope": "Umfang",
         "status": "Status",
         "effectiveDate": "Stichtag",
@@ -370,6 +374,7 @@
     },
     "create": {
       "title": "Inventur anlegen",
+      "designation": "Bezeichnung",
       "scope": "Umfang",
       "location": "Lagerplatz",
       "pickLocation": "Lagerplatz wählen",
@@ -378,18 +383,27 @@
       "removeItem": "{{sku}} entfernen",
       "pickItems": "Artikel wählen",
       "pickDate": "Stichtag wählen",
+      "dateOutOfRange": "Stichtag zwischen {{min}} und {{max}} wählen.",
+      "dateToday": "Heute",
+      "dateEndOfYear": "31.12.",
       "effectiveDate": "Stichtag",
       "blindCount": "Blindzählung",
       "submit": "Anlegen",
       "warehouse": "Lager",
-      "pickWarehouse": "Lager wählen"
+      "pickWarehouse": "Lager wählen",
+      "rootSearch": "Code oder Name suchen…",
+      "rootEmpty": "Kein Lagerplatz gefunden",
+      "positions_one": "{{count}} Position",
+      "positions_other": "{{count}} Positionen",
+      "noStock": "Kein Bestand"
     },
     "actions": {
       "addLine": "Position hinzufügen",
       "open": "Öffnen",
       "complete": "Abschließen",
+      "finish": "Meine Zählung fertig",
       "post": "Buchen",
-      "cancel": "Abbrechen",
+      "cancel": "Inventur stornieren",
       "print": "Zählliste drucken"
     },
     "detail": {
@@ -426,6 +440,7 @@
       "countedAria": "Gezählte Menge {{sku}} in {{location}}",
       "entered": "{{sku}} @ {{location}}: {{quantity}} erfasst",
       "invalidQuantity": "Menge von 0 oder mehr eingeben.",
+      "viewPosting": "Buchung ansehen",
       "showTrail": "Zählverlauf ({{count}})",
       "trail": "Zählverlauf",
       "sourceScanner": "Scanner",
@@ -471,6 +486,8 @@
       "cancelReason": "Grund der Stornierung"
     },
     "post": {
+      "success_one": "{{count}} Korrektur gebucht.",
+      "success_other": "{{count}} Korrekturen gebucht.",
       "title": "Differenzen buchen",
       "blocked": "Nichts gebucht. Bestand fiele unter Reserviert:",
       "summary_one": "{{count}} Position mit Differenz, Wert {{value}}.",
@@ -483,13 +500,23 @@
       "stichtagWarning_other": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegungen.",
       "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem."
     },
+    "finish": {
+      "title": "Zählung fertig melden?",
+      "uncounted_one": "{{count}} Position in dieser Ansicht ist ungezählt.",
+      "uncounted_other": "{{count}} Positionen in dieser Ansicht sind ungezählt.",
+      "confirm": "Trotzdem fertig",
+      "done": "Als fertig gemeldet."
+    },
     "complete": {
       "title": "Zählung abschließen?",
       "uncounted_one": "{{count}} Position ist ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
       "uncounted_other": "{{count}} Positionen sind ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
       "showUncounted": "Nur ungezählt",
       "back": "Zurück zum Zählen",
-      "asZero": "Als 0 zählen"
+      "asZero": "Als 0 zählen",
+      "confirmAnyway": "Trotzdem abschließen",
+      "unfinished_one": "Noch nicht fertig: {{count}} Zähler",
+      "unfinished_other": "Noch nicht fertig: {{count}} Zähler"
     },
     "print": {
       "title": "Zählliste {{number}}",
@@ -501,25 +528,28 @@
     },
     "errors": {
       "addLineFailed": "Position konnte nicht hinzugefügt werden.",
-      "listLoadFailed": "Inventuren konnten nicht geladen werden.",
       "detailLoadFailed": "Inventur konnte nicht geladen werden.",
       "createFailed": "Inventur konnte nicht angelegt werden.",
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
+      "finishFailed": "Fertigmeldung fehlgeschlagen.",
       "postFailed": "Inventur konnte nicht gebucht werden.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
-      "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
+      "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
       "recountFailed": "Nachzählung fehlgeschlagen."
     },
     "cancelConfirm": {
-      "title": "Inventur abbrechen?",
+      "title": "Inventur stornieren?",
       "discardInfo": "Nicht gebuchte Zählungen entfallen.",
-      "confirm": "Inventur abbrechen",
+      "lostCount_one": "{{count}} gezählte Position geht verloren.",
+      "lostCount_other": "{{count}} gezählte Positionen gehen verloren.",
+      "lostNone": "Es wurde noch nichts gezählt.",
+      "confirm": "Inventur stornieren",
       "reasonLabel": "Grund",
       "reasonRequired": "Bitte einen Grund angeben.",
       "back": "Zurück",
-      "hintLabel": "Hinweis zum Abbrechen"
+      "hintLabel": "Hinweis zum Stornieren"
     }
   },
   "stockTransfers": {
@@ -745,6 +775,7 @@
         "status": "Status",
         "location": "Lagerort",
         "dueFrom": "Fällig ab",
+        "dueRange": "Fälligkeitszeitraum",
         "dueTo": "Fällig bis",
         "toggle": "Filter",
         "all": "Alle",
@@ -867,6 +898,13 @@
         "RECOMMENDED": "Grenzwertig",
         "URGENT": "Dringend"
       },
+      "position": {
+        "FL": "VL",
+        "FR": "VR",
+        "RL": "HL",
+        "RR": "HR"
+      },
+      "wheel": "Rad {{index}}/{{total}}",
       "qrAlt": "QR-Code zum Reifensatz"
     },
     "form": {

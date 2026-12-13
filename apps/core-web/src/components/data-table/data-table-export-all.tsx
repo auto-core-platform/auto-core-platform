@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
+import { copyDataTableColumnTitles } from './data-table-column-header'
 import { getDataTableExportColumns } from './data-table-csv'
 import { flushHiddenCsvExport, HiddenCsvExportTable } from './data-table-csv-render'
 import type { DataTableExportAll } from './data-table-props'
@@ -43,9 +44,10 @@ function AllRowsCsvExporter<TData extends object>({ table, exported, csvFileName
     const element = tableRef.current
     if (!element || flushed.current) return
     flushed.current = true
+    copyDataTableColumnTitles(table, exportTable)
     flushHiddenCsvExport({ table: exportTable, exportTable: element, capped: exported.capped, csvFileName, saveViewTitle, capNotice })
     onDone()
-  }, [exportTable, exported.capped, csvFileName, saveViewTitle, capNotice, onDone])
+  }, [table, exportTable, exported.capped, csvFileName, saveViewTitle, capNotice, onDone])
 
   return <HiddenCsvExportTable table={exportTable} tableRef={tableRef} />
 }

@@ -159,4 +159,34 @@ describe('useIntakeDashboardPrefill', () => {
 
     await waitFor(() => expect(setSearch).toHaveBeenCalledWith('Erika Example'))
   })
+
+  it('reports a prefilled vehicle without holder instead of waiting silently (AUT-1963)', () => {
+    window.history.replaceState({}, '', `/workshop/intake?vehicleId=${VEHICLE_ID}`)
+    vi.mocked(vehiclesApi.useVehicle).mockReturnValue({
+      data: { id: VEHICLE_ID, year: 2022, make: 'VW', model: 'Polo', customer: null },
+      isLoading: false,
+    } as ReturnType<typeof vehiclesApi.useVehicle>)
+
+    const setSelectedVehicle = vi.fn()
+    const { result } = renderHook(() =>
+      useIntakeDashboardPrefill({ search: '', selectedVehicle: null, setSearch: vi.fn(), setSelectedVehicle }),
+    )
+
+    expect(result.current.ownerlessVehicle).toEqual({ id: VEHICLE_ID, description: '2022 VW Polo' })
+    expect(setSelectedVehicle).not.toHaveBeenCalled()
+  })
+
+  it('has no ownerless vehicle when the vehicle has a holder', () => {
+    window.history.replaceState({}, '', `/workshop/intake?vehicleId=${VEHICLE_ID}`)
+    vi.mocked(vehiclesApi.useVehicle).mockReturnValue({
+      data: { id: VEHICLE_ID, year: 2021, make: 'VW', model: 'Golf', customer: { id: CUSTOMER_ID } },
+      isLoading: false,
+    } as ReturnType<typeof vehiclesApi.useVehicle>)
+
+    const { result } = renderHook(() =>
+      useIntakeDashboardPrefill({ search: '', selectedVehicle: null, setSearch: vi.fn(), setSelectedVehicle: vi.fn() }),
+    )
+
+    expect(result.current.ownerlessVehicle).toBeNull()
+  })
 })

@@ -17,6 +17,7 @@ function heldRow(customer_name: string) {
 
 function setup(customerName: string) {
   const tx = {
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopBookingRequest: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -38,12 +39,16 @@ function setup(customerName: string) {
   };
   const service = new OnlineBookingDecisionService(
     prisma as never,
-    { getTenantId: () => Promise.resolve('t-1') } as never,
+    {
+      getTenantId: () => Promise.resolve('t-1'),
+      getAuthenticatedUser: () => ({ userId: 'u-1' }),
+    } as never,
     { getSiteId: () => Promise.resolve('s-1') } as never,
     {} as never,
     {} as never,
     {} as never,
     {} as never,
+    { recordTenantMutation: jest.fn() } as never,
   );
   return { service, tx };
 }
@@ -59,6 +64,37 @@ describe('OnlineBookingDecisionService.accept customer name rule (AUT-2229)', ()
       expect(tx.customer.create).not.toHaveBeenCalled();
       expect(tx.vehicle.create).not.toHaveBeenCalled();
       expect(tx.workshopOrder.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['Schmidt', {}, { first_name: '', last_name: 'Schmidt', type: 'PRIVATE' }],
+    [
+      'Maria Anna Huber',
+      {},
+      { first_name: 'Maria Anna', last_name: 'Huber', type: 'PRIVATE' },
+    ],
+    [
+      'Schmidt Bau GmbH',
+      { newCustomerCompany: true },
+      {
+        first_name: '',
+        last_name: '',
+        type: 'COMPANY',
+        company_name: 'Schmidt Bau GmbH',
+      },
+    ],
+  ])(
+    'creates the new customer from %j without a "-" placeholder',
+    async (name, flags, expected) => {
+      const { service, tx } = setup(name);
+      await service
+        .accept('r-1', { createCustomer: true, ...flags }, NOW)
+        .catch(() => undefined);
+      expect(tx.customer.create).toHaveBeenCalledTimes(1);
+      const data = tx.customer.create.mock.calls[0][0].data;
+      expect(data).toMatchObject(expected);
+      expect(data.last_name).not.toBe('-');
     },
   );
 });

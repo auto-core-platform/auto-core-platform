@@ -1,4 +1,9 @@
 import {
+  buildLoanerBookingListWhere,
+  encodeLoanerBookingCursor,
+  type LoanerBookingListFilters,
+} from './loaner-booking-list.helpers.js';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -38,6 +43,7 @@ import {
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
+import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 import {
   assertHandOverOdometerPlausible,
   findLoanerLastOdometer,
@@ -58,12 +64,14 @@ import {
   loanerOrderCustomerMismatchException,
   loanerOrderNotOpenException,
   loanerOverlapException,
+  loanerEarlyHandoverConfirmRequiredException,
   loanerReturnBeforeHandoverException,
   loanerVehicleCustomerOwnedException,
   loanerVehicleOnLoanException,
   loanerVehicleOverdueException,
   loanerPeriodEndInPastException,
 } from './loaner.errors.js';
+import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
   mapLoanerBooking,
   mapLoanerVehicle,
@@ -262,6 +270,9 @@ export class LoanerVehiclesService {
           insurance_note: dto.insuranceNote,
         }),
         ...(dto.active !== undefined && { active: dto.active }),
+        ...(dto.prepareAfterReturn !== undefined && {
+          prepare_after_return: dto.prepareAfterReturn,
+        }),
       },
       include: LOANER_VEHICLE_INCLUDE,
     });
@@ -359,23 +370,30 @@ export class LoanerVehiclesService {
     };
   }
 
-  async listBookings() {
+  async listBookings(filters: LoanerBookingListFilters = {}) {
     this.authorization.assertReadAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
+    const limit = filters.limit;
     const rows = await this.prisma.loanerBooking.findMany({
-      where: {
-        tenant_id: tenantId,
-        loaner_vehicle: { site_id: siteId },
-      },
+      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
       include: LOANER_BOOKING_INCLUDE,
-      orderBy: [{ planned_from: 'desc' }],
+      orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
+      ...(limit ? { take: limit + 1 } : {}),
     });
 
-    return { data: rows.map((row) => mapLoanerBooking(row)) };
+    const page = limit ? rows.slice(0, limit) : rows;
+    const last = page[page.length - 1];
+    return {
+      data: page.map((row) => mapLoanerBooking(row)),
+      nextCursor:
+        limit && rows.length > limit && last
+          ? encodeLoanerBookingCursor(last)
+          : null,
+    };
   }
 
   async getBooking(id: string) {
@@ -816,6 +834,11 @@ export class LoanerVehiclesService {
       existing.loaner_vehicle_id,
     );
     this.assertFleetBookable(fleetVehicle);
+    if (fleetVehicle.status === LoanerVehicleStatus.PREPARATION) {
+      throw loanerFleetNotBookableException(
+        'This loaner vehicle is still being prepared and cannot be handed over yet.',
+      );
+    }
     const last = await findLoanerLastOdometer(
       this.prisma,
       tenantId,
@@ -829,8 +852,24 @@ export class LoanerVehiclesService {
     );
 
     const now = getLoanerNow();
+    const early = isEarlyLoanerHandover(existing.planned_from, now);
+    if (early && !dto.confirmEarlyHandover) {
+      throw loanerEarlyHandoverConfirmRequiredException(existing.planned_from);
+    }
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        if (early) {
+          const conflict = await this.findOverlappingPeriod(tx, {
+            tenantId,
+            vehicleId: existing.loaner_vehicle_id,
+            from: now,
+            to: existing.planned_to,
+            excludeBookingId: id,
+          });
+          if (conflict) {
+            throw loanerOverlapException(conflict);
+          }
+        }
         const result = await tx.loanerBooking.updateMany({
           where: {
             tenant_id: tenantId,
@@ -841,6 +880,7 @@ export class LoanerVehiclesService {
           data: {
             status: LoanerBookingStatus.HANDED_OVER,
             handed_over_at: now,
+            ...(early && { planned_from: now }),
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,
@@ -976,7 +1016,7 @@ export class LoanerVehiclesService {
         where: { tenant_id: tenantId, id },
         include: LOANER_BOOKING_INCLUDE,
       });
-      await this.syncLoanerVehicleStatus(
+      const vehicleStatus = await this.syncLoanerVehicleStatus(
         tx,
         tenantId,
         siteId,
@@ -1001,13 +1041,14 @@ export class LoanerVehiclesService {
         orderId: booking.workshop_order_id,
         ...fee,
       });
-      return { booking, feeOutcome, newDamageCount };
+      return { booking, feeOutcome, newDamageCount, vehicleStatus };
     });
 
     return {
       ...mapLoanerBooking(updated.booking),
       feeOutcome: updated.feeOutcome,
       newDamageCount: updated.newDamageCount,
+      vehicleStatus: updated.vehicleStatus,
     };
   }
 
@@ -1732,23 +1773,23 @@ export class LoanerVehiclesService {
     tenantId: string,
     siteId: string,
     loanerVehicleId: string,
-  ) {
+  ): Promise<LoanerVehicleStatus | undefined> {
     const vehicle = await tx.loanerVehicle.findFirst({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
         id: loanerVehicleId,
       },
-      select: { status: true },
+      select: { status: true, prepare_after_return: true },
     });
     if (!vehicle) {
-      return;
+      return undefined;
     }
     if (
       vehicle.status === LoanerVehicleStatus.MAINTENANCE ||
       vehicle.status === LoanerVehicleStatus.RETIRED
     ) {
-      return;
+      return vehicle.status;
     }
 
     const handedOver = await tx.loanerBooking.findFirst({
@@ -1760,9 +1801,7 @@ export class LoanerVehiclesService {
       select: { id: true },
     });
 
-    const nextStatus = handedOver
-      ? LoanerVehicleStatus.ON_LOAN
-      : LoanerVehicleStatus.AVAILABLE;
+    const nextStatus = resolveLoanerVehicleStatus(vehicle, handedOver !== null);
 
     if (vehicle.status !== nextStatus) {
       await tx.loanerVehicle.update({
@@ -1770,5 +1809,6 @@ export class LoanerVehiclesService {
         data: { status: nextStatus },
       });
     }
+    return nextStatus;
   }
 }

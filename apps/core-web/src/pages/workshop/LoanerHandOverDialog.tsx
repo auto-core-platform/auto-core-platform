@@ -10,13 +10,16 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
-import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
+import { LoanerFuelField } from './LoanerFuelField'
+import { LoanerLicenceField } from './LoanerProtocolFields'
 import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
+import { LoanerEarlyHandoverConfirm } from './LoanerEarlyHandoverConfirm'
+import { useLoanerEarlyHandover } from './use-loaner-early-handover'
 import { Textarea } from '@/components/ui/textarea'
 
 /** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
-export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string } | null; onClose: () => void }) {
+export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string; plannedFrom: string } | null; onClose: () => void }) {
   return booking ? <LoanerHandOverDialogContent booking={booking} onClose={onClose} /> : null
 }
 
@@ -24,7 +27,7 @@ function LoanerHandOverDialogContent({
   booking,
   onClose,
 }: {
-  booking: { id: string; loanerVehicleId: string }
+  booking: { id: string; loanerVehicleId: string; plannedFrom: string }
   onClose: () => void
 }) {
   const { t } = useTranslation('workshop')
@@ -33,6 +36,8 @@ function LoanerHandOverDialogContent({
   const [fuel, setFuel] = useState('')
   const [licenceChecked, setLicenceChecked] = useState(false)
   const [damageNotes, setDamageNotes] = useState('')
+  const earlyHandover = useLoanerEarlyHandover(booking)
+  const [earlyError, setEarlyError] = useState(false)
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const damage = useLoanerHandoverDamage(booking.loanerVehicleId)
 
@@ -46,7 +51,9 @@ function LoanerHandOverDialogContent({
     })
     setErrors(next)
     const damageOk = damage.validate()
-    if (hasLoanerProtocolErrors(next) || !damageOk) return
+    const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
+    setEarlyError(earlyUnconfirmed)
+    if (hasLoanerProtocolErrors(next) || !damageOk || earlyUnconfirmed) return
     try {
       await handOver.mutateAsync({
         id: booking.id,
@@ -55,6 +62,7 @@ function LoanerHandOverDialogContent({
           confirmOdometerJump: odometer.jumpConfirmed || undefined,
           fuelOut: Number(fuel),
           driverLicenceChecked: licenceChecked,
+          confirmEarlyHandover: earlyHandover.early || undefined,
           damageNotesOut: damageNotes.trim() || undefined,
           newDamages: damage.payload(),
         },
@@ -73,8 +81,9 @@ function LoanerHandOverDialogContent({
           <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
+          <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyError && !earlyHandover.confirmed} />
           <LoanerHandOverOdometerField odometer={odometer} error={errors.odometer} />
-          <LoanerNumberField id='handover-fuel' label={t('loaner.fuel')} value={fuel} error={errors.fuel} onChange={setFuel} />
+          <LoanerFuelField id='handover-fuel' value={fuel} error={errors.fuel} onChange={setFuel} />
           <LoanerLicenceField
             checked={licenceChecked}
             label={t('loaner.licenceChecked')}

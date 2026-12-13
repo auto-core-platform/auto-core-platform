@@ -264,6 +264,28 @@ describe('VehicleNoticeService', () => {
     });
 
     it.each([
+      ['CUSTOMER', 'CUSTOMER'],
+      ['STOCK', { not: 'CUSTOMER' }],
+    ] as const)(
+      'filters %s vehicles by inventory role inside the tenant and selects the role and customer',
+      async (ownership, role) => {
+        const { service, prisma } = buildService();
+        prisma.vehicleNotice.findMany.mockResolvedValue([]);
+        prisma.vehicleNotice.count.mockResolvedValue(0);
+
+        await service.listOpen({ ownership });
+
+        const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
+        expect(args.where.tenant_id).toBe(tenantId);
+        expect(args.where.vehicle).toEqual({ inventory_role: role });
+        expect(args.include.vehicle.select).toMatchObject({
+          inventory_role: true,
+          customer_id: true,
+        });
+      },
+    );
+
+    it.each([
       ['W12345AB', { plate_normalized: { contains: 'W12345AB' } }],
       ['w-12345ab', { plate_normalized: { contains: 'W12345AB' } }],
       ['wvwzzz1kz', { vin: { contains: 'wvwzzz1kz', mode: 'insensitive' } }],

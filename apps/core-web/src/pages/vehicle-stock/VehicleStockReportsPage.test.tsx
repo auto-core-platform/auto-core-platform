@@ -10,6 +10,13 @@ import VehicleStockReportsPage from './VehicleStockReportsPage'
 
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN'), useRetryAccess: vi.fn() }))
+const SELLER_ID = 'e1e1e1e1-0000-4000-8000-000000000001'
+vi.mock('@/api/employees', () => ({
+  useEmployees: () => ({ data: { data: [
+    { id: 'e1e1e1e1-0000-4000-8000-000000000001', name: 'Anna Alt', isActive: true },
+    { id: 'e2e2e2e2-0000-4000-8000-000000000002', name: 'Zora Zeller', isActive: true },
+  ] } }),
+}))
 vi.mock('sonner', () => ({ toast: { warning: vi.fn(), error: vi.fn() } }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
@@ -28,6 +35,7 @@ const marginSale = {
   model: 'A4', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z',
   sale_price: '9500.00', cost_basis_snapshot: '10000.00', gross_margin_eur: '-500.00',
   gross_margin_percent: '-5.00', days_to_sell: 40, margin_taxed: true,
+  seller_employee_id: 'e1e1e1e1-0000-4000-8000-000000000001', seller_name: 'Anna Alt',
 } as unknown as vehicleStockApi.VehicleStockMarginReportRow
 
 function mockMarginReport(rows: unknown[], totals: Record<string, unknown> = {}) {
@@ -334,8 +342,34 @@ describe('VehicleStockReportsPage', () => {
       expect(csv).toContain('Rechnungsdatum;Verkaufsnummer;Marke')
       expect(csv).toContain('Standzeit bis Verkauf (Tage);Besteuerung')
       expect(csv).toMatch(/VS-2;.*;40;Regelbesteuert/)
-      expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Differenzbesteuert')
+      expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Anna Alt;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Differenzbesteuert')
     })
+  })
+
+  it('AUT-1737: margin rows show the seller and totals are grouped per seller', () => {
+    mockMarginReport([marginSale], {
+      by_seller: [
+        { seller_employee_id: SELLER_ID, seller_name: 'Anna Alt', count: 1, gross_margin_known_count: 1, gross_margin_total: '-500.00', sale_price_total: '9500.00' },
+        { seller_employee_id: null, seller_name: null, count: 2, gross_margin_known_count: 2, gross_margin_total: '900.00', sale_price_total: '20000.00' },
+      ],
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    expect(within(screen.getByRole('table')).getByText('Verkäufer')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Anna Alt')).toBeInTheDocument()
+    const totals = within(screen.getByTestId('margin-seller-totals'))
+    expect(totals.getByText('Anna Alt')).toBeInTheDocument()
+    expect(totals.getByText('Kein Verkäufer')).toBeInTheDocument()
+    expect(totals.getByText(/2 Verkäufe/)).toBeInTheDocument()
+  })
+
+  it('AUT-1737: choosing a seller filters the margin report by that employee', () => {
+    mockMarginReport([marginSale])
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Verkäufer' }), { target: { value: SELLER_ID } })
+    const calls = vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mock.calls
+    expect(calls[calls.length - 1]![0]).toMatchObject({ sellerEmployeeId: SELLER_ID, page: 1 })
   })
 
   it('shows New, Demo and Unknown roles per margin row and in the CSV', async () => {
@@ -344,6 +378,7 @@ describe('VehicleStockReportsPage', () => {
       inventory_role: role, invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9500.00',
       cost_basis_snapshot: '9000.00', gross_margin_eur: '500.00', gross_margin_percent: '5.26',
       days_to_sell: 10, margin_taxed: true, invoice_id: `inv-${id}`, invoice_number: null, site_id: null,
+      seller_employee_id: null, seller_name: null,
     })
     vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
       data: {
@@ -372,9 +407,9 @@ describe('VehicleStockReportsPage', () => {
     await waitFor(async () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
-      expect(csv).toContain('VS-N;Audi;A4;2024;Neu;')
-      expect(csv).toContain('VS-D;Audi;A4;2024;Vorführwagen;')
-      expect(csv).toContain('VS-U;Audi;A4;2024;Unbekannt;')
+      expect(csv).toContain('VS-N;Audi;A4;2024;;Neu;')
+      expect(csv).toContain('VS-D;Audi;A4;2024;;Vorführwagen;')
+      expect(csv).toContain('VS-U;Audi;A4;2024;;Unbekannt;')
     })
   })
 
@@ -508,8 +543,8 @@ describe('VehicleStockReportsPage', () => {
     const table = within(screen.getByRole('table'))
     expect(table.queryByRole('link', { name: /RE-/ })).not.toBeInTheDocument()
     const saleRow = table.getByRole('link', { name: 'VS-1' }).closest('tr')!
-    // Cells: Rechnungsdatum, Standort (all sites), Verkaufsnummer, Käufer, Fahrzeug, Rechnungsnummer.
-    expect(within(saleRow).getAllByRole('cell')[5]).toHaveTextContent('—')
+    // Cells: Rechnungsdatum, Standort (all sites), Verkaufsnummer, Käufer, Verkäufer, Fahrzeug, Rechnungsnummer.
+    expect(within(saleRow).getAllByRole('cell')[6]).toHaveTextContent('—')
     expect(table.getByRole('link', { name: 'VS-1' })).toBeInTheDocument()
   })
 

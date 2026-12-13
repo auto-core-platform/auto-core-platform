@@ -112,7 +112,11 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     create: dialogAction(ids.customerCreate, t('list.addCustomer'), () => APP_ROUTE_PATHS.customers, canOpenCustomer, Plus),
     salesOrder,
     startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canOpenCustomer, Wrench),
-    addVehicle: dialogAction(ids.customerAddVehicle, t('detail.addVehicle'), customerPath, canCreateVehicle, Plus, 'vehicles'),
+    addVehicle: {
+      ...dialogAction(ids.customerAddVehicle, t('detail.addVehicle'), customerPath, canCreateVehicle, Plus, 'vehicles'),
+      paletteLabel: t('detail.addVehiclePalette'),
+      searchKeywords: t('detail.addVehicleKeywords'),
+    },
     grant: dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
   }

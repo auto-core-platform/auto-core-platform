@@ -18,6 +18,7 @@ import {
   NotFoundError,
 } from '../common/errors/application-errors.js';
 import { normalizeVehicleMakeAlias } from '../catalog/vehicle-make-alias.util.js';
+import { moveBrandReferences } from './brand-merge.helpers.js';
 
 export const BRAND_NAME_EXISTS_CODE = 'BRAND_NAME_EXISTS';
 
@@ -54,6 +55,26 @@ function brandInUse(
   });
 }
 
+interface BrandListFilters {
+  isVehicleMake?: boolean;
+  isPartManufacturer?: boolean;
+  includeInactive?: boolean;
+}
+
+/** Pickers see active brands only; the settings list asks for all (AUT-2150). */
+function buildBrandWhere(tenantId: string, filters?: BrandListFilters) {
+  return {
+    tenant_id: tenantId,
+    ...(filters?.includeInactive ? {} : { isActive: true }),
+    ...(filters?.isVehicleMake !== undefined && {
+      isVehicleMake: filters.isVehicleMake,
+    }),
+    ...(filters?.isPartManufacturer !== undefined && {
+      isPartManufacturer: filters.isPartManufacturer,
+    }),
+  };
+}
+
 @Injectable()
 export class BrandService {
   private brandRepository?: PrismaRepository<Brand>;
@@ -75,19 +96,13 @@ export class BrandService {
   async findAll(filters?: {
     isVehicleMake?: boolean;
     isPartManufacturer?: boolean;
+    /** Settings list only; pickers get active brands (AUT-2150). */
+    includeInactive?: boolean;
     page?: number;
     limit?: number;
   }): Promise<PaginatedResult<Brand>> {
     const tenantId = await this.tenantContext.getTenantId();
-    const where = {
-      tenant_id: tenantId,
-      ...(filters?.isVehicleMake !== undefined && {
-        isVehicleMake: filters.isVehicleMake,
-      }),
-      ...(filters?.isPartManufacturer !== undefined && {
-        isPartManufacturer: filters.isPartManufacturer,
-      }),
-    };
+    const where = buildBrandWhere(tenantId, filters);
 
     // When page/limit are explicitly provided, return standard paginated result
     if (filters?.page !== undefined || filters?.limit !== undefined) {
@@ -203,6 +218,46 @@ export class BrandService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Moves every link of `brandId` to `targetBrandId`, keeps the old name as a
+   * make alias and deletes the old brand (AUT-2150). One transaction.
+   */
+  async merge(brandId: number, targetBrandId: number): Promise<Brand> {
+    if (brandId === targetBrandId) {
+      throw new BadRequestException('Cannot merge a brand into itself');
+    }
+    const tenantId = await this.tenantContext.getTenantId();
+    const source = await this.findOne(brandId);
+    const target = await this.findOne(targetBrandId);
+
+    return this.prisma.$transaction(async (tx) => {
+      await moveBrandReferences(tx, tenantId, source.id, target.id);
+      await tx.brand.delete({ where: { id: source.id } });
+      await tx.vehicleMakeAlias.upsert({
+        where: {
+          tenant_id_alias_normalized: {
+            tenant_id: tenantId,
+            alias_normalized: source.normalized_name,
+          },
+        },
+        create: {
+          tenant_id: tenantId,
+          alias_normalized: source.normalized_name,
+          brand_id: target.id,
+        },
+        update: { brand_id: target.id },
+      });
+      return tx.brand.update({
+        where: { id: target.id },
+        data: {
+          isVehicleMake: target.isVehicleMake || source.isVehicleMake,
+          isPartManufacturer:
+            target.isPartManufacturer || source.isPartManufacturer,
+        },
+      });
+    });
   }
 
   async remove(brandId: number): Promise<Brand> {

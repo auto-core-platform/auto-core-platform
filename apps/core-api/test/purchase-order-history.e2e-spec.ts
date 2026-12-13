@@ -173,6 +173,97 @@ describe('Purchase order history (e2e, AUT-1577)', () => {
     }
   });
 
+  describe('line order (AUT-1572)', () => {
+    const lineIds = (body: { items: Array<{ id: string }> }): string[] =>
+      body.items.map((i) => i.id);
+
+    it('keeps the entry order after quantity and price edits and when lines are added', async () => {
+      const created = await api()
+        .post('/api/purchase-orders')
+        .set(auth)
+        .send({
+          vendorId,
+          items: [
+            { catalogItemId: oilFilterId, quantity: 1, unitCost: 4 },
+            { catalogItemId: sparkPlugId, quantity: 2, unitCost: 5 },
+            { catalogItemId: wiperId, quantity: 3, unitCost: 6 },
+          ],
+        })
+        .expect(201);
+      const orderId: string = created.body.id;
+      const entryOrder = [oilFilterId, sparkPlugId, wiperId];
+      const catalogOrder = (body: {
+        items: Array<{ catalog_item_id: string }>;
+      }) => body.items.map((i) => i.catalog_item_id);
+      expect(catalogOrder(created.body)).toEqual(entryOrder);
+      const expectedIds = lineIds(created.body);
+      const middle = expectedIds[1];
+
+      const detail = async () =>
+        (
+          await api()
+            .get(`/api/purchase-orders/${orderId}`)
+            .set(auth)
+            .expect(200)
+        ).body;
+
+      const quantityResponse = await api()
+        .patch(`/api/purchase-orders/${orderId}/items/${middle}`)
+        .set(auth)
+        .send({ quantity: 9 })
+        .expect(200);
+      expect(lineIds(quantityResponse.body)).toEqual(expectedIds);
+      expect(lineIds(await detail())).toEqual(expectedIds);
+
+      const priceResponse = await api()
+        .patch(`/api/purchase-orders/${orderId}/items/${middle}`)
+        .set(auth)
+        .send({ unitCost: 7.5 })
+        .expect(200);
+      expect(lineIds(priceResponse.body)).toEqual(expectedIds);
+      expect(lineIds(await detail())).toEqual(expectedIds);
+
+      const itemsResponse = await api()
+        .get(`/api/purchase-orders/${orderId}/items`)
+        .set(auth)
+        .expect(200);
+      expect(
+        (itemsResponse.body as Array<{ id: string }>).map((i) => i.id),
+      ).toEqual(expectedIds);
+
+      const extra = async (sku: string) =>
+        (
+          await createTenantAwarePrisma(
+            basePrisma,
+            tenantId,
+          ).catalogItem.create({
+            data: {
+              tenant_id: tenantId,
+              sku,
+              name: sku,
+              cost_price: 5,
+              retail_price: 10,
+            },
+          })
+        ).id;
+      const firstNew = await extra('HIST-N1');
+      const secondNew = await extra('HIST-N2');
+      const added = await api()
+        .post(`/api/purchase-orders/${orderId}/items`)
+        .set(auth)
+        .send({
+          items: [
+            { catalogItemId: firstNew, quantity: 1, unitCost: 4 },
+            { catalogItemId: secondNew, quantity: 1, unitCost: 6 },
+          ],
+        })
+        .expect(201);
+      expect(lineIds(added.body).slice(0, 3)).toEqual(expectedIds);
+      expect(catalogOrder(added.body).slice(3)).toEqual([firstNew, secondNew]);
+      expect(lineIds(await detail())).toEqual(lineIds(added.body));
+    });
+  });
+
   it('answers 404 for an order that does not exist in this tenant and site', async () => {
     await api()
       .get('/api/purchase-orders/00000000-0000-4000-8000-000000000000/history')

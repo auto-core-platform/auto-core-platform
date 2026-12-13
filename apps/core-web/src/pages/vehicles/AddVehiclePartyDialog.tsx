@@ -77,8 +77,8 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
             </Select>
           </div>
           <div className='space-y-2'>
-            <Label>{t('parties.dialog.customer')}</Label>
-            <CustomerSearch value={customer} onChange={setCustomer} />
+            <Label id='party-customer-label'>{t('parties.dialog.customer')}</Label>
+            <CustomerSearch value={customer} onChange={setCustomer} labelledBy='party-customer-label' />
           </div>
           <div className='space-y-2'>
             <Label htmlFor='party-valid-from'>{t('parties.dialog.validFrom')}</Label>

@@ -2,12 +2,19 @@ import { readFile } from 'node:fs/promises'
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import seeded from './fixtures/workshop-kpi-ui-audit-seed.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { collectBrowserErrors } from './fixtures/workshop-kpi'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
 /** AUT-1981: mechanic x week/month matrix for one metric, with row/column sums and cell details. */
 
 const SITE = { id: 'site-main', code: 'MAIN', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Default Workshop' }
 const WEEKS = ['2026-W44', '2026-W45', '2026-W46']
+// Days each week covers inside the report range 26.10.–15.11. (the API's period_start/period_end).
+const WEEK_DAYS: Record<string, [string, string]> = {
+  '2026-W44': ['2026-10-26', '2026-11-01'],
+  '2026-W45': ['2026-11-02', '2026-11-08'],
+  '2026-W46': ['2026-11-09', '2026-11-15'],
+}
 const base = seeded.report.totals
 
 function cell(mechanic: string, id: string | null, period: string, available: number, clocked: number, sold: number) {
@@ -15,6 +22,9 @@ function cell(mechanic: string, id: string | null, period: string, available: nu
     ...base,
     key: `${id ?? 'unassigned'}:${period}`,
     period,
+    period_start: WEEK_DAYS[period][0],
+    period_end: WEEK_DAYS[period][1],
+    period_partial: false,
     mechanic_id: id,
     mechanic_name: mechanic || null,
     available_hours: available.toFixed(2),
@@ -92,7 +102,7 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
 
       const matrix = page.getByTestId('kpi-matrix')
       await expect(matrix).toBeVisible()
-      await expect(matrix.getByRole('columnheader', { name: '2026-W44' })).toBeVisible()
+      await expect(matrix.getByRole('columnheader', { name: 'KW 44 · 26.10.–1.11.' })).toBeVisible()
       await expect(matrix.locator('tbody tr')).toHaveCount(2)
       await expect(matrix.getByTestId('kpi-matrix-column-sum')).toHaveCount(3)
       // Grok Bot: clocked 93 of 120 available hours; Auslastung is recomputed from the summed hours.
@@ -113,9 +123,9 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
     await choose(page, 'Perioden', 'Woche')
-    await page.getByRole('button', { name: 'Details Grok Bot 2026-W44' }).click()
+    await page.getByRole('button', { name: 'Details Grok Bot KW 44 · 26.10.–1.11.' }).click()
     const dialog = page.getByTestId('kpi-matrix-details')
-    await expect(dialog).toContainText('Grok Bot · 2026-W44')
+    await expect(dialog).toContainText('Grok Bot · KW 44 · 26.10.–1.11.')
     await expect(dialog).toContainText('Fakturiert')
     await attach(dialog, testInfo, 'aut1981-kpi-matrix-cell-details-de-1280')
   })
@@ -131,16 +141,42 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
 
   test('WHEN the matrix is exported THEN the CSV has one column per week and the sums', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
+    const errors = collectBrowserErrors(page)
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
     await choose(page, 'Perioden', 'Woche')
     await expect(page.getByTestId('kpi-matrix')).toBeVisible()
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV exportieren' }).click()])
+    await page.getByRole('button', { name: 'CSV exportieren' }).click()
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Arbeitsleistung (CSV)' }).click()])
+    expect(download.suggestedFilename()).toMatch(/^workshop-kpis_work_(?:[A-Za-z0-9-]+_)?\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/)
     const content = await readFile((await download.path()) as string, 'utf8')
     const lines = content.split('\r\n')
     expect(lines[0]).toContain('Mechaniker;2026-W44;2026-W45;2026-W46;Summe')
     expect(lines[1].startsWith('Grok Bot;')).toBe(true)
     expect(lines[3].startsWith('Summe;')).toBe(true)
+    expect(errors).toEqual([])
     await testInfo.attach('aut1981-kpi-matrix-csv-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN the stock export is chosen THEN the file has only stock columns and its own name', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = collectBrowserErrors(page)
+    await mockApi(page)
+    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+    await choose(page, 'Perioden', 'Woche')
+    await expect(page.getByTestId('kpi-matrix')).toBeVisible()
+    await page.getByRole('button', { name: 'CSV exportieren' }).click()
+    const stockItem = page.getByRole('menuitem', { name: 'Lager (CSV)' })
+    await expect(page.getByRole('menuitem', { name: 'Arbeitsleistung (CSV)' })).toBeVisible()
+    expect((await stockItem.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('aut1989-kpi-export-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    const [download] = await Promise.all([page.waitForEvent('download'), stockItem.click()])
+    expect(download.suggestedFilename()).toMatch(/^workshop-kpis_stock_(?:[A-Za-z0-9-]+_)?\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/)
+    const lines = (await readFile((await download.path()) as string, 'utf8')).split('\r\n')
+    expect(lines[0]).toContain('Abgangskosten (EUR);Durchschnittlicher Lagerwert (EUR);Lagerumschlag')
+    expect(lines.join('\n')).not.toContain('Auslastung')
+    expect(lines.join('\n')).not.toContain('Datentyp')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut1989-kpi-stock-export-done-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

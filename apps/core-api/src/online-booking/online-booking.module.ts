@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
@@ -26,6 +27,7 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
     NotificationsModule,
     DomainEventStoreModule,
     DashboardRealtimeModule,
+    AuditModule,
   ],
   controllers: [
     OnlineBookingController,

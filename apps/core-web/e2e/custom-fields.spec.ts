@@ -1,5 +1,21 @@
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+
+/** Collects console errors, page errors and failed/4xx+ requests of the flow; ambient endpoints (sites, saved views, ...) have no backend in this suite, so only `inFlow` URLs count. */
+function collectFlowProblems(page: Page, inFlow: (url: string) => boolean): string[] {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  page.on("requestfailed", (request) => {
+    if (inFlow(request.url())) problems.push(`requestfailed: ${request.url()}`);
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400 && inFlow(response.url())) problems.push(`http ${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
 
 test.describe("Custom fields (AUT-1043)", () => {
 
@@ -146,6 +162,60 @@ test.describe("Custom fields (AUT-1043)", () => {
     });
   });
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`DATE custom field in customer file uses DateField TT.MM.JJJJ (AUT-2192, ${viewport.width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await page.addInitScript(() => {
+        window.localStorage.setItem("acp:ui-language", "de");
+        window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+      });
+      const problems = collectFlowProblems(page, (url) => new URL(url).pathname === "/api/customers/cust-1" || url.includes("/api/custom-fields/"));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), (route) =>
+        route.fulfill({
+          json: [
+            { id: "def-date", entity: "CUSTOMER", key: "leasing_ende", label: "Leasing-Ende", type: "DATE", options: null, purpose: "Leasing", personal_data: false, retention_class: "PARENT_OBJECT", archived: false, sort_order: 0 },
+          ],
+        }),
+      );
+      let saved: unknown;
+      await page.route(AutoCorePage.apiRouteMatcher("/api/customers/cust-1"), async (route) => {
+        if (route.request().method() === "PATCH") {
+          saved = route.request().postDataJSON();
+          await route.fulfill({ json: { id: "cust-1" } });
+          return;
+        }
+        await route.fulfill({
+          json: {
+            id: "cust-1", type: "PRIVATE", first_name: "Erika", last_name: "Musterfrau", legacy_ids: [], vehicles: [], vehicle_parties: [],
+            sales_orders: [], workshop_orders: [], invoices: [],
+            workshop_orders_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
+            invoices_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
+            block_level: "NONE", custom_fields: {},
+          },
+        });
+      });
+
+      await page.goto("/customers/cust-1");
+      const section = page.getByTestId("custom-fields-section-customer");
+      const input = section.getByRole("textbox", { name: "Leasing-Ende" });
+      await input.fill("31.02.2027");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(saved).toBeUndefined();
+      await input.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await testInfo.attach(`custom-field-date-invalid-de-${viewport.width}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      await input.fill("31.12.2027");
+      await expect(input).toHaveValue("31.12.2027");
+      await expect.poll(() => JSON.stringify(saved)).toContain("2027-12-31");
+      await input.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await testInfo.attach(`custom-field-date-saved-de-${viewport.width}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(problems).toEqual([]);
+    });
+  }
+
   const CREATE_CASES = [
     {
       entity: "VEHICLE",
@@ -180,19 +250,7 @@ test.describe("Custom fields (AUT-1043)", () => {
   for (const entityCase of CREATE_CASES) {
     for (const viewport of [{ name: "375", width: 375, height: 800 }, { name: "1280", width: 1280, height: 800 }]) {
       test(`${entityCase.slug} create dialog saves the custom field with the record (${viewport.name})`, async ({ page }, testInfo) => {
-        const problems: string[] = [];
-        // Ambient endpoints (sites, saved views, ...) have no backend in this suite; the guard covers the create flow itself.
-        const inFlow = (url: string) => url.includes(entityCase.apiPath) || url.includes("/api/custom-fields/");
-        page.on("console", (message) => {
-          if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) problems.push(`console: ${message.text()}`);
-        });
-        page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-        page.on("requestfailed", (request) => {
-          if (inFlow(request.url())) problems.push(`requestfailed: ${request.url()}`);
-        });
-        page.on("response", (response) => {
-          if (response.status() >= 400 && inFlow(response.url())) problems.push(`http ${response.status()}: ${response.url()}`);
-        });
+        const problems = collectFlowProblems(page, (url) => url.includes(entityCase.apiPath) || url.includes("/api/custom-fields/"));
 
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await page.addInitScript(() => {

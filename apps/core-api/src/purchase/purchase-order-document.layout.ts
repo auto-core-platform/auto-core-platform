@@ -13,7 +13,7 @@ export interface PurchaseOrderDocumentData {
   vendor: {
     name: string;
     email: string | null;
-    accountNumber: string | null;
+    customerNumber: string | null;
   };
   lines: {
     position: number;
@@ -35,7 +35,7 @@ const LABELS = {
     title: 'Bestellung',
     date: 'Datum',
     vendor: 'Lieferant',
-    account: 'Kundennummer',
+    account: 'Unsere Kundennummer',
     pos: 'Pos.',
     article: 'Artikel-Nr. Lieferant',
     sku: 'Unsere Nr.',
@@ -51,7 +51,7 @@ const LABELS = {
     title: 'Purchase order',
     date: 'Date',
     vendor: 'Vendor',
-    account: 'Account no.',
+    account: 'Our customer no.',
     pos: 'No.',
     article: 'Vendor article no.',
     sku: 'Our no.',
@@ -130,7 +130,7 @@ export function buildPurchaseOrderHtml(
   </header>
   <div><strong>${t.vendor}</strong><div>${e(data.vendor.name)}</div>
     ${data.vendor.email ? `<div>${e(data.vendor.email)}</div>` : ''}
-    ${data.vendor.accountNumber ? `<div>${t.account}: ${e(data.vendor.accountNumber)}</div>` : ''}</div>
+    ${data.vendor.customerNumber ? `<div>${t.account}: ${e(data.vendor.customerNumber)}</div>` : ''}</div>
   <table><thead><tr>
     <th>${t.pos}</th><th>${t.article}</th><th>${t.sku}</th><th>${t.description}</th>
     <th class="num">${t.qty}</th><th class="num">${t.unitPrice}</th><th class="num">${t.total}</th>
@@ -195,7 +195,7 @@ interface OrderInput {
   vendor: {
     name: string;
     email: string | null;
-    account_number: string | null;
+    own_customer_number: string | null;
   };
   site: {
     name: string;
@@ -268,7 +268,7 @@ export function buildPurchaseOrderDocumentData(
     vendor: {
       name: order.vendor.name,
       email: order.vendor.email,
-      accountNumber: order.vendor.account_number,
+      customerNumber: order.vendor.own_customer_number,
     },
     lines,
     total: money.format(total),
