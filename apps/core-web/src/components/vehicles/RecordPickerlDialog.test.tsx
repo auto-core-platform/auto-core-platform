@@ -77,8 +77,8 @@ describe('RecordPickerlDialog', () => {
     vehicleDetail = { pickerl_due: { next_suggestion: suggestion() } }
     renderDialog()
 
-    await waitFor(() => expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveValue(2027))
-    expect(screen.getByLabelText('Monat (1–12)')).toHaveValue(12)
+    await waitFor(() => expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveTextContent('2027'))
+    expect(screen.getByLabelText('Monat')).toHaveTextContent('Dezember')
     expect(screen.getByTestId('pickerl-suggestion-reason')).toHaveTextContent('Fahrzeug ab 5 Jahren: jährlich')
   })
 
@@ -95,7 +95,7 @@ describe('RecordPickerlDialog', () => {
     }
     renderDialog()
 
-    await waitFor(() => expect(screen.getByLabelText('Monat (1–12)')).toHaveValue(8))
+    await waitFor(() => expect(screen.getByLabelText('Monat')).toHaveTextContent('August'))
     expect(screen.getByTestId('pickerl-suggestion-reason')).toHaveTextContent(
       'Innerhalb der Toleranz: Monat bleibt 08',
     )
@@ -116,11 +116,12 @@ describe('RecordPickerlDialog', () => {
     vehicleDetail = { pickerl_due: { next_suggestion: suggestion() } }
     renderDialog()
 
-    await waitFor(() => expect(screen.getByLabelText('Monat (1–12)')).toHaveValue(12))
-    const month = screen.getByLabelText('Monat (1–12)')
-    fireEvent.change(month, { target: { value: '3' } })
+    await waitFor(() => expect(screen.getByLabelText('Monat')).toHaveTextContent('Dezember'))
+    const month = screen.getByLabelText('Monat')
+    fireEvent.keyDown(month, { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('option', { name: 'März' }))
 
-    expect(month).toHaveValue(3)
+    expect(month).toHaveTextContent('März')
   })
 
   it('hides the reason and skips the suggestion when it was computed for another inspection date', async () => {
@@ -129,13 +130,23 @@ describe('RecordPickerlDialog', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Begutachtet am')).toHaveValue('06.12.2026'))
     expect(screen.queryByTestId('pickerl-suggestion-reason')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveValue(2028)
+    expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveTextContent('2028')
   })
 
   it('shows no reason when the vehicle has no suggestion', () => {
     renderDialog()
 
     expect(screen.queryByTestId('pickerl-suggestion-reason')).not.toBeInTheDocument()
+  })
+
+  describe('field validation', () => {
+    it('offers years from the inspection year to +4', async () => {
+      renderDialog('2026-12-06')
+
+      fireEvent.keyDown(screen.getByLabelText('Plakette Fälligkeit Jahr'), { key: 'Enter' })
+      const years = (await screen.findAllByRole('option')).map((option) => option.textContent)
+      expect(years).toEqual(['2026', '2027', '2028', '2029', '2030'])
+    })
   })
 
   describe('open §57a order', () => {

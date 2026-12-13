@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { todayInputValue } from '@/lib/date-utils'
-import { parseGarantieMonths } from '@/lib/vehicle-sale-warranty'
 import { useReservedBuyerPrefill } from './reserved-customer'
 import {
   buildVehicleSaleDraftFacts,
@@ -10,6 +9,8 @@ import {
   storedSaleFormValues,
 } from './vehicle-sale-draft'
 import { useVehicleSalePrice } from './useVehicleSalePrice'
+import { useVehicleSaleGarantie } from './useVehicleSaleGarantie'
+import { useVehicleSaleSeller } from './useVehicleSaleSeller'
 
 export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 
@@ -27,9 +28,8 @@ export function useVehicleSaleForm(
   const [buyerIsConsumer, setBuyerIsConsumer] = useState(true)
   const [shorteningNegotiated, setShorteningNegotiated] = useState(false)
   const [warrantyNote, setWarrantyNote] = useState('')
-  const [garantieMonthsInput, setGarantieMonthsInput] = useState('')
-  const [garantieTerms, setGarantieTerms] = useState('')
-  const garantie = parseGarantieMonths(garantieMonthsInput)
+  const { garantieMonthsInput, setGarantieMonthsInput, garantieTerms, setGarantieTerms, garantie, changeGarantieMonths } = useVehicleSaleGarantie()
+  const seller = useVehicleSaleSeller(existing)
   const hydratedSaleId = useRef<string | null>(null)
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function useVehicleSaleForm(
     setGarantieMonthsInput(stored.garantieMonthsInput)
     setGarantieTerms(stored.garantieTerms)
     if (existing.customer) setCustomer(customerFromSale(existing.customer))
-  }, [existing, setSalePrice])
+  }, [existing, setSalePrice, setGarantieMonthsInput, setGarantieTerms])
 
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
@@ -60,17 +60,12 @@ export function useVehicleSaleForm(
     if (nextCustomer) changeBuyerIsConsumer(nextCustomer.type === 'PRIVATE')
   }
 
-  const changeGarantieMonths = (value: string) => {
-    setGarantieMonthsInput(value)
-    // Terms only apply with a duration, so clearing the duration clears the terms.
-    if (value.trim() === '') setGarantieTerms('')
-  }
-
   const customerId = customer?.id || existing?.customer_id || ''
   const priceNumber = Number(salePrice)
   const facts = useMemo(() => buildVehicleSaleDraftFacts({
     vehicleId,
     customerId,
+    sellerEmployeeId: seller.sellerId,
     salePrice: priceNumber,
     contractDate,
     handoverDate,
@@ -79,11 +74,12 @@ export function useVehicleSaleForm(
     warrantyNote,
     garantieMonths: garantie.value,
     garantieTerms,
-  }), [vehicleId, customerId, priceNumber, contractDate, handoverDate, buyerIsConsumer, shorteningNegotiated, warrantyNote, garantie.value, garantieTerms])
+  }), [vehicleId, customerId, seller.sellerId, priceNumber, contractDate, handoverDate, buyerIsConsumer, shorteningNegotiated, warrantyNote, garantie.value, garantieTerms])
 
   return {
     customer,
     selectCustomer,
+    seller,
     salePrice,
     setSalePrice,
     priceFromListing,

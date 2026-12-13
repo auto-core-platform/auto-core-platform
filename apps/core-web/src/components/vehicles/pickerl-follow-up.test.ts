@@ -26,6 +26,13 @@ describe('pickerl follow-up list params and rows', () => {
     expect(buildPickerlDueQueryParams({}, []).followUp).toBeUndefined()
   })
 
+  it('sends phoneConsent only for yes or no (AUT-1819)', () => {
+    expect(buildPickerlDueQueryParams({}, [{ id: 'phoneConsent', value: 'yes' }]).phoneConsent).toBe('yes')
+    expect(buildPickerlDueQueryParams({}, [{ id: 'phoneConsent', value: 'no' }]).phoneConsent).toBe('no')
+    expect(buildPickerlDueQueryParams({}, [{ id: 'phoneConsent', value: 'other' }]).phoneConsent).toBeUndefined()
+    expect(buildPickerlDueQueryParams({}, []).phoneConsent).toBeUndefined()
+  })
+
   it('maps note and follow-up day, null when absent', () => {
     const vehicle = { id: 'v', make: 'A', model: 'B', last_contact_note: 'Rückruf', follow_up_on: '2026-12-15' }
     expect(mapPickerlDueRow(vehicle as never, '—')).toMatchObject({ lastContactNote: 'Rückruf', followUpOn: '2026-12-15' })

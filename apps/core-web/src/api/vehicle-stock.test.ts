@@ -11,6 +11,7 @@ describe('vehicleGewaehrleistungKeys', () => {
     expect(vehicleGewaehrleistungKeys.due(30, 'ACTIVE')).not.toEqual(vehicleGewaehrleistungKeys.due(60, 'ACTIVE'))
     expect(vehicleGewaehrleistungKeys.due(30, 'ACTIVE')).not.toEqual(vehicleGewaehrleistungKeys.due(30, 'DONE'))
     expect(vehicleGewaehrleistungKeys.due(30, 'ACTIVE')).toEqual(['vehicle-gewaehrleistung', 'due', 30, 'ACTIVE'])
+    expect(vehicleGewaehrleistungKeys.due(30, 'ACTIVE', 'ALL')).not.toEqual(vehicleGewaehrleistungKeys.due(30, 'ACTIVE'))
   })
 })
 

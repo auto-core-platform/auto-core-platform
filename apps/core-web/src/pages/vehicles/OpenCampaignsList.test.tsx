@@ -137,6 +137,51 @@ describe('OpenCampaignsList', () => {
     expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-78')
   })
 
+  describe('type switch (AUT-1790)', () => {
+    // The list query is the call with the page size; the type switch adds three limit-1 count queries.
+    const lastFilters = () => {
+      const lists = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls.filter(([filters]) => filters.limit === 25)
+      return lists[lists.length - 1][0]
+    }
+    const mockCounts = () =>
+      vi.mocked(noticesApi.useOpenVehicleNotices).mockImplementation(((filters: { type?: string }) => ({
+        data: { data: [item('a')], total: filters.type === 'RECALL' ? 4 : filters.type === 'CAMPAIGN' ? 6 : 10 },
+        isError: false,
+        isSuccess: true,
+        isPending: false,
+        refetch: vi.fn(),
+      })) as never)
+
+    it('shows counts per type and filters by recalls, then back to all', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      mockCounts()
+      renderList()
+      const group = screen.getByRole('group', { name: deVehicles.openCampaigns.typeFilter.label })
+      expect(within(group).getByRole('button', { name: /Alle \(10\)/ })).toBeTruthy()
+      expect(within(group).getByRole('button', { name: /Kampagnen \(6\)/ })).toBeTruthy()
+
+      fireEvent.click(within(group).getByRole('button', { name: /Rückrufe \(4\)/ }))
+      expect(lastFilters()).toMatchObject({ type: 'RECALL', page: 1 })
+      expect(within(group).getByRole('button', { name: /Rückrufe/ }).getAttribute('aria-pressed')).toBe('true')
+
+      fireEvent.click(within(group).getByRole('button', { name: /Alle/ }))
+      expect(lastFilters().type).toBeUndefined()
+    })
+
+    it('restores the selection from the URL', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      renderList('/vehicles/open-campaigns?type=CAMPAIGN')
+      expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0]).toMatchObject({ type: 'CAMPAIGN' })
+      expect(screen.getByRole('button', { name: /Kampagnen/ }).getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it('ignores an unknown type in the URL', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      renderList('/vehicles/open-campaigns?type=BOGUS')
+      expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0].type).toBeUndefined()
+    })
+  })
+
   it('shows the due date with remaining time, marking overdue rows, and the due mileage', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-06T12:00:00Z'))
@@ -244,6 +289,50 @@ describe('OpenCampaignsList', () => {
     renderList()
 
     expect(screen.getByText(deVehicles.openCampaigns.empty).textContent).toBe(deVehicles.openCampaigns.empty)
+  })
+
+  it('names the active filters in the empty state and resets them', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList('/?code=SYN-9')
+    expect(
+      screen.getByText(deVehicles.openCampaigns.emptyFor.replace('{{scope}}', deVehicles.openCampaigns.scope.code.replace('{{value}}', 'SYN-9'))),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.openCampaigns.empty)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('')
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.resetFilters })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['status', () => fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.state), { target: { value: 'DONE' } })],
+    ['ownership', () => fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.ownership), { target: { value: 'STOCK' } })],
+  ])('keeps the generic filter text and a working reset button when only the %s filter is set', (_name, setFilter) => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList()
+    setFilter()
+
+    expect(screen.getByText(deVehicles.openCampaigns.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownership: undefined, state: undefined }),
+    )
+  })
+
+  it('resets the type filter from the URL as well', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList('/?type=RECALL')
+    expect(screen.getByText(deVehicles.openCampaigns.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ type: undefined }))
   })
 
   it('shows the error state', () => {

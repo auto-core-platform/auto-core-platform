@@ -389,6 +389,8 @@
     "IMPORT_VIN_REQUIRED": "Die FIN fehlt. Bitte ergänzen Sie sie oder aktivieren Sie „FIN optional“.",
     "IMPORT_YEAR_INVALID": "Das Modelljahr ist ungültig. Bitte geben Sie ein Jahr zwischen 1900 und 2100 ein.",
     "INACTIVE_SITE_BLOCKED": "Der Standort ist inaktiv.",
+    "INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE": "Das Begutachtungsdatum darf nicht in der Zukunft liegen.",
+    "INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION": "Die Plakette darf nicht vor dem Begutachtungsmonat ablaufen.",
     "INSUFFICIENT_STOCK": "Nicht genügend Bestand, um die geplante Teileposition zu reservieren.",
     "INTENT_INCOMPLETE": "Der Befehl ist noch nicht vollständig. Bitte beantworten Sie die Rückfrage.",
     "INVALID_ASSESSMENT_TIMESTAMP": "Ungültiger Zeitstempel der Begutachtung.",

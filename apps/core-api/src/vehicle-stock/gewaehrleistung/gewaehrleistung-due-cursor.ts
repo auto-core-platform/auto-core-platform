@@ -39,6 +39,7 @@ const GEWAEHRLEISTUNG_DUE_CURSOR_SORTS: Record<
 
 export type GewaehrleistungDueCursorQuery = GewaehrleistungDueRange & {
   followUpStand?: FollowUpStandFilter;
+  siteId?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -89,26 +90,32 @@ export function resolveGewaehrleistungDueCursorLimit(limit?: string): number {
  */
 export function gewaehrleistungDueFilterContext(
   query: GewaehrleistungDueRange & { followUpStand?: FollowUpStandFilter },
+  siteIds: readonly string[],
 ) {
   // Undefined keys stay out so open cursor chains of the upcoming windows keep their hash.
   const range =
     query.expiredWithinDays === undefined
       ? { endsWithinDays: query.endsWithinDays }
       : { expiredWithinDays: query.expiredWithinDays };
-  return { ...range, followUpStand: query.followUpStand ?? 'ALL' };
+  // The cursor binds the resolved sites, so a changed site filter (or lost site access) resets the chain.
+  return {
+    ...range,
+    followUpStand: query.followUpStand ?? 'ALL',
+    siteIds: [...siteIds].sort(),
+  };
 }
 
-/** Same visibility as the unpaged list: tenant, active site, consumer sales inside the window. */
+/** Same visibility as the unpaged list: tenant, chosen sites, consumer sales inside the window. */
 export function buildGewaehrleistungDueCursorWhere(
   tenantId: string,
-  siteId: string,
+  siteIds: readonly string[],
   range: GewaehrleistungDueRange,
   now: Date = new Date(),
   followUpStand?: FollowUpStandFilter,
 ): Prisma.VehicleSaleWhereInput {
   return gewaehrleistungDueWhere(
     tenantId,
-    siteId,
+    siteIds,
     resolveGewaehrleistungDueWindow(viennaIsoDay(now), range),
     followUpStand,
   );

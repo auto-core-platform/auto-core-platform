@@ -9,8 +9,16 @@ import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/compon
 import type { DueRow } from './gewaehrleistung-due-rows'
 import { buildFollowUpColumns } from './gewaehrleistung-follow-up'
 
+/** Voluntary dealer guarantee, kept apart from the legal Gewährleistung columns: end date, duration without handover, or none. */
+function GarantieCell({ row }: { row: DueRow }) {
+  const { t } = useTranslation('vehicles')
+  if (!row.garantieMonths) return <>{t('gewaehrleistungDue.columns.garantieNone')}</>
+  if (!row.garantieEnds) return <>{t('gewaehrleistungDue.columns.garantieMonths', { count: row.garantieMonths })}</>
+  return <>{t('gewaehrleistungDue.columns.garantieUntil', { date: row.garantieEndsLabel })}</>
+}
+
 /** Columns of the warranty-due table: the dates of the case, with the follow-up stand and button right after the customer, so they are visible without scrolling sideways. */
-export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void): ColumnDef<DueRow>[] {
+export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void, showSite = false): ColumnDef<DueRow>[] {
   const { t } = useTranslation('vehicles')
   const emDash = t('shared.emDash')
   return useMemo(
@@ -32,6 +40,16 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />,
       cell: ({ row }) => <CustomerNameLink customerId={row.original.customerId} name={row.original.customer} />,
     },
+    ...(showSite
+      ? [
+          {
+            accessorKey: 'siteName',
+            meta: { mobile: 'additional' as const },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.site')} />,
+            cell: ({ row }) => row.original.siteName || emDash,
+          } satisfies ColumnDef<DueRow>,
+        ]
+      : []),
     ...buildFollowUpColumns<DueRow>({ t, canFollowUp, onFollowUp }),
     {
       accessorKey: 'phone',
@@ -92,6 +110,12 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       cell: ({ row }) => <RemainingDaysCell endsOn={row.original.warrantyEnds} />,
     },
     {
+      accessorKey: 'garantieSortKey',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.garantie')} />,
+      cell: ({ row }) => <GarantieCell row={row.original} />,
+    },
+    {
       accessorKey: 'presumptionEnds',
       meta: { mobile: 'trailing' },
       header: ({ column }) => (
@@ -110,6 +134,6 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
         ),
     },
     ],
-    [t, emDash, canFollowUp, onFollowUp],
+    [t, emDash, canFollowUp, onFollowUp, showSite],
   )
 }

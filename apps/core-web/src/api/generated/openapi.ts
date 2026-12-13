@@ -15592,6 +15592,11 @@ export interface components {
         CreateVehicleSaleDto: {
             vehicle_id: string;
             customer_id: string;
+            /**
+             * Format: uuid
+             * @description Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.
+             */
+            seller_employee_id?: string | null;
             sale_price: number;
             /** Format: date */
             contract_concluded_at?: string;
@@ -15614,6 +15619,11 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+            /**
+             * Format: uuid
+             * @description Responsible salesperson (employee). Null clears it.
+             */
+            seller_employee_id?: string | null;
             /** Format: date */
             contract_concluded_at?: string | null;
             /** Format: date */
@@ -15662,6 +15672,10 @@ export interface components {
             cost_basis_average: string | null;
             days_to_sell_average: string | null;
         };
+        GewaehrleistungDueSiteDto: {
+            id: string;
+            name: string;
+        };
         GewaehrleistungDueVehicleDto: {
             id: string;
             make: string;
@@ -15689,6 +15703,7 @@ export interface components {
         };
         GewaehrleistungDueListItemDto: {
             id: string;
+            site: components["schemas"]["GewaehrleistungDueSiteDto"] | null;
             sale_number: string;
             vehicle_id: string;
             customer_id: string;
@@ -15699,6 +15714,8 @@ export interface components {
             /** Format: date */
             presumption_ends_on: string | null;
             gewaehrleistung_rule_version: string | null;
+            /** @description Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none. */
+            garantie_months: number | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
@@ -15788,6 +15805,16 @@ export interface components {
             days_to_sell: number | null;
             margin_taxed: boolean;
             site_id: string | null;
+            seller_employee_id: string | null;
+            seller_name: string | null;
+        };
+        VehicleStockMarginSellerTotalsDto: {
+            seller_employee_id: string | null;
+            seller_name: string | null;
+            count: number;
+            gross_margin_known_count: number;
+            gross_margin_total: string;
+            sale_price_total: string;
         };
         VehicleStockMarginReportTotalsDto: {
             count: number;
@@ -15804,6 +15831,7 @@ export interface components {
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
+            by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
         };
         VehicleStockMarginReportResponseDto: {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
@@ -30440,6 +30468,8 @@ export interface operations {
                 from: string;
                 limit?: number;
                 page?: number;
+                /** @description Only sales of this salesperson (employee). */
+                sellerEmployeeId?: string;
                 /** @description Site UUID, or ALL for every authorized site. Default: active site. */
                 siteId?: string;
                 /** @description Sort as field:direction, e.g. cost_basis:desc */
@@ -30481,6 +30511,8 @@ export interface operations {
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "gewaehrleistung_ends_on";
             };
@@ -30521,6 +30553,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "gewaehrleistung_ends_on";
             };
@@ -32925,6 +32959,8 @@ export interface operations {
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
+                /** @description Only customers with (yes) or without (no) active phone consent. */
+                phoneConsent?: "yes" | "no";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
@@ -32956,6 +32992,8 @@ export interface operations {
                 followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";
+                /** @description Only customers with (yes) or without (no) active phone consent. */
+                phoneConsent?: "yes" | "no";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";

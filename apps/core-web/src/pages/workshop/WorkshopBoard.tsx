@@ -125,8 +125,8 @@ export default function WorkshopBoard() {
   const activeOrder = activeId ? orders.find((order) => order.id === activeId) ?? null : null
 
   const dragHandlers = React.useMemo(
-    () => createWorkshopBoardDragHandlers(viewMode, setActiveId, performBoardAssign),
-    [viewMode, performBoardAssign],
+    () => createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign),
+    [viewMode, orders, performBoardAssign],
   )
 
   return (
