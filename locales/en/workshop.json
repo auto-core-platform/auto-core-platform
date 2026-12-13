@@ -1577,7 +1577,7 @@
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
-    "reopenTask": "Reopen task",
+    "reopenTask": "Edit items",
     "taskDiscount": "Discount whole task (%)",
     "noDiscount": "No discount",
     "discountNone": "None",
