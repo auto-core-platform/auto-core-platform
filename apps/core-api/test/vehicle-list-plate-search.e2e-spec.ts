@@ -70,6 +70,23 @@ describe('Vehicle list search normalises plate, VIN and multi-word search (e2e, 
     expect(await ids(`${q}&pagination=cursor&limit=10`)).toContain(golfId);
   });
 
+  it.each(['VWZZZ-1234-5678-901', 'vwzzz12345678901', 'vwzzz-1234 5678-901'])(
+    'finds the Golf for VIN input %s',
+    async (search) => {
+      const q = `search=${encodeURIComponent(search)}`;
+      expect(await ids(q)).toContain(golfId);
+      expect(await ids(`${q}&pagination=cursor&limit=10`)).toContain(golfId);
+    },
+  );
+
+  it('still matches the plate typed with a hyphen after VIN normalising', async () => {
+    expect(await ids('search=W-12345AB')).toContain(golfId);
+  });
+
+  it('still matches the customer name', async () => {
+    expect(await ids('search=Mustermann')).toContain(golfId);
+  });
+
   it('does not leak the vehicle to another tenant', async () => {
     expect(await ids('search=w12345ab', suite.otherAuthToken)).not.toContain(
       golfId,
