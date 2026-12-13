@@ -2612,6 +2612,11 @@
       "total": "Gross",
       "deviation": "Current / deviation"
     },
+    "draft": {
+      "preview": "Preview",
+      "empty": "No lines",
+      "createdOn": "Created {{date}}"
+    },
     "filters": {
       "statusAria": "Status",
       "deviating": "Deviates",

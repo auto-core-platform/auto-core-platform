@@ -38,6 +38,7 @@ export function toEstimateListRowDto(
     customer_id: order.customer_id,
     customer_name: customerName(order.customer),
     vehicle_plate: order.vehicle.plate,
+    created_at: row.created_at.toISOString(),
     sent_at: row.sent_at ? row.sent_at.toISOString() : null,
     valid_until: row.valid_until ? row.valid_until.toISOString() : null,
     decided_at: row.decided_at ? row.decided_at.toISOString() : null,

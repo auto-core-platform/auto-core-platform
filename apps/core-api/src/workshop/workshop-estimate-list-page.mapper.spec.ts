@@ -11,6 +11,7 @@ function row(
     id: '00000000-0000-4000-8000-000000000001',
     version: 2,
     status: WorkshopEstimateStatus.SENT,
+    created_at: new Date('2026-10-27T08:00:00.000Z'),
     valid_until: new Date('2026-11-10T00:00:00.000Z'),
     sent_at: new Date('2026-10-28T09:00:00.000Z'),
     decided_at: null,
@@ -64,6 +65,7 @@ describe('toEstimateListRowDto', () => {
       customer_id: '00000000-0000-4000-8000-000000000004',
       customer_name: 'Anna Beispiel',
       vehicle_plate: 'W-12345X',
+      created_at: '2026-10-27T08:00:00.000Z',
       sent_at: '2026-10-28T09:00:00.000Z',
       valid_until: '2026-11-10T00:00:00.000Z',
       decided_at: null,
@@ -71,6 +73,8 @@ describe('toEstimateListRowDto', () => {
       current_total_gross: null,
       deviation_pct: null,
       deviates: false,
+      draft_preview_total_gross: null,
+      draft_line_count: null,
     });
   });
 
@@ -101,6 +105,8 @@ describe('toEstimateListRowDto', () => {
       current_total_gross: null,
       deviation_pct: null,
       deviates: false,
+      draft_preview_total_gross: null,
+      draft_line_count: null,
       sent_at: null,
       valid_until: null,
     });

@@ -55,6 +55,7 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     customer_id: 'cust-1',
     customer_name: 'Muster GmbH',
     vehicle_plate: 'W-123AB',
+    created_at: '2026-09-30T08:00:00.000Z',
     sent_at: '2026-10-01T08:00:00.000Z',
     valid_until: '2026-10-15T08:00:00.000Z',
     decided_at: null,
@@ -62,6 +63,8 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    draft_preview_total_gross: null,
+    draft_line_count: null,
     customer_phone: null,
     phone_consent_allowed: false,
     follow_up: null,
@@ -266,6 +269,47 @@ describe('WorkshopEstimateList', () => {
     const cells = screen.getAllByTestId('estimate-deviation-cell')
     expect(cells).toHaveLength(1)
     expect(within(cells[0]!).queryByText(text.filters.deviating)).toBeNull()
+  })
+
+  describe('draft rows (AUT-1933)', () => {
+    it('WHEN a draft has lines THEN Brutto is the italic preview and "Gesendet am" shows the creation date', () => {
+      mockList([
+        row({
+          status: 'DRAFT',
+          sent_at: null,
+          valid_until: null,
+          total_gross: null,
+          draft_preview_total_gross: '247.32',
+          draft_line_count: 3,
+          created_at: '2026-09-30T08:00:00.000Z',
+        }),
+      ])
+      renderList('/workshop/estimates?status=DRAFT')
+
+      const preview = screen.getByTestId('estimate-draft-preview')
+      expect(preview).toHaveTextContent('247,32')
+      expect(preview).toHaveTextContent(text.draft.preview)
+      expect(preview).toHaveClass('italic')
+      expect(screen.getByTestId('estimate-draft-created')).toHaveTextContent('30.09.2026')
+      expect(screen.queryByTestId('estimate-draft-empty')).toBeNull()
+    })
+
+    it('WHEN a draft has no lines THEN it is marked "Ohne Positionen" instead of an amount', () => {
+      mockList([row({ status: 'DRAFT', sent_at: null, total_gross: null, draft_preview_total_gross: '0.00', draft_line_count: 0 })])
+      renderList('/workshop/estimates?status=DRAFT')
+
+      expect(screen.getByTestId('estimate-draft-empty')).toHaveTextContent(text.draft.empty)
+      expect(screen.queryByTestId('estimate-draft-preview')).toBeNull()
+    })
+
+    it('WHEN an estimate is sent THEN it keeps its fixed total and its sent date', () => {
+      mockList([row({})])
+      renderList('/workshop/estimates?status=SENT')
+
+      expect(screen.queryByTestId('estimate-draft-preview')).toBeNull()
+      expect(screen.queryByTestId('estimate-draft-created')).toBeNull()
+      expect(screen.getAllByText(/1\.234,50/).length).toBeGreaterThan(0)
+    })
   })
 
   it('asks the server for the deviating estimates when the chip is pressed', () => {

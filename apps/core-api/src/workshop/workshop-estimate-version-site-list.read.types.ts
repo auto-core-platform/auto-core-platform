@@ -4,6 +4,7 @@ export type SiteEstimateVersionListRow = {
   id: string;
   version: number;
   status: WorkshopEstimateStatus;
+  created_at: Date;
   valid_until: Date | null;
   sent_at: Date | null;
   decided_at: Date | null;

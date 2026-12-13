@@ -28,6 +28,8 @@ describe('computeEstimateDeviation', () => {
       current_total_gross: '456.00',
       deviation_pct: '37.7',
       deviates: true,
+      draft_preview_total_gross: null,
+      draft_line_count: null,
     });
   });
 
@@ -64,6 +66,8 @@ describe('computeEstimateDeviation', () => {
       current_total_gross: '360.00',
       deviation_pct: '8.7',
       deviates: false,
+      draft_preview_total_gross: null,
+      draft_line_count: null,
     });
   });
 
@@ -79,6 +83,8 @@ describe('computeEstimateDeviation', () => {
       current_total_gross: '10.00',
       deviation_pct: null,
       deviates: false,
+      draft_preview_total_gross: null,
+      draft_line_count: null,
     });
   });
 });
@@ -145,7 +151,51 @@ describe('loadEstimateDeviations', () => {
     });
   });
 
-  it('skips the read when no row is approved', async () => {
+  it('prices a draft with the current order lines and counts them', async () => {
+    const line = {
+      id: 'l1',
+      type: WorkshopLineItemType.LABOR,
+      item_no: 'AW',
+      description: 'Arbeit',
+      quantity: D('1'),
+      unit_price: D('380.00'),
+      part_execution_status: null,
+      package_version_id: null,
+    };
+    const findMany = jest.fn().mockResolvedValue([
+      { id: 'order-d', tasks: [{ id: 't1', line_items: [line] }] },
+      { id: 'order-e', tasks: [{ id: 't2', line_items: [] }] },
+    ]);
+    const result = await loadEstimateDeviations(
+      { findMany } as never,
+      SCOPE,
+      [
+        row('d', WorkshopEstimateStatus.DRAFT),
+        row('e', WorkshopEstimateStatus.DRAFT),
+      ],
+      '15',
+    );
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          id: { in: ['order-d', 'order-e'] },
+        },
+      }),
+    );
+    expect(result.get('d')).toMatchObject({
+      draft_preview_total_gross: '456.00',
+      draft_line_count: 1,
+      current_total_gross: null,
+    });
+    expect(result.get('e')).toMatchObject({
+      draft_preview_total_gross: '0.00',
+      draft_line_count: 0,
+    });
+  });
+
+  it('skips the read when no row is approved or a draft', async () => {
     const findMany = jest.fn();
     const result = await loadEstimateDeviations(
       { findMany } as never,

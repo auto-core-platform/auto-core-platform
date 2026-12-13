@@ -2612,6 +2612,11 @@
       "total": "Brutto",
       "deviation": "Aktuell / Abweichung"
     },
+    "draft": {
+      "preview": "Vorschau",
+      "empty": "Ohne Positionen",
+      "createdOn": "Angelegt {{date}}"
+    },
     "filters": {
       "statusAria": "Status",
       "deviating": "Weicht ab",
