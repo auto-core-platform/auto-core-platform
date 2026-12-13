@@ -67,6 +67,7 @@ import {
 } from './online-booking-notification.service.js';
 import {
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
+  ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
   ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
@@ -732,6 +733,13 @@ export class OnlineBookingDecisionService {
     dto: RejectBookingRequestDto,
     now = new Date(),
   ): Promise<BookingRequestDecisionResponseDto> {
+    const note = dto.note?.trim() || undefined;
+    if (dto.reason === WorkshopBookingRequestReason.OTHER && !note) {
+      throw new BadRequestException({
+        code: ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
+        message: 'A note for the customer is required for reason OTHER.',
+      });
+    }
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const mail: OnlineBookingEmailResult = await this.prisma.$transaction(
@@ -746,6 +754,7 @@ export class OnlineBookingDecisionService {
           siteId,
           requestId: request.id,
           reason: dto.reason,
+          note,
         });
       },
     );

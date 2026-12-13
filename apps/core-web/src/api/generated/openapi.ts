@@ -20880,6 +20880,8 @@ export interface components {
         RejectBookingRequestDto: {
             /** @enum {string} */
             reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER";
+            /** @description Message to the customer, trimmed. Required when reason is OTHER. */
+            note?: string;
         };
         PublicAppointmentTypeDto: {
             /** Format: uuid */

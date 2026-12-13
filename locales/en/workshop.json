@@ -2827,6 +2827,17 @@
     "rejectConfirm": "Reject",
     "rejected": "Request rejected",
     "reason": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "noteOptional": "Message to the customer (optional)",
+    "noteRequired": "Message to the customer (required)",
+    "previewTitle": "The customer receives:",
+    "previewContact": "Plus the workshop phone number, if set.",
+    "previewReasons": {
+      "NO_CAPACITY": "No slot is free at that time.",
+      "SERVICE_NOT_OFFERED": "This service cannot be booked online.",
+      "CONTACT_US": "We would like to talk it through in person.",
+      "OTHER": "The request could not be accepted."
+    },
     "reasons": {
       "NO_CAPACITY": "No capacity",
       "SERVICE_NOT_OFFERED": "Service not offered",

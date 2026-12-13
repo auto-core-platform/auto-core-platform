@@ -576,6 +576,7 @@
     "ONLINE_BOOKING_NOT_FOUND": "Online booking is not available here.",
     "ONLINE_BOOKING_OTP_EXPIRED": "The code has expired. Please request a new one.",
     "ONLINE_BOOKING_OTP_INVALID": "The code is not correct.",
+    "ONLINE_BOOKING_REJECT_NOTE_REQUIRED": "Online booking reject note required.",
     "ONLINE_BOOKING_REQUEST_GONE": "This request is no longer available.",
     "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Online booking request not found.",
     "ONLINE_BOOKING_REQUEST_NOT_HELD": "Online booking request not held.",

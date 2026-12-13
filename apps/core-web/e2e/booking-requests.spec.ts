@@ -295,6 +295,70 @@ test.describe('Booking requests (AUT-1153)', () => {
     })
   })
 
+  test('AUT-1888: WHEN an advisor rejects THEN the button stays locked until a reason is chosen, the preview shows the mail and the note is sent', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, {
+      decision: { status: 200, body: { requestId: REQUEST.id, status: 'REJECTED', orderId: null, orderNumber: null } },
+    })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.reset()
+      decisions.length = 0
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.reject }).click()
+      const dialog = page.getByRole('dialog')
+      const confirm = dialog.getByRole('button', { name: de.rejectConfirm })
+      await expect(confirm).toBeDisabled()
+      await expect(dialog.getByTestId('booking-reject-preview')).toHaveCount(0)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-reject-locked-de-${width}`)
+
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: de.reasons.OTHER }).click()
+      await expect(confirm).toBeDisabled()
+      await expect(dialog.getByTestId('booking-reject-preview')).toContainText(de.previewReasons.OTHER)
+      await dialog.getByRole('textbox').fill('  Reifenwechsel nur mit eingelagerten Reifen, bitte melden.  ')
+      await expect(confirm).toBeEnabled()
+      await expect(dialog.getByTestId('booking-reject-preview')).toContainText('Reifenwechsel nur mit eingelagerten Reifen')
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(confirm)
+      await attach(page, testInfo, `booking-reject-preview-note-de-${width}`)
+
+      await confirm.click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      expect(decisions[0]?.url).toContain('/requests/req-1/reject')
+      expect(decisions[0]?.body).toEqual({
+        reason: 'OTHER',
+        note: 'Reifenwechsel nur mit eingelagerten Reifen, bitte melden.',
+      })
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test('AUT-1888: WHEN the server rejects a missing note with 400 THEN the localized error shows and the request stays', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
+    await mockRequests(page, {
+      decision: {
+        status: 400,
+        body: { statusCode: 400, code: 'ONLINE_BOOKING_REJECT_NOTE_REQUIRED', message: 'Note required' },
+      },
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/booking-requests')
+    await page.getByRole('button', { name: en.reject }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').click()
+    await page.getByRole('option', { name: en.reasons.CONTACT_US }).click()
+    await dialog.getByRole('button', { name: en.rejectConfirm }).click()
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText(enErrors.codes.ONLINE_BOOKING_REJECT_NOTE_REQUIRED)
+    await expect(toast).toHaveCSS('opacity', '1')
+    await attach(page, testInfo, 'booking-reject-note-required-error-en-375')
+  })
+
   test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await page.setViewportSize({ width: 1280, height: 800 })

@@ -2827,6 +2827,17 @@
     "rejectConfirm": "Ablehnen",
     "rejected": "Anfrage abgelehnt",
     "reason": "Grund",
+    "reasonPlaceholder": "Grund wählen",
+    "noteOptional": "Nachricht an den Kunden (optional)",
+    "noteRequired": "Nachricht an den Kunden (Pflicht)",
+    "previewTitle": "Der Kunde erhält:",
+    "previewContact": "Dazu: Telefonnummer der Werkstatt, falls hinterlegt.",
+    "previewReasons": {
+      "NO_CAPACITY": "Zu diesem Zeitpunkt ist kein Platz frei.",
+      "SERVICE_NOT_OFFERED": "Diese Leistung ist online nicht buchbar.",
+      "CONTACT_US": "Wir klären Ihr Anliegen gern persönlich.",
+      "OTHER": "Die Anfrage konnte nicht angenommen werden."
+    },
     "reasons": {
       "NO_CAPACITY": "Keine Kapazität",
       "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",

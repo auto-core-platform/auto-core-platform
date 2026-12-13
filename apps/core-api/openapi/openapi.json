@@ -68743,6 +68743,11 @@
               "CONTACT_US",
               "OTHER"
             ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Message to the customer, trimmed. Required when reason is OTHER."
           }
         },
         "required": [
