@@ -189,6 +189,26 @@ describe('VehicleDataSettingsPanel', () => {
     expect(screen.getByText(deSettings.vehicleData.oemConcerns.partsCredential)).toBeInTheDocument()
   })
 
+  it('explains each section and the default labor category', () => {
+    renderTab()
+
+    expect(screen.getByText(deSettings.vehicleData.catalog.purpose)).toBeInTheDocument()
+    expect(screen.getByText(deSettings.vehicleData.oemConcerns.purpose)).toBeInTheDocument()
+  })
+
+  it.each([
+    deSettings.vehicleData.catalog.defaultLaborCategoryInfoAria,
+    deSettings.vehicleData.catalog.adapterInfoAria.replace('{{name}}', deSettings.vehicleData.catalog.identityAdapter),
+    deSettings.vehicleData.catalog.adapterInfoAria.replace('{{name}}', deSettings.vehicleData.catalog.partsAdapter),
+    deSettings.vehicleData.catalog.adapterInfoAria.replace('{{name}}', deSettings.vehicleData.catalog.laborAdapter),
+    deSettings.vehicleData.catalog.awMinutesInfoAria,
+    deSettings.vehicleData.oemConcerns.infoAria,
+  ])('offers the field hint button "%s"', (name) => {
+    renderTab()
+
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
+  })
+
   it('saves updated settings for admins', async () => {
     renderTab()
 

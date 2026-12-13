@@ -957,7 +957,14 @@
         "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
         "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
         "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
-      }
+      },
+      "purpose": "Applies to catalog lines in orders: adapters, category and labor-unit minutes.",
+      "defaultLaborCategoryHint": "Category and hourly rate for labor lines from the catalog. Without a selection, no catalog labor line can be added.",
+      "defaultLaborCategoryInfoAria": "Info about the default labor category",
+      "identityAdapterHint": "Service that recognises vehicles by plate or VIN. Without it, catalog search in orders is not possible.",
+      "partsAdapterHint": "Service for spare parts and prices in orders (independent makers).",
+      "laborAdapterHint": "Service for labor units (AW) in orders (independent makers).",
+      "adapterInfoAria": "Info about {{name}}"
     },
     "oemConcerns": {
       "title": "OEM concerns",
@@ -965,7 +972,10 @@
       "laborCredential": "OEM labor credentials",
       "memberMakesAria": "{{concern}} member makes",
       "awMinutes": "AW minutes",
-      "awMinutesPlaceholder": "Default ({{minutes}})"
+      "awMinutesPlaceholder": "Default ({{minutes}})",
+      "purpose": "Makes of a group share their own AW minutes. Leave empty to use the default.",
+      "hintText": "Makes of a group get their own AW minutes. Support stores the credentials for OEM parts and labor.",
+      "infoAria": "Info about OEM groups"
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",
@@ -1398,7 +1408,14 @@
       "saved": "Voice translation settings saved",
       "saveFailed": "Failed to save voice translation settings"
     },
-    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable."
+    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable.",
+    "purpose": "Mechanics' voice notes are translated into the target language.",
+    "targetLanguageHint": "Language that voice notes are translated into, e.g. for the office.",
+    "targetLanguageInfoAria": "Info about the target language",
+    "projectIdHint": "ID of your Google Cloud project that runs and bills the translation.",
+    "locationHint": "Google region used for translation. “global” fits most workshops.",
+    "projectIdInfoAria": "Info about the Google project ID",
+    "locationInfoAria": "Info about the Google location"
   },
   "sites": {
     "columns": {
