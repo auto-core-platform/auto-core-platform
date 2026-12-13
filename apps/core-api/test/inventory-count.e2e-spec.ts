@@ -1101,6 +1101,22 @@ describe('Inventory count (e2e)', () => {
     const subtree = await createCount({
       scope: 'LOCATION_SUBTREE',
       rootLocationId: warehouse.id,
+      description: '  Jahresinventur Regal A ',
+    });
+    expect(subtree).toMatchObject({
+      description: 'Jahresinventur Regal A',
+      rootLocationId: warehouse.id,
+      rootLocationCode: 'WH-COUNT',
+    });
+    const listed = await http()
+      .get('/api/inventory-counts')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(
+      (listed.body as CountBody[]).find((row) => row.id === subtree.id),
+    ).toMatchObject({
+      description: 'Jahresinventur Regal A',
+      rootLocationCode: 'WH-COUNT',
     });
     const opened = await act(subtree.id, 'open', 200);
     expect(opened.lines.map((entry) => entry.expectedQtySnapshot)).toEqual([

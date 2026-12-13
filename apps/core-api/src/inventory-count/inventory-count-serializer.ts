@@ -23,6 +23,7 @@ export const INVENTORY_COUNT_ACTOR_INCLUDE = {
   completed_by: ACTOR_SELECT,
   posted_by: ACTOR_SELECT,
   cancelled_by: ACTOR_SELECT,
+  root_location: { select: { code: true } },
 } satisfies Prisma.InventoryCountInclude;
 
 export const INVENTORY_COUNT_INCLUDE = {
@@ -147,6 +148,7 @@ export function serializeInventoryCount(
     description: count.description,
     scope: count.scope,
     rootLocationId: count.root_location_id,
+    rootLocationCode: count.root_location?.code ?? null,
     itemIds: count.item_ids,
     effectiveDate: count.effective_date.toISOString().slice(0, 10),
     blindCount: count.blind_count,

@@ -18843,6 +18843,7 @@ export interface components {
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
             rootLocationId?: string | null;
+            rootLocationCode?: string | null;
             itemIds: string[];
             effectiveDate: string;
             blindCount: boolean;

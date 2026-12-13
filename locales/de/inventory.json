@@ -342,6 +342,7 @@
       "overdue_other": "seit {{count}} Tagen ungebucht",
       "columns": {
         "countNumber": "Inventur #",
+        "description": "Bezeichnung",
         "scope": "Umfang",
         "status": "Status",
         "effectiveDate": "Stichtag",
@@ -370,6 +371,7 @@
     },
     "create": {
       "title": "Inventur anlegen",
+      "description": "Bezeichnung",
       "scope": "Umfang",
       "location": "Lagerplatz",
       "pickLocation": "Lagerplatz wählen",
