@@ -8,15 +8,16 @@ import { useLocations } from '@/api/locations'
 import { useCreateInventoryCount, type CreateInventoryCountPayload, type InventoryCountScope } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { DateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorBody, getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { boundsFromErrorBody, isEffectiveDateOutOfRange, type EffectiveDateBounds } from './inventory-count-effective-date'
+import { InventoryCountEffectiveDateField, useEffectiveDateRange } from './InventoryCountEffectiveDateField'
 
 const SCOPES: readonly InventoryCountScope[] = ['SITE', 'WAREHOUSE', 'LOCATION_SUBTREE', 'ITEM_LIST']
 
@@ -52,12 +53,13 @@ function toPayload(draft: Draft): CreateInventoryCountPayload {
 }
 
 /** Reason the draft cannot be created yet, as a `create.*` message key; null when it can. */
-function draftBlockerKey(draft: Draft): 'pickLocation' | 'pickItems' | 'pickDate' | null {
+function draftBlockerKey(draft: Draft, bounds: EffectiveDateBounds): 'pickLocation' | 'pickItems' | 'pickDate' | 'dateOutOfRange' | null {
   if ((draft.scope === 'WAREHOUSE' || draft.scope === 'LOCATION_SUBTREE') && !draft.rootLocationId) {
     return 'pickLocation'
   }
   if (draft.scope === 'ITEM_LIST' && draft.items.length === 0) return 'pickItems'
-  return draft.effectiveDate ? null : 'pickDate'
+  if (!draft.effectiveDate) return 'pickDate'
+  return isEffectiveDateOutOfRange(draft.effectiveDate, bounds) ? 'dateOutOfRange' : null
 }
 
 function ItemPicker({ items, onChange }: { items: PickedItem[]; onChange: (items: PickedItem[]) => void }) {
@@ -123,18 +125,23 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
   const navigate = useNavigate()
   const create = useCreateInventoryCount()
   const [draft, setDraft] = useState<Draft>(initialDraft)
+  const { today, bounds, outOfRange: dateOutOfRange, setServerBounds } = useEffectiveDateRange(draft.effectiveDate)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
   const needsRoot = draft.scope === 'WAREHOUSE' || draft.scope === 'LOCATION_SUBTREE'
   const { data: locations = [] } = useLocations({ enabled: open && needsRoot })
   const rootOptions = locations.filter((location) => draft.scope !== 'WAREHOUSE' || location.type === 'warehouse')
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) setDraft(initialDraft())
+    if (!next) {
+      setDraft(initialDraft())
+      setServerBounds(null)
+    }
     onOpenChange(next)
   }
 
   const submit = () => {
-    const blocker = draftBlockerKey(draft)
+    const blocker = draftBlockerKey(draft, bounds)
+    if (blocker === 'dateOutOfRange') return
     if (blocker) {
       toast.error(t(`inventory:inventoryCounts.create.${blocker}`))
       return
@@ -144,7 +151,11 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
         handleOpenChange(false)
         navigate(`/inventory-counts/${count.id}`)
       },
-      onError: (error) => toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.createFailed'))),
+      onError: (error) => {
+        const range = getErrorCode(error) === 'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE' ? boundsFromErrorBody(getErrorBody(error)) : null
+        if (range) setServerBounds(range)
+        else toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.createFailed')))
+      },
     })
   }
 
@@ -188,10 +199,13 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
             </div>
           ) : null}
           {draft.scope === 'ITEM_LIST' ? <ItemPicker items={draft.items} onChange={(items) => patch({ items })} /> : null}
-          <div className="space-y-2">
-            <Label htmlFor="inventory-count-date">{t('inventory:inventoryCounts.create.effectiveDate')}</Label>
-            <DateField id="inventory-count-date" value={draft.effectiveDate} onChange={(effectiveDate) => patch({ effectiveDate })} />
-          </div>
+          <InventoryCountEffectiveDateField
+            value={draft.effectiveDate}
+            onChange={(effectiveDate) => patch({ effectiveDate })}
+            today={today}
+            bounds={bounds}
+            outOfRange={dateOutOfRange}
+          />
           <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
             <Checkbox
               id="inventory-count-blind"
