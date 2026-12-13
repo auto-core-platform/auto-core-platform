@@ -192,6 +192,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The VAT ID is invalid. Use the country prefix, for example ATU12345678.',
   VENDOR_COUNTRY_INVALID:
     'The country is invalid. Use a two-letter code such as AT or DE.',
+  WORKSHOP_HOLIDAY_REGION_INVALID:
+    'The holiday country or region is invalid. Choose a region of the selected country.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
@@ -209,6 +211,9 @@ export const CANONICAL_EN_MESSAGES = {
   REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
   REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
   REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
+  LOCATION_VALIDATION_FAILED: 'Some fields are invalid.',
+  LOCATION_FIELD_BLANK: 'The field must not be blank.',
+  LOCATION_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
@@ -511,6 +516,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  BAY_NAME_EXISTS: 'A bay with this name already exists.',
+  LOCATION_CODE_EXISTS: 'A storage location with this code already exists.',
   WORKSHOP_HOLIDAY_DATE_TAKEN: 'On {{existingDate}} "{{existingName}}" is already entered.',
   BRAND_NAME_EXISTS: 'The brand "{{existingName}}" already exists.',
   BRAND_IN_USE_CATALOG_ITEMS: '{{brandName}} is used by {{count}} catalog items and cannot be deleted.',

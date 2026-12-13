@@ -88,7 +88,7 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
   test('WHEN a Kundenlager is created in Einstellungen → Lagerorte THEN POST sends type customer_storage and the Einlagern rack select offers it (de, 1280)', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
-    const { created } = await mockLocations(page)
+    const { created } = await mockLocations(page, [{ id: 'loc-wh', name: 'Hauptlager', code: 'WH-1', type: 'warehouse', parent_id: null, children: [] }])
     await mockTyreStorageList(page)
 
     await page.goto('/settings/locations')
@@ -96,9 +96,11 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
     await page.getByLabel(FORM.code, { exact: true }).fill('RL-A')
     await page.getByRole('combobox', { name: FORM.type }).click()
     await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.customer_storage }).click()
+    await page.getByRole('combobox', { name: new RegExp(FORM.parent) }).click()
+    await page.getByRole('option', { name: /Hauptlager/ }).click()
     await page.getByRole('button', { name: FORM.submit }).click()
     await expect.poll(() => created.length).toBe(1)
-    expect(created[0]).toMatchObject({ name: 'Reifenregal A', code: 'RL-A', type: 'customer_storage' })
+    expect(created[0]).toMatchObject({ name: 'Reifenregal A', code: 'RL-A', type: 'customer_storage', parentId: 'loc-wh' })
     await expect(page.getByText('Reifenregal A').first()).toBeVisible()
     await testInfo.attach('aut-2088-settings-kundenlager-created-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 

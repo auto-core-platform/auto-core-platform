@@ -373,6 +373,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Location code already exists at this site"
           }
         },
         "tags": [
@@ -413,6 +416,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Location code already exists at this site"
           }
         },
         "tags": [
