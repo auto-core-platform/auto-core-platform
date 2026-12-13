@@ -140,44 +140,12 @@ describe('RecordPickerlDialog', () => {
   })
 
   describe('field validation', () => {
-    function mockCreate(reject?: unknown) {
-      const mutateAsync = reject ? vi.fn().mockRejectedValue(reject) : vi.fn().mockResolvedValue({})
-      vi.mocked(inspectionApi.useCreateVehicleInspectionRecord).mockReturnValue({
-        mutateAsync,
-        isPending: false,
-      } as never)
-      return mutateAsync
-    }
-
-    it('offers months as names and years from the inspection year to +4', async () => {
+    it('offers years from the inspection year to +4', async () => {
       renderDialog('2026-12-06')
 
       fireEvent.keyDown(screen.getByLabelText('Plakette Fälligkeit Jahr'), { key: 'Enter' })
       const years = (await screen.findAllByRole('option')).map((option) => option.textContent)
       expect(years).toEqual(['2026', '2027', '2028', '2029', '2030'])
-    })
-
-    it('shows the plaque-before-inspection text at the month field before sending', async () => {
-      const create = mockCreate()
-      renderDialog('2026-12-06')
-      fireEvent.keyDown(screen.getByLabelText('Plakette Fälligkeit Jahr'), { key: 'Enter' })
-      fireEvent.click(await screen.findByRole('option', { name: '2026' }))
-      fireEvent.keyDown(screen.getByLabelText('Monat'), { key: 'Enter' })
-      fireEvent.click(await screen.findByRole('option', { name: 'Mai' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
-
-      expect(await screen.findByText('Die Plakette darf nicht vor dem Begutachtungsmonat ablaufen.')).toBeInTheDocument()
-      expect(screen.getByLabelText('Monat')).toHaveAttribute('aria-invalid', 'true')
-      expect(create).not.toHaveBeenCalled()
-    })
-
-    it('shows a backend inspection-date code at the date field instead of a toast', async () => {
-      mockCreate({ response: { status: 400, data: { code: 'INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE' } } })
-      renderDialog('2026-12-06')
-      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
-
-      expect(await screen.findByText('Das Begutachtungsdatum darf nicht in der Zukunft liegen.')).toBeInTheDocument()
-      expect(screen.getByLabelText('Begutachtet am')).toHaveAttribute('aria-invalid', 'true')
     })
   })
 

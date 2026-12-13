@@ -29,10 +29,11 @@ export function PickerlDueFields({
   const { t } = useTranslation(['vehicles', 'common'])
   return (
     <div className='grid grid-cols-2 gap-3'>
-      <div className='grid gap-2'>
+      <div className='grid content-start gap-2'>
         <Label htmlFor='pickerl-due-year'>{t('vehicles:recordPickerlDialog.dueYear')}</Label>
         <Select value={dueYear} onValueChange={onYearChange}>
           <SelectTrigger
+            className='aria-invalid:border-destructive'
             id='pickerl-due-year'
             aria-invalid={yearError ? true : undefined}
             aria-describedby={yearError ? 'pickerl-due-year-error' : undefined}
@@ -47,10 +48,11 @@ export function PickerlDueFields({
         </Select>
         {yearError && <p id='pickerl-due-year-error' role='alert' className='text-sm text-destructive'>{yearError}</p>}
       </div>
-      <div className='grid gap-2'>
+      <div className='grid content-start gap-2'>
         <Label htmlFor='pickerl-due-month'>{t('vehicles:recordPickerlDialog.dueMonth')}</Label>
         <Select value={dueMonth} onValueChange={onMonthChange}>
           <SelectTrigger
+            className='aria-invalid:border-destructive'
             id='pickerl-due-month'
             aria-invalid={monthError ? true : undefined}
             aria-describedby={monthError ? 'pickerl-due-month-error' : undefined}
