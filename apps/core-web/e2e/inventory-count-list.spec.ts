@@ -68,6 +68,15 @@ test.describe('Inventory count list: every stocktake reachable, server-side filt
       await expect.poll(() => requestedBlocks(requests).has(block)).toBe(true)
     }
     await expect(loadMore).toHaveCount(0)
+    const oldest = page.getByText('IV-2026-0001', { exact: true })
+    // The table is virtualized: scroll every scroller to its end until the oldest row is rendered.
+    await expect(async () => {
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight)
+        for (const el of document.querySelectorAll('*')) if (el.scrollHeight > el.clientHeight + 50) el.scrollTop = el.scrollHeight
+      })
+      await expect(oldest).toBeInViewport()
+    }).toPass()
     await testInfo.attach('inventory-counts-list-paged-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
