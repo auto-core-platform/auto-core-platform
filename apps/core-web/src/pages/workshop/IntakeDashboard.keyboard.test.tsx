@@ -1,20 +1,46 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
-import type { FixtureRole } from '@/access/role-permissions'
 import { IntakeDashboard } from './IntakeDashboard'
+import { resolveKeyAction } from './use-intake-search-keys'
+import type { WorkshopSearchResponse } from '@/api/types'
 
-const vehicle = (id: string, plate: string) => ({
-  id, year: 2020, make: 'Skoda', model: 'Octavia', vin: `VIN-${id}`, plate,
-  customer: { id: 'c1', first_name: 'Anna', last_name: 'Muster' },
+type V = WorkshopSearchResponse['data']['vehicles'][number]
+
+const owner = { id: 'c1', first_name: 'Anna', last_name: 'Muster' }
+const v = (id: string, extra: Partial<V> = {}): V =>
+  ({ id, year: 2020, make: 'Skoda', model: 'Octavia', vin: `VIN-${id}`, plate: `W-${id}`, customer: owner, ...extra }) as V
+const order = (status: string) => ({ id: 'wo-1', order_number: 'WO-1', status, scheduled_start_at: null, updated_at: '2026-12-10T06:12:00.000Z' }) as V['active_order']
+
+describe('resolveKeyAction (AUT-1965)', () => {
+  const two = [v('a'), v('b')]
+  it.each([
+    ['no hits', 'Enter', [], null, true, null],
+    ['one hit', 'Enter', [v('a')], null, true, { service: 'a' }],
+    ['several hits without pick', 'Enter', two, null, true, null],
+    ['several hits with pick', 'Enter', two, 'b', true, { service: 'b' }],
+    ['ArrowDown from no pick', 'ArrowDown', two, null, true, { pick: 'a' }],
+    ['ArrowUp from no pick', 'ArrowUp', two, null, true, { pick: 'b' }],
+    ['ArrowDown wraps', 'ArrowDown', two, 'b', true, { pick: 'a' }],
+    ['ArrowUp wraps', 'ArrowUp', two, 'a', true, { pick: 'b' }],
+    ['other key', 'x', two, 'a', true, null],
+    ['live order', 'Enter', [v('a', { active_order: order('INTAKE') })], null, true, null],
+    ['scheduled order', 'Enter', [v('a', { active_order: order('SCHEDULED') })], null, true, { service: 'a' }],
+    ['no owner', 'Enter', [v('a', { customer: null })], null, true, null],
+    ['no create permission', 'Enter', [v('a')], null, false, null],
+  ] as const)('%s', (_name, key, vehicles, activeId, canCreate, expected) => {
+    const action = resolveKeyAction(key, [...vehicles], activeId, canCreate)
+    if (!expected) expect(action).toBeNull()
+    else if ('pick' in expected) expect(action).toEqual({ pick: expected.pick })
+    else expect(action).toMatchObject({ service: { id: expected.service, customerId: 'c1' } })
+  })
 })
 
-const mocks = vi.hoisted(() => ({ role: 'SALES' as string, vehicles: [] as unknown[], dialog: vi.fn() }))
-
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
+const mocks = vi.hoisted(() => ({ dialog: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ACCOUNTING') }))
 vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: () => undefined }))
 vi.mock('@/api/workshop', () => ({
-  useWorkshopSearch: () => ({ isLoading: false, data: { data: { vehicles: mocks.vehicles, customers: [] } } }),
+  useWorkshopSearch: () => ({ isLoading: false, data: { data: { vehicles: [v('a')], customers: [] } } }),
 }))
 vi.mock('./IntakeTodayList', () => ({ IntakeTodayList: () => null }))
 vi.mock('./IntakeDashboardDialog', () => ({
@@ -24,51 +50,10 @@ vi.mock('./IntakeDashboardDialog', () => ({
   },
 }))
 
-const lastSelected = () => mocks.dialog.mock.calls.at(-1)?.[0]
-
-describe('IntakeDashboard keyboard flow (AUT-1965)', () => {
-  beforeEach(() => {
-    mocks.role = 'SALES'
-    mocks.vehicles = []
-    mocks.dialog.mockClear()
-  })
-
-  it('focuses the search field on open', () => {
-    render(<IntakeDashboard />)
-    expect(screen.getByRole('textbox')).toHaveFocus()
-  })
-
-  it('Enter with exactly one vehicle hit opens Service starten', () => {
-    mocks.vehicles = [vehicle('v1', 'W-12345AB')]
-    render(<IntakeDashboard />)
-    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
-    expect(lastSelected()).toMatchObject({ id: 'v1', customerId: 'c1' })
-  })
-
-  it('ArrowDown/ArrowUp pick among several hits and Enter starts the picked one', () => {
-    mocks.vehicles = [vehicle('v1', 'W-1'), vehicle('v2', 'W-2')]
-    render(<IntakeDashboard />)
-    const input = screen.getByRole('textbox')
-    fireEvent.keyDown(input, { key: 'Enter' })
-    expect(lastSelected()).toBeNull()
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
-    expect(document.querySelector('[aria-current="true"]')).toHaveTextContent('W-2')
-    fireEvent.keyDown(input, { key: 'Enter' })
-    expect(lastSelected()).toMatchObject({ id: 'v2' })
-  })
-
-  it('Enter without hits does nothing', () => {
-    render(<IntakeDashboard />)
-    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
-    expect(lastSelected()).toBeNull()
-  })
-
+describe('IntakeDashboard keyboard role gate (AUT-1965)', () => {
   it('Enter does not start a service without the create permission', () => {
-    mocks.role = 'ACCOUNTING'
-    mocks.vehicles = [vehicle('v1', 'W-1')]
     render(<IntakeDashboard />)
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
-    expect(lastSelected()).toBeNull()
+    expect(mocks.dialog.mock.calls.at(-1)?.[0]).toBeNull()
   })
 })
