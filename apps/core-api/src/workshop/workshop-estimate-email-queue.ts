@@ -10,6 +10,7 @@ import {
 import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { mintApprovalToken } from './workshop-estimate-approval-token.helpers.js';
+import type { EstimateRevision } from '../notifications/templates/customer-email-templates.js';
 import { buildCustomerEstimateEmail } from './workshop-estimate-customer-email.js';
 
 const logger = new Logger('WorkshopEstimateEmailQueue');
@@ -27,6 +28,8 @@ export interface EstimateEmailInput {
   approvalBaseUrl: string;
   validUntil: Date;
   issuedAt: Date;
+  /** Set when the sent version replaces an earlier one. */
+  revision?: EstimateRevision | null;
 }
 
 /**
@@ -53,6 +56,7 @@ export async function queueEstimateEmailInTx(
     approvalBaseUrl: input.approvalBaseUrl,
     approvalToken: token.raw,
     validUntil: input.validUntil,
+    revision: input.revision ?? null,
   });
 
   await tx.workshopEstimateApprovalToken.create({

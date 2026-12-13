@@ -543,6 +543,66 @@ describe('Workshop estimates (e2e)', () => {
     ).toEqual(['SUPERSEDED', 'SENT']);
   });
 
+  it.each(['SENT', 'APPROVED'] as const)(
+    'names version 2, the replaced version and the new total in the revision email when v1 is %s (AUT-1930)',
+    async (firstStatus) => {
+      await setCustomerEmailConfirmation(true);
+      const { orderId } = await createOrderWithLabor(2, 80);
+      const created = await createEstimate(orderId);
+      const firstVersionId = created.body.versions[0].id as string;
+      await api()
+        .post(`/api/workshop/estimates/${firstVersionId}/send`)
+        .set(adminAuth())
+        .send({ notifyCustomerByEmail: true })
+        .expect(200);
+      await prisma.workshopEstimateVersion.update({
+        where: { id: firstVersionId },
+        data: { status: firstStatus },
+      });
+      const first = await prisma.notificationOutbox.findFirstOrThrow({
+        where: { source_entity_id: firstVersionId },
+      });
+      expect(first.subject).toMatch(/^Kostenvoranschlag KV-/);
+      expect(first.body).not.toContain('aktualisiert');
+
+      const revision = await api()
+        .post(`/api/workshop/orders/${orderId}/estimates/revisions`)
+        .set(adminAuth())
+        .expect(201);
+      const secondVersionId = revision.body.id as string;
+      const sent = await api()
+        .post(`/api/workshop/estimates/${secondVersionId}/send`)
+        .set(adminAuth())
+        .send({ notifyCustomerByEmail: true })
+        .expect(200);
+
+      const row = await prisma.notificationOutbox.findFirstOrThrow({
+        where: { source_entity_id: secondVersionId },
+      });
+      const firstSentAt = await prisma.workshopEstimateVersion.findFirstOrThrow(
+        { where: { id: firstVersionId }, select: { sent_at: true } },
+      );
+      const sentDate = new Intl.DateTimeFormat('de-AT', {
+        timeZone: 'Europe/Vienna',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).format(firstSentAt.sent_at as Date);
+      const gross = new Intl.NumberFormat('de-DE', {
+        style: 'currency',
+        currency: 'EUR',
+      }).format(Number(sent.body.total_gross));
+      expect(row.subject).toMatch(
+        /^Aktualisierter Kostenvoranschlag KV-.* \(Version 2\)$/,
+      );
+      expect(row.body).toContain(
+        `(Version 2, ersetzt Version 1 vom ${sentDate})`,
+      );
+      expect(row.body).toContain(`Neuer Betrag: ${gross} brutto`);
+      expect(row.body).not.toContain('erstellt.');
+    },
+  );
+
   it('refuses a TECH session on every estimate action', async () => {
     // The role is read from the tenant membership in Postgres, so the TECH session
     // is a real TECH membership on its own user (as in the mechanic e2e specs).
