@@ -75,7 +75,8 @@ export async function seedUiAuditLoaners(
     fuelOut: 100,
     driverLicenceChecked: true,
   });
-  setLoanerNowForTests(undefined);
+  // An early hand-over needs a confirmation: run the clock to the booking start so the seed is time-of-day independent.
+  setLoanerNowForTests(viennaDateTime(0, 7, 30));
   const active = await loaners.createBooking({
     loanerVehicleId: fleetIds[1],
     customerId: master.vehicles.clio.customerId,
@@ -90,6 +91,7 @@ export async function seedUiAuditLoaners(
     driverLicenceChecked: true,
     damageNotesOut: 'Kratzer Stoßstange hinten links (bekannt)',
   });
+  setLoanerNowForTests(undefined);
   await loaners.createBooking({
     loanerVehicleId: fleetIds[2],
     customerId: master.vehicles.golf.customerId,

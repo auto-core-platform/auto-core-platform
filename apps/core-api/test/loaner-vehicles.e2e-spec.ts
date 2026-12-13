@@ -1313,6 +1313,24 @@ describe('Loaner vehicles (e2e)', () => {
       expect(handed.body.handedOverAt).toBe(CREATE_CLOCK.toISOString());
     });
 
+    it.each([
+      ['advisor', 201],
+      ['sales', 201],
+      ['mechanic', 403],
+    ] as const)('confirmed early hand-over as %s answers %i', async (who, status) => {
+      const booking = await createReservedBooking();
+      const token = { advisor: advisorToken, sales: salesToken, mechanic: mechanicToken }[who];
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...handOverBody, confirmEarlyHandover: true })
+        .expect(status);
+      const row = await prisma.loanerBooking.findFirstOrThrow({ where: { id: booking.id } });
+      expect(row.planned_from.toISOString()).toBe(
+        status === 403 ? booking.plannedFrom : CREATE_CLOCK.toISOString(),
+      );
+    });
+
     it('reports the overlap the earlier start causes', async () => {
       const first = await createReservedBooking({
         plannedFrom: '2026-10-01T08:00:00.000Z',

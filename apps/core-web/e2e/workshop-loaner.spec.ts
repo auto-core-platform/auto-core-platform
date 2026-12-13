@@ -387,11 +387,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
       await page.getByLabel(/Beginn auf jetzt setzen/).check()
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-      await expect(page.getByText('Der Wagen ist von 10.10.2026 10:00 bis 10.10.2026 18:00 bereits gebucht.')).toBeVisible()
-      await testInfo.attach('loaner-early-handover-overlap-de-375', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
+      const toast = await expectMountedToast(page, 'Der Wagen ist von 10.10.2026 10:00 bis 10.10.2026 18:00 bereits gebucht.')
+      await attachToastShots(page, testInfo, toast, 'loaner-early-handover-overlap-de-375')
     })
   })
 
