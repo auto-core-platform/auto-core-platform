@@ -492,6 +492,22 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   })
 
+  test('AUT-1874: WHEN the bay view has no bays THEN the empty state says Keine Arbeitsplätze konfiguriert and links to /settings/bays', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.addInitScript(() => window.localStorage.setItem('workshop-board-view-mode', 'bay'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+    await expect(page.getByText('Keine Arbeitsplätze konfiguriert')).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(DE_WORKSHOP.board.emptyResources.goToSettings, 'i') })).toHaveAttribute('href', /\/settings\/bays$/)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1874-board-empty-bays-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('Quick assign button calls PATCH /api/workshop/board/assign and moves the card', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 

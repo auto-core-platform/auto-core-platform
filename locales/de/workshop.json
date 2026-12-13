@@ -562,7 +562,7 @@
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
     "removeMechanic": "Mechaniker entfernen",
-    "removeBay": "Bühne entfernen",
+    "removeBay": "Arbeitsplatz entfernen",
     "dealerStock": "Händlerbestand",
     "taskMechanics": "Aufgaben bei: {{names}}",
     "unknownMechanic": "Unbekannt",
@@ -607,7 +607,7 @@
     "unassigned": {
       "showAll": "Alle anzeigen",
       "region": "Noch nicht eingeplant",
-      "title": "Ohne Bühne ({{count}})",
+      "title": "Ohne Arbeitsplatz ({{count}})",
       "schedule": "Einplanen",
       "scheduleFor": "{{orderNumber}} einplanen",
       "noMechanic": "Kein Mechaniker",
@@ -668,7 +668,7 @@
         "orderFallback": "Werkstattauftrag"
       },
       "closedDayDrop": "Werkstatt am {{date}} geschlossen",
-      "bayOccupied": "Bühne am {{date}} von {{range}} durch {{orderNumber}} belegt",
+      "bayOccupied": "Arbeitsplatz am {{date}} von {{range}} durch {{orderNumber}} belegt",
       "dragOccupied": "Belegt durch {{orderNumber}}",
       "rescheduled": "{{orderNumber}} verschoben: {{target}}",
       "rescheduledNoNumber": "Verschoben: {{target}}",
@@ -1395,8 +1395,8 @@
     "slots": {
       "title": "Freien Termin suchen",
       "hours": "Dauer (Stunden)",
-      "bay": "Bühne",
-      "anyBay": "Alle Bühnen",
+      "bay": "Arbeitsplatz",
+      "anyBay": "Alle Arbeitsplätze",
       "from": "Ab Datum",
       "search": "Suchen",
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
@@ -1405,12 +1405,12 @@
     },
     "move": {
       "trigger": "{{number}} verschieben",
-      "toBay": "Auf Bühne verschieben",
+      "toBay": "Auf Arbeitsplatz verschieben",
       "toDay": "Auf Tag verschieben",
       "noTargets": "Kein freier Platz",
       "done": "Auftrag verschoben",
       "failed": "Verschieben fehlgeschlagen",
-      "occupied": "Bühne zu dieser Zeit belegt"
+      "occupied": "Arbeitsplatz zu dieser Zeit belegt"
     }
   },
   "catalog": {

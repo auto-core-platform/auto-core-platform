@@ -36,6 +36,20 @@ for (const width of [1280, 375] as const) {
   test.describe(`Settings overview and navigation at ${width}px (AUT-1051)`, () => {
     test.use({ viewport: { width, height: 900 } })
 
+    test('AUT-1874: WHEN the settings overview is open THEN the bays tile reads Arbeitsplätze and links to /settings/bays', async ({ page }, testInfo) => {
+      await mockApi(page)
+      await new AutoCorePage(page, '').navigate('/settings')
+
+      const tile = page.locator('main a[href="/settings/bays"]')
+      await expect(tile).toContainText('Arbeitsplätze')
+      await expect(tile).toContainText('Arbeitsplätze einrichten.')
+      await expect(tile).not.toContainText('Hebebühne')
+      await testInfo.attach(`aut-1874-settings-bays-tile-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
     test('AUT-2264: Finanzen appears once on the overview and every section stays reachable', async ({ page }, testInfo) => {
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/settings')
