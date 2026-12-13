@@ -4,6 +4,7 @@ const NOW = new Date('2026-12-10T10:00:00Z');
 
 function setup(user: object | undefined) {
   const tx = {
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-7' }) },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopBookingRequest: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -56,7 +57,7 @@ describe('OnlineBookingDecisionService.reject audit (AUT-1892)', () => {
         where: expect.objectContaining({ tenant_id: 't-1' }),
         data: expect.objectContaining({
           status: 'REJECTED',
-          decided_by_user_id: 'u-7',
+          decided_by_user_id: 'db-u-7',
         }),
       }),
     );
@@ -68,7 +69,7 @@ describe('OnlineBookingDecisionService.reject audit (AUT-1892)', () => {
         after: expect.objectContaining({
           status: 'REJECTED',
           reason: 'NO_CAPACITY',
-          decided_by_user_id: 'u-7',
+          decided_by_user_id: 'db-u-7',
         }),
       }),
       tx,
@@ -84,6 +85,7 @@ describe('OnlineBookingDecisionService.reject audit (AUT-1892)', () => {
 
     await service.reject('r-1', { reason: 'NO_CAPACITY' } as never, NOW);
 
+    expect(tx.user.findFirst).not.toHaveBeenCalled();
     expect(tx.workshopBookingRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ decided_by_user_id: null }),

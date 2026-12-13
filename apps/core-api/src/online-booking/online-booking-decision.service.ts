@@ -788,6 +788,7 @@ export class OnlineBookingDecisionService {
       reason: WorkshopBookingRequestReason | null;
     },
   ): Promise<HeldRequest> {
+    const decider = await this.resolveDecider(tx, tenantId);
     const claimed = await tx.workshopBookingRequest.updateMany({
       where: {
         id: requestId,
@@ -800,7 +801,7 @@ export class OnlineBookingDecisionService {
         status: next.status,
         reason: next.reason,
         decided_at: now,
-        decided_by_user_id: this.deciderUserId(),
+        decided_by_user_id: decider?.id ?? null,
       },
     });
     if (claimed.count === 0) {
@@ -822,7 +823,7 @@ export class OnlineBookingDecisionService {
         entityType: 'WorkshopBookingRequest',
         entityId: request.id,
         action: AuditLogAction.UPDATE,
-        actorUserId: request.decided_by_user_id,
+        actorUserId: decider?.firebaseUid ?? null,
         before: { status: WorkshopBookingRequestStatus.HELD },
         after: {
           status: next.status,
@@ -835,10 +836,21 @@ export class OnlineBookingDecisionService {
     return request;
   }
 
-  /** AUT-1892: the signed-in staff user; an API-key principal is not a person, so it stays empty. */
-  private deciderUserId(): string | null {
+  /**
+   * AUT-1892: the signed-in staff user as a `users` row (the principal carries the Firebase UID). An API-key
+   * principal is not a person, so it stays empty.
+   */
+  private async resolveDecider(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+  ): Promise<{ id: string; firebaseUid: string } | null> {
     const user = this.tenantContext.getAuthenticatedUser();
-    return user && !isApiKeyPrincipal(user) ? user.userId : null;
+    if (!user || isApiKeyPrincipal(user)) return null;
+    const row = await tx.user.findFirst({
+      where: { firebaseUid: user.userId, active_tenant_id: tenantId },
+      select: { id: true },
+    });
+    return row ? { id: row.id, firebaseUid: user.userId } : null;
   }
 
   private async createOrder(
