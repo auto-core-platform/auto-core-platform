@@ -21,6 +21,7 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
     const authHeaders = { Authorization: `Bearer ${fixture.authToken}` }
 
     await gotoWithReadySession(page, '/vehicle-stock/purchases/new')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await scanA11y(page, 'vehicle-purchase-new')
 
     await page
