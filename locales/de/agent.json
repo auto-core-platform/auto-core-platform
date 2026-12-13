@@ -43,6 +43,7 @@
     "lineQuantity": "Menge",
     "lineUnitPrice": "Einzelpreis",
     "lineTypePart": "Teil",
+    "lineTitle": "{{type}}: {{name}} · {{amount}}",
     "lineTypeLabor": "Arbeit",
     "lineTypeFee": "Nebenleistung",
     "previewDiff": "Vorschau / Differenz",
