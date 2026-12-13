@@ -90,7 +90,10 @@ describe('WorkshopScheduleService', () => {
   });
 
   describe('start in the past (AUT-2062)', () => {
-    const create = (start: string, extra: { allowPastStart?: boolean } = {}) => ({
+    const create = (
+      start: string,
+      extra: { allowPastStart?: boolean } = {},
+    ) => ({
       status: WorkshopOrderStatus.SCHEDULED,
       vehicleId: 'v-1',
       bayId: 'bay-1',
@@ -120,9 +123,9 @@ describe('WorkshopScheduleService', () => {
 
     it('rejects a start just beyond the tolerance', async () => {
       const tooOld = new Date(NOW.getTime() - 16 * 60_000).toISOString();
-      await expect(service.assertCanBook(create(tooOld))).rejects.toBeInstanceOf(
-        UnprocessableEntityException,
-      );
+      await expect(
+        service.assertCanBook(create(tooOld)),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('accepts a past start with the explicit allowPastStart flag', async () => {
@@ -282,6 +285,34 @@ describe('WorkshopScheduleService', () => {
       orderNumber: 'WO-2026-0001',
       startAt: '2026-08-21T08:30:00.000Z',
       endAt: '2026-08-21T09:30:00.000Z',
+    });
+  });
+
+  it('AUT-2409: an overdue running order still holds its bay today', async () => {
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      {
+        id: 'wo-overdue',
+        order_number: 'WO-2026-0053',
+        status: WorkshopOrderStatus.IN_PROGRESS,
+        scheduled_start_at: new Date('2026-08-20T07:00:00.000Z'),
+        scheduled_end_at: new Date('2026-08-20T09:00:00.000Z'),
+      },
+    ]);
+
+    const error = await service
+      .assertCanBook({
+        status: WorkshopOrderStatus.SCHEDULED,
+        vehicleId: 'v-1',
+        bayId: 'bay-1',
+        scheduledStartAt: '2026-08-21T08:00:00.000Z',
+        scheduledEndAt: '2026-08-21T09:00:00.000Z',
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'WORKSHOP_BAY_OCCUPIED',
+      orderNumber: 'WO-2026-0053',
     });
   });
 

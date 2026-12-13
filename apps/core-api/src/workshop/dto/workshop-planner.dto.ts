@@ -153,8 +153,16 @@ export class PlannerBookingDto {
   @ApiProperty({ enum: WorkshopOrderStatus })
   status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
 
-  @ApiProperty({ enum: ['BOOKING', 'UNSCHEDULED_ON_FLOOR'] })
-  occupancyKind!: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR';
+  @ApiProperty({
+    enum: ['BOOKING', 'UNSCHEDULED_ON_FLOOR', 'OVERDUE_ON_FLOOR'],
+  })
+  occupancyKind!: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR' | 'OVERDUE_ON_FLOOR';
+
+  @ApiPropertyOptional({
+    description:
+      'Planned end that has passed while the order is still on the floor; set for OVERDUE_ON_FLOOR.',
+  })
+  overdueSince?: string;
 
   @ApiProperty()
   bayId!: string;

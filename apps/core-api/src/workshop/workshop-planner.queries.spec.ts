@@ -17,6 +17,16 @@ describe('workshop-planner.queries', () => {
       expect(plannerBayFilter()).toEqual({ is_active: true });
     });
 
+    it('AUT-2409: also loads floor orders whose planned end has passed when "now" is given', () => {
+      const now = new Date('2026-12-09T07:50:00.000Z');
+      expect(plannerOrderFilter(range, undefined, now).OR?.[0]).toEqual({
+        scheduled_end_at: { lte: now },
+        status: {
+          in: [WorkshopOrderStatus.INTAKE, WorkshopOrderStatus.IN_PROGRESS],
+        },
+      });
+    });
+
     it('narrows to one bay when a bay id is given', () => {
       expect(plannerBayFilter('bay-2')).toEqual({
         is_active: true,

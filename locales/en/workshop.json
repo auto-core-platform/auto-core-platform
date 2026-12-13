@@ -654,6 +654,7 @@
       "filterAll": "Show all",
       "awayRegion": "Absences",
       "conflict": "Outside hours",
+      "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",
       "lockedRunning": "Already running – extend the end",

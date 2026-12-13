@@ -174,3 +174,22 @@ describe('PlannerBookingBlock week status (AUT-2086)', () => {
     expect(screen.queryByTestId('planner-status-abbr')).toBeNull()
   })
 })
+
+describe('PlannerBookingBlock overdue running order (AUT-2409)', () => {
+  it('flags an overdue running order with the date its planned end passed', () => {
+    renderBlock({
+      ...plannerBooking('0053', '08:00', '17:00'),
+      status: 'IN_PROGRESS',
+      occupancyKind: 'OVERDUE_ON_FLOOR',
+      overdueSince: '2026-12-08T10:00:00.000Z',
+    })
+
+    expect(screen.getByTestId('planner-booking-overdue')).toHaveTextContent('08.12.2026')
+  })
+
+  it('shows no overdue flag on a regular booking', () => {
+    renderBlock(plannerBooking('0054', '08:00', '09:00'))
+
+    expect(screen.queryByTestId('planner-booking-overdue')).not.toBeInTheDocument()
+  })
+})

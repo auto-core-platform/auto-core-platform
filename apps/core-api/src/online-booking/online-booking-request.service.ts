@@ -522,7 +522,7 @@ export class OnlineBookingRequestService {
         where: {
           tenant_id: tenantId,
           site_id: siteId,
-          ...plannerOrderFilter(range),
+          ...plannerOrderFilter(range, undefined, now),
         },
         select: {
           id: true,

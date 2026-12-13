@@ -44319,8 +44319,13 @@
             "type": "string",
             "enum": [
               "BOOKING",
-              "UNSCHEDULED_ON_FLOOR"
+              "UNSCHEDULED_ON_FLOOR",
+              "OVERDUE_ON_FLOOR"
             ]
+          },
+          "overdueSince": {
+            "type": "string",
+            "description": "Planned end that has passed while the order is still on the floor; set for OVERDUE_ON_FLOOR."
           },
           "bayId": {
             "type": "string"

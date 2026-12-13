@@ -1,6 +1,6 @@
 import type { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
-import { WorkshopOrderStatus } from '@prisma/client';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
+import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import {
   eachLocalDate,
@@ -37,11 +37,6 @@ export type FindWorkshopSlotsInput = {
   now: Date;
 };
 
-const FLOOR_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-];
-
 /** Half-open overlap: touching endpoints do not overlap. */
 export function halfOpenOverlaps(a: TimeWindow, b: TimeWindow): boolean {
   return a.start < b.end && a.end > b.start;
@@ -60,20 +55,17 @@ function occupancyForOrder(
   order: PlannerBookableOrder & { bay_id: string },
   todayWindow: TimeWindow,
   range: PlannerRange,
+  now: Date,
 ): TimeWindow | null {
-  if (order.scheduled_start_at && order.scheduled_end_at) {
-    return {
-      start: order.scheduled_start_at,
-      end: order.scheduled_end_at,
-    };
-  }
-  if (!FLOOR_STATUSES.includes(order.status)) {
+  const occupancy = floorOccupancy(order, todayWindow, now);
+  if (!occupancy) {
     return null;
   }
-  if (windowOverlaps(todayWindow, range)) {
-    return todayWindow;
-  }
-  return null;
+  // Orders without a planned window only count while today is in the searched range.
+  const unscheduled = !order.scheduled_start_at || !order.scheduled_end_at;
+  return unscheduled && !windowOverlaps(todayWindow, range)
+    ? null
+    : occupancy.window;
 }
 
 function openingWindowForDay(
@@ -203,7 +195,7 @@ export function findWorkshopSlots(
     if (!isBookable(order)) {
       continue;
     }
-    const span = occupancyForOrder(order, todayWindow, input.range);
+    const span = occupancyForOrder(order, todayWindow, input.range, input.now);
     if (!span) {
       continue;
     }

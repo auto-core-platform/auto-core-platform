@@ -79,6 +79,7 @@ export class WorkshopPlannerService {
 
   async getPlanner(query: PlannerQueryDto): Promise<PlannerGridResponseDto> {
     const range = parsePlannerRange(query);
+    const now = new Date();
     const permissions = this.callerPermissions();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
@@ -114,7 +115,7 @@ export class WorkshopPlannerService {
         where: {
           tenant_id: tenantId,
           site_id: siteId,
-          ...plannerOrderFilter(range, query.bayId),
+          ...plannerOrderFilter(range, query.bayId, now),
         },
         include: { customer: true, vehicle: true, mechanic: true },
       }),
@@ -186,6 +187,7 @@ export class WorkshopPlannerService {
       holds,
       todayWindow,
       tyreSetsByVehicle,
+      now,
     });
   }
 
