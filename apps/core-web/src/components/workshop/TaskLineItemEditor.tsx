@@ -382,7 +382,7 @@ export function TaskLineItemEditor({
                                   </div>
                                 </div>
                                 <div className='shrink-0 text-xs text-muted-foreground'>
-                                  {operation.standardAw} AW
+                                  {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardAw) })}
                                 </div>
                               </div>
                             </CommandItem>

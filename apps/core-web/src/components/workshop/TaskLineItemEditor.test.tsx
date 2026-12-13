@@ -82,6 +82,12 @@ describe('TaskLineItemEditor labor metadata', () => {
     })
 
     expect(screen.getByText('ENG-001')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        i18n.t('taskLineEditor.laborHours', { ns: 'workshop', hours: formatNumber(0.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/\bAW\b/)).toBeNull()
     expect(screen.getByText('Engine Oil & Filter Change')).toBeInTheDocument()
   })
 

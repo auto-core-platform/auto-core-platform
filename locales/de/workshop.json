@@ -2146,7 +2146,8 @@
       "LABOR": "Arbeit",
       "FEE": "Gebühr"
     },
-    "standardAw": "Standard-AW {{hours}}",
+    "standardAw": "Soll {{hours}} Std.",
+    "laborHours": "{{hours}} Std.",
     "actualHours": "Ist-Stunden",
     "actualHoursAria": "Ist-Stunden",
     "efficiency": "Effizienz {{ratio}}x",
@@ -2660,6 +2661,7 @@
     "freeOfCharge": "Dieser Kostenvoranschlag ist kostenlos.",
     "lineItemsAria": "Positionen",
     "net": "(netto)",
+    "hoursUnit": "Std.",
     "totalNet": "Summe netto",
     "tax": "USt.",
     "totalGross": "Summe brutto",

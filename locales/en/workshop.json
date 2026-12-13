@@ -2146,7 +2146,8 @@
       "LABOR": "Labor",
       "FEE": "Fee"
     },
-    "standardAw": "Standard AW {{hours}}",
+    "standardAw": "Std. {{hours}} h",
+    "laborHours": "{{hours}} h",
     "actualHours": "Actual Hours",
     "actualHoursAria": "Actual Hours",
     "efficiency": "Efficiency {{ratio}}x",
@@ -2660,6 +2661,7 @@
     "freeOfCharge": "This estimate is free of charge.",
     "lineItemsAria": "Line items",
     "net": "(net)",
+    "hoursUnit": "h",
     "totalNet": "Net total",
     "tax": "VAT",
     "totalGross": "Gross total",
