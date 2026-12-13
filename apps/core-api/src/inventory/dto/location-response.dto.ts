@@ -7,6 +7,13 @@ export class LocationCountsDto {
 
   @ApiProperty()
   stocks!: number;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Positions with stock on hand above 0 in countable location types (list endpoints only).',
+  })
+  countableStocks?: number;
 }
 
 export class LocationParentResponseDto {

@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
-import { centsToEuroInput, parseEuroToCents } from './loaner-return-cost'
+import { LoanerPrepareField } from './LoanerPrepareField'
+import { buildLoanerVehicleEdit, loanerVehicleEditFields } from './loaner-vehicle-edit'
 
 type Props = { vehicle: LoanerVehicle | null; onClose: () => void }
 
@@ -18,35 +19,30 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
   const [name, setName] = useState('')
   const [rate, setRate] = useState('')
   const [insurance, setInsurance] = useState('')
+  const [prepare, setPrepare] = useState(false)
 
   // Fill the fields once per opened vehicle; a background refetch of the same vehicle must not overwrite typing.
   const [loadedId, setLoadedId] = useState<string | null>(null)
   if ((vehicle?.id ?? null) !== loadedId) {
     setLoadedId(vehicle?.id ?? null)
     if (vehicle) {
-      setName(vehicle.displayName)
-      setRate(vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents))
-      setInsurance(vehicle.insuranceNote ?? '')
+      const fields = loanerVehicleEditFields(vehicle)
+      setName(fields.name)
+      setRate(fields.rate)
+      setInsurance(fields.insurance)
+      setPrepare(fields.prepare)
     }
   }
 
   async function save() {
     if (!vehicle) return
-    const trimmedRate = rate.trim()
-    const cents = trimmedRate ? parseEuroToCents(trimmedRate) : null
-    if (!name.trim()) {
-      toast.error(t('loaner.toast.nameRequired'))
-      return
-    }
-    if (trimmedRate && cents == null) {
-      toast.error(t('loaner.toast.rateInvalid'))
+    const edit = buildLoanerVehicleEdit({ name, rate, insurance, prepare })
+    if (!edit.ok) {
+      toast.error(t(`loaner.toast.${edit.error}`))
       return
     }
     try {
-      await update.mutateAsync({
-        id: vehicle.id,
-        data: { displayName: name.trim(), dailyRateCents: cents, insuranceNote: insurance.trim() || null },
-      })
+      await update.mutateAsync({ id: vehicle.id, data: edit.data })
       toast.success(t('loaner.toast.vehicleSaved'))
       onClose()
     } catch (error) {
@@ -85,6 +81,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
               onChange={(event) => setInsurance(event.target.value)}
             />
           </div>
+          <LoanerPrepareField checked={prepare} onChange={setPrepare} />
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
           <Button variant='outline' className='h-11' onClick={onClose}>

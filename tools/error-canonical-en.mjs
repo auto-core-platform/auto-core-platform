@@ -64,6 +64,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ODOMETER_IN_INVALID: "Odometer must be at least {{minOdometer}} (reading at handover).",
   LOANER_PERIOD_END_IN_PAST: "The booking ends in the past. Please check the period.",
   LOANER_ODOMETER_OUT_BELOW_LAST: "Odometer must be at least {{minOdometer}} (last known reading).",
+  LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: "Odometer is more than 1,000 km above the last reading ({{lastOdometer}} km). Please confirm.",
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
@@ -71,7 +72,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
-  LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",
+  LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance, in preparation or retired.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
@@ -191,6 +192,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The VAT ID is invalid. Use the country prefix, for example ATU12345678.',
   VENDOR_COUNTRY_INVALID:
     'The country is invalid. Use a two-letter code such as AT or DE.',
+  WORKSHOP_HOLIDAY_REGION_INVALID:
+    'The holiday country or region is invalid. Choose a region of the selected country.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
@@ -510,6 +513,9 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  BAY_NAME_EXISTS: 'A bay with this name already exists.',
+  LOCATION_CODE_EXISTS: 'A storage location with this code already exists.',
+  WORKSHOP_HOLIDAY_DATE_TAKEN: 'On {{existingDate}} "{{existingName}}" is already entered.',
   BRAND_NAME_EXISTS: 'The brand "{{existingName}}" already exists.',
   BRAND_IN_USE_CATALOG_ITEMS: '{{brandName}} is used by {{count}} catalog items and cannot be deleted.',
   BRAND_IN_USE_VENDORS: '{{brandName}} is used by {{count}} vendors and cannot be deleted.',
@@ -566,6 +572,8 @@ export const CANONICAL_EN_MESSAGES = {
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   INVENTORY_ITEM_SKU_EXISTS: '{{sku}} already exists.',
+  INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE:
+    'Effective date must be between {{minDate}} and {{maxDate}}.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
   INVENTORY_COUNT_FOUR_EYES_REQUIRED:

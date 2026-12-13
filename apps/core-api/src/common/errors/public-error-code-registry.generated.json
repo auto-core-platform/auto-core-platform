@@ -123,6 +123,10 @@
       "public": true,
       "params": []
     },
+    "BAY_NAME_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -1660,6 +1664,13 @@
       "public": false,
       "params": []
     },
+    "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [
+        "minDate",
+        "maxDate"
+      ]
+    },
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
       "public": true,
       "params": []
@@ -2114,6 +2125,12 @@
         "bookedTo"
       ]
     },
+    "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedFrom"
+      ]
+    },
     "LOANER_FEE_REASON_REQUIRED": {
       "public": true,
       "params": []
@@ -2187,6 +2204,10 @@
       "params": []
     },
     "LOCALE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_CODE_EXISTS": {
       "public": true,
       "params": []
     },
@@ -3977,6 +3998,17 @@
         "estimateNumber",
         "estimateStatus"
       ]
+    },
+    "WORKSHOP_HOLIDAY_DATE_TAKEN": {
+      "public": true,
+      "params": [
+        "existingName",
+        "existingDate"
+      ]
+    },
+    "WORKSHOP_HOLIDAY_REGION_INVALID": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,

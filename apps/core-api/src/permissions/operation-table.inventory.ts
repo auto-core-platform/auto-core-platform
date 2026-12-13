@@ -341,6 +341,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'site',
   ),
+  'InventoryCountController.cappedCount': op(
+    'stock.count.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
   'InventoryCountController.detail': op(
     'stock.count.read',
     BACK_OFFICE_ACCOUNTING,

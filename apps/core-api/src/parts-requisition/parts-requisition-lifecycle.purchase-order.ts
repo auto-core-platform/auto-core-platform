@@ -16,6 +16,7 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { CreateRequisitionPurchaseOrderDto } from './dto/create-requisition-purchase-order.dto.js';
 import { recomputeRequisitionStatus } from './parts-requisition.helpers.js';
 import { lockRequisitionReservations } from './parts-requisition-lifecycle.locking.js';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from '../purchase/purchase-order-item-order.js';
 import { REQUISITION_SLICE_STATUSES } from './parts-requisition-lifecycle.types.js';
 import { validateRequisitionPoItems } from './parts-requisition-lifecycle.validation.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
@@ -67,6 +68,7 @@ export async function executeCreateRequisitionPurchaseOrder(
       data: {
         tenant_id: tenantId,
         purchase_order_id: purchaseOrder.id,
+        line_no: dto.items.indexOf(item),
         catalog_item_id: reservation.workshop_task_line_item.catalog_item_id,
         quantity: reservation.quantity,
         unit_cost: item.unitCost,
@@ -97,7 +99,10 @@ export async function executeCreateRequisitionPurchaseOrder(
     where: { id: purchaseOrder.id, tenant_id: tenantId, site_id: siteId },
     include: {
       vendor: true,
-      items: { include: { catalog_item: true } },
+      items: {
+        ...PURCHASE_ORDER_ITEMS_ORDERED,
+        include: { catalog_item: true },
+      },
     },
   });
   if (!created) {

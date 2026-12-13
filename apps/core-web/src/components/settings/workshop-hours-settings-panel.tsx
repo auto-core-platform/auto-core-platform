@@ -22,6 +22,7 @@ import {
   buildWorkshopHolidayColumns,
   formatHolidayHours,
 } from '@/components/settings/workshop-hours-holiday-columns'
+import { filterUpcomingHolidays } from '@/components/settings/workshop-holiday-upcoming'
 import {
   commitSettingsTabMutation,
   SettingsLoadFailedState,
@@ -35,6 +36,7 @@ import {
   WorkshopHoursBreak,
 } from '@/components/settings/workshop-hours-break'
 import { Button } from '@/components/ui/button'
+import { formatLocalDateInZone } from '@/lib/format'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
@@ -47,6 +49,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { HolidayRegionFields } from '@/components/settings/holiday-region-fields'
 import { getErrorMessage } from '@/lib/error-utils'
 
 type WeekdayNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7
@@ -121,6 +124,7 @@ export function WorkshopHoursSettingsPanel() {
   const impactGuard = useCalendarImpactGuard(settings)
   const [holidayDialogOpen, setHolidayDialogOpen] = React.useState(false)
   const [editingHoliday, setEditingHoliday] = React.useState<WorkshopHoliday | null>(null)
+  const [showPastHolidays, setShowPastHolidays] = React.useState(false)
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
 
@@ -130,7 +134,11 @@ export function WorkshopHoursSettingsPanel() {
   }, [formState, settings])
 
   const filteredHolidays = React.useMemo(() => {
-    const holidays = holidaysResponse?.data ?? []
+    const holidays = filterUpcomingHolidays(
+      holidaysResponse?.data ?? [],
+      formatLocalDateInZone(new Date(), settings?.timezone ?? 'Europe/Vienna'),
+      showPastHolidays,
+    )
     const term = (queryParams.search ?? '').trim().toLowerCase()
     if (!term) return holidays
     return holidays.filter((holiday) =>
@@ -142,7 +150,7 @@ export function WorkshopHoursSettingsPanel() {
         formatHolidayHours(holiday, t('workshopHours.holidays.closedLabel')),
       ].some((value) => value.toLowerCase().includes(term)),
     )
-  }, [holidaysResponse?.data, queryParams.search, t])
+  }, [holidaysResponse?.data, queryParams.search, settings?.timezone, showPastHolidays, t])
 
   const closedLabel = t('workshopHours.holidays.closedLabel')
 
@@ -357,39 +365,16 @@ export function WorkshopHoursSettingsPanel() {
               </Select>
             </div>
 
-            <div className='space-y-2'>
-              <Label htmlFor='workshop-country'>{t('workshopHours.holidayCountry')}</Label>
-              <Input
-                id='workshop-country'
-                value={formState.holidayCountryIso}
-                disabled={!canManage}
-                maxLength={2}
-                onChange={(event) => {
-                  setFormState((previous) =>
-                    previous
-                      ? { ...previous, holidayCountryIso: event.target.value.toUpperCase() }
-                      : previous,
-                  )
-                }}
-              />
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='workshop-subdivision'>{t('workshopHours.subdivision')}</Label>
-              <Input
-                id='workshop-subdivision'
-                value={formState.holidaySubdivisionCode}
-                disabled={!canManage}
-                placeholder={t('workshopHours.subdivisionPlaceholder')}
-                onChange={(event) => {
-                  setFormState((previous) =>
-                    previous
-                      ? { ...previous, holidaySubdivisionCode: event.target.value }
-                      : previous,
-                  )
-                }}
-              />
-            </div>
+            <HolidayRegionFields
+              country={formState.holidayCountryIso}
+              region={formState.holidaySubdivisionCode}
+              disabled={!canManage}
+              onChange={(holidayCountryIso, holidaySubdivisionCode) => {
+                setFormState((previous) =>
+                  previous ? { ...previous, holidayCountryIso, holidaySubdivisionCode } : previous,
+                )
+              }}
+            />
           </div>
 
           <div className='space-y-3'>
@@ -494,6 +479,18 @@ export function WorkshopHoursSettingsPanel() {
           ) : null
         }
       >
+        <div className='flex min-h-11 items-center gap-3'>
+          <Checkbox
+            id='workshop-holidays-show-past'
+            checked={showPastHolidays}
+            onCheckedChange={(value) => {
+              setShowPastHolidays(value === true)
+              setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+            }}
+            className='h-5 w-5'
+          />
+          <Label htmlFor='workshop-holidays-show-past'>{t('workshopHours.holidays.showPast')}</Label>
+        </div>
         <DataTable
           columns={holidayColumns}
           data={pagedHolidays}

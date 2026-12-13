@@ -373,6 +373,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Location code already exists at this site"
           }
         },
         "tags": [
@@ -413,6 +416,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Location code already exists at this site"
           }
         },
         "tags": [
@@ -23344,26 +23350,293 @@
         ]
       }
     },
-    "/api/inventory-counts": {
+    "/api/inventory-counts/capped-count": {
       "get": {
-        "operationId": "InventoryCountController_list",
-        "parameters": [],
+        "operationId": "InventoryCountController_cappedCount",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) from, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveTo",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) to, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Free text: stocktake number or description.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InventoryCountStatus"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryCountResponseDto"
-                  }
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
                 }
               }
             }
           }
         },
-        "summary": "List stocktakes of the active site",
+        "summary": "Bounded match count for the stocktake list (ADR-0035)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts": {
+      "get": {
+        "operationId": "InventoryCountController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) from, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveTo",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) to, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Free text: stocktake number or description.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InventoryCountStatus"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InventoryCountResponseDto"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/InventoryCountCursorPageResponseDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "List stocktakes of the active site (newest 200 unpaged; `pagination=cursor` pages all, with search and filters)",
         "tags": [
           "inventory-counts"
         ]
@@ -31198,6 +31471,10 @@
           },
           "stocks": {
             "type": "number"
+          },
+          "countableStocks": {
+            "type": "number",
+            "description": "Positions with stock on hand above 0 in countable location types (list endpoints only)."
           }
         },
         "required": [
@@ -46809,6 +47086,16 @@
           "vehiclePlate": {
             "type": "string",
             "nullable": true
+          },
+          "loanerVehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ]
           }
         },
         "required": [
@@ -46820,7 +47107,8 @@
           "displayName",
           "vehicleMake",
           "vehicleModel",
-          "vehiclePlate"
+          "vehiclePlate",
+          "loanerVehicleStatus"
         ]
       },
       "WorkshopLaborSummaryLineDto": {
@@ -51037,7 +51325,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51049,6 +51338,9 @@
             "nullable": true
           },
           "active": {
+            "type": "boolean"
+          },
+          "prepareAfterReturn": {
             "type": "boolean"
           },
           "createdAt": {
@@ -51069,6 +51361,7 @@
           "dailyRateCents",
           "insuranceNote",
           "active",
+          "prepareAfterReturn",
           "createdAt",
           "updatedAt"
         ]
@@ -51230,7 +51523,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51260,7 +51554,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51273,6 +51568,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "prepareAfterReturn": {
+            "type": "boolean",
+            "description": "After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE."
           }
         }
       },
@@ -51570,6 +51869,17 @@
             "type": "number",
             "description": "Set on return: number of new damages recorded."
           },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ],
+            "description": "Set on return: status of the vehicle after the return."
+          },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
           },
@@ -51726,6 +52036,10 @@
           "confirmOdometerJump": {
             "type": "boolean",
             "description": "Confirms a reading far above the last known odometer of the vehicle."
+          },
+          "confirmEarlyHandover": {
+            "type": "boolean",
+            "description": "Confirms a hand-over well before the planned start; the start moves to now."
           },
           "fuelOut": {
             "type": "number",
@@ -62533,6 +62847,17 @@
           "lines"
         ]
       },
+      "InventoryCountStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "OPEN",
+          "COUNTING",
+          "COMPLETED",
+          "POSTED",
+          "CANCELLED"
+        ]
+      },
       "InventoryCountEntryResponseDto": {
         "type": "object",
         "properties": {
@@ -62687,6 +63012,10 @@
             "type": "string",
             "nullable": true
           },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
           "itemIds": {
             "type": "array",
             "items": {
@@ -62792,6 +63121,24 @@
           "lines"
         ]
       },
+      "InventoryCountCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "CreateInventoryCountDto": {
         "type": "object",
         "properties": {
@@ -62822,7 +63169,7 @@
           "effectiveDate": {
             "type": "string",
             "example": "2027-01-31",
-            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now."
+            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
           },
           "blindCount": {
             "type": "boolean",
@@ -67749,6 +68096,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",
@@ -67835,6 +68183,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",

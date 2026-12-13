@@ -339,7 +339,7 @@
       "parentNone": "None (Root)",
       "parentSelect": "Select Parent",
       "submit": "Create Location",
-      "toteParentRequired": "Choose a warehouse as parent."
+      "parentAllowed": "Required. Allowed: {{types}}."
     },
     "types": {
       "warehouse": "Warehouse",
@@ -969,9 +969,11 @@
     "timezone": "Timezone",
     "slotMinutes": "Slot size (minutes)",
     "slotMinutesOption": "{{minutes}} minutes",
-    "holidayCountry": "Holiday country (ISO)",
-    "subdivision": "Subdivision code (optional)",
-    "subdivisionPlaceholder": "DE-BY",
+    "holidayCountry": "Holiday country",
+    "subdivision": "State (holidays)",
+    "subdivisionNone": "None",
+    "countryAt": "Austria",
+    "countryDe": "Germany",
     "weekdays": {
       "1": "Monday",
       "2": "Tuesday",
@@ -988,6 +990,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
       "columns": {
         "name": "Name",
@@ -1025,6 +1028,8 @@
       "saving": "Saving...",
       "save": "Save",
       "create": "Create",
+      "pastWarning": "Date is in the past. Check it or save anyway.",
+      "saveAnyway": "Save anyway",
       "toast": {
         "nameRequired": "Holiday name is required",
         "dateRequired": "Date is required",
@@ -1294,6 +1299,14 @@
       "create": "Create package",
       "loading": "Loading…",
       "empty": "No labor packages yet",
+      "filterCurrent": "Currently valid",
+      "emptyFiltered": "No currently valid packages",
+      "priceFixed": "Fixed price",
+      "priceCalculated": "Calculated price",
+      "openEnd": "open",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} items",
+      "allBrands": "All brands",
       "versionSummary": "Version {{version}}",
       "inactive": "inactive",
       "newVersion": "New version",
@@ -2578,6 +2591,7 @@
       "copy": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Copy failed",
+      "open": "Open booking page",
       "slug": "Slug",
       "save": "Save",
       "saved": "Link saved",

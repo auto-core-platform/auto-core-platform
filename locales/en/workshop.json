@@ -91,6 +91,7 @@
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
+    "seasonRequired": "Choose season",
     "treadMin": "Tread depth min. 0 mm",
     "treadMax": "Tread depth max. 20 mm",
     "damages": "Damages",
@@ -1805,7 +1806,13 @@
     "addVehicle": "Loaner vehicle",
     "searchPlaceholder": "Search loaner vehicles…",
     "rowAria": "Loaner vehicle {{name}}",
+    "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
+    "returnNotice": {
+      "next": "Next hand-over {{from}} to {{customer}}.",
+      "prepare": "Prepare (fuel, clean, check damage), then set “Available again”."
+    },
     "manage": {
+      "prepareAfterReturn": "Preparation after return",
       "showInactive": "Show retired",
       "editTitle": "Edit loaner vehicle",
       "name": "Name",
@@ -1915,6 +1922,7 @@
     "odometer": "Odometer",
     "odometerLast": "Last {{km}} km",
     "odometerLastOn": "Last {{km}} km on {{date}}",
+    "earlyHandoverConfirm": "Reservation starts on {{date}} – set start to now",
     "odometerJumpConfirm": "Over 1,000 km more than last time – reading is correct",
     "fuel": "Fuel level",
     "fuelStep": {
@@ -2006,6 +2014,7 @@
       "odometerInvalid": "Odometer invalid",
       "fuelRequired": "Fuel level missing",
       "fuelRange": "Fuel level: 0–100%",
+      "earlyHandoverUnconfirmed": "Please confirm: start moves to now",
       "licenceRequired": "Driver licence must be confirmed"
     },
     "cost": {

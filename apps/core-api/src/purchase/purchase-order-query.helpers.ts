@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { PaginatedPurchaseOrderResult } from './purchase.service.js';
@@ -56,6 +57,7 @@ export async function executeGetPurchaseOrderItems(
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: {
       items: {
+        ...PURCHASE_ORDER_ITEMS_ORDERED,
         include: { catalog_item: true },
       },
     },
@@ -101,6 +103,7 @@ export async function executeFindOnePurchaseOrder(
     include: {
       vendor: { include: { supportedBrands: true } },
       items: {
+        ...PURCHASE_ORDER_ITEMS_ORDERED,
         include: {
           catalog_item: true,
           parts_reservation: { select: JOB_RESERVATION_SELECT },
@@ -129,7 +132,7 @@ export async function executeFindAllPurchaseOrders(
       prisma.purchaseOrder.findMany({
         ...params,
         where: scopedWhere,
-        include: { vendor: true, items: true },
+        include: { vendor: true, items: PURCHASE_ORDER_ITEMS_ORDERED },
       }),
       prisma.purchaseOrder.count({
         where: scopedWhere,
@@ -141,7 +144,7 @@ export async function executeFindAllPurchaseOrders(
   const where = buildLegacyPurchaseOrderWhere(tenantId, siteId, params);
   const data = await prisma.purchaseOrder.findMany({
     where: { ...where, tenant_id: tenantId, site_id: siteId },
-    include: { vendor: true, items: true },
+    include: { vendor: true, items: PURCHASE_ORDER_ITEMS_ORDERED },
     orderBy: { createdAt: 'desc' },
   });
   return { data, total: data.length };
@@ -189,7 +192,7 @@ export async function executeFindAllPurchaseOrdersByTotal(
 
   const rows = await prisma.purchaseOrder.findMany({
     where: { id: { in: pageIds }, tenant_id: tenantId, site_id: siteId },
-    include: { vendor: true, items: true },
+    include: { vendor: true, items: PURCHASE_ORDER_ITEMS_ORDERED },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
   return {

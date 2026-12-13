@@ -1161,6 +1161,7 @@ export const createMockInventoryCount = (
   description: null,
   scope: 'SITE',
   rootLocationId: null,
+  rootLocationCode: null,
   itemIds: [],
   effectiveDate: '2026-12-05',
   blindCount: false,

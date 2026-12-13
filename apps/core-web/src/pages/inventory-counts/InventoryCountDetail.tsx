@@ -58,8 +58,14 @@ function CountHeader({ count, context, filter, onShowUncounted }: { count: Inven
             <h1 className="text-2xl font-semibold tracking-tight">{count.countNumber}</h1>
             <StatusBadge status={count.status} />
           </div>
+          {count.description ? (
+            <p className="text-base font-medium" data-testid="inventory-count-description">
+              {count.description}
+            </p>
+          ) : null}
           <p className="text-sm text-muted-foreground">
-            {t(`inventoryCounts.scope.${count.scope}`)} · {formatIsoDateOnly(count.effectiveDate)}
+            {t(`inventoryCounts.scope.${count.scope}`)}
+            {count.rootLocationCode ? ` ${count.rootLocationCode}` : ''} · {formatIsoDateOnly(count.effectiveDate)}
             {count.blindCount ? ` · ${t('inventoryCounts.detail.blind')}` : ''}
           </p>
           {count.status === 'CANCELLED' && count.cancelReason ? (
@@ -196,7 +202,7 @@ export default function InventoryCountDetail() {
         onCompleteAsZero={() => actionMutation.mutateAsync({ action: 'complete', uncountedAsZero: true })}
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
-      <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
+      <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={postOpen} onOpenChange={setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
       <InventoryCountPrintSheet count={count} />
     </div>
