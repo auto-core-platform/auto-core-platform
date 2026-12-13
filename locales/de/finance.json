@@ -832,6 +832,9 @@
         "saveFailed": "Kontaktdaten konnten nicht gespeichert werden"
       },
       "deactivate": "Deaktivieren",
+      "moreActions": "Weitere Aktionen",
+      "deleteBlockedReason_one": "Löschen nicht möglich: {{count}} verknüpfter Beleg. Stattdessen deaktivieren.",
+      "deleteBlockedReason_other": "Löschen nicht möglich: {{count}} verknüpfte Belege. Stattdessen deaktivieren.",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",

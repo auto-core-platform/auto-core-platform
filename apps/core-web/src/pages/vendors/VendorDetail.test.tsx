@@ -19,6 +19,7 @@ vi.mock('@/api/vendor-payables', () => ({
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
+  useDeleteVendor: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useVendorArticles: vi.fn(),
   useVendorBankHistory: vi.fn(),
   useVendorOpenOrders: vi.fn(),
