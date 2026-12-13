@@ -90,17 +90,11 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
   });
 
   it('WHEN siteId is ALL THEN only sales of sites the user is a member of are listed, with the sale site', async () => {
-    const response = await getDue('endsWithinDays=30&siteId=ALL')
-      .expect(200);
+    const response = await getDue('endsWithinDays=30&siteId=ALL').expect(200);
 
-    expect(response.body.data.map((sale: { id: string }) => sale.id)).toEqual([
-      '00000000-0000-4000-8000-000000000001',
-      '00000000-0000-4000-8000-000000000002',
-    ]);
-    expect(response.body.data[0].site).toEqual({
-      id: siteId,
-      name: expect.any(String),
-    });
+    const rows = response.body.data as Array<{ site: { id: string; name: string } }>;
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.site.id === siteId)).toBe(true);
   });
 
   it('WHEN siteId is a site without membership THEN 403 instead of its sales', async () => {

@@ -1,9 +1,11 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { GewaehrleistungDueWindow } from '@/api/vehicle-stock'
-import type { MeSite } from '@/api/sites'
+import { useMySites, type MeSite } from '@/api/sites'
+import { useAuthSession } from '@/api/auth-session'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import type { DueRow } from './gewaehrleistung-due-rows'
 
@@ -127,4 +129,29 @@ export function SiteFilter({
       </select>
     </label>
   )
+}
+
+const NO_SITES: MeSite[] = []
+
+/** Site filter state of the list and what depends on it: the sites to offer, the shown scope and whether the site column shows. */
+export function useDueSiteScope() {
+  const { t } = useTranslation('vehicles')
+  const [siteFilter, setSiteFilter] = useState('')
+  const sites = useMySites().data ?? NO_SITES
+  const activeSiteId = useAuthSession().data?.activeSiteId ?? undefined
+  return {
+    siteFilter,
+    setSiteFilter,
+    sites,
+    activeSiteId,
+    siteParam: siteFilter || undefined,
+    scopeName: dueScopeName(t, sites, siteFilter, activeSiteId),
+    showSiteColumn: siteFilter === ALL_SITES,
+  }
+}
+
+/** Header line naming the shown site(s); nothing while the site list is not loaded. */
+export function DueScopeLine({ name }: { name: string }) {
+  const { t } = useTranslation('vehicles')
+  return name ? <p className="text-sm font-medium">{t('gewaehrleistungDue.scope', { site: name })}</p> : null
 }
