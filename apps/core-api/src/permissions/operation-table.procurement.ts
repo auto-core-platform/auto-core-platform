@@ -1,7 +1,15 @@
-import { BACK_OFFICE, BACK_OFFICE_DEMO, op } from './operation-helpers.js';
+import {
+  BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
+  BACK_OFFICE_DEMO,
+  BACK_OFFICE_DEMO_ACCOUNTING,
+  op,
+} from './operation-helpers.js';
 import type { OperationTable } from './operation-types.js';
 
 /**
+ * Role decision (AUT-1521): ACCOUNTING reads purchase invoices and posts, cancels and pays them (clerk captures,
+ * accounting checks, posts and pays). Create, update and delete stay with back office.
  * Role decision (AUT-1554): purchase order read (list, capped count, detail, items) stays with back office and
  * DEMO. ACCOUNTING holds none, so the web hides the menu entry, closes list and detail to the no-access state
  * and offers no order action. Giving ACCOUNTING read access (invoice matching) needs a change here first.
@@ -104,22 +112,22 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ),
   'PurchaseInvoiceController.findAll': op(
     'purchase.invoice.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'PurchaseInvoiceController.cappedCount': op(
     'purchase.invoice.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'PurchaseInvoiceController.duplicateCheck': op(
     'purchase.invoice.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'PurchaseInvoiceController.findOne': op(
     'purchase.invoice.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'PurchaseInvoiceController.update': op(
@@ -136,18 +144,18 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ),
   'PurchaseInvoiceController.downloadDocument': op(
     'purchase.invoice.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'PurchaseInvoiceController.post': op(
     'purchase.invoice.post',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['fiscal_lock', 'business_state'],
   ),
   'PurchaseInvoiceController.cancel': op(
     'purchase.invoice.post',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['fiscal_lock', 'business_state'],
   ),
@@ -158,13 +166,13 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ),
   'PurchaseInvoiceController.pay': op(
     'purchase.invoice.pay',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['fiscal_lock', 'business_state'],
   ),
   'PurchaseInvoiceController.cancelPayment': op(
     'purchase.invoice.pay',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['fiscal_lock', 'business_state'],
   ),

@@ -67,6 +67,9 @@ const activePayment = {
 
 describe('PurchaseBillDetailPage (AUT-659)', () => {
   beforeEach(() => {
+    vi.mocked(purchaseInvoicesApi.usePostPurchaseInvoice).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePostPurchaseInvoice>,
+    )
     vi.mocked(purchaseInvoicesApi.usePayPurchaseInvoice).mockReturnValue(
       { mutateAsync: payMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePayPurchaseInvoice>,
     )
@@ -314,5 +317,21 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     mockQuery({ data: { ...postedBill, status: 'CANCELLED', cancelled_at: '2026-12-09T09:30:00.000Z', cancel_reason: 'x' }, isLoading: false, error: null })
     renderPage()
     expect(screen.queryByRole('button', { name: CANCEL.copyAsDraft })).not.toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens a draft THEN it is read-only with Rechnung buchen and no edit form', () => {
+    role = 'ACCOUNTING'
+    mockQuery({ data: { ...postedBill, status: 'DRAFT' } })
+    renderPage()
+    expect(screen.getByRole('button', { name: deFinance.actions.postBill })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens a posted bill THEN Zahlung erfassen is offered and no post button', () => {
+    role = 'ACCOUNTING'
+    mockQuery({ data: postedBill })
+    renderPage()
+    expect(screen.getByRole('button', { name: deFinance.actions.markAsPaid })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.postBill })).not.toBeInTheDocument()
   })
 })

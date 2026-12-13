@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useDeletePurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import {
@@ -42,6 +44,9 @@ export default function PurchaseBillsPage() {
     }, [])
 
     const navigate = useNavigate()
+    const access = useAccess()
+    const canCreate = can(access, 'purchase.invoice.create')
+    const canDelete = can(access, 'purchase.invoice.delete')
     const { queryParams, ...tableState } = useDataTableQuery({ 
         defaultPageSize: 10,
         initialSorting: [{ id: 'due_date', desc: false }] 
@@ -177,9 +182,11 @@ export default function PurchaseBillsPage() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('purchaseBills.list.title')}</h1>
                 </div>
-                <Button onClick={() => navigate('/purchase-bills/new')}>
-                    <Plus className="mr-2 h-4 w-4" /> {t('purchaseBills.list.create')}
-                </Button>
+                {canCreate && (
+                    <Button onClick={() => navigate('/purchase-bills/new')}>
+                        <Plus className="mr-2 h-4 w-4" /> {t('purchaseBills.list.create')}
+                    </Button>
+                )}
             </div>
 
             <DataTable
@@ -206,7 +213,7 @@ export default function PurchaseBillsPage() {
                 rowBehaviour={{
                   onRowClick: handleRowClick,
                   getRowContextActions: (row) =>
-                    row.status === 'DRAFT'
+                    row.status === 'DRAFT' && canDelete
                       ? [
                           {
                             label: t('actions.delete'),

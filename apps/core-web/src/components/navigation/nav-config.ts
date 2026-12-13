@@ -347,7 +347,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.purchaseBills',
         to: APP_ROUTE_PATHS.purchaseBills,
         icon: ReceiptText,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'purchase.invoice.read'),
         isActive: (pathname) => pathname.startsWith('/purchase-bills') || pathname.startsWith('/purchase-invoices'),
       },
     ],
