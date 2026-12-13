@@ -28,18 +28,12 @@ describe('Bay name uniqueness (AUT-2152 e2e)', () => {
   let tokenA: string;
   let tokenB: string;
 
-  const create = (
-    token: string,
-    tenant: TestTenantResult,
-    name: string,
-    siteId?: string,
-  ) =>
+  const create = (token: string, tenant: TestTenantResult, name: string) =>
     request(app.getHttpServer())
       .post(BAYS)
       .set({
         Authorization: `Bearer ${token}`,
         'x-tenant-id': tenant.tenantId,
-        ...(siteId ? { 'x-site-id': siteId } : {}),
       })
       .send({ name });
 
@@ -94,10 +88,10 @@ describe('Bay name uniqueness (AUT-2152 e2e)', () => {
   });
 
   it('rejects a name that differs only by case or surrounding whitespace with a 409 field error', async () => {
-    await create(tokenA, tenantA, 'Bühne 3', mainSiteId).expect(201);
+    await create(tokenA, tenantA, 'Bühne 3').expect(201);
 
     for (const name of ['bühne 3', ' BÜHNE 3 ']) {
-      const res = await create(tokenA, tenantA, name, mainSiteId).expect(409);
+      const res = await create(tokenA, tenantA, name).expect(409);
       expect(res.body).toMatchObject({
         code: 'BAY_NAME_EXISTS',
         field: 'name',
@@ -106,7 +100,11 @@ describe('Bay name uniqueness (AUT-2152 e2e)', () => {
   });
 
   it('allows the same name at another site and in another tenant', async () => {
-    await create(tokenA, tenantA, 'bühne 3', otherSiteId).expect(201);
+    await prisma.user.update({
+      where: { firebaseUid: tenantA.firebaseUid },
+      data: { active_site_id: otherSiteId },
+    });
+    await create(tokenA, tenantA, 'bühne 3').expect(201);
     await create(tokenB, tenantB, 'BÜHNE 3').expect(201);
   });
 });

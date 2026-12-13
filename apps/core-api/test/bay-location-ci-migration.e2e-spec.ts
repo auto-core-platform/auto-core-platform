@@ -67,7 +67,7 @@ describe('AUT-2152 bay name / location code migration (e2e)', () => {
         tenant.tenantId,
       );
       await prisma.$executeRawUnsafe(
-        `DELETE FROM storage_locations WHERE tenant_id = $1 AND code LIKE 'ZZ-%'`,
+        `DELETE FROM storage_locations WHERE tenant_id = $1 AND code ILIKE 'zz-%'`,
         tenant.tenantId,
       );
     }
@@ -161,7 +161,7 @@ describe('AUT-2152 bay name / location code migration (e2e)', () => {
     for (const sql of NORMALISE) await prisma.$executeRawUnsafe(sql);
 
     const codes = await prisma.$queryRawUnsafe<{ code: string }[]>(
-      `SELECT code FROM storage_locations WHERE code LIKE 'ZZ-%' OR code LIKE 'zz-%'`,
+      `SELECT code FROM storage_locations WHERE code ILIKE 'zz-%' ORDER BY code`,
     );
     expect(codes.map((row) => row.code)).toEqual(['ZZ-1', 'ZZ-1']);
     const bays = await prisma.$queryRawUnsafe<{ name: string }[]>(
