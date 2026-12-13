@@ -5,9 +5,11 @@ import { LocationService } from './location.service.js';
 describe('LocationService', () => {
   it('lists only locations owned by the active site', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
+    const groupBy = jest.fn().mockResolvedValue([]);
     const service = new LocationService(
       {
         storageLocation: { findMany },
+        inventoryStock: { groupBy },
       } as never,
       {
         getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -34,8 +36,9 @@ describe('LocationService', () => {
 
   it('lists inactive locations too when the settings page asks for them', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
+    const groupBy = jest.fn().mockResolvedValue([]);
     const service = new LocationService(
-      { storageLocation: { findMany } } as never,
+      { storageLocation: { findMany }, inventoryStock: { groupBy } } as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-wien') } as never,
     );
@@ -50,6 +53,42 @@ describe('LocationService', () => {
           is_system: false,
           deletedAt: null,
         },
+      }),
+    );
+  });
+
+  it('reports countable positions only for bins with stock on hand above 0', async () => {
+    const rows = [
+      { id: 'emptied', _count: { children: 0, stocks: 2 } },
+      { id: 'full', _count: { children: 0, stocks: 1 } },
+    ];
+    const groupBy = jest
+      .fn()
+      .mockResolvedValue([{ location_id: 'full', _count: { _all: 1 } }]);
+    const service = new LocationService(
+      {
+        storageLocation: { findMany: jest.fn().mockResolvedValue(rows) },
+        inventoryStock: { groupBy },
+      } as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-wien') } as never,
+    );
+
+    const result = await service.findAll();
+
+    expect(
+      result.map((l) => [l.id, l._count.stocks, l._count.countableStocks]),
+    ).toEqual([
+      ['emptied', 2, 0],
+      ['full', 1, 1],
+    ]);
+    expect(groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          quantity_on_hand: { gt: 0 },
+          tenant_id: 'tenant-1',
+          site_id: 'site-wien',
+        }),
       }),
     );
   });

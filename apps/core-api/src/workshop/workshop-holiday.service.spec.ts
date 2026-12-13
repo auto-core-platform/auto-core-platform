@@ -111,17 +111,22 @@ describe('WorkshopHolidayService', () => {
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([
       {
         id: 'h-existing',
+        name: 'Heiligabend verkürzt',
         observed_on: new Date('2026-12-24T00:00:00.000Z'),
         repeats_annually: false,
       },
     ]);
 
-    await expect(
-      service.createHoliday({
-        name: 'Duplicate',
-        observedOn: '2026-12-24',
-      }),
-    ).rejects.toBeInstanceOf(ConflictException);
+    const error: unknown = await service
+      .createHoliday({ name: 'Duplicate', observedOn: '2026-12-24' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'WORKSHOP_HOLIDAY_DATE_TAKEN',
+      existingName: 'Heiligabend verkürzt',
+      existingDate: '24.12.2026',
+    });
   });
 
   it('rejects an annual holiday that collides with a one-off month-day', async () => {

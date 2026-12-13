@@ -60,6 +60,9 @@ describe('InfoHint guard', () => {
         'dataImport.consent.description',
         'dataImport.source.templateFieldsInfo',
         'dataImport.source.templateFields',
+        'dataImport.source.templateRequired',
+        'dataImport.source.templateAllowedValues',
+        'dataImport.source.templateDateFormat',
       ],
       'components/settings/legal-entities-settings-tab.tsx': [
         'legalEntities.profile.mappings.description',

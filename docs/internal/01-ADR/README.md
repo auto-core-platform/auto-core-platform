@@ -52,5 +52,7 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0042 | Public API Write Scopes, Human-Gated Applies and Signed Webhooks       | Proposed | 2026-12-04                      | [2026-12-04-public-api-write-scopes-and-webhooks.md](2026-12-04-public-api-write-scopes-and-webhooks.md)           |
 | ADR-0043 | Receivables (Open Items) and Dunning Contract                          | Proposed | 2026-12-04                      | [2026-12-04-receivables-and-dunning.md](2026-12-04-receivables-and-dunning.md)                                     |
 | ADR-0044 | autoscan Warehouse Scanner Integration via the DMS SOAP Contract       | Accepted | 2026-12-05 (amended 2026-12-11) | [2026-12-05-autoscan-scanner-integration.md](2026-12-05-autoscan-scanner-integration.md)                           |
+| ADR-0045 | Pure Date Values (Document Dates) Are Calendar Days, Never Instants    | Accepted | 2026-12-13                      | [2026-12-13-pure-date-values.md](2026-12-13-pure-date-values.md)                                                   |
+| ADR-0046 | Workshop Board Columns Stay Without CSS Containment                    | Accepted | 2026-12-13                      | [2026-12-13-workshop-board-column-containment-no-ship.md](2026-12-13-workshop-board-column-containment-no-ship.md) |
 
-Next free number: **ADR-0045**.
+Next free number: **ADR-0047**.

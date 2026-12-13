@@ -101,8 +101,16 @@ export function VoiceTranslationSettingsTab() {
     <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSave} className='space-y-4'>
+          <p className='text-sm text-muted-foreground'>
+            {t('voiceTranslation.purpose')}
+          </p>
           <div className='grid gap-2'>
-            <Label htmlFor='voice-target-language'>{t('voiceTranslation.targetLanguage')}</Label>
+            <div className='flex items-center gap-1.5'>
+              <Label htmlFor='voice-target-language'>{t('voiceTranslation.targetLanguage')}</Label>
+              <InfoHint label={t('voiceTranslation.targetLanguageInfoAria')}>
+                {t('voiceTranslation.targetLanguageHint')}
+              </InfoHint>
+            </div>
             <Select
               value={formState.targetLanguageCode}
               onValueChange={(value) =>
@@ -123,7 +131,10 @@ export function VoiceTranslationSettingsTab() {
           </div>
 
           <div className='grid gap-2 max-w-md'>
-            <Label htmlFor='voice-google-project'>{t('voiceTranslation.projectId')}</Label>
+            <div className='flex items-center gap-1.5'>
+              <Label htmlFor='voice-google-project'>{t('voiceTranslation.projectId')}</Label>
+              <InfoHint label={t('voiceTranslation.projectIdInfoAria')}>{t('voiceTranslation.projectIdHint')}</InfoHint>
+            </div>
             <Input
               id='voice-google-project'
               value={formState.googleProjectId}
@@ -135,7 +146,10 @@ export function VoiceTranslationSettingsTab() {
           </div>
 
           <div className='grid gap-2 max-w-md'>
-            <Label htmlFor='voice-google-location'>{t('voiceTranslation.location')}</Label>
+            <div className='flex items-center gap-1.5'>
+              <Label htmlFor='voice-google-location'>{t('voiceTranslation.location')}</Label>
+              <InfoHint label={t('voiceTranslation.locationInfoAria')}>{t('voiceTranslation.locationHint')}</InfoHint>
+            </div>
             <Input
               id='voice-google-location'
               value={formState.googleLocation}

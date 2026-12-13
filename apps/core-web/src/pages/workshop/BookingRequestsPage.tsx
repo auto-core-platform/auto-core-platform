@@ -26,11 +26,20 @@ import {
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
-import { useAcceptFlow } from '@/features/workshop/booking-requests/use-accept-flow'
+import { activeOrderToastOptions, useAcceptFlow } from '@/features/workshop/booking-requests/use-accept-flow'
 import { filterBookingRequests } from '@/lib/booking-request-match'
 import { BookingRequestSearchField } from './booking-request-search'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatSlotRange } from '@/lib/format'
+import {
+  bookingRequestHoldRemainingMs,
+  formatHoldRemaining,
+  isBookingRequestHoldExpired,
+  isBookingRequestHoldUrgent,
+  sortByHoldExpiry,
+  useNowTick,
+} from '@/features/booking-requests/booking-request-time'
+import { BookingRequestsEmpty, BookingRequestsLoadError } from '@/components/workshop/BookingRequestsStates'
 import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
 import { contactHref } from '@/components/contact/contact-href'
 
@@ -69,17 +78,33 @@ function RequestContact({ request }: { request: Pick<BookingRequestItem, 'phone'
   )
 }
 
+function HoldRemaining({ request, now }: { request: BookingRequestItem; now: number }) {
+  const { t } = useTranslation('workshop')
+  if (isBookingRequestHoldExpired(request, now)) {
+    return <span className="font-medium">{t('bookingRequests.expired')}</span>
+  }
+  const urgent = isBookingRequestHoldUrgent(request, now)
+  return (
+    <span className={urgent ? 'font-medium text-destructive' : undefined} data-urgent={urgent}>
+      {t('bookingRequests.expiresIn', { duration: formatHoldRemaining(bookingRequestHoldRemainingMs(request, now)) })}
+    </span>
+  )
+}
+
 function RequestCard({
   request,
   buttonProps,
+  now,
 }: {
   request: BookingRequestItem
   buttonProps: ButtonProps
+  now: number
 }) {
   const { t } = useTranslation('workshop')
   const shared = buttonProps
+  const expired = isBookingRequestHoldExpired(request, now)
   return (
-    <Card data-testid="booking-request-card">
+    <Card data-testid="booking-request-card" data-expired={expired} className={expired ? 'border-dashed bg-muted' : undefined}>
       <CardContent className="space-y-3 pt-6">
         <div className="min-w-0">
           <p className="break-words font-medium">{request.customerName}</p>
@@ -97,7 +122,7 @@ function RequestCard({
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.slot')}</dt>
             <dd>
-              {formatDateTime(request.slotStartAt)} – {formatDateTime(request.slotEndAt)}
+              {formatSlotRange(request.slotStartAt, request.slotEndAt)}
             </dd>
           </div>
           {request.bayName ? (
@@ -108,11 +133,14 @@ function RequestCard({
           ) : null}
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.holdUntil')}</dt>
-            <dd>{formatDateTime(request.holdExpiresAt)}</dd>
+            <dd>
+              {formatDateTime(request.holdExpiresAt)} · <HoldRemaining request={request} now={now} />
+            </dd>
           </div>
           {request.message ? <dd className="break-words">{request.message}</dd> : null}
         </dl>
         <OpenOrderNotice order={request.openOrder} />
+        {expired ? null : (
         <div className="flex flex-wrap gap-2">
           <RegistryActionByIdButton
             {...shared}
@@ -138,6 +166,7 @@ function RequestCard({
             label={t('bookingRequests.reject')}
           />
         </div>
+        )}
       </CardContent>
     </Card>
   )
@@ -148,14 +177,17 @@ type RequestItem = NonNullable<ReturnType<typeof useBookingRequests>['data']>[nu
 async function runDecision(
   target: RequestItem | undefined,
   mutate: (id: string) => Promise<unknown>,
-  messages: { ok: string; failed: string; done: () => void },
+  messages: { ok: string; failed: string; done: () => void; orderLabel: string; navigate: (to: string) => void },
 ) {
   if (!target) return
   try {
     await mutate(target.id)
     toast.success(messages.ok)
   } catch (error: unknown) {
-    toast.error(getErrorMessage(error, messages.failed))
+    toast.error(
+      getErrorMessage(error, messages.failed),
+      activeOrderToastOptions(error, messages.orderLabel, messages.navigate),
+    )
   } finally {
     messages.done()
   }
@@ -166,35 +198,45 @@ function RequestList({
   items,
   searching,
   buttonProps,
+  now,
+  onShowHistory,
 }: {
   requests: ReturnType<typeof useBookingRequests>
   items: RequestItem[]
   searching: boolean
   buttonProps: ButtonProps
+  now: number
+  onShowHistory: () => void
 }) {
   const { t } = useTranslation('workshop')
   if (requests.isError && !requests.data) {
-    return (
-      <div role="alert" className="rounded-xl border p-6 text-sm text-destructive">
-        <p>{t('bookingRequests.loadFailed')}</p>
-      </div>
-    )
+    return <BookingRequestsLoadError onRetry={() => void requests.refetch()} />
   }
   if (!requests.data) return <Skeleton className="h-40 w-full rounded-xl" />
+  if (items.length === 0 && !searching) {
+    return <BookingRequestsEmpty access={buttonProps.access} onShowHistory={onShowHistory} />
+  }
   if (items.length === 0) {
     return (
       <Empty className="rounded-xl border">
-        <EmptyDescription>{t(searching ? 'bookingRequests.noMatch' : 'bookingRequests.empty')}</EmptyDescription>
+        <EmptyDescription>{t('bookingRequests.noMatch')}</EmptyDescription>
       </Empty>
     )
   }
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {items.map((request) => (
-        <RequestCard key={request.id} request={request} buttonProps={buttonProps} />
+        <RequestCard key={request.id} request={request} buttonProps={buttonProps} now={now} />
       ))}
     </div>
   )
+}
+
+/** The search hits, soonest hold first, and the clock that keeps their remaining time true. */
+function useVisibleRequests(items: RequestItem[], q: string) {
+  const now = useNowTick()
+  const visibleItems = useMemo(() => sortByHoldExpiry(filterBookingRequests(items, q), now), [items, q, now])
+  return { now, visibleItems }
 }
 
 export default function BookingRequestsPage() {
@@ -208,7 +250,7 @@ export default function BookingRequestsPage() {
   const { rejectId, draft, setDraft, open: openReject, close: closeReject } = useRejectDraft()
 
   const items = useMemo(() => requests.data ?? [], [requests.data])
-  const visibleItems = useMemo(() => filterBookingRequests(items, view.q), [items, view.q])
+  const { now, visibleItems } = useVisibleRequests(items, view.q)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
@@ -233,6 +275,8 @@ export default function BookingRequestsPage() {
       ok: t('bookingRequests.rejected'),
       failed: t('bookingRequests.rejectFailed'),
       done: closeReject,
+      orderLabel: t('bookingRequests.openOrderAction'),
+      navigate,
     })
 
   const buttonProps: ButtonProps = {
@@ -266,7 +310,14 @@ export default function BookingRequestsPage() {
         </TabsList>
         <TabsContent value="open" className="mt-4 space-y-4">
           <BookingRequestSearchField value={view.draft} onChange={view.setDraft} />
-          <RequestList requests={requests} items={visibleItems} searching={view.q.trim() !== ''} buttonProps={buttonProps} />
+          <RequestList
+            requests={requests}
+            items={visibleItems}
+            searching={view.q.trim() !== ''}
+            buttonProps={buttonProps}
+            now={now}
+            onShowHistory={() => view.setTab('done')}
+          />
         </TabsContent>
         <TabsContent value="done" className="mt-4 space-y-4">
           <BookingRequestDoneTab q={view.q} draft={view.draft} onDraft={view.setDraft} />

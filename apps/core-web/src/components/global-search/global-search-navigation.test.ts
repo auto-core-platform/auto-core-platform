@@ -150,6 +150,12 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(techItems).not.toContain(href)
   })
 
+  it('WHEN the user types "Inventur" THEN the page Inventuren is offered for roles with stock.count.read (AUT-2132)', async () => {
+    await ensureNamespaceLoaded('nav')
+    const found = getPaletteSections(context('OWNER'), 'Inventur').flatMap((section) => hrefs(section))
+    expect(found).toContain('/inventory-counts')
+  })
+
   it.each([
     ['Neuer Kundenauftrag', '/sales-orders/new'],
     ['Auftrag anlegen', '/sales-orders/new'],
@@ -387,7 +393,7 @@ describe('palette entries of the planner header (AUT-2081)', () => {
 
 describe('palette planner entries keep the shown date (AUT-2081)', () => {
   it('WHEN the palette opens on the planner THEN the links keep date and view', () => {
-    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, {
       pathname: '/workshop/planner',
       search: '?date=2026-09-15&view=week',
     }).flatMap((section) => hrefs(section))
@@ -395,7 +401,7 @@ describe('palette planner entries keep the shown date (AUT-2081)', () => {
   })
 
   it('WHEN the palette opens on another page THEN the links carry no date', () => {
-    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, {
       pathname: '/customers',
       search: '?date=2026-09-15',
     }).flatMap((section) => hrefs(section))

@@ -60,6 +60,48 @@ describe('LaborPackagesSection', () => {
   })
 })
 
+describe('LaborPackagesSection columns and filter', () => {
+  const item = (type: string) => ({ id: 'i', type, quantity: '1' })
+  const pkg = (code: string, version: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+    id: code, code, name: code, is_active: true, versions: [{ id: `v-${code}`, version: 1, items: [item('LABOR'), item('PART')], ...version }], ...extra,
+  })
+
+  it('shows price, validity, item count and brand per package', () => {
+    state.items = [
+      pkg('FIX', { valid_from: '2020-01-01', valid_to: null, fixed_price_net: '99.00', fit_make: 'Cupra' }),
+      pkg('CALC', { valid_from: '2020-01-01', valid_to: '2020-12-31', fixed_price_net: null }),
+    ]
+    renderSection()
+    const fix = screen.getByTestId('labor-package-meta-FIX').textContent ?? ''
+    expect(fix).toContain('Festpreis')
+    expect(fix).toContain('01.01.2020 – offen')
+    expect(fix).toContain('2 Positionen')
+    expect(fix).toContain('Cupra')
+    const calc = screen.getByTestId('labor-package-meta-CALC').textContent ?? ''
+    expect(calc).toContain('Preis berechnet')
+    expect(calc).toContain('01.01.2020 – 31.12.2020')
+    expect(calc).toContain('Alle Marken')
+  })
+
+  it('filters to currently valid packages and shows an empty state', () => {
+    state.items = [
+      pkg('NOW', { valid_from: '2020-01-01', valid_to: null }),
+      pkg('OLD', { valid_from: '2020-01-01', valid_to: '2020-12-31' }),
+    ]
+    renderSection()
+    fireEvent.click(screen.getByTestId('labor-packages-filter-current'))
+    expect(screen.getByTestId('labor-package-NOW')).toBeTruthy()
+    expect(screen.queryByTestId('labor-package-OLD')).toBeNull()
+  })
+
+  it('shows the filtered empty state when nothing is currently valid', () => {
+    state.items = [pkg('OLD', { valid_from: '2020-01-01', valid_to: '2020-12-31' })]
+    renderSection()
+    fireEvent.click(screen.getByTestId('labor-packages-filter-current'))
+    expect(screen.getByTestId('labor-packages-empty').textContent).toBe('Keine aktuell gültigen Pakete')
+  })
+})
+
 describe('LaborPackagesSection permissions', () => {
   it('WHEN the member lacks labor.operation.manage THEN no create button is rendered', () => {
     access.role = 'ACCOUNTING'

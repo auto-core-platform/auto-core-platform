@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export const ORDER_FOR_ESTIMATE_SELECT = {
   id: true,
@@ -16,7 +17,7 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
       id: true,
       cost_bearer: true,
       line_items: {
-        orderBy: { createdAt: 'asc' },
+        orderBy: WORKSHOP_LINE_ITEM_ORDER,
         select: {
           id: true,
           type: true,

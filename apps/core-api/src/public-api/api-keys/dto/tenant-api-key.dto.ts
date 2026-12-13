@@ -116,6 +116,15 @@ export class TenantApiKeyResponseDto {
 
   @ApiPropertyOptional({
     type: String,
+    format: 'email',
+    nullable: true,
+    description:
+      'Who revoked the key. Null while the key is not revoked or when the user no longer exists.',
+  })
+  revokedByEmail?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
     format: 'uuid',
     nullable: true,
     description: 'Set when the key was renewed: the id of its successor.',

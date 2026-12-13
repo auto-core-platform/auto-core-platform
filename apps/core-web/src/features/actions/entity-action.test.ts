@@ -1,3 +1,4 @@
+import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
@@ -74,7 +75,7 @@ import {
   createTyreStorageListActions,
   createTyreSwapAction,
 } from './tyre-set-row-actions'
-import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
+import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountFinishAction, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import {
   createStockTransferCreateAction,
   createStockTransferDetailActions,
@@ -124,6 +125,7 @@ import {
 } from './vehicle-stock-actions'
 import { createPlannerNavActions } from './planner-nav-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
+import { createWorkshopKpiExportActions } from './workshop-kpi-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
@@ -220,6 +222,7 @@ describe('entity action registry helpers', () => {
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
+      createToteSlipPrintAction('Print'),
       createWorkOrderLoanerBookAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       ...(['customer', 'vehicle', 'invoice', 'workshop_order'] as const).map((record) => createAuditHistoryAction(record, 'History')),
@@ -240,6 +243,7 @@ describe('entity action registry helpers', () => {
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),
       createInventoryCountAddLineAction(passthroughT as TFunction<'inventory'>),
+      createInventoryCountFinishAction(passthroughT as TFunction<'inventory'>),
       createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
       createStockTransferSwitchSiteAction(passthroughT as TFunction<'inventory'>, null),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
@@ -297,6 +301,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
+      ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),

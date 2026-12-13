@@ -11,7 +11,11 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CostBearer, LoanerBookingStatus } from '@prisma/client';
+import {
+  CostBearer,
+  LoanerBookingStatus,
+  LoanerVehicleStatus,
+} from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
 
 export const LOANER_RETURN_COST_BEARERS = [
@@ -94,6 +98,14 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsBoolean()
   confirmOdometerJump?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Confirms a hand-over well before the planned start; the start moves to now.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmEarlyHandover?: boolean;
 
   @ApiProperty({ minimum: 0, maximum: 100 })
   @IsInt()
@@ -384,6 +396,12 @@ export class LoanerBookingResponseDto {
   })
   newDamageCount?: number;
 
+  @ApiPropertyOptional({
+    enum: LoanerVehicleStatus,
+    description: 'Set on return: status of the vehicle after the return.',
+  })
+  vehicleStatus?: LoanerVehicleStatus;
+
   @ApiPropertyOptional({ type: () => LoanerBookingCustomerSummaryDto })
   customer?: LoanerBookingCustomerSummaryDto;
 
@@ -397,4 +415,65 @@ export class LoanerBookingResponseDto {
 export class LoanerBookingListResponseDto {
   @ApiProperty({ type: [LoanerBookingResponseDto] })
   data!: LoanerBookingResponseDto[];
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Cursor of the next page; null on the last page.',
+  })
+  nextCursor?: string | null;
+}
+
+export class LoanerBookingListQueryDto {
+  @ApiPropertyOptional({ description: 'Only bookings of this loaner vehicle.' })
+  @IsOptional()
+  @IsUUID()
+  loanerVehicleId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Only bookings that end at or after this time.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  from?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Only bookings that start at or before this time.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  to?: string;
+
+  @ApiPropertyOptional({
+    enum: LoanerBookingStatus,
+    isArray: true,
+    description: 'Comma separated statuses.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.split(',').filter(Boolean) : value,
+  )
+  @IsIn(Object.values(LoanerBookingStatus), { each: true })
+  status?: LoanerBookingStatus[];
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 200,
+    description: 'Page size; without it the whole matching list is returned.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === undefined ? value : Number(value),
+  )
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+
+  @ApiPropertyOptional({ description: 'nextCursor of the previous page.' })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
 }

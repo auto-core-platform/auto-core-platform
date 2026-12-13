@@ -15,6 +15,7 @@ vi.mock('@/api/workshop', () => ({
   useWorkshopOrders: () => ({ isLoading: false, isError: false, data: { data: [] } }),
 }))
 vi.mock('@/api/workshop-estimates', () => ({
+  draftPreviewState: () => ({ total: null, hasNoLines: false }),
   useWorkshopEstimateVersion: () => ({ isLoading: false }),
   useWorkshopOrderEstimate: () => ({ isLoading: false }),
 }))

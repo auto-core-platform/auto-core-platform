@@ -5,6 +5,7 @@ import {
   IsUrl,
   ValidateIf,
   IsBoolean,
+  IsInt,
   MaxLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -60,10 +61,23 @@ export class UpdateBrandDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   @ValidateIf(
     (o: { logoUrl?: string | null }) =>
       o.logoUrl !== '' && o.logoUrl !== null && o.logoUrl !== undefined,
   )
   @IsUrl()
   logoUrl?: string;
+}
+
+export class MergeBrandDto {
+  @ApiProperty({
+    description: 'Brand that receives all links and the old name as alias',
+  })
+  @IsInt()
+  targetBrandId!: number;
 }

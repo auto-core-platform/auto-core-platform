@@ -43,6 +43,7 @@ import {
 } from './workshop-intake.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
+import { ORDER_ESTIMATE_STATE_INCLUDE } from './workshop-order-estimate-state.js';
 import { customerNameTermWhere } from './workshop-customer-name-search.helpers.js';
 
 describe('workshop-intake.helpers', () => {
@@ -1712,6 +1713,30 @@ describe('workshop-intake.helpers', () => {
       ).toEqual({ select: { ean: true, unit: true } });
     });
 
+    it('findOne carries the mechanic name and the KVA-Stand for the peek (AUT-2035)', async () => {
+      const findFirst = jest.fn().mockResolvedValue({
+        id: 'wo-1',
+        order_number: 'WO-1',
+        tasks: [],
+        mechanic: { name: 'Max Mechaniker' },
+        estimates: [],
+      });
+
+      const result = await executeFindOneWorkshopOrder(
+        { workshopOrder: { findFirst } } as any,
+        'tenant-1',
+        'site-1',
+        'wo-1',
+      );
+
+      expect(result.mechanic_name).toBe('Max Mechaniker');
+      expect(result.estimateState).toBeNull();
+      expect(findFirst.mock.calls[0][0].include.mechanic).toEqual({ select: { name: true } });
+      expect(findFirst.mock.calls[0][0].include.estimates).toEqual(
+        ORDER_ESTIMATE_STATE_INCLUDE.estimates,
+      );
+    });
+
     it('throws NotFoundException when order not found in findOne', async () => {
       const prisma = {
         workshopOrder: {
@@ -1726,7 +1751,7 @@ describe('workshop-intake.helpers', () => {
   });
 
   describe('executeSearchWorkshop', () => {
-    const buildPrisma = (orders: unknown[]) =>
+    const buildPrisma = (orders: unknown[], finished: unknown[] = []) =>
       ({
         vehicle: {
           findMany: jest.fn().mockResolvedValue([{ id: 'v-1' }, { id: 'v-2' }]),
@@ -1738,7 +1763,15 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue([{ id: 'c-1', vehicles: [{ id: 'v-1' }] }]),
           count: jest.fn().mockResolvedValue(1),
         },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue(orders) },
+        workshopOrder: {
+          findMany: jest.fn(({ where }: any) =>
+            Promise.resolve(
+              where.status.in.includes(WorkshopOrderStatus.COMPLETED)
+                ? finished
+                : orders,
+            ),
+          ),
+        },
       }) as any;
 
     it('searches vehicles and customers and returns paginated result', async () => {
@@ -1814,6 +1847,41 @@ describe('workshop-intake.helpers', () => {
       expect(result.data.customers[0].vehicles?.[0].active_order).toMatchObject(
         { id: 'wo-near' },
       );
+    });
+
+    it('attaches the newest finished order as last visit, null without one', async () => {
+      const newest = new Date('2026-05-02T08:00:00Z');
+      const prisma = buildPrisma(
+        [],
+        [
+          { vehicle_id: 'v-1', updatedAt: newest, odometer: 120500 },
+          { vehicle_id: 'v-1', updatedAt: new Date('2025-01-01'), odometer: 90000 },
+        ],
+      );
+      const result = await executeSearchWorkshop(prisma, 't1', 's', 'x');
+
+      expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 't1',
+            site_id: 's',
+            vehicle_id: { in: ['v-1', 'v-2'] },
+            status: {
+              in: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+            },
+          },
+          orderBy: { updatedAt: 'desc' },
+        }),
+      );
+      expect(result.data.vehicles[0].last_visit).toEqual({
+        date: newest,
+        odometer: 120500,
+      });
+      expect(result.data.vehicles[1].last_visit).toBeNull();
+      expect(result.data.customers[0].vehicles?.[0].last_visit).toEqual({
+        date: newest,
+        odometer: 120500,
+      });
     });
 
     it('prefers a started order over a scheduled one', async () => {

@@ -37,11 +37,11 @@ function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFo
         </DialogHeader>
         <div className='space-y-4'>
           <div className='space-y-2'>
-            <Label>{t('loaner.customer')}</Label>
+            <Label id='loaner-booking-customer-label'>{t('loaner.customer')}</Label>
             {editing ? (
               <p className='text-base font-medium md:text-sm'>{getLoanerBookingCustomerLabel(editing)}</p>
             ) : (
-              <CustomerSearch value={form.customer} onChange={form.setCustomer} />
+              <CustomerSearch value={form.customer} onChange={form.setCustomer} labelledBy='loaner-booking-customer-label' />
             )}
           </div>
           <LoanerBookingOrderField

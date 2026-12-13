@@ -26,6 +26,7 @@ import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIn
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
+import { OrderEstimateHeadBadge } from './OrderEstimateHeadBadge'
 import { OrderLoanerActions } from './OrderLoanerActions'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
@@ -163,6 +164,7 @@ export function OrderTopBar({
               ) : null}
               <OrderOnlineRequestBadge order={order} />
               <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
+              <OrderEstimateHeadBadge orderId={order.id} />
               <OrderLoanerActions order={order} customerName={customerName} />
               <OrderTopBarCatalogBanners
                 catalogSearchSession={catalogSearchSession}
@@ -344,7 +346,7 @@ export function CustomerVehicleInfo({
           <CardTitle className='text-base font-semibold'>{t('orderHeader.orderInfo')}</CardTitle>
         </CardHeader>
         <CardContent className='space-y-4 text-sm'>
-          <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+          <div className='grid grid-cols-1 gap-4'>
             <div>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.assignedTech')}</div>
               <AssignedTechField

@@ -273,6 +273,10 @@ describe('Tyre storage (e2e)', () => {
       prepareLeadWorkingDays: 3,
     });
 
+    const badDay = await put({ summerSwapMonth: 2, summerSwapDay: 31 }).expect(
+      422,
+    );
+    expect(badDay.body.code).toBe('TYRE_SWAP_DAY_INVALID');
     await put({ prepareLeadWorkingDays: 0 }).expect(400);
     await put({ prepareLeadWorkingDays: 11 }).expect(400);
 
@@ -527,6 +531,50 @@ describe('Tyre storage (e2e)', () => {
     clock.setOverride(null);
 
     expect(createRes.body.plannedSwapOn).toBe('2027-10-01');
+  });
+
+  it('rejects blank label, past swap date and invalid DOT codes on create and update', async () => {
+    const base = {
+      customerId,
+      locationId: storageLocationId,
+      season: 'WINTER',
+    };
+    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const post = (body: object) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...base, ...body });
+
+    const blank = await post({ label: '   ' }).expect(400);
+    expect(blank.body.code).toBe('TYRE_SET_LABEL_REQUIRED');
+    const past = await post({ label: 'x', plannedSwapOn: twoDaysAgo }).expect(
+      400,
+    );
+    expect(past.body.code).toBe('TYRE_SET_SWAP_DATE_PAST');
+    const dot = await post({ label: 'x', dotCodes: ['xx', '9999'] }).expect(
+      400,
+    );
+    expect(dot.body.code).toBe('TYRE_DOT_INVALID_FORMAT');
+
+    const created = await post({ label: '  Trimmed  ' }).expect(201);
+    expect(created.body.label).toBe('Trimmed');
+    const patch = (body: object) =>
+      request(app.getHttpServer())
+        .patch(`/api/tyre-sets/${created.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    expect((await patch({ label: ' ' }).expect(400)).body.code).toBe(
+      'TYRE_SET_LABEL_REQUIRED',
+    );
+    expect(
+      (await patch({ plannedSwapOn: twoDaysAgo }).expect(400)).body.code,
+    ).toBe('TYRE_SET_SWAP_DATE_PAST');
+    expect((await patch({ dotCodes: ['xx'] }).expect(400)).body.code).toBe(
+      'TYRE_DOT_INVALID_FORMAT',
+    );
   });
 
   it('isolates sets by active site', async () => {
@@ -1161,26 +1209,47 @@ describe('Tyre storage (e2e)', () => {
     ['/api/tyre-sets/due-for-swap/export', 'TECH'],
     ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
     [`/api/tyre-sets/resolve?code=${randomUUID()}`, 'ACCOUNTING'],
-  ] as const)(
-    'returns 403 for GET %s as %s',
-    async (path, role) => {
+    [`/api/tyre-sets/by-vehicle/${randomUUID()}`, 'ACCOUNTING'],
+  ] as const)('returns 403 for GET %s as %s', async (path, role) => {
+    await tenantPrisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId, user_id: userId },
+      data: { role },
+    });
+    try {
+      await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(403);
+    } finally {
       await tenantPrisma.tenantMember.updateMany({
         where: { tenant_id: tenantId, user_id: userId },
-        data: { role },
+        data: { role: 'ADMIN' },
       });
-      try {
-        await request(app.getHttpServer())
-          .get(path)
-          .set('Authorization', `Bearer ${authToken}`)
-          .expect(403);
-      } finally {
-        await tenantPrisma.tenantMember.updateMany({
-          where: { tenant_id: tenantId, user_id: userId },
-          data: { role: 'ADMIN' },
-        });
-      }
-    },
-  );
+    }
+  });
+
+  it('lets TECH read the sets of a vehicle', async () => {
+    await tenantPrisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId, user_id: userId },
+      data: { role: 'TECH' },
+    });
+    try {
+      const res = await request(app.getHttpServer())
+        .get(`/api/tyre-sets/by-vehicle/${vehicleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(
+        res.body.data.every(
+          (row: { vehicleId: string }) => row.vehicleId === vehicleId,
+        ),
+      ).toBe(true);
+    } finally {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'ADMIN' },
+      });
+    }
+  });
 
   it('lets SALES export the due CSV', async () => {
     await tenantPrisma.tenantMember.updateMany({
@@ -1541,7 +1610,9 @@ describe('Tyre storage (e2e)', () => {
       const first = await create('Number one');
       const second = await create('Number two');
       expect(first.body.number).toMatch(/^TS-\d{6}$/);
-      expect(numberOf(second.body.number)).toBe(numberOf(first.body.number) + 1);
+      expect(numberOf(second.body.number)).toBe(
+        numberOf(first.body.number) + 1,
+      );
     });
 
     it('WHEN a set is deleted THEN its number is never reused', async () => {
@@ -1781,7 +1852,9 @@ describe('Tyre storage (e2e)', () => {
     const TUE = new Date(mondayDate.getTime() + 86_400_000)
       .toISOString()
       .slice(0, 10);
-    const FRIDAY_NOON = new Date(mondayDate.getTime() - 3 * 86_400_000 + 10 * 3_600_000);
+    const FRIDAY_NOON = new Date(
+      mondayDate.getTime() - 3 * 86_400_000 + 10 * 3_600_000,
+    );
     let prepVehicleId: string;
     let orderMon: string;
     let setStored: string;
@@ -2163,11 +2236,9 @@ describe('Tyre storage (e2e)', () => {
         const row = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
           where: { tyre_set_id: setStored, workshop_order_id: orderMon },
         });
-        await untick(
-          setStored,
-          orderMon,
-          row.prepared_at.toISOString(),
-        ).expect(200);
+        await untick(setStored, orderMon, row.prepared_at.toISOString()).expect(
+          200,
+        );
         await tick(setStored, orderMon).expect(200);
       });
       await asRole('ACCOUNTING', async () => {
@@ -2247,11 +2318,15 @@ describe('Tyre storage (e2e)', () => {
 
     it('WHEN a set is stored in R-01 THEN the bin reports it and suggests the next free bin', async () => {
       const first = await store('R-01', 'Occupancy first');
-      const res = await occupancy(`locationId=${rackId}&binLabel=%20r-01`).expect(
-        200,
-      );
+      const res = await occupancy(
+        `locationId=${rackId}&binLabel=%20r-01`,
+      ).expect(200);
       expect(res.body.occupants).toEqual([
-        { id: first.id, number: first.number, customerName: expect.any(String) },
+        {
+          id: first.id,
+          number: first.number,
+          customerName: expect.any(String),
+        },
       ]);
       expect(res.body.suggestedBinLabel).toBe('R-02');
     });
@@ -2285,23 +2360,20 @@ describe('Tyre storage (e2e)', () => {
       await occupancy('binLabel=R-01').expect(400);
     });
 
-    it.each(['ACCOUNTING'] as const)(
-      'returns 403 for %s',
-      async (role) => {
+    it.each(['ACCOUNTING'] as const)('returns 403 for %s', async (role) => {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role },
+      });
+      try {
+        await occupancy(`locationId=${rackId}&binLabel=R-01`).expect(403);
+      } finally {
         await tenantPrisma.tenantMember.updateMany({
           where: { tenant_id: tenantId, user_id: userId },
-          data: { role },
+          data: { role: 'ADMIN' },
         });
-        try {
-          await occupancy(`locationId=${rackId}&binLabel=R-01`).expect(403);
-        } finally {
-          await tenantPrisma.tenantMember.updateMany({
-            where: { tenant_id: tenantId, user_id: userId },
-            data: { role: 'ADMIN' },
-          });
-        }
-      },
-    );
+      }
+    });
   });
 
   describe('column sort (AUT-2092)', () => {
@@ -2410,7 +2482,15 @@ describe('Tyre storage (e2e)', () => {
       const dated = [...page1.body.data, ...page2.body.data]
         .filter((row: { plannedSwapOn: string | null }) => row.plannedSwapOn)
         .map((row: { label: string }) => row.label);
-      expect(dated).toEqual(['D-07', 'D-06', 'D-05', 'D-04', 'D-03', 'D-02', 'D-01']);
+      expect(dated).toEqual([
+        'D-07',
+        'D-06',
+        'D-05',
+        'D-04',
+        'D-03',
+        'D-02',
+        'D-01',
+      ]);
     });
 
     it('WHEN binLabel is sorted asc THEN rack comes first, then bin, no rack last', async () => {
@@ -2422,7 +2502,13 @@ describe('Tyre storage (e2e)', () => {
       const racked = labelsOf(res.body).filter((label: string) =>
         label.startsWith('R-'),
       );
-      expect(racked).toEqual(['R-2-A1', 'R-2-A2', 'R-2-B1', 'R-3-A1', 'R-NONE']);
+      expect(racked).toEqual([
+        'R-2-A1',
+        'R-2-A2',
+        'R-2-B1',
+        'R-3-A1',
+        'R-NONE',
+      ]);
     });
 
     it('WHEN binLabel is sorted desc THEN racked sets run in reverse order', async () => {

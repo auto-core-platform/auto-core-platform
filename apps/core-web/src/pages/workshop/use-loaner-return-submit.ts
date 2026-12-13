@@ -1,11 +1,13 @@
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useReturnLoanerBooking, type LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import type { TFunction } from 'i18next'
+import { useLoanerBookings, useReturnLoanerBooking, type LoanerBooking, type LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import type { LoanerReturnTarget } from './loaner-return-summary'
 import { getErrorMessage } from '@/lib/error-utils'
 import type { LoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
+import { buildReturnNotice } from './loaner-return-notice'
 import { buildReturnCostPayload, type LoanerReturnCostForm } from './loaner-return-cost'
 
 type Input = {
@@ -34,6 +36,8 @@ function buildReturnPayload(
   }
 }
 
+type ReturnResult = Parameters<typeof buildReturnNotice>[0] & { feeOutcome?: string }
+
 function buildFollowUp(
   result: { loanerVehicleId: string; customerId: string; newDamageCount?: number },
   values: Input['values'],
@@ -49,16 +53,24 @@ function buildFollowUp(
   }
 }
 
-function returnSavedToast(feeOutcome: string | undefined) {
-  return feeOutcome === 'ORDER_INVOICED'
-    ? ({ level: 'warning', key: 'loaner.toast.returnOrderInvoiced' } as const)
-    : ({ level: 'success', key: 'loaner.toast.returnSuccess' } as const)
+function showReturnSavedToast(
+  result: ReturnResult | undefined,
+  bookings: LoanerBooking[],
+  t: TFunction<'workshop'>,
+) {
+  const description = result ? buildReturnNotice(result, bookings, t) : undefined
+  if (result?.feeOutcome === 'ORDER_INVOICED') {
+    toast.warning(t('loaner.toast.returnOrderInvoiced'), { description })
+  } else {
+    toast.success(t('loaner.toast.returnSuccess'), { description })
+  }
 }
 
 /** Submit handler of the return dialog: validates, saves and reports the outcome. */
 export function useLoanerReturnSubmit({ booking, preview, costForm, values, validate, onClose, onDamageRecorded }: Input) {
   const { t } = useTranslation('workshop')
   const returnLoaner = useReturnLoanerBooking()
+  const { data: bookingsData } = useLoanerBookings(undefined, { enabled: booking !== null })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -68,8 +80,7 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
         id: booking.id,
         data: buildReturnPayload(values, preview, costForm),
       })
-      const saved = returnSavedToast(result?.feeOutcome)
-      toast[saved.level](t(saved.key))
+      showReturnSavedToast(result, bookingsData?.data ?? [], t)
       if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, (zone) => t(`loaner.damage.zone.${zone}`)))
       else onClose()
     } catch (error) {

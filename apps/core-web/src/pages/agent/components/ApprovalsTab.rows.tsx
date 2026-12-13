@@ -22,9 +22,10 @@ interface ApprovalsRowsProps {
 
 /** The inbox rows: triage cards, order groups of line proposals and single proposal cards. */
 export function ApprovalsRows({ rows, batch, canBatch, approve, ...handlers }: ApprovalsRowsProps) {
-  const renderProposal = (proposal: AgentProposal) => (
+  const renderProposal = (proposal: AgentProposal, inGroup = false) => (
     <ProposalCard
       key={proposal.id}
+      inGroup={inGroup}
       proposal={proposal}
       isExpanded={handlers.expandedId === proposal.id}
       isActionPending={(approve.isPending && approve.variables === proposal.id) || batch.isPending}
@@ -51,7 +52,7 @@ export function ApprovalsRows({ rows, batch, canBatch, approve, ...handlers }: A
     if (row.type === 'group') {
       return (
         <ProposalGroupSection key={`group-${row.group.key}`} group={row.group} batch={batch}>
-          {row.group.proposals.map(renderProposal)}
+          {row.group.proposals.map((proposal) => renderProposal(proposal, true))}
         </ProposalGroupSection>
       )
     }

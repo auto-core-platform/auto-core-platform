@@ -2781,6 +2781,22 @@ export interface paths {
         patch: operations["BrandController_update"];
         trace?: never;
     };
+    "/api/brands/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BrandController_merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders": {
         parameters: {
             query?: never;
@@ -7007,6 +7023,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the stocktake list (ADR-0035) */
+        get: operations["InventoryCountController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts": {
         parameters: {
             query?: never;
@@ -7014,7 +7047,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List stocktakes of the active site */
+        /** List stocktakes of the active site (newest 200 unpaged; `pagination=cursor` pages all, with search and filters) */
         get: operations["InventoryCountController_list"];
         put?: never;
         /** Create a stocktake (IV-YYYY-NNNN, DRAFT) */
@@ -9610,6 +9643,8 @@ export interface components {
         LocationCountsDto: {
             children: number;
             stocks: number;
+            /** @description Positions with stock on hand above 0 in countable location types (list endpoints only). */
+            countableStocks?: number;
         };
         LocationTreeNodeDto: {
             id: string;
@@ -10137,6 +10172,7 @@ export interface components {
             name: string;
             isVehicleMake: boolean;
             isPartManufacturer: boolean;
+            isActive: boolean;
             logoUrl?: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -12215,6 +12251,8 @@ export interface components {
             personal_data: boolean;
             retention_class: string;
             archived: boolean;
+            searchable: boolean;
+            show_as_column: boolean;
             sort_order: number;
             /** Format: date-time */
             createdAt: string;
@@ -12233,6 +12271,8 @@ export interface components {
             personal_data: boolean;
             /** @default PARENT_OBJECT */
             retention_class: string;
+            searchable?: boolean;
+            show_as_column?: boolean;
             /** @description Explicit confirmation that no GDPR Art. 9 special-category data will be stored. */
             confirmNoArt9?: boolean;
         };
@@ -12244,6 +12284,8 @@ export interface components {
             retention_class?: string;
             archived?: boolean;
             sort_order?: number;
+            searchable?: boolean;
+            show_as_column?: boolean;
             confirmNoArt9?: boolean;
         };
         ReorderCustomFieldDefinitionsDto: {
@@ -13018,7 +13060,12 @@ export interface components {
             name?: string;
             isVehicleMake?: boolean;
             isPartManufacturer?: boolean;
+            isActive?: boolean;
             logoUrl?: string;
+        };
+        MergeBrandDto: {
+            /** @description Brand that receives all links and the old name as alias */
+            targetBrandId: number;
         };
         CreateSalesOrderItemDto: {
             /** Format: uuid */
@@ -13481,6 +13528,12 @@ export interface components {
             /** @enum {string} */
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
+            /** @example VW Golf */
+            vehicleLabel: string | null;
+            customerName: string | null;
+            mechanicName: string | null;
+            /** @description Task titles of the order. */
+            taskTitles: string[];
             /**
              * @description This day's share of the order's LABOR hours.
              * @example 2.5
@@ -13669,6 +13722,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        WorkshopSearchLastVisitDto: {
+            /** Format: date-time */
+            date: string;
+            odometer: number | null;
+        };
         WorkshopSearchVehicleDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -13737,6 +13795,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerVehicleDto: {
             /**
@@ -13806,6 +13865,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerDto: {
             /**
@@ -14172,6 +14232,8 @@ export interface components {
             vehicleMake: string | null;
             vehicleModel: string | null;
             vehiclePlate: string | null;
+            /** @enum {string} */
+            loanerVehicleStatus: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
         };
         WorkshopLaborSummaryLineDto: {
             id: string;
@@ -14216,7 +14278,7 @@ export interface components {
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
             /**
-             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @description KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
@@ -14230,7 +14292,7 @@ export interface components {
             notes?: string | null;
             pickup_promised_at?: string | null;
             mechanic_id?: string | null;
-            /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
+            /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
@@ -14547,6 +14609,12 @@ export interface components {
             mechanic_name: string | null;
             mechanic_inactive: boolean;
             period: string;
+            /** @description First day (YYYY-MM-DD) of the period inside the report range. */
+            period_start: string;
+            /** @description Last day (YYYY-MM-DD) of the period inside the report range. */
+            period_end: string;
+            /** @description True when the report range cuts the week or month short. */
+            period_partial: boolean;
             available_hours: string;
             /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read. */
             attended_hours: string | null;
@@ -14569,6 +14637,10 @@ export interface components {
             revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
+        WorkshopKpiUnassignedMechanicDto: {
+            id: string;
+            name: string;
+        };
         WorkshopKpiUnassignedOrderDto: {
             id: string;
             order_number: string;
@@ -14589,6 +14661,8 @@ export interface components {
             /** @enum {string} */
             period?: "range" | "week" | "month";
             unassigned_mechanic_count: number;
+            /** @description Active mechanics without a site in their work schedule: their hours are missing from available hours. */
+            unassigned_mechanics: components["schemas"]["WorkshopKpiUnassignedMechanicDto"][];
             /** @description Invoiced orders without a mechanic (mechanic grouping): shown as the "unassigned" row. */
             unassigned_orders: components["schemas"]["WorkshopKpiUnassignedOrderDto"][];
         };
@@ -14612,6 +14686,12 @@ export interface components {
         };
         WorkshopKpiThroughputPeriodDto: {
             period: string;
+            /** @description First day (YYYY-MM-DD) of the period inside the report range. */
+            period_start: string;
+            /** @description Last day (YYYY-MM-DD) of the period inside the report range. */
+            period_end: string;
+            /** @description True when the report range cuts the week or month short. */
+            period_partial: boolean;
             /** @description Orders whose last labor entry ended in the period. */
             completed_orders: number;
             /** @description Average hours from completed check-in to last labor entry. */
@@ -14815,6 +14895,8 @@ export interface components {
             decision: "APPROVED" | "DECLINED" | null;
             /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
+            /** @description Name the customer typed on the device at the counter. Set for an in-person approval only. */
+            customer_name?: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -14944,6 +15026,8 @@ export interface components {
             customer_name: string | null;
             vehicle_plate: string | null;
             /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
             sent_at: string | null;
             /** Format: date-time */
             valid_until: string | null;
@@ -14953,6 +15037,8 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            draft_preview_total_gross: string | null;
+            draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
@@ -14995,7 +15081,12 @@ export interface components {
              * @example 192.00
              */
             amount_quoted_gross: string;
-            note: string;
+            /** @description Required unless the customer confirmed in person on the device (customer_name and customer_confirmed). */
+            note?: string;
+            /** @description Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed. */
+            customer_name?: string;
+            /** @description The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name. */
+            customer_confirmed?: boolean;
             /** @enum {string} */
             customer_reaction?: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             /**
@@ -15327,10 +15418,11 @@ export interface components {
             vehicleId: string;
             displayName: string;
             /** @enum {string} */
-            status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents: number | null;
             insuranceNote: string | null;
             active: boolean;
+            prepareAfterReturn: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15375,7 +15467,7 @@ export interface components {
             vehicleId: string;
             displayName: string;
             /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents?: number;
             insuranceNote?: string;
             active?: boolean;
@@ -15383,10 +15475,12 @@ export interface components {
         UpdateLoanerVehicleDto: {
             displayName?: string;
             /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active?: boolean;
+            /** @description After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE. */
+            prepareAfterReturn?: boolean;
         };
         LoanerBookingCustomerSummaryDto: {
             id: string;
@@ -15466,12 +15560,19 @@ export interface components {
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
             /** @description Set on return: number of new damages recorded. */
             newDamageCount?: number;
+            /**
+             * @description Set on return: status of the vehicle after the return.
+             * @enum {string}
+             */
+            vehicleStatus?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
             workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
         };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];
+            /** @description Cursor of the next page; null on the last page. */
+            nextCursor?: string | null;
         };
         CreateLoanerBookingDto: {
             loanerVehicleId: string;
@@ -15504,6 +15605,8 @@ export interface components {
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
+            /** @description Confirms a hand-over well before the planned start; the start moves to now. */
+            confirmEarlyHandover?: boolean;
             fuelOut: number;
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;
@@ -18755,6 +18858,8 @@ export interface components {
             reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
         };
+        /** @enum {string} */
+        InventoryCountStatus: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
         InventoryCountEntryResponseDto: {
             id: string;
             quantity: string;
@@ -18801,6 +18906,7 @@ export interface components {
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
             rootLocationId?: string | null;
+            rootLocationCode?: string | null;
             itemIds: string[];
             effectiveDate: string;
             blindCount: boolean;
@@ -18823,6 +18929,10 @@ export interface components {
             countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
         };
+        InventoryCountCursorPageResponseDto: {
+            data: components["schemas"]["InventoryCountResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         CreateInventoryCountDto: {
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
@@ -18832,7 +18942,7 @@ export interface components {
             /** @description Catalog items of an ITEM_LIST scope. */
             itemIds?: string[];
             /**
-             * @description Informational stocktake date (YYYY-MM-DD); posting is dated now.
+             * @description Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.
              * @example 2027-01-31
              */
             effectiveDate: string;
@@ -20509,7 +20619,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "inventory_count" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
             /** @description Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77). */
             id: string;
             title: string;
@@ -20534,7 +20644,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "inventory_count" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -20720,6 +20830,8 @@ export interface components {
             enabled: boolean;
             /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
             openRequestCount: number;
+            /** @description Slot grid of the site in minutes; customers see durations rounded up to it. Null while online booking is off */
+            slotMinutes: number | null;
             publicSlug: string | null;
             siteId: string | null;
             siteName: string | null;
@@ -21229,6 +21341,11 @@ export interface components {
             /** Format: date-time */
             revokedAt?: string | null;
             /**
+             * Format: email
+             * @description Who revoked the key. Null while the key is not revoked or when the user no longer exists.
+             */
+            revokedByEmail?: string | null;
+            /**
              * Format: uuid
              * @description Set when the key was renewed: the id of its successor.
              */
@@ -21270,6 +21387,11 @@ export interface components {
             expiresAt?: string | null;
             /** Format: date-time */
             revokedAt?: string | null;
+            /**
+             * Format: email
+             * @description Who revoked the key. Null while the key is not revoked or when the user no longer exists.
+             */
+            revokedByEmail?: string | null;
             /**
              * Format: uuid
              * @description Set when the key was renewed: the id of its successor.
@@ -22221,6 +22343,13 @@ export interface operations {
                     "application/json": components["schemas"]["LocationResponseDto"];
                 };
             };
+            /** @description Location code already exists at this site */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     LocationController_remove: {
@@ -22264,6 +22393,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationResponseDto"];
                 };
+            };
+            /** @description Location code already exists at this site */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -27000,6 +27136,7 @@ export interface operations {
     BrandController_findAll: {
         parameters: {
             query: {
+                includeInactive: string;
                 isPartManufacturer: string;
                 isVehicleMake: string;
             };
@@ -27094,6 +27231,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateBrandDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandResponseDto"];
+                };
+            };
+        };
+    };
+    BrandController_merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeBrandDto"];
             };
         };
         responses: {
@@ -29772,7 +29934,20 @@ export interface operations {
     };
     LoanerBookingsController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description nextCursor of the previous page. */
+                cursor?: string;
+                /** @description Only bookings that end at or after this time. */
+                from?: string;
+                /** @description Page size; without it the whole matching list is returned. */
+                limit?: number;
+                /** @description Only bookings of this loaner vehicle. */
+                loanerVehicleId?: string;
+                /** @description Comma separated statuses. */
+                status?: ("RESERVED" | "HANDED_OVER" | "RETURNED" | "CANCELLED" | "NO_SHOW")[];
+                /** @description Only bookings that start at or before this time. */
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -35403,10 +35578,31 @@ export interface operations {
             };
         };
     };
-    InventoryCountController_list: {
+    InventoryCountController_cappedCount: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Stocktake date (Stichtag) from, inclusive. */
+                effectiveFrom?: string;
+                /** @description Stocktake date (Stichtag) to, inclusive. */
+                effectiveTo?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not allowed in cursor mode. */
+                page?: number;
+                /** @description Not allowed in cursor mode. */
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                /** @description Free text: stocktake number or description. */
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "createdAt";
+                status?: components["schemas"]["InventoryCountStatus"];
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -35417,7 +35613,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InventoryCountResponseDto"][];
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Stocktake date (Stichtag) from, inclusive. */
+                effectiveFrom?: string;
+                /** @description Stocktake date (Stichtag) to, inclusive. */
+                effectiveTo?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not allowed in cursor mode. */
+                page?: number;
+                /** @description Not allowed in cursor mode. */
+                pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
+                /** @description Free text: stocktake number or description. */
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "createdAt";
+                status?: components["schemas"]["InventoryCountStatus"];
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"][] | components["schemas"]["InventoryCountCursorPageResponseDto"];
                 };
             };
         };

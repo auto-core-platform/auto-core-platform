@@ -20,7 +20,11 @@ vi.mock('@/api/useCostBearerPayers', () => ({
   useUpsertCostBearerPayer: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteCostBearerPayer: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
-vi.mock('@/api/brands', () => ({ useBrands: () => ({ data: [] }) }))
+vi.mock('@/api/brands', () => ({
+  useBrands: (filters?: { includeInactive?: boolean }) => ({
+    data: filters?.includeInactive ? [{ id: 17, name: 'Skoda', isActive: false }] : [],
+  }),
+}))
 vi.mock('@/components/BrandCombobox', () => ({ BrandCombobox: () => <div data-testid="brand-combobox" /> }))
 vi.mock('@/components/customers/BillToCustomerPicker', () => ({
   BillToCustomerPicker: () => <div data-testid="payer-picker" />,
@@ -70,5 +74,16 @@ describe('SplitInvoicingSettings (AUT-640)', () => {
     ]
     render(<SplitInvoicingSettings />)
     expect(screen.getByTestId('cost-bearer-payer-list').textContent).toContain('Importer GmbH')
+  })
+
+  it('WHEN a payer rule belongs to a deactivated brand THEN the brand name is shown, not its id', () => {
+    state.enabled = true
+    state.payers = [
+      { id: 'p2', cost_bearer: 'WARRANTY', brand_id: 17, payer_customer_id: 'c1', payer_name: 'Importer GmbH' },
+    ]
+    render(<SplitInvoicingSettings />)
+    const list = screen.getByTestId('cost-bearer-payer-list').textContent ?? ''
+    expect(list).toContain('Skoda')
+    expect(list).not.toContain('17')
   })
 })

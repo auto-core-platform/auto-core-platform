@@ -123,6 +123,7 @@ export const ENTITY_ACTION_IDS = {
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingNoShow: 'loanerBooking.noShow',
   loanerBookingPrint: 'loanerBooking.print',
+  pickToteSlipPrint: 'pickToteSlip.print',
   agentProposalBatchApprove: 'agentProposal.batchApprove',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   bookingRequestAccept: 'bookingRequest.accept',
@@ -154,6 +155,7 @@ export const ENTITY_ACTION_IDS = {
   inventoryCountCreate: 'inventoryCount.create',
   inventoryCountOpen: 'inventoryCount.open',
   inventoryCountComplete: 'inventoryCount.complete',
+  inventoryCountFinish: 'inventoryCount.finish',
   inventoryCountPost: 'inventoryCount.post',
   inventoryCountPrint: 'inventoryCount.print',
   inventoryCountCancel: 'inventoryCount.cancel',
@@ -172,6 +174,8 @@ export const ENTITY_ACTION_IDS = {
   stockTransferSwitchSite: 'stockTransfer.switchSite',
   legacyOpenItemsExportCsv: 'legacyOpenItems.exportCsv',
   receivablesExportCsv: 'receivables.exportCsv',
+  workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
+  workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
   importJobResume: 'importJob.resume',
@@ -379,6 +383,10 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   label: string
   /** Palette label when it depends on the record. The page button should use the same text. */
   labelFor?: (record: TRecord) => string
+  /** Cmd+K label when the page button is shorter than the search term users type (e.g. "Fahrzeug" vs "Fahrzeug anlegen"). */
+  paletteLabel?: string
+  /** Extra Cmd+K search terms (verbs, synonyms), space separated; they match but are not displayed. */
+  searchKeywords?: string
   kind?: EntityActionKind
   icon?: LucideIcon
   /** Single-letter shortcut when a list row is focused (AUT-694). */

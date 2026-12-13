@@ -25,6 +25,8 @@ export type LoanerBookingActionBooking = Pick<
   'id' | 'status' | 'plannedFrom' | 'plannedTo' | 'loanerVehicleId'
 > & {
   customerLabel: string
+  /** Status of the loaner vehicle when known (the page); a car in preparation cannot be handed over yet. */
+  vehicleStatus?: LoanerVehicle['status']
 }
 
 /** Bookings of one loaner vehicle: all of them in the palette, one per row on the page. */
@@ -77,10 +79,14 @@ export type LoanerBookingActionDefinition = EntityActionDefinition<LoanerBooking
 export type LoanerFleetActionDefinition = EntityActionDefinition<LoanerFleetActionRecord, LoanerActionContext>
 
 export function toLoanerBookingActionBooking(
-  booking: Omit<LoanerBookingActionBooking, 'customerLabel'>,
+  booking: Omit<LoanerBookingActionBooking, 'customerLabel' | 'vehicleStatus'> & {
+    /** The work order's loaner summary names the vehicle status under this key. */
+    loanerVehicleStatus?: LoanerVehicle['status']
+  },
   customerLabel: string,
 ): LoanerBookingActionBooking {
   return {
+    vehicleStatus: booking.loanerVehicleStatus,
     id: booking.id,
     status: booking.status,
     plannedFrom: booking.plannedFrom,
@@ -207,7 +213,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       kind: 'dialog',
       label: t('registryActions.loanerHandOver'),
       icon: LogOut,
-      isAvailable: (booking) => booking.status === 'RESERVED',
+      isAvailable: (booking) => booking.status === 'RESERVED' && booking.vehicleStatus !== 'PREPARATION',
       runChild: (booking, context, childId) => {
         if (context.page?.handOver) context.page.handOver(booking.id)
         else openOnLoanerPage(booking, context, childId)
@@ -404,6 +410,7 @@ function createLoanerVehicleManageActions(t: TFunction<'workshop'>): LoanerFleet
       isEnabled: (record) =>
         record.vehicle !== null &&
         (record.vehicle.status === 'MAINTENANCE' ||
+          record.vehicle.status === 'PREPARATION' ||
           record.vehicle.status === 'RETIRED' ||
           record.vehicle.active === false),
       run: (record, context) => {

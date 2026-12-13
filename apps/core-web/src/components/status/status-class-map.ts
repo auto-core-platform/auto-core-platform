@@ -94,6 +94,7 @@ export const statusClassMap: Record<string, string> = {
   AVAILABLE: SUCCESS,
   ON_LOAN: INFO,
   MAINTENANCE: WARNING,
+  PREPARATION: WARNING,
   RETIRED: NEUTRAL,
   HANDED_OVER: INFO,
   RETURNED: SUCCESS,

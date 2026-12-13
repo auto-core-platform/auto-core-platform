@@ -9,7 +9,7 @@ import { densityTokens, type DataTableDensity } from '@/lib/density-tokens'
 import { getTableRowId, type DataTableBodyRowModel } from './data-table-body-row'
 import { isDataTablePendingRow } from './data-table-states'
 import { getDataTableColumnMeta, getDataTableMobileSlots, type DataTableMobileSlots } from './data-table-column-meta'
-import type { DataTableRowBehaviour } from './data-table-row-behaviour'
+import { getListRowSelectionProps, type DataTableRowBehaviour } from './data-table-row-behaviour'
 import type { DataTableInfiniteView } from './use-data-table-infinite'
 import { observeScrollOffset, useDataTableVirtualEffects, useDataTableVirtualOptions } from './use-data-table-virtual'
 
@@ -112,6 +112,7 @@ function listRowClassName(interactionLocked: boolean, isPending: boolean, extra:
     'flex flex-wrap items-center',
     interactionLocked && 'opacity-60',
     isPending && 'bg-muted/40 text-muted-foreground',
+    'data-[state=selected]:bg-muted',
     extra,
   )
 }
@@ -163,6 +164,7 @@ function DataTableListRow<TData extends object>({
       {...itemProps}
       data-table-row="true"
       data-row-id={getTableRowId(record)}
+      {...getListRowSelectionProps(rowBehaviour, record)}
       className={listRowClassName(interactionLocked, isPending, itemProps?.className)}
     >
       {/* A visible 44px select control, so selecting never depends on long-press (ADR-0036 R5). */}

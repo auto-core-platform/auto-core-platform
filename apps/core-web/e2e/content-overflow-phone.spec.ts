@@ -29,7 +29,7 @@ const kpiRow = (key: string, mechanic: string | null) => ({
 const kpiReport = {
   data: [kpiRow('m1', 'Max Mechaniker'), kpiRow('m2', 'Erika Werkstatt')],
   totals: kpiRow('total', null),
-  meta: { from: '2026-10-01', to: '2026-10-27', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, unassigned_orders: [], groupBy: 'mechanic' },
+  meta: { from: '2026-10-01', to: '2026-10-27', timezone: 'Europe/Vienna', unassigned_mechanic_count: 1, unassigned_mechanics: [{ id: 'e9', name: "O'Brien & Söhne" }], unassigned_orders: [], groupBy: 'mechanic' },
   throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '9120.00',
@@ -162,8 +162,8 @@ test.describe('Page content on a phone (AUT-752)', () => {
       // Article names stay on one line instead of wrapping to five.
       const row = page.getByRole('row', { name: /BRK-0001/ })
       expect((await row.boundingBox())!.height).toBeLessThan(60)
-      // The time zone is not shown HTML-escaped.
-      await expect(page.getByText(/Zeitzone: Europe\/Vienna/)).toBeVisible()
+      // Mechanic names in the notice are not shown HTML-escaped.
+      await expect(page.getByText(/ohne Standort im Arbeitszeitmodell: O'Brien & Söhne/)).toBeVisible()
       const content = page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::div[contains(@class,"space-y-6")][1]')
       expect(await controlsShorterThan44(content), 'controls under 44px').toEqual([])
       await expectNoPageScroll(page)
@@ -511,7 +511,7 @@ test.describe('Page content on a phone (AUT-752)', () => {
       })
     })
 
-    test('WHEN Settings → Datenimport is opened at 375 and 390 THEN source actions are visible without page overflow', async ({ page }, testInfo) => {
+    test('WHEN Settings → Datenimport → Quellsysteme verwalten is opened at 375 and 390 THEN source actions are visible without page overflow', async ({ page }, testInfo) => {
       const source = {
         id: 'src-1110',
         key: 'dms_export_extended_source_key',
@@ -537,6 +537,9 @@ test.describe('Page content on a phone (AUT-752)', () => {
       for (const width of PHONE_WIDTHS) {
         await page.setViewportSize({ width, height: 812 })
         await openSettingsAsAdmin(page, '/data-import')
+        await expect(page.getByRole('region', { name: deSettings.dataImport.sources.title })).toHaveCount(0)
+        await page.getByRole('button', { name: deSettings.dataImport.source.manageSources }).click()
+        await expect(page.getByRole('region', { name: deSettings.dataImport.sources.title })).toBeVisible()
 
         const bottomNav = page.locator('nav[aria-label]').last()
         const navBox = (await bottomNav.isVisible()) ? (await bottomNav.boundingBox()) : null

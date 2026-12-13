@@ -969,6 +969,7 @@ describe('PartsRequisitionService', () => {
         data: {
           tenant_id: tenantId,
           purchase_order_id: 'po-1',
+          line_no: 0,
           catalog_item_id: 'catalog-1',
           quantity: new Prisma.Decimal('1.5'),
           unit_cost: 10,

@@ -233,6 +233,20 @@ describe('PushService', () => {
     });
   });
 
+  it('rejects quiet hours with the same start and end (AUT-2215)', async () => {
+    const { service, prisma } = setup();
+    await expect(
+      service.updatePreferences({
+        enabledEvents: [],
+        quietStartMin: 1320,
+        quietEndMin: 1320,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'PUSH_QUIET_HOURS_EQUAL', field: 'quietEndMin' },
+    });
+    expect(prisma.pushPreference.upsert).not.toHaveBeenCalled();
+  });
+
   it('shows the role default as preselected until the person saved their own choice (AUT-2214)', async () => {
     const { service, prisma } = setup();
     prisma.employee.findFirst.mockResolvedValue({ role: 'SERVICE_ADVISOR' });

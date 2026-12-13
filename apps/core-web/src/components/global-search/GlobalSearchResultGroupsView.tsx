@@ -60,8 +60,8 @@ function formatResultSubtitle(item: ResultItem): string | null {
     const [type, ...rest] = item.subtitle.split(' · ')
     return [translateEnum('vehicleNoticeType', type), ...rest].join(' · ')
   }
-  if (item.type === 'stock_transfer') {
-    // `STATUS · From → To`: only the leading wire status is localized.
+  if (item.type === 'stock_transfer' || item.type === 'inventory_count') {
+    // `STATUS · From → To` / `STATUS · Site`: only the leading wire status is localized.
     const [status, ...rest] = item.subtitle.split(' · ')
     return [formatStatusLabel(status), ...rest].join(' · ')
   }

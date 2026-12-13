@@ -11,6 +11,8 @@
     "pageTitle": "Werkstatt-KPIs",
     "pageDescription": "Auslastung, Leistungsgrad und Lagerumschlag.",
     "exportCsv": "CSV exportieren",
+    "exportWork": "Arbeitsleistung (CSV)",
+    "exportStock": "Lager (CSV)",
     "site": "Standort",
     "sitePlaceholder": "Standort wählen",
     "from": "Von",
@@ -22,6 +24,10 @@
       "month": "Monat"
     },
     "totalPeriod": "Summe Zeitraum",
+    "periodLabel": {
+      "week": "KW {{week}} · {{range}}",
+      "only": "nur {{range}}"
+    },
     "inactive": "inaktiv",
     "unassignedRow": {
       "label": "Ohne Mechaniker",
@@ -34,7 +40,10 @@
       "rateHint": "Ø Stundensatz = Arbeit netto ÷ fakturierte Std. Erlös/Std. gestempelt = Arbeit netto ÷ gestempelte Std. — bei 0 Std.",
       "title": "Arbeitsleistung",
       "empty": "Keine Daten für den ausgewählten Zeitraum.",
-      "metaFooter": "Zeitzone: {{- timezone}} · {{count}} ohne Standort",
+      "unassignedMechanics_one": "{{count}} Mechaniker ohne Standort im Arbeitszeitmodell: {{- names}}. Seine Stunden fehlen in „Verfügbar“.",
+      "unassignedMechanics_other": "{{count}} Mechaniker ohne Standort im Arbeitszeitmodell: {{- names}}. Ihre Stunden fehlen in „Verfügbar“.",
+      "unassignedMechanicsMore": "{{names}} und {{count}} weitere",
+      "unassignedMechanicsLink": "Arbeitszeit zuordnen",
       "columns": {
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
@@ -120,9 +129,10 @@
     },
     "csv": {
       "headers": {
-        "dataType": "Datentyp",
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
+        "periodStart": "Periodenbeginn",
+        "periodEnd": "Periodenende",
         "availableHours": "Verfügbare Stunden",
         "clockedHours": "Gestempelte Stunden (Aufträge)",
         "soldHours": "Fakturierte Stunden",
@@ -144,16 +154,7 @@
         "article": "Artikel",
         "quantity": "Menge",
         "stockValueEur": "Lagerwert (EUR)",
-        "daysSinceIssue": "Tage seit Abgang",
-        "siteTimezone": "Standortzeitzone",
-        "grouping": "Gruppierung",
-        "unassignedMechanics": "Mechaniker ohne Standortzuordnung"
-      },
-      "rowTypes": {
-        "workPerformance": "Arbeitsleistung",
-        "partsTurnover": "Lagerumschlag",
-        "slowMover": "Langsamläufer",
-        "reportInfo": "Berichtsinfo"
+        "daysSinceIssue": "Tage seit Abgang"
       }
     },
     "compare": {

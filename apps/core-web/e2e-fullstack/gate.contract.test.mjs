@@ -21,6 +21,7 @@ const REQUIRED_FLOW_FILES = [
   'workshop-checkout-invoice.flow.spec.ts',
   'client-session-cache-reset.flow.spec.ts',
   'vehicle-owner-change-history.flow.spec.ts',
+  'tyre-checkout-next-swap.flow.spec.ts',
 ]
 
 const REQUIRED_JOURNEY_FILES = ['auth.journey.spec.ts', 'tenant-isolation.journey.spec.ts']

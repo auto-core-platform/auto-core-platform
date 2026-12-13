@@ -17,6 +17,8 @@ export interface StorageLocation {
     _count?: {
         children: number
         stocks: number
+        /** Positions with stock on hand > 0 (list endpoints); `stocks` also counts emptied rows. */
+        countableStocks?: number
     }
 }
 

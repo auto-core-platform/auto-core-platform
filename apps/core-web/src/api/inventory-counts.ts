@@ -3,11 +3,15 @@ import { i18n } from '@/lib/i18n'
 import { parseHttpError } from '@/lib/error-utils'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { fetchWithAuth } from './client'
+import type { CursorListQueryParams } from './cursor-list'
 import type { components } from './generated/openapi'
 
 export const inventoryCountKeys = {
   all: ['inventory-counts'] as const,
   list: () => [...inventoryCountKeys.all, 'list'] as const,
+  /** Cursor chain and its capped count live under `list`, so one invalidation marks both stale. */
+  cursorList: (params: CursorListQueryParams) => [...inventoryCountKeys.list(), 'cursor', params] as const,
+  cappedCount: (filters: CursorListQueryParams) => [...inventoryCountKeys.list(), 'capped-count', filters] as const,
   detail: (countId: string) => [...inventoryCountKeys.all, 'detail', countId] as const,
   postingPreview: (countId: string) => [...inventoryCountKeys.all, 'posting-preview', countId] as const,
 } as const
@@ -25,17 +29,6 @@ const INVENTORY_COUNT_API = '/api/inventory-counts'
 async function readCount(response: Response, fallback: string): Promise<InventoryCount> {
   if (!response.ok) throw await parseHttpError(response, fallback)
   return (await response.json()) as InventoryCount
-}
-
-export function useInventoryCounts() {
-  return useQuery<InventoryCount[]>({
-    queryKey: inventoryCountKeys.list(),
-    queryFn: async () => {
-      const response = await fetchWithAuth(INVENTORY_COUNT_API)
-      if (!response.ok) throw new Error(i18n.t('inventory:inventoryCounts.errors.listLoadFailed'))
-      return (await response.json()) as InventoryCount[]
-    },
-  })
 }
 
 export function inventoryCountDetailQueryOptions(countId: string) {
@@ -93,7 +86,7 @@ export function useCreateInventoryCount() {
   })
 }
 
-export type InventoryCountAction = 'open' | 'complete' | 'post' | 'cancel'
+export type InventoryCountAction = 'open' | 'finish' | 'complete' | 'post' | 'cancel'
 
 /** An action, or completing with the user's decision to record uncounted lines as 0. */
 export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string }

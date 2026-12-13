@@ -19,16 +19,48 @@ const cap = deWorkshop.capacity
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(session.role),
+}))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 
 const dayDefinitions = [
-  { date: '2026-10-12', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
-  { date: '2026-10-13', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
-  { date: '2026-10-14', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
-  { date: '2026-10-15', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
-  { date: '2026-10-16', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
-  { date: '2026-10-17', capacityHours: 4, openTime: '08:00', closeTime: '12:00' },
+  {
+    date: '2026-10-12',
+    capacityHours: 9.5,
+    openTime: '07:30',
+    closeTime: '17:00',
+  },
+  {
+    date: '2026-10-13',
+    capacityHours: 9.5,
+    openTime: '07:30',
+    closeTime: '17:00',
+  },
+  {
+    date: '2026-10-14',
+    capacityHours: 9.5,
+    openTime: '07:30',
+    closeTime: '17:00',
+  },
+  {
+    date: '2026-10-15',
+    capacityHours: 9.5,
+    openTime: '07:30',
+    closeTime: '17:00',
+  },
+  {
+    date: '2026-10-16',
+    capacityHours: 9.5,
+    openTime: '07:30',
+    closeTime: '17:00',
+  },
+  {
+    date: '2026-10-17',
+    capacityHours: 4,
+    openTime: '08:00',
+    closeTime: '12:00',
+  },
   { date: '2026-10-18', capacityHours: 0, openTime: null, closeTime: null },
 ]
 
@@ -60,7 +92,12 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays(), today = '2026-10-1
       utilizationPercent: day.capacityHours > 0 ? 0 : null,
       holidayName: null,
     })),
-    totals: { availableHours: 95, bookedHours: 0, freeHours: 95, utilizationPercent: 0 },
+    totals: {
+      availableHours: 95,
+      bookedHours: 0,
+      freeHours: 95,
+      utilizationPercent: 0,
+    },
     bays,
     unassigned: dayDefinitions.map((day) => emptyCell(day.date, 0)),
     mechanics: [],
@@ -85,6 +122,10 @@ function buildBays(): WorkshopCapacityBay[] {
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T06:00:00.000Z',
+        vehicleLabel: 'VW Golf',
+        customerName: 'Johanna Huber',
+        mechanicName: 'Lukas Hofer',
+        taskTitles: ['Kupplung', 'Ölwechsel'],
         carriedOverFrom: null,
       },
       {
@@ -98,6 +139,10 @@ function buildBays(): WorkshopCapacityBay[] {
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T08:00:00.000Z',
+        vehicleLabel: null,
+        customerName: null,
+        mechanicName: null,
+        taskTitles: [],
         carriedOverFrom: null,
       },
     ],
@@ -119,6 +164,10 @@ function buildBays(): WorkshopCapacityBay[] {
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-13T06:00:00.000Z',
+        vehicleLabel: null,
+        customerName: null,
+        mechanicName: null,
+        taskTitles: [],
         carriedOverFrom: null,
       },
     ],
@@ -139,6 +188,10 @@ function buildBays(): WorkshopCapacityBay[] {
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-18T08:00:00.000Z',
+        vehicleLabel: null,
+        customerName: null,
+        mechanicName: null,
+        taskTitles: [],
         carriedOverFrom: null,
       },
     ],
@@ -209,7 +262,9 @@ function mockCapacity(overrides: Partial<ReturnType<typeof workshopApi.useWorksh
 function mockHolidays(count: number) {
   vi.mocked(workshopApi.useWorkshopHolidays).mockReturnValue({
     isSuccess: true,
-    data: { data: Array.from({ length: count }, (_, index) => ({ id: `h-${index}` })) },
+    data: {
+      data: Array.from({ length: count }, (_, index) => ({ id: `h-${index}` })),
+    },
   } as unknown as ReturnType<typeof workshopApi.useWorkshopHolidays>)
 }
 
@@ -257,7 +312,7 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getByTestId('location-search')).toBeEmptyDOMElement()
   })
 
-  it('AUT-1908: WHEN a date is typed in the jump field THEN the page jumps to that date\'s week', () => {
+  it("AUT-1908: WHEN a date is typed in the jump field THEN the page jumps to that date's week", () => {
     renderPage()
 
     const input = screen.getByLabelText(cap.page.jumpToDate)
@@ -295,6 +350,10 @@ describe('WorkshopCapacityPage', () => {
           plannedLaborHours: 0.4,
           plannedHoursSource: 'POSITIONS' as const,
           scheduledStartAt: '2026-10-12T07:00:00.000Z',
+          vehicleLabel: null,
+          customerName: null,
+          mechanicName: null,
+          taskTitles: [],
           carriedOverFrom: null,
           dayIndex: 1,
           dayCount: 1,
@@ -312,7 +371,12 @@ describe('WorkshopCapacityPage', () => {
     ])
     expect(screen.getByRole('link', { name: /WO-CAP-9/ })).toHaveAttribute('href', '/workshop/orders/order-9')
     expect(
-      screen.getByText(i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formattedHours(6.9) })),
+      screen.getByText(
+        i18n.t('capacity.weekGrid.dayBooked', {
+          ns: 'workshop',
+          hours: formattedHours(6.9),
+        }),
+      ),
     ).toBeInTheDocument()
   })
 
@@ -333,9 +397,26 @@ describe('WorkshopCapacityPage', () => {
 
   it('AUT-1905: WHEN the week has data THEN each day shows a Gesamt footer and the head shows the week total', () => {
     const week = buildWeek()
-    week.days[0] = { ...week.days[0], bookedHours: 17.1, availableHours: 19, freeHours: 1.9, utilizationPercent: 90 }
-    week.days[1] = { ...week.days[1], bookedHours: 19.5, availableHours: 19, freeHours: 0, utilizationPercent: 102.6 }
-    week.totals = { availableHours: 95, bookedHours: 36.6, freeHours: 58.4, utilizationPercent: 38.5 }
+    week.days[0] = {
+      ...week.days[0],
+      bookedHours: 17.1,
+      availableHours: 19,
+      freeHours: 1.9,
+      utilizationPercent: 90,
+    }
+    week.days[1] = {
+      ...week.days[1],
+      bookedHours: 19.5,
+      availableHours: 19,
+      freeHours: 0,
+      utilizationPercent: 102.6,
+    }
+    week.totals = {
+      availableHours: 95,
+      bookedHours: 36.6,
+      freeHours: 58.4,
+      utilizationPercent: 38.5,
+    }
     mockCapacity({ data: week })
     renderPage()
 
@@ -365,7 +446,12 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     const cells = screen.getByTestId('capacity-totals-row').querySelectorAll('td')
-    expect(cells[6]).toHaveTextContent(i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formattedHours(3) }))
+    expect(cells[6]).toHaveTextContent(
+      i18n.t('capacity.weekGrid.dayBooked', {
+        ns: 'workshop',
+        hours: formattedHours(3),
+      }),
+    )
   })
 
   it('AUT-1905: WHEN there are no bays THEN neither totals footer nor week total render', () => {
@@ -386,10 +472,34 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     expect(screen.getByText(i18n.t('capacity.cell.free', { ns: 'workshop', hours: '3 h' }))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /WO-CAP-1/ })).toHaveAttribute(
-      'href',
-      '/workshop/orders/order-1',
-    )
+    expect(screen.getByRole('link', { name: /WO-CAP-1/ })).toHaveAttribute('href', '/workshop/orders/order-1')
+  })
+
+  it('AUT-1911: WHEN the week loads THEN start time, customer, mechanic initials and first task show without hover', () => {
+    renderPage()
+
+    const chip = screen.getByRole('link', { name: /WO-CAP-1/ })
+    expect(within(chip).getByTestId('capacity-chip-meta')).toHaveTextContent(/^\d{2}:\d{2}Johanna Huber$/)
+    expect(within(chip).getByTestId('capacity-chip-customer')).toHaveTextContent('Johanna Huber')
+    expect(within(chip).getByTestId('capacity-chip-mechanic')).toHaveTextContent('LH')
+    expect(within(chip).getByTestId('capacity-chip-task')).toHaveTextContent('Kupplung')
+  })
+
+  it('AUT-1911: WHEN the details button is tapped THEN vehicle and all tasks show; an order without extras shows dashes and no tasks', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('capacity-chip-details')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /WO-CAP-1/ })[0])
+    const details = screen.getByTestId('capacity-chip-details')
+    expect(details).toHaveTextContent('VW Golf · W-CAP-1')
+    expect(details).toHaveTextContent('Kupplung')
+    expect(details).toHaveTextContent('Ölwechsel')
+    fireEvent.keyDown(details, { key: 'Escape' })
+
+    fireEvent.click(screen.getAllByRole('button', { name: /WO-CAP-2/ })[0])
+    const bare = screen.getByTestId('capacity-chip-details')
+    expect(bare).toHaveTextContent(i18n.t('capacity.chip.details.noTasks', { ns: 'workshop' }))
+    expect(within(screen.getByRole('link', { name: /WO-CAP-2/ })).queryByTestId('capacity-chip-mechanic')).toBeNull()
   })
 
   it('AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted', () => {
@@ -429,13 +539,15 @@ describe('WorkshopCapacityPage', () => {
           dayIndex,
           dayCount: 3,
           scheduledStartAt: '2026-10-12T08:00:00.000Z',
+          vehicleLabel: null,
+          customerName: null,
+          mechanicName: null,
+          taskTitles: [],
           carriedOverFrom: null,
         },
       ],
     })
-    bays[1].days = bays[1].days.map((cell, index) =>
-      index >= 3 && index <= 5 ? multiDay(cell.date, index - 2) : cell,
-    )
+    bays[1].days = bays[1].days.map((cell, index) => (index >= 3 && index <= 5 ? multiDay(cell.date, index - 2) : cell))
     mockCapacity({ data: buildWeek(bays) })
     renderPage()
 
@@ -450,22 +562,26 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     const overbooked = screen
-      .getByText(i18n.t('capacity.cell.overbooked', { ns: 'workshop', hours: formattedHours(0.5) }))
+      .getByText(
+        i18n.t('capacity.cell.overbooked', {
+          ns: 'workshop',
+          hours: formattedHours(0.5),
+        }),
+      )
       .closest('[data-overbooked]')
     expect(overbooked).toHaveAttribute('data-overbooked', 'true')
     expect(
       screen.getByText(i18n.t('capacity.cell.free', { ns: 'workshop', hours: '3 h' })).closest('[data-overbooked]'),
-    ).toHaveAttribute(
-      'data-overbooked',
-      'false',
-    )
+    ).toHaveAttribute('data-overbooked', 'false')
   })
 
   // Regression: the meter label and value text were hard-coded English on the German page.
   it('announces the booked hours of a cell in German', () => {
     renderPage()
 
-    const meters = screen.getAllByRole('meter', { name: 'Bay 1 gebuchte Stunden' })
+    const meters = screen.getAllByRole('meter', {
+      name: 'Bay 1 gebuchte Stunden',
+    })
     expect(meters.map((meter) => meter.getAttribute('aria-valuetext'))).toContain(
       `${formattedHours(6.5)} von ${formattedHours(9.5)}`,
     )
@@ -512,6 +628,10 @@ describe('WorkshopCapacityPage', () => {
                       dayIndex: 1,
                       dayCount: 1,
                       scheduledStartAt: '2026-10-12T06:00:00.000Z',
+                      vehicleLabel: null,
+                      customerName: null,
+                      mechanicName: null,
+                      taskTitles: [],
                       carriedOverFrom: '2026-10-12',
                     },
                     {
@@ -525,6 +645,10 @@ describe('WorkshopCapacityPage', () => {
                       dayIndex: 1,
                       dayCount: 1,
                       scheduledStartAt: '2026-10-05T06:00:00.000Z',
+                      vehicleLabel: null,
+                      customerName: null,
+                      mechanicName: null,
+                      taskTitles: [],
                       carriedOverFrom: '2026-10-05',
                     },
                   ],
@@ -543,7 +667,10 @@ describe('WorkshopCapacityPage', () => {
 
   it('AUT-1901: marks only appointment-based hours and keeps the plate visible', () => {
     const bays = buildBays()
-    bays[0].days[0].orders[1] = { ...bays[0].days[0].orders[1], plannedHoursSource: 'APPOINTMENT' }
+    bays[0].days[0].orders[1] = {
+      ...bays[0].days[0].orders[1],
+      plannedHoursSource: 'APPOINTMENT',
+    }
     mockCapacity({ data: buildWeek(bays) })
     renderPage()
     const appointment = screen.getByRole('link', { name: /WO-CAP-2/ })
@@ -655,6 +782,10 @@ describe('WorkshopCapacityPage', () => {
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T06:00:00.000Z',
+        vehicleLabel: null,
+        customerName: null,
+        mechanicName: null,
+        taskTitles: [],
         carriedOverFrom: null,
       }
     }
@@ -682,12 +813,19 @@ describe('WorkshopCapacityPage', () => {
         {
           id: 'mech-2',
           name: 'Florian Brandl',
-          days: dayDefinitions.map((day) => ({ ...emptyCell(day.date, 0), absence: 'LEAVE' as const })),
+          days: dayDefinitions.map((day) => ({
+            ...emptyCell(day.date, 0),
+            absence: 'LEAVE' as const,
+          })),
         },
       ]
       week.unassignedMechanic = week.unassignedMechanic.map((cell) =>
         cell.date === '2026-10-14'
-          ? { ...cell, bookedHours: 2, orders: [mechanicOrder('order-m2', 'WO-NOMECH', 2)] }
+          ? {
+              ...cell,
+              bookedHours: 2,
+              orders: [mechanicOrder('order-m2', 'WO-NOMECH', 2)],
+            }
           : cell,
       )
       return week
@@ -723,7 +861,10 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     expect(screen.getByTestId('holidays-missing')).toHaveTextContent('Für 2026 sind keine Feiertage hinterlegt')
-    expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute('href', '/settings/hours')
+    expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute(
+      'href',
+      '/settings/hours',
+    )
   })
 
   it('AUT-1910: WHEN another site is viewed THEN the active-site holidays hint is not shown', () => {
@@ -745,6 +886,10 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     expect(screen.getByTestId('holidays-missing')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', {
+        name: deHr.leave.bookingSheet.holidaysSetup,
+      }),
+    ).not.toBeInTheDocument()
   })
 })

@@ -151,16 +151,20 @@ describe('SettingsPage storage locations: Kundenlager (AUT-2088)', () => {
   it('creates a location of type customer_storage from the type select', async () => {
     accessState.role = 'ADMIN'
     createLocationResult.mutateAsync.mockReset().mockResolvedValue({})
+    locationTreeResult.data = [{ id: 'wh-1', name: 'Lager wh-1', code: 'WH-1', type: 'warehouse', children: [] }]
     renderSettingsRouter('/settings/locations')
     const form = deSettings.storageLocations.form
     fireEvent.change(await screen.findByLabelText(form.name), { target: { value: 'Reifenregal A' } })
     fireEvent.change(screen.getByLabelText(form.code), { target: { value: 'RL-A' } })
     fireEvent.click(screen.getByRole('combobox', { name: form.type }))
     fireEvent.click(await screen.findByRole('option', { name: deSettings.storageLocations.types.customer_storage }))
+    fireEvent.click(screen.getByRole('combobox', { name: new RegExp(form.parent) }))
+    fireEvent.click(await screen.findByRole('option', { name: /Lager wh-1/ }))
     fireEvent.click(screen.getByRole('button', { name: form.submit }))
     await waitFor(() => expect(createLocationResult.mutateAsync).toHaveBeenCalledWith({
-      name: 'Reifenregal A', code: 'RL-A', type: 'customer_storage', parentId: undefined,
+      name: 'Reifenregal A', code: 'RL-A', type: 'customer_storage', parentId: 'wh-1',
     }))
+    locationTreeResult.data = []
   })
 })
 
@@ -222,7 +226,7 @@ describe('SettingsPage storage locations: Bereitstellungsbehälter (AUT-2044)', 
     createLocationResult.mutateAsync.mockReset().mockResolvedValue({})
     renderSettingsRouter('/settings/locations')
     await selectTote()
-    expect(screen.getByText(deSettings.storageLocations.form.toteParentRequired)).toBeVisible()
+    expect(screen.getByText('Pflicht. Erlaubt: Lager.')).toBeVisible()
     expect(screen.getByRole('button', { name: deSettings.storageLocations.form.submit })).toBeDisabled()
     expect(createLocationResult.mutateAsync).not.toHaveBeenCalled()
   })

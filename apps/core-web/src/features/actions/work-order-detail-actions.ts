@@ -6,7 +6,7 @@ import {
   PackagePlus,
   Receipt,
   RefreshCw,
-  RotateCcw,
+  Pencil,
   Search,
   ShieldCheck,
   ShoppingCart,
@@ -208,7 +208,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       id: ENTITY_ACTION_IDS.workOrderReopenTask,
       kind: 'run',
       label: t('checkoutSummary.reopenTask'),
-      icon: RotateCcw,
+      icon: Pencil,
       isAllowed: canOpenBackOfficeDetail,
       isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
       children: (record) =>

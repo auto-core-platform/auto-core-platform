@@ -115,6 +115,28 @@ describe('WorkshopSettingsService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it.each([
+    ['XX', null, 'holidayCountryIso'],
+    ['AT', 'Wien', 'holidaySubdivisionCode'],
+    ['AT', 'DE-BY', 'holidaySubdivisionCode'],
+    ['DE', 'AT-9', 'holidaySubdivisionCode'],
+  ])(
+    'rejects holiday region %s / %s with a field error',
+    async (country, region, field) => {
+      const promise = service.updateSettings({
+        timezone: 'Europe/Vienna',
+        slotMinutes: 30,
+        holidayCountryIso: country,
+        holidaySubdivisionCode: region,
+        openingHours: openingHoursPayload(),
+      });
+      await expect(promise).rejects.toBeInstanceOf(BadRequestException);
+      await expect(promise).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_HOLIDAY_REGION_INVALID', field },
+      });
+    },
+  );
+
   it('rejects invalid slotMinutes', async () => {
     await expect(
       service.updateSettings({

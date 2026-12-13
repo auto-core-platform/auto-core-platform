@@ -137,9 +137,9 @@ describe('BayService', () => {
     mockPrisma.bay.aggregate.mockResolvedValue({ _max: { sort_order: 0 } });
     mockPrisma.bay.create.mockRejectedValue(p2002);
 
-    await expect(service.create({ name: 'Bay A' })).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(service.create({ name: 'bay a' })).rejects.toMatchObject({
+      response: { code: 'BAY_NAME_EXISTS', field: 'name' },
+    });
   });
 
   it('throws not found on update missing bay', async () => {

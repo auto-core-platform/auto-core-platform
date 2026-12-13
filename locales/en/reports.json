@@ -11,6 +11,8 @@
     "pageTitle": "Workshop KPIs",
     "pageDescription": "Utilisation, productivity, and parts turnover.",
     "exportCsv": "Export CSV",
+    "exportWork": "Labor performance (CSV)",
+    "exportStock": "Stock (CSV)",
     "site": "Site",
     "sitePlaceholder": "Select site",
     "from": "From",
@@ -22,6 +24,10 @@
       "month": "Month"
     },
     "totalPeriod": "Period total",
+    "periodLabel": {
+      "week": "Wk {{week}} · {{range}}",
+      "only": "only {{range}}"
+    },
     "inactive": "inactive",
     "unassignedRow": {
       "label": "No mechanic",
@@ -34,7 +40,10 @@
       "rateHint": "Avg. hourly rate = net labor ÷ invoiced hrs. Revenue/clocked hr = net labor ÷ clocked hrs. — at 0 hrs.",
       "title": "Labor performance",
       "empty": "No data for the selected period.",
-      "metaFooter": "Time zone: {{- timezone}} · {{count}} unassigned",
+      "unassignedMechanics_one": "{{count}} mechanic has no site in the work schedule: {{- names}}. Their hours are missing from “Available”.",
+      "unassignedMechanics_other": "{{count}} mechanics have no site in the work schedule: {{- names}}. Their hours are missing from “Available”.",
+      "unassignedMechanicsMore": "{{names}} and {{count}} more",
+      "unassignedMechanicsLink": "Assign work schedule",
       "columns": {
         "mechanic": "Mechanic",
         "period": "Period",
@@ -120,9 +129,10 @@
     },
     "csv": {
       "headers": {
-        "dataType": "Data type",
         "mechanic": "Mechanic",
         "period": "Period",
+        "periodStart": "Period start",
+        "periodEnd": "Period end",
         "availableHours": "Available hours",
         "clockedHours": "Clocked hours (orders)",
         "soldHours": "Sold hours",
@@ -144,16 +154,7 @@
         "article": "Article",
         "quantity": "Quantity",
         "stockValueEur": "Stock value (EUR)",
-        "daysSinceIssue": "Days since issue",
-        "siteTimezone": "Site time zone",
-        "grouping": "Grouping",
-        "unassignedMechanics": "Mechanics without site assignment"
-      },
-      "rowTypes": {
-        "workPerformance": "Labor performance",
-        "partsTurnover": "Parts turnover",
-        "slowMover": "Slow mover",
-        "reportInfo": "Report info"
+        "daysSinceIssue": "Days since issue"
       }
     },
     "compare": {

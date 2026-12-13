@@ -462,12 +462,13 @@ export default function SalesOrderCreate() {
                 name="customer_id"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>
+                    <FormLabel id="order-create-customer-label">
                       {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
                     </FormLabel>
                     <div ref={customerFieldRef}>
                       <FormControl>
                         <CustomerSearch
+                          labelledBy="order-create-customer-label"
                           value={selectedCustomer}
                           onChange={(customer) => {
                             setSelectedCustomer(customer)

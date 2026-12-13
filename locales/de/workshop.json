@@ -91,6 +91,7 @@
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
     "includeSpare": "Reserverad erfassen",
     "invalidField": "Bitte prüfen Sie diesen Wert.",
+    "seasonRequired": "Saison wählen",
     "treadMin": "Profiltiefe min. 0 mm",
     "treadMax": "Profiltiefe max. 20 mm",
     "damages": "Schäden",
@@ -166,7 +167,7 @@
   },
   "board": {
     "title": "Werkstattboard",
-    "description": "Aufträge per Drag & Drop Mechanikern und Hebebühnen zuweisen.",
+    "description": "Aufträge per Drag & Drop Mechanikern und Arbeitsplätzen zuweisen.",
     "loading": "Board wird geladen…",
     "day": {
       "previous": "Vorheriger Tag",
@@ -176,7 +177,7 @@
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
-      "byBay": "Nach Hebebühne",
+      "byBay": "Nach Arbeitsplatz",
       "byStatus": "Nach Status"
     },
     "statusColumns": {
@@ -203,25 +204,27 @@
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
-      "info": "Mechaniker oder Hebebühne inaktiv oder unbekannt."
+      "info": "Mechaniker oder Arbeitsplatz inaktiv oder unbekannt."
     },
     "emptyColumn": "Keine Aufträge",
     "emptyResources": {
       "mechanics": "Mechaniker",
-      "bays": "Hebebühnen",
+      "bays": "Arbeitsplätze",
       "title": "Keine {{resource}} konfiguriert",
       "description": "{{resource}} in den Einstellungen anlegen, um Werkstattaufträge zuzuweisen.",
       "goToSettings": "Zu den Einstellungen"
     },
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
-    "bayAssigned": "Hebebühne zugewiesen",
-    "bayUnassigned": "Hebebühnenzuweisung entfernt",
+    "bayAssigned": "Arbeitsplatz zugewiesen",
+    "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
+    "movedToast": "{{orderNumber}} → {{target}}",
+    "undoMove": "Rückgängig",
     "a11y": {
       "orderFallback": "Werkstattauftrag",
       "unknownColumn": "eine unbekannte Spalte",
       "resourceNoun": {
         "mechanic": "Mechaniker",
-        "bay": "Hebebühne"
+        "bay": "Arbeitsplatz"
       },
       "resourceColumn": "{{resource}} {{label}}",
       "pickedUp": "{{order}} aufgenommen.",
@@ -296,7 +299,7 @@
       "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
-      "bay": "Hebebühne: {{name}}",
+      "bay": "Arbeitsplatz: {{name}}",
       "schedule": {
         "todayAt": "Heute {{time}}",
         "tomorrowAt": "Morgen {{time}}",
@@ -376,7 +379,7 @@
         "plate": "Kennzeichen",
         "vin": "FIN",
         "odometer": "Kilometerstand",
-        "bay": "Hebebühne",
+        "bay": "Arbeitsplatz",
         "scheduled": "Geplant"
       },
       "parts": {
@@ -562,11 +565,11 @@
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
     "groupMechanics": "Mechaniker",
-    "groupBays": "Hebebühne/Arbeitsplatz",
-    "otherBay": "Bühne: {{name}}",
+    "groupBays": "Arbeitsplatz",
+    "otherBay": "Arbeitsplatz: {{name}}",
     "otherMechanic": "Mechaniker: {{name}}",
     "removeMechanic": "Mechaniker entfernen",
-    "removeBay": "Bühne entfernen",
+    "removeBay": "Arbeitsplatz entfernen",
     "dealerStock": "Händlerbestand",
     "taskMechanics": "Aufgaben bei: {{names}}",
     "unknownMechanic": "Unbekannt",
@@ -620,7 +623,7 @@
     "unassigned": {
       "showAll": "Alle anzeigen",
       "region": "Noch nicht eingeplant",
-      "title": "Ohne Bühne ({{count}})",
+      "title": "Ohne Arbeitsplatz ({{count}})",
       "schedule": "Einplanen",
       "scheduleFor": "{{orderNumber}} einplanen",
       "noMechanic": "Kein Mechaniker",
@@ -634,12 +637,12 @@
     "grid": {
       "closed": "Geschlossen",
       "closedWithHoliday": "Geschlossen — {{name}}",
-      "bay": "Hebebühne",
-      "bookSlot": "{{label}} buchen",
+      "bay": "Arbeitsplatz",
+      "bookSlot": "Termin um {{label}} anlegen",
       "past": "Vergangen",
       "pastSlot": "{{label}} vergangen",
       "breakSlot": "{{label}} Pause",
-      "bookSlotAria": "Slot buchen",
+      "bookSlotAria": "Termin anlegen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
       "inactiveBay": "inaktiv",
@@ -653,6 +656,7 @@
       "conflict": "Außerhalb der Zeiten",
       "customerNotInformed": "Nicht informiert",
       "customerNotInformedTitle": "Kunde noch nicht informiert",
+      "lockedRunning": "Läuft bereits – Ende verlängern",
       "bayKind": {
         "LIFT": "Hebebühne",
         "ALIGNMENT": "Achsmessstand",
@@ -666,8 +670,8 @@
       "today": "Heute",
       "jumpToDate": "Datum wählen",
       "createOrder": "+ Werkstattauftrag",
-      "noBaysTitle": "Keine Hebebühnen konfiguriert",
-      "noBaysDescription": "Hebebühnen in den Einstellungen anlegen, um Aufträge zu planen.",
+      "noBaysTitle": "Keine Arbeitsplätze konfiguriert",
+      "noBaysDescription": "Arbeitsplätze in den Einstellungen anlegen, um Aufträge zu planen.",
       "goToSettings": "Zu den Einstellungen",
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
@@ -681,7 +685,7 @@
         "orderFallback": "Werkstattauftrag"
       },
       "closedDayDrop": "Werkstatt am {{date}} geschlossen",
-      "bayOccupied": "Bühne am {{date}} von {{range}} durch {{orderNumber}} belegt",
+      "bayOccupied": "Arbeitsplatz am {{date}} von {{range}} durch {{orderNumber}} belegt",
       "dragOccupied": "Belegt durch {{orderNumber}}",
       "rescheduled": "{{orderNumber}} verschoben: {{target}}",
       "rescheduledNoNumber": "Verschoben: {{target}}",
@@ -691,18 +695,18 @@
     },
     "createSheet": {
       "title": "Werkstattauftrag planen",
-      "description": "Fahrzeug suchen und einen Hebebühne-Slot buchen.",
+      "description": "Fahrzeug suchen und einen Termin auf einer Hebebühne eintragen.",
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
-      "createButton": "+ Werkstattauftrag",
+      "createButton": "Termin anlegen",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
       "noResults": "Keine Treffer",
       "customerNoVehicle": "Kein Fahrzeug",
-      "bay": "Hebebühne",
-      "selectBay": "Hebebühne wählen",
+      "bay": "Arbeitsplatz",
+      "selectBay": "Arbeitsplatz wählen",
       "mechanicOptional": "Mechaniker (optional)",
       "unassigned": "Nicht zugewiesen",
       "start": "Beginn",
@@ -710,11 +714,11 @@
       "reportedIssue": "Gemeldetes Problem",
       "optional": "Optional",
       "outsideHoursTitle": "Außerhalb der Öffnungszeiten",
-      "outsideHoursDescription": "Dieser Slot liegt außerhalb der effektiven Öffnungszeiten. Buchung ist trotzdem möglich.",
+      "outsideHoursDescription": "Dieser Termin liegt außerhalb der effektiven Öffnungszeiten. Buchung ist trotzdem möglich.",
       "mechanicDoubleBookedTitle": "Mechaniker doppelt gebucht",
       "mechanicDoubleBookedDescription": "Dieser Mechaniker ist in diesem Zeitraum bereits für {{orderNumber}} eingeplant. Sie können trotzdem planen.",
-      "bayOccupiedTitle": "Hebebühne belegt",
-      "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Slot wählen.",
+      "bayOccupiedTitle": "Arbeitsplatz belegt",
+      "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
       "vehicleNoCustomer": "Kein Kunde verknüpft.",
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
@@ -807,7 +811,7 @@
     },
     "rows": {
       "label": "Zeilen",
-      "bay": "Hebebühne",
+      "bay": "Arbeitsplatz",
       "mechanic": "Mechaniker",
       "none": "Ohne Mechaniker",
       "showDay": "Tag {{date}} anzeigen"
@@ -842,8 +846,9 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
       "description": "Auftragszeile wählen, um die Kommissionierung zu öffnen und Teile bereitzustellen.",
-      "workshopOrders": "Werkstattaufträge",
-      "intake": "Annahme",
+      "openRequests": "Anforderungen ({{count}})",
+      "orderShortages": "Fehlteile",
+      "manageContainers": "Behälter",
       "saveViewTitle": "Teile-Kommissionierung",
       "searchPlaceholder": "Kommissionierung durchsuchen…",
       "columns": {
@@ -912,6 +917,7 @@
       "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
+      "printSlip": "Zettel drucken",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen",
@@ -977,6 +983,15 @@
       "emptyFiltered": "Keine Aufträge in dieser Ansicht."
     },
     "peek": {
+      "mechanic": "Mechaniker",
+      "plate": "Kennzeichen",
+      "appointment": "Termin",
+      "pickup": "Abholung",
+      "estimate": "KVA",
+      "total": "Summe (netto)",
+      "readyNotice": "Abholmail",
+      "tasks": "Aufgaben",
+      "tasksEmpty": "Keine Aufgaben",
       "titleFallback": "Werkstattauftrag",
       "notFound": "Auftrag nicht gefunden."
     }
@@ -1069,7 +1084,7 @@
     "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
-    "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Hebebühne: {{bay}}",
+    "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Arbeitsplatz: {{bay}}",
     "noScheduleOrAssignment": "Noch nicht terminiert / zugewiesen",
     "notSet": "Nicht gesetzt",
     "unassigned": "Nicht zugewiesen",
@@ -1089,7 +1104,7 @@
     "startCheckIn": "Fahrzeugannahme",
     "orderInfo": "Auftragsinfo",
     "assignedTech": "Zugewiesener Mechaniker",
-    "bayLocation": "Hebebühne / Standort",
+    "bayLocation": "Arbeitsplatz / Standort",
     "promisedTime": "Zugesagter Termin",
     "keyTag": "Schlüsselanhänger",
     "customerInfo": "Kundeninfo",
@@ -1118,7 +1133,12 @@
     "loanerBook": "Ersatzwagen buchen",
     "loanerHandOver": "Übergeben",
     "loanerExtend": "Verlängern",
-    "loanerReturn": "Rückgabe"
+    "loanerReturn": "Rückgabe",
+    "estimateBadge": {
+      "plain": "KVA v{{version}} · {{status}}",
+      "withValidity": "KVA v{{version}} · {{status}} · gültig bis {{validUntil}}",
+      "jump": "Zur Karte: {{number}} · {{label}}"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
@@ -1339,10 +1359,10 @@
   },
   "capacity": {
     "weekGrid": {
-      "caption": "Geplante Arbeit pro Hebebühne und Tag in der gewählten Woche",
-      "bay": "Hebebühne",
+      "caption": "Geplante Arbeit pro Arbeitsplatz und Tag in der gewählten Woche",
+      "bay": "Arbeitsplatz",
       "today": "Heute",
-      "unassigned": "Ohne Hebebühne",
+      "unassigned": "Ohne Arbeitsplatz",
       "dayBooked": "{{hours}} gebucht",
       "total": "Gesamt",
       "totalBooked": "{{booked}} / {{available}}",
@@ -1384,11 +1404,20 @@
       "overdueSince": "Überfällig seit {{date}}",
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
-      "noLaborTime": "Keine Vorgabezeit"
+      "noLaborTime": "Keine Vorgabezeit",
+      "details": {
+        "open": "Details zu {{order}}",
+        "start": "Start",
+        "customer": "Kunde",
+        "vehicle": "Fahrzeug",
+        "mechanic": "Mechaniker",
+        "tasks": "Aufgaben",
+        "noTasks": "Keine Aufgaben"
+      }
     },
     "page": {
       "title": "Werkstattkapazität",
-      "description": "Geplante Arbeitszeit pro Hebebühne und Tag sowie freie Stunden pro Arbeitstag.",
+      "description": "Geplante Arbeitszeit pro Arbeitsplatz und Tag sowie freie Stunden pro Arbeitstag.",
       "switchSite": "Standort anzeigen",
       "viewingOtherSite": "Ansicht {{site}} · aktiv bleibt {{active}}",
       "selectSite": "Standort wählen",
@@ -1398,18 +1427,18 @@
       "weekTotal": "Woche gesamt",
       "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
-      "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
+      "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten des Arbeitsplatzes.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
-      "noBays": "Für diesen Standort sind noch keine aktiven Hebebühnen vorhanden.",
-      "openBaySettings": "Hebebühnen-Einstellungen öffnen",
+      "noBays": "Für diesen Standort sind noch keine aktiven Arbeitsplätze vorhanden.",
+      "openBaySettings": "Arbeitsplatz-Einstellungen öffnen",
       "noMechanics": "Keine Mechaniker oder Aufträge in dieser Woche."
     },
     "slots": {
       "title": "Freien Termin suchen",
       "hours": "Dauer (Stunden)",
-      "bay": "Bühne",
-      "anyBay": "Alle Bühnen",
+      "bay": "Arbeitsplatz",
+      "anyBay": "Alle Arbeitsplätze",
       "from": "Ab Datum",
       "search": "Suchen",
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
@@ -1418,12 +1447,12 @@
     },
     "move": {
       "trigger": "{{number}} verschieben",
-      "toBay": "Auf Bühne verschieben",
+      "toBay": "Auf Arbeitsplatz verschieben",
       "toDay": "Auf Tag verschieben",
       "noTargets": "Kein freier Platz",
       "done": "Auftrag verschoben",
       "failed": "Verschieben fehlgeschlagen",
-      "occupied": "Bühne zu dieser Zeit belegt"
+      "occupied": "Arbeitsplatz zu dieser Zeit belegt"
     }
   },
   "catalog": {
@@ -1479,15 +1508,20 @@
     "conflictFallback": "Werkstattauftrag konnte nicht erstellt werden"
   },
   "intakeDashboard": {
-    "title": "Werkstatt-Annahme",
+    "title": "Annahme",
     "quickRegister": "Schnellanlage",
     "searchTitle": "Annahme-Suche",
     "searchPlaceholder": "FIN, Kennzeichen, Kunde",
     "searching": "Suche…",
-    "vehicleMeta": "FIN: {{vin}} | Kennzeichen: {{plate}}",
+    "vin": "FIN: {{vin}}",
+    "noPlate": "Ohne Kennzeichen",
+    "lastVisit": "Letzter Besuch: {{date}}",
+    "lastVisitKm": "Letzter Besuch: {{date}} · {{km}}",
+    "vehicleCount_one": "{{count}} Fahrzeug",
+    "vehicleCount_other": "{{count}} Fahrzeuge",
     "vehicles": "Fahrzeuge",
     "owner": "Halter: {{name}}",
-    "startService": "Service starten",
+    "startService": "Annehmen",
     "customers": "Kunden",
     "vehiclesLabel": "Fahrzeuge:",
     "service": "Service",
@@ -1510,7 +1544,14 @@
         "overdue": "Überfällig",
         "accepted": "Angenommen"
       }
-    }
+    },
+    "noOwner": "Kein Halter hinterlegt",
+    "assignOwner": "Kunde zuordnen",
+    "assignOwnerTitle": "Kunde zuordnen",
+    "assignAndStart": "Zuordnen",
+    "cancel": "Abbrechen",
+    "ownerAssigned": "Halter zugeordnet",
+    "ownerAssignFailed": "Halter konnte nicht zugeordnet werden"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
@@ -1549,7 +1590,7 @@
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
-    "reopenTask": "Aufgabe wieder öffnen",
+    "reopenTask": "Positionen bearbeiten",
     "taskDiscount": "Gesamtrabatt Aufgabe (%)",
     "noDiscount": "Kein Rabatt",
     "discountNone": "Keiner",
@@ -1614,7 +1655,10 @@
         "ESTIMATE_AMOUNT_MISMATCH": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
         "ESTIMATE_DECISION_TIME_INVALID": "Der Zeitpunkt der Entscheidung muss nach dem Versand liegen und darf nicht in der Zukunft liegen.",
         "ESTIMATE_DECISION_CONFLICT": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
-        "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
+        "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
+        "ESTIMATE_NOTE_REQUIRED": "Bitte eine Notiz erfassen.",
+        "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Name und Bestätigung des Kunden gehören zusammen.",
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Die Bestätigung am Gerät gibt es nur persönlich."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "Der Auftrag weicht derzeit nicht vom Kostenvoranschlag ab.",
@@ -1643,7 +1687,13 @@
       "notePlaceholder": "Was der Kunde gesagt hat, zum Beispiel Termin oder Rückfragen",
       "cancel": "Abbrechen",
       "submit": "Bestätigung speichern",
-      "submitFailed": "Bestätigung konnte nicht erfasst werden."
+      "submitFailed": "Bestätigung konnte nicht erfasst werden.",
+      "counterTitle": "Kunde bestätigt am Gerät",
+      "counterName": "Name des Kunden",
+      "counterNamePlaceholder": "Vor- und Nachname",
+      "noteOptional": "Notiz (optional)",
+      "counterConfirmApproved": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
+      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier"
     },
     "overrun": {
       "title": "Kunden über Mehrbedarf informiert",
@@ -1705,7 +1755,9 @@
       "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
       "advisorApproved": "Die Freigabe {{genitive}} wurde vom Berater erfasst{{channel}}",
-      "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}"
+      "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
+      "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät freigegeben",
+      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
     },
     "overrunDetected": "Mehrbedarf gegenüber {{dative}} festgestellt",
     "overrunNotice": "Der Kunde wurde über den Mehrbedarf gegenüber {{dative}} informiert{{channel}}",
@@ -1754,7 +1806,13 @@
     "addVehicle": "Ersatzfahrzeug",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
     "rowAria": "Ersatzfahrzeug {{name}}",
+    "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",
+    "returnNotice": {
+      "next": "Nächste Übergabe {{from}} an {{customer}}.",
+      "prepare": "Aufbereiten (tanken, reinigen, Schaden prüfen), dann „Wieder verfügbar“."
+    },
     "manage": {
+      "prepareAfterReturn": "Aufbereitung nach Rückgabe",
       "showInactive": "Außer Dienst anzeigen",
       "editTitle": "Ersatzfahrzeug bearbeiten",
       "name": "Name",
@@ -1786,6 +1844,7 @@
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
     "noBookings": "Keine Buchungen für dieses Fahrzeug.",
+    "bookingHistoryFailed": "Ältere Buchungen konnten nicht geladen werden.",
     "workshopOrderLabel": "Werkstattauftrag:",
     "workshopOrderOpen": "Auftrag öffnen",
     "handOver": "Übergabe",
@@ -1863,8 +1922,20 @@
     "odometer": "Kilometerstand",
     "odometerLast": "Zuletzt {{km}} km",
     "odometerLastOn": "Zuletzt {{km}} km am {{date}}",
+    "earlyHandoverConfirm": "Reservierung beginnt erst am {{date}} – Beginn auf jetzt setzen",
     "odometerJumpConfirm": "Über 1.000 km mehr als zuletzt – Stand stimmt",
-    "fuel": "Tankfüllung (%)",
+    "fuel": "Tankfüllung",
+    "fuelStep": {
+      "empty": "Leer",
+      "eighth": "⅛",
+      "quarter": "¼",
+      "threeEighths": "⅜",
+      "half": "½",
+      "fiveEighths": "⅝",
+      "threeQuarters": "¾",
+      "sevenEighths": "⅞",
+      "full": "Voll"
+    },
     "licenceChecked": "Führerschein geprüft",
     "damageOut": "Schäden / Notizen (Ausgabe)",
     "damageIn": "Schäden / Notizen (Rückgabe)",
@@ -1943,6 +2014,7 @@
       "odometerInvalid": "Kilometerstand ungültig",
       "fuelRequired": "Tankfüllung fehlt",
       "fuelRange": "Tankfüllung: 0–100 %",
+      "earlyHandoverUnconfirmed": "Bitte bestätigen: Beginn wird auf jetzt gesetzt",
       "licenceRequired": "Führerschein muss bestätigt werden"
     },
     "cost": {
@@ -2109,9 +2181,13 @@
     },
     "gross": "Brutto {{amount}}",
     "preview": "(Vorschau)",
+    "noLines": "Zuerst Arbeit oder Teile erfassen",
+    "noLinesAction": "Zur Erfassung",
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
     "sendToCustomer": "An Kunden senden",
     "pdfGenerating": "PDF wird erstellt…",
+    "pdfGenerationFailed": "PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).",
+    "pdfRetry": "Erneut versuchen",
     "pdfDownload": "PDF herunterladen",
     "previewAction": "Vorschau",
     "previewTitle": "Vorschau · Version {{version}}",
@@ -2335,6 +2411,23 @@
     "status": "Status:",
     "preview": "Vorschau",
     "apply": "Übernehmen"
+  },
+  "toteSlip": {
+    "loading": "Zettel wird geladen…",
+    "notFound": "Auftrag nicht gefunden.",
+    "back": "Zurück",
+    "print": "Drucken",
+    "title": "Behälterzettel",
+    "tote": "Behälter",
+    "order": "Auftrag",
+    "plate": "Kennzeichen",
+    "mechanic": "Mechaniker",
+    "parts": "Teile",
+    "itemNo": "Artikel",
+    "partName": "Bezeichnung",
+    "qty": "Menge",
+    "noParts": "Keine bereitgestellten Teile.",
+    "emDash": "–"
   },
   "loanerPrint": {
     "loading": "Protokoll wird geladen…",
@@ -2569,10 +2662,13 @@
     "totalNet": "Summe netto",
     "tax": "USt.",
     "totalGross": "Summe brutto",
-    "validUntil": "Gültig bis {{date}} Uhr",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",
     "b2cAccepted": "Ich bestätige die unverbindliche Erklärung für Verbraucher (KSchG § 5 Abs. 2).",
+    "missing": "Noch nötig: {{items}}",
+    "missingLegal": "Hinweise bestätigen",
+    "missingB2c": "Erklärung bestätigen",
+    "missingName": "Namen eintragen",
     "fullName": "Vollständiger Name",
     "approve": "Kostenvoranschlag annehmen",
     "decline": "Ablehnen",
@@ -2610,6 +2706,11 @@
       "followUp": "Nachfassen",
       "total": "Brutto",
       "deviation": "Aktuell / Abweichung"
+    },
+    "draft": {
+      "preview": "Vorschau",
+      "empty": "Ohne Positionen",
+      "createdOn": "Angelegt {{date}}"
     },
     "filters": {
       "statusAria": "Status",
@@ -2812,8 +2913,10 @@
     "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl. Hat das Fahrzeug schon einen offenen Auftrag, hängt „Zum Auftrag hinzufügen“ den Wunsch als Notiz an, schließt die Anfrage und gibt die Reservierung frei.",
     "type": "Terminart",
     "slot": "Termin",
-    "bay": "Hebebühne",
+    "bay": "Arbeitsplatz",
     "holdUntil": "Reserviert bis",
+    "expired": "Abgelaufen",
+    "expiresIn": "Läuft in {{duration}} ab",
     "accept": "Annehmen",
     "reschedule": "Anderer Termin",
     "rescheduleTitle": "Anderen Termin annehmen?",
@@ -2860,6 +2963,10 @@
       "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
+    "copyLink": "Buchungslink kopieren",
+    "viewHistory": "Verlauf ansehen",
+    "linkCopied": "Buchungslink kopiert",
+    "linkCopyFailed": "Kopieren fehlgeschlagen",
     "openSearchLabel": "Anfragen durchsuchen",
     "openSearchPlaceholder": "Name, Kennzeichen, E-Mail, Telefon",
     "noMatch": "Keine Anfrage passt zur Suche",

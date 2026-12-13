@@ -245,3 +245,36 @@ test.describe("Integration status: voice translation (AUT-2187)", () => {
     await testInfo.attach("voice-translation-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 });
+
+test.describe("Settings sub-pages explain themselves (AUT-2188)", () => {
+  test("vehicle data shows the page description, section sentences and the labor category hint", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const errors = trackErrors(page);
+    await mockCatalog(page, { status: 200, body: okTest });
+    await openAs(page, "OWNER", "/settings/vehicle-data");
+
+    await expect(page.getByText(DE_SETTINGS.descriptions.vehicleData)).toBeVisible();
+    await expect(page.getByText(V.catalog.purpose)).toBeVisible();
+    await expect(page.getByText(V.oemConcerns.purpose)).toBeVisible();
+    await page.getByRole("button", { name: V.catalog.defaultLaborCategoryInfoAria }).click();
+    await expect(page.getByText(V.catalog.defaultLaborCategoryHint)).toBeVisible();
+    await noHorizontalOverflow(page);
+    await testInfo.attach("vehicle-data-explained-de-375", { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors).toEqual([]);
+  });
+
+  test("voice translation shows the purpose and the target language hint", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const errors = trackErrors(page);
+    await mockVoice(page, true, okTest);
+    await openAs(page, "OWNER", "/settings/voice-translation");
+
+    await expect(page.getByText(DE_SETTINGS.descriptions.voiceTranslation)).toBeVisible();
+    await expect(page.getByText(VT.purpose)).toBeVisible();
+    await page.getByRole("button", { name: VT.targetLanguageInfoAria }).click();
+    await expect(page.getByText(VT.targetLanguageHint)).toBeVisible();
+    await noHorizontalOverflow(page);
+    await testInfo.attach("voice-translation-explained-de-375", { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors).toEqual([]);
+  });
+});

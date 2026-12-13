@@ -4,6 +4,7 @@ import { useCustomer } from '@/api/customers'
 import { useVehicle } from '@/api/vehicles'
 import { readWorkshopIntakePrefillFromSearch } from '@/components/global-search/workshop-intake-prefill'
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { applyIntakeDashboardPrefill } from './apply-intake-dashboard-prefill'
 
 export type IntakeSelectedVehicle = {
@@ -19,12 +20,13 @@ type UseIntakeDashboardPrefillArgs = {
   setSelectedVehicle: (value: IntakeSelectedVehicle | null) => void
 }
 
+/** A prefilled vehicle without holder: the page shows the hint with "Kunde zuordnen" instead of waiting silently. */
 export function useIntakeDashboardPrefill({
   search,
   selectedVehicle,
   setSearch,
   setSelectedVehicle,
-}: UseIntakeDashboardPrefillArgs) {
+}: UseIntakeDashboardPrefillArgs): { ownerlessVehicle: { id: string, description: string } | null } {
   const appliedRef = useRef<string | null>(null)
   const prefill = readWorkshopIntakePrefillFromSearch(window.location.search)
   const vehicleQuery = useVehicle(prefill.vehicleId ?? '')
@@ -60,4 +62,8 @@ export function useIntakeDashboardPrefill({
     setSelectedVehicle,
     vehicleQuery.data,
   ])
+
+  const vehicle = vehicleQuery.data
+  const ownerless = Boolean(prefill.vehicleId && vehicle && !vehicle.customer?.id && !search.trim() && !selectedVehicle)
+  return { ownerlessVehicle: ownerless && vehicle ? { id: vehicle.id, description: formatVehicleLabel(vehicle) } : null }
 }

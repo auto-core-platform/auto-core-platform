@@ -73,10 +73,28 @@ function parseInRange(raw: string, field: TyreSettingsNumberField): number | nul
   return value >= min && value <= max ? value : null
 }
 
-/** Fields whose current text is not an integer inside the API range. */
+const SWAP_DAY_MONTH_FIELD = {
+  summerSwapDay: 'summerSwapMonth',
+  winterSwapDay: 'winterSwapMonth',
+} as const
+
+/** Leap-year length: the swap date repeats yearly, so 29 February stays allowed (as in the API). */
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const
+
+/** Highest valid day of the paired month when the day is in range but does not fit it, else `null`. */
+export function getSwapDayMonthMax(draft: TyreSettingsDraft, field: TyreSettingsNumberField): number | null {
+  if (field !== 'summerSwapDay' && field !== 'winterSwapDay') return null
+  const month = parseInRange(draft[SWAP_DAY_MONTH_FIELD[field]], SWAP_DAY_MONTH_FIELD[field])
+  const day = parseInRange(draft[field], field)
+  if (month === null || day === null) return null
+  const max = DAYS_IN_MONTH[month - 1]
+  return day > max ? max : null
+}
+
+/** Fields whose current text is not an integer inside the API range, or a day the month does not have. */
 export function getTyreSettingsErrors(draft: TyreSettingsDraft): TyreSettingsNumberField[] {
   return (Object.keys(TYRE_SETTINGS_RANGES) as TyreSettingsNumberField[]).filter(
-    (field) => parseInRange(draft[field], field) === null,
+    (field) => parseInRange(draft[field], field) === null || getSwapDayMonthMax(draft, field) !== null,
   )
 }
 

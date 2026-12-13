@@ -59,6 +59,8 @@ export interface EstimateApprovalRecord {
   channel: EstimateApprovalChannel;
   decision: EstimateApprovalDecision;
   decided_at: Date;
+  /** Name the customer typed on the device at the counter (AUT-1931). */
+  typed_full_name?: string | null;
 }
 
 /**
@@ -293,6 +295,9 @@ export function buildWorkshopOrderCommunications({
         status: null,
         decision: row.decision,
         actor_name: null,
+        ...(row.channel === 'IN_PERSON' && row.typed_full_name
+          ? { customer_name: row.typed_full_name }
+          : {}),
       },
     })),
   ];
