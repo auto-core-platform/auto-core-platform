@@ -315,7 +315,7 @@
       "parentNone": "None (Root)",
       "parentSelect": "Select Parent",
       "submit": "Create Location",
-      "toteParentRequired": "Choose a warehouse as parent."
+      "parentAllowed": "Required. Allowed: {{types}}."
     },
     "types": {
       "warehouse": "Warehouse",
@@ -946,9 +946,11 @@
     "timezone": "Timezone",
     "slotMinutes": "Slot size (minutes)",
     "slotMinutesOption": "{{minutes}} minutes",
-    "holidayCountry": "Holiday country (ISO)",
-    "subdivision": "Subdivision code (optional)",
-    "subdivisionPlaceholder": "DE-BY",
+    "holidayCountry": "Holiday country",
+    "subdivision": "State (holidays)",
+    "subdivisionNone": "None",
+    "countryAt": "Austria",
+    "countryDe": "Germany",
     "weekdays": {
       "1": "Monday",
       "2": "Tuesday",
@@ -965,6 +967,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "noUpcoming": "No upcoming holidays.",
       "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
       "columns": {
@@ -974,6 +977,10 @@
         "hours": "Hours",
         "source": "Source"
       },
+      "sourceImported": "Imported ({{country}})",
+      "sourceManual": "Manual",
+      "coveredUntil": "Holidays stored until {{date}}. Import again afterwards.",
+      "empty": "No holidays stored yet.",
       "yes": "Yes",
       "no": "No",
       "closedLabel": "Closed",
@@ -2566,6 +2573,7 @@
       "copy": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Copy failed",
+      "open": "Open booking page",
       "slug": "Slug",
       "save": "Save",
       "saved": "Link saved",
@@ -2582,6 +2590,9 @@
       "empty": "No appointment types",
       "name": "Name",
       "duration": "Duration (min)",
+      "durationRange": "Allowed: {{min}}–{{max}} min",
+      "customerDuration": "Customers see {{minutes}} min (grid {{slot}} min)",
+      "customerBadge": "Customers: {{count}} min",
       "bookable": "Bookable online",
       "bookableBadge": "Online",
       "inactiveBadge": "Inactive",
