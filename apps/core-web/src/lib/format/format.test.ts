@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatNumber, formatQuantity, formatQuantityInput } from '@/lib/format'
+import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatIsoMonth, formatNumber, formatQuantity, formatQuantityInput, formatSlotRange } from '@/lib/format'
 import { zonedWallClockToUtc } from '@/lib/format/timezone'
 
 describe('lib/format (de-AT)', () => {
@@ -51,9 +51,30 @@ describe('lib/format (de-AT)', () => {
   })
 })
 
+describe('formatIsoMonth', () => {
+  it('prints YYYY-MM as MM/YYYY', () => {
+    expect(formatIsoMonth('2026-08')).toBe('08/2026')
+    expect(formatIsoMonth(null)).toBe('—')
+  })
+})
+
 describe('lib/format timezone (Europe/Vienna)', () => {
   it('converts spring-forward wall clock across the DST gap', () => {
     const instant = zonedWallClockToUtc('Europe/Vienna', 2026, 3, 29, 1, 30)
     expect(instant.toISOString()).toBe('2026-03-29T00:30:00.000Z')
+  })
+})
+
+describe('formatSlotRange (AUT-1893)', () => {
+  it.each([
+    ['same day', '2026-12-07T07:00:00Z', '2026-12-07T09:00:00Z', /^Mo\.?, 07\.12\., 08:00–10:00$/],
+    ['two days', '2026-12-07T07:00:00Z', '2026-12-08T09:00:00Z', /^Mo\.?, 07\.12\., 08:00 – Di\.?, 08\.12\., 10:00$/],
+    ['across Vienna midnight', '2026-12-07T22:30:00Z', '2026-12-07T23:30:00Z', /^Mo\.?, 07\.12\., 23:30 – Di\.?, 08\.12\., 00:30$/],
+  ])('%s names the date once or per day', (_name, start, end, expected) => {
+    expect(formatSlotRange(start, end)).toMatch(expected)
+  })
+
+  it('returns the placeholder without a start or end', () => {
+    expect(formatSlotRange(null, '2026-12-07T09:00:00Z')).toBe(formatSlotRange('x', undefined))
   })
 })

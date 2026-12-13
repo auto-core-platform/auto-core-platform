@@ -20,6 +20,14 @@ export class WorkshopSearchActiveOrderDto {
   updated_at!: string;
 }
 
+export class WorkshopSearchLastVisitDto {
+  @ApiProperty({ type: String, format: 'date-time' })
+  date!: string;
+
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
+}
+
 export class WorkshopSearchVehicleDto extends VehicleResponseDto {
   @ApiProperty({
     type: () => WorkshopSearchActiveOrderDto,
@@ -27,6 +35,13 @@ export class WorkshopSearchVehicleDto extends VehicleResponseDto {
     nullable: true,
   })
   active_order!: WorkshopSearchActiveOrderDto | null;
+
+  @ApiProperty({
+    type: () => WorkshopSearchLastVisitDto,
+    required: true,
+    nullable: true,
+  })
+  last_visit!: WorkshopSearchLastVisitDto | null;
 
   @ApiProperty({
     type: () => CustomerResponseDto,
@@ -43,6 +58,13 @@ export class WorkshopSearchCustomerVehicleDto extends VehicleResponseDto {
     nullable: true,
   })
   active_order!: WorkshopSearchActiveOrderDto | null;
+
+  @ApiProperty({
+    type: () => WorkshopSearchLastVisitDto,
+    required: true,
+    nullable: true,
+  })
+  last_visit!: WorkshopSearchLastVisitDto | null;
 }
 
 export class WorkshopSearchCustomerDto extends CustomerResponseDto {

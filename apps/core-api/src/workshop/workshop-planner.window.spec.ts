@@ -7,6 +7,21 @@ import {
 } from './workshop-planner.window.js';
 
 describe('workshop-planner.window', () => {
+  describe('parsePlannerRange date bounds (AUT-1914)', () => {
+    it.each([
+      ['9999-12-30T00:00:00.000Z', '9999-12-31T00:00:00.000Z'],
+      ['1900-01-01T00:00:00.000Z', '1900-01-02T00:00:00.000Z'],
+    ])('rejects %s..%s with the out-of-range code', (from, to) => {
+      expect(() => parsePlannerRange({ from, to })).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'WORKSHOP_DATE_OUT_OF_RANGE',
+          }),
+        }),
+      );
+    });
+  });
+
   describe('parsePlannerRange', () => {
     it('parses the ISO instant pair into Dates', () => {
       expect(

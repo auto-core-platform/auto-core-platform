@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 
 type CapacityGridHeaderProps = {
   week: WorkshopCapacityWeek
-  /** Label of the row-header column ("Hebebühne" or "Mechaniker"). */
+  /** Label of the row-header column ("Arbeitsplatz" or "Mechaniker"). */
   firstColumn: string
 }
 

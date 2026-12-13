@@ -99,6 +99,7 @@ type PaletteContextRunContexts = {
 type PaletteRecords = {
   order?: WorkshopOrder
   workOrderEstimate?: WorkshopEstimate | null
+  workOrderDraftHasNoLines?: boolean
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
@@ -211,6 +212,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
       orderStatus: order.status,
       isLocked: isWorkshopOrderLockedStatus(order.status),
       estimate: input.records.workOrderEstimate ?? null,
+      draftHasNoLines: input.records.workOrderDraftHasNoLines,
       vehicleId: order.vehicle_id,
       waitingCustomerTaskCount: (order.tasks ?? []).filter(
         (task) => task.status === 'WAITING_CUSTOMER',

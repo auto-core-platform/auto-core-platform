@@ -32912,6 +32912,11 @@
             "type": "string",
             "nullable": true
           },
+          "own_customer_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Our customer number at this supplier (AUT-1831)"
+          },
           "contacts": {
             "type": "array",
             "items": {
@@ -44278,6 +44283,26 @@
             "type": "string",
             "nullable": true
           },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "VW Golf"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "taskTitles": {
+            "description": "Task titles of the order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
@@ -44319,6 +44344,10 @@
           "orderNumber",
           "status",
           "occupancyKind",
+          "vehicleLabel",
+          "customerName",
+          "mechanicName",
+          "taskTitles",
           "plannedLaborHours",
           "plannedHoursSource",
           "dayIndex",
@@ -44866,6 +44895,23 @@
           "updated_at"
         ]
       },
+      "WorkshopSearchLastVisitDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "odometer"
+        ]
+      },
       "WorkshopSearchVehicleDto": {
         "type": "object",
         "properties": {
@@ -45100,6 +45146,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45108,7 +45163,8 @@
           "model",
           "year",
           "customer",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerVehicleDto": {
@@ -45345,6 +45401,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45352,7 +45417,8 @@
           "make",
           "model",
           "year",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerDto": {
@@ -47841,6 +47907,18 @@
           "period": {
             "type": "string"
           },
+          "period_start": {
+            "type": "string",
+            "description": "First day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_end": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_partial": {
+            "type": "boolean",
+            "description": "True when the report range cuts the week or month short."
+          },
           "available_hours": {
             "type": "string"
           },
@@ -47909,6 +47987,9 @@
           "mechanic_name",
           "mechanic_inactive",
           "period",
+          "period_start",
+          "period_end",
+          "period_partial",
           "available_hours",
           "attended_hours",
           "clocked_hours",
@@ -48081,6 +48162,18 @@
           "period": {
             "type": "string"
           },
+          "period_start": {
+            "type": "string",
+            "description": "First day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_end": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_partial": {
+            "type": "boolean",
+            "description": "True when the report range cuts the week or month short."
+          },
           "completed_orders": {
             "type": "number",
             "description": "Orders whose last labor entry ended in the period."
@@ -48098,6 +48191,9 @@
         },
         "required": [
           "period",
+          "period_start",
+          "period_end",
+          "period_partial",
           "completed_orders",
           "avg_lead_time_hours",
           "avg_ready_to_invoice_days"
@@ -48833,6 +48929,11 @@
             "type": "string",
             "nullable": true,
             "description": "Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown."
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name the customer typed on the device at the counter. Set for an in-person approval only."
           }
         },
         "required": [
@@ -49532,7 +49633,18 @@
           "note": {
             "type": "string",
             "minLength": 3,
-            "maxLength": 500
+            "maxLength": 500,
+            "description": "Required unless the customer confirmed in person on the device (customer_name and customer_confirmed)."
+          },
+          "customer_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "description": "Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed."
+          },
+          "customer_confirmed": {
+            "type": "boolean",
+            "description": "The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name."
           },
           "customer_reaction": {
             "type": "string",
@@ -49553,8 +49665,7 @@
         "required": [
           "decision",
           "channel",
-          "amount_quoted_gross",
-          "note"
+          "amount_quoted_gross"
         ]
       },
       "RecordWorkshopOverrunNoticeDto": {
@@ -68647,6 +68758,11 @@
           "orderNumber": {
             "type": "string",
             "nullable": true
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff user who accepted or rejected; null for lapsed holds."
           }
         },
         "required": [
@@ -68661,7 +68777,8 @@
           "reason",
           "decidedAt",
           "orderId",
-          "orderNumber"
+          "orderNumber",
+          "decidedByName"
         ]
       },
       "BookingRequestHistoryResponseDto": {
@@ -68768,6 +68885,11 @@
               "CONTACT_US",
               "OTHER"
             ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Message to the customer, trimmed. Required when reason is OTHER."
           }
         },
         "required": [

@@ -23,10 +23,13 @@ function ordersResponse(page: Page) {
   }
 }
 
-async function openDashboardWithOrders(page: Page) {
+const PICKERL_WIDGET = { id: 'a3', name: 'Pickerl Liste', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl fällig', href: '/vehicles/pickerl-due', displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' }
+const PICKERL_ROWS = [{ id: 'v1', plate: 'W-PK05', pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } }]
+
+async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] } = {}) {
   const errors = trackErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: WIDGETS }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: options.widgets ?? WIDGETS }) }),
   )
   // The other dashboard tiles and the shell call these endpoints; answer them so the flow has no unrelated network errors.
   await mockScopeContextHandshake(page)
@@ -37,7 +40,7 @@ async function openDashboardWithOrders(page: Page) {
   }
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/gewaehrleistung-due'), (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 0 } })))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) => route.fulfill(json(createMockListResponse([]))))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) => route.fulfill(json(createMockListResponse(options.pickerlRows ?? []))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
   )
@@ -69,5 +72,13 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     await expect(page.getByText('Annahme').first()).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-donut-click-filtered-list', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('pickerl list widget shows the due month as MM/JJJJ (AUT-1816)', async ({ page }, testInfo) => {
+    const errors = await openDashboardWithOrders(page, { widgets: [PICKERL_WIDGET], pickerlRows: PICKERL_ROWS })
+    await expect(page.getByText('08/2026').first()).toBeVisible()
+    await expect(page.getByText('2026-08')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-pickerl-widget-due-month-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

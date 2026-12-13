@@ -171,6 +171,47 @@ export function assertReactionFits(
   });
 }
 
+export type AdvisorDecisionProof = {
+  note: string | null;
+  customerName: string | null;
+};
+
+/**
+ * The proof of an advisor-recorded decision (AUT-1931). A customer who typed their name and confirmed on the device
+ * at the counter is the proof, so the note is optional then. Without it the note stays required. The device
+ * confirmation only exists for the in-person channel.
+ */
+export function resolveAdvisorProof(input: {
+  channel: AdvisorDecisionChannel;
+  note: string | undefined;
+  customerName: string | undefined;
+  customerConfirmed: boolean | undefined;
+}): AdvisorDecisionProof {
+  const hasName = !!input.customerName;
+  const confirmed = input.customerConfirmed === true;
+  if (hasName !== confirmed) {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_CUSTOMER_PROOF_INCOMPLETE',
+      message:
+        'The customer name and the confirmation on the device belong together.',
+    });
+  }
+  if (hasName && input.channel !== 'IN_PERSON') {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_CUSTOMER_PROOF_CHANNEL',
+      message: 'A confirmation on the device is only possible in person.',
+    });
+  }
+  if (!hasName && !input.note) {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_NOTE_REQUIRED',
+      message:
+        'A note is required when the customer did not confirm on the device.',
+    });
+  }
+  return { note: input.note ?? null, customerName: input.customerName ?? null };
+}
+
 /** Version status a decision moves to. Only SENT versions are moved, and only by a guarded update. */
 export function decisionToVersionStatus(
   decision: EstimateApprovalDecision,
@@ -194,14 +235,15 @@ export type AdvisorDecisionEvidenceInput = {
   decidedAt: Date;
   amountGross: string;
   reaction: EstimateCustomerReaction | undefined;
-  note: string;
+  note: string | null;
+  customerName: string | null;
   recordedByUserId: string;
 };
 
 /**
  * Evidence row for an advisor-recorded decision. The hashes and the legal text come from the sent version, so the
- * row refers to exactly what the customer was shown. No IP address, user agent or typed name is stored for an
- * advisor-recorded decision (AUT-355).
+ * row refers to exactly what the customer was shown. No IP address or user agent is stored for an advisor-recorded
+ * decision (AUT-355). The name the customer typed on the device at the counter is stored (AUT-1931).
  */
 export function buildAdvisorApprovalData(
   input: AdvisorDecisionEvidenceInput,
@@ -233,6 +275,7 @@ export function buildAdvisorApprovalData(
     amount_quoted_gross: new Prisma.Decimal(input.amountGross),
     customer_reaction: input.reaction ?? null,
     note: input.note,
+    typed_full_name: input.customerName,
     recorded_by_user_id: input.recordedByUserId,
   };
 }

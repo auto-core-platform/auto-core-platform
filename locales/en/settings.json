@@ -47,7 +47,7 @@
     "sites": "Configure locations and branches.",
     "locations": "Structure warehouses, shelves, and bins.",
     "employees": "Manage workshop personnel for assignments.",
-    "bays": "Set up work bays and lifts.",
+    "bays": "Set up work bays.",
     "hours": "Set opening hours and public holidays.",
     "labor": "Labor units, categories, and hourly rates.",
     "vehicleData": "Vehicle catalog and make defaults.",

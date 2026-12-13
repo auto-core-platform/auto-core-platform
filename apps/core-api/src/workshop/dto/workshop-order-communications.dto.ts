@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const WORKSHOP_COMMUNICATION_KINDS = [
   'ESTIMATE_EMAIL',
@@ -94,6 +94,14 @@ export class WorkshopOrderCommunicationDto {
       'Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown.',
   })
   actor_name!: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Name the customer typed on the device at the counter. Set for an in-person approval only.',
+  })
+  customer_name?: string | null;
 }
 
 export class WorkshopOrderCommunicationsResponseDto {

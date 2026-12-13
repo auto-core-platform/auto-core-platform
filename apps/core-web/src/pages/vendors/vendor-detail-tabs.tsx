@@ -11,6 +11,7 @@ import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
 import type { Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
+import { VendorOwnCustomerNumber } from './vendor-own-customer-number'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
 
 /** Bills are no longer embedded: the Rechnungen tab pages them from /vendors/:id/invoices (AUT-1841). */
@@ -46,7 +47,7 @@ export function EmptyRow({ colSpan, children }: { colSpan: number; children: str
   )
 }
 
-type VendorField = 'name' | 'account_number'
+type VendorField = 'name' | 'account_number' | 'own_customer_number'
 
 export function VendorContactCard({
   vendor,
@@ -122,6 +123,7 @@ export function VendorContactCard({
             />
           </div>
         </div>
+        <VendorOwnCustomerNumber vendor={vendor} canEdit={canEdit} onSave={(next) => onSaveField('own_customer_number', next)} />
       </CardContent>
     </Card>
   )

@@ -216,6 +216,8 @@
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
     "bayUnassigned": "Bay unassigned",
+    "movedToast": "{{orderNumber}} → {{target}}",
+    "undoMove": "Undo",
     "a11y": {
       "orderFallback": "Workshop order",
       "unknownColumn": "an unknown column",
@@ -1118,7 +1120,12 @@
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
     "loanerExtend": "Extend",
-    "loanerReturn": "Return"
+    "loanerReturn": "Return",
+    "estimateBadge": {
+      "plain": "Estimate v{{version}} · {{status}}",
+      "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
+      "jump": "Go to card: {{number}} · {{label}}"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -1384,7 +1391,16 @@
       "overdueSince": "Overdue since {{date}}",
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
-      "noLaborTime": "No labour time set"
+      "noLaborTime": "No labour time set",
+      "details": {
+        "open": "Details for {{order}}",
+        "start": "Start",
+        "customer": "Customer",
+        "vehicle": "Vehicle",
+        "mechanic": "Mechanic",
+        "tasks": "Tasks",
+        "noTasks": "No tasks"
+      }
     },
     "page": {
       "title": "Workshop Capacity",
@@ -1484,7 +1500,12 @@
     "searchTitle": "Intake search",
     "searchPlaceholder": "VIN, plate, customer",
     "searching": "Searching...",
-    "vehicleMeta": "VIN: {{vin}} | Plate: {{plate}}",
+    "vin": "VIN: {{vin}}",
+    "noPlate": "No plate",
+    "lastVisit": "Last visit: {{date}}",
+    "lastVisitKm": "Last visit: {{date}} · {{km}}",
+    "vehicleCount_one": "{{count}} vehicle",
+    "vehicleCount_other": "{{count}} vehicles",
     "vehicles": "Vehicles",
     "owner": "Owner: {{name}}",
     "startService": "Start service",
@@ -1614,7 +1635,10 @@
         "ESTIMATE_AMOUNT_MISMATCH": "The amount does not match the estimate total.",
         "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
         "ESTIMATE_DECISION_CONFLICT": "The estimate changed just now. Reload and try again.",
-        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
+        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
+        "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
+        "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Customer name and confirmation belong together.",
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "The job does not currently exceed the estimate.",
@@ -1643,7 +1667,13 @@
       "notePlaceholder": "What the customer said, e.g. appointment or questions",
       "cancel": "Cancel",
       "submit": "Save confirmation",
-      "submitFailed": "Could not record confirmation."
+      "submitFailed": "Could not record confirmation.",
+      "counterTitle": "Customer confirms on device",
+      "counterName": "Customer name",
+      "counterNamePlaceholder": "First and last name",
+      "noteOptional": "Note (optional)",
+      "counterConfirmApproved": "Customer agrees to the amount and confirms here",
+      "counterConfirmDeclined": "Customer declines the estimate and confirms here"
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -1705,7 +1735,9 @@
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
       "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
-      "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}"
+      "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
+      "counterApproved": "Customer {{name}} approved {{accusative}} on device",
+      "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",
@@ -2110,9 +2142,13 @@
     },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",
+    "noLines": "Add work or parts first",
+    "noLinesAction": "Go to tasks",
     "sendDisabledTitle": "Customer send is not available right now",
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
+    "pdfGenerationFailed": "PDF could not be created (PDF_GENERATION_FAILED).",
+    "pdfRetry": "Try again",
     "pdfDownload": "Download PDF",
     "previewAction": "Preview",
     "previewTitle": "Preview · version {{version}}",
@@ -2570,10 +2606,13 @@
     "totalNet": "Net total",
     "tax": "VAT",
     "totalGross": "Gross total",
-    "validUntil": "Valid until {{date}}",
     "decisionSectionAria": "Legal notices and decision",
     "legalAccepted": "I have read the notices above.",
     "b2cAccepted": "I confirm the non-binding consumer declaration (KSchG § 5 para. 2).",
+    "missing": "Still needed: {{items}}",
+    "missingLegal": "confirm notices",
+    "missingB2c": "confirm declaration",
+    "missingName": "enter name",
     "fullName": "Full name",
     "approve": "Accept estimate",
     "decline": "Decline",
@@ -2820,6 +2859,8 @@
     "slot": "Slot",
     "bay": "Bay",
     "holdUntil": "Held until",
+    "expired": "Expired",
+    "expiresIn": "Expires in {{duration}}",
     "accept": "Accept",
     "reschedule": "Other time",
     "rescheduleTitle": "Accept with another time?",
@@ -2846,6 +2887,17 @@
     "rejectConfirm": "Reject",
     "rejected": "Request rejected",
     "reason": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "noteOptional": "Message to the customer (optional)",
+    "noteRequired": "Message to the customer (required)",
+    "previewTitle": "The customer receives:",
+    "previewContact": "Plus the workshop phone number, if set.",
+    "previewReasons": {
+      "NO_CAPACITY": "No slot is free at that time.",
+      "SERVICE_NOT_OFFERED": "This service cannot be booked online.",
+      "CONTACT_US": "We would like to talk it through in person.",
+      "OTHER": "The request could not be accepted."
+    },
     "reasons": {
       "NO_CAPACITY": "No capacity",
       "SERVICE_NOT_OFFERED": "Service not offered",
@@ -2860,6 +2912,10 @@
     "openHint": "Open online request for {{date}}",
     "openHintLabel": "Open online request",
     "empty": "No open requests",
+    "copyLink": "Copy booking link",
+    "viewHistory": "View history",
+    "linkCopied": "Booking link copied",
+    "linkCopyFailed": "Copy failed",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed",
@@ -2906,6 +2962,7 @@
       "EXPIRED": "Expired"
     },
     "decidedAt": "Decided",
+    "decidedBy": "by {{name}}",
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",

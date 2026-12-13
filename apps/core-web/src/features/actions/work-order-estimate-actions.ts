@@ -31,6 +31,8 @@ export type WorkOrderEstimateActionRecord = {
   waitingCustomerTaskCount: number
   /** The order's vehicle; "Termin planen" opens the planner for this order and vehicle. */
   vehicleId?: string | null
+  /** The open draft has no work or part line yet; sending would fail with ESTIMATE_NO_LINES (AUT-1932). */
+  draftHasNoLines?: boolean
 }
 
 export type WorkOrderEstimatePageHandlers = {
@@ -210,6 +212,7 @@ export function createWorkOrderEstimateActions(
       isEnabled: (record) =>
         canEditEstimate(record) &&
         latestEstimateVersion(record.estimate)?.status === 'DRAFT' &&
+        record.draftHasNoLines !== true &&
         isEstimateSendEnabled(record.estimate),
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderSendEstimate,

@@ -923,6 +923,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     workOrderEstimate: WorkshopEstimate | null = null,
     noticeCode: NonNullable<WorkshopOrder['ready_email_notice']>['code'] | null = null,
     rescheduleNoticePending = false,
+    workOrderDraftHasNoLines = false,
   ) {
     const navigate = vi.fn()
     const baseOrder = rescheduleNoticePending
@@ -935,6 +936,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
       {
         order: noticeCode ? { ...baseOrder, ready_email_notice: { code: noticeCode, message: '' } } : baseOrder,
         workOrderEstimate,
+        workOrderDraftHasNoLines,
       },
       translations,
       {
@@ -949,6 +951,17 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     )
     return { items: section?.items ?? [], navigate }
   }
+
+  it('does not offer sending a draft without lines from Cmd+K (AUT-1932)', () => {
+    const draft: WorkshopEstimate = {
+      ...sentEstimate,
+      versions: [{ ...sentEstimate.versions[0]!, status: 'DRAFT' }],
+    }
+    const withLines = buildOrderSection('SALES', draft).items.map((item) => item.id)
+    const withoutLines = buildOrderSection('SALES', draft, null, false, true).items.map((item) => item.id)
+    expect(withLines).toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+    expect(withoutLines).not.toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+  })
 
   it('offers measurement import, create estimate, and resume waiting tasks for SALES and navigates with ?action', () => {
     const { items, navigate } = buildOrderSection('SALES', null)

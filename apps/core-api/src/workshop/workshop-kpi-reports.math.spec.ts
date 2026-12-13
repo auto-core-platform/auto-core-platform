@@ -5,6 +5,7 @@ import {
   calculatePartsTurnover,
   calculateProductivity,
   calculateUtilisation,
+  reportPeriodBounds,
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
@@ -35,6 +36,19 @@ describe('workshop KPI report math', () => {
   it('labels dates with ISO week-year at the year boundary', () => {
     expect(reportPeriodKey('2026-12-31', 'week')).toBe('2026-W53');
     expect(reportPeriodKey('2027-01-01', 'week')).toBe('2026-W53');
+  });
+
+  it('WHEN the range cuts a week or month short THEN the bounds hold the real days and partial is set', () => {
+    expect(reportPeriodBounds('2026-W44', '2026-11-01', '2026-11-30')).toEqual({ start: '2026-11-01', end: '2026-11-01', partial: true });
+    expect(reportPeriodBounds('2026-W47', '2026-11-01', '2026-11-30')).toEqual({ start: '2026-11-16', end: '2026-11-22', partial: false });
+    expect(reportPeriodBounds('2026-W49', '2026-11-01', '2026-11-30')).toEqual({ start: '2026-11-30', end: '2026-11-30', partial: true });
+    expect(reportPeriodBounds('2026-11', '2026-11-01', '2026-11-30')).toEqual({ start: '2026-11-01', end: '2026-11-30', partial: false });
+    expect(reportPeriodBounds('2026-11', '2026-11-05', '2026-11-20')).toEqual({ start: '2026-11-05', end: '2026-11-20', partial: true });
+    expect(reportPeriodBounds('2026-W53', '2026-12-28', '2027-01-03')).toEqual({ start: '2026-12-28', end: '2027-01-03', partial: false });
+  });
+
+  it('WHEN the label is the whole range THEN the bounds are the range and not partial', () => {
+    expect(reportPeriodBounds('2026-11-01–2026-11-30', '2026-11-01', '2026-11-30')).toEqual({ start: '2026-11-01', end: '2026-11-30', partial: false });
   });
 
   it('splits a closed labour interval across tenant-local month boundaries', () => {

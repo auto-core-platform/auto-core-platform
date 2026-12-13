@@ -22,6 +22,8 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
+import { Button } from '@/components/ui/button'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
@@ -40,6 +42,7 @@ import {
   useRecordWorkshopOverrunNotice,
   useReviseWorkshopEstimate,
   useSendWorkshopEstimateVersion,
+  draftPreviewState,
   useWorkshopEstimateVersion,
   useWorkshopOrderEstimate,
   workshopEstimatePdfFilename,
@@ -137,7 +140,7 @@ export interface WorkshopEstimateCardProps {
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
-function latestVersionOf(estimate: WorkshopEstimate | null): WorkshopEstimateVersionSummary | null {
+export function latestVersionOf(estimate: WorkshopEstimate | null): WorkshopEstimateVersionSummary | null {
   const versions = estimate?.versions ?? []
   return versions.length > 0 ? versions[versions.length - 1] : null
 }
@@ -177,10 +180,33 @@ function estimateControls(estimate: WorkshopEstimate | null, orderStatus: string
 }
 
 /** The total of the open draft, live from its preview. A sent version has a fixed total and needs no read. */
-function useLiveDraftTotal(latest: WorkshopEstimateVersionSummary | null): string | null {
-  const draftId = latest?.status === 'DRAFT' ? latest.id : null
-  const draftQuery = useWorkshopEstimateVersion(draftId)
-  return draftQuery.data?.draft_preview?.totals.total_gross ?? null
+function useLiveDraft(latest: WorkshopEstimateVersionSummary | null) {
+  const query = useWorkshopEstimateVersion(latest?.status === 'DRAFT' ? latest.id : null)
+  return { ...draftPreviewState(query.data), isLoading: query.isLoading }
+}
+
+/** AUT-1932: jump to the first task (or the new-task field) so the advisor can capture work or parts. */
+function focusTaskCapture() {
+  const task = document.querySelector<HTMLElement>('[data-workshop-task-id]')
+  if (task) {
+    task.scrollIntoView?.({ block: 'center' })
+    return
+  }
+  const input = document.getElementById(NEW_TASK_INPUT_ID)
+  input?.scrollIntoView?.({ block: 'center' })
+  input?.focus()
+}
+
+function EstimateNoLinesHint() {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='flex flex-wrap items-center gap-2' data-testid='estimate-no-lines-hint'>
+      <p className='text-sm text-warning'>{t('estimateCard.noLines')}</p>
+      <Button type='button' size='sm' variant='outline' className='min-h-11' onClick={focusTaskCapture}>
+        {t('estimateCard.noLinesAction')}
+      </Button>
+    </div>
+  )
 }
 
 interface EstimateHeaderProps {
@@ -584,7 +610,15 @@ function useVersionAnchor(version: number) {
   return { id, ref, className }
 }
 
-function VersionDetails({ version }: { version: WorkshopEstimateVersionSummary }) {
+function VersionDetails({
+  version,
+  isRetryBusy,
+  onRetry,
+}: {
+  version: WorkshopEstimateVersionSummary
+  isRetryBusy: boolean
+  onRetry: () => void
+}) {
   const { t } = useTranslation('workshop')
   return (
     <div className='min-w-0 space-y-1'>
@@ -600,9 +634,19 @@ function VersionDetails({ version }: { version: WorkshopEstimateVersionSummary }
         </p>
       )}
       {version.pdf_generation_error && (
-        <p className='text-xs text-destructive' role='alert'>
-          {version.pdf_generation_error}
-        </p>
+        <div className='flex flex-wrap items-center gap-2'>
+          <p className='text-xs text-destructive' role='alert'>{t('estimateCard.pdfGenerationFailed')}</p>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            className={estimatePhoneButton}
+            disabled={isRetryBusy}
+            onClick={onRetry}
+          >
+            {t('estimateCard.pdfRetry')}
+          </Button>
+        </div>
       )}
     </div>
   )
@@ -637,7 +681,7 @@ function VersionRow({
 
   return (
     <li ref={anchorRef} id={anchorId} className={anchorClassName} data-testid={anchorId}>
-      <VersionDetails version={version} />
+      <VersionDetails version={version} isRetryBusy={isDownloadBusy} onRetry={onDownload} />
 
       <div className='flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-4'>
         <VersionTotal version={version} liveDraftTotal={liveDraftTotal} />
@@ -699,6 +743,7 @@ interface EstimateVersionsProps {
   orderStatus: string
   sendEnabled: boolean
   sendFeatureEnabled: boolean
+  draftHasNoLines: boolean
   customerSendBlockerCount: number
   busy: boolean
   downloadingVersionId: string | null
@@ -756,6 +801,35 @@ function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean;
   )
 }
 
+function canSendEstimate(flags: { canEdit: boolean; sendEnabled: boolean; draftHasNoLines: boolean; busy: boolean }): boolean {
+  return flags.canEdit && flags.sendEnabled && !flags.draftHasNoLines && !flags.busy
+}
+
+function EstimateDraftSendNotices({
+  latest,
+  orderStatus,
+  orderClosed,
+  draftHasNoLines,
+  sendFeatureEnabled,
+  blockerCount,
+}: {
+  latest: WorkshopEstimateVersionSummary | null
+  orderStatus: string
+  orderClosed: boolean
+  draftHasNoLines: boolean
+  sendFeatureEnabled: boolean
+  blockerCount: number
+}) {
+  const showSendNotices = latest?.status === 'DRAFT' && !orderClosed
+  return (
+    <>
+      <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
+      {showSendNotices && draftHasNoLines && <EstimateNoLinesHint />}
+      {showSendNotices && <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={blockerCount} />}
+    </>
+  )
+}
+
 function EstimateVersions({
   versions,
   latest,
@@ -764,6 +838,7 @@ function EstimateVersions({
   orderStatus,
   sendEnabled,
   sendFeatureEnabled,
+  draftHasNoLines,
   customerSendBlockerCount,
   busy,
   downloadingVersionId,
@@ -776,15 +851,19 @@ function EstimateVersions({
   onDownload,
 }: EstimateVersionsProps) {
   const newestFirst = [...versions].reverse()
-  const latestIsDraft = latest?.status === 'DRAFT'
   const orderClosed = isOrderClosedForEstimate(canEdit, orderStatus)
+  const canSendLatest = canSendEstimate({ canEdit, sendEnabled, draftHasNoLines, busy })
 
   return (
     <>
-      <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
-      {latestIsDraft && !orderClosed && (
-        <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={customerSendBlockerCount} />
-      )}
+      <EstimateDraftSendNotices
+        latest={latest}
+        orderStatus={orderStatus}
+        orderClosed={orderClosed}
+        draftHasNoLines={draftHasNoLines}
+        sendFeatureEnabled={sendFeatureEnabled}
+        blockerCount={customerSendBlockerCount}
+      />
 
       {newestFirst.length > 0 && (
         <ul className='divide-y rounded-md border'>
@@ -794,7 +873,7 @@ function EstimateVersions({
               version={version}
               isLatest={version.id === latest?.id}
               liveDraftTotal={liveDraftTotal}
-              canSend={canEdit && sendEnabled && version.id === latest?.id && !busy}
+              canSend={canSendLatest && version.id === latest?.id}
               orderClosed={orderClosed}
               busy={busy}
               onRecordDecision={() => onRecordDecision(version)}
@@ -821,6 +900,8 @@ function useEstimateCardActionBinding({
   isLocked,
   estimate,
   latest,
+  draftHasNoLines,
+  draftLoading,
   isLoading,
   t,
   onCreate,
@@ -838,6 +919,8 @@ function useEstimateCardActionBinding({
   isLocked: boolean
   estimate: WorkshopEstimate | null
   latest: WorkshopEstimateVersionSummary | null
+  draftHasNoLines: boolean
+  draftLoading: boolean
   isLoading: boolean
   t: TFunction<'workshop'>
   onCreate: () => void
@@ -856,8 +939,8 @@ function useEstimateCardActionBinding({
     [t],
   )
   const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
-    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId }),
-    [estimate, isLocked, orderId, orderStatus, vehicleId],
+    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId, draftHasNoLines }),
+    [draftHasNoLines, estimate, isLocked, orderId, orderStatus, vehicleId],
   )
   const runContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
@@ -884,7 +967,7 @@ function useEstimateCardActionBinding({
     }),
     [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
   )
-  useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, access)
+  useRegistryActionParam(actions, isLoading || draftLoading ? null : actionRecord, runContext, access)
   return { access, actions, actionRecord, runContext }
 }
 
@@ -896,6 +979,7 @@ function useEstimatePdfDownload(estimate: WorkshopEstimate | null, t: TFunction<
     },
   })
 
+  const queryClient = useQueryClient()
   const [downloadingVersionId, setDownloadingVersionId] = useState<string | null>(null)
 
   const handleDownload = useCallback(async (version: WorkshopEstimateVersionSummary) => {
@@ -910,8 +994,10 @@ function useEstimatePdfDownload(estimate: WorkshopEstimate | null, t: TFunction<
       })
     } finally {
       setDownloadingVersionId(null)
+      // The render clears or sets pdf_generation_error: refetch so the error line matches.
+      void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.all })
     }
-  }, [estimate, pdfDownload])
+  }, [estimate, pdfDownload, queryClient])
 
   const onDownloadSync = useCallback((version: WorkshopEstimateVersionSummary) => void handleDownload(version), [handleDownload])
   return { downloadingVersionId, onDownloadSync }
@@ -1096,7 +1182,7 @@ export function WorkshopEstimateCard({
     orderStatus,
     isLocked,
   )
-  const liveDraftTotal = useLiveDraftTotal(latest)
+  const { total: liveDraftTotal, hasNoLines: draftHasNoLines, isLoading: draftLoading } = useLiveDraft(latest)
   const overrun = overrunOf(estimate)
   const {
     busy,
@@ -1131,7 +1217,9 @@ export function WorkshopEstimateCard({
     isLocked,
     estimate,
     latest,
+    draftHasNoLines,
     isLoading: estimateQuery.isLoading,
+    draftLoading,
     t,
     onCreate: onCreateSync,
     onRevise: onReviseSync,
@@ -1196,6 +1284,7 @@ export function WorkshopEstimateCard({
           orderStatus={orderStatus}
           sendEnabled={sendEnabled}
           sendFeatureEnabled={sendFeatureEnabled}
+          draftHasNoLines={draftHasNoLines}
           customerSendBlockerCount={customerSendBlockers.length}
           busy={busy}
           downloadingVersionId={downloadingVersionId}

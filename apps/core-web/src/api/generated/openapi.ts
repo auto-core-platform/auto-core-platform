@@ -10149,6 +10149,8 @@ export interface components {
             email: string | null;
             account_number: string | null;
             phone?: string | null;
+            /** @description Our customer number at this supplier (AUT-1831) */
+            own_customer_number?: string | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
@@ -13479,6 +13481,12 @@ export interface components {
             /** @enum {string} */
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
+            /** @example VW Golf */
+            vehicleLabel: string | null;
+            customerName: string | null;
+            mechanicName: string | null;
+            /** @description Task titles of the order. */
+            taskTitles: string[];
             /**
              * @description This day's share of the order's LABOR hours.
              * @example 2.5
@@ -13667,6 +13675,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        WorkshopSearchLastVisitDto: {
+            /** Format: date-time */
+            date: string;
+            odometer: number | null;
+        };
         WorkshopSearchVehicleDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -13735,6 +13748,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerVehicleDto: {
             /**
@@ -13804,6 +13818,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerDto: {
             /**
@@ -14545,6 +14560,12 @@ export interface components {
             mechanic_name: string | null;
             mechanic_inactive: boolean;
             period: string;
+            /** @description First day (YYYY-MM-DD) of the period inside the report range. */
+            period_start: string;
+            /** @description Last day (YYYY-MM-DD) of the period inside the report range. */
+            period_end: string;
+            /** @description True when the report range cuts the week or month short. */
+            period_partial: boolean;
             available_hours: string;
             /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read. */
             attended_hours: string | null;
@@ -14610,6 +14631,12 @@ export interface components {
         };
         WorkshopKpiThroughputPeriodDto: {
             period: string;
+            /** @description First day (YYYY-MM-DD) of the period inside the report range. */
+            period_start: string;
+            /** @description Last day (YYYY-MM-DD) of the period inside the report range. */
+            period_end: string;
+            /** @description True when the report range cuts the week or month short. */
+            period_partial: boolean;
             /** @description Orders whose last labor entry ended in the period. */
             completed_orders: number;
             /** @description Average hours from completed check-in to last labor entry. */
@@ -14813,6 +14840,8 @@ export interface components {
             decision: "APPROVED" | "DECLINED" | null;
             /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
+            /** @description Name the customer typed on the device at the counter. Set for an in-person approval only. */
+            customer_name?: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -14997,7 +15026,12 @@ export interface components {
              * @example 192.00
              */
             amount_quoted_gross: string;
-            note: string;
+            /** @description Required unless the customer confirmed in person on the device (customer_name and customer_confirmed). */
+            note?: string;
+            /** @description Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed. */
+            customer_name?: string;
+            /** @description The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name. */
+            customer_confirmed?: boolean;
             /** @enum {string} */
             customer_reaction?: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             /**
@@ -20843,6 +20877,8 @@ export interface components {
             decidedAt: string;
             orderId: string | null;
             orderNumber: string | null;
+            /** @description Staff user who accepted or rejected; null for lapsed holds. */
+            decidedByName: string | null;
         };
         BookingRequestHistoryResponseDto: {
             items: components["schemas"]["BookingRequestHistoryItemDto"][];
@@ -20887,6 +20923,8 @@ export interface components {
         RejectBookingRequestDto: {
             /** @enum {string} */
             reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER";
+            /** @description Message to the customer, trimmed. Required when reason is OTHER. */
+            note?: string;
         };
         PublicAppointmentTypeDto: {
             /** Format: uuid */

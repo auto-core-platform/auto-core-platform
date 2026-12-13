@@ -114,6 +114,12 @@ function describeApprovalEntry(
       ? t('communicationTimeline.approval.linkApproved', { accusative: wording.accusative })
       : t('communicationTimeline.approval.linkDeclined', { accusative: wording.accusative })
   }
+  if (entry.customer_name) {
+    return t(`communicationTimeline.approval.${approved ? 'counterApproved' : 'counterDeclined'}`, {
+      name: entry.customer_name,
+      accusative: wording.accusative,
+    })
+  }
   return approved
     ? t('communicationTimeline.approval.advisorApproved', {
         genitive: wording.genitive,

@@ -8,6 +8,12 @@ import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
 const SITE = { id: 'site-main', code: 'MAIN', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Default Workshop' }
 const WEEKS = ['2026-W44', '2026-W45', '2026-W46']
+// Days each week covers inside the report range 26.10.–15.11. (the API's period_start/period_end).
+const WEEK_DAYS: Record<string, [string, string]> = {
+  '2026-W44': ['2026-10-26', '2026-11-01'],
+  '2026-W45': ['2026-11-02', '2026-11-08'],
+  '2026-W46': ['2026-11-09', '2026-11-15'],
+}
 const base = seeded.report.totals
 
 function cell(mechanic: string, id: string | null, period: string, available: number, clocked: number, sold: number) {
@@ -15,6 +21,9 @@ function cell(mechanic: string, id: string | null, period: string, available: nu
     ...base,
     key: `${id ?? 'unassigned'}:${period}`,
     period,
+    period_start: WEEK_DAYS[period][0],
+    period_end: WEEK_DAYS[period][1],
+    period_partial: false,
     mechanic_id: id,
     mechanic_name: mechanic || null,
     available_hours: available.toFixed(2),
@@ -92,7 +101,7 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
 
       const matrix = page.getByTestId('kpi-matrix')
       await expect(matrix).toBeVisible()
-      await expect(matrix.getByRole('columnheader', { name: '2026-W44' })).toBeVisible()
+      await expect(matrix.getByRole('columnheader', { name: 'KW 44 · 26.10.–1.11.' })).toBeVisible()
       await expect(matrix.locator('tbody tr')).toHaveCount(2)
       await expect(matrix.getByTestId('kpi-matrix-column-sum')).toHaveCount(3)
       // Grok Bot: clocked 93 of 120 available hours; Auslastung is recomputed from the summed hours.
@@ -113,9 +122,9 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
     await choose(page, 'Perioden', 'Woche')
-    await page.getByRole('button', { name: 'Details Grok Bot 2026-W44' }).click()
+    await page.getByRole('button', { name: 'Details Grok Bot KW 44 · 26.10.–1.11.' }).click()
     const dialog = page.getByTestId('kpi-matrix-details')
-    await expect(dialog).toContainText('Grok Bot · 2026-W44')
+    await expect(dialog).toContainText('Grok Bot · KW 44 · 26.10.–1.11.')
     await expect(dialog).toContainText('Fakturiert')
     await attach(dialog, testInfo, 'aut1981-kpi-matrix-cell-details-de-1280')
   })

@@ -38,8 +38,20 @@ export interface CustomerMessageContext {
   documentLocale?: DisplayLanguage;
 }
 
+/** A revised estimate (version 2 or later) that replaces an earlier sent version. */
+export interface EstimateRevision {
+  version: number;
+  replacesVersion: number;
+  /** When the replaced version was sent. */
+  replacesSentAt: Date;
+  /** The new gross total as a decimal string, e.g. "456.00". */
+  totalGross: string;
+}
+
 export interface EstimateSentInput extends CustomerMessageContext {
   estimateNumber: string;
+  /** Set for a revised version; the email then says what it replaces and the new amount. */
+  revision?: EstimateRevision | null;
   vehicleLabel: string;
   /**
    * The link where the customer views and approves the estimate (the phase 4 public route). The message
@@ -88,6 +100,17 @@ function resolveDocumentLocale(input: CustomerMessageContext): DisplayLanguage {
   return input.documentLocale ?? DEFAULT_DISPLAY_LANGUAGE;
 }
 
+function formatEuroAmount(amount: string, locale: DisplayLanguage): string {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) {
+    throw new Error('totalGross must be a number');
+  }
+  return new Intl.NumberFormat(locale === 'en' ? 'en-IE' : 'de-DE', {
+    style: 'currency',
+    currency: 'EUR',
+  }).format(value);
+}
+
 export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
   const documentLocale = resolveDocumentLocale(input);
   const t = createEmailTranslator(documentLocale);
@@ -97,11 +120,40 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
   const validUntil = requiredInstant('validUntil', input.validUntil);
   const contactSentence = t('shared.contactSentence');
   const validUntilLabel = formatWorkshopEstimateValidUntil(validUntil);
+  const revision = input.revision ?? null;
+  const revisionParams =
+    revision === null
+      ? null
+      : {
+          version: String(revision.version),
+          replacesVersion: String(revision.replacesVersion),
+          replacesSentAt: formatWorkshopEstimateDate(
+            requiredInstant('replacesSentAt', revision.replacesSentAt),
+          ),
+          totalGross: formatEuroAmount(revision.totalGross, documentLocale),
+        };
   return draft(input, CUSTOMER_TEMPLATE_IDS.estimateSent, documentLocale, {
-    subject: t('customer.estimateSent.subject', { estimateNumber }),
+    subject:
+      revisionParams === null
+        ? t('customer.estimateSent.subject', { estimateNumber })
+        : t('customer.estimateSent.revisedSubject', {
+            estimateNumber,
+            ...revisionParams,
+          }),
     paragraphs: [
-      t('customer.estimateSent.intro', { vehicleLabel, estimateNumber }),
-      t('customer.estimateSent.link', { approvalUrl }),
+      revisionParams === null
+        ? t('customer.estimateSent.intro', { vehicleLabel, estimateNumber })
+        : t('customer.estimateSent.revisedIntro', {
+            vehicleLabel,
+            estimateNumber,
+            ...revisionParams,
+          }),
+      t(
+        revisionParams === null
+          ? 'customer.estimateSent.link'
+          : 'customer.estimateSent.revisedLink',
+        { approvalUrl },
+      ),
       t('customer.estimateSent.validity', {
         validUntil: validUntilLabel,
         contactSentence,
