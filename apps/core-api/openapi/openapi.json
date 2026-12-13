@@ -19205,6 +19205,19 @@
             }
           },
           {
+            "name": "phoneConsent",
+            "required": false,
+            "in": "query",
+            "description": "Only customers with (yes) or without (no) active phone consent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
+              ]
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -19320,6 +19333,19 @@
               "type": "string",
               "enum": [
                 "only"
+              ]
+            }
+          },
+          {
+            "name": "phoneConsent",
+            "required": false,
+            "in": "query",
+            "description": "Only customers with (yes) or without (no) active phone consent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
               ]
             }
           },

@@ -32948,6 +32948,8 @@ export interface operations {
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
+                /** @description Only customers with (yes) or without (no) active phone consent. */
+                phoneConsent?: "yes" | "no";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
@@ -32979,6 +32981,8 @@ export interface operations {
                 followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";
+                /** @description Only customers with (yes) or without (no) active phone consent. */
+                phoneConsent?: "yes" | "no";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
