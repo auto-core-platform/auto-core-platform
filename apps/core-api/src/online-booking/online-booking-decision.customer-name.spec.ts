@@ -61,4 +61,35 @@ describe('OnlineBookingDecisionService.accept customer name rule (AUT-2229)', ()
       expect(tx.workshopOrder.create).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ['Schmidt', {}, { first_name: '', last_name: 'Schmidt', type: 'PRIVATE' }],
+    [
+      'Maria Anna Huber',
+      {},
+      { first_name: 'Maria Anna', last_name: 'Huber', type: 'PRIVATE' },
+    ],
+    [
+      'Schmidt Bau GmbH',
+      { newCustomerCompany: true },
+      {
+        first_name: '',
+        last_name: '',
+        type: 'COMPANY',
+        company_name: 'Schmidt Bau GmbH',
+      },
+    ],
+  ])(
+    'creates the new customer from %j without a "-" placeholder',
+    async (name, flags, expected) => {
+      const { service, tx } = setup(name);
+      await service
+        .accept('r-1', { createCustomer: true, ...flags }, NOW)
+        .catch(() => undefined);
+      expect(tx.customer.create).toHaveBeenCalledTimes(1);
+      const data = tx.customer.create.mock.calls[0][0].data;
+      expect(data).toMatchObject(expected);
+      expect(data.last_name).not.toBe('-');
+    },
+  );
 });

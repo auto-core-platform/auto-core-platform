@@ -2818,6 +2818,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
