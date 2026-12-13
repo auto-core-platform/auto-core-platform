@@ -52,7 +52,7 @@ export class CreateInventoryCountDto {
   @ApiProperty({
     example: '2027-01-31',
     description:
-      'Informational stocktake date (YYYY-MM-DD); posting is dated now.',
+      'Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.',
   })
   @IsISO8601({ strict: true })
   effectiveDate!: string;

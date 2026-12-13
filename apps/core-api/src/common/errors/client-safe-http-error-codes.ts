@@ -825,6 +825,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
+  // Stocktake Stichtag outside today -1 year .. +3 months (AUT-2127).
+  'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
   // Stocktake differences are valued like manual corrections (AUT-2113).
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
@@ -1174,6 +1176,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Allowed Stichtag range (YYYY-MM-DD), so the client can show it.
+  INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE: ['minDate', 'maxDate'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],

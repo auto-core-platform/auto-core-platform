@@ -6,6 +6,7 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 import { createMockInventoryCount, createMockInventoryCountLine } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 const T = DE_INVENTORY.inventoryCounts
 const COUNT_ID = 'count-1'
@@ -84,7 +85,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
-async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean; failRecount?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
+async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; rejectDate?: { minDate: string; maxDate: string }; fail?: boolean; failRecount?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
   const mock: Mock = {
     count: initial ?? countIn('DRAFT'),
     calls: [],
@@ -112,6 +113,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     if (key === 'GET /') return route.fulfill(json(initial ? [mock.count] : []))
     if (key === 'POST /') {
       mock.created.push(request.postDataJSON())
+      if (options.rejectDate) return route.fulfill(json({ code: 'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE', ...options.rejectDate }, 400))
       mock.count = countIn('DRAFT')
       return route.fulfill(json(mock.count, 201))
     }
@@ -1182,5 +1184,80 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByText('IV-2026-0001').first()).toBeVisible()
     await expect(page.getByTestId('inventory-count-overdue')).toHaveCount(0)
     await attach(page, testInfo, 'inventory-counts-list-posted-not-overdue-de-1280')
+  })
+})
+
+const DE_DAY = (iso: string) => iso.split('-').reverse().join('.')
+
+test.describe('Inventory counts: Stichtag plausibility (AUT-2127)', () => {
+  const today = () => formatLocalDateInZone(new Date(), 'Europe/Vienna')
+
+  async function openCreate(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 812 })
+    await page.goto('/inventory-counts')
+    await page.getByRole('button', { name: T.list.newCount }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(DE_DAY(today()))
+    return dialog
+  }
+
+  test('a far-future Stichtag shows the error at the field, sends nothing and keeps the input', async ({ page }, testInfo) => {
+    const mock = await mockCounts(page, null)
+    const dialog = await openCreate(page, 375)
+    await dialog.getByLabel(T.create.scope).click()
+    await page.getByRole('option', { name: T.scope.WAREHOUSE, exact: true }).click()
+    await dialog.getByLabel(T.create.warehouse).click()
+    await page.getByRole('option', { name: /WH-1/ }).click()
+    await dialog.getByLabel(T.create.effectiveDate).fill('31122099')
+    await expect(dialog.getByTestId('inventory-count-date-error')).toBeVisible()
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveAttribute('aria-invalid', 'true')
+    await dialog.getByRole('button', { name: T.create.submit }).click()
+    expect(mock.created).toHaveLength(0)
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue('31.12.2099')
+    await expect(dialog.getByLabel(T.create.warehouse)).toContainText('WH-1')
+    expect(await controlsShorterThan44(dialog.getByRole('button', { name: T.create.dateToday, exact: true }))).toEqual([])
+    expect(await controlsShorterThan44(dialog.getByRole('button', { name: T.create.dateEndOfYear, exact: true }))).toEqual([])
+    await attach(page, testInfo, 'inventory-count-date-future-error-de-375')
+  })
+
+  test('a far-past Stichtag shows the error at the field', async ({ page }, testInfo) => {
+    await mockCounts(page, null)
+    const dialog = await openCreate(page, 1280)
+    await dialog.getByLabel(T.create.effectiveDate).fill('01012019')
+    await expect(dialog.getByTestId('inventory-count-date-error')).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-date-past-error-de-1280')
+  })
+
+  test('quick picks set today and 31 December without an error', async ({ page }, testInfo) => {
+    await mockCounts(page, null)
+    const dialog = await openCreate(page, 375)
+    await dialog.getByLabel(T.create.effectiveDate).fill('01012019')
+    await dialog.getByRole('button', { name: T.create.dateToday, exact: true }).click()
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(DE_DAY(today()))
+    await expect(dialog.getByTestId('inventory-count-date-error')).toHaveCount(0)
+    await dialog.getByRole('button', { name: T.create.dateEndOfYear, exact: true }).click()
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(`31.12.${today().slice(0, 4)}`)
+    await expect(dialog.getByTestId('inventory-count-date-error')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-date-quick-picks-de-375')
+  })
+
+  test('the default Stichtag (today) creates the count', async ({ page }) => {
+    const mock = await mockCounts(page, null)
+    const dialog = await openCreate(page, 1280)
+    await dialog.getByRole('button', { name: T.create.submit }).click()
+    await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
+    expect(mock.created[0]).toMatchObject({ scope: 'SITE', effectiveDate: today() })
+  })
+
+  test('a server rejection (clock difference) shows the range at the field, keeps the input and raises no toast', async ({ page }, testInfo) => {
+    const mock = await mockCounts(page, null, { rejectDate: { minDate: '2099-01-01', maxDate: '2099-02-01' } })
+    const dialog = await openCreate(page, 375)
+    await dialog.getByRole('button', { name: T.create.submit }).click()
+    await expect.poll(() => mock.created.length).toBe(1)
+    await expect(dialog.getByTestId('inventory-count-date-error')).toContainText('01.01.2099')
+    await expect(dialog.getByTestId('inventory-count-date-error')).toContainText('01.02.2099')
+    await expect(dialog.getByLabel(T.create.effectiveDate)).toHaveValue(DE_DAY(today()))
+    await expect(dialog).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-date-server-rejected-de-375')
   })
 })

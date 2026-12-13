@@ -847,6 +847,32 @@ describe('Inventory count (e2e)', () => {
     await expectSingleMinusTwoPosting('8');
   });
 
+  it('AUT-2127: a Stichtag far in the future or past is refused with 400 and the range, nothing is created', async () => {
+    for (const effectiveDate of ['2099-12-31', '2019-01-01']) {
+      const res = await http()
+        .post('/api/inventory-counts')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ scope: 'SITE', effectiveDate })
+        .expect(400);
+      expect(res.body).toMatchObject({
+        code: 'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE',
+        minDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        maxDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      });
+    }
+    const list = await http()
+      .get('/api/inventory-counts')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const dates = (list.body.data ?? list.body) as { effectiveDate: string }[];
+    expect(dates.some((c) => c.effectiveDate.startsWith('2099'))).toBe(false);
+  });
+
+  it('AUT-2127: today and a Stichtag two months ahead are accepted', async () => {
+    await createCount({ effectiveDate: isoDaysFromNow(0) });
+    await createCount({ effectiveDate: isoDaysFromNow(60) });
+  });
+
   it('AUT-2126: preview of a count with a past Stichtag counts the site movements since then', async () => {
     await receive(10);
     const pastDay = isoDaysFromNow(-3);
@@ -873,7 +899,7 @@ describe('Inventory count (e2e)', () => {
 
   it('anti-criterion: posted ledger rows are dated now, not by the effective date', async () => {
     await receive(10);
-    const pastDay = isoDaysFromNow(-400);
+    const pastDay = isoDaysFromNow(-300);
     const created = await createCount({ effectiveDate: pastDay });
     const opened = await act(created.id, 'open', 200);
     await enter(created.id, opened.lines[0].id, 8);
