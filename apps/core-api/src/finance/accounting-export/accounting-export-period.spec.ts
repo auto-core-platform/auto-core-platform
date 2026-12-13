@@ -97,3 +97,17 @@ describe('accounting-export-period', () => {
     ).toBe(false);
   });
 });
+
+describe('invoice issued today at 08:00 Vienna (AUT-2165)', () => {
+  it('is inside the export range of its own day although stored at noon UTC', () => {
+    const issuedAt = new Date('2026-12-14T07:00:00.000Z'); // 08:00 Vienna
+    const invoiceDay = issuedAt.toISOString().slice(0, 10);
+    const storedDate = new Date(`${invoiceDay}T12:00:00.000Z`);
+    const day = new Date(`${invoiceDay}T00:00:00.000Z`);
+    const filter = buildExportDocumentDateFilter(day, day);
+
+    expect(storedDate.getTime()).toBeGreaterThan(issuedAt.getTime());
+    expect(storedDate.getTime()).toBeGreaterThanOrEqual(filter.gte.getTime());
+    expect(storedDate.getTime()).toBeLessThan(filter.lt.getTime());
+  });
+});
