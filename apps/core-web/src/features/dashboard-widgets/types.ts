@@ -1,5 +1,6 @@
 export type DashboardSourceLabelKey =
   | 'dashboard.sources.customers'
+  | 'dashboard.sources.gewaehrleistung-due'
   | 'dashboard.sources.inventory'
   | 'dashboard.sources.pickerl-due'
   | 'dashboard.sources.purchase-bills'
@@ -35,6 +36,7 @@ export type DashboardFieldLabelKey =
   | 'dashboard.fields.vehicle'
   | 'dashboard.fields.vehicleMake'
   | 'dashboard.fields.vendor'
+  | 'dashboard.fields.warrantyEnds'
   | 'dashboard.fields.year'
 
 export type DashboardWidgetTemplateKey =
@@ -43,6 +45,7 @@ export type DashboardWidgetTemplateKey =
   | 'workshopOverdue'
   | 'workshopByStatus'
   | 'purchaseBillsOpen'
+  | 'gewaehrleistungDue'
 
 export type DashboardWidgetDisplayType = 'list' | 'donut' | 'metric'
 export type DashboardWidgetMetricCalculation = 'count' | 'sum'
@@ -50,7 +53,7 @@ export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 export type DashboardWidgetFieldType = 'categorical' | 'number' | 'currency'
 
 /** Wire values of this field are enum codes; the widget shows the label the source list shows. */
-export type DashboardWidgetEnumFormat = 'status' | 'pickerlStatus' | 'customerType'
+export type DashboardWidgetEnumFormat = 'status' | 'pickerlStatus' | 'customerType' | 'isoMonth'
 
 export interface DashboardWidgetFieldDefinition {
   key: string

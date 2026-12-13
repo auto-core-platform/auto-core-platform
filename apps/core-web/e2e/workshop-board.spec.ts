@@ -231,7 +231,22 @@ test.describe('Blueprint: Workshop Board', () => {
     const statusOrders = [
       statusOrder('st-1', 'WO-2026-0001', { status: 'SCHEDULED' }),
       statusOrder('st-2', 'WO-2026-0002', { status: 'INTAKE' }),
-      statusOrder('st-3', 'WO-2026-0003', { status: 'IN_PROGRESS', partsStatus: 'WAITING' }),
+      statusOrder('st-3', 'WO-2026-0003', {
+        status: 'IN_PROGRESS',
+        partsStatus: 'WAITING',
+        partsAffectedLineItemIds: ['li-oil'],
+        tasks: [
+          {
+            id: 't-3',
+            title: 'Ölwechsel',
+            status: 'OPEN',
+            mechanicId: null,
+            lineItems: [
+              { id: 'li-oil', type: 'PART', itemNo: 'OEL-5W30', description: 'Motoröl 5W30', quantity: 5, unitPrice: 9, partExecutionStatus: 'PENDING_PICK' },
+            ],
+          },
+        ],
+      }),
       statusOrder('st-4', 'WO-2026-0004', { status: 'INTAKE', partsStatus: 'SHORTAGE' }),
       statusOrder('st-5', 'WO-2026-0005', {
         status: 'IN_PROGRESS',
@@ -293,12 +308,34 @@ test.describe('Blueprint: Workshop Board', () => {
       await testInfo.attach('status-view-waiting-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
+    test('WHEN a card waits for picking THEN the badge says "Teile: nicht kommissioniert (1)" and lists the line (AUT-1873)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      const card = page.getByTestId('workshop-order-card-st-3')
+      await expect(card.getByTestId('parts-status-st-3')).toContainText('Teile: nicht kommissioniert (1)')
+      await expect(card.getByText('Kartenrand: Teile: nicht kommissioniert (1)')).toBeAttached()
+      await card.getByTestId('parts-status-st-3').click()
+      const lines = page.getByTestId('parts-status-lines-st-3')
+      await expect(lines).toContainText('Motoröl 5W30')
+      await expect(lines).toContainText('OEL-5W30')
+      await testInfo.attach('parts-status-lines-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: DE_WORKSHOP.orderCard.parts.legendLabel }).first().click()
+      await expect(page.getByText(DE_WORKSHOP.orderCard.parts.legend)).toBeVisible()
+      await testInfo.attach('parts-border-legend-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
     test('WHEN a card is in the status view THEN it offers no assign menu and no move handle (display only)', async ({ page }, testInfo) => {
       await setup(page)
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
       const card = page.getByTestId('workshop-order-card-st-3')
       await expect(card).toBeVisible()
-      await expect(card.getByRole('button')).toHaveCount(0)
+      // Only the read-only controls remain: task toggle and parts details (AUT-1873).
+      await expect(card.getByRole('button')).toHaveCount(2)
+      await expect(card.getByTestId('parts-status-st-3')).toBeVisible()
+      await expect(card.locator('[data-dnd-grip-handle]')).toHaveCount(0)
       await testInfo.attach('status-view-readonly-de-1920', {
         body: await page.getByTestId('board-column-waiting').screenshot(),
         contentType: 'image/png',

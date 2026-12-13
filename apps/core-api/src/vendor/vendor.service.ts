@@ -135,10 +135,15 @@ function normalizeContacts(
 /** Phone and contacts of a create or update; fields that were not sent stay untouched. */
 function contactPatch(data: {
   phone?: string | null;
+  ownCustomerNumber?: string | null;
   contacts?: VendorContactInput[];
 }) {
   return {
     phone: data.phone === undefined ? undefined : normalizeText(data.phone),
+    own_customer_number:
+      data.ownCustomerNumber === undefined
+        ? undefined
+        : normalizeText(data.ownCustomerNumber),
     contacts:
       data.contacts === undefined
         ? undefined
@@ -160,6 +165,7 @@ export class VendorService {
       email?: string | null;
       accountNumber?: string | null;
       phone?: string | null;
+      ownCustomerNumber?: string | null;
       contacts?: VendorContactInput[];
       iban?: string | null;
       bic?: string | null;
@@ -478,6 +484,7 @@ export class VendorService {
       email?: string | null;
       accountNumber?: string | null;
       phone?: string | null;
+      ownCustomerNumber?: string | null;
       contacts?: VendorContactInput[];
       iban?: string | null;
       bic?: string | null;

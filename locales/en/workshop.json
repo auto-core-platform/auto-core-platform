@@ -563,6 +563,10 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
+    "groupMechanics": "Mechanics",
+    "groupBays": "Lift/workstation",
+    "otherBay": "Bay: {{name}}",
+    "otherMechanic": "Mechanic: {{name}}",
     "removeMechanic": "Remove mechanic",
     "removeBay": "Remove bay",
     "dealerStock": "Dealer stock",
@@ -593,6 +597,15 @@
       "WAITING_CUSTOMER": "Waiting for customer",
       "PAUSED": "Paused",
       "DONE": "Done"
+    },
+    "parts": {
+      "READY": "Parts: ready",
+      "WAITING": "Parts: not picked ({{count}})",
+      "SHORTAGE": "Parts: missing ({{count}})",
+      "detailsAria": "{{label}}, show lines",
+      "borderAria": "Card border: {{label}}",
+      "legend": "Left card border: green = parts ready, orange = not picked, red = parts missing, grey = no parts.",
+      "legendLabel": "Card border legend"
     }
   },
   "planner": {
@@ -2820,6 +2833,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
@@ -2925,7 +2939,8 @@
       "workshopReady": "Ready for pickup",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
-      "purchaseBillsOpen": "Open vendor bills"
+      "purchaseBillsOpen": "Open vendor bills",
+      "gewaehrleistungDue": "Warranty ending soon"
     }
   },
   "estimateQuote": {

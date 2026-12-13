@@ -52,6 +52,7 @@ import { createImportJobRowActions } from './import-job-row-actions'
 import {
   createOpenCampaignsBulkActions,
   createOpenCampaignsPagerActions,
+  createOpenCampaignsResetAction,
   createOpenCampaignsPlanningActions,
   createVehicleNoticeActions,
 } from './vehicle-notice-actions'
@@ -202,6 +203,7 @@ describe('entity action registry helpers', () => {
       createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
       ...Object.values(createVehicleNoticeActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPagerActions(passthroughT as TFunction<'vehicles'>)),
+      createOpenCampaignsResetAction(passthroughT as TFunction<'vehicles'>),
       ...Object.values(createOpenCampaignsBulkActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPlanningActions(passthroughT as TFunction<'vehicles'>)),
       createPickerlExportAction(passthroughT as TFunction<'vehicles'>),

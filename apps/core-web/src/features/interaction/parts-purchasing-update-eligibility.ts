@@ -12,7 +12,7 @@ function onlyFields(patch: object, allowed: ReadonlySet<string>): boolean {
  * Not eligible: `brandIds`. Supported brands are checked against the tenant catalogue,
  * and the server returns the brand records. The client only has ids.
  */
-export const VENDOR_OPTIMISTIC_FIELDS: ReadonlySet<string> = new Set(['name', 'email', 'account_number'])
+export const VENDOR_OPTIMISTIC_FIELDS: ReadonlySet<string> = new Set(['name', 'email', 'account_number', 'own_customer_number'])
 
 export const isVendorUpdateOptimisticEligible = ({ data }: { data: object }) =>
   onlyFields(data, VENDOR_OPTIMISTIC_FIELDS)

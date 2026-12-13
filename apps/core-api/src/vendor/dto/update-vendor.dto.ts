@@ -43,6 +43,11 @@ export class UpdateVendorDto {
   @IsOptional()
   phone?: string | null;
 
+  @IsString()
+  @MaxLength(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH)
+  @IsOptional()
+  ownCustomerNumber?: string | null;
+
   @ApiProperty({ type: () => [VendorContactDto], required: false })
   @IsArray()
   @ArrayMaxSize(50)

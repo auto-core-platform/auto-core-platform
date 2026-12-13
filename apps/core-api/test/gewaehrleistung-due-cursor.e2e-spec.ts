@@ -383,6 +383,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'phone_consent_allowed',
         'presumption_ends_on',
         'sale_number',
+        'site',
         'vehicle',
         'vehicle_id',
         'work_order',

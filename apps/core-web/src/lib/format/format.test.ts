@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatNumber, formatQuantity, formatQuantityInput } from '@/lib/format'
+import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatIsoMonth, formatNumber, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { zonedWallClockToUtc } from '@/lib/format/timezone'
 
 describe('lib/format (de-AT)', () => {
@@ -48,6 +48,13 @@ describe('lib/format (de-AT)', () => {
 
   it('formats date-only ISO strings without timezone day shift', () => {
     expect(formatIsoDateOnly('2026-08-24')).toBe('24.08.2026')
+  })
+})
+
+describe('formatIsoMonth', () => {
+  it('prints YYYY-MM as MM/YYYY', () => {
+    expect(formatIsoMonth('2026-08')).toBe('08/2026')
+    expect(formatIsoMonth(null)).toBe('—')
   })
 })
 
