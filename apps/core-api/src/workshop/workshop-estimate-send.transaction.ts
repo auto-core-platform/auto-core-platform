@@ -73,14 +73,15 @@ export async function commitSendVersionInTx(
     validUntilOverride: options.validUntilOverride,
   });
 
+  // The highest earlier version that really went out, whatever became of it (approved, declined, expired).
   const replaced =
     version.version > 1
       ? await tx.workshopEstimateVersion.findFirst({
           where: {
             tenant_id: scope.tenantId,
             estimate_id: version.estimate_id,
-            status: WorkshopEstimateStatus.SENT,
-            id: { not: versionId },
+            version: { lt: version.version },
+            sent_at: { not: null },
           },
           orderBy: { version: 'desc' },
           select: { version: true, sent_at: true },
