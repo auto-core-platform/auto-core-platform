@@ -1,3 +1,4 @@
+import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
@@ -221,6 +222,7 @@ describe('entity action registry helpers', () => {
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
+      createToteSlipPrintAction('Print'),
       createWorkOrderLoanerBookAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       ...(['customer', 'vehicle', 'invoice', 'workshop_order'] as const).map((record) => createAuditHistoryAction(record, 'History')),

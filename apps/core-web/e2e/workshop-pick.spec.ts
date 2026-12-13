@@ -1472,6 +1472,93 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  // AUT-2058: after staging, the toast offers the tote slip; its print view has no app shell.
+  test('opens the tote slip from the success toast and prints it without the app shell', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = trackFlowErrors(page);
+    const failedApi: string[] = [];
+    page.on('response', (response) => {
+      const url = response.url();
+      if ((url.includes('/api/workshop/') || url.includes('/api/locations')) && response.status() >= 400) {
+        failedApi.push(`${response.status()} ${url}`);
+      }
+    });
+    const { mockedOrder: baseOrder } = await mockPickQueueBaseRoutes(page);
+    const mockedOrder = { ...baseOrder, mechanic_name: 'Max Mechaniker' };
+    await mockQueueOrders(page, [mockedOrder]);
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      (route) =>
+        route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'g', movedLines: [] }),
+        }),
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    // After the pick the order detail reports the line as staged.
+    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...mockedOrder,
+          tasks: mockedOrder.tasks.map((task) => ({
+            ...task,
+            lineItems: task.lineItems.map((line) => ({ ...line, pickedQty: 2 })),
+          })),
+        }),
+      }),
+    );
+    const successToast = page.locator('[data-sonner-toast]', { hasText: PICK.drawer.success });
+    await expect(successToast).toBeVisible();
+    await successToast.getByRole('button', { name: PICK.drawer.printSlip }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/workshop/pick-list/${mockedOrder.id}/tote-slip\\?`));
+    const slip = page.getByTestId('tote-slip');
+    await expect(slip).toContainText(mockedOrder.order_number);
+    await expect(slip).toContainText('TOTE-001 - Staging Tote 001');
+    await expect(slip).toContainText('06J-115-403-Q');
+    await expect(slip).toContainText('Oil Filter');
+    await expect(slip).toContainText('Max Mechaniker');
+    await testInfo.attach('pick-tote-slip-screen-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+
+    await page.emulateMedia({ media: 'print' });
+    await expect(slip).toBeVisible();
+    await expect(page.getByRole('button', { name: DE_WORKSHOP.toteSlip.print })).toBeHidden();
+    await expect(page.getByRole('navigation')).toBeHidden();
+    await testInfo.attach('pick-tote-slip-print-de', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(failedApi).toEqual([]);
+  });
+
+  test('tote slip shows the empty state when nothing is staged', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await page.goto(`/workshop/pick-list/${mockedOrder.id}/tote-slip`);
+    await expect(page.getByText(DE_WORKSHOP.toteSlip.noParts)).toBeVisible();
+    await testInfo.attach('pick-tote-slip-empty-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+  });
+
   test('should disable confirm action while mutation is pending to prevent duplicate submits', { tag: ['@golden-stock'] }, async ({
     page,
   }) => {

@@ -13,6 +13,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'workshop order detail': `/workshop/orders/${A11Y_SMOKE_IDS.workshopOrder}`,
   'purchase order detail': `/purchase-orders/${A11Y_SMOKE_IDS.purchaseOrder}`,
   'workshop board': '/workshop/board',
+  'workshop pick tote slip': `/workshop/pick-list/${A11Y_SMOKE_IDS.workshopOrder}/tote-slip`,
   'settings: overview': '/settings',
   'settings: finance': '/settings/finance',
   'settings: brands': '/settings/brands',
