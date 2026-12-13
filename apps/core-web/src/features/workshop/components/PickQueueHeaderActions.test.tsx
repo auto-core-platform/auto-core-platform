@@ -28,23 +28,23 @@ describe('PickQueueHeaderActions (AUT-2056)', () => {
 
   it('shows the parts-staff actions and never the intake or order list buttons', () => {
     renderActions()
-    expect(screen.getByRole('button', { name: /2 (offene Anforderungen|open requests)/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Fehlteile|Shortages/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Behälter|Containers/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Annahme|Intake/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Werkstattaufträge|Workshop Orders/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /2 (offene Anforderungen|open requests)/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Fehlteile|Shortages/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Behälter|Containers/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Annahme|Intake/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Werkstattaufträge|Workshop Orders/ })).not.toBeInTheDocument()
   })
 
   it('hides the requests action when there are no open requests (empty state)', () => {
     mocks.requests = []
     renderActions()
-    expect(screen.queryByRole('button', { name: /Anforderungen|requests/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Anforderungen|requests/ })).not.toBeInTheDocument()
   })
 
   it.each(['TECH', 'ACCOUNTING'] as const)('shows no purchasing or request actions for %s', (role) => {
     mocks.role = role
     renderActions()
-    expect(screen.queryByRole('button', { name: /Fehlteile|Shortages/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Anforderungen|requests/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Fehlteile|Shortages/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Anforderungen|requests/ })).not.toBeInTheDocument()
   })
 })

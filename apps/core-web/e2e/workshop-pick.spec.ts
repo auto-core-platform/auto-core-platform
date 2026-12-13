@@ -415,14 +415,14 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       );
       await page.goto('/workshop/pick-list');
 
-      const requests = page.getByRole('button', { name: '1 offene Anforderungen' });
-      const shortages = page.getByRole('button', { name: PICK.queue.orderShortages });
-      const containers = page.getByRole('button', { name: PICK.queue.manageContainers });
+      const requests = page.getByRole('link', { name: '1 offene Anforderungen' });
+      const shortages = page.getByRole('link', { name: PICK.queue.orderShortages });
+      const containers = page.getByRole('link', { name: PICK.queue.manageContainers });
       await expect(requests).toBeVisible();
       await expect(shortages).toBeVisible();
       await expect(containers).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Annahme' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Werkstattaufträge' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Annahme' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Werkstattaufträge' })).toHaveCount(0);
 
       const boxes = await Promise.all([requests, shortages, containers].map((button) => button.boundingBox()));
       const tops = boxes.map((box) => Math.round(box?.y ?? -1));
