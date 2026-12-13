@@ -97,7 +97,9 @@ describe('Workshop planner next free slots (e2e)', () => {
       }
     }
     if (techUserId) {
-      await basePrisma.user.delete({ where: { id: techUserId } }).catch(() => undefined);
+      await basePrisma.user
+        .delete({ where: { id: techUserId } })
+        .catch(() => undefined);
     }
     await teardownTestApp(app, basePrisma);
   });
@@ -163,11 +165,22 @@ describe('Workshop planner next free slots (e2e)', () => {
       .expect(400);
   });
 
+  it.each(['9999-12-31', '1900-01-01'])(
+    'AUT-1914: fromDate %s is outside the allowed range and gives 400 with a code',
+    async (fromDate) => {
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/workshop/planner/slots?durationMinutes=180&fromDate=${fromDate}`,
+        )
+        .set('Authorization', `Bearer ${salesToken}`)
+        .expect(400);
+      expect(res.body.code).toBe('WORKSHOP_DATE_OUT_OF_RANGE');
+    },
+  );
+
   it('does not expose a bay of another tenant', async () => {
     await request(app.getHttpServer())
-      .get(
-        `/api/workshop/planner/slots?durationMinutes=60&bayId=${otherBayId}`,
-      )
+      .get(`/api/workshop/planner/slots?durationMinutes=60&bayId=${otherBayId}`)
       .set('Authorization', `Bearer ${salesToken}`)
       .expect(404);
   });
