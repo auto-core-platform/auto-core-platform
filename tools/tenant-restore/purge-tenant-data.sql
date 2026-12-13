@@ -825,6 +825,7 @@ VALUES
   ('workshop_booking_requests', 'bays', 'tenant_id,bay_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_booking_requests', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_booking_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_booking_requests', 'users', 'decided_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_booking_requests', 'workshop_appointment_types', 'tenant_id,appointment_type_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_check_ins', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_check_ins', 'workshop_inspections', 'tenant_id,inspection_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),

@@ -28,8 +28,20 @@ const closedHours: EffectiveHours = {
 };
 
 const bays = [
-  { id: 'bay-1', name: 'Bay 1', kind: 'OTHER' as const, sortOrder: 1, isActive: true },
-  { id: 'bay-2', name: 'Bay 2', kind: 'ALIGNMENT' as const, sortOrder: 2, isActive: true },
+  {
+    id: 'bay-1',
+    name: 'Bay 1',
+    kind: 'OTHER' as const,
+    sortOrder: 1,
+    isActive: true,
+  },
+  {
+    id: 'bay-2',
+    name: 'Bay 2',
+    kind: 'ALIGNMENT' as const,
+    sortOrder: 2,
+    isActive: true,
+  },
 ];
 const monday = { date: '2026-10-12', hours: weekdayHours };
 const saturday = { date: '2026-10-17', hours: saturdayHours };
@@ -46,6 +58,10 @@ function row(
     status: 'SCHEDULED',
     occupancyKind: 'BOOKING',
     plate: 'W-123AB',
+    vehicleLabel: null,
+    customerName: null,
+    mechanicName: null,
+    taskTitles: [],
     mechanicId: null,
     plannedHoursSource: 'POSITIONS',
     dayIndex: 1,
@@ -510,6 +526,52 @@ describe('workshop-capacity.helpers', () => {
     const hoursOf = (rows: CapacityOrderRow[]) =>
       rows.map((r) => [r.localDate, r.plannedLaborHours.toNumber()]);
 
+    it('AUT-1911: carries customer, mechanic, vehicle and task titles to the row', () => {
+      const [first] = toCapacityOrderRows(
+        source({
+          customer: {
+            first_name: 'Johanna',
+            last_name: 'Huber',
+            company_name: null,
+          },
+          mechanic: { name: 'Lukas Hofer' },
+          vehicle: { plate: 'W-SRC', make: 'VW', model: 'Golf' },
+          tasks: [
+            { title: 'Kupplung', line_items: [] },
+            { title: 'Ölwechsel', line_items: [] },
+          ],
+        }),
+        week,
+      );
+      expect(first).toMatchObject({
+        customerName: 'Johanna Huber',
+        mechanicName: 'Lukas Hofer',
+        vehicleLabel: 'VW Golf',
+        taskTitles: ['Kupplung', 'Ölwechsel'],
+      });
+    });
+
+    it('AUT-1911: prefers the company name and leaves a missing customer, mechanic and vehicle empty', () => {
+      const [company] = toCapacityOrderRows(
+        source({
+          customer: {
+            first_name: 'Jo',
+            last_name: 'Huber',
+            company_name: ' Huber GmbH ',
+          },
+        }),
+        week,
+      );
+      const [bare] = toCapacityOrderRows(source({ customer: null }), week);
+      expect(company.customerName).toBe('Huber GmbH');
+      expect(bare).toMatchObject({
+        customerName: null,
+        mechanicName: null,
+        vehicleLabel: null,
+        taskTitles: [],
+      });
+    });
+
     it('AUT-1901: counts the appointment window when the order has no LABOR positions', () => {
       const rows = toCapacityOrderRows(
         source({
@@ -616,7 +678,15 @@ describe('workshop-capacity.helpers', () => {
         },
       } as unknown as Parameters<typeof buildCapacityBays>[0]['days'][number];
       const [bay1] = buildCapacityBays({
-        bays: [{ id: 'bay-1', name: 'Bay 1', kind: 'OTHER' as const, sortOrder: 1, isActive: true }],
+        bays: [
+          {
+            id: 'bay-1',
+            name: 'Bay 1',
+            kind: 'OTHER' as const,
+            sortOrder: 1,
+            isActive: true,
+          },
+        ],
         days: [closedSunday],
         orders: rows,
       });

@@ -80,7 +80,10 @@ function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
           ) : null}
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.decidedAt')}</dt>
-            <dd>{formatDateTime(item.decidedAt)}</dd>
+            <dd data-testid="booking-request-decided">
+              {item.decidedByName ? `${t('bookingRequests.decidedBy', { name: item.decidedByName })}, ` : ''}
+              {formatDateTime(item.decidedAt)}
+            </dd>
           </div>
           {item.reason ? (
             <div className="flex flex-wrap gap-x-2">

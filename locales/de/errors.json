@@ -925,6 +925,7 @@
     "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": "Auftrag {{orderNumber}}: Mitarbeiter ist kein Mechaniker. Board aktualisiert.",
     "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": "Auftrag {{orderNumber}} ist bereits abgeschlossen. Board aktualisiert.",
     "WORKSHOP_BOARD_ORDER_NOT_FOUND": "Auftrag {{orderNumber}} existiert nicht mehr. Board aktualisiert.",
+    "WORKSHOP_DATE_OUT_OF_RANGE": "Datum außerhalb des Bereichs. Wählen Sie ein Datum innerhalb von 5 Jahren um heute.",
     "WORKSHOP_ESTIMATE_NOT_APPROVED": "Der Kostenvoranschlag {{estimateNumber}} wurde vom Kunden nicht freigegeben. Freigabe erfassen oder mit Begründung fortfahren.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "Für diesen Hinweis ist bereits eine Aufgabe geplant.",

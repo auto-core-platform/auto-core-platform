@@ -13481,6 +13481,12 @@ export interface components {
             /** @enum {string} */
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
+            /** @example VW Golf */
+            vehicleLabel: string | null;
+            customerName: string | null;
+            mechanicName: string | null;
+            /** @description Task titles of the order. */
+            taskTitles: string[];
             /**
              * @description This day's share of the order's LABOR hours.
              * @example 2.5
@@ -20841,6 +20847,8 @@ export interface components {
             decidedAt: string;
             orderId: string | null;
             orderNumber: string | null;
+            /** @description Staff user who accepted or rejected; null for lapsed holds. */
+            decidedByName: string | null;
         };
         BookingRequestHistoryResponseDto: {
             items: components["schemas"]["BookingRequestHistoryItemDto"][];

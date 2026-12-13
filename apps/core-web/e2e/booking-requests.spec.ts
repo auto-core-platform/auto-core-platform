@@ -549,9 +549,10 @@ test.describe('Booking requests (AUT-1153)', () => {
       decidedAt: '2026-12-09T08:30:00.000Z',
       orderId: null,
       orderNumber: null,
+      decidedByName: 'Anna Berger',
     }
     const accepted = { ...rejected, id: 'req-2', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', status: 'ACCEPTED', reason: null, orderId: 'order-7', orderNumber: 'WO-7' }
-    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED' }
+    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED', decidedByName: null }
     const searches: string[] = []
     await mockRequests(page, { items: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
@@ -590,6 +591,8 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(cards).toHaveCount(3)
       await expect(cards.first()).toContainText(de.reasons.NO_CAPACITY)
       await expect(cards.first()).toContainText(de.status.REJECTED)
+      await expect(cards.first().getByTestId('booking-request-decided')).toContainText('von Anna Berger')
+      await expect(cards.nth(2).getByTestId('booking-request-decided')).not.toContainText('von ')
       await expect(cards.nth(1).getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-7')
       await expect(page.getByTestId('booking-requests-expired-week')).toContainText('1')
       await expectNoOverflow(page)
@@ -613,6 +616,77 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(searches).toContain('w 777')
     expect(consoleErrors).toEqual([])
     expect(failedRequests).toEqual([])
+  })
+
+  test('AUT-1896: WHEN loading the requests fails (500) THEN the error offers "Erneut versuchen" and the retry shows the list', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page)
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    let failing = true
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+        return
+      }
+      await route.fallback()
+    })
+
+    for (const { width, height } of SIZES) {
+      failing = true
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      const alert = page.getByRole('alert').filter({ hasText: deWorkshop.bookingRequests.loadFailed })
+      await expect(alert).toBeVisible()
+      await expect(page.getByText(deWorkshop.bookingRequests.empty)).toHaveCount(0)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-load-error-de-${width}`)
+      failing = false
+      await alert.getByRole('button', { name: 'Erneut versuchen' }).click()
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      await expect(alert).toHaveCount(0)
+      // Only the intentional 500s of the failing list call; the retry adds none.
+      const failedBeforeRetry = failedResponses.length
+      await page.reload()
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      expect(failedResponses).toHaveLength(failedBeforeRetry)
+    }
+    expect(failedResponses.length).toBeGreaterThan(0)
+    expect(failedResponses.every((status) => status === 500)).toBe(true)
+    expect(consoleErrors).toEqual([])
+  })
+
+  test('AUT-1896: WHEN there are no open requests THEN the empty state copies the booking link and links to the history', async ({ page, context }, testInfo) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ enabled: true, publicSlug: 'autohaus-test', siteName: 'Graz' }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) })
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await expect(page.getByText(deWorkshop.bookingRequests.empty)).toBeVisible()
+      const copy = page.getByRole('button', { name: deWorkshop.bookingRequests.copyLink })
+      await expect(copy).toBeVisible()
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-empty-de-${width}`)
+      await copy.click()
+      await expect(page.getByText(deWorkshop.bookingRequests.linkCopied).first()).toBeVisible()
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/book\/autohaus-test$/)
+    }
+    await page.getByRole('button', { name: deWorkshop.bookingRequests.viewHistory }).click()
+    await expect(page).toHaveURL(/tab=done/)
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
   })
 
   test('WHEN the slot was taken (409) THEN the translated error shows and the list refetches', async ({ page }, testInfo) => {

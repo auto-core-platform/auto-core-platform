@@ -35,6 +35,7 @@ vi.mock('@/api/online-booking', async (importOriginal) => ({
   useAcceptBookingRequest: vi.fn(),
   useRejectBookingRequest: vi.fn(),
   useBookingRequestHistory: vi.fn(),
+  useOnlineBookingSettings: vi.fn(),
 }))
 
 const request: BookingRequestItem = {
@@ -89,11 +90,13 @@ function mockMatch(match: BookingRequestMatch | 'loading' | 'error' = exactMatch
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequestMatch>)
 }
 
+const refetchList = vi.fn()
+
 function mockList(state: { data?: BookingRequestItem[]; isError?: boolean }) {
   vi.mocked(onlineBookingApi.useBookingRequests).mockReturnValue({
     data: state.data,
     isError: state.isError ?? false,
-    refetch: vi.fn(),
+    refetch: refetchList,
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequests>)
 }
 
@@ -131,6 +134,10 @@ describe('BookingRequestsPage', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(NOW))
     accessRole.current = 'OWNER'
+    refetchList.mockClear()
+    vi.mocked(onlineBookingApi.useOnlineBookingSettings).mockReturnValue({
+      data: { publicSlug: 'autohaus-test' },
+    } as unknown as ReturnType<typeof onlineBookingApi.useOnlineBookingSettings>)
     mockMatch()
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()
@@ -192,6 +199,46 @@ describe('BookingRequestsPage', () => {
     renderPage()
     expect(screen.getByRole('alert').textContent).toContain(copy.loadFailed)
   })
+
+  it('AUT-1896: retries loading from the error state', () => {
+    mockList({ isError: true })
+    mockMutations()
+    renderPage()
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetchList).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-1896: empty state copies the booking link and opens the history', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    mockList({ data: [] })
+    mockMutations()
+    vi.mocked(onlineBookingApi.useBookingRequestHistory).mockReturnValue({
+      data: { pages: [{ items: [], nextCursor: null, expiredThisWeek: 0 }] },
+      isError: false,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
+    } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequestHistory>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.copyLink }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/book/autohaus-test`))
+    expect(toast.success).toHaveBeenCalledWith(copy.linkCopied)
+    fireEvent.click(screen.getByRole('button', { name: copy.viewHistory }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: copy.copyLink })).toBeNull())
+  })
+
+  it('AUT-1896: empty state hides the copy button without settings read access', () => {
+    accessRole.current = 'TECH'
+    mockList({ data: [] })
+    mockMutations()
+    renderPage()
+    expect(screen.getByText(copy.empty)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: copy.copyLink })).toBeNull()
+    expect(onlineBookingApi.useOnlineBookingSettings).toHaveBeenCalledWith({ enabled: false })
+    expect(screen.getByRole('button', { name: copy.viewHistory })).toBeTruthy()
+  })
+
 
   it('shows the match status of customer and vehicle on the card', () => {
     mockList({ data: [request] })
@@ -484,6 +531,7 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     decidedAt: '2026-12-09T08:00:00.000Z',
     orderId: null,
     orderNumber: null,
+    decidedByName: 'Anna Berger',
     ...patch,
   })
 
@@ -531,6 +579,16 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(link.getAttribute('href')).toBe('/workshop/orders/order-9')
     expect(cards[2]?.textContent).toContain(copy.reasons.EXPIRED)
     expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
+  })
+
+  it('shows who decided, or only the time for a lapsed hold (AUT-1892)', () => {
+    mockHistory({
+      items: [done({}), done({ id: 'h-3', status: 'EXPIRED', reason: 'EXPIRED', decidedByName: null })],
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const decided = screen.getAllByTestId('booking-request-decided')
+    expect(decided[0]?.textContent).toContain('von Anna Berger, ')
+    expect(decided[1]?.textContent).not.toContain('von ')
   })
 
   it('hides the expired counter when nothing expired this week', () => {

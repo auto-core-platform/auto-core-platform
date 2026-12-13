@@ -674,6 +674,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_BOARD_MECHANIC_WRONG_ROLE: 'Order {{orderNumber}}: employee is not a mechanic. Board refreshed.',
   WORKSHOP_BOARD_BAY_NOT_FOUND: 'Order {{orderNumber}}: bay not found. Board refreshed.',
   WORKSHOP_BOARD_BAY_INACTIVE: 'Order {{orderNumber}}: bay is inactive. Board refreshed.',
+  WORKSHOP_DATE_OUT_OF_RANGE: 'Date is out of range. Choose a date within 5 years of today.',
   WORKSHOP_NOTICE_TASK_ALREADY_PLANNED: 'A task is already planned for this notice.',
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',

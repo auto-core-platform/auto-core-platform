@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EffectiveHours } from './workshop-planner.hours.js';
+import { WORKSHOP_DATE_OUT_OF_RANGE } from './workshop-board-handover.helpers.js';
 import {
   formatLocalDate,
+  formatUtcDate,
+  isWithinWorkshopDateRange,
   parseHhMm,
   parseLocalDate,
   zonedWallClockToUtc,
@@ -35,6 +38,14 @@ function parsePlannerInstant(value: string | undefined, field: string): Date {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
     throw new BadRequestException(`${field} must be an ISO instant`);
+  }
+  if (
+    !isWithinWorkshopDateRange(formatUtcDate(parsed), formatUtcDate(new Date()))
+  ) {
+    throw new BadRequestException({
+      code: WORKSHOP_DATE_OUT_OF_RANGE,
+      message: `${field} is outside the allowed range`,
+    });
   }
   return parsed;
 }

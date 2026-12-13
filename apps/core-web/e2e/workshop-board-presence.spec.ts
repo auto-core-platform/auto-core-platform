@@ -100,7 +100,7 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await page.getByTestId('assign-mechanic-m-in').click()
     await expect(page.getByTestId('board-column-m-in')).toContainText('WO-1')
     await expect(page.getByText('ist abwesend')).toHaveCount(0)
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Mechaniker zugewiesen' })
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'WO-1 → Anna In' })
     await expect(toast).toBeVisible()
     await expect(toast).toHaveCSS('opacity', '1')
     expect(errors).toEqual([])
