@@ -50,7 +50,7 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     required: false,
     nullable: true,
     description:
-      'KVA state of the newest estimate version; only set on list rows (AUT-1927).',
+      'KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).',
   })
   estimateState?: WorkshopOrderEstimateState | null;
 
@@ -88,7 +88,8 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     type: String,
     required: false,
     nullable: true,
-    description: 'Assigned mechanic name; only set on list rows (AUT-2049).',
+    description:
+      'Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035).',
   })
   mechanic_name?: string | null;
 

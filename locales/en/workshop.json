@@ -980,6 +980,15 @@
       "emptyFiltered": "No orders in this view."
     },
     "peek": {
+      "mechanic": "Mechanic",
+      "plate": "Plate",
+      "appointment": "Appointment",
+      "pickup": "Pickup",
+      "estimate": "Estimate",
+      "total": "Total (net)",
+      "readyNotice": "Pickup email",
+      "tasks": "Tasks",
+      "tasksEmpty": "No tasks",
       "titleFallback": "Workshop order",
       "notFound": "Order not found."
     }

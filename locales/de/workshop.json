@@ -980,6 +980,15 @@
       "emptyFiltered": "Keine Aufträge in dieser Ansicht."
     },
     "peek": {
+      "mechanic": "Mechaniker",
+      "plate": "Kennzeichen",
+      "appointment": "Termin",
+      "pickup": "Abholung",
+      "estimate": "KVA",
+      "total": "Summe (netto)",
+      "readyNotice": "Abholmail",
+      "tasks": "Aufgaben",
+      "tasksEmpty": "Keine Aufgaben",
       "titleFallback": "Werkstattauftrag",
       "notFound": "Auftrag nicht gefunden."
     }
