@@ -10,6 +10,7 @@ const BrandSchema = z.object({
     name: z.string(),
     isVehicleMake: z.boolean(),
     isPartManufacturer: z.boolean(),
+    isActive: z.boolean().default(true),
     logoUrl: z.string().optional().nullable(),
     createdAt: z.string().optional().nullable(),
     updatedAt: z.string().optional().nullable(),
@@ -25,14 +26,16 @@ const PaginatedBrandsSchema = z.object({
     }),
 })
 
+type BrandFilters = { isVehicleMake?: boolean; isPartManufacturer?: boolean; includeInactive?: boolean }
+
 export const brandKeys = {
     all: ['brands'] as const,
-    list: (filters?: { isVehicleMake?: boolean; isPartManufacturer?: boolean }) => [...brandKeys.all, 'list', filters] as const,
+    list: (filters?: BrandFilters) => [...brandKeys.all, 'list', filters] as const,
     detail: (id: number) => [...brandKeys.all, 'detail', id] as const,
 }
 
 export function useBrands(
-    filters?: { isVehicleMake?: boolean; isPartManufacturer?: boolean },
+    filters?: BrandFilters,
     options?: { enabled?: boolean },
 ) {
     return useQuery<Brand[]>({
@@ -42,6 +45,7 @@ export function useBrands(
             const params = new URLSearchParams()
             if (filters?.isVehicleMake !== undefined) params.append('isVehicleMake', filters.isVehicleMake.toString())
             if (filters?.isPartManufacturer !== undefined) params.append('isPartManufacturer', filters.isPartManufacturer.toString())
+            if (filters?.includeInactive) params.append('includeInactive', 'true')
 
             const response = await fetchWithAuth(`/api/brands?${params.toString()}`)
             if (!response.ok) throw new Error('Failed to fetch brands')
@@ -72,7 +76,7 @@ async function saveBrand(url: string, method: 'POST' | 'PATCH', data: unknown) {
 export function useCreateBrand() {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationFn: (data: Omit<Brand, 'id' | 'createdAt' | 'updatedAt'>) => saveBrand('/api/brands', 'POST', data),
+        mutationFn: (data: Omit<Brand, 'id' | 'createdAt' | 'updatedAt' | 'isActive'>) => saveBrand('/api/brands', 'POST', data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: brandKeys.all })
         },
@@ -99,6 +103,24 @@ export function useDeleteBrand() {
             if (!response.ok) {
                 await throwHttpError(response, i18n.t('common:apiErrors.brands.deleteFailed'))
             }
+            return response.json()
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: brandKeys.all })
+        },
+    })
+}
+
+export function useMergeBrand() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: async ({ id, targetBrandId }: { id: number; targetBrandId: number }) => {
+            const response = await fetchWithAuth(`/api/brands/${id}/merge`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ targetBrandId }),
+            })
+            if (!response.ok) await throwHttpError(response, i18n.t('settings:brands.toast.mergeFailed'))
             return response.json()
         },
         onSuccess: () => {

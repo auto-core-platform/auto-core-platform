@@ -1365,6 +1365,8 @@ model Brand {
   isVehicleMake      Boolean  @default(false) @map("is_vehicle_make")
   isPartManufacturer Boolean  @default(false) @map("is_part_manufacturer")
   logoUrl            String?  @map("logo_url")
+  /// AUT-2150: inactive brands are hidden from pickers; linked records stay.
+  isActive           Boolean  @default(true) @map("is_active")
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 

@@ -268,7 +268,11 @@
       "created": "Brand created",
       "saveFailed": "Failed to save brand",
       "deleted": "Brand deleted",
-      "deleteFailed": "Failed to delete brand"
+      "deleteFailed": "Failed to delete brand",
+      "deactivated": "Brand deactivated",
+      "activated": "Brand activated",
+      "merged": "Brands merged",
+      "mergeFailed": "Brands could not be merged"
     },
     "table": {
       "logo": "Logo",
@@ -282,7 +286,11 @@
       "deleteCancel": "Cancel",
       "deleteAction": "Delete",
       "editAria": "Edit brand {{name}}",
-      "deleteAria": "Delete brand {{name}}"
+      "deleteAria": "Delete brand {{name}}",
+      "inactiveBadge": "Inactive",
+      "deactivateAria": "Deactivate brand {{name}}",
+      "activateAria": "Activate brand {{name}}",
+      "mergeAria": "Merge brand {{name}}"
     },
     "combobox": {
       "loading": "Loading...",
@@ -297,6 +305,22 @@
       "loading": "Loading brands...",
       "placeholder": "Select supported brands...",
       "removeAria": "Remove {{name}}"
+    },
+    "filters": {
+      "search": "Search brands…",
+      "typeAria": "Filter by type",
+      "typeAll": "All types",
+      "empty": "No brand found."
+    },
+    "merge": {
+      "title": "Merge {{name}}",
+      "hintLabel": "About merging",
+      "hint": "All links move to the target brand. {{name}} is kept as an alias and deleted. This cannot be undone.",
+      "description": "Combine spelling variants into one brand.",
+      "target": "Merge into",
+      "targetPlaceholder": "Choose target brand…",
+      "cancel": "Cancel",
+      "action": "Merge"
     }
   },
   "storageLocations": {
