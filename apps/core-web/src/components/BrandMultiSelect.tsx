@@ -18,7 +18,22 @@ import {
 } from "@/components/ui/popover"
 import { Badge } from "@/components/ui/badge"
 import { useBrands } from "@/api/brands"
-import { ensureNamespaceLoaded } from "@/lib/i18n"
+import { ensureNamespaceLoaded, i18n } from "@/lib/i18n"
+
+/** True once the lazy `settings` bundle is in the store, so copy never renders as a raw key. */
+function useSettingsNamespaceReady(): boolean {
+  const [ready, setReady] = React.useState(() => i18n.hasResourceBundle(i18n.language, 'settings'))
+  React.useEffect(() => {
+    let active = true
+    void ensureNamespaceLoaded('settings').then(() => {
+      if (active) setReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  return ready
+}
 
 interface BrandMultiSelectProps {
   value: number[]
@@ -38,13 +53,12 @@ export function BrandMultiSelect({
   disabled = false,
 }: BrandMultiSelectProps) {
   const { t } = useTranslation('settings')
-  React.useEffect(() => {
-    void ensureNamespaceLoaded('settings')
-  }, [])
+  const namespaceReady = useSettingsNamespaceReady()
   const [open, setOpen] = React.useState(false)
-  const { data: brands, isLoading } = useBrands(
+  const { data: brands, isLoading: brandsLoading } = useBrands(
     vehicleMakesOnly ? { isVehicleMake: true } : undefined,
   )
+  const isLoading = brandsLoading || !namespaceReady
 
   const selectedBrands = React.useMemo(() => 
     brands?.filter(b => value.includes(b.id)) || [],
@@ -98,7 +112,7 @@ export function BrandMultiSelect({
               {isLoading ? (
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>{t('brands.multiSelect.loading')}</span>
+                  {namespaceReady && <span>{t('brands.multiSelect.loading')}</span>}
                 </div>
               ) : selectedBrands.length > 0 ? (
                 selectedBrands.map(brand => (
