@@ -392,9 +392,12 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   for (const viewport of [{ name: '375', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 800 }]) {
     // AUT-2056: parts-staff header actions replace "Werkstattaufträge" and "Annahme".
     test(`shows parts-staff header actions without intake at ${viewport.name}`, async ({ page }, testInfo) => {
-      const flowErrors = trackFlowErrors(page);
+      const flowErrors = collectFlowErrors(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await mockPickQueueBaseRoutes(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }));
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
         route.fulfill({
           json: {
@@ -415,7 +418,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       );
       await page.goto('/workshop/pick-list');
 
-      const requests = page.getByRole('link', { name: '1 offene Anforderungen' });
+      const requests = page.getByRole('link', { name: 'Anforderungen (1)' });
       const shortages = page.getByRole('link', { name: PICK.queue.orderShortages });
       const containers = page.getByRole('link', { name: PICK.queue.manageContainers });
       await expect(requests).toBeVisible();
@@ -431,7 +434,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 32);
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
       }
-      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors, 'no console, page or /api/ response errors').toEqual([]);
       await testInfo.attach(`pick-header-actions-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

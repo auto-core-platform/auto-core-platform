@@ -845,7 +845,6 @@
       "title": "Parts pick queue",
       "description": "Select an order row to open the pick drawer and stage required parts.",
       "openRequests": "Requests ({{count}})",
-      "openRequestsAria": "{{count}} open requests",
       "orderShortages": "Shortages",
       "manageContainers": "Containers",
       "saveViewTitle": "Parts pick queue",

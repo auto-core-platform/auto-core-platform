@@ -28,7 +28,7 @@ describe('PickQueueHeaderActions (AUT-2056)', () => {
 
   it('shows the parts-staff actions and never the intake or order list buttons', () => {
     renderActions()
-    expect(screen.getByRole('link', { name: /2 (offene Anforderungen|open requests)/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /(Anforderungen|Requests) \(2\)/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Fehlteile|Shortages/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Behälter|Containers/ })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Annahme|Intake/ })).not.toBeInTheDocument()

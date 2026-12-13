@@ -845,7 +845,6 @@
       "title": "Teile-Kommissionierung",
       "description": "Auftragszeile wählen, um die Kommissionierung zu öffnen und Teile bereitzustellen.",
       "openRequests": "Anforderungen ({{count}})",
-      "openRequestsAria": "{{count}} offene Anforderungen",
       "orderShortages": "Fehlteile",
       "manageContainers": "Behälter",
       "saveViewTitle": "Teile-Kommissionierung",

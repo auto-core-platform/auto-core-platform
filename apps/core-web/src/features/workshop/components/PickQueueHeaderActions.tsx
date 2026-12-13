@@ -22,11 +22,7 @@ export function PickQueueHeaderActions() {
   return (
     <div className='flex items-center gap-2 max-sm:w-full max-sm:flex-nowrap max-sm:[&>*]:flex-1 max-sm:[&>*]:px-2'>
       {canRequests && requests.length > 0 && (
-        <Button
-          asChild
-          variant='outline'
-          aria-label={t('pick.queue.openRequestsAria', { count: requests.length })}
-        >
+        <Button asChild variant='outline'>
           <a href={`#${PART_REQUESTS_SECTION_ID}`}>
             <ClipboardList className='h-4 w-4 mr-2 max-sm:hidden' />
             {t('pick.queue.openRequests', { count: requests.length })}
