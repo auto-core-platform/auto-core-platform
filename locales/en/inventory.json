@@ -382,7 +382,12 @@
       "blindCount": "Blind count",
       "submit": "Create",
       "warehouse": "Warehouse",
-      "pickWarehouse": "Pick a warehouse"
+      "pickWarehouse": "Pick a warehouse",
+      "rootSearch": "Search code or name…",
+      "rootEmpty": "No location found",
+      "positions_one": "{{count}} position",
+      "positions_other": "{{count}} positions",
+      "noStock": "No stock"
     },
     "actions": {
       "addLine": "Add line",
