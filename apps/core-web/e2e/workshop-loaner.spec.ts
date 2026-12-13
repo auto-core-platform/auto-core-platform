@@ -649,7 +649,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
 
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    const olderButton = page.getByRole('button', { name: 'Ältere laden' })
+    const olderButton = page.getByRole('button', { name: 'Weitere laden' })
     await expect(olderButton).toBeVisible()
     expect(requested.length).toBeGreaterThan(0)
     for (const url of requested) {

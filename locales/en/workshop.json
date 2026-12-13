@@ -1818,8 +1818,6 @@
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
-    "loadOlderBookings": "Load older",
-    "loadMoreBookings": "Load more",
     "bookingHistoryFailed": "Could not load older bookings.",
     "workshopOrderLabel": "Workshop order:",
     "workshopOrderOpen": "Open order",

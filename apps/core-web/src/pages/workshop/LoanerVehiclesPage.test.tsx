@@ -962,11 +962,11 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
 
     expect(vi.mocked(loanerApi.useLoanerBookingHistory)).toHaveBeenLastCalledWith('loaner-1', { enabled: false })
-    fireEvent.click(screen.getByRole('button', { name: 'Ältere laden' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
     expect(vi.mocked(loanerApi.useLoanerBookingHistory)).toHaveBeenLastCalledWith('loaner-1', { enabled: true })
   })
 
-  it('WHEN older bookings are loaded THEN the history shows and "Mehr laden" pages on', () => {
+  it('WHEN older bookings are loaded THEN the history shows and "Weitere laden" pages on', () => {
     const fetchNextPage = vi.fn()
     const returned = { ...reservedBooking, id: 'booking-old', status: 'RETURNED' as const, notes: 'Alt-Buchung' }
     vi.mocked(loanerApi.useLoanerBookingHistory).mockReturnValue({
@@ -978,9 +978,9 @@ describe('LoanerVehiclesPage', () => {
     } as unknown as ReturnType<typeof loanerApi.useLoanerBookingHistory>)
     renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ältere laden' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
     expect(screen.getByText('Alt-Buchung')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Mehr laden' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
     expect(fetchNextPage).toHaveBeenCalled()
   })
 

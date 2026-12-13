@@ -8,7 +8,7 @@ import {
   type LoanerBooking,
   type LoanerVehicle,
 } from '@/api/loaner-vehicles'
-import { Button } from '@/components/ui/button'
+import { LoadMoreButton } from '@/components/list/LoadMoreButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -46,7 +46,6 @@ function useVehicleTimeline(vehicleId: string, currentBookings: LoanerBooking[])
     loading: history.isFetching,
     failed: history.isError,
     loadMore: () => (historyRequested ? void history.fetchNextPage() : setHistoryRequested(true)),
-    historyRequested,
   }
 }
 
@@ -111,15 +110,9 @@ export function LoanerVehicleBookingsCard({
           </p>
         ) : null}
         {timeline.canLoadMore ? (
-          <Button
-            type='button'
-            variant='outline'
-            className='mt-4 min-h-11'
-            disabled={timeline.loading}
-            onClick={timeline.loadMore}
-          >
-            {timeline.historyRequested ? t('loaner.loadMoreBookings') : t('loaner.loadOlderBookings')}
-          </Button>
+          <div className='mt-4'>
+            <LoadMoreButton isLoading={timeline.loading} onLoadMore={timeline.loadMore} />
+          </div>
         ) : null}
       </CardContent>
     </Card>
