@@ -14809,6 +14809,16 @@
             }
           },
           {
+            "name": "sellerEmployeeId",
+            "required": false,
+            "in": "query",
+            "description": "Only sales of this salesperson (employee).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -51655,6 +51665,12 @@
           "customer_id": {
             "type": "string"
           },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson."
+          },
           "sale_price": {
             "type": "number"
           },
@@ -51716,6 +51732,12 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Null clears it."
           },
           "contract_concluded_at": {
             "type": "string",
@@ -52399,6 +52421,14 @@
           "site_id": {
             "type": "string",
             "nullable": true
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -52419,7 +52449,42 @@
           "gross_margin_percent",
           "days_to_sell",
           "margin_taxed",
-          "site_id"
+          "site_id",
+          "seller_employee_id",
+          "seller_name"
+        ]
+      },
+      "VehicleStockMarginSellerTotalsDto": {
+        "type": "object",
+        "properties": {
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "gross_margin_known_count": {
+            "type": "number"
+          },
+          "gross_margin_total": {
+            "type": "string"
+          },
+          "sale_price_total": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_employee_id",
+          "seller_name",
+          "count",
+          "gross_margin_known_count",
+          "gross_margin_total",
+          "sale_price_total"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {
@@ -52468,6 +52533,12 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/VehicleStockMarginRoleTotalsDto"
             }
+          },
+          "by_seller": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockMarginSellerTotalsDto"
+            }
           }
         },
         "required": [
@@ -52482,7 +52553,8 @@
           "cost_basis_total",
           "cost_basis_average",
           "days_to_sell_average",
-          "by_inventory_role"
+          "by_inventory_role",
+          "by_seller"
         ]
       },
       "VehicleStockMarginReportResponseDto": {

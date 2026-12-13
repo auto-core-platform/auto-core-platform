@@ -50,6 +50,17 @@ export class PatchVehicleSaleDto {
   @IsUUID()
   expectedSiteId?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Responsible salesperson (employee). Null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value != null)
+  @IsUUID()
+  seller_employee_id?: string | null;
+
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @Type(() => Date)
   @IsOptional()

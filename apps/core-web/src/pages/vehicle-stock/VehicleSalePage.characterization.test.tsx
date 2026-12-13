@@ -1,7 +1,7 @@
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
-  useAuthSession: () => ({ data: { effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } } }),
+  useAuthSession: () => ({ data: { userId: 'user-1', effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } } }),
 }))
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -23,6 +23,7 @@ const {
   removeTradeIn,
   downloadKaufvertrag,
   usePdfDownloadMock,
+  employees,
 } = vi.hoisted(() => ({
   createSale: vi.fn(),
   updateSale: vi.fn(),
@@ -31,9 +32,11 @@ const {
   removeTradeIn: vi.fn(),
   downloadKaufvertrag: vi.fn(),
   usePdfDownloadMock: vi.fn(),
+  employees: { list: [] as Array<{ id: string; name: string; isActive: boolean; userId: string | null }> },
 }))
 
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null }) }))
 vi.mock('@/api/vehicle-notices', () => ({
@@ -133,6 +136,7 @@ async function advance(ms: number) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  employees.list = []
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-10-20T09:00:00.000Z'))
   asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: existingSale })
@@ -191,6 +195,38 @@ describe('VehicleSalePage new sale', () => {
     expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toBeEnabled()
   })
 
+  it('AUT-1737: preselects the seller of the signed-in user and creates the sale with it', async () => {
+    employees.list = [
+      { id: 'emp-2', name: 'Zora Zeller', isActive: true, userId: null },
+      { id: 'emp-own', name: 'Anna Alt', isActive: true, userId: 'user-1' },
+    ]
+    createSale.mockResolvedValue({ id: 'sale-new' })
+    renderSalePage('/vehicle-stock/sales/new?vehicleId=vehicle-1')
+
+    expect(screen.getByRole('combobox', { name: deVehicleStock.seller.label })).toHaveValue('emp-own')
+    fireEvent.click(screen.getByRole('button', { name: 'pick private buyer' }))
+    fireEvent.change(screen.getByLabelText(sale.salePriceGross), { target: { value: '15000' } })
+    await advance(750)
+
+    expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ seller_employee_id: 'emp-own' }))
+  })
+
+  it('AUT-1737: saves another seller picked before the sale exists', async () => {
+    employees.list = [
+      { id: 'emp-2', name: 'Zora Zeller', isActive: true, userId: null },
+      { id: 'emp-own', name: 'Anna Alt', isActive: true, userId: 'user-1' },
+    ]
+    createSale.mockResolvedValue({ id: 'sale-new' })
+    renderSalePage('/vehicle-stock/sales/new?vehicleId=vehicle-1')
+
+    fireEvent.change(screen.getByRole('combobox', { name: deVehicleStock.seller.label }), { target: { value: 'emp-2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'pick private buyer' }))
+    fireEvent.change(screen.getByLabelText(sale.salePriceGross), { target: { value: '15000' } })
+    await advance(750)
+
+    expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ seller_employee_id: 'emp-2' }))
+  })
+
   it('updates the created sale on the next edit instead of creating a second one', async () => {
     createSale.mockResolvedValue({ id: 'sale-new' })
     const createdSale = {
@@ -218,6 +254,7 @@ describe('VehicleSalePage new sale', () => {
       id: 'sale-new',
       data: {
         customer_id: 'buyer-2',
+        seller_employee_id: null,
         sale_price: 15000,
         contract_concluded_at: '2026-10-20',
         handed_over_at: null,
@@ -268,6 +305,34 @@ describe('VehicleSalePage new sale', () => {
 
     fireEvent.click(screen.getByRole('button', { name: sale.backAria }))
     expect(currentLocation()).toBe('/vehicle-stock')
+  })
+})
+
+describe('VehicleSalePage seller of a saved sale', () => {
+  it('AUT-1737: shows the stored seller and saves a change on the draft', async () => {
+    employees.list = [
+      { id: 'emp-2', name: 'Zora Zeller', isActive: true, userId: null },
+      { id: 'emp-own', name: 'Anna Alt', isActive: true, userId: 'user-1' },
+    ]
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, seller_employee_id: 'emp-2' } })
+    renderSalePage()
+
+    const select = screen.getByRole('combobox', { name: deVehicleStock.seller.label })
+    expect(select).toHaveValue('emp-2')
+    fireEvent.change(select, { target: { value: 'emp-own' } })
+    await advance(750)
+
+    expect(updateSale).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'sale-1',
+      data: expect.objectContaining({ seller_employee_id: 'emp-own' }),
+    }))
+  })
+
+  it('AUT-1737: keeps an unassigned older sale without a seller instead of preselecting the user', () => {
+    employees.list = [{ id: 'emp-own', name: 'Anna Alt', isActive: true, userId: 'user-1' }]
+    renderSalePage()
+
+    expect(screen.getByRole('combobox', { name: deVehicleStock.seller.label })).toHaveValue('')
   })
 })
 

@@ -127,6 +127,8 @@ export type VehicleStockMarginReportFilters = {
   from: string
   to: string
   siteId?: string
+  /** Only sales of this salesperson (employee id). */
+  sellerEmployeeId?: string
   sort?: string
   page?: number
   limit?: number
@@ -390,6 +392,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   vehicle_id: string
   customer_id: string
   sale_price: string | number
+  /** Responsible salesperson (employee); null for sales without one. */
+  seller_employee_id?: string | null
   cost_basis_preview?: string | number
   margin_vat_preview?: string | number
   amount_due_preview?: string | number
