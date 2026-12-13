@@ -91,6 +91,7 @@ async function mockOnlineBooking(
             ]
           : [],
         emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
+        slotMinutes: state.enabled ? 30 : null,
         rules: state.enabled ? state.rules : null,
       }),
     })
@@ -383,6 +384,42 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(page.getByRole('button', { name: 'Ausschalten und absagen' })).toHaveCount(0)
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-disable-sites-de-375')
+  })
+
+  test('AUT-2184: WHEN a type has 45 minutes THEN list and dialog show the 60 minutes customers see', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, {
+      enabled: true,
+      types: [{ ...type57a, id: 'type-tyre', name: 'Reifenwechsel', defaultDurationMinutes: 45 }],
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const list = page.getByTestId('online-booking-types')
+    await expect(list.getByText('45 Min.', { exact: true })).toBeVisible()
+    await expect(list.getByText('Kunden: 60 Min.')).toBeVisible()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'appointment-type-customer-duration-list-de-375')
+
+    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    await expect(page.getByText('Kunden sehen 60 Min. (Raster 30 Min.)')).toBeVisible()
+    await attach(page, testInfo, 'appointment-type-customer-duration-dialog-de-375')
+  })
+
+  test('AUT-2184: WHEN the duration is 0 THEN a field hint names the allowed range', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await page.getByRole('button', { name: 'Terminart', exact: true }).click()
+    await page.getByLabel('Name').fill('Test')
+    await page.getByLabel('Dauer (Min.)').fill('0')
+    await expect(page.getByText('Erlaubt: 1–600 Min.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await attach(page, testInfo, 'appointment-type-duration-invalid-de-375')
   })
 
   test('AUT-2153: WHEN a type requires an alignment rig THEN the choice is saved with the type', async ({ page }, testInfo) => {

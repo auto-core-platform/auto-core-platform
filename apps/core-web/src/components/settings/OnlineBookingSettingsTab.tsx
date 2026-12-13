@@ -34,6 +34,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { OnlineBookingSitesOverview } from './OnlineBookingSitesOverview'
 import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
+import { customerDurationMinutes } from './appointment-type-duration'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
 
 function BookingLinkCard({
@@ -168,7 +169,7 @@ function BookingLinkCard({
   )
 }
 
-function AppointmentTypesCard() {
+function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
   const { t } = useTranslation(['settings'])
   const { data: types = [], isLoading, isError, refetch } = useAppointmentTypes()
   const updateMutation = useUpdateAppointmentType()
@@ -220,6 +221,13 @@ function AppointmentTypesCard() {
                   <Badge variant="secondary" className="text-xs">
                     {t('settings:onlineBooking.types.minutes', { count: type.defaultDurationMinutes })}
                   </Badge>
+                  {customerDurationMinutes(type.defaultDurationMinutes, slotMinutes) !== type.defaultDurationMinutes && (
+                    <Badge variant="outline" className="text-xs">
+                      {t('settings:onlineBooking.types.customerBadge', {
+                        count: customerDurationMinutes(type.defaultDurationMinutes, slotMinutes),
+                      })}
+                    </Badge>
+                  )}
                   {type.isOnlineBookable && (
                     <Badge variant="outline" className="text-xs">
                       {t('settings:onlineBooking.types.bookableBadge')}
@@ -263,7 +271,7 @@ function AppointmentTypesCard() {
           ))}
         </ul>
       )}
-      <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} />
+      <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} slotMinutes={slotMinutes} />
     </section>
   )
 }
@@ -356,7 +364,7 @@ export function OnlineBookingSettingsTab() {
             <BookingLinkCard slug={settings.publicSlug} siteName={settings.siteName} canManage={canManage} />
           )}
           {settings.rules && <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />}
-          <AppointmentTypesCard />
+          <AppointmentTypesCard slotMinutes={settings.slotMinutes} />
         </>
       )}
     </div>

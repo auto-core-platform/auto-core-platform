@@ -20777,6 +20777,8 @@ export interface components {
             enabled: boolean;
             /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
             openRequestCount: number;
+            /** @description Slot grid of the site in minutes; customers see durations rounded up to it. Null while online booking is off */
+            slotMinutes: number | null;
             publicSlug: string | null;
             siteId: string | null;
             siteName: string | null;

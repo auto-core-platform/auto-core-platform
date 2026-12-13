@@ -174,6 +174,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
     expect(on.body.enabled).toBe(true);
     expect(on.body.siteId).toBe(siteAId);
     expect(on.body.publicSlug).toMatch(/^[a-z0-9-]{3,48}$/);
+    expect(on.body.slotMinutes).toBe(30);
     expect(on.body.rules).toEqual({
       minLeadHours: 24,
       maxDaysAhead: 42,
