@@ -2013,7 +2013,6 @@
   },
   "taskList": {
     "reportedIssue": "Reported issue",
-    "highPriority": "High priority",
     "reportedIssuePlaceholder": "Customer reported issue...",
     "reportedIssueEmpty": "Add reported issue",
     "reportedIssueAria": "Workshop order reported issue",

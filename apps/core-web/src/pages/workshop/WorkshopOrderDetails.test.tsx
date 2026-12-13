@@ -2368,13 +2368,13 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(callLinks[0]).toHaveAttribute("href", "tel:+31612345678");
     });
 
-    it("renders Hohe Priorität badge when order is not COMPLETED", () => {
+    it("shows no priority badge on an open order without a set priority", () => {
       renderComponent();
 
-      expect(screen.getAllByText("Hohe Priorität")[0]).toBeInTheDocument();
+      expect(screen.queryByText("Hohe Priorität")).not.toBeInTheDocument();
     });
 
-    it("does not render Hohe Priorität badge when order is COMPLETED", () => {
+    it("shows no priority badge on a COMPLETED order", () => {
       setupDefaultMocks(completedOrder);
       renderComponent();
 

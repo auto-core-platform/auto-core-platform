@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Badge } from '@/components/ui/badge'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
@@ -285,11 +284,6 @@ function ReportedIssueCard({ order, isLocked, onSave }: ReportedIssueCardProps) 
       <CardHeader className='pb-3'>
         <div className='flex items-center justify-between'>
           <CardTitle className='text-base font-semibold'>{t('taskList.reportedIssue')}</CardTitle>
-          {order.status !== 'COMPLETED' && (
-            <Badge className='border-destructive/30 bg-destructive/15 text-destructive hover:bg-destructive/15'>
-              {t('taskList.highPriority')}
-            </Badge>
-          )}
         </div>
       </CardHeader>
       <CardContent className='text-sm leading-relaxed'>
