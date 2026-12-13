@@ -2613,6 +2613,7 @@
     "saved": "Gespeichert",
     "save": "Speichern",
     "invalid": "Ungültiger Wert",
+    "dayInvalid": "Dieser Monat hat höchstens {{max}} Tage",
     "qrScan": "QR-Scan",
     "prepareList": "Morgen vorbereiten",
     "receipt": "Einlagerungsschein",

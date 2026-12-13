@@ -2613,6 +2613,7 @@
     "saved": "Saved",
     "save": "Save",
     "invalid": "Invalid value",
+    "dayInvalid": "This month has at most {{max}} days",
     "qrScan": "QR scan",
     "prepareList": "Prepare tomorrow",
     "receipt": "Storage receipt",

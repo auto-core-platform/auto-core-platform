@@ -273,6 +273,10 @@ describe('Tyre storage (e2e)', () => {
       prepareLeadWorkingDays: 3,
     });
 
+    const badDay = await put({ summerSwapMonth: 2, summerSwapDay: 31 }).expect(
+      422,
+    );
+    expect(badDay.body.code).toBe('TYRE_SWAP_DAY_INVALID');
     await put({ prepareLeadWorkingDays: 0 }).expect(400);
     await put({ prepareLeadWorkingDays: 11 }).expect(400);
 

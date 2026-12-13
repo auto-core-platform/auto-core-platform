@@ -167,6 +167,8 @@ export const CANONICAL_EN_MESSAGES = {
     'No tire set found for this code.',
   TYRE_SET_STATE_CHANGED:
     'The tire set status has changed in the meantime. Reload the page.',
+  TYRE_SWAP_DAY_INVALID:
+    'The swap day does not exist in the selected month (e.g. February 31). Check day and month.',
   TYRE_THRESHOLDS_INVALID:
     'The tire evaluation thresholds are invalid. Check the recommended thresholds; they must not be below the defaults or above 20 mm. Legal minimums cannot be changed.',
   TYRE_TREAD_INVALID:
