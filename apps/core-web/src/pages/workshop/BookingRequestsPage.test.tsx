@@ -447,6 +447,7 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     decidedAt: '2026-12-09T08:00:00.000Z',
     orderId: null,
     orderNumber: null,
+    decidedByName: 'Anna Berger',
     ...patch,
   })
 
@@ -494,6 +495,16 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(link.getAttribute('href')).toBe('/workshop/orders/order-9')
     expect(cards[2]?.textContent).toContain(copy.reasons.EXPIRED)
     expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
+  })
+
+  it('shows who decided, or only the time for a lapsed hold (AUT-1892)', () => {
+    mockHistory({
+      items: [done({}), done({ id: 'h-3', status: 'EXPIRED', reason: 'EXPIRED', decidedByName: null })],
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const decided = screen.getAllByTestId('booking-request-decided')
+    expect(decided[0]?.textContent).toContain('von Anna Berger, ')
+    expect(decided[1]?.textContent).not.toContain('von ')
   })
 
   it('hides the expired counter when nothing expired this week', () => {

@@ -38,12 +38,16 @@ function setup(customerName: string) {
   };
   const service = new OnlineBookingDecisionService(
     prisma as never,
-    { getTenantId: () => Promise.resolve('t-1') } as never,
+    {
+      getTenantId: () => Promise.resolve('t-1'),
+      getAuthenticatedUser: () => ({ userId: 'u-1' }),
+    } as never,
     { getSiteId: () => Promise.resolve('s-1') } as never,
     {} as never,
     {} as never,
     {} as never,
     {} as never,
+    { recordTenantMutation: jest.fn() } as never,
   );
   return { service, tx };
 }

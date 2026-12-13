@@ -450,9 +450,10 @@ test.describe('Booking requests (AUT-1153)', () => {
       decidedAt: '2026-12-09T08:30:00.000Z',
       orderId: null,
       orderNumber: null,
+      decidedByName: 'Anna Berger',
     }
     const accepted = { ...rejected, id: 'req-2', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', status: 'ACCEPTED', reason: null, orderId: 'order-7', orderNumber: 'WO-7' }
-    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED' }
+    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED', decidedByName: null }
     const searches: string[] = []
     await mockRequests(page, { items: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
@@ -491,6 +492,8 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(cards).toHaveCount(3)
       await expect(cards.first()).toContainText(de.reasons.NO_CAPACITY)
       await expect(cards.first()).toContainText(de.status.REJECTED)
+      await expect(cards.first().getByTestId('booking-request-decided')).toContainText('von Anna Berger')
+      await expect(cards.nth(2).getByTestId('booking-request-decided')).not.toContainText('von ')
       await expect(cards.nth(1).getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-7')
       await expect(page.getByTestId('booking-requests-expired-week')).toContainText('1')
       await expectNoOverflow(page)

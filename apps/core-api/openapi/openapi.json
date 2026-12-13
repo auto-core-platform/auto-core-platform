@@ -68626,6 +68626,11 @@
           "orderNumber": {
             "type": "string",
             "nullable": true
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff user who accepted or rejected; null for lapsed holds."
           }
         },
         "required": [
@@ -68640,7 +68645,8 @@
           "reason",
           "decidedAt",
           "orderId",
-          "orderNumber"
+          "orderNumber",
+          "decidedByName"
         ]
       },
       "BookingRequestHistoryResponseDto": {

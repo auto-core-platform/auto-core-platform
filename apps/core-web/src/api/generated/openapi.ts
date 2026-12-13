@@ -20838,6 +20838,8 @@ export interface components {
             decidedAt: string;
             orderId: string | null;
             orderNumber: string | null;
+            /** @description Staff user who accepted or rejected; null for lapsed holds. */
+            decidedByName: string | null;
         };
         BookingRequestHistoryResponseDto: {
             items: components["schemas"]["BookingRequestHistoryItemDto"][];

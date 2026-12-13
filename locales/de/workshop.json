@@ -2887,6 +2887,7 @@
       "EXPIRED": "Abgelaufen"
     },
     "decidedAt": "Entschieden",
+    "decidedBy": "von {{name}}",
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",

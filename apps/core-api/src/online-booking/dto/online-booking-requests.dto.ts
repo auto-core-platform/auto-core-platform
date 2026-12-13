@@ -168,6 +168,13 @@ export class BookingRequestHistoryItemDto {
 
   @ApiProperty({ nullable: true, type: String })
   orderNumber!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Staff user who accepted or rejected; null for lapsed holds.',
+  })
+  decidedByName!: string | null;
 }
 
 export class BookingRequestHistoryResponseDto {

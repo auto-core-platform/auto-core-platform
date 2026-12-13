@@ -390,6 +390,7 @@ model User {
   platformAdmin                     PlatformAdmin?
   employees                         Employee[]
   vehiclesReserved                  Vehicle[]                    @relation("VehicleReservedBy")
+  bookingRequestsDecided            WorkshopBookingRequest[]     @relation("BookingRequestDecidedBy")
   transfersRequested                StockTransfer[]              @relation("StockTransferRequestedBy")
   transfersApproved                 StockTransfer[]              @relation("StockTransferApprovedBy")
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
@@ -7542,6 +7543,9 @@ model WorkshopBookingRequest {
   reason              WorkshopBookingRequestReason?
   /// AUT-1153: when staff accepted or rejected, or when the cron expired the hold.
   decided_at          DateTime?
+  /// AUT-1892: staff user who accepted or rejected; null for cron expiry and API-key decisions.
+  decided_by_user_id  String?
+  decided_by          User?                               @relation("BookingRequestDecidedBy", fields: [decided_by_user_id], references: [id], onDelete: SetNull)
   createdAt           DateTime                            @default(now())
   updatedAt           DateTime                            @updatedAt
   idempotencyKeys     WorkshopBookingRequestIdempotency[]
