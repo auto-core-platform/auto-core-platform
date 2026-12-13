@@ -1,40 +1,40 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
-import { grantableApiKeyScopeOptions } from '@/api/api-keys'
+import { grantableApiKeyScopeOptions, platformLockedApiKeyScopeOptions } from '@/api/api-keys'
 import { eventTypeKey, toggleEventType, webhookState } from '@/components/settings/webhook-endpoint-form'
 import { getNavigationSection, getSettingsSection } from '@/components/global-search/global-search-navigation'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getVisibleTabs, getVisibleTabsForSession } from './settings-page-tabs'
 
-const ROLES = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO', 'ACCOUNTING'] as const
-const context = (role: (typeof ROLES)[number]) => ({ access: accessForRole(role), platformRole: null })
+type Role = 'OWNER' | 'ADMIN' | 'TECH' | 'SALES' | 'DEMO' | 'ACCOUNTING'
+const NON_MANAGERS = ['TECH', 'SALES', 'DEMO', 'ACCOUNTING'] as const
+const context = (role: Role) => ({ access: accessForRole(role), platformRole: null })
 
 describe('webhooks settings visibility (AUT-1158)', () => {
   beforeAll(() => ensureNamespaceLoaded('settings'))
 
-  it('hides the webhooks tab while public_api_write is off', () => {
-    expect(getVisibleTabs(true, false, false, true, false)).not.toContain('webhooks')
-    expect(getVisibleTabsForSession({ publicApiWriteEnabled: false }, accessForRole('ADMIN'), true)).not.toContain('webhooks')
+  it('keeps the webhooks tab for managers whether or not public_api_write is on, never for other members', () => {
+    expect(getVisibleTabs(true)).toContain('webhooks')
+    expect(getVisibleTabsForSession({ customFieldsEnabled: false }, accessForRole('ADMIN'), true)).toContain('webhooks')
+    expect(getVisibleTabsForSession({}, accessForRole('OWNER'), true)).toContain('webhooks')
   })
 
-  it('shows the webhooks tab to managers once the flag is on, never to other members', () => {
-    expect(getVisibleTabsForSession({ publicApiWriteEnabled: true }, accessForRole('ADMIN'), true)).toContain('webhooks')
-    expect(getVisibleTabsForSession({ publicApiWriteEnabled: true }, accessForRole('TECH'), false)).not.toContain('webhooks')
-    expect(getVisibleTabsForSession({ publicApiWriteEnabled: true }, accessForRole('SALES'), false)).not.toContain('webhooks')
+  it.each(NON_MANAGERS)('never lists the webhooks tab for %s', (role) => {
+    expect(getVisibleTabsForSession({}, accessForRole(role), false)).not.toContain('webhooks')
   })
 
-  it('reaches the webhooks settings from Cmd+K only for managers with the flag on', () => {
-    const hrefsFor = (role: (typeof ROLES)[number], flag: boolean) =>
-      getSettingsSection(context(role), getNavigationSection(context(role)), false, false, flag).items.map((item) => item.href)
+  it('reaches the webhooks settings from Cmd+K only for managers', () => {
+    const hrefsFor = (role: Role) =>
+      getSettingsSection(context(role), getNavigationSection(context(role))).items.map((item) => item.href)
 
-    for (const role of ROLES) {
-      expect(hrefsFor(role, false)).not.toContain('/settings/webhooks')
-    }
-    expect(hrefsFor('ADMIN', true)).toContain('/settings/webhooks')
-    expect(hrefsFor('OWNER', true)).toContain('/settings/webhooks')
-    expect(hrefsFor('TECH', true)).not.toContain('/settings/webhooks')
-    expect(hrefsFor('SALES', true)).not.toContain('/settings/webhooks')
+    expect(hrefsFor('ADMIN')).toContain('/settings/webhooks')
+    expect(hrefsFor('OWNER')).toContain('/settings/webhooks')
+  })
+
+  it.each(NON_MANAGERS)('keeps the webhooks settings out of Cmd+K for %s', (role) => {
+    const hrefs = getSettingsSection(context(role), getNavigationSection(context(role))).items.map((item) => item.href)
+    expect(hrefs).not.toContain('/settings/webhooks')
   })
 })
 
@@ -43,6 +43,11 @@ describe('grantable API key scopes (AUT-874 in the picker)', () => {
     const values = grantableApiKeyScopeOptions(false, accessForRole('ADMIN')).map((option) => option.value)
     expect(values).not.toContain('appointments:write')
     expect(values).toContain('customers:read')
+  })
+
+  it('lists the write scopes as platform-locked while the flag is off, none once it is on', () => {
+    expect(platformLockedApiKeyScopeOptions(false).map((option) => option.value)).toEqual(['appointments:write'])
+    expect(platformLockedApiKeyScopeOptions(true)).toEqual([])
   })
 
   it('offers a write scope the creator holds', () => {

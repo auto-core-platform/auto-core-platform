@@ -126,6 +126,49 @@ describe('CustomerContactCard', () => {
     }
   })
 
+  it('refuses to clear the last name at the field, without a request, toast or retry marker', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    mockUpdate({ mutateAsync })
+    render(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: '', last_name: 'Kombi' } as never} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kombi' }))
+    const input = screen.getByLabelText(deCustomers.detail.aria.lastName)
+    fireEvent.change(input, { target: { value: ' ' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(deCustomers.dialog.errors.nameRequired)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Erneut/ })).not.toBeInTheDocument()
+  })
+
+  it('still lets the first name be cleared while a last name remains', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    mockUpdate({ mutateAsync })
+    render(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: 'Klaus', last_name: 'Kombi' } as never} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Klaus' }))
+    const input = screen.getByLabelText(deCustomers.detail.aria.firstName)
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { first_name: '' } }))
+  })
+
+  it('requires the company name for a company', async () => {
+    const mutateAsync = vi.fn()
+    mockUpdate({ mutateAsync })
+    render(<CustomerContactCard customer={CUSTOMER as never} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Acme GmbH' }))
+    const input = screen.getByLabelText(deCustomers.detail.aria.companyName)
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(deCustomers.dialog.errors.companyNameRequired)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
   it('reports a refused edit in German, not with the API text', async () => {
     mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(new Error('Failed to update customer')) })
 

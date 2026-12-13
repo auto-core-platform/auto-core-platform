@@ -533,6 +533,7 @@
       "description": "Choose a name and the read scopes this key may use.",
       "name": "Name",
       "namePlaceholder": "Warehouse dashboard",
+      "scopeLocked": "Not enabled. Contact support.",
       "scopesLegend": "Scopes",
       "creating": "Creating…",
       "submit": "Create key",
@@ -2705,6 +2706,10 @@
     }
   },
   "webhooks": {
+    "notEnabled": {
+      "title": "Webhooks not enabled",
+      "message": "Contact support to enable them."
+    },
     "createButton": "+ Webhook",
     "loadFailed": "Webhooks could not be loaded",
     "retry": "Try again",
