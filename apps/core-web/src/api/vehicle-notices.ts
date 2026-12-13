@@ -12,6 +12,7 @@ type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
 export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
 
 export type OpenNoticeState = 'OPEN' | 'PLANNED' | 'DONE' | 'DISMISSED'
+export type OpenNoticeOwnership = 'CUSTOMER' | 'STOCK'
 export type OpenNoticeAction = OpenVehicleNoticesResponse['actions'][number]
 
 export type OpenNoticeFilters = {
@@ -19,6 +20,7 @@ export type OpenNoticeFilters = {
   action_ref?: string
   state?: OpenNoticeState
   make?: string
+  ownership?: OpenNoticeOwnership
   search?: string
   type?: 'CAMPAIGN' | 'RECALL'
   page: number
@@ -58,6 +60,7 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
       if (filters.make) params.set('make', filters.make)
       if (filters.action_ref) params.set('action_ref', filters.action_ref)
       if (filters.state) params.set('state', filters.state)
+      if (filters.ownership) params.set('ownership', filters.ownership)
       if (filters.search) params.set('search', filters.search)
       if (filters.type) params.set('type', filters.type)
       return requestNotice<OpenVehicleNoticesResponse>(

@@ -22,7 +22,7 @@
       "year": "Baujahr",
       "vin": "FIN",
       "plate": "Kennzeichen",
-      "customer": "Kunde"
+      "customer": "Halter"
     },
     "kind": {
       "label": "Fahrzeugart",
@@ -45,9 +45,9 @@
     "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
     "requiredText": "Wert darf nicht leer sein.",
     "invalidYear": "Baujahr muss zwischen 1900 und 2100 liegen.",
-    "customerUpdated": "Fahrzeugkunde aktualisiert",
-    "customerUpdateFailed": "Fahrzeugkunde konnte nicht aktualisiert werden",
-    "serviceOrderNeedsCustomer": "Weisen Sie diesem Fahrzeug einen Kunden zu, bevor Sie einen Werkstattauftrag anlegen.",
+    "customerUpdated": "Halter aktualisiert",
+    "customerUpdateFailed": "Halter konnte nicht aktualisiert werden",
+    "serviceOrderNeedsCustomer": "Weisen Sie diesem Fahrzeug einen Halter zu, bevor Sie einen Werkstattauftrag anlegen.",
     "editVehicle": "Fahrzeug bearbeiten",
     "serviceOrder": "Werkstattauftrag",
     "vehicleInfo": "Fahrzeugdaten",
@@ -83,8 +83,8 @@
       "openServiceOrder": "Werkstattauftrag {{number}} öffnen",
       "openInvoice": "Rechnung {{number}} öffnen"
     },
-    "customer": "Kunde",
-    "changeCustomer": "Kunde ändern",
+    "customer": "Halter",
+    "changeCustomer": "Halter wechseln",
     "tabs": {
       "activeOrders": "Aktive Aufträge",
       "invoiceHistory": "Rechnungsverlauf",
@@ -121,7 +121,11 @@
       "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter",
       "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter"
     },
-    "idLabel": "ID: {{id}}",
+    "untitled": "Fahrzeug",
+    "vinLabel": "FIN: {{vin}}",
+    "copyVinAria": "FIN kopieren",
+    "vinCopied": "FIN kopiert.",
+    "vinCopyFailed": "FIN konnte nicht kopiert werden.",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
       "make": "Marke",
@@ -269,7 +273,11 @@
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
-    "description": "Fahrzeugverkäufe mit bald endender Gewährleistungsfrist.",
+    "description": "Nur Verbraucherkäufe mit bald endender Gewährleistung. Ziel: Kunden vor Fristende zu einem Check einladen.",
+    "warrantyEndsInfoAria": "Erklärung Basisfrist",
+    "warrantyEndsInfo": "Basisfrist: gesetzliche Gewährleistungsfrist ab Übergabe. Bis dahin kann der Kunde Mängel melden.",
+    "presumptionEndsInfoAria": "Erklärung Vermutungsfrist",
+    "presumptionEndsInfo": "Vermutungsfrist: Bis dahin wird vermutet, dass ein Mangel schon bei Übergabe vorlag. Vor Fristende Check anbieten und Mängel dokumentieren.",
     "windowLabel": "Zeitraum",
     "windowAria": "Zeitraum",
     "windowDays": "{{count}} Tage",
@@ -341,8 +349,8 @@
     "yearHint": "Pflicht. Kommt aus der Erstzulassung, falls eingetragen.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
-    "customer": "Kunde",
-    "customerOptional": "Kunde (optional)",
+    "customer": "Halter",
+    "customerOptional": "Halter (optional)",
     "create": "Fahrzeug anlegen",
     "saveChanges": "Änderungen speichern",
     "created": "Fahrzeug angelegt",
@@ -452,7 +460,6 @@
   },
   "parties": {
     "title": "Beteiligte",
-    "subtitle": "Halter, Fahrer, Rechnungsempfänger und weitere Beteiligte mit Gültigkeitszeitraum.",
     "add": "Beteiligten hinzufügen",
     "end": "Beenden",
     "empty": "Keine aktiven Beteiligten.",
@@ -476,7 +483,7 @@
       "role": "Rolle",
       "customer": "Kunde",
       "validFrom": "Gültig ab",
-      "validFromHint": "Leer lassen für heute. Halter, Rechnungsempfänger und Leasing können erst ab heute beginnen.",
+      "validFromHint": "Leer lassen für heute. Rechnungsempfänger und Leasing können erst ab heute beginnen.",
       "save": "Hinzufügen",
       "cancel": "Abbrechen",
       "customerRequired": "Bitte wählen Sie einen Kunden."
@@ -534,7 +541,8 @@
       "code": "Aktionscode",
       "make": "Marke",
       "allMakes": "Alle Marken",
-      "state": "Status"
+      "state": "Status",
+      "ownership": "Fahrzeugart"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",
@@ -589,6 +597,15 @@
       "today": "Heute fällig",
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
+    },
+    "ownership": {
+      "all": "Alle",
+      "CUSTOMER": "Kundenfahrzeuge",
+      "STOCK": "Bestand",
+      "NEW": "Bestand · Neu",
+      "USED": "Bestand · Gebraucht",
+      "DEMO": "Bestand · Vorführ",
+      "noCustomer": "Ohne Kunde"
     }
   },
   "plateConflict": {

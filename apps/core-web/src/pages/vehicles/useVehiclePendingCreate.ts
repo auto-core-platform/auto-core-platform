@@ -38,11 +38,11 @@ export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
         id: localId,
         vehicle: `${payload.make} ${payload.model}`,
         year: payload.year,
-        vin: payload.vin || t('shared.notAvailable'),
-        plate: payload.plate || t('shared.notAvailable'),
+        vin: payload.vin ?? '',
+        plate: payload.plate ?? '',
         customer: '',
       }) as TRow,
-    [t],
+    [],
   )
   const customersByPayload = useRef(new WeakMap<CreateVehicleDto, Customer | null>())
   const [draft, setDraft] = useState<VehicleCreateDraft | null>(null)

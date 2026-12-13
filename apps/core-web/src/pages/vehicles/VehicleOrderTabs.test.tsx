@@ -41,3 +41,26 @@ describe('VehicleOrderTabs mobile cards', () => {
     expect(screen.getByText(`${deVehicles.detail.orderTypes.service} · 01.12.2026`)).toBeInTheDocument()
   })
 })
+
+describe('VehicleOrderTabs order links', () => {
+  const renderTabs = (width: number) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+    render(
+      <MemoryRouter>
+        <VehicleOrderTabs vehicle={vehicle} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('renders the order number as a real focusable link on desktop', () => {
+    renderTabs(1280)
+    const link = screen.getByRole('link', { name: /WO-2026-0074/ })
+    expect(link).toHaveAttribute('href', '/workshop/orders/wo-74')
+    expect(screen.queryByRole('button', { name: /WO-2026-0074/ })).not.toBeInTheDocument()
+  })
+
+  it('renders the order number as a real link in the 375 px card list', () => {
+    renderTabs(375)
+    expect(screen.getByRole('link', { name: /WO-2026-0074/ })).toHaveAttribute('href', '/workshop/orders/wo-74')
+  })
+})
