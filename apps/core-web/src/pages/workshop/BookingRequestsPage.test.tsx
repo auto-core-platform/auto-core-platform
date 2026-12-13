@@ -220,16 +220,16 @@ describe('BookingRequestsPage', () => {
   })
 
   it('AUT-1896: empty state hides the copy button without settings read access', () => {
-    vi.mocked(onlineBookingApi.useOnlineBookingSettings).mockReturnValue({
-      data: undefined,
-    } as unknown as ReturnType<typeof onlineBookingApi.useOnlineBookingSettings>)
+    accessRole.current = 'TECH'
     mockList({ data: [] })
     mockMutations()
     renderPage()
     expect(screen.getByText(copy.empty)).toBeTruthy()
     expect(screen.queryByRole('button', { name: copy.copyLink })).toBeNull()
+    expect(onlineBookingApi.useOnlineBookingSettings).toHaveBeenCalledWith({ enabled: false })
     expect(screen.getByRole('button', { name: copy.viewHistory })).toBeTruthy()
   })
+
 
   it('shows the match status of customer and vehicle on the card', () => {
     mockList({ data: [request] })

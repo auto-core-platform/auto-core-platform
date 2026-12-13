@@ -519,6 +519,7 @@ test.describe('Booking requests (AUT-1153)', () => {
   test('AUT-1896: WHEN loading the requests fails (500) THEN the error offers "Erneut versuchen" and the retry shows the list', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await mockRequests(page)
+    const { consoleErrors, failedResponses } = collectErrors(page)
     let failing = true
     await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
       if (failing) {
@@ -541,13 +542,22 @@ test.describe('Booking requests (AUT-1153)', () => {
       await alert.getByRole('button', { name: 'Erneut versuchen' }).click()
       await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
       await expect(alert).toHaveCount(0)
+      // Only the intentional 500s of the failing list call; the retry adds none.
+      const failedBeforeRetry = failedResponses.length
+      await page.reload()
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      expect(failedResponses).toHaveLength(failedBeforeRetry)
     }
+    expect(failedResponses.length).toBeGreaterThan(0)
+    expect(failedResponses.every((status) => status === 500)).toBe(true)
+    expect(consoleErrors).toEqual([])
   })
 
   test('AUT-1896: WHEN there are no open requests THEN the empty state copies the booking link and links to the history', async ({ page, context }, testInfo) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await setFlags(page, { enabled: true, role: 'SALES' })
     await mockRequests(page, { items: [] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -573,6 +583,8 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
     await page.getByRole('button', { name: deWorkshop.bookingRequests.viewHistory }).click()
     await expect(page).toHaveURL(/tab=done/)
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
   })
 
   test('WHEN the slot was taken (409) THEN the translated error shows and the list refetches', async ({ page }, testInfo) => {
