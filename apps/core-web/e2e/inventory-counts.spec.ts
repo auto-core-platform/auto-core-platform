@@ -1190,20 +1190,31 @@ test.describe('Inventory counts: Bezeichnung and Lagerplatz (AUT-2128)', () => {
 
   test('creating with a Bezeichnung sends it trimmed; the detail and the count sheet show it', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = collectFlowErrors(page)
     const mock = await mockCounts(page, null, { createdOverrides: { ...NAMED, scope: 'WAREHOUSE' } })
     await page.goto('/inventory-counts')
     await page.getByRole('button', { name: T.list.newCount }).click()
     const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(T.create.scope).click()
+    await page.getByRole('option', { name: T.scope.WAREHOUSE, exact: true }).click()
+    await dialog.getByLabel(T.create.warehouse).click()
+    await page.getByRole('option', { name: /WH-1/ }).click()
     await dialog.getByLabel(T.create.designation).fill('  Jahresinventur Regal A ')
     await attach(page, testInfo, 'inventory-count-create-description-de-1280')
     await dialog.getByRole('button', { name: T.create.submit }).click()
 
     await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
-    expect(mock.created[0]).toMatchObject({ scope: 'SITE', description: 'Jahresinventur Regal A' })
+    expect(mock.created[0]).toMatchObject({ scope: 'WAREHOUSE', rootLocationId: 'wh-1', description: 'Jahresinventur Regal A' })
     await expect(page.getByTestId('inventory-count-description')).toHaveText('Jahresinventur Regal A')
     await expect(page.getByText(new RegExp(`${T.scope.WAREHOUSE} WH-VIE-01`))).toBeVisible()
-    await expect(page.getByTestId('inventory-count-print-sheet')).toContainText('Jahresinventur Regal A')
     await attach(page, testInfo, 'inventory-count-detail-description-de-1280')
+
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.getByTestId('inventory-count-print-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toContainText('Jahresinventur Regal A')
+    await attach(page, testInfo, 'inventory-count-print-description-de-1280')
+    expect(errors.errors).toEqual([])
   })
 
   test('without a Bezeichnung nothing is sent and the detail shows no description line', async ({ page }, testInfo) => {
@@ -1215,6 +1226,8 @@ test.describe('Inventory counts: Bezeichnung and Lagerplatz (AUT-2128)', () => {
     await page.getByRole('dialog').getByRole('button', { name: T.create.submit }).click()
 
     await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await expect(page.getByText(new RegExp(`${T.scope.WAREHOUSE} · `))).toBeVisible()
     expect(Object.keys(mock.created[0] as object)).not.toContain('description')
     await expect(page.getByTestId('inventory-count-description')).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-detail-no-description-de-1280')
