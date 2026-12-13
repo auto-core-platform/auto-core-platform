@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useCreateLocation, type LocationType, type StorageLocation } from '@/api/locations'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { LocationTextInput } from './location-text-field'
 import { allowedParentTypes, parentRequired, selectableParents } from '@/lib/location-parent-rules'
 import { LocationSeriesFields } from './location-series-fields'
 import { useLocationCreateForm } from './use-location-create-form'
@@ -61,7 +61,7 @@ export function LocationCreateCard({ tree, refetch }: LocationCreateCardProps) {
     const { t } = useTranslation('settings')
     const createMutation = useCreateLocation()
     const form = useLocationCreateForm({ tree, createMutation, refetch })
-    const { newItem, isTote, seriesEnabled } = form
+    const { newItem, isTote, seriesEnabled, fieldErrors, clearFieldError } = form
 
     return (
         <div>
@@ -71,27 +71,22 @@ export function LocationCreateCard({ tree, refetch }: LocationCreateCardProps) {
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={form.handleCreate} className="space-y-4">
-                        <div className="space-y-2">
-                            <label htmlFor="location-name" className="text-sm font-medium">{t('storageLocations.form.name')}</label>
-                            <Input
-                                id="location-name"
-                                value={newItem.name}
-                                onChange={e => form.setNewItem({ ...newItem, name: e.target.value })}
-                                placeholder={t('storageLocations.form.namePlaceholder')}
-                                required
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <label htmlFor="location-code" className="text-sm font-medium">{t('storageLocations.form.code')}</label>
-                            <Input
-                                id="location-code"
-                                value={newItem.code}
-                                onChange={e => form.setNewItem({ ...newItem, code: e.target.value })}
-                                placeholder={t('storageLocations.form.codePlaceholder')}
-                                required
-                            />
-                        </div>
+                        <LocationTextInput
+                            id="location-name"
+                            label={t('storageLocations.form.name')}
+                            value={newItem.name}
+                            errorCode={fieldErrors.name}
+                            placeholder={t('storageLocations.form.namePlaceholder')}
+                            onChange={name => { form.setNewItem({ ...newItem, name }); clearFieldError('name') }}
+                        />
+                        <LocationTextInput
+                            id="location-code"
+                            label={t('storageLocations.form.code')}
+                            value={newItem.code}
+                            errorCode={fieldErrors.code}
+                            placeholder={t('storageLocations.form.codePlaceholder')}
+                            onChange={code => { form.setNewItem({ ...newItem, code }); clearFieldError('code') }}
+                        />
 
                         <div className="space-y-2">
                             <label htmlFor="location-type" className="text-sm font-medium">{t('storageLocations.form.type')}</label>

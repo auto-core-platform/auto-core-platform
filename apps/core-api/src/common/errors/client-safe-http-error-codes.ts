@@ -162,6 +162,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REVENUE_GROUP_FIELD_BLANK',
   'REVENUE_GROUP_FIELD_TOO_LONG',
   'REVENUE_GROUP_NAME_TAKEN',
+  // AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED).
+  'LOCATION_VALIDATION_FAILED',
+  'LOCATION_FIELD_BLANK',
+  'LOCATION_FIELD_TOO_LONG',
   // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
   'WORKSHOP_REGISTER_VALIDATION_FAILED',
   'WORKSHOP_REGISTER_FIELD_BLANK',
@@ -1018,6 +1022,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
+  LOCATION_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
