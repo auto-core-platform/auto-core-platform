@@ -774,6 +774,59 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2066-move-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2074: WHEN an intake booking is dragged THEN it moves like a scheduled one and a running card explains why it stays', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    const bookings = [
+      { ...layoutBooking('0011', monday, '06:00', '07:30'), status: 'INTAKE' as const },
+      { ...layoutBooking('0012', monday, '09:00', '10:00'), status: 'IN_PROGRESS' as const },
+    ]
+    const consoleErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') Object.assign(bookings[0]!, route.request().postDataJSON())
+      await route.fulfill({ json: { id: '0011', status: 'INTAKE' } })
+    })
+    await openLayout(page, 'day', bookings)
+    const card = page.getByTestId('planner-booking-0011')
+    const target = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+    const patch = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+    expect((await patch).postDataJSON()).toMatchObject({ bayId: BAY_ID, scheduledStartAt: `${monday}T05:30:00.000Z` })
+    const toastText = page.getByText(/WO-2026-0011 verschoben:/)
+    await expect(toastText).toBeVisible()
+    await expect(toastText).toContainText(mockBay.name)
+    await testInfo.attach('aut-2074-intake-moved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    const locked = page.getByTestId('planner-booking-0012')
+    const lockedBox = await visibleBox(locked)
+    await page.mouse.move(lockedBox.x + lockedBox.width / 2, lockedBox.y + lockedBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await expect(page.getByText(P.grid.lockedRunning)).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2074-running-locked-reason-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2074: WHEN a running card is pressed on a phone THEN the reason shows', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const running = { ...layoutBooking('0012', monday, '09:00', '10:00'), status: 'IN_PROGRESS' as const }
+    await openLayout(page, 'day', [running])
+    await page.getByTestId('planner-booking-0012').click()
+    // Wait until sonner has mounted and faded in the toast, so the screenshot really shows it.
+    const reasonToast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: P.grid.lockedRunning })
+    await expect(reasonToast).toBeVisible()
+    await expect(reasonToast).toHaveCSS('opacity', '1')
+    await testInfo.attach('aut-2074-running-locked-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2084: WHEN a booking is moved with the keyboard THEN ArrowUp moves it to the neighbouring bay and the German live region names order, bay and time without ids', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const orderPath = '/api/workshop/orders/0011'

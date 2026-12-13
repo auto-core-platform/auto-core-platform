@@ -156,6 +156,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     tyre_set: tyreSetQuery.isLoading,
     loaner_vehicle: isLoadingLoaners,
     loaner_booking: loanerBookingQuery.isLoading,
+    pick_tote_slip: false,
     booking_request: isLoadingBookingRequests,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,

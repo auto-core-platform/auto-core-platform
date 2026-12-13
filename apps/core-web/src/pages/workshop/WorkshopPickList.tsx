@@ -214,6 +214,7 @@ export default function WorkshopPickList() {
       <WorkshopOrderPickDrawer
         open={isDrawerOpen}
         orderId={activeOrderId}
+        mechanicName={rows.find((row) => row.id === activeOrderId)?.mechanic}
         onOpenChange={(nextOpen) => {
           setIsDrawerOpen(nextOpen)
           if (!nextOpen) {

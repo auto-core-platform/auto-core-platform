@@ -656,6 +656,7 @@
       "conflict": "Outside hours",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",
+      "lockedRunning": "Already running – extend the end",
       "bayKind": {
         "LIFT": "Lift",
         "ALIGNMENT": "Alignment rig",
@@ -916,6 +917,7 @@
       "useAvailable": "Set to {{available}}",
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
+      "printSlip": "Print slip",
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts",
@@ -1506,7 +1508,7 @@
     "conflictFallback": "Failed to create workshop order"
   },
   "intakeDashboard": {
-    "title": "Workshop intake",
+    "title": "Intake",
     "quickRegister": "Quick register",
     "searchTitle": "Intake search",
     "searchPlaceholder": "VIN, plate, customer",
@@ -1519,7 +1521,7 @@
     "vehicleCount_other": "{{count}} vehicles",
     "vehicles": "Vehicles",
     "owner": "Owner: {{name}}",
-    "startService": "Start service",
+    "startService": "Accept",
     "customers": "Customers",
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
@@ -2402,6 +2404,23 @@
     "status": "Status:",
     "preview": "Preview",
     "apply": "Apply"
+  },
+  "toteSlip": {
+    "loading": "Loading slip…",
+    "notFound": "Order not found.",
+    "back": "Back",
+    "print": "Print",
+    "title": "Tote slip",
+    "tote": "Tote",
+    "order": "Order",
+    "plate": "Licence plate",
+    "mechanic": "Mechanic",
+    "parts": "Parts",
+    "itemNo": "Item",
+    "partName": "Description",
+    "qty": "Qty",
+    "noParts": "No staged parts.",
+    "emDash": "–"
   },
   "loanerPrint": {
     "loading": "Loading protocol…",

@@ -84,6 +84,7 @@ export const DE_WORKSHOP = {
     title: deWorkshop.orderIntake.title,
   },
   checkout: deWorkshop.checkout,
+  toteSlip: deWorkshop.toteSlip,
   checkoutSummary: {
     title: deWorkshop.checkoutSummary.title,
   },

@@ -165,6 +165,18 @@ describe('TyreStorageSettingsTab', () => {
     expect(JSON.parse((putCall()?.[2] as { body: string }).body)).toMatchObject({ storageFeeCents: null })
   })
 
+  it('flags a swap day the month does not have (31 Feb) at the day field and blocks saving', async () => {
+    renderTab()
+    fireEvent.change(await screen.findByLabelText('Sommer: Monat'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('Sommer: Tag'), { target: { value: '31' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Dieser Monat hat höchstens 29 Tage')
+    expect(screen.getByLabelText('Sommer: Tag')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Sommer: Tag'), { target: { value: '29' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled()
+  })
+
   it('blocks saving an invalid fee with an inline error', async () => {
     renderTab()
     fireEvent.change(await screen.findByLabelText('Betrag netto (€)'), { target: { value: 'abc' } })

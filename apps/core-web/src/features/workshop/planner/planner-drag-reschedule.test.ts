@@ -38,9 +38,10 @@ describe('planner-drag-reschedule', () => {
     expect(plannerBookingDurationMs(booking)).toBe(3_600_000)
   })
 
-  it('allows drag only for scheduled bookings', () => {
+  it('allows drag for scheduled and intake bookings only', () => {
     expect(isPlannerDragReschedulable(booking)).toBe(true)
-    expect(isPlannerDragReschedulable({ ...booking, status: 'INTAKE' })).toBe(false)
+    expect(isPlannerDragReschedulable({ ...booking, status: 'INTAKE' })).toBe(true)
+    expect(isPlannerDragReschedulable({ ...booking, status: 'IN_PROGRESS' })).toBe(false)
   })
 
   it('builds day-slot reschedule payload', () => {

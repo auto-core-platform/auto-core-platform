@@ -23,7 +23,7 @@ export function useCanAssignIntakeOwner(): boolean {
 
 export type IntakeOwnerlessVehicle = { id: string, description: string }
 
-/** "Kein Halter hinterlegt" with the action to assign one, instead of a dead "Service starten". */
+/** "Kein Halter hinterlegt" with the action to assign one, instead of a dead "Annehmen". */
 export function IntakeNoOwnerHint({ canAssign, onAssign }: { canAssign: boolean, onAssign: () => void }) {
   const { t } = useTranslation('workshop')
   return (

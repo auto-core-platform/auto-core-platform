@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildTyreSettingsPayload,
+  getSwapDayMonthMax,
   getTyreSettingsErrors,
   parseStorageFeeCents,
   toTyreSettingsDraft,
@@ -59,6 +60,24 @@ describe('tyre storage settings form', () => {
       dueForSwapDays: '181',
     }
     expect(getTyreSettingsErrors(draft)).toEqual(['summerSwapMonth', 'winterSwapDay', 'dueForSwapDays'])
+  })
+
+  it.each([
+    ['2', '30', 'summerSwapDay'],
+    ['2', '31', 'summerSwapDay'],
+    ['4', '31', 'summerSwapDay'],
+  ])('rejects day that month %s does not have (%s)', (month, day, field) => {
+    const draft = { ...toTyreSettingsDraft(stored), summerSwapMonth: month, summerSwapDay: day }
+    expect(getTyreSettingsErrors(draft)).toEqual([field])
+    expect(buildTyreSettingsPayload(draft)).toBeNull()
+  })
+
+  it('accepts 29 February and 31 January, reports the month maximum', () => {
+    const base = toTyreSettingsDraft(stored)
+    expect(getTyreSettingsErrors({ ...base, winterSwapMonth: '2', winterSwapDay: '29' })).toEqual([])
+    expect(getTyreSettingsErrors({ ...base, winterSwapMonth: '1', winterSwapDay: '31' })).toEqual([])
+    expect(getSwapDayMonthMax({ ...base, winterSwapMonth: '4', winterSwapDay: '31' }, 'winterSwapDay')).toBe(30)
+    expect(getSwapDayMonthMax({ ...base, winterSwapMonth: '4', winterSwapDay: '31' }, 'dueForSwapDays')).toBeNull()
   })
 
   it.each([
