@@ -169,6 +169,9 @@ function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12
       bookedHours: dayBookedHours(WEEK_DAYS[dayIndex].date, source) + (withUnassigned && dayIndex === 2 ? UNASSIGNED_ORDER.hours : 0),
       ...dayPool(dayIndex, capacityHours, withUnassigned, source),
       holidayName,
+      mechanicCount: null,
+      presentMechanicCount: null,
+      absentMechanicNames: [] as string[],
     })),
     totals: weekPool(withUnassigned, source),
     unassigned: days.map((day, dayIndex) => {
@@ -378,6 +381,39 @@ test.describe('Workshop capacity week board', () => {
   })
 
   for (const width of [1280, 375]) {
+    test(`AUT-1903: WHEN mechanics are away or off THEN the day header shows who works and the hours at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const { consoleErrors, failedResponses } = collectFlowErrors(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+        const body = buildWeek('2026-10-12')
+        body.days[2] = { ...body.days[2], mechanicCount: 3, presentMechanicCount: 1, availableHours: 8, absentMechanicNames: ['Florian Brandl', 'Lukas Hofer'] }
+        body.days[5] = { ...body.days[5], mechanicCount: 3, presentMechanicCount: 0, availableHours: 0, absentMechanicNames: [] }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+      })
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      const isDayView = width < 1024
+      if (isDayView) await page.getByTestId('capacity-day-view').getByRole('button').nth(2).click()
+      const staffing = page.getByTestId('capacity-day-staffing')
+      if (isDayView) {
+        await expect(staffing).toContainText('1 von 3 Mechanikern · 8 h verfügbar')
+        await expect(staffing).toContainText('Abwesend: Florian Brandl, Lukas Hofer')
+        await page.getByTestId('capacity-day-view').getByRole('button').nth(5).click()
+        await expect(staffing).toContainText('Keine Mechaniker · 0 h verfügbar')
+      } else {
+        await expect(staffing.first()).toContainText('1 von 3 Mechanikern · 8 h verfügbar')
+        await expect(staffing.first()).toHaveAttribute('title', 'Abwesend: Florian Brandl, Lukas Hofer')
+        await expect(staffing.nth(1)).toContainText('Keine Mechaniker · 0 h verfügbar')
+      }
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+
+      await testInfo.attach(`capacity-staffing-header-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
     test(`AUT-2153: WHEN a bay has a kind THEN its capacity row shows it after the name at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       await mockHolidays(page)

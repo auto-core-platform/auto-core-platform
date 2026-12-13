@@ -7,6 +7,7 @@ import {
   openWindowHours,
   ZERO,
   type CapacityDayInput,
+  type CapacityStaffing,
   type CapacityOrderRow,
 } from './workshop-capacity.helpers.js';
 import {
@@ -33,6 +34,8 @@ export type CapacityMechanicInput = {
   id: string;
   name: string;
   schedules: CapacityScheduleVersion[];
+  /** False for a deactivated mechanic (kept for orders, never counted as staff). */
+  isActive?: boolean;
   /** Booked leave as inclusive ISO date ranges. */
   leaves: { startOn: string; endOn: string }[];
 };
@@ -134,4 +137,43 @@ export function buildCapacityMechanics(input: {
       };
     }),
   }));
+}
+
+/**
+ * Staffing per day for the day header and the pooled figures: the roster is the
+ * active mechanics of the site; leave and days off remove them from the present
+ * ones. Undefined without a roster, so sites without mechanics keep the bay window.
+ */
+export function buildCapacityStaffing(input: {
+  mechanics: CapacityMechanicInput[];
+  days: CapacityDayInput[];
+  siteId: string;
+}): CapacityStaffing | undefined {
+  const staff = input.mechanics.filter(
+    (mechanic) => mechanic.isActive !== false,
+  );
+  if (staff.length === 0) {
+    return undefined;
+  }
+  return new Map(
+    input.days.map((day) => {
+      const roster = staff.filter((mechanic) =>
+        worksAtSiteOn(mechanic.schedules, day.date, input.siteId),
+      );
+      const away = roster.filter((mechanic) => isAway(mechanic, day.date));
+      const hours = roster
+        .filter((mechanic) => !away.includes(mechanic))
+        .map((mechanic) => mechanicDayCapacity(mechanic, day, input.siteId));
+      return [
+        day.date,
+        {
+          hours: hours.reduce((sum, value) => sum.plus(value), ZERO),
+          mechanicCount: roster.length,
+          presentMechanicCount: hours.filter((value) => value.greaterThan(ZERO))
+            .length,
+          absentMechanicNames: away.map((mechanic) => mechanic.name),
+        },
+      ];
+    }),
+  );
 }

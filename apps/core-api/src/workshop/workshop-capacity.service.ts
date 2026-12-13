@@ -27,6 +27,7 @@ import {
 } from './workshop-capacity.helpers.js';
 import {
   buildCapacityMechanics,
+  buildCapacityStaffing,
   worksAtSiteOn,
   type CapacityMechanicInput,
 } from './workshop-capacity.mechanics.js';
@@ -247,12 +248,24 @@ export class WorkshopCapacityService {
       ],
     });
 
+    const staffing = buildCapacityStaffing({
+      mechanics,
+      days: dayInputs,
+      siteId,
+    });
+
     return {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs, orderRows, bays.length),
-      totals: buildCapacityTotals(dayInputs, orderRows, bays.length, today),
+      days: buildCapacityDays(dayInputs, orderRows, bays.length, staffing),
+      totals: buildCapacityTotals(
+        dayInputs,
+        orderRows,
+        bays.length,
+        today,
+        staffing,
+      ),
       bays: buildCapacityBays({
         bays: allBays.map((bay) => ({
           id: bay.id,
@@ -302,6 +315,7 @@ export class WorkshopCapacityService {
       select: {
         id: true,
         name: true,
+        is_active: true,
         workSchedules: {
           where: { tenant_id: tenantId },
           select: {
@@ -324,6 +338,7 @@ export class WorkshopCapacityService {
     const withSchedules = employees.map((employee) => ({
       id: employee.id,
       name: employee.name,
+      isActive: employee.is_active,
       schedules: employee.workSchedules.map((schedule) => ({
         effectiveFrom: formatUtcDate(schedule.effective_from),
         siteId: schedule.site_id,

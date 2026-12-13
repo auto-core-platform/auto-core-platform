@@ -6,6 +6,7 @@ import { bayKindLabel, plannerBayLabel, useBayKindLabels } from '@/features/work
 import { formatTotalBooked, formatTotalFree, utilizationLevel } from '@/features/workshop/capacity/capacity-totals'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { cn } from '@/lib/utils'
+import { CapacityDayStaffing } from './CapacityDayStaffing'
 import { CapacityCell } from './CapacityCell'
 import { useCapacityCellActions } from './use-capacity-cell-actions'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
@@ -63,6 +64,9 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
           {day.bookedHours > 0 ? ` · ${t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}` : ''}
           {day.date === week.today ? ` · ${t('capacity.weekGrid.today')}` : ''}
         </p>
+        <div className="mt-1">
+          <CapacityDayStaffing day={day} showAbsent />
+        </div>
         {day.date >= week.today && day.availableHours > 0 ? (
           <p
             className={cn('mt-1 text-xs', utilizationLevel(day.utilizationPercent) !== 'normal' && 'font-medium text-destructive')}
