@@ -81,4 +81,20 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-pickerl-widget-due-month-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
+
+  test('AUT-2336 pickerl widgets show vehicle, customer, status and month, and the donut counts like the list', async ({ page }, testInfo) => {
+    const rows = [
+      { id: 'v1', tenant_id: 'tenant-secret', plate: 'W-PK05', make: 'VW', model: 'Golf', customer: { id: 'c1', tenant_id: 'tenant-secret', type: 'PRIVATE', first_name: 'Demo', last_name: 'Kunde', block_level: 'NONE' }, pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } },
+      { id: 'v2', plate: 'W-PK06', make: 'Audi', model: 'A4', customer: null },
+    ]
+    const donut = { ...PICKERL_WIDGET, id: 'a4', name: 'Pickerl nach Status', displayType: 'donut', groupByField: 'status' }
+    const errors = await openDashboardWithOrders(page, { widgets: [PICKERL_WIDGET, donut], pickerlRows: rows })
+    await expect(page.getByText('W-PK05 · VW Golf · Demo Kunde · Bald fällig · 08/2026')).toBeVisible()
+    await expect(page.getByText('W-PK06 · Audi A4 · Unbekannt')).toBeVisible()
+    await expect(page.getByText('tenant-secret')).toHaveCount(0)
+    await expect(page.getByText('"id"')).toHaveCount(0)
+    await expect(page.locator('.recharts-pie-sector')).toHaveCount(2)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-pickerl-widget-list-and-donut-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
 })
