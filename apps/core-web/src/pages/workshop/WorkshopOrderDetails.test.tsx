@@ -2368,16 +2368,14 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(callLinks[0]).toHaveAttribute("href", "tel:+31612345678");
     });
 
-    it("shows no priority badge on an open order without a set priority", () => {
+    it.each([
+      ["an open order without a set priority", undefined],
+      ["a COMPLETED order", completedOrder],
+    ])("shows the reported-issue card and no priority badge on %s", (_label, order) => {
+      if (order) setupDefaultMocks(order);
       renderComponent();
 
-      expect(screen.queryByText("Hohe Priorität")).not.toBeInTheDocument();
-    });
-
-    it("shows no priority badge on a COMPLETED order", () => {
-      setupDefaultMocks(completedOrder);
-      renderComponent();
-
+      expect(screen.getAllByText("Gemeldetes Problem")[0]).toBeInTheDocument();
       expect(screen.queryByText("Hohe Priorität")).not.toBeInTheDocument();
     });
 

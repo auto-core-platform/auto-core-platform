@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON } from './helpers/de-common'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import deWorkshopLocale from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-aut1815'
@@ -60,6 +61,21 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     await expect(fuel).toBeInViewport()
     expect(browserErrors).toEqual([])
     await testInfo.attach('workshop-order-header-no-km-fuel-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1938: a new order without a set priority shows no "Hohe Priorität" badge', async ({ page }, testInfo) => {
+    const browserErrors = collectBrowserErrors(page)
+    await openOrder(page, { odometer: null, fuel_level: null })
+
+    const card = page.getByText(deWorkshopLocale.taskList.reportedIssue, { exact: true }).first()
+    await expect(card).toBeVisible()
+    await expect(page.getByText('Hohe Priorität')).toHaveCount(0)
+    await card.scrollIntoViewIfNeeded()
+    expect(browserErrors).toEqual([])
+    await testInfo.attach('aut1938-reported-issue-no-priority-badge-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
