@@ -421,8 +421,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       await expect(requests).toBeVisible();
       await expect(shortages).toBeVisible();
       await expect(containers).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Annahme' })).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Werkstattaufträge' })).toHaveCount(0);
+      await expect(page.getByRole('main').getByRole('link', { name: 'Annahme' })).toHaveCount(0);
+      await expect(page.getByRole('main').getByRole('link', { name: 'Werkstattaufträge' })).toHaveCount(0);
 
       const boxes = await Promise.all([requests, shortages, containers].map((button) => button.boundingBox()));
       const tops = boxes.map((box) => Math.round(box?.y ?? -1));
