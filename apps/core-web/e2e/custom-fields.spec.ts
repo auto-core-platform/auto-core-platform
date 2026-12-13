@@ -146,6 +146,61 @@ test.describe("Custom fields (AUT-1043)", () => {
     });
   });
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`DATE custom field in customer file uses DateField TT.MM.JJJJ (AUT-2192, ${viewport.width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await page.addInitScript(() => {
+        window.localStorage.setItem("acp:ui-language", "de");
+        window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+      });
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), (route) =>
+        route.fulfill({
+          json: [
+            { id: "def-date", entity: "CUSTOMER", key: "leasing_ende", label: "Leasing-Ende", type: "DATE", options: null, purpose: "Leasing", personal_data: false, retention_class: "PARENT_OBJECT", archived: false, sort_order: 0 },
+          ],
+        }),
+      );
+      let saved: unknown;
+      await page.route(AutoCorePage.apiRouteMatcher("/api/customers/cust-1"), async (route) => {
+        if (route.request().method() === "PATCH") {
+          saved = route.request().postDataJSON();
+          await route.fulfill({ json: { id: "cust-1" } });
+          return;
+        }
+        await route.fulfill({
+          json: {
+            id: "cust-1", type: "PRIVATE", first_name: "Erika", last_name: "Musterfrau", legacy_ids: [], vehicles: [], vehicle_parties: [],
+            sales_orders: [], workshop_orders: [], invoices: [],
+            workshop_orders_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
+            invoices_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
+            block_level: "NONE", custom_fields: {},
+          },
+        });
+      });
+
+      await page.goto("/customers/cust-1");
+      const section = page.getByTestId("custom-fields-section-customer");
+      const input = section.getByRole("textbox", { name: "Leasing-Ende" });
+      await input.fill("31.02.2027");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(saved).toBeUndefined();
+      await section.scrollIntoViewIfNeeded();
+      await testInfo.attach(`custom-field-date-invalid-de-${viewport.width}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      await input.fill("31.12.2027");
+      await expect(input).toHaveValue("31.12.2027");
+      await expect.poll(() => JSON.stringify(saved)).toContain("2027-12-31");
+      await section.scrollIntoViewIfNeeded();
+      await testInfo.attach(`custom-field-date-saved-de-${viewport.width}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(problems).toEqual([]);
+    });
+  }
+
   const CREATE_CASES = [
     {
       entity: "VEHICLE",

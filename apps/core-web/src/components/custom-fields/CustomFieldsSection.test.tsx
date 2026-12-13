@@ -82,4 +82,56 @@ describe('CustomFieldsSection', () => {
       expect(onSaveField).toHaveBeenCalledWith('flottennummer', 'FL-99')
     })
   })
+
+  const dateDef = {
+    id: 'def-date',
+    entity: 'CUSTOMER',
+    key: 'leasing_ende',
+    label: 'Leasing-Ende',
+    type: 'DATE',
+    options: null,
+    purpose: 'Leasing',
+    personal_data: false,
+    retention_class: 'PARENT_OBJECT',
+    archived: false,
+    sort_order: 0,
+  }
+
+  it('shows DATE values as TT.MM.JJJJ and saves a typed date as ISO', async () => {
+    const onSaveField = vi.fn().mockResolvedValue(undefined)
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({ data: [dateDef] })
+
+    renderSection({ values: { leasing_ende: '2026-06-01' }, onSaveField })
+
+    const input = screen.getByRole('textbox', { name: 'Leasing-Ende' })
+    expect(input).toHaveValue('01.06.2026')
+    fireEvent.change(input, { target: { value: '31.12.2027' } })
+    await waitFor(() => expect(onSaveField).toHaveBeenCalledWith('leasing_ende', '2027-12-31'))
+  })
+
+  it('marks an invalid DATE as field error and does not save it', () => {
+    const onSaveField = vi.fn().mockResolvedValue(undefined)
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({ data: [dateDef] })
+
+    renderSection({ values: {}, onSaveField })
+
+    const input = screen.getByRole('textbox', { name: 'Leasing-Ende' })
+    expect(input).toHaveValue('')
+    fireEvent.change(input, { target: { value: '31.02.2027' } })
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(onSaveField).not.toHaveBeenCalled()
+  })
+
+  it('clears a DATE by saving null', async () => {
+    const onSaveField = vi.fn().mockResolvedValue(undefined)
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({ data: [dateDef] })
+
+    renderSection({ values: { leasing_ende: '2026-06-01' }, onSaveField })
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Leasing-Ende' }), { target: { value: '' } })
+    await waitFor(() => expect(onSaveField).toHaveBeenCalledWith('leasing_ende', null))
+  })
 })
