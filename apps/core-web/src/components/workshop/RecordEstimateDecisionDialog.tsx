@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type {
   RecordWorkshopEstimateDecisionBody,
@@ -25,7 +26,9 @@ import {
   type AdvisorChannel,
   type CustomerReaction,
   type EstimateDecision,
-  isRecordableNote,
+  counterProofOf,
+  isCounterChannel,
+  isNoteAcceptable,
   isSameGrossAmount,
   messageForErrorCode,
   normalizeGrossAmount,
@@ -69,6 +72,8 @@ function DecisionForm({
   const [reaction, setReaction] = useState<CustomerReaction | ''>('')
   const [decidedAt, setDecidedAt] = useState('')
   const [note, setNote] = useState('')
+  const [customerName, setCustomerName] = useState('')
+  const [customerConfirmed, setCustomerConfirmed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -81,7 +86,15 @@ function DecisionForm({
 
   const normalizedAmount = normalizeGrossAmount(amount)
   const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, version.total_gross)
-  const canSubmit = channel !== '' && amountMatches && isRecordableNote(note) && !submitting
+  const counterProof = counterProofOf({ channel, name: customerName, confirmed: customerConfirmed })
+  const counterStarted = isCounterChannel(channel) && (customerName.trim() !== '' || customerConfirmed)
+  const noteOptional = counterProof !== null
+  const canSubmit =
+    channel !== '' &&
+    amountMatches &&
+    isNoteAcceptable(note, noteOptional) &&
+    (counterProof !== null || !counterStarted) &&
+    !submitting
 
   const handleSubmit = async () => {
     if (channel === '' || normalizedAmount === null || !canSubmit) return
@@ -92,7 +105,8 @@ function DecisionForm({
         decision,
         channel,
         amount_quoted_gross: normalizedAmount,
-        note: note.trim(),
+        ...(note.trim() !== '' ? { note: note.trim() } : {}),
+        ...(counterProof ?? {}),
         ...(reaction !== '' ? { customer_reaction: reaction } : {}),
         ...(decidedAt !== '' ? { decided_at: new Date(decidedAt).toISOString() } : {}),
       })
@@ -197,8 +211,19 @@ function DecisionForm({
         <p className="text-xs text-muted-foreground">{t('estimateDecision.record.decidedAtHint')}</p>
       </div>
 
+      {isCounterChannel(channel) && (
+        <CounterConfirmation
+          name={customerName}
+          confirmed={customerConfirmed}
+          onNameChange={setCustomerName}
+          onConfirmedChange={setCustomerConfirmed}
+        />
+      )}
+
       <div className="space-y-2">
-        <Label htmlFor="decision-note">{t('estimateDecision.record.note')}</Label>
+        <Label htmlFor="decision-note">
+          {noteOptional ? t('estimateDecision.record.noteOptional') : t('estimateDecision.record.note')}
+        </Label>
         <Textarea
           id="decision-note"
           className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -223,5 +248,45 @@ function DecisionForm({
         </Button>
       </DialogFooter>
     </form>
+  )
+}
+
+/** The customer enters their name and confirms on the device at the counter; this replaces the required note. */
+function CounterConfirmation({
+  name,
+  confirmed,
+  onNameChange,
+  onConfirmedChange,
+}: {
+  name: string
+  confirmed: boolean
+  onNameChange: (value: string) => void
+  onConfirmedChange: (value: boolean) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <fieldset className="space-y-3 rounded-md border p-3" data-testid="decision-counter-proof">
+      <legend className="px-1 text-sm font-medium">{t('estimateDecision.record.counterTitle')}</legend>
+      <div className="space-y-2">
+        <Label htmlFor="decision-customer-name">{t('estimateDecision.record.counterName')}</Label>
+        <Input
+          id="decision-customer-name"
+          className="h-11"
+          autoComplete="off"
+          value={name}
+          onChange={(event) => onNameChange(event.target.value)}
+          placeholder={t('estimateDecision.record.counterNamePlaceholder')}
+        />
+      </div>
+      <label htmlFor="decision-customer-confirmed" className="flex min-h-11 items-center gap-3 text-sm">
+        <Checkbox
+          id="decision-customer-confirmed"
+          className="h-6 w-6"
+          checked={confirmed}
+          onCheckedChange={(value) => onConfirmedChange(value === true)}
+        />
+        <span>{t('estimateDecision.record.counterConfirm')}</span>
+      </label>
+    </fieldset>
   )
 }

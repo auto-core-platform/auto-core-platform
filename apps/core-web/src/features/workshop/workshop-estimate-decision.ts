@@ -117,7 +117,41 @@ export function isRecordableNote(note: string): boolean {
   return length >= NOTE_MIN_LENGTH && length <= NOTE_MAX_LENGTH
 }
 
+const CUSTOMER_NAME_MIN_LENGTH = 2
+const CUSTOMER_NAME_MAX_LENGTH = 120
+
+/** What the customer entered on the device at the counter (AUT-1931). Only the in-person channel has it. */
+export interface CounterProofInput {
+  channel: AdvisorChannel | ''
+  name: string
+  confirmed: boolean
+}
+
+export function isCounterChannel(channel: AdvisorChannel | ''): boolean {
+  return channel === 'IN_PERSON'
+}
+
+export function isCustomerNameValid(name: string): boolean {
+  const length = name.trim().length
+  return length >= CUSTOMER_NAME_MIN_LENGTH && length <= CUSTOMER_NAME_MAX_LENGTH
+}
+
+/** The customer's name and confirmation on the device, once both are given for an in-person decision. */
+export function counterProofOf(input: CounterProofInput): { customer_name: string; customer_confirmed: true } | null {
+  if (!isCounterChannel(input.channel) || !input.confirmed || !isCustomerNameValid(input.name)) return null
+  return { customer_name: input.name.trim(), customer_confirmed: true }
+}
+
+/** The note is required unless the customer proved the decision on the device. A given note keeps its length rules. */
+export function isNoteAcceptable(note: string, proofGiven: boolean): boolean {
+  if (note.trim() === '') return proofGiven
+  return isRecordableNote(note)
+}
+
 const RECORD_DECISION_ERROR_CODES = [
+  'ESTIMATE_NOTE_REQUIRED',
+  'ESTIMATE_CUSTOMER_PROOF_INCOMPLETE',
+  'ESTIMATE_CUSTOMER_PROOF_CHANNEL',
   'ESTIMATE_VERSION_NOT_SENT',
   'ESTIMATE_VERSION_SUPERSEDED',
   'ESTIMATE_VERSION_EXPIRED',
