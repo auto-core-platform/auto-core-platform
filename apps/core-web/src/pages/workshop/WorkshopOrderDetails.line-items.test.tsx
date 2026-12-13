@@ -191,7 +191,7 @@ describe('WorkshopOrderDetails line-item persistence', () => {
     cleanup()
   })
 
-  it('forwards labor metadata fields when saving task line items', async () => {
+  it.each([{ commit: 'blur' }, { commit: 'Enter' }])('forwards labor metadata fields when saving task line items on $commit', async ({ commit }) => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={['/workshop/orders/order-1']}>
@@ -204,7 +204,13 @@ describe('WorkshopOrderDetails line-item persistence', () => {
 
     fireEvent.click(screen.getByText('Oil Change'))
     fireEvent.change(screen.getByLabelText(actualHoursLabel), { target: { value: '1.75' } })
-    fireEvent.blur(screen.getByLabelText(actualHoursLabel))
+    if (commit === 'Enter') {
+      // AUT-2269: the hinted Enter key still commits the value (blur → save).
+      screen.getByLabelText(actualHoursLabel).focus()
+      fireEvent.keyDown(screen.getByLabelText(actualHoursLabel), { key: 'Enter' })
+    } else {
+      fireEvent.blur(screen.getByLabelText(actualHoursLabel))
+    }
 
     await waitFor(() => {
       expect(replaceTaskLineItemsMutateAsync).toHaveBeenCalledWith({
