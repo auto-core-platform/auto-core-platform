@@ -49,6 +49,8 @@ export type DueRow = {
   garantieMonths: number | null
   garantieEnds: string
   garantieEndsLabel: string
+  /** Sort value: end day, then months-only guarantees (`x…`), then none (`z`). */
+  garantieSortKey: string
   followUp: VehicleGewaehrleistungDueRow['follow_up']
   workOrder: VehicleGewaehrleistungDueRow['work_order']
 }
@@ -83,6 +85,7 @@ function garantieFields(row: VehicleGewaehrleistungDueRow) {
     garantieMonths: row.garantie_months ?? null,
     garantieEnds,
     garantieEndsLabel: optionalDueDate(garantieEnds, ''),
+    garantieSortKey: garantieEnds || (row.garantie_months ? `x${String(row.garantie_months).padStart(4, '0')}` : 'z'),
   }
 }
 

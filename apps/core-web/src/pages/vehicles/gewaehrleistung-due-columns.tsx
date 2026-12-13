@@ -100,9 +100,7 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       cell: ({ row }) => <RemainingDaysCell endsOn={row.original.warrantyEnds} />,
     },
     {
-      id: 'garantie',
-      // Never empty: the phone list skips empty additional cells, and "no guarantee" must stay visible.
-      accessorFn: (row) => row.garantieEnds || (row.garantieMonths ? `~${row.garantieMonths}` : '~'),
+      accessorKey: 'garantieSortKey',
       meta: { mobile: 'additional' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.garantie')} />,
       cell: ({ row }) => <GarantieCell row={row.original} />,
