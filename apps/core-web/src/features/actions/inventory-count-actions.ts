@@ -1,9 +1,9 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, ClipboardCheck, Play, Plus, Printer, RotateCcw } from 'lucide-react'
+import { Ban, Check, CheckCheck, ClipboardCheck, Play, Plus, Printer, RotateCcw } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
-import { uncountedLineCount } from '@/pages/inventory-counts/inventory-count-logic'
+import { uncountedLineCount, unfinishedCounters } from '@/pages/inventory-counts/inventory-count-logic'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type InventoryCountCreateContext = {
@@ -66,7 +66,8 @@ export function createInventoryCountDetailActions(
       icon: Check,
       isAllowed: (access) => can(access, 'stock.adjust'),
       isEnabled: (count) => count.status === 'COUNTING',
-      run: (count, context) => (uncountedLineCount(count.lines) > 0 ? context.openComplete() : context.run('complete')),
+      run: (count, context) =>
+        uncountedLineCount(count.lines) > 0 || unfinishedCounters(count).length > 0 ? context.openComplete() : context.run('complete'),
     },
     {
       id: ENTITY_ACTION_IDS.inventoryCountPost,
@@ -156,4 +157,23 @@ export function createInventoryCountLineRecountPaletteActions(
     isEnabled: (count) => count.status === 'COMPLETED' && base.isEnabled(line),
     run: (_count, context) => context.requestRecount(line.id),
   }))
+}
+
+export type InventoryCountFinishContext = {
+  requestFinish: () => void
+}
+
+/** The counter reports their own count as finished (no status change); needs `stock.count` like entering counts (the server checks again). */
+export function createInventoryCountFinishAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<Pick<InventoryCount, 'id' | 'status'>, InventoryCountFinishContext> {
+  return {
+    id: ENTITY_ACTION_IDS.inventoryCountFinish,
+    kind: 'run',
+    label: t('inventoryCounts.actions.finish'),
+    icon: CheckCheck,
+    isAllowed: (access) => can(access, 'stock.count'),
+    isEnabled: (count) => count.status === 'OPEN' || count.status === 'COUNTING',
+    run: (_count, context) => context.requestFinish(),
+  }
 }

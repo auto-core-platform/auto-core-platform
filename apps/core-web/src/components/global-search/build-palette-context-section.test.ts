@@ -805,6 +805,36 @@ describe('loaner booking protocol print in Cmd+K', () => {
   })
 })
 
+describe('tote slip print in Cmd+K (AUT-2058)', () => {
+  it('prints the slip from Cmd+K on the slip page', () => {
+    const navigate = vi.fn()
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    try {
+      const section = buildPaletteContextSection(
+        { entity: 'pick_tote_slip', id: 'order-1' },
+        accessForRole('SALES'),
+        '',
+        {},
+        translations,
+        {
+          workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+          customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+          vehicle: { navigate, t: translations.vehicles },
+          estimate: { navigate },
+          tyreSet: { navigate },
+          creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+          salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+        },
+      )
+      expect(section?.items.map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.pickToteSlipPrint])
+      section!.items[0]!.onSelect()
+      expect(printSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      printSpy.mockRestore()
+    }
+  })
+})
+
 describe('loaner fleet vehicle maintenance in Cmd+K', () => {
   const fleet = [
     { id: 'loaner-1', displayName: 'Scala', status: 'AVAILABLE', active: true },

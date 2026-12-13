@@ -212,6 +212,7 @@ export function AppRoutes() {
                   element={<Navigate to={APP_ROUTE_PATHS.workshopPickList} replace />}
                 />
                 <Route path={APP_ROUTE_PATHS.workshopPickList} element={<Lazy.WorkshopPickList />} />
+                <Route path={APP_ROUTE_PATHS.workshopPickToteSlip} element={<LightDocumentRoute><Lazy.WorkshopPickToteSlipPage /></LightDocumentRoute>} />
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<RequirePermission anyOf={['workshop.board.read']}><Lazy.WorkshopBoard /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
                 <Route element={<LazyNamespaceLayout namespaces={['hr']} />}>

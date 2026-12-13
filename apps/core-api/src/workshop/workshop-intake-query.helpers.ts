@@ -525,14 +525,19 @@ export async function executeFindOneWorkshopOrder(
 ) {
   const order = await prisma.workshopOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
-    include: buildOrderDetailInclude(tenantId),
+    include: {
+      ...buildOrderDetailInclude(tenantId),
+      mechanic: { select: { name: true } },
+      ...ORDER_ESTIMATE_STATE_INCLUDE,
+    },
   });
 
   if (!order) {
     throw new NotFoundException(`Workshop order ${id} not found`);
   }
 
-  return normalizeWorkshopOrder(order);
+  // AUT-2035: the peek answers the phone question from this one read (mechanic, KVA-Stand).
+  return mapWorkshopOrderListRow(order);
 }
 
 const ACTIVE_ORDER_RANK: Record<string, number> = {
