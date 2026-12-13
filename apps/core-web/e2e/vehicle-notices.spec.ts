@@ -195,7 +195,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
   test('375px: "Offene Aktionen" names the filter in the empty state and resets it', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockPageChrome(page)
-    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [{ key: 'SKODA', label: 'Skoda', count: 3 }] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
       const hasCode = new URL(route.request().url()).searchParams.has('external_ref')
       return route.fulfill({
@@ -206,14 +206,19 @@ test.describe('Vehicle notices (AUT-642)', () => {
     })
     await page.goto('/vehicles/open-campaigns')
     await expect(page.getByText(campaign.title)).toBeVisible()
+    await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+    await page.getByRole('option', { name: 'Skoda (3)' }).click()
     await page.getByLabel(deVehicles.openCampaigns.filters.code).fill('NOPE-1')
 
-    await expect(page.getByText('Code ‚NOPE-1‘', { exact: false })).toBeVisible()
+    await expect(page.getByText('Marke ‚Skoda‘ / Code ‚NOPE-1‘', { exact: false })).toBeVisible()
     await expect(page.getByText(deVehicles.openCampaigns.empty)).toHaveCount(0)
     await attach(page, testInfo, 'open-campaigns-filtered-empty-de-375')
 
     await page.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }).click()
     await expect(page.getByLabel(deVehicles.openCampaigns.filters.code)).toHaveValue('')
+    await expect(page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make })).toHaveText(
+      deVehicles.openCampaigns.filters.allMakes,
+    )
     await expect(page.getByText(campaign.title)).toBeVisible()
     expect(errors).toEqual([])
     await attach(page, testInfo, 'open-campaigns-filter-reset-de-375')

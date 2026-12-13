@@ -216,6 +216,17 @@ describe('OpenCampaignsList', () => {
     expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.resetFilters })).not.toBeInTheDocument()
   })
 
+  it('keeps the generic filter text and the reset button when only the status filter is set', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList()
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.state), { target: { value: 'DONE' } })
+
+    expect(screen.getByText(deVehicles.openCampaigns.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }))
+    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeInTheDocument()
+  })
+
   it('shows the error state', () => {
     mockQuery({ isError: true })
 
