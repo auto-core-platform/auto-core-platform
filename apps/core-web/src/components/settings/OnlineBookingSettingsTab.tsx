@@ -34,6 +34,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { OnlineBookingSitesOverview } from './OnlineBookingSitesOverview'
 import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
+import { customerDurationMinutes } from './appointment-type-duration'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
 
 function BookingLinkCard({
@@ -174,7 +175,7 @@ function BookingLinkCard({
   )
 }
 
-function AppointmentTypesCard() {
+function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
   const { t } = useTranslation(['settings'])
   const { data: types = [], isLoading, isError, refetch } = useAppointmentTypes()
   const updateMutation = useUpdateAppointmentType()
@@ -218,7 +219,9 @@ function AppointmentTypesCard() {
         </Empty>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border">
-          {types.map((type) => (
+          {types.map((type) => {
+            const customerMinutes = customerDurationMinutes(type.defaultDurationMinutes, slotMinutes)
+            return (
             <li key={type.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -226,6 +229,11 @@ function AppointmentTypesCard() {
                   <Badge variant="secondary" className="text-xs">
                     {t('settings:onlineBooking.types.minutes', { count: type.defaultDurationMinutes })}
                   </Badge>
+                  {customerMinutes !== type.defaultDurationMinutes && (
+                    <Badge variant="outline" className="text-xs">
+                      {t('settings:onlineBooking.types.customerBadge', { count: customerMinutes })}
+                    </Badge>
+                  )}
                   {type.isOnlineBookable && (
                     <Badge variant="outline" className="text-xs">
                       {t('settings:onlineBooking.types.bookableBadge')}
@@ -266,10 +274,11 @@ function AppointmentTypesCard() {
                 </Button>
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
-      <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} />
+      <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} slotMinutes={slotMinutes} />
     </section>
   )
 }
@@ -362,7 +371,7 @@ export function OnlineBookingSettingsTab() {
             <BookingLinkCard slug={settings.publicSlug} siteName={settings.siteName} canManage={canManage} />
           )}
           {settings.rules && <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />}
-          <AppointmentTypesCard />
+          <AppointmentTypesCard slotMinutes={settings.slotMinutes} />
         </>
       )}
     </div>

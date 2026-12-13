@@ -35,6 +35,7 @@ function serve(
     publicSlug: string | null
     emailDeliveryAvailable?: boolean
     openRequestCount?: number
+    slotMinutes?: number | null
     sites?: { siteId: string; name: string; publicSlug: string | null; isActive: boolean }[]
     rules?: typeof defaultRules | null
   },
@@ -48,6 +49,7 @@ function serve(
       return {
         emailDeliveryAvailable: true,
         openRequestCount: 0,
+        slotMinutes: settings.enabled ? 30 : null,
         rules: settings.enabled ? defaultRules : null,
         ...settings,
         sites,
@@ -167,6 +169,31 @@ describe('OnlineBookingSettingsTab', () => {
     expect(await screen.findByTestId('online-booking-link-value')).toHaveTextContent('/book/werkstatt-ab12cd')
     expect(await screen.findByText('§57a-Begutachtung')).toBeVisible()
     expect(screen.getByText('60 Min.')).toBeVisible()
+  })
+
+  it('shows the customer duration in the list and the dialog', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' }, [{ ...type57a, name: 'Reifenwechsel', defaultDurationMinutes: 45 }])
+    renderTab()
+
+    expect(await screen.findByText('Reifenwechsel')).toBeVisible()
+    expect(screen.getByText('45 Min.')).toBeVisible()
+    expect(screen.getByText('Kunden: 60 Min.')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Terminart' }))
+    expect(await screen.findByText('Kunden sehen 60 Min. (Raster 30 Min.)')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Dauer (Min.)'), { target: { value: '30' } })
+    expect(screen.getByText('Kunden sehen 30 Min. (Raster 30 Min.)')).toBeVisible()
+  })
+
+  it('explains an invalid duration with the allowed range', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Terminart' }))
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Test' } })
+    fireEvent.change(screen.getByLabelText('Dauer (Min.)'), { target: { value: '0' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Erlaubt: 1–600 Min.')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
   })
 
   it('opens the booking page in a new tab', async () => {

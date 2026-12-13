@@ -12,10 +12,15 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  customerDurationMinutes,
+  isDurationValid,
+  MAX_DURATION_MINUTES,
+  MIN_DURATION_MINUTES,
+} from './appointment-type-duration'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 const MAX_NAME_LENGTH = 80
-const MAX_DURATION_MINUTES = 600
 const ANY_BAY = 'ANY'
 const BAY_KINDS = ['LIFT', 'ALIGNMENT', 'WASH', 'OTHER'] as const
 type BayKindValue = (typeof BAY_KINDS)[number]
@@ -33,9 +38,10 @@ type AppointmentTypeDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   editing: AppointmentType | null
+  slotMinutes?: number | null
 }
 
-export function AppointmentTypeDialog({ open, onOpenChange, editing }: AppointmentTypeDialogProps) {
+export function AppointmentTypeDialog({ open, onOpenChange, editing, slotMinutes }: AppointmentTypeDialogProps) {
   const { t } = useTranslation(['settings', 'common'])
   const createMutation = useCreateAppointmentType()
   const updateMutation = useUpdateAppointmentType()
@@ -56,8 +62,9 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing }: Appointme
   }, [open, editing])
 
   const minutes = Number(duration)
-  const valid =
-    name.trim().length > 0 && Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_DURATION_MINUTES
+  const durationValid = isDurationValid(duration)
+  const valid = name.trim().length > 0 && durationValid
+  const customerMinutes = durationValid ? customerDurationMinutes(minutes, slotMinutes) : null
   const isPending = createMutation.isPending || updateMutation.isPending
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -108,12 +115,31 @@ export function AppointmentTypeDialog({ open, onOpenChange, editing }: Appointme
               id="appointment-type-duration"
               type="number"
               inputMode="numeric"
-              min={1}
+              min={MIN_DURATION_MINUTES}
               max={MAX_DURATION_MINUTES}
               value={duration}
+              aria-invalid={!durationValid}
+              aria-describedby="appointment-type-duration-hint"
               className="max-sm:min-h-11"
               onChange={(e) => setDuration(e.target.value)}
             />
+            <p
+              id="appointment-type-duration-hint"
+              role={durationValid ? undefined : 'alert'}
+              className={durationValid ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}
+            >
+              {!durationValid
+                ? t('settings:onlineBooking.types.durationRange', {
+                    min: MIN_DURATION_MINUTES,
+                    max: MAX_DURATION_MINUTES,
+                  })
+                : slotMinutes && customerMinutes !== null
+                  ? t('settings:onlineBooking.types.customerDuration', {
+                      minutes: customerMinutes,
+                      slot: slotMinutes,
+                    })
+                  : null}
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="appointment-type-bay">{t('settings:onlineBooking.types.requiredBay')}</Label>
