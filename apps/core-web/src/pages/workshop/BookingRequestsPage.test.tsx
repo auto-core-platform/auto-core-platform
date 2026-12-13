@@ -126,8 +126,13 @@ function renderPage(initialEntry = '/workshop/booking-requests') {
   )
 }
 
+const NOW = '2026-12-08T09:00:00.000Z'
+
 describe('BookingRequestsPage', () => {
   beforeEach(() => {
+    // The hold of the fixture ends a day after this instant, so the cards stay open whatever day CI runs.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(NOW))
     accessRole.current = 'OWNER'
     refetchList.mockClear()
     vi.mocked(onlineBookingApi.useOnlineBookingSettings).mockReturnValue({
@@ -137,7 +142,10 @@ describe('BookingRequestsPage', () => {
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   it('lists a held request with its slot and accept, reschedule and reject buttons', () => {
     mockList({ data: [request] })
