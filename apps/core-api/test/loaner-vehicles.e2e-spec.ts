@@ -11,6 +11,7 @@ import {
   LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
   LOANER_RETURN_BEFORE_HANDOVER,
+  LOANER_FLEET_NOT_BOOKABLE,
   LOANER_VEHICLE_ON_LOAN,
 } from '../src/loaner-vehicles/loaner.constants.js';
 import { setLoanerNowForTests } from '../src/loaner-vehicles/loaner-clock.js';
@@ -696,6 +697,39 @@ describe('Loaner vehicles (e2e)', () => {
     });
   });
 
+  it.each([
+    ['advisor', 200],
+    ['sales', 200],
+    ['mechanic', 403],
+  ] as const)(
+    'sets the preparation flag on a fleet vehicle as %s with status %i (AUT-2018)',
+    async (who, status) => {
+      const token = {
+        advisor: advisorToken,
+        sales: salesToken,
+        mechanic: mechanicToken,
+      }[who];
+
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ prepareAfterReturn: true })
+        .expect(status);
+
+      try {
+        const vehicle = await prisma.loanerVehicle.findFirstOrThrow({
+          where: { tenant_id: tenant.tenantId, id: loanerVehicleId },
+        });
+        expect(vehicle.prepare_after_return).toBe(status === 200);
+      } finally {
+        await prisma.loanerVehicle.updateMany({
+          where: { tenant_id: tenant.tenantId, id: loanerVehicleId },
+          data: { prepare_after_return: false },
+        });
+      }
+    },
+  );
+
   it('allows SALES write with and without an advisor employee and blocks MECHANIC', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
@@ -1287,6 +1321,76 @@ describe('Loaner vehicles (e2e)', () => {
         entry.vehicle.id === loanerVehicleId,
     );
     expect(row?.available).toBe(false);
+  });
+
+  it('holds a returned vehicle in PREPARATION until it is set ready (AUT-2018)', async () => {
+    const first = await createReservedBooking({
+      plannedFrom: '2026-12-01T08:00:00.000Z',
+      plannedTo: '2026-12-05T18:00:00.000Z',
+    });
+    const second = await createReservedBooking({
+      plannedFrom: '2026-12-10T08:00:00.000Z',
+      plannedTo: '2026-12-12T18:00:00.000Z',
+    });
+    const handOver = (id: string, odometerOut: number) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerOut, fuelOut: 70, driverLicenceChecked: true });
+    const patchVehicle = (data: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(data);
+
+    await patchVehicle({ prepareAfterReturn: true }).expect(200);
+    try {
+      moveClockToStart(first);
+      await handOver(first.id, 4000).expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${first.id}/return`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerIn: 4100, fuelIn: 20 })
+        .expect(201);
+
+      const prepared = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(prepared.body.status).toBe('PREPARATION');
+
+      moveClockToStart(second);
+      const blocked = await handOver(second.id, 4100).expect(400);
+      expect(blocked.body.code).toBe(LOANER_FLEET_NOT_BOOKABLE);
+
+      await patchVehicle({ status: 'AVAILABLE' }).expect(200);
+      await handOver(second.id, 4100).expect(201);
+    } finally {
+      await patchVehicle({ prepareAfterReturn: false });
+    }
+  });
+
+  it('returns a vehicle straight to AVAILABLE without the preparation flag (AUT-2018)', async () => {
+    const booking = await createReservedBooking({
+      plannedFrom: '2026-12-01T08:00:00.000Z',
+      plannedTo: '2026-12-05T18:00:00.000Z',
+    });
+    moveClockToStart(booking);
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ odometerOut: 5000, fuelOut: 70, driverLicenceChecked: true })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ odometerIn: 5100, fuelIn: 20 })
+      .expect(201);
+    const vehicle = await request(app.getHttpServer())
+      .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(vehicle.body.status).toBe('AVAILABLE');
   });
 
   describe('early hand-over (AUT-2019)', () => {

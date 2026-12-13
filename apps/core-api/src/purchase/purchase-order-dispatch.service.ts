@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { AuditLogAction, PurchaseOrderStatus } from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import { AuditService } from '../audit/audit.service.js';
@@ -188,8 +189,8 @@ export class PurchaseOrderDispatchService {
         vendor: true,
         site: { include: { legal_entity: true } },
         items: {
+          ...PURCHASE_ORDER_ITEMS_ORDERED,
           include: { catalog_item: true },
-          orderBy: { createdAt: 'asc' },
         },
       },
     });

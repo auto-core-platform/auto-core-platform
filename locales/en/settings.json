@@ -964,6 +964,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
       "columns": {
         "name": "Name",
@@ -1001,6 +1002,8 @@
       "saving": "Saving...",
       "save": "Save",
       "create": "Create",
+      "pastWarning": "Date is in the past. Check it or save anyway.",
+      "saveAnyway": "Save anyway",
       "toast": {
         "nameRequired": "Holiday name is required",
         "dateRequired": "Date is required",

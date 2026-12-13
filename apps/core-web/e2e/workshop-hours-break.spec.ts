@@ -28,11 +28,11 @@ const weekHours = (withBreak: boolean): Hour[] =>
     breakEnd: withBreak && weekday <= 5 ? '12:30' : null,
   }))
 
-async function mockSettings(page: Page, hours: Hour[], saved: Hour[][]) {
+async function mockSettings(page: Page, hours: Hour[], saved: Hour[][], holidays: unknown[] = []) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
     route.fulfill(json(createMockFinanceSettings())),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays'), (route) => route.fulfill(json({ data: holidays })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays/impact'), (route) =>
     route.fulfill(json({ total: 0, conflicts: [] })),
   )
@@ -140,4 +140,47 @@ test.describe('AUT-2154 Öffnungszeiten mit Pause', () => {
     await breakSlot.scrollIntoViewIfNeeded()
     await testInfo.attach('planner-break-slot-greyed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+})
+
+test.describe('AUT-2156 Feiertagsliste ab heute', () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const holiday = (id: string, name: string, observedOn: string) => ({
+    id,
+    name,
+    observedOn,
+    repeatsAnnually: false,
+    isClosed: true,
+    openTime: null,
+    closeTime: null,
+    source: 'IMPORTED',
+  })
+
+  for (const width of [1280, 375]) {
+    test(`WHEN holidays include past ones THEN the list starts with the next and past ones show via toggle (${width}px)`, async ({ page }, testInfo) => {
+      await mockSettings(page, weekHours(false), [], [
+        holiday('h1', 'Vergangener Feiertag', day(-120)),
+        holiday('h2', 'Naechster Feiertag', day(10)),
+      ])
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/settings/hours')
+
+      const next = page.getByText('Naechster Feiertag')
+      await expect(next).toBeVisible()
+      await expect(page.getByText('Vergangener Feiertag')).toHaveCount(0)
+      await next.scrollIntoViewIfNeeded()
+      await testInfo.attach(`holidays-upcoming-only-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const toggle = page.getByLabel('Vergangene anzeigen')
+      expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThan(0)
+      await toggle.click()
+      await expect(page.getByText('Vergangener Feiertag')).toBeVisible()
+      await testInfo.attach(`holidays-past-shown-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })

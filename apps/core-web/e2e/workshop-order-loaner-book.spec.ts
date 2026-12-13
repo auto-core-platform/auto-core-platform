@@ -243,6 +243,16 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     await attach(page, testInfo, 'order-loaner-handover-dialog-de-375')
   })
 
+  // WHEN the reserved loaner is still in preparation THEN the order offers no hand-over and says why (AUT-2018).
+  test('AUT-2018: a reserved loaner in preparation has no hand-over on the order (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openOrder(page, { loaner: { ...bookedSummary, loanerVehicleStatus: 'PREPARATION' } })
+    const actions = page.getByTestId('order-loaner-actions')
+    await expect(actions.getByTestId('loaner-handover-blocked')).toContainText('Aufbereitung läuft')
+    await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })).toHaveCount(0)
+    await attach(page, testInfo, 'order-loaner-handover-blocked-preparation-de-375')
+  })
+
   // WHEN the loaner is handed over THEN extension and return run from the order.
   test('a handed-over loaner is extended and returned from the order', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
