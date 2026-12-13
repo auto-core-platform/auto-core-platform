@@ -44,6 +44,7 @@ for (const width of [1280, 375] as const) {
       await expect(tile).toContainText('Arbeitsplätze')
       await expect(tile).toContainText('Arbeitsplätze einrichten.')
       await expect(tile).not.toContainText('Hebebühne')
+      await tile.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-1874-settings-bays-tile-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
