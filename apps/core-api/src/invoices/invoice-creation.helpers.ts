@@ -26,6 +26,7 @@ import {
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
 
+import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
 export const DEFAULT_VAT_RATE = new Prisma.Decimal(
   resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
 );
@@ -253,6 +254,7 @@ export async function findWorkshopOrderForDraftInvoice(
       tasks: {
         include: {
           line_items: {
+            orderBy: WORKSHOP_LINE_ITEM_ORDER,
             include: {
               parts_reservations: {
                 select: {

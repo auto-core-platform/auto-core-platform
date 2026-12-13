@@ -28,6 +28,7 @@ import {
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
 
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
 export const SEARCH_LIMIT = 100;
@@ -43,7 +44,7 @@ export const ORDER_WITH_RELATIONS = {
   vehicle: true,
   tasks: {
     include: {
-      line_items: true,
+      line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
   },
 } as const;
@@ -113,7 +114,7 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   tasks: {
     orderBy: { createdAt: 'asc' },
     include: {
-      line_items: true,
+      line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
   },
 } satisfies Prisma.WorkshopOrderInclude;
@@ -126,6 +127,7 @@ export function buildOrderDetailInclude(tenantId: string) {
       orderBy: { createdAt: 'asc' },
       include: {
         line_items: {
+          orderBy: WORKSHOP_LINE_ITEM_ORDER,
           include: {
             catalog_item: { select: { unit: true, ean: true } },
             parts_reservations: {

@@ -54,6 +54,7 @@ import {
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
 
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 export * from './workshop-task-line-items.helpers.js';
 
 export interface FindTaskAndAssertEditableParams {
@@ -319,7 +320,7 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       scheduled_date: scheduledDate,
     },
     include: {
-      line_items: true,
+      line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
   });
 

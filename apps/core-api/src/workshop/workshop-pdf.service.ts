@@ -70,6 +70,7 @@ type OrderRowForPdfGeneration = {
   } | null;
 };
 
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 @Injectable()
 export class WorkshopPdfService {
   private readonly logger = new Logger(WorkshopPdfService.name);
@@ -264,7 +265,7 @@ export class WorkshopPdfService {
         vehicle: true,
         tasks: {
           include: {
-            line_items: true,
+            line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
           },
         },
         check_in: {

@@ -26,6 +26,7 @@ import {
   resolveCustomerEstimateRecipientEmail,
 } from './workshop-estimate-customer-email.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { assertBackOfficeRole } from './workshop-estimate-scope.js';
 import {
   proposeEstimateSendInputSchema,
@@ -75,7 +76,7 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
     orderBy: { sequence: 'asc' },
     select: {
       line_items: {
-        orderBy: { createdAt: 'asc' },
+        orderBy: WORKSHOP_LINE_ITEM_ORDER,
         select: {
           id: true,
           type: true,
