@@ -2402,6 +2402,7 @@
     "events": {
       "title": "Events",
       "info": "Only the chosen events are sent. Without your own choice, the default for your role applies.",
+      "saved": "Saved.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2431,6 +2432,7 @@
       "from": "From",
       "to": "To",
       "saved": "Quiet hours saved.",
+      "sameTimes": "Start and end must differ. Choose different times.",
       "saveFailed": "Quiet hours could not be saved."
     },
     "test": {

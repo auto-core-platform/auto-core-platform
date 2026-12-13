@@ -197,6 +197,13 @@ export class PushService {
         'Quiet hours need both a start and an end, or neither',
       );
     }
+    if (quietStartMin !== null && quietStartMin === quietEndMin) {
+      throw new BadRequestException({
+        code: 'PUSH_QUIET_HOURS_EQUAL',
+        message: 'Quiet hours need different start and end times',
+        field: 'quietEndMin',
+      });
+    }
     const { tenantId, userId } = await this.requireCaller();
     const data = {
       customized: true,

@@ -21,7 +21,9 @@ const mocks = vi.hoisted(() => ({
   updatePreferences: vi.fn(),
   sendTest: vi.fn(),
   revoke: vi.fn(),
+  toastSuccess: vi.fn(),
 }))
+vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess, error: vi.fn() } }))
 
 vi.mock('@/features/push/push-device', () => ({
   PushPermissionError: class extends Error {},
@@ -62,6 +64,7 @@ describe('NotificationsSettingsTab', () => {
     mocks.enablePushOnThisDevice.mockReset().mockResolvedValue({ id: 'device-1' })
     mocks.disablePushOnThisDevice.mockReset().mockResolvedValue(undefined)
     mocks.updatePreferences.mockReset().mockResolvedValue(undefined)
+    mocks.toastSuccess.mockReset()
     mocks.sendTest.mockReset().mockResolvedValue({ id: 'o1' })
     mocks.revoke.mockReset().mockResolvedValue(undefined)
   })
@@ -160,11 +163,31 @@ describe('NotificationsSettingsTab', () => {
     renderTab()
 
     fireEvent.click(screen.getByRole('checkbox', { name: t.quietHours.enabled }))
-    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.save }))
 
     await waitFor(() =>
       expect(mocks.updatePreferences).toHaveBeenCalledWith({ enabledEvents: [], quietStartMin: 1320, quietEndMin: 360 }),
     )
+    expect(screen.queryByRole('button', { name: deCommon.actions.save })).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith(t.quietHours.saved))
+  })
+
+  it('confirms a saved event toggle', async () => {
+    renderTab()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) }))
+
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith(t.events.saved))
+  })
+
+  it('rejects the same start and end at the field and does not save', async () => {
+    renderTab()
+    fireEvent.click(screen.getByRole('checkbox', { name: t.quietHours.enabled }))
+    await waitFor(() => expect(mocks.updatePreferences).toHaveBeenCalledTimes(1))
+
+    fireEvent.change(screen.getByLabelText(t.quietHours.to), { target: { value: '22:00' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(t.quietHours.sameTimes)
+    expect(mocks.updatePreferences).toHaveBeenCalledTimes(1)
   })
 
   it('does not offer the test push without a registered device', () => {

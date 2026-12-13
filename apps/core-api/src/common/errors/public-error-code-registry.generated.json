@@ -2795,6 +2795,10 @@
       "public": false,
       "params": []
     },
+    "PUSH_QUIET_HOURS_EQUAL": {
+      "public": true,
+      "params": []
+    },
     "READY_EMAIL_BLOCKED": {
       "public": false,
       "params": []
