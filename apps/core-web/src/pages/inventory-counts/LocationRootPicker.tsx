@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { StorageLocation } from '@/api/locations'
+import { useLocations, type StorageLocation } from '@/api/locations'
+import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -73,5 +74,31 @@ export function LocationRootPicker({ id, placeholder, value, onChange, locations
         </Command>
       </PopoverContent>
     </Popover>
+  )
+}
+
+type RootFieldProps = { scope: string; open: boolean; value: string; onChange: (id: string) => void }
+
+/** The "Lager" / "Lagerplatz" field of the create dialog; renders nothing for scopes without a root location. */
+export function RootLocationField({ scope, open, value, onChange }: RootFieldProps) {
+  const { t } = useTranslation('inventory')
+  const isWarehouse = scope === 'WAREHOUSE'
+  const needsRoot = isWarehouse || scope === 'LOCATION_SUBTREE'
+  const { data: locations = [] } = useLocations({ enabled: open && needsRoot })
+  const accept = useCallback((location: StorageLocation) => !isWarehouse || location.type === 'warehouse', [isWarehouse])
+  if (!needsRoot) return null
+  const kind = isWarehouse ? 'warehouse' : 'location'
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="inventory-count-root">{t(`inventoryCounts.create.${kind}`)}</Label>
+      <LocationRootPicker
+        id="inventory-count-root"
+        placeholder={t(isWarehouse ? 'inventoryCounts.create.pickWarehouse' : 'inventoryCounts.create.pickLocation')}
+        value={value}
+        onChange={onChange}
+        locations={locations}
+        accept={accept}
+      />
+    </div>
   )
 }

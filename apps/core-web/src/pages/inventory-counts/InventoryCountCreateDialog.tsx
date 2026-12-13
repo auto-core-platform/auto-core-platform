@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useInventory } from '@/api/inventory'
-import { useLocations, type StorageLocation } from '@/api/locations'
 import { useCreateInventoryCount, type CreateInventoryCountPayload, type InventoryCountScope } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -12,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { LocationRootPicker } from './LocationRootPicker'
+import { RootLocationField } from './LocationRootPicker'
 import { getErrorBody, getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
@@ -128,9 +127,6 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
   const [draft, setDraft] = useState<Draft>(initialDraft)
   const { today, bounds, outOfRange: dateOutOfRange, setServerBounds } = useEffectiveDateRange(draft.effectiveDate)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
-  const needsRoot = draft.scope === 'WAREHOUSE' || draft.scope === 'LOCATION_SUBTREE'
-  const { data: locations = [] } = useLocations({ enabled: open && needsRoot })
-  const acceptRoot = useCallback((location: StorageLocation) => draft.scope !== 'WAREHOUSE' || location.type === 'warehouse', [draft.scope])
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -182,19 +178,7 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
               </SelectContent>
             </Select>
           </div>
-          {needsRoot ? (
-            <div className="space-y-2">
-              <Label htmlFor="inventory-count-root">{t(draft.scope === 'WAREHOUSE' ? 'inventory:inventoryCounts.create.warehouse' : 'inventory:inventoryCounts.create.location')}</Label>
-              <LocationRootPicker
-                id="inventory-count-root"
-                placeholder={t(draft.scope === 'WAREHOUSE' ? 'inventory:inventoryCounts.create.pickWarehouse' : 'inventory:inventoryCounts.create.pickLocation')}
-                value={draft.rootLocationId}
-                onChange={(rootLocationId) => patch({ rootLocationId })}
-                locations={locations}
-                accept={acceptRoot}
-              />
-            </div>
-          ) : null}
+          <RootLocationField scope={draft.scope} open={open} value={draft.rootLocationId} onChange={(rootLocationId) => patch({ rootLocationId })} />
           {draft.scope === 'ITEM_LIST' ? <ItemPicker items={draft.items} onChange={(items) => patch({ items })} /> : null}
           <InventoryCountEffectiveDateField
             value={draft.effectiveDate}
