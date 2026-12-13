@@ -157,7 +157,7 @@ export function PickerlDueFilters({
           resetPage()
         }}
       >
-        <SelectTrigger aria-label={t('pickerlDue.phoneConsentAria')} className="w-[220px] max-sm:min-h-11">
+        <SelectTrigger aria-label={t('pickerlDue.phoneConsentAria')} className="w-[180px] max-sm:min-h-11 max-sm:w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

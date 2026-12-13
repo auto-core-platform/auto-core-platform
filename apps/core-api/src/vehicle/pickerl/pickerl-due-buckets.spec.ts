@@ -212,7 +212,7 @@ describe('pickerl due buckets (AUT-1820)', () => {
       '{"customer_id":{"in":["c-1"]}}',
     );
     expect(where('OK', { ...base, phoneConsent: 'no' as const })).toContain(
-      '{"NOT":{"customer_id":{"in":["c-1"]}}}',
+      '{"OR":[{"customer_id":null},{"NOT":{"customer_id":{"in":["c-1"]}}}]}',
     );
     expect(where('OK', base)).not.toContain('"c-1"');
   });

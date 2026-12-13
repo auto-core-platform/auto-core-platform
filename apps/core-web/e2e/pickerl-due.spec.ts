@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_COMMON } from './helpers/de-common'
 import { DE_VEHICLES } from './helpers/de-vehicles'
+import AxeBuilder from '@axe-core/playwright'
 import { createMockListResponse } from './utils/mock-factories'
 
 /**
@@ -1192,6 +1193,14 @@ test.describe('Pickerl due list: compact phone consent badge and filter (AUT-181
       await without.getByTestId('pickerl-no-consent-badge').hover()
       await expect(page.getByRole('tooltip').getByText(DE_VEHICLES.pickerlDue.noPhoneConsentHint)).toBeVisible()
       await expect(page.getByRole('tooltip').getByText(DE_VEHICLES.pickerlDue.obtainConsentHint)).toBeVisible()
+      // Phone cell height is one line, like the cell with a tel: link (no wrap of the hint).
+      const phoneHeightWithout = (await without.getByTestId('pickerl-no-consent-badge').locator('xpath=ancestor::td[1]').boundingBox())?.height ?? 0
+      const phoneHeightWith = (await withConsent.getByRole('link', { name: '+43660111222' }).locator('xpath=ancestor::td[1]').boundingBox())?.height ?? 0
+      expect(Math.abs(phoneHeightWithout - phoneHeightWith)).toBeLessThanOrEqual(4)
+      await page.mouse.move(0, 0)
+      const contrast = await new AxeBuilder({ page }).include('table').withRules(['color-contrast']).analyze()
+      expect(contrast.violations).toEqual([])
+      await without.getByTestId('pickerl-no-consent-badge').hover()
       await testInfo.attach(`pickerl-due-no-consent-badge-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -1225,6 +1234,9 @@ test.describe('Pickerl due list: compact phone consent badge and filter (AUT-181
 
     await page.getByRole('combobox', { name: DE_VEHICLES.pickerlDue.phoneConsentAria }).click()
     await page.getByRole('option', { name: DE_VEHICLES.pickerlDue.phoneConsentNo }).click()
+    const trigger = page.getByRole('combobox', { name: DE_VEHICLES.pickerlDue.phoneConsentAria })
+    await expect(trigger).toHaveText(DE_VEHICLES.pickerlDue.phoneConsentNo)
+    expect(await trigger.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     await expect(page.getByText('W-OHNE-1', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('W-MIT-1', { exact: true }).first()).toHaveCount(0)
     expect(seen).toContain('no')

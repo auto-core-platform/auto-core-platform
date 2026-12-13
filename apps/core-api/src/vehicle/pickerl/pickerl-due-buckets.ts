@@ -292,7 +292,10 @@ function phoneConsentWhere(
   const consenting = {
     customer_id: { in: [...(filter.phoneConsentCustomerIds ?? [])] },
   };
-  return filter.phoneConsent === 'yes' ? consenting : { NOT: consenting };
+  // customer_id is nullable: NOT (x IN (...)) is NULL for it, so keeper-less vehicles are named explicitly.
+  return filter.phoneConsent === 'yes'
+    ? consenting
+    : { OR: [{ customer_id: null }, { NOT: consenting }] };
 }
 
 /** Hide, contact and follow-up clauses of one bucket. */
