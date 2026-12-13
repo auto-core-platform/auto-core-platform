@@ -48,6 +48,7 @@ const UNGATED_ROUTES = [
   '/customers',
   '/sales-orders',
   '/sales/invoices',
+  '/workshop/intake',
   '/workshop/orders',
   '/workshop/planner',
   '/workshop/loaner-vehicles',
@@ -182,7 +183,7 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 8)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 9)
   })
 })
 
@@ -324,7 +325,7 @@ describe('nav config: active state carried over from the former list', () => {
     ['/vehicles/42', ['vehicles']],
     ['/vehicle-stock/42', ['vehicle-stock']],
     ['/vehicle-stock/reports', ['vehicle-stock-reports']],
-    ['/workshop/intake', ['workshop-orders']],
+    ['/workshop/intake', ['workshop-intake']],
     ['/workshop/pick', ['workshop-pick']],
     ['/workshop/pick-list', ['workshop-pick']],
     ['/workshop/orders/wo-1', ['workshop-orders']],
