@@ -94,6 +94,7 @@ export function EstimateTotalCell({ row }: { row: EstimateListRow }) {
       </span>
     )
   }
+  if (row.draft_line_count == null) return <span>{formatEstimateMoney(row.total_gross)}</span>
   return (
     <span className="italic" data-testid="estimate-draft-preview">
       {formatEstimateMoney(row.draft_preview_total_gross)}

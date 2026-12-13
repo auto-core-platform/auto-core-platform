@@ -93,11 +93,21 @@ test.describe("Estimates list drafts (AUT-1933)", () => {
         "Ohne Positionen",
       );
       if (width === 1600) {
-        await expect(
-          page.getByTestId("estimate-draft-created").first(),
-        ).toContainText("30.09.2026");
+        const created = page.getByTestId("estimate-draft-created").first();
+        await expect(created).toContainText("30.09.2026");
+        await created.scrollIntoViewIfNeeded();
+        await expect(created).toBeInViewport();
+        await testInfo.attach("estimate-list-drafts-created-de-1600", {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
+        const empty = page.getByTestId("estimate-draft-empty");
+        await preview.scrollIntoViewIfNeeded();
+        await expect(preview).toBeInViewport();
+        await expect(empty).toBeInViewport();
       } else {
         await expectNoPageScroll(page);
+        await expect(preview).toBeInViewport();
       }
       expect(errors).toEqual([]);
       await testInfo.attach(`estimate-list-drafts-preview-de-${width}`, {
