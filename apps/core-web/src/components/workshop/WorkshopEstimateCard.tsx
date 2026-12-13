@@ -783,6 +783,23 @@ function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean;
   )
 }
 
+function EstimateDraftSendNotices({
+  draftHasNoLines,
+  sendFeatureEnabled,
+  blockerCount,
+}: {
+  draftHasNoLines: boolean
+  sendFeatureEnabled: boolean
+  blockerCount: number
+}) {
+  return (
+    <>
+      {draftHasNoLines && <EstimateNoLinesHint />}
+      <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={blockerCount} />
+    </>
+  )
+}
+
 function EstimateVersions({
   versions,
   latest,
@@ -810,9 +827,12 @@ function EstimateVersions({
   return (
     <>
       <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
-      {latestIsDraft && !orderClosed && draftHasNoLines && <EstimateNoLinesHint />}
       {latestIsDraft && !orderClosed && (
-        <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={customerSendBlockerCount} />
+        <EstimateDraftSendNotices
+          draftHasNoLines={draftHasNoLines}
+          sendFeatureEnabled={sendFeatureEnabled}
+          blockerCount={customerSendBlockerCount}
+        />
       )}
 
       {newestFirst.length > 0 && (
