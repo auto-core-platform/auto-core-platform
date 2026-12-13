@@ -17,9 +17,7 @@ for (const viewport of viewports) {
   test.describe(`Labor line: resolved time and rate (${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({
-      page,
-    }, testInfo) => {
+    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       const workshop = new WorkshopPOM(page);
       const vehicle = { make: 'Skoda', model: 'Octavia' };
@@ -102,7 +100,14 @@ for (const viewport of viewports) {
       await workshop.gotoOrder(WORKSHOP_ORDER_ID);
       await workshop.openTask('General Inspection');
       await workshop.searchCatalog('brake');
-      await page.getByRole('option', { name: /BRK-001/ }).click();
+      const laborOption = page.getByRole('option', { name: /BRK-001/ });
+      await expect(laborOption).toContainText('1,00 Std.');
+      await expect(laborOption).not.toContainText(/\bAW\b/);
+      await testInfo.attach(`labor-line-search-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await laborOption.click();
 
       await expect(page.getByText(tle.resolvedHint.both)).toBeVisible();
       await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue('1.5');
@@ -126,9 +131,13 @@ for (const viewport of viewports) {
       ]);
       await expect(page.getByText(tle.resolvedHint.both)).toHaveCount(0);
       await expect(page.getByText(/Soll 1,50 Std\./).first()).toBeVisible();
-      // The smoke run has no backend: unmocked page-load endpoints answer 502, so only the flow's own calls and page errors count.
+      // No backend in smoke: unmocked page-load endpoints answer 502; every other console, page and flow network error counts.
       expect(
-        errors.filter((entry) => entry.startsWith('pageerror') || /catalog\/search|\/api\/labor\/|line-items/.test(entry)),
+        errors.filter((entry) =>
+          entry.startsWith('console:')
+            ? !/status of 502/.test(entry)
+            : entry.startsWith('pageerror') || /catalog\/search|\/api\/labor\/|line-items/.test(entry),
+        ),
       ).toEqual([]);
       await testInfo.attach(`labor-line-resolved-added-de-${viewport.name}`, {
         body: await page.screenshot(),
