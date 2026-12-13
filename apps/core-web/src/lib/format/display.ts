@@ -88,7 +88,7 @@ export function formatIsoMonth(value: string | null | undefined): string {
 
 /** Calendar ISO date in the UI language: `05.03.2018` (de-AT) or `05/03/2018` (en-GB). */
 export function formatIsoDateOnlyLocalized(value: string | null | undefined, language: string = 'de'): string {
-  if (!value || language !== 'en') return formatIsoDateOnly(value)
+  if (!value || !language.startsWith('en')) return formatIsoDateOnly(value)
   const { year, month, day } = parseIsoDateOnly(value.slice(0, 10))
   return formatWithIntlDateTimeInLocale(new Date(Date.UTC(year, month - 1, day, 12)), 'en-GB', {
     day: '2-digit',

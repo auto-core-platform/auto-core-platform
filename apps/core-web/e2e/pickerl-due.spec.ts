@@ -1129,6 +1129,23 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
     })
   })
 
+  test('EN: last inspection shows as DD/MM/YYYY and due month as MM/YYYY (AUT-1816)', async ({ page }, testInfo) => {
+    await page.addInitScript(() => localStorage.setItem('acp:ui-language', 'en'))
+    await mockGraceList(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const row = page.locator('tr', { hasText: 'W-PK05' })
+    await expect(row).toContainText('05/03/2018')
+    await expect(row).toContainText('08/2026')
+    await expect(row).not.toContainText('05.03.2018')
+    await expect(row).not.toContainText('Mar 5, 2018')
+    await testInfo.attach('pickerl-due-date-formats-en-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('status filter offers "In Nachfrist" and sends status=IN_GRACE to the API', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const browserErrors = collectBrowserErrors(page)
