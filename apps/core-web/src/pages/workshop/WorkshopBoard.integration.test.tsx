@@ -264,7 +264,7 @@ describe('WorkshopBoard integration', () => {
     fireEvent.click(await screen.findByTestId('assign-mechanic-mech-2'))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
-    const options = vi.mocked(toast.success).mock.calls[0][1] as { action: { onClick: () => void } }
+    const options = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
     options.action.onClick()
 
     await waitFor(() => {
