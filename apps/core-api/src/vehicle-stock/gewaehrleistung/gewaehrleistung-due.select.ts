@@ -18,6 +18,7 @@ export const gewaehrleistungDueRowSelect = {
   presumption_ends_on: true,
   gewaehrleistung_rule_version: true,
   site: { select: { id: true, name: true } },
+  garantie_months: true,
   vehicle: {
     select: {
       id: true,

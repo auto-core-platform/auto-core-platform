@@ -151,10 +151,29 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByRole('button', { name: /bearbeiten|löschen/i })).not.toBeInTheDocument()
   })
 
+  it('WHEN a record was inspected on 2025-11-06 THEN the list shows 06.11.2025', () => {
+    mockRecords.push({
+      id: 'record-2',
+      inspected_on: '2025-11-06',
+      plaketten_valid_until_month: 11,
+      plaketten_valid_until_year: 2026,
+      station_name: null,
+      source: 'LEGACY_IMPORT',
+    })
+    render(
+      <MemoryRouter>
+        <VehiclePickerlSection vehicleId='vehicle-1' pickerlDue={null} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('06.11.2025')).toBeInTheDocument()
+    expect(screen.queryByText('2025-11-06')).not.toBeInTheDocument()
+  })
+
   // AUT-1760: the long station name is shown in full in a stacked entry, not in a cut-off table column.
   it('WHEN a record has a long station name THEN date, sticker, station and source are all shown', () => {
     mockRecords.push({
-      id: 'record-2',
+      id: 'record-3',
       inspected_on: '2026-03-01T00:00:00.000Z',
       plaketten_valid_until_month: 3,
       plaketten_valid_until_year: 2028,
@@ -166,7 +185,7 @@ describe('VehiclePickerlSection', () => {
     )
 
     const entry = screen.getByTestId('pickerl-record')
-    expect(entry).toHaveTextContent('2026-03-01')
+    expect(entry).toHaveTextContent('01.03.2026')
     expect(entry).toHaveTextContent('03/2028')
     expect(entry).toHaveTextContent('Prüfstelle Autohaus Mustermann Wien Nord')
     expect(entry).toHaveTextContent('EBV importiert')

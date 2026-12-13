@@ -87,6 +87,10 @@ export class VehicleSaleService {
       terms: dto.garantie_terms ?? null,
       termsProvided: dto.garantie_terms !== undefined,
     });
+    const sellerEmployeeId = await this.resolveSellerEmployeeId(
+      tenantId,
+      dto.seller_employee_id,
+    );
     const saleNumber = await this.nextSaleNumber(tenantId);
     return this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
@@ -98,6 +102,7 @@ export class VehicleSaleService {
           sale_number: saleNumber,
           vehicle_id: dto.vehicle_id,
           customer_id: dto.customer_id,
+          seller_employee_id: sellerEmployeeId,
           sale_price: new Prisma.Decimal(dto.sale_price),
           ...garantie,
           ...warrantyFacts,
@@ -109,6 +114,37 @@ export class VehicleSaleService {
         ...toGewaehrleistungReadFields(created, viennaIsoDay(new Date())),
       };
     });
+  }
+
+  /** Explicit seller (validated), explicit null, or the employee linked to the signed-in user. */
+  private async resolveSellerEmployeeId(
+    tenantId: string,
+    requested: string | null | undefined,
+  ): Promise<string | null> {
+    if (requested === null) return null;
+    if (requested !== undefined) {
+      await this.assertSellerEmployee(tenantId, requested);
+      return requested;
+    }
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    if (!userId) return null;
+    const own = await this.prisma.employee.findFirst({
+      where: { tenant_id: tenantId, user_id: userId, is_active: true },
+      select: { id: true },
+    });
+    return own?.id ?? null;
+  }
+
+  /** The seller must be an active employee of the tenant. */
+  async assertSellerEmployee(tenantId: string, employeeId: string) {
+    const active = await this.prisma.employee.count({
+      where: { id: employeeId, tenant_id: tenantId, is_active: true },
+    });
+    if (active === 0) {
+      throw new UnprocessableEntityException(
+        'Seller must be an active employee of this tenant',
+      );
+    }
   }
 
   async findOne(id: string) {

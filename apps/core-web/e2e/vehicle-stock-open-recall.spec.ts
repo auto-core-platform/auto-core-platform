@@ -5,6 +5,7 @@ import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
+import { mockNoEmployees } from './utils/mock-employees';
 
 /** AUT-1796: an open recall shows in the stock list, the stock detail and the sale, and the invoice confirmation warns. */
 const VEHICLE_ID = 'veh-recall-1'
@@ -44,6 +45,7 @@ const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function mockApi(page: Page, notices: unknown[]) {
+  await mockNoEmployees(page);
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }

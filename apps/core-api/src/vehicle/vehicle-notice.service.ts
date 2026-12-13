@@ -200,6 +200,7 @@ export class VehicleNoticeService {
         ? await this.openMakeFilter(tenantId, query.make, query.type)
         : undefined,
       search: query.search,
+      ownership: query.ownership,
     });
     const scope = openNoticeScope(tenantId, query, vehicleFilter);
     const where: Prisma.VehicleNoticeWhereInput = {
@@ -218,6 +219,8 @@ export class VehicleNoticeService {
               model: true,
               plate: true,
               vin: true,
+              inventory_role: true,
+              customer_id: true,
             },
           },
         },

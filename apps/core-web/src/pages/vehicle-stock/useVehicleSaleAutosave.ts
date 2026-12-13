@@ -27,6 +27,8 @@ async function saveSaleFacts(
     const created = await createSale({
       vehicle_id: saleFacts.vehicle_id,
       customer_id: saleFacts.customer_id,
+      // Without a chosen seller the API takes the employee of the signed-in user.
+      seller_employee_id: saleFacts.seller_employee_id ?? undefined,
       sale_price: saleFacts.sale_price,
       contract_concluded_at: saleFacts.contract_concluded_at ?? undefined,
       handed_over_at: saleFacts.handed_over_at ?? undefined,
@@ -43,6 +45,7 @@ async function saveSaleFacts(
     id: saleId,
     data: {
       customer_id: saleFacts.customer_id,
+      seller_employee_id: saleFacts.seller_employee_id,
       sale_price: saleFacts.sale_price,
       contract_concluded_at: saleFacts.contract_concluded_at,
       handed_over_at: saleFacts.handed_over_at,

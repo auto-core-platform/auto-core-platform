@@ -137,6 +137,51 @@ describe('OpenCampaignsList', () => {
     expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-78')
   })
 
+  describe('type switch (AUT-1790)', () => {
+    // The list query is the call with the page size; the type switch adds three limit-1 count queries.
+    const lastFilters = () => {
+      const lists = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls.filter(([filters]) => filters.limit === 25)
+      return lists[lists.length - 1][0]
+    }
+    const mockCounts = () =>
+      vi.mocked(noticesApi.useOpenVehicleNotices).mockImplementation(((filters: { type?: string }) => ({
+        data: { data: [item('a')], total: filters.type === 'RECALL' ? 4 : filters.type === 'CAMPAIGN' ? 6 : 10 },
+        isError: false,
+        isSuccess: true,
+        isPending: false,
+        refetch: vi.fn(),
+      })) as never)
+
+    it('shows counts per type and filters by recalls, then back to all', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      mockCounts()
+      renderList()
+      const group = screen.getByRole('group', { name: deVehicles.openCampaigns.typeFilter.label })
+      expect(within(group).getByRole('button', { name: /Alle \(10\)/ })).toBeTruthy()
+      expect(within(group).getByRole('button', { name: /Kampagnen \(6\)/ })).toBeTruthy()
+
+      fireEvent.click(within(group).getByRole('button', { name: /Rückrufe \(4\)/ }))
+      expect(lastFilters()).toMatchObject({ type: 'RECALL', page: 1 })
+      expect(within(group).getByRole('button', { name: /Rückrufe/ }).getAttribute('aria-pressed')).toBe('true')
+
+      fireEvent.click(within(group).getByRole('button', { name: /Alle/ }))
+      expect(lastFilters().type).toBeUndefined()
+    })
+
+    it('restores the selection from the URL', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      renderList('/vehicles/open-campaigns?type=CAMPAIGN')
+      expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0]).toMatchObject({ type: 'CAMPAIGN' })
+      expect(screen.getByRole('button', { name: /Kampagnen/ }).getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it('ignores an unknown type in the URL', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+      renderList('/vehicles/open-campaigns?type=BOGUS')
+      expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0].type).toBeUndefined()
+    })
+  })
+
   it('shows the due date with remaining time, marking overdue rows, and the due mileage', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-06T12:00:00Z'))
@@ -190,6 +235,52 @@ describe('OpenCampaignsList', () => {
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: 'w-12345ab', external_ref: 'SYN-9', page: 1 }),
     )
+  })
+
+  it.each([
+    ['NEW', deVehicles.openCampaigns.ownership.NEW, 'cust-1'],
+    ['USED', deVehicles.openCampaigns.ownership.USED, null],
+    ['DEMO', deVehicles.openCampaigns.ownership.DEMO, null],
+    ['CUSTOMER', deVehicles.openCampaigns.ownership.noCustomer, null],
+  ])('marks %s vehicles in the row (AUT-1797)', (inventoryRole, label, customerId) => {
+    mockQuery({
+      data: {
+        data: [item('a', { vehicle: { id: 'v-1', make: 'VW', model: 'Golf', plate: 'E12-2', inventory_role: inventoryRole, customer_id: customerId } })],
+        total: 1,
+      },
+      isSuccess: true,
+    })
+
+    renderList()
+
+    expect(screen.getByTestId('open-campaign-ownership').textContent).toBe(label)
+  })
+
+  it('shows no ownership badge for a customer vehicle with a customer (AUT-1797)', () => {
+    mockQuery({
+      data: {
+        data: [item('a', { vehicle: { id: 'v-1', make: 'VW', model: 'Golf', plate: 'W-1', inventory_role: 'CUSTOMER', customer_id: 'cust-1' } })],
+        total: 1,
+      },
+      isSuccess: true,
+    })
+
+    renderList()
+
+    expect(screen.queryByTestId('open-campaign-ownership')).toBeNull()
+  })
+
+  it('filters by customer vehicles or stock and resets to page 1 (AUT-1797)', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList()
+    const select = screen.getByLabelText(deVehicles.openCampaigns.filters.ownership)
+    fireEvent.change(select, { target: { value: 'STOCK' } })
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: 'STOCK', page: 1 }))
+    expect(screen.getByText(deVehicles.openCampaigns.emptyState)).toBeTruthy()
+
+    fireEvent.change(select, { target: { value: 'all' } })
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ ownership: undefined }))
   })
 
   it('shows the empty state', () => {
