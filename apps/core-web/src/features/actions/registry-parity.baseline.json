@@ -50,7 +50,6 @@
   "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::Button::navigate(-1)",
   "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::Button::removeLine(index)",
   "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::Button::setIsImportModalOpen(true)",
-  "pages/reports/WorkshopKpiReportsPage.tsx::Button::exportCsv",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::handleDone",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::navigate('/sales-orders')",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::remove(index)",

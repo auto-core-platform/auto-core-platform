@@ -11,6 +11,8 @@
     "pageTitle": "Workshop KPIs",
     "pageDescription": "Utilisation, productivity, and parts turnover.",
     "exportCsv": "Export CSV",
+    "exportWork": "Labor performance (CSV)",
+    "exportStock": "Stock (CSV)",
     "site": "Site",
     "sitePlaceholder": "Select site",
     "from": "From",
@@ -120,7 +122,6 @@
     },
     "csv": {
       "headers": {
-        "dataType": "Data type",
         "mechanic": "Mechanic",
         "period": "Period",
         "availableHours": "Available hours",
@@ -144,16 +145,7 @@
         "article": "Article",
         "quantity": "Quantity",
         "stockValueEur": "Stock value (EUR)",
-        "daysSinceIssue": "Days since issue",
-        "siteTimezone": "Site time zone",
-        "grouping": "Grouping",
-        "unassignedMechanics": "Mechanics without site assignment"
-      },
-      "rowTypes": {
-        "workPerformance": "Labor performance",
-        "partsTurnover": "Parts turnover",
-        "slowMover": "Slow mover",
-        "reportInfo": "Report info"
+        "daysSinceIssue": "Days since issue"
       }
     },
     "compare": {

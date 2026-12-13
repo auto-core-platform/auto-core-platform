@@ -7,7 +7,8 @@ import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
-import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv } from './WorkshopKpiReportsPage'
+import enReports from '../../../../../locales/en/reports.json'
+import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv, serializeWorkshopKpiStockCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
@@ -233,11 +234,33 @@ describe('WorkshopKpiReportsPage', () => {
     })
   })
 
-  it('exports parts turnover and slow movers with the work performance rows', () => {
-    const csv = serializeWorkshopKpiCsv(reportData, reportsT)
+  it('WHEN the work CSV is built THEN it has only the work columns and no stock or report-info rows', () => {
+    const lines = serializeWorkshopKpiCsv(reportData, reportsT).split('\r\n')
 
-    expect(csv).toContain('40.00;200.00;0.20;0')
-    expect(csv).toContain('FILTER-1;"Filter; Öl";2.000;40.00;120')
+    expect(lines[0].split(';')).toHaveLength(15)
+    expect(lines[0]).toMatch(/^Mechaniker;Zeitraum;Verfügbare Stunden;/)
+    expect(lines.every((line) => line.split(';').length === 15)).toBe(true)
+    const csv = lines.join('\n')
+    for (const stockOnly of ['Datentyp', 'Lagerumschlag', 'Langsamläufer', 'Berichtsinfo', 'FILTER-1', 'Standortzeitzone']) expect(csv).not.toContain(stockOnly)
+  })
+
+  it('WHEN the stock CSV is built THEN it has turnover and slow movers and no work columns', () => {
+    const lines = serializeWorkshopKpiStockCsv(reportData, reportsT).split('\r\n')
+
+    expect(lines[0]).toBe('Abgangskosten (EUR);Durchschnittlicher Lagerwert (EUR);Lagerumschlag;Nicht bewertete Lagerpositionen')
+    expect(lines[1]).toContain('40.00;200.00;0.20;0')
+    expect(lines[2]).toBe('')
+    expect(lines[3]).toBe('Artikel-SKU;Artikel;Menge;Lagerwert (EUR);Tage seit Abgang')
+    expect(lines[4]).toBe('FILTER-1;"Filter; Öl";2.000;40.00;120')
+    expect(lines.join('\n')).not.toContain('Auslastung')
+  })
+
+  it('WHEN the export labels are looked up THEN DE and EN have both CSV buttons and the shared headers', () => {
+    for (const locale of [deReports, enReports]) {
+      expect(locale.workshopKpi.exportWork).toBeTruthy()
+      expect(locale.workshopKpi.exportStock).toBeTruthy()
+      expect(Object.keys(locale.workshopKpi.csv.headers)).toEqual(Object.keys(deReports.workshopKpi.csv.headers))
+    }
   })
 })
 

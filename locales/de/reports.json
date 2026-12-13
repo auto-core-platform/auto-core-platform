@@ -11,6 +11,8 @@
     "pageTitle": "Werkstatt-KPIs",
     "pageDescription": "Auslastung, Leistungsgrad und Lagerumschlag.",
     "exportCsv": "CSV exportieren",
+    "exportWork": "Arbeitsleistung (CSV)",
+    "exportStock": "Lager (CSV)",
     "site": "Standort",
     "sitePlaceholder": "Standort wählen",
     "from": "Von",
@@ -120,7 +122,6 @@
     },
     "csv": {
       "headers": {
-        "dataType": "Datentyp",
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "availableHours": "Verfügbare Stunden",
@@ -144,16 +145,7 @@
         "article": "Artikel",
         "quantity": "Menge",
         "stockValueEur": "Lagerwert (EUR)",
-        "daysSinceIssue": "Tage seit Abgang",
-        "siteTimezone": "Standortzeitzone",
-        "grouping": "Gruppierung",
-        "unassignedMechanics": "Mechaniker ohne Standortzuordnung"
-      },
-      "rowTypes": {
-        "workPerformance": "Arbeitsleistung",
-        "partsTurnover": "Lagerumschlag",
-        "slowMover": "Langsamläufer",
-        "reportInfo": "Berichtsinfo"
+        "daysSinceIssue": "Tage seit Abgang"
       }
     },
     "compare": {
