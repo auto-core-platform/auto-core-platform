@@ -1,0 +1,96 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BoardOrder } from '@/api/workshop'
+import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
+
+const mocks = vi.hoisted(() => ({
+  mutateAsync: vi.fn(),
+  success: vi.fn(),
+  warning: vi.fn(),
+  error: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({ toast: { success: mocks.success, warning: mocks.warning, error: mocks.error } }))
+vi.mock('@/api/workshop', () => ({ useAssignBoard: () => ({ mutateAsync: mocks.mutateAsync }) }))
+
+const order = {
+  id: 'o1',
+  orderNumber: 'WO-1',
+  mechanicId: 'mech-a',
+  bayId: 'bay-a',
+  tasks: [],
+} as unknown as BoardOrder
+const startedOrder = {
+  ...order,
+  tasks: [{ id: 't1', title: 'Bremsen', status: 'IN_PROGRESS', mechanicId: null }],
+} as unknown as BoardOrder
+
+const mechanicNameById = new Map([
+  ['mech-a', 'Anna A'],
+  ['mech-b', 'Ben B'],
+])
+const toMechanicB = { kind: 'mechanic' as const, id: 'mech-b', label: 'Ben B' }
+
+function setup(viewMode: 'mechanic' | 'bay', orders: BoardOrder[] = [order]) {
+  return renderHook(() => useWorkshopBoardAssignment(viewMode, { orders, mechanicNameById }))
+}
+
+function lastToast() {
+  const [message, options] = mocks.success.mock.calls.at(-1) as [string, { action?: { label: string; onClick: () => void } }?]
+  return { message, action: options?.action }
+}
+
+describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.mutateAsync.mockResolvedValue({})
+  })
+
+  it('mechanic A -> mechanic B: toast names order and target, undo PATCHes mechanic A', async () => {
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('WO-1 → Ben B')
+    expect(lastToast().action?.label).toBe('Rückgängig')
+
+    act(() => lastToast().action?.onClick())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a' })
+  })
+
+  it('bay move: undo PATCHes the previous bay', async () => {
+    const { result } = setup('bay')
+    act(() => result.current.assign('o1', { kind: 'bay', id: 'bay-b', label: 'Bay B' }))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('WO-1 → Bay B')
+
+    act(() => lastToast().action?.onClick())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', bayId: 'bay-a' })
+  })
+
+  it.each([
+    ['bay', 'mechanic', 'Hebebühnenzuweisung entfernt', { orderId: 'o1', bayId: null }],
+    ['mechanic', 'bay', 'Mechanikerzuweisung entfernt', { orderId: 'o1', mechanicId: null }],
+  ] as const)('removing the %s in the %s view keeps the removal text instead of a wrong target', async (clearKind, view, text, payload) => {
+    const { result } = setup(view)
+    act(() => result.current.assign('o1', null, clearKind))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(mocks.mutateAsync).toHaveBeenCalledWith(payload)
+    expect(lastToast().message).toBe(text)
+    expect(lastToast().action?.label).toBe('Rückgängig')
+  })
+
+  it('a confirmed handover shows the plain success toast without Rückgängig', async () => {
+    const { result } = setup('mechanic', [startedOrder])
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(result.current.handoverRequest).not.toBeNull())
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+
+    act(() => result.current.confirmHandover('ALL'))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', mechanicId: 'mech-b', handover: 'ALL' })
+    expect(mocks.success).toHaveBeenCalledWith('Mechaniker zugewiesen')
+    expect(mocks.success.mock.calls[0]).toHaveLength(1)
+  })
+})

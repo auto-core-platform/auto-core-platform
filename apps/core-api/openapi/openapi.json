@@ -32912,6 +32912,11 @@
             "type": "string",
             "nullable": true
           },
+          "own_customer_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Our customer number at this supplier (AUT-1831)"
+          },
           "contacts": {
             "type": "array",
             "items": {
@@ -44278,6 +44283,26 @@
             "type": "string",
             "nullable": true
           },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "VW Golf"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "taskTitles": {
+            "description": "Task titles of the order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
@@ -44319,6 +44344,10 @@
           "orderNumber",
           "status",
           "occupancyKind",
+          "vehicleLabel",
+          "customerName",
+          "mechanicName",
+          "taskTitles",
           "plannedLaborHours",
           "plannedHoursSource",
           "dayIndex",
@@ -68632,6 +68661,11 @@
           "orderNumber": {
             "type": "string",
             "nullable": true
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff user who accepted or rejected; null for lapsed holds."
           }
         },
         "required": [
@@ -68646,7 +68680,8 @@
           "reason",
           "decidedAt",
           "orderId",
-          "orderNumber"
+          "orderNumber",
+          "decidedByName"
         ]
       },
       "BookingRequestHistoryResponseDto": {
@@ -68753,6 +68788,11 @@
               "CONTACT_US",
               "OTHER"
             ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Message to the customer, trimmed. Required when reason is OTHER."
           }
         },
         "required": [

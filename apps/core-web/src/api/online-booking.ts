@@ -213,11 +213,11 @@ export function useRejectBookingRequest() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['online-booking', 'request', 'reject'],
-    mutationFn: ({ id, reason }: { id: string; reason: BookingRequestRejectReason }) =>
+    mutationFn: ({ id, reason, note }: { id: string; reason: BookingRequestRejectReason; note?: string }) =>
       fetchJsonWithAuth<BookingRequestDecision>(
         `/api/online-booking/requests/${id}/reject`,
         i18n.t('workshop:bookingRequests.rejectFailed'),
-        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ reason }) },
+        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ reason, note }) },
       ),
     onSettled: () => {
       // The match previews of decided requests are left alone: they would refetch into a 404.

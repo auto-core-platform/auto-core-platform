@@ -602,7 +602,7 @@ describe('WorkshopEstimateCard', () => {
     expect(estimateApi.fetchWorkshopEstimatePdfError).toHaveBeenNthCalledWith(2, 'v1')
   })
 
-  it('shows a failed render with its safe message and still allows a retry', () => {
+  it('shows a translated failed-render message with a retry button', () => {
     store.versions = [
       sentVersion('v1', 1, {
         pdf_generated_at: null,
@@ -612,7 +612,9 @@ describe('WorkshopEstimateCard', () => {
     renderCard()
 
     const row = screen.getByTestId('estimate-version-1')
-    expect(within(row).getByRole('alert').textContent).toBe('PDF generation failed. Please try again or contact support.')
+    expect(within(row).getByRole('alert').textContent).toContain('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
+    expect(within(row).queryByText(/PDF generation failed/)).toBeNull()
+    expect(within(row).getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy()
     expect(within(row).getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
   })
 })

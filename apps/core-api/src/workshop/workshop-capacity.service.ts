@@ -37,10 +37,12 @@ import {
   formatUtcDate,
   isoMondayOnOrBefore,
   isValidIsoDate,
+  isWithinWorkshopDateRange,
   parseLocalDate,
   upcomingIsoMonday,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import { WORKSHOP_DATE_OUT_OF_RANGE } from './workshop-board-handover.helpers.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
@@ -100,6 +102,15 @@ export class WorkshopCapacityService {
     );
     const timezone = settings.timezone;
     const today = formatLocalDate(new Date(), timezone);
+    if (
+      query.weekStart !== undefined &&
+      !isWithinWorkshopDateRange(query.weekStart, today)
+    ) {
+      throw new BadRequestException({
+        code: WORKSHOP_DATE_OUT_OF_RANGE,
+        message: 'weekStart is outside the allowed range',
+      });
+    }
     const weekStart =
       query.weekStart === undefined
         ? upcomingIsoMonday(today)
@@ -157,10 +168,16 @@ export class WorkshopCapacityService {
           mechanic_id: true,
           scheduled_start_at: true,
           scheduled_end_at: true,
-          vehicle: { select: { plate: true } },
+          vehicle: { select: { plate: true, make: true, model: true } },
+          customer: {
+            select: { first_name: true, last_name: true, company_name: true },
+          },
+          mechanic: { select: { name: true } },
           tasks: {
             where: { tenant_id: tenantId },
+            orderBy: { createdAt: 'asc' },
             select: {
+              title: true,
               line_items: {
                 where: {
                   tenant_id: tenantId,

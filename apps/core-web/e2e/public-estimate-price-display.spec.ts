@@ -53,3 +53,28 @@ for (const [display, label] of [['GROSS', 'private'], ['NET', 'business']] as co
     })
   })
 }
+
+test('approval link shows validity and free-of-charge notice once at 390px (AUT-1935)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const base = createMockPublicEstimateView()
+  const body = createMockPublicEstimateView({
+    document: { ...base.document, free_of_charge: true },
+    legal: {
+      ...base.legal,
+      paragraphs: ['Die Erstellung dieses Kostenvoranschlags ist für Sie kostenlos.', 'Gültig bis 24.10.2026, 10:00 Uhr.'],
+    },
+  })
+  await page.route('**/api/public/estimate-approvals/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+  )
+  await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/approve/${TOKEN}`)
+  const legal = page.getByTestId('legal-paragraphs')
+  await expect(legal).toBeVisible()
+  await expect(page.getByText(/kostenlos/)).toHaveCount(1)
+  await expect(page.getByText(/Gültig bis/)).toHaveCount(1)
+  expect(errors).toEqual([])
+  await legal.scrollIntoViewIfNeeded()
+  await testInfo.attach('approval-notices-once-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+})

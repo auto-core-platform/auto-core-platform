@@ -9,7 +9,10 @@
       "subject": "Kostenvoranschlag {{estimateNumber}}",
       "intro": "wir haben für Ihr Fahrzeug {{vehicleLabel}} den Kostenvoranschlag {{estimateNumber}} erstellt.",
       "link": "Den Kostenvoranschlag können Sie unter folgendem Link einsehen: {{approvalUrl}}",
-      "validity": "Der Kostenvoranschlag ist gültig bis {{validUntil}} Uhr. Bitte prüfen Sie ihn in Ruhe. {{contactSentence}}"
+      "validity": "Der Kostenvoranschlag ist gültig bis {{validUntil}} Uhr. Bitte prüfen Sie ihn in Ruhe. {{contactSentence}}",
+      "revisedSubject": "Aktualisierter Kostenvoranschlag {{estimateNumber}} (Version {{version}})",
+      "revisedIntro": "Ihr Kostenvoranschlag {{estimateNumber}} für Ihr Fahrzeug {{vehicleLabel}} wurde aktualisiert (Version {{version}}, ersetzt Version {{replacesVersion}} vom {{replacesSentAt}}). Neuer Betrag: {{totalGross}} brutto.",
+      "revisedLink": "Die aktualisierte Version können Sie unter folgendem Link einsehen: {{approvalUrl}}"
     },
     "estimateApprovalConfirmed": {
       "subject": "Bestätigung Ihrer Freigabe: Kostenvoranschlag {{estimateNumber}}",

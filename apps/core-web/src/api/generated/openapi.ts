@@ -10149,6 +10149,8 @@ export interface components {
             email: string | null;
             account_number: string | null;
             phone?: string | null;
+            /** @description Our customer number at this supplier (AUT-1831) */
+            own_customer_number?: string | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
@@ -13479,6 +13481,12 @@ export interface components {
             /** @enum {string} */
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
+            /** @example VW Golf */
+            vehicleLabel: string | null;
+            customerName: string | null;
+            mechanicName: string | null;
+            /** @description Task titles of the order. */
+            taskTitles: string[];
             /**
              * @description This day's share of the order's LABOR hours.
              * @example 2.5
@@ -20839,6 +20847,8 @@ export interface components {
             decidedAt: string;
             orderId: string | null;
             orderNumber: string | null;
+            /** @description Staff user who accepted or rejected; null for lapsed holds. */
+            decidedByName: string | null;
         };
         BookingRequestHistoryResponseDto: {
             items: components["schemas"]["BookingRequestHistoryItemDto"][];
@@ -20883,6 +20893,8 @@ export interface components {
         RejectBookingRequestDto: {
             /** @enum {string} */
             reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER";
+            /** @description Message to the customer, trimmed. Required when reason is OTHER. */
+            note?: string;
         };
         PublicAppointmentTypeDto: {
             /** Format: uuid */
