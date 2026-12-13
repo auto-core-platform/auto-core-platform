@@ -762,7 +762,7 @@
       "fieldLabels": {
         "name": "Name",
         "account_number": "Kreditorennummer",
-        "own_customer_number": "Kundennummer bei Lieferant"
+        "own_customer_number": "Unsere Kundennummer"
       },
       "tabs": {
         "activeOrders": "Bestellungen",

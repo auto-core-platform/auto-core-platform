@@ -41,11 +41,6 @@ export class VendorContactDto {
   @IsOptional()
   phone?: string | null;
 
-  @IsString()
-  @MaxLength(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH)
-  @IsOptional()
-  ownCustomerNumber?: string | null;
-
   @IsEmail()
   @IsOptional()
   email?: string | null;
@@ -70,6 +65,11 @@ export class CreateVendorDto {
   @MaxLength(40)
   @IsOptional()
   phone?: string | null;
+
+  @IsString()
+  @MaxLength(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH)
+  @IsOptional()
+  ownCustomerNumber?: string | null;
 
   @ApiProperty({ type: () => [VendorContactDto], required: false })
   @IsArray()

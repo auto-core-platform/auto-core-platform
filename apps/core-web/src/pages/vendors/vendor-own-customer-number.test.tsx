@@ -57,7 +57,6 @@ describe('VendorOwnCustomerNumber (AUT-1831)', () => {
     fireEvent.change(input, { target: { value: ' KD-9 ' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    await waitFor(() => expect(onSave).toHaveBeenCalled())
-    expect(String(onSave.mock.calls[0][0]).trim()).toBe('KD-9')
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.stringMatching(/^\s*KD-9\s*$/)))
   })
 })
