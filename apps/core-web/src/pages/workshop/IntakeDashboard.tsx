@@ -7,6 +7,7 @@ import { IntakeWriteGate } from './IntakeWriteGate'
 import { IntakeSearchResults } from './IntakeSearchResults'
 import { IntakeNoResults } from './IntakeNoResults'
 import { IntakeTodayList } from './IntakeTodayList'
+import { useIntakeSearchKeys } from './use-intake-search-keys'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -40,6 +41,13 @@ export function IntakeDashboard() {
     setIsRegisterOpen(true)
   }
 
+  const { inputRef, activeId, onKeyDown } = useIntakeSearchKeys({
+    data,
+    settled: { search, debouncedSearch, isLoading },
+    canCreateOrder,
+    onService: setSelectedVehicle,
+  })
+
   useIntakeDashboardPrefill({ search, selectedVehicle, setSearch, setSelectedVehicle })
 
   return (
@@ -65,6 +73,8 @@ export function IntakeDashboard() {
               placeholder={t('intakeDashboard.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={onKeyDown}
+              ref={inputRef}
               className="max-w-md"
             />
             {isLoading && <span className="flex items-center text-sm text-muted-foreground">{t('intakeDashboard.searching')}</span>}
@@ -81,6 +91,7 @@ export function IntakeDashboard() {
           canCreateOrder={canCreateOrder}
           onAddVehicle={openRegister}
           onService={setSelectedVehicle}
+          activeVehicleId={activeId}
         />
       )}
 
