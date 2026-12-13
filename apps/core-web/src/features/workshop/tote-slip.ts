@@ -21,7 +21,7 @@ export function toteSlipToastOptions(label: string, navigate: (href: string) => 
 }
 
 /** The print button of the tote slip page. */
-export function createToteSlipPrintAction(label: string): EntityActionDefinition<null, Record<string, never>> {
+export function createToteSlipPrintAction(label: string): EntityActionDefinition<{ orderId: string }, Record<string, never>> {
   return {
     id: ENTITY_ACTION_IDS.pickToteSlipPrint,
     kind: 'run',

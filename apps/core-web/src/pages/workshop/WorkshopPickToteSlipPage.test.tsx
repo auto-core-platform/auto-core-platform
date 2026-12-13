@@ -20,6 +20,7 @@ const order = {
       title: 'Service',
       lineItems: [
         { id: 'l1', type: 'PART', catalogItemId: 'c', itemNo: 'P-1', description: 'Ölfilter', qty: 2, pickedQty: 2 },
+        { id: 'l3', type: 'PART', catalogItemId: 'c', itemNo: 'P-3', description: 'Motoröl', qty: 5, pickedQty: 4.5, unit: 'l' },
         { id: 'l2', type: 'PART', catalogItemId: 'c', itemNo: 'P-2', description: 'Zündkerze', qty: 4, pickedQty: 0 },
       ],
     },
@@ -47,6 +48,7 @@ describe('WorkshopPickToteSlipPage', () => {
     expect(screen.getByText('Max')).toBeInTheDocument()
     expect(screen.getByText('ZZ-TOTE-W1')).toBeInTheDocument()
     expect(screen.getByText('Ölfilter')).toBeInTheDocument()
+    expect(screen.getByText('4,5 l')).toBeInTheDocument()
     expect(screen.queryByText('Zündkerze')).not.toBeInTheDocument()
   })
 

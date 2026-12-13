@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrder } from '@/api/workshop'
@@ -7,6 +7,8 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getPickDrawerLines } from '@/features/workshop/pick-quantities'
 import { createToteSlipPrintAction, TOTE_SLIP_MECHANIC_PARAM, TOTE_SLIP_TOTE_PARAM } from '@/features/workshop/tote-slip'
 
@@ -32,6 +34,10 @@ export default function WorkshopPickToteSlipPage() {
   const { t } = useTranslation('workshop')
   const { orderId = '' } = useParams<{ orderId: string }>()
   const [searchParams] = useSearchParams()
+  const withUnit = useQuantityWithUnit()
+  useEffect(() => {
+    void ensureNamespaceLoaded('inventory')
+  }, [])
   const access = useActionAccess()
   const printAction = useMemo(() => createToteSlipPrintAction(t('toteSlip.print')), [t])
   const { data: order, isLoading, isError } = useWorkshopOrder(orderId)
@@ -53,7 +59,7 @@ export default function WorkshopPickToteSlipPage() {
           </Button>
           <RegistryActionButton
             action={printAction}
-            record={null}
+            record={{ orderId }}
             runContext={{}}
             access={access}
             className='min-h-11'
@@ -87,7 +93,7 @@ export default function WorkshopPickToteSlipPage() {
                   <tr key={line.workshopTaskLineItemId} className='border-b border-border'>
                     <td className='py-1 pr-2'>{line.itemNo}</td>
                     <td className='py-1 pr-2'>{line.description}</td>
-                    <td className='py-1 text-right font-medium'>{line.pickedQuantity}</td>
+                    <td className='py-1 text-right font-medium'>{withUnit(line.pickedQuantity, line.unit)}</td>
                   </tr>
                 ))}
               </tbody>

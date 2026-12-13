@@ -1387,7 +1387,16 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   test('opens the tote slip from the success toast and prints it without the app shell', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const flowErrors = trackFlowErrors(page);
-    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const failedApi: string[] = [];
+    page.on('response', (response) => {
+      const url = response.url();
+      if ((url.includes('/api/workshop/') || url.includes('/api/locations')) && response.status() >= 400) {
+        failedApi.push(`${response.status()} ${url}`);
+      }
+    });
+    const { mockedOrder: baseOrder } = await mockPickQueueBaseRoutes(page);
+    const mockedOrder = { ...baseOrder, mechanic_name: 'Max Mechaniker' };
+    await mockQueueOrders(page, [mockedOrder]);
     await page.route(
       new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
       (route) =>
@@ -1432,6 +1441,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(slip).toContainText('TOTE-001 - Staging Tote 001');
     await expect(slip).toContainText('06J-115-403-Q');
     await expect(slip).toContainText('Oil Filter');
+    await expect(slip).toContainText('Max Mechaniker');
     await testInfo.attach('pick-tote-slip-screen-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -1446,6 +1456,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       contentType: 'image/png',
     });
     expect(flowErrors.consoleErrors).toEqual([]);
+    expect(failedApi).toEqual([]);
   });
 
   test('tote slip shows the empty state when nothing is staged', async ({ page }, testInfo) => {
