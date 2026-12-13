@@ -314,4 +314,49 @@ describe('Location Hierarchy (e2e)', () => {
     // Since this is E2E, I can't import the service easily to test directly.
     // I will stick to verifying the General Bin behavior which confirms "Stock is in BIN".
   });
+
+  it.each(['name', 'code'])(
+    'rejects a whitespace-only %s on create with a field issue for that field',
+    async (field) => {
+      const body = { name: 'Valid', code: 'VALID-1', type: 'warehouse' };
+      const res = await request(app.getHttpServer())
+        .post('/api/inventory/locations')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...body, [field]: '   ' })
+        .expect(400);
+      expect(res.body.code).toBe('LOCATION_VALIDATION_FAILED');
+      expect(res.body.field_issues).toEqual([
+        { field, code: 'LOCATION_FIELD_BLANK' },
+      ]);
+    },
+  );
+
+  it.each(['name', 'code'])(
+    'rejects a whitespace-only %s on update with a field issue',
+    async (field) => {
+      const created = await request(app.getHttpServer())
+        .post('/api/inventory/locations')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: `Upd ${field}`, code: `UPD-${field}`, type: 'warehouse' })
+        .expect(201);
+      const res = await request(app.getHttpServer())
+        .patch(`/api/inventory/locations/${created.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ [field]: '   ' })
+        .expect(400);
+      expect(res.body.field_issues).toEqual([
+        { field, code: 'LOCATION_FIELD_BLANK' },
+      ]);
+    },
+  );
+
+  it('trims name and code on create', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/inventory/locations')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: '  Trim WH  ', code: '  TRIM-WH  ', type: 'warehouse' })
+      .expect(201);
+    expect(res.body.name).toBe('Trim WH');
+    expect(res.body.code).toBe('TRIM-WH');
+  });
 });

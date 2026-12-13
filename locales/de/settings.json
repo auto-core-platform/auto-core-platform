@@ -268,7 +268,11 @@
       "created": "Marke angelegt",
       "saveFailed": "Marke konnte nicht gespeichert werden",
       "deleted": "Marke gelöscht",
-      "deleteFailed": "Marke konnte nicht gelöscht werden"
+      "deleteFailed": "Marke konnte nicht gelöscht werden",
+      "deactivated": "Marke deaktiviert",
+      "activated": "Marke aktiviert",
+      "merged": "Marken zusammengeführt",
+      "mergeFailed": "Marken konnten nicht zusammengeführt werden"
     },
     "table": {
       "logo": "Logo",
@@ -282,7 +286,11 @@
       "deleteCancel": "Abbrechen",
       "deleteAction": "Löschen",
       "editAria": "Marke {{name}} bearbeiten",
-      "deleteAria": "Marke {{name}} löschen"
+      "deleteAria": "Marke {{name}} löschen",
+      "inactiveBadge": "Inaktiv",
+      "deactivateAria": "Marke {{name}} deaktivieren",
+      "activateAria": "Marke {{name}} aktivieren",
+      "mergeAria": "Marke {{name}} zusammenführen"
     },
     "combobox": {
       "loading": "Laden…",
@@ -297,6 +305,22 @@
       "loading": "Marken werden geladen…",
       "placeholder": "Unterstützte Marken wählen…",
       "removeAria": "{{name}} entfernen"
+    },
+    "filters": {
+      "search": "Marken suchen…",
+      "typeAria": "Typ filtern",
+      "typeAll": "Alle Typen",
+      "empty": "Keine Marke gefunden."
+    },
+    "merge": {
+      "title": "{{name}} zusammenführen",
+      "hintLabel": "Info zum Zusammenführen",
+      "info": "Alle Verknüpfungen wechseln zur Zielmarke, {{name}} bleibt als Alias erhalten und wird gelöscht. Das lässt sich nicht rückgängig machen.",
+      "a11y": "Schreibvarianten zu einer Marke zusammenführen.",
+      "target": "Zusammenführen in",
+      "targetPlaceholder": "Zielmarke wählen…",
+      "cancel": "Abbrechen",
+      "action": "Zusammenführen"
     }
   },
   "storageLocations": {
@@ -367,13 +391,15 @@
     "createButton": "Margenregel",
     "priceJump": {
       "title": "Schwellenwert für Preissprünge",
+      "infoText": "Warnung im Preislisten-Import, wenn sich der VK um mehr als diesen Wert ändert.",
+      "infoAria": "Hinweis zum Schwellenwert anzeigen",
       "label": "Schwellenwert (%)",
       "save": "Schwellenwert speichern",
       "toastUpdated": "Schwellenwert für Preissprünge aktualisiert",
       "toastSaveFailed": "Fehler beim Speichern des Schwellenwerts"
     },
     "activeRules": {
-      "title": "Aktive Regeln",
+      "title": "Regeln",
       "description": "Regeln werden von oben nach unten (niedrigste Priorität zuerst) ausgewertet. Die erste passende Regel greift.",
       "infoAria": "Auswertungsregel anzeigen",
       "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Lager-Wareneingang."
@@ -498,9 +524,10 @@
       "scopes": "Bereiche",
       "status": "Status",
       "lastUsed": "Zuletzt verwendet",
-      "expires": "Läuft ab"
+      "expires": "Läuft ab",
+      "revocation": "Widerruf"
     },
-    "revoke": "Widerrufen",
+    "revoke": "Schlüssel widerrufen…",
     "createDialog": {
       "title": "Neuer API-Schlüssel",
       "description": "Wählen Sie einen Namen und die Lesebereiche, die dieser Schlüssel nutzen darf.",
@@ -608,7 +635,16 @@
       "graceDays_other": "{{count}} Tage",
       "submit": "Erneuern",
       "renewing": "Wird erneuert…"
-    }
+    },
+    "filter": {
+      "label": "Status filtern",
+      "ACTIVE": "Aktiv",
+      "EXPIRED": "Abgelaufen",
+      "REVOKED": "Widerrufen",
+      "empty": "Keine Schlüssel in dieser Ansicht."
+    },
+    "revokedAt": "Widerrufen am {{date}}",
+    "revokedByAt": "Widerrufen am {{date}} von {{user}}"
   },
   "scanner": {
     "infoLabel": "Hinweise zu autoscan",
@@ -966,6 +1002,7 @@
       "import": "Gesetzliche Feiertage importieren",
       "importing": "Import läuft…",
       "createButton": "+ Feiertag",
+      "noUpcoming": "Keine kommenden Feiertage.",
       "showPast": "Vergangene anzeigen",
       "searchPlaceholder": "Feiertage suchen…",
       "columns": {
@@ -975,6 +1012,10 @@
         "hours": "Zeiten",
         "source": "Quelle"
       },
+      "sourceImported": "Importiert ({{country}})",
+      "sourceManual": "Manuell",
+      "coveredUntil": "Feiertage bis {{date}} hinterlegt. Danach neu importieren.",
+      "empty": "Keine Feiertage hinterlegt.",
       "yes": "Ja",
       "no": "Nein",
       "closedLabel": "Geschlossen",
@@ -1948,6 +1989,9 @@
       "templateFields": "Vorlagenfelder: {{fields}}",
       "noSources": "Legen Sie zuerst unter „Quellsysteme“ eine Quelle an.",
       "manageSources": "Quellsysteme verwalten",
+      "templateRequired": "Pflichtfelder: {{fields}}",
+      "templateAllowedValues": "Typ (Kunde): PRIVATE oder COMPANY (auch PRIVAT, FIRMA). Land: ISO-Code, z. B. AT.",
+      "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
     },
     "sources": {
@@ -2404,6 +2448,7 @@
     "events": {
       "title": "Ereignisse",
       "info": "Gesendet werden nur die gewählten Ereignisse. Ohne eigene Wahl gilt der Standard für Ihre Rolle.",
+      "saved": "Gespeichert.",
       "saveFailed": "Ereignisse konnten nicht gespeichert werden.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Kostenvoranschlag entschieden"
@@ -2433,6 +2478,7 @@
       "from": "Von",
       "to": "Bis",
       "saved": "Ruhezeiten gespeichert.",
+      "sameTimes": "Beginn und Ende dürfen nicht gleich sein.",
       "saveFailed": "Ruhezeiten konnten nicht gespeichert werden."
     },
     "test": {
@@ -2503,6 +2549,8 @@
     "archivedBadge": "Archiviert",
     "personalDataBadge": "Personenbezogen",
     "technicalBadge": "Rein technisch",
+    "searchableBadge": "Durchsuchbar",
+    "columnBadge": "Spalte",
     "entities": {
       "CUSTOMER": "Kunden",
       "VEHICLE": "Fahrzeuge"
@@ -2534,6 +2582,11 @@
       "purpose": "Zweckbindung (Pflichtfeld)",
       "purposePlaceholder": "Wofür wird dieses Feld benötigt?",
       "personalData": "Personenbezogene Daten (Art. 15 / Löschung)",
+      "display": "Anzeige",
+      "displayInfoAria": "Wo das Feld erscheint",
+      "displayHint": "Das Feld erscheint im Detail, als Spalte und Filter in der Liste sowie im CSV-Export (nur sichtbare Spalten).",
+      "searchable": "In Suche finden (Liste und Strg+K)",
+      "showAsColumn": "Als Spalte anzeigen",
       "customerPersonalReviewHint": "Bitte prüfen Sie, ob dieses Kundenfeld wirklich keinen Personenbezug hat (z. B. über die Zuordnung zum Kunden).",
       "vehiclePersonalReviewHint": "Bitte prüfen Sie, ob dieses Fahrzeugfeld wirklich keinen Personenbezug hat (z. B. über das Kennzeichen oder den Halter).",
       "art9Confirm": "Ich bestätige ausdrücklich, dass in diesem Feld keine besonderen Kategorien personenbezogener Daten (Art. 9 DSGVO) gespeichert werden.",
@@ -2586,6 +2639,9 @@
       "empty": "Keine Terminarten",
       "name": "Name",
       "duration": "Dauer (Min.)",
+      "durationRange": "Erlaubt: {{min}}–{{max}} Min.",
+      "customerDuration": "Kunden sehen {{minutes}} Min. (Raster {{slot}} Min.)",
+      "customerBadge": "Kunden: {{count}} Min.",
       "bookable": "Online buchbar",
       "bookableBadge": "Online",
       "inactiveBadge": "Inaktiv",

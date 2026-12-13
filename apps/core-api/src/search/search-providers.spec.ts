@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import ts from 'typescript';
+import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../custom-fields/custom-fields.constants.js';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
 import { createSearchProviders } from './search-providers.js';
@@ -68,6 +69,8 @@ function provider(
 ): SearchProvider {
   return providers.find((p) => p.type === type)!;
 }
+
+const NO_CUSTOM_FIELDS = { findMany: jest.fn().mockResolvedValue([]) };
 
 const REPO_ROOT = fs.existsSync(path.resolve(process.cwd(), 'locales'))
   ? process.cwd()
@@ -568,8 +571,13 @@ function assertProviderQueryContract(
       );
     }
     // AUT-1248: the similarity candidate query reads a bounded window, ranked and cut to the limit in memory.
+    // AUT-2191: the searchable custom-field definition lookup is bounded by the per-entity field cap.
     if (
       call.args?.take !== limit &&
+      !(
+        call.model === 'customFieldDefinition' &&
+        call.args?.take === MAX_CUSTOM_FIELDS_PER_ENTITY
+      ) &&
       !(
         call.args?.take === FUZZY_CANDIDATE_LIMIT &&
         isFragmentCandidateWhere(call.args?.where)
@@ -722,7 +730,9 @@ describe('createSearchProviders (registry guards)', () => {
         ctx(fixture.q),
       );
       assertProviderQueryContract(p, callsA, 'tenant-a', 5);
-      for (const call of callsA) {
+      for (const call of callsA.filter(
+        (c) => c.model !== 'customFieldDefinition',
+      )) {
         expect(call.model).toBe(fixture.model);
         expect(call.args.orderBy.at(-1)).toEqual({ id: 'asc' });
       }
@@ -1049,10 +1059,70 @@ describe('customer provider and the TECH restriction', () => {
 });
 
 describe('vehicle providers and the shared plate normaliser', () => {
+  it('AUT-2191: scopes the definition lookup to tenant, VEHICLE and searchable fields and matches their values', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const definitionFindMany = jest.fn().mockResolvedValue([
+      {
+        key: 'schluessel',
+        type: 'TEXT',
+        options: null,
+        archived: false,
+        searchable: true,
+      },
+    ]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: { findMany: definitionFindMany },
+      } as never),
+      'vehicle',
+    ).search(ctx('Brett 17'));
+    expect(definitionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-a',
+          entity: 'VEHICLE',
+          searchable: true,
+          tenant: { custom_fields_enabled: true },
+        }),
+      }),
+    );
+    const containsWhere = findMany.mock.calls
+      .map(([args]) => args.where)
+      .find((where) => JSON.stringify(where).includes('custom_fields'));
+    expect(containsWhere).toMatchObject({ tenant_id: 'tenant-a' });
+    expect(containsWhere.OR).toContainEqual({
+      custom_fields: {
+        path: ['schluessel'],
+        string_contains: 'Brett 17',
+        mode: 'insensitive',
+      },
+    });
+  });
+
+  it('AUT-2191: adds no custom field clause when no field is searchable', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'vehicle',
+    ).search(ctx('Brett 17'));
+    expect(
+      findMany.mock.calls.some(([args]) =>
+        JSON.stringify(args.where).includes('custom_fields'),
+      ),
+    ).toBe(false);
+  });
+
   it('matches a plate typed with spaces, hyphens or dots on plate_normalized, exact and prefix only', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('w-12345.a'));
     const plateFilters = findMany.mock.calls
@@ -1071,7 +1141,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
   it('matches a VIN fragment of 6+ characters as prefix and suffix', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('zzz1kzaw123456'));
     const vinFilters = findMany.mock.calls.map(
@@ -1087,7 +1160,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
   it('does not search the VIN for fragments shorter than 6 characters', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('4711a'));
     for (const [{ where }] of findMany.mock.calls) {
@@ -1098,7 +1174,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
   it('also searches make and model for plate-shaped input such as X5', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('X5'));
     const { where } = findMany.mock.calls[0][0];
@@ -1118,7 +1197,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
     const vehicleFind = jest.fn().mockResolvedValue([]);
     const stockFind = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany: vehicleFind } } as never),
+      createSearchProviders({
+        vehicle: { findMany: vehicleFind },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('golf'));
     await provider(
@@ -1135,7 +1217,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
 
   it('returns no dealer stock without an authorized active site', async () => {
     const findMany = jest.fn();
-    const providers = createSearchProviders({ vehicle: { findMany } } as never);
+    const providers = createSearchProviders({
+      vehicle: { findMany },
+      customFieldDefinition: NO_CUSTOM_FIELDS,
+    } as never);
     const noActive = ctx('golf', {
       siteScope: { activeSiteId: null, siteIds: ['site-a'] },
     });
@@ -1525,6 +1610,7 @@ describe('external id (incadea) matching and new providers', () => {
     const vehHits = await provider(
       createSearchProviders({
         vehicle: { findMany: vehFindMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
         externalIdMapping: { findMany: vehExtFindMany },
       } as never),
       'vehicle',
@@ -2197,7 +2283,10 @@ describe('fuzzy matching (AUT-1248)', () => {
       },
     ]);
     const results = await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('W 12845 A'));
     expect(results).toMatchObject([{ id: 'v1', fuzzy: true }]);

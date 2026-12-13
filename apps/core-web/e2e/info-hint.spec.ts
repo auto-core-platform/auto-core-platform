@@ -30,7 +30,8 @@ const pages = [
     path: '/settings/margin-rules',
     ready: (page: Page) => expect(page.getByRole('heading', { level: 1, name: deSettings.tabs.marginRules })).toBeVisible(),
     mock: mockSettings,
-    rows: (page: Page) => page.getByRole('row', { name: /^.*Regel \d/ }),
+    // Table rows from 1280px up, cards below (AUT-2180).
+    rows: (page: Page) => page.locator('tr, [data-testid="margin-rule-card"]').filter({ hasText: /Regel \d/ }),
     label: deSettings.marginRules.activeRules.infoAria,
     text: deSettings.marginRules.activeRules.description,
   },

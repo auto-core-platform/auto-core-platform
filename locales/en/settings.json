@@ -268,7 +268,11 @@
       "created": "Brand created",
       "saveFailed": "Failed to save brand",
       "deleted": "Brand deleted",
-      "deleteFailed": "Failed to delete brand"
+      "deleteFailed": "Failed to delete brand",
+      "deactivated": "Brand deactivated",
+      "activated": "Brand activated",
+      "merged": "Brands merged",
+      "mergeFailed": "Brands could not be merged"
     },
     "table": {
       "logo": "Logo",
@@ -282,7 +286,11 @@
       "deleteCancel": "Cancel",
       "deleteAction": "Delete",
       "editAria": "Edit brand {{name}}",
-      "deleteAria": "Delete brand {{name}}"
+      "deleteAria": "Delete brand {{name}}",
+      "inactiveBadge": "Inactive",
+      "deactivateAria": "Deactivate brand {{name}}",
+      "activateAria": "Activate brand {{name}}",
+      "mergeAria": "Merge brand {{name}}"
     },
     "combobox": {
       "loading": "Loading...",
@@ -297,6 +305,22 @@
       "loading": "Loading brands...",
       "placeholder": "Select supported brands...",
       "removeAria": "Remove {{name}}"
+    },
+    "filters": {
+      "search": "Search brands…",
+      "typeAria": "Filter by type",
+      "typeAll": "All types",
+      "empty": "No brand found."
+    },
+    "merge": {
+      "title": "Merge {{name}}",
+      "hintLabel": "About merging",
+      "info": "All links move to the target brand. {{name}} is kept as an alias and deleted. This cannot be undone.",
+      "a11y": "Combine spelling variants into one brand.",
+      "target": "Merge into",
+      "targetPlaceholder": "Choose target brand…",
+      "cancel": "Cancel",
+      "action": "Merge"
     }
   },
   "storageLocations": {
@@ -367,13 +391,15 @@
     "createButton": "Margin rule",
     "priceJump": {
       "title": "Price jump threshold",
+      "infoText": "Warning in the price list import when the selling price changes by more than this value.",
+      "infoAria": "Show threshold hint",
       "label": "Threshold (%)",
       "save": "Save threshold",
       "toastUpdated": "Price jump threshold updated",
       "toastSaveFailed": "Could not save threshold"
     },
     "activeRules": {
-      "title": "Active rules",
+      "title": "Rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
       "infoAria": "Show evaluation rule",
       "appliesTo": "Applies to: price list import, creating/editing items, stock receipt."
@@ -498,9 +524,10 @@
       "scopes": "Scopes",
       "status": "Status",
       "lastUsed": "Last used",
-      "expires": "Expires"
+      "expires": "Expires",
+      "revocation": "Revocation"
     },
-    "revoke": "Revoke",
+    "revoke": "Revoke key…",
     "createDialog": {
       "title": "New API key",
       "description": "Choose a name and the read scopes this key may use.",
@@ -608,7 +635,16 @@
       "graceDays_other": "{{count}} days",
       "submit": "Renew",
       "renewing": "Renewing…"
-    }
+    },
+    "filter": {
+      "label": "Filter by status",
+      "ACTIVE": "Active",
+      "EXPIRED": "Expired",
+      "REVOKED": "Revoked",
+      "empty": "No keys in this view."
+    },
+    "revokedAt": "Revoked on {{date}}",
+    "revokedByAt": "Revoked on {{date}} by {{user}}"
   },
   "scanner": {
     "infoLabel": "Notes on autoscan",
@@ -966,6 +1002,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "noUpcoming": "No upcoming holidays.",
       "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
       "columns": {
@@ -975,6 +1012,10 @@
         "hours": "Hours",
         "source": "Source"
       },
+      "sourceImported": "Imported ({{country}})",
+      "sourceManual": "Manual",
+      "coveredUntil": "Holidays stored until {{date}}. Import again afterwards.",
+      "empty": "No holidays stored yet.",
       "yes": "Yes",
       "no": "No",
       "closedLabel": "Closed",
@@ -1948,6 +1989,9 @@
       "templateFields": "Template fields: {{fields}}",
       "noSources": "Create a source under \"Source systems\" first.",
       "manageSources": "Manage source systems",
+      "templateRequired": "Required fields: {{fields}}",
+      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },
     "sources": {
@@ -2404,6 +2448,7 @@
     "events": {
       "title": "Events",
       "info": "Only the chosen events are sent. Without your own choice, the default for your role applies.",
+      "saved": "Saved.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2433,6 +2478,7 @@
       "from": "From",
       "to": "To",
       "saved": "Quiet hours saved.",
+      "sameTimes": "Start and end must differ.",
       "saveFailed": "Quiet hours could not be saved."
     },
     "test": {
@@ -2503,6 +2549,8 @@
     "archivedBadge": "Archived",
     "personalDataBadge": "Personal data",
     "technicalBadge": "Technical only",
+    "searchableBadge": "Searchable",
+    "columnBadge": "Column",
     "entities": {
       "CUSTOMER": "Customers",
       "VEHICLE": "Vehicles"
@@ -2534,6 +2582,11 @@
       "purpose": "Purpose (required)",
       "purposePlaceholder": "Why is this field collected?",
       "personalData": "Personal data (Art. 15 / erasure)",
+      "display": "Display",
+      "displayInfoAria": "Where the field appears",
+      "displayHint": "The field appears in the detail view, as a list column and filter, and in the CSV export (visible columns only).",
+      "searchable": "Find in search (list and Ctrl+K)",
+      "showAsColumn": "Show as column",
       "customerPersonalReviewHint": "Please verify that this customer field truly contains no personal data (e.g. via the link to the customer).",
       "vehiclePersonalReviewHint": "Please verify that this vehicle field truly contains no personal data (e.g. via plate number or owner link).",
       "art9Confirm": "I explicitly confirm that no special-category personal data (GDPR Art. 9) will be stored in this field.",
@@ -2586,6 +2639,9 @@
       "empty": "No appointment types",
       "name": "Name",
       "duration": "Duration (min)",
+      "durationRange": "Allowed: {{min}}–{{max}} min",
+      "customerDuration": "Customers see {{minutes}} min (grid {{slot}} min)",
+      "customerBadge": "Customers: {{count}} min",
       "bookable": "Bookable online",
       "bookableBadge": "Online",
       "inactiveBadge": "Inactive",

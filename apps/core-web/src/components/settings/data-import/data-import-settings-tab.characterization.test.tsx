@@ -421,7 +421,10 @@ describe('DataImportSettingsTab characterization', () => {
       renderImportSettingsTab()
 
       fireEvent.click(screen.getByRole('button', { name: di.source.templateFieldsInfo }))
-      expect(screen.getByText(di.source.templateFields.replace('{{fields}}', 'external_id'))).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateFields.replace('{{fields}}', 'Kunden-Nr'))).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateRequired.replace('{{fields}}', 'Kunden-Nr'))).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateAllowedValues)).toBeInTheDocument()
+      expect(screen.getByText(di.source.templateDateFormat)).toBeInTheDocument()
     })
 
     it('downloads the CSV template of the selected entity type', async () => {

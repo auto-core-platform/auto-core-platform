@@ -48,6 +48,7 @@ function storedKey(overrides: Record<string, unknown> = {}) {
     revoked_at: null,
     replaced_by_key_id: null,
     created_by: { email: 'owner@example.test' },
+    revoked_by: null,
     ...overrides,
   };
 }
@@ -636,7 +637,13 @@ describe('TenantApiKeyService', () => {
       const { service, tenantApiKey, transactionClient, audit } = createHarness(ownerUser());
       tenantApiKey.findFirst.mockResolvedValue(storedKey());
       tenantApiKey.updateMany.mockResolvedValue({ count: 1 });
-      tenantApiKey.findFirstOrThrow.mockResolvedValue(storedKey({ revoked_at: NOW }));
+      tenantApiKey.findFirstOrThrow.mockResolvedValue(
+        storedKey({
+          revoked_at: NOW,
+          revoked_by_user_id: DB_USER_ID,
+          revoked_by: { email: 'admin@example.test' },
+        }),
+      );
 
       const result = await service.revoke(KEY_ID, NOW);
 
@@ -649,6 +656,8 @@ describe('TenantApiKeyService', () => {
         transactionClient,
       );
       expect(result.status).toBe('REVOKED');
+      expect(result.revokedAt).toBe(NOW);
+      expect(result.revokedByEmail).toBe('admin@example.test');
     });
 
     it('is idempotent for a key that is already revoked: no write and no second audit entry', async () => {

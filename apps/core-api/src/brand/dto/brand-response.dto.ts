@@ -13,6 +13,9 @@ export class BrandResponseDto {
   @ApiProperty()
   isPartManufacturer!: boolean;
 
+  @ApiProperty()
+  isActive!: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   logoUrl?: string | null;
 

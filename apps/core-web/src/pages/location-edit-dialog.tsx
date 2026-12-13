@@ -6,11 +6,11 @@ import { useUpdateLocation, type LocationType, type StorageLocation } from '@/ap
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { flattenLocations } from './use-location-create-form'
+import { LocationTextInput, locationFieldErrorsFromApi, type LocationFieldErrors } from './location-text-field'
 
 // Mirrors the hierarchy rules of the API (location-hierarchy.helpers.ts).
 const ALLOWED_PARENT_TYPES: Partial<Record<LocationType, readonly LocationType[]>> = {
@@ -36,6 +36,7 @@ interface LocationEditDialogProps {
 function EditForm({ location, tree, onClose }: { location: StorageLocation; tree: StorageLocation[]; onClose: () => void }) {
     const { t } = useTranslation(['settings', 'common'])
     const updateMutation = useUpdateLocation()
+    const [fieldErrors, setFieldErrors] = React.useState<LocationFieldErrors>({})
     const [name, setName] = React.useState(location.name)
     const [code, setCode] = React.useState(location.code)
     const [parentId, setParentId] = React.useState(location.parent_id ?? '')
@@ -59,20 +60,28 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
             toast.success(t('storageLocations.toast.updated'))
             onClose()
         } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('storageLocations.toast.updateFailed')))
+            const fromApi = locationFieldErrorsFromApi(error)
+            setFieldErrors(fromApi)
+            if (Object.keys(fromApi).length === 0) toast.error(getErrorMessage(error, t('storageLocations.toast.updateFailed')))
         }
     }
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-                <label htmlFor="location-edit-name" className="text-sm font-medium">{t('storageLocations.form.name')}</label>
-                <Input id="location-edit-name" value={name} onChange={e => setName(e.target.value)} required />
-            </div>
-            <div className="space-y-2">
-                <label htmlFor="location-edit-code" className="text-sm font-medium">{t('storageLocations.form.code')}</label>
-                <Input id="location-edit-code" value={code} onChange={e => setCode(e.target.value)} required />
-            </div>
+            <LocationTextInput
+                id="location-edit-name"
+                label={t('storageLocations.form.name')}
+                value={name}
+                errorCode={fieldErrors.name}
+                onChange={value => { setName(value); setFieldErrors(prev => ({ ...prev, name: undefined })) }}
+            />
+            <LocationTextInput
+                id="location-edit-code"
+                label={t('storageLocations.form.code')}
+                value={code}
+                errorCode={fieldErrors.code}
+                onChange={value => { setCode(value); setFieldErrors(prev => ({ ...prev, code: undefined })) }}
+            />
             <div className="space-y-2">
                 <label htmlFor="location-edit-parent" className="text-sm font-medium">{t('storageLocations.form.parent')}</label>
                 <Select value={parentId} onValueChange={setParentId} disabled={isRoot}>

@@ -64,6 +64,14 @@ export class OnlineBookingSettingsResponseDto {
   })
   openRequestCount!: number;
 
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'Slot grid of the site in minutes; customers see durations rounded up to it. Null while online booking is off',
+  })
+  slotMinutes!: number | null;
+
   @ApiProperty({ nullable: true, type: String })
   publicSlug!: string | null;
 

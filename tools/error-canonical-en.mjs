@@ -192,6 +192,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The VAT ID is invalid. Use the country prefix, for example ATU12345678.',
   VENDOR_COUNTRY_INVALID:
     'The country is invalid. Use a two-letter code such as AT or DE.',
+  PUSH_QUIET_HOURS_EQUAL:
+    'Start and end of the quiet hours must differ. Choose different times.',
   WORKSHOP_HOLIDAY_REGION_INVALID:
     'The holiday country or region is invalid. Choose a region of the selected country.',
   CUSTOMER_VAT_ID_INVALID:
@@ -211,6 +213,9 @@ export const CANONICAL_EN_MESSAGES = {
   REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
   REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
   REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
+  LOCATION_VALIDATION_FAILED: 'Some fields are invalid.',
+  LOCATION_FIELD_BLANK: 'The field must not be blank.',
+  LOCATION_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:

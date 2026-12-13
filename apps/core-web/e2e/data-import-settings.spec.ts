@@ -445,6 +445,24 @@ test.describe('Data import settings wizard', () => {
     expect(failedImportCalls).toEqual([])
   })
 
+  test('AUT-2210: template hint lists required fields and allowed values at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.templateFieldsInfo }).click()
+
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateRequired.replace('{{fields}}', 'Kunden-Nr'))).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateAllowedValues)).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.source.templateDateFormat)).toBeVisible()
+    await testInfo.attach('data-import-template-hint-allowed-values-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('error-rows path: filter and download errors CSV', async ({ page }) => {
     await installSettingsShellMocks(page)
     await installImportMocks(page, {
