@@ -15,6 +15,7 @@ import type { AccountingExportBlockerCode } from './accounting-export.types.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import { BMD_STEUERCODE_KEY_BY_TAX_RATE } from './bmd-format.constants.js';
 import { RZL_STEUERCODE_KEY_BY_TAX_RATE } from './rzl-format.constants.js';
+import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
 
 export type AccountingExportRuleIssue = {
   code: AccountingExportBlockerCode;
@@ -43,11 +44,13 @@ export type AccountingExportAllocationRules = {
   roundingAccount?: string;
   roundingSteuercode?: string;
   stockAdjustmentAccount?: string;
-  /** DATEV with an expense account only: AT profiles have no Vorsteuer codes yet, and a profile without the account keeps its export as before. */
+  /** DATEV and RZL with an expense account (AUT-1541, AUT-2430); BMD has no incoming-bill layout. Other profiles show their bills as blocked. */
   supportsPurchaseInvoices?: boolean;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
   taxRateIssue(taxRate: string): AccountingExportRuleIssue | null;
+  /** Whether the profile can book the input tax of an incoming bill at this rate (DATEV: 19/7/0 %; RZL: configured Steuercode). */
+  purchaseTaxRateSupported(taxRate: string): boolean;
   /** Whether the profile's file can carry this booking-row text (document number, booking text). */
   textRule(value: string): boolean;
   /** Optional per-allocation check for text the export file cannot carry. */
@@ -73,6 +76,8 @@ export function buildDatevAllocationRules(
       vatAccount: marginScheme?.vatAccount ?? null,
     },
     taxRateIssue: () => null,
+    purchaseTaxRateSupported: (taxRate) =>
+      DATEV_INPUT_TAX_KEY_BY_RATE.has(Number(taxRate).toFixed(2)),
     // DATEV: quoteDatevField + assertDatevEncodable accept what RZL accepts. Slightly stricter
     // (empty text and the 60-char-truncated original invoice number), so it can only over-block, never throw.
     textRule: isRzlSafeText,
@@ -146,6 +151,13 @@ function buildAtStandardVatRules(
         }
       }
       return null;
+    },
+    purchaseTaxRateSupported(taxRate) {
+      if (name !== 'RZL') {
+        return false;
+      }
+      const key = profile.steuercodeKeyByRate.get(Number(taxRate).toFixed(2));
+      return Boolean(key && steuercodes[key]?.trim());
     },
     taxRateIssue(taxRate) {
       const normalized = Number(taxRate).toFixed(2);
@@ -228,5 +240,11 @@ export function allocationRulesForProfile(
     };
   }
   const { rzl } = parseAccountingProfileSerializerParams(serializerParams);
-  return { ...buildRzlAllocationRules(rzl?.steuercodes ?? {}), ...rounding };
+  return {
+    ...buildRzlAllocationRules(rzl?.steuercodes ?? {}),
+    ...rounding,
+    ...(rounding.purchaseExpenseAccount
+      ? { supportsPurchaseInvoices: true }
+      : {}),
+  };
 }

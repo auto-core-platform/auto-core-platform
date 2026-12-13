@@ -20,6 +20,8 @@ export const ACCOUNTING_EXPORT_BLOCKER_CODES = [
   'CANCELLED_DOCUMENT',
   'INACTIVE_SITE_BLOCKED',
   'MISSING_CREDITOR_ACCOUNT',
+  'PURCHASE_PROFILE_UNSUPPORTED',
+  'PURCHASE_TAX_RATE_UNSUPPORTED',
 ] as const satisfies readonly AccountingExportBlockerCode[];
 
 // Compile-time guard: a code added to the union in accounting-export.types.ts

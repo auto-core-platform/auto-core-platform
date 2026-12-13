@@ -19,7 +19,30 @@ const BILLS = [
   bill('pi-creditor', 'LR-2026-002', { status: 'BLOCKED', blockerCode: 'MISSING_CREDITOR_ACCOUNT' }),
 ];
 
+const UNSUPPORTED_BILLS = [
+  bill('pi-profile', 'ER-2026-0001', { status: 'BLOCKED', blockerCode: 'PURCHASE_PROFILE_UNSUPPORTED' }),
+  bill('pi-rate', 'ER-2026-0002', { status: 'BLOCKED', blockerCode: 'PURCHASE_TAX_RATE_UNSUPPORTED' }),
+];
+
 test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
+  test('WHEN the profile or tax rate cannot carry bills THEN they are blocked with reason and next step, not left out (AUT-2430)', async ({ page }, testInfo) => {
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, UNSUPPORTED_BILLS);
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
+
+    const profileRow = page.getByRole('row', { name: /ER-2026-0001/ });
+    await expect(profileRow.getByText('Profil ohne Eingangsrechnungen')).toBeVisible();
+    const rateRow = page.getByRole('row', { name: /ER-2026-0002/ });
+    await expect(rateRow.getByText('Steuersatz ohne Vorsteuerschlüssel')).toBeVisible();
+    await expect(rateRow.getByRole('link', { name: 'Exportprofil öffnen' })).toBeVisible();
+    await testInfo.attach('purchase-bills-unsupported-blocked-de-desktop', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
+
   test('WHEN bills are posted THEN they are listed as Eingangsrechnung with vendor and credit amount', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, BILLS);
     await page.goto(READINESS_URL);
@@ -51,6 +74,24 @@ test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
 
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 900 }, hasTouch: true });
+
+    test('WHEN opened at 375px THEN an unsupported-profile bill shows its reason and a 44px link to the export profile (AUT-2430)', async ({ page }, testInfo) => {
+      await mockAccountingReadinessPage(page, UNSUPPORTED_BILLS);
+      await page.goto(READINESS_URL);
+      await page.waitForLoadState('networkidle');
+
+      const card = page.getByText('ER-2026-0001').locator('xpath=ancestor::*[.//a[normalize-space()="Exportprofil öffnen"]][1]');
+      await expect(card.getByText('Profil ohne Eingangsrechnungen')).toBeVisible();
+      await card.getByText('Was tun?').tap();
+      await expect(card.getByText(/Aufwandskonto für Eingangsrechnungen hinterlegen/)).toBeVisible();
+      const link = card.getByRole('link', { name: 'Exportprofil öffnen' });
+      await link.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await testInfo.attach('purchase-bills-unsupported-profile-card-de-375', {
+        body: await card.screenshot(),
+        contentType: 'image/png',
+      });
+    });
 
     test('WHEN opened at 375px THEN a blocked bill shows its reason and a 44px link to fix it', async ({ page }, testInfo) => {
       await mockAccountingReadinessPage(page, BILLS);

@@ -8184,7 +8184,9 @@
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
-                "MISSING_CREDITOR_ACCOUNT"
+                "MISSING_CREDITOR_ACCOUNT",
+                "PURCHASE_PROFILE_UNSUPPORTED",
+                "PURCHASE_TAX_RATE_UNSUPPORTED"
               ]
             }
           },
@@ -41893,7 +41895,9 @@
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
-              "MISSING_CREDITOR_ACCOUNT"
+              "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_PROFILE_UNSUPPORTED",
+              "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
           },
           "documentCount": {
@@ -41985,7 +41989,9 @@
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
-              "MISSING_CREDITOR_ACCOUNT"
+              "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_PROFILE_UNSUPPORTED",
+              "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
           },
           "message": {

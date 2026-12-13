@@ -157,7 +157,6 @@ export async function buildValidatedExportContext(
     dto.legalEntityId,
     dateFrom,
     dateTo,
-    allocationRulesForProfile(profile.profile_code, profile.serializer_params),
   );
   await assertCompleteAccountingExportScope(
     prisma,

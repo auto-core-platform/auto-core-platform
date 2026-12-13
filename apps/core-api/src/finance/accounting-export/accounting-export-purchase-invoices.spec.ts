@@ -31,6 +31,10 @@ const D = (value: string) => new Prisma.Decimal(value);
 const RULES = allocationRulesForProfile(null, {
   purchaseExpenseAccount: '3400',
 });
+const RZL_RULES = allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+  purchaseExpenseAccount: '3400',
+  rzl: { firmNumber: '1', steuercodes: { vat20: '1' } },
+});
 
 function line(
   id: string,
@@ -128,6 +132,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   it('blocks a bill whose vendor has no numeric creditor account, with the vendor named', () => {
     const blockers = collectBlockersForPurchaseInvoice(
       bill({ vendor: { name: 'Teile GmbH', account_number: ' ' } }),
+      RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
       'MISSING_CREDITOR_ACCOUNT',
@@ -141,6 +146,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   it('blocks a bill whose vendor has no creditor account at all (null)', () => {
     const blockers = collectBlockersForPurchaseInvoice(
       bill({ vendor: { name: 'Teile GmbH', account_number: null } }),
+      RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
       'MISSING_CREDITOR_ACCOUNT',
@@ -288,33 +294,42 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ).toHaveLength(1);
     });
 
-    it('does not load bills for RZL profiles, which have no input-tax codes yet', async () => {
-      const { prisma, purchaseInvoiceFindMany } = prismaWith(
-        [bill()],
+    it('books a 20 % bill for an RZL profile with an expense account: Steuercode from the rate, no DATEV key', async () => {
+      const { prisma } = prismaWith(
+        [bill({ lines: [line('l-1', '20', '100.00')] })],
         ['le-1'],
       );
-
       const candidates = await loadAccountingExportCandidates(
         prisma,
         't',
         'le-1',
         from,
         to,
-        buildRzlAllocationRules({ vat20: '1' }),
+        RZL_RULES,
       );
-
-      expect(candidates).toEqual([]);
-      expect(purchaseInvoiceFindMany).not.toHaveBeenCalled();
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].blockers).toEqual([]);
+      expect(candidates[0].rows).toEqual([
+        expect.objectContaining({
+          polarity: 'H',
+          taxRate: '20.00',
+          gross: '120.00',
+          debtorAccount: '70001',
+          revenueAccount: '3400',
+          buKey: null,
+        }),
+      ]);
     });
 
-    it('keeps an existing DATEV export generatable: no expense account, no bills loaded, no blockers', async () => {
-      const { prisma, purchaseInvoiceFindMany } = prismaWith(
-        [bill()],
-        ['le-1'],
-      );
+    it('shows bills as blocked when the profile cannot carry them, never silently left out', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1']);
       for (const rules of [
         DATEV_ALLOCATION_RULES,
         allocationRulesForProfile(null, {}),
+        buildRzlAllocationRules({ vat20: '1' }),
+        allocationRulesForProfile('ACP-BMD-AT-EUR-1', {
+          purchaseExpenseAccount: '3400',
+        }),
       ]) {
         const candidates = await loadAccountingExportCandidates(
           prisma,
@@ -324,12 +339,15 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
           to,
           rules,
         );
-        expect(candidates).toEqual([]);
+        expect(candidates).toHaveLength(1);
+        expect(candidates[0].rows).toEqual([]);
+        expect(candidates[0].blockers.map((blocker) => blocker.code)).toEqual([
+          'PURCHASE_PROFILE_UNSUPPORTED',
+        ]);
       }
-      expect(purchaseInvoiceFindMany).not.toHaveBeenCalled();
     });
 
-    it('leaves out a bill with a VAT rate that has no input-tax key instead of blocking the export', async () => {
+    it('blocks a bill with a VAT rate that has no input-tax key, with the rate named', async () => {
       const { prisma } = prismaWith(
         [
           bill({ id: 'pi-20', lines: [line('l-1', '20', '100.00')] }),
@@ -345,8 +363,34 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         to,
         RULES,
       );
-      expect(candidates.map((candidate) => candidate.id)).toEqual(['pi-19']);
-      expect(candidates.flatMap((candidate) => candidate.blockers)).toEqual([]);
+      const byId = new Map(candidates.map((entry) => [entry.id, entry]));
+      expect(byId.size).toBe(2);
+      expect(byId.get('pi-20')?.rows).toEqual([]);
+      expect(byId.get('pi-20')?.blockers).toEqual([
+        expect.objectContaining({
+          code: 'PURCHASE_TAX_RATE_UNSUPPORTED',
+          message: expect.stringContaining('20.00%'),
+        }),
+      ]);
+      expect(byId.get('pi-19')?.blockers).toEqual([]);
+    });
+
+    it('blocks an RZL bill at a rate without configured Steuercode', async () => {
+      const { prisma } = prismaWith(
+        [bill({ lines: [line('l-1', '10', '100.00')] })],
+        ['le-1'],
+      );
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        't',
+        'le-1',
+        from,
+        to,
+        RZL_RULES,
+      );
+      expect(candidates[0].blockers.map((blocker) => blocker.code)).toEqual([
+        'PURCHASE_TAX_RATE_UNSUPPORTED',
+      ]);
     });
 
     it('leaves out a bill without purchase order in a multi-entity tenant and raises no blocker', async () => {
@@ -506,7 +550,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     const from = new Date('2026-03-01T00:00:00.000Z');
     const to = new Date('2026-03-31T00:00:00.000Z');
 
-    it('counts the site of a bill for a DATEV profile with an expense account', async () => {
+    it('counts the site of a bill', async () => {
       const { prisma } = scopePrisma();
       const sites = await listAccountingExportSites(
         prisma,
@@ -514,25 +558,22 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         'le-1',
         from,
         to,
-        RULES,
       );
       expect(sites).toEqual([
         { id: 's-9', code: 'X', name: 'Alt', isActive: false },
       ]);
     });
 
-    it('ignores the sites of bills for an RZL profile, so an inactive bill site does not refuse its export', async () => {
-      const { prisma, purchaseInvoiceFindMany } = scopePrisma();
+    it('counts the site of a bill whatever the profile, so a blocked bill stays in scope', async () => {
+      const { prisma } = scopePrisma();
       const sites = await listAccountingExportSites(
         prisma,
         't',
         'le-1',
         from,
         to,
-        buildRzlAllocationRules({ vat20: '1' }),
       );
-      expect(sites).toEqual([]);
-      expect(purchaseInvoiceFindMany).not.toHaveBeenCalled();
+      expect(sites).toHaveLength(1);
     });
   });
 });

@@ -1,6 +1,7 @@
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import type {
@@ -13,13 +14,6 @@ const EXPORTABLE_STATUSES: PurchaseInvoiceStatus[] = [
   PurchaseInvoiceStatus.POSTED,
   PurchaseInvoiceStatus.PAID,
 ];
-
-/** DATEV Vorsteuer keys for the German standard rates; a 0 % bill carries none. */
-const DATEV_INPUT_TAX_KEY_BY_RATE = new Map<string, string | null>([
-  ['19.00', '9'],
-  ['7.00', '8'],
-  ['0.00', null],
-]);
 
 const ACCOUNT_PATTERN = /^[0-9]{1,9}$/;
 
@@ -159,10 +153,37 @@ function blocker(
   };
 }
 
+/**
+ * Blockers of one incoming bill. A bill the profile cannot carry is shown as
+ * blocked with its reason, never left out silently (AUT-2430).
+ */
 export function collectBlockersForPurchaseInvoice(
   invoice: ExportPurchaseInvoice,
+  rules: AccountingExportAllocationRules,
 ): AccountingExportBlocker[] {
   const blockers: AccountingExportBlocker[] = [];
+  if (!rules.supportsPurchaseInvoices) {
+    blockers.push(
+      blocker(
+        invoice,
+        'PURCHASE_PROFILE_UNSUPPORTED',
+        'The export profile cannot export incoming bills. Set a purchase expense account in a DATEV or RZL profile.',
+      ),
+    );
+  } else {
+    const rates = [
+      ...new Set(invoice.lines.map((line) => line.tax_rate.toFixed(2))),
+    ].filter((rate) => !rules.purchaseTaxRateSupported(rate));
+    if (rates.length > 0) {
+      blockers.push(
+        blocker(
+          invoice,
+          'PURCHASE_TAX_RATE_UNSUPPORTED',
+          `VAT rate ${rates.join(', ')}% has no input tax key in the export profile.`,
+        ),
+      );
+    }
+  }
   if (!ACCOUNT_PATTERN.test((invoice.vendor.account_number ?? '').trim())) {
     blockers.push(
       blocker(
@@ -214,7 +235,11 @@ export function buildPurchaseInvoiceRows(
       gross: bucket.gross.toFixed(2),
       debtorAccount: (invoice.vendor.account_number ?? '').trim(),
       revenueAccount: expenseAccount,
-      buKey: DATEV_INPUT_TAX_KEY_BY_RATE.get(rate) ?? null,
+      // Only DATEV carries Vorsteuer keys; AT profiles resolve a Steuercode from the rate.
+      buKey:
+        rules.countryIso === 'DE'
+          ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(rate) ?? null)
+          : null,
       bookingText: `ER ${invoice.vendor_invoice_number}`.slice(0, 60),
     }));
 }
@@ -224,7 +249,7 @@ export function buildPurchaseInvoiceCandidate(
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
   const { invoice } = owned;
-  const blockers = collectBlockersForPurchaseInvoice(invoice);
+  const blockers = collectBlockersForPurchaseInvoice(invoice, rules);
   const date = invoice.invoice_date.toISOString().slice(0, 10);
   return {
     id: invoice.id,
@@ -254,12 +279,7 @@ export function buildPurchaseInvoiceCandidate(
   };
 }
 
-/**
- * Bills of one legal entity that the DATEV export can carry. Posted bills can no
- * longer be edited, so a bill with a rate that has no input-tax key (the default
- * line rate is 20 %) is left out instead of blocking the whole export. A bill
- * that no single legal entity owns is left out too.
- */
+/** Bills of one legal entity. A bill that no single legal entity owns cannot be assigned and is left out. */
 async function loadEntityPurchaseInvoices(
   prisma: PrismaService,
   tenantId: string,
@@ -273,16 +293,10 @@ async function loadEntityPurchaseInvoices(
     dateFrom,
     dateTo,
   );
-  return owned.filter(
-    (entry) =>
-      entry.legalEntityId === legalEntityId &&
-      entry.invoice.lines.every((line) =>
-        DATEV_INPUT_TAX_KEY_BY_RATE.has(line.tax_rate.toFixed(2)),
-      ),
-  );
+  return owned.filter((entry) => entry.legalEntityId === legalEntityId);
 }
 
-/** Candidates of one legal entity; none for profiles without incoming-bill support. */
+/** Candidates of one legal entity; profiles without incoming-bill support get them as blocked. */
 export async function loadPurchaseInvoiceCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -291,9 +305,6 @@ export async function loadPurchaseInvoiceCandidates(
   dateTo: Date,
   rules: AccountingExportAllocationRules,
 ): Promise<AccountingExportCandidate[]> {
-  if (!rules.supportsPurchaseInvoices) {
-    return [];
-  }
   const owned = await loadEntityPurchaseInvoices(
     prisma,
     tenantId,
