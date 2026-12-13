@@ -27,6 +27,18 @@ export function getDataTableColumnTitle(column: object): string | undefined {
   return columnTitles.get(column)
 }
 
+/** Gives the columns of `target` (same column ids, other column objects) the titles the visible `source` table shows. */
+export function copyDataTableColumnTitles<TData extends object>(
+  source: { getAllLeafColumns: () => Column<TData, unknown>[] },
+  target: { getAllLeafColumns: () => Column<TData, unknown>[] },
+) {
+  const byId = new Map(source.getAllLeafColumns().map((column) => [column.id, columnTitles.get(column)]))
+  for (const column of target.getAllLeafColumns()) {
+    const title = byId.get(column.id)
+    if (title) columnTitles.set(column, title)
+  }
+}
+
 // One click per step: none -> asc -> desc -> none.
 function cycleSorting<TData extends object, TValue>(column: Column<TData, TValue>) {
   const sorted = column.getIsSorted()
