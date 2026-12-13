@@ -335,6 +335,31 @@ function PeekTrigger({
   )
 }
 
+function canDragBooking(
+  booking: PlannerBooking,
+  flags: { isMoving: boolean; isDragging: boolean; noDrag: boolean },
+): boolean {
+  return (
+    isPlannerDragReschedulable(booking) &&
+    booking.occupancyKind === 'BOOKING' &&
+    !flags.isMoving &&
+    !flags.isDragging &&
+    !flags.noDrag
+  )
+}
+
+function shouldReserveTrigger(
+  booking: PlannerBooking,
+  flags: { canExtend: boolean; week: boolean; isDragging: boolean },
+): boolean {
+  return flags.canExtend && !flags.week && !flags.isDragging && hasExtendTrigger(booking)
+}
+
+/** Running cards cannot be moved; the card explains why (AUT-2074). */
+function isLockedRunning(booking: PlannerBooking, flags: { isDragging: boolean; noDrag: boolean }): boolean {
+  return booking.status === 'IN_PROGRESS' && !flags.noDrag && !flags.isDragging
+}
+
 export function PlannerBookingBlock({
   booking,
   style,
@@ -351,10 +376,9 @@ export function PlannerBookingBlock({
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
-  const reserveTrigger = canExtend && !week && !isDragging && hasExtendTrigger(booking)
+  const reserveTrigger = shouldReserveTrigger(booking, { canExtend, week: !!week, isDragging })
   const { t } = useTranslation('workshop')
-  const isDraggable =
-    isPlannerDragReschedulable(booking) && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging && !noDrag
+  const isDraggable = canDragBooking(booking, { isMoving, isDragging, noDrag })
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
@@ -375,7 +399,7 @@ export function PlannerBookingBlock({
       data-order-id={booking.orderId}
       data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
-      title={booking.status === 'IN_PROGRESS' && !noDrag && !isDragging ? t('planner.grid.lockedRunning') : undefined}
+      title={isLockedRunning(booking, { isDragging, noDrag }) ? t('planner.grid.lockedRunning') : undefined}
       className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
