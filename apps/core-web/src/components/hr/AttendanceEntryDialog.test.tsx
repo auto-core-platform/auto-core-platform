@@ -38,7 +38,36 @@ const event = {
 
 describe('AttendanceEntryDialog', () => {
   beforeEach(() => vi.clearAllMocks())
-  afterEach(() => cleanup())
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('AUT-2397 blocks a correction to a future time today with an error at the time field and sends nothing', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T10:00:00.000Z')) // 11:00 Vienna
+    render(
+      <AttendanceEntryDialog
+        target={{ mode: 'correct', event: { ...event, occurredAt: '2026-12-04T05:00:00.000Z', source: 'SELF', needsReview: false } }}
+        timezone='Europe/Vienna'
+        onClose={vi.fn()}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '12:30' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Tippfehler' } })
+
+    expect(screen.getByText(deHr.clock.entry.timeInFuture)).toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.clock.entry.time)).toHaveAttribute('aria-invalid', 'true')
+    const submit = screen.getByRole('button', { name: deHr.clock.entry.correct.submit })
+    expect(submit).toBeDisabled()
+    fireEvent.submit(submit.closest('form') as HTMLFormElement)
+    expect(mocks.correct).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '11:00' } })
+    expect(screen.queryByText(deHr.clock.entry.timeInFuture)).not.toBeInTheDocument()
+    expect(submit).toBeEnabled()
+  })
 
   it('adds a missing CLOCK_OUT of yesterday with tenant time and a required note', () => {
     render(

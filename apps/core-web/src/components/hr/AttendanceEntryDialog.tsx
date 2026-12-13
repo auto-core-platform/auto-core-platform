@@ -22,7 +22,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
-import { isDraftComplete, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
+import { isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
@@ -68,12 +68,13 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
   const cancel = useCancelAttendanceEvent()
   const pending = punch.isPending || correct.isPending || cancel.isPending
   const withTime = target.mode !== 'cancel'
+  const timeInFuture = withTime && isOccurredAtInFuture(timezone, draft.date, draft.time)
   const patch = (next: Partial<AttendanceEntryDraft>) => setDraft((current) => ({ ...current, ...next }))
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     const occurredAt = withTime ? (toOccurredAt(timezone, draft.date, draft.time) ?? undefined) : undefined
-    if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt)) return
+    if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture) return
     const options = {
       onSuccess: () => {
         toast.success(t(`clock.entry.${target.mode}.success`))
@@ -121,11 +122,12 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
           </div>
           <div className='space-y-1 sm:col-span-2'>
             <label htmlFor='entry-date' className='text-sm font-medium'>{t('clock.entry.date')}</label>
-            <DateField id='entry-date' className='min-h-11' value={draft.date} onChange={(date) => patch({ date })} />
+            <DateField id='entry-date' className='min-h-11' value={draft.date} maxDate={todayInZone(timezone)} onChange={(date) => patch({ date })} />
           </div>
           <div className='space-y-1'>
             <label htmlFor='entry-time' className='text-sm font-medium'>{t('clock.entry.time')}</label>
-            <Input id='entry-time' type='time' className='min-h-11' value={draft.time} onChange={(event) => patch({ time: event.target.value })} />
+            <Input id='entry-time' type='time' className='min-h-11' value={draft.time} aria-invalid={timeInFuture || undefined} aria-describedby={timeInFuture ? 'entry-time-error' : undefined} onChange={(event) => patch({ time: event.target.value })} />
+            {timeInFuture ? <p id='entry-time-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.timeInFuture')}</p> : null}
           </div>
         </div>
       ) : null}
@@ -149,7 +151,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
           type='submit'
           className='min-h-11'
           variant={target.mode === 'cancel' ? 'destructive' : 'default'}
-          disabled={pending || !isDraftComplete(draft, withTime)}
+          disabled={pending || timeInFuture || !isDraftComplete(draft, withTime)}
         >
           {t(`clock.entry.${target.mode}.submit`)}
         </Button>

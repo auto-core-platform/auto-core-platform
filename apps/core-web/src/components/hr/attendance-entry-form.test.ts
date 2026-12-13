@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDraftComplete, toLocalParts, toOccurredAt } from './attendance-entry-form'
+import { isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt } from './attendance-entry-form'
 
 describe('attendance entry form helpers', () => {
   it('converts tenant wall-clock time to UTC across summer and winter time', () => {
@@ -23,5 +23,18 @@ describe('attendance entry form helpers', () => {
     expect(isDraftComplete({ ...draft, reason: 'Vergessen' }, true)).toBe(true)
     expect(isDraftComplete({ ...draft, time: '', reason: 'Falsch' }, true)).toBe(false)
     expect(isDraftComplete({ ...draft, time: '', reason: 'Falsch' }, false)).toBe(true)
+  })
+
+  it('flags times beyond now plus the 2 minute API tolerance, in the tenant zone', () => {
+    const now = new Date('2026-12-04T10:00:00.000Z') // 11:00 Vienna
+    expect(isOccurredAtInFuture('Europe/Vienna', '2026-12-04', '11:02', now)).toBe(false)
+    expect(isOccurredAtInFuture('Europe/Vienna', '2026-12-04', '11:03', now)).toBe(true)
+    expect(isOccurredAtInFuture('Europe/Vienna', '2026-12-04', '10:59', now)).toBe(false)
+    expect(isOccurredAtInFuture('Europe/Vienna', '2026-12-05', '00:00', now)).toBe(true)
+    expect(isOccurredAtInFuture('Europe/Vienna', '2026-12-04', '', now)).toBe(false)
+  })
+
+  it('names today in the tenant zone across UTC midnight', () => {
+    expect(todayInZone('Europe/Vienna', new Date('2026-12-04T23:30:00.000Z'))).toBe('2026-12-05')
   })
 })

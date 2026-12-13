@@ -206,6 +206,7 @@
       "time": "Time",
       "note": "Note",
       "reason": "Reason",
+      "timeInFuture": "Time is in the future",
       "close": "Cancel",
       "failed": "Could not save the entry",
       "add": {
