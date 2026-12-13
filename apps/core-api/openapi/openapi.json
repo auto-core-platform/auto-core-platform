@@ -9064,6 +9064,14 @@
         "operationId": "BrandController_findAll",
         "parameters": [
           {
+            "name": "includeInactive",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "isPartManufacturer",
             "required": true,
             "in": "query",
@@ -9182,6 +9190,46 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "Brand"
+        ]
+      }
+    },
+    "/api/brands/{id}/merge": {
+      "post": {
+        "operationId": "BrandController_merge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeBrandDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -33215,6 +33263,9 @@
           "isPartManufacturer": {
             "type": "boolean"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "logoUrl": {
             "type": "string",
             "nullable": true
@@ -33233,6 +33284,7 @@
           "name",
           "isVehicleMake",
           "isPartManufacturer",
+          "isActive",
           "createdAt",
           "updatedAt"
         ]
@@ -43143,10 +43195,25 @@
           "isPartManufacturer": {
             "type": "boolean"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "logoUrl": {
             "type": "string"
           }
         }
+      },
+      "MergeBrandDto": {
+        "type": "object",
+        "properties": {
+          "targetBrandId": {
+            "type": "number",
+            "description": "Brand that receives all links and the old name as alias"
+          }
+        },
+        "required": [
+          "targetBrandId"
+        ]
       },
       "CreateSalesOrderItemDto": {
         "type": "object",

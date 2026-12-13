@@ -268,7 +268,11 @@
       "created": "Marke angelegt",
       "saveFailed": "Marke konnte nicht gespeichert werden",
       "deleted": "Marke gelöscht",
-      "deleteFailed": "Marke konnte nicht gelöscht werden"
+      "deleteFailed": "Marke konnte nicht gelöscht werden",
+      "deactivated": "Marke deaktiviert",
+      "activated": "Marke aktiviert",
+      "merged": "Marken zusammengeführt",
+      "mergeFailed": "Marken konnten nicht zusammengeführt werden"
     },
     "table": {
       "logo": "Logo",
@@ -282,7 +286,11 @@
       "deleteCancel": "Abbrechen",
       "deleteAction": "Löschen",
       "editAria": "Marke {{name}} bearbeiten",
-      "deleteAria": "Marke {{name}} löschen"
+      "deleteAria": "Marke {{name}} löschen",
+      "inactiveBadge": "Inaktiv",
+      "deactivateAria": "Marke {{name}} deaktivieren",
+      "activateAria": "Marke {{name}} aktivieren",
+      "mergeAria": "Marke {{name}} zusammenführen"
     },
     "combobox": {
       "loading": "Laden…",
@@ -297,6 +305,22 @@
       "loading": "Marken werden geladen…",
       "placeholder": "Unterstützte Marken wählen…",
       "removeAria": "{{name}} entfernen"
+    },
+    "filters": {
+      "search": "Marken suchen…",
+      "typeAria": "Typ filtern",
+      "typeAll": "Alle Typen",
+      "empty": "Keine Marke gefunden."
+    },
+    "merge": {
+      "title": "{{name}} zusammenführen",
+      "hintLabel": "Info zum Zusammenführen",
+      "info": "Alle Verknüpfungen wechseln zur Zielmarke, {{name}} bleibt als Alias erhalten und wird gelöscht. Das lässt sich nicht rückgängig machen.",
+      "a11y": "Schreibvarianten zu einer Marke zusammenführen.",
+      "target": "Zusammenführen in",
+      "targetPlaceholder": "Zielmarke wählen…",
+      "cancel": "Abbrechen",
+      "action": "Zusammenführen"
     }
   },
   "storageLocations": {

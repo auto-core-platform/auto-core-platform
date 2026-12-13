@@ -113,7 +113,7 @@ describe('BrandService', () => {
         meta: { total: 1, page: 1, limit: 1, totalPages: 1 },
       });
       expect(mockRepository.findMany).toHaveBeenCalledWith({
-        where: { tenant_id: 'test-tenant-id' },
+        where: { tenant_id: 'test-tenant-id', isActive: true },
         orderBy: { name: 'asc' },
       });
     });
@@ -129,7 +129,7 @@ describe('BrandService', () => {
 
       expect(result).toEqual(paginatedResponse);
       expect(mockRepository.findManyPaginated).toHaveBeenCalledWith({
-        where: { tenant_id: 'test-tenant-id' },
+        where: { tenant_id: 'test-tenant-id', isActive: true },
         orderBy: { name: 'asc' },
         page: 1,
         limit: 10,
@@ -143,7 +143,11 @@ describe('BrandService', () => {
 
       expect(mockRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { tenant_id: 'test-tenant-id', isVehicleMake: true },
+          where: {
+            tenant_id: 'test-tenant-id',
+            isActive: true,
+            isVehicleMake: true,
+          },
         }),
       );
     });
@@ -155,9 +159,29 @@ describe('BrandService', () => {
 
       expect(mockRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { tenant_id: 'test-tenant-id', isPartManufacturer: false },
+          where: {
+            tenant_id: 'test-tenant-id',
+            isActive: true,
+            isPartManufacturer: false,
+          },
         }),
       );
+    });
+
+    it('hides inactive brands from pickers by default and shows them for settings', async () => {
+      mockRepository.findMany.mockResolvedValue([]);
+
+      await service.findAll();
+      await service.findAll({ includeInactive: true });
+
+      expect(mockRepository.findMany).toHaveBeenNthCalledWith(1, {
+        where: { tenant_id: 'test-tenant-id', isActive: true },
+        orderBy: { name: 'asc' },
+      });
+      expect(mockRepository.findMany).toHaveBeenNthCalledWith(2, {
+        where: { tenant_id: 'test-tenant-id' },
+        orderBy: { name: 'asc' },
+      });
     });
 
     it('returns empty array wrapped in PaginatedResult', async () => {
@@ -620,6 +644,143 @@ describe('BrandService', () => {
       mockPrisma.brand.findFirst.mockResolvedValue(null);
 
       await expect(service.remove(1)).rejects.toThrow(NotFoundException);
+    });
+  });
+  // ── merge (AUT-2150) ──────────────────────────────────────────────────
+
+  describe('merge', () => {
+    const source = {
+      id: 1,
+      name: 'Skoda',
+      normalized_name: 'skoda',
+      isVehicleMake: true,
+      isPartManufacturer: false,
+    };
+    const target = {
+      id: 2,
+      name: 'Škoda',
+      normalized_name: 'skoda2',
+      isVehicleMake: false,
+      isPartManufacturer: true,
+    };
+
+    function mockTx() {
+      const upd = () => ({
+        updateMany: jest.fn().mockResolvedValue({ count: 3 }),
+      });
+      const tx = {
+        vendor: {
+          findMany: jest.fn().mockResolvedValue([{ id: 'v1' }]),
+          update: jest.fn(),
+        },
+        catalogItem: upd(),
+        marginRule: upd(),
+        laborOperation: upd(),
+        laborPackage: upd(),
+        vehicle: upd(),
+        vehicleMakeAlias: {
+          ...upd(),
+          upsert: jest.fn(),
+        },
+        partsRequisition: upd(),
+        catalogOemConcernMake: {
+          count: jest.fn().mockResolvedValue(0),
+          deleteMany: jest.fn(),
+          updateMany: jest.fn(),
+        },
+        costBearerPayer: {
+          findMany: jest.fn().mockResolvedValue([{ cost_bearer: 'WARRANTY' }]),
+          deleteMany: jest.fn(),
+          updateMany: jest.fn(),
+        },
+        brand: {
+          delete: jest.fn(),
+          update: jest.fn().mockResolvedValue({ id: 2 }),
+        },
+      };
+      (mockPrisma as any).$transaction = jest.fn((fn: any) => fn(tx));
+      return tx;
+    }
+
+    it('moves all links, keeps the old name as alias and deletes the old brand', async () => {
+      mockPrisma.brand.findFirst
+        .mockResolvedValueOnce(source)
+        .mockResolvedValueOnce(target);
+      const tx = mockTx();
+
+      await service.merge(1, 2);
+
+      const relations: Array<[keyof typeof tx, string]> = [
+        ['catalogItem', 'brand_id'],
+        ['marginRule', 'brand_id'],
+        ['laborOperation', 'make_brand_id'],
+        ['laborPackage', 'make_brand_id'],
+        ['vehicle', 'make_brand_id'],
+        ['vehicleMakeAlias', 'brand_id'],
+        ['partsRequisition', 'vehicle_make_brand_id'],
+        ['catalogOemConcernMake', 'brand_id'],
+        ['costBearerPayer', 'brand_id'],
+      ];
+      for (const [relation, column] of relations) {
+        expect((tx[relation] as any).updateMany).toHaveBeenCalledWith({
+          where: { tenant_id: 'test-tenant-id', [column]: 1 },
+          data: { [column]: 2 },
+        });
+      }
+      expect(tx.vendor.update).toHaveBeenCalledWith({
+        where: { id: 'v1' },
+        data: {
+          supportedBrands: { connect: { id: 2 }, disconnect: { id: 1 } },
+        },
+      });
+      expect(tx.vehicleMakeAlias.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: {
+            tenant_id: 'test-tenant-id',
+            alias_normalized: 'skoda',
+            brand_id: 2,
+          },
+        }),
+      );
+      expect(tx.brand.delete).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(tx.brand.update).toHaveBeenCalledWith({
+        where: { id: 2 },
+        data: { isVehicleMake: true, isPartManufacturer: true },
+      });
+    });
+
+    it('drops source rows that collide with a target payer or OEM concern', async () => {
+      mockPrisma.brand.findFirst
+        .mockResolvedValueOnce(source)
+        .mockResolvedValueOnce(target);
+      const tx = mockTx();
+      tx.catalogOemConcernMake.count.mockResolvedValue(1);
+
+      await service.merge(1, 2);
+
+      expect(tx.catalogOemConcernMake.deleteMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'test-tenant-id', brand_id: 1 },
+      });
+      expect(tx.catalogOemConcernMake.updateMany).not.toHaveBeenCalled();
+      expect(tx.costBearerPayer.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'test-tenant-id',
+          brand_id: 1,
+          cost_bearer: { in: ['WARRANTY'] },
+        },
+      });
+    });
+
+    it('rejects merging a brand into itself', async () => {
+      await expect(service.merge(1, 1)).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws NotFoundException when the target does not exist', async () => {
+      mockPrisma.brand.findFirst
+        .mockResolvedValueOnce(source)
+        .mockResolvedValueOnce(null);
+
+      await expect(service.merge(1, 99)).rejects.toThrow(NotFoundException);
     });
   });
 });

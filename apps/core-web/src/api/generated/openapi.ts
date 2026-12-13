@@ -2781,6 +2781,22 @@ export interface paths {
         patch: operations["BrandController_update"];
         trace?: never;
     };
+    "/api/brands/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BrandController_merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders": {
         parameters: {
             query?: never;
@@ -10156,6 +10172,7 @@ export interface components {
             name: string;
             isVehicleMake: boolean;
             isPartManufacturer: boolean;
+            isActive: boolean;
             logoUrl?: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -13037,7 +13054,12 @@ export interface components {
             name?: string;
             isVehicleMake?: boolean;
             isPartManufacturer?: boolean;
+            isActive?: boolean;
             logoUrl?: string;
+        };
+        MergeBrandDto: {
+            /** @description Brand that receives all links and the old name as alias */
+            targetBrandId: number;
         };
         CreateSalesOrderItemDto: {
             /** Format: uuid */
@@ -27108,6 +27130,7 @@ export interface operations {
     BrandController_findAll: {
         parameters: {
             query: {
+                includeInactive: string;
                 isPartManufacturer: string;
                 isVehicleMake: string;
             };
@@ -27202,6 +27225,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateBrandDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandResponseDto"];
+                };
+            };
+        };
+    };
+    BrandController_merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeBrandDto"];
             };
         };
         responses: {
