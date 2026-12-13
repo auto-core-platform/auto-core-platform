@@ -196,6 +196,16 @@ describe('OnlineBookingSettingsTab', () => {
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
   })
 
+  it('opens the booking page in a new tab', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    const open = await screen.findByTestId('online-booking-link-open')
+    expect(open).toHaveAttribute('href', expect.stringContaining('/book/werkstatt-ab12cd'))
+    expect(open).toHaveAttribute('target', '_blank')
+    expect(open).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  })
+
   it('creates a type from the dialog', async () => {
     serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
     renderTab()

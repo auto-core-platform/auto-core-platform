@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { openAmount } from '../purchase/purchase-invoice-payment.helpers.js';
 
 import Decimal = Prisma.Decimal;
@@ -21,9 +22,9 @@ type PayableInput = {
   }[];
 };
 
-/** Start of today (UTC): a bill is overdue when it fell due before that day. */
-export function startOfUtcDay(now: Date): Date {
-  return new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+/** Start of today's Vienna calendar day as a date stamp: a bill is overdue when it fell due before that day (ADR-0045). */
+export function startOfViennaDay(now: Date): Date {
+  return new Date(`${calendarDateInTimeZone(now)}T00:00:00.000Z`);
 }
 
 /** Only posted bills are payable; a legacy PAID bill without payment rows is not open. */
@@ -36,7 +37,7 @@ export function payableOpenAmount(row: PayableInput): Decimal {
 export function isOverdue(row: PayableInput, now: Date): boolean {
   return (
     payableOpenAmount(row).gt(0) &&
-    row.due_date.getTime() < startOfUtcDay(now).getTime()
+    row.due_date.getTime() < startOfViennaDay(now).getTime()
   );
 }
 

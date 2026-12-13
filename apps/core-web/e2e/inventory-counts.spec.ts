@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { e2eCappedCountBody, e2eCursorPageBody } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockInventoryCount, createMockInventoryCountLine, createMockInventoryItem } from './utils/mock-factories'
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
@@ -110,7 +111,8 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     const key = `${request.method()} ${path || '/'}`
     mock.calls.push(key)
     if (options.fail) return route.fulfill(json({ code: 'INTERNAL_ERROR' }, 500))
-    if (key === 'GET /') return route.fulfill(json(initial ? [mock.count] : []))
+    if (key === 'GET /capped-count') return route.fulfill(json(e2eCappedCountBody(initial ? 1 : 0)))
+    if (key === 'GET /') return route.fulfill(json(e2eCursorPageBody(initial ? [mock.count] : [])))
     if (key === 'POST /') {
       mock.created.push(request.postDataJSON())
       if (options.rejectDate) return route.fulfill(json({ code: 'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE', ...options.rejectDate }, 400))
@@ -1242,6 +1244,81 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByText('IV-2026-0001').first()).toBeVisible()
     await expect(page.getByTestId('inventory-count-overdue')).toHaveCount(0)
     await attach(page, testInfo, 'inventory-counts-list-posted-not-overdue-de-1280')
+  })
+})
+
+test.describe('Inventory counts (AUT-2130): location picker for a location-subtree count', () => {
+  const stock = (countableStocks: number, children = 0) => ({ _count: { children, stocks: countableStocks + 2, countableStocks } })
+  const TREE = [
+    { id: 'lot', code: 'LOT', name: 'Vehicle Lot', type: 'warehouse', parent_id: null, ...stock(0) },
+    { id: 'a02', code: 'WH-VIE-01-A02', name: 'Regal A, Fach 02', type: 'bin', parent_id: 'wh', ...stock(3) },
+    { id: 'gen', code: 'WH-VIE-01-GEN', name: 'General Bin', type: 'bin', parent_id: 'wh', ...stock(0) },
+    { id: 'tire', code: 'WH-TIRE-01', name: 'Tire Hotel', type: 'warehouse', parent_id: null, ...stock(0, 1) },
+    { id: 'wh', code: 'WH-VIE-01', name: 'Main Showroom', type: 'warehouse', parent_id: null, ...stock(0, 3) },
+    { id: 'a01', code: 'WH-VIE-01-A01', name: 'Regal A, Fach 01', type: 'bin', parent_id: 'wh', ...stock(12) },
+  ]
+
+  async function openPicker(page: Page, locations: unknown[]) {
+    const mock = await mockCounts(page, null)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(locations) }),
+    )
+    await page.goto('/inventory-counts')
+    await page.getByRole('button', { name: T.list.newCount }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(T.create.scope).click()
+    await page.getByRole('option', { name: T.scope.LOCATION_SUBTREE, exact: true }).click()
+    await dialog.locator('#inventory-count-root').click()
+    return { mock, dialog }
+  }
+
+  test('happy path: options are sorted by code, nested below their warehouse, show positions, and an empty one is disabled', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    const { mock, dialog } = await openPicker(page, TREE)
+
+    const options = page.getByRole('option')
+    await expect(options).toHaveCount(6)
+    const texts = await options.allInnerTexts()
+    expect(texts.map((text) => text.split('\n')[0]?.split(' — ')[0])).toEqual(['LOT', 'WH-TIRE-01', 'WH-VIE-01', 'WH-VIE-01-A01', 'WH-VIE-01-A02', 'WH-VIE-01-GEN'])
+    await expect(options.nth(2)).toContainText(T.create.positions_other.replace('{{count}}', '15'))
+    await expect(options.nth(3)).toContainText(T.create.positions_other.replace('{{count}}', '12'))
+    await expect(options.nth(4)).toContainText(T.create.positions_other.replace('{{count}}', '3'))
+    await expect(options.nth(0)).toContainText(T.create.noStock)
+    await expect(options.nth(0)).toHaveAttribute('aria-disabled', 'true')
+    await expect(options.nth(5)).toHaveAttribute('aria-disabled', 'true')
+    await attach(page, testInfo, 'inventory-count-root-tree-de-1280')
+
+    await options.nth(3).click()
+    await dialog.getByRole('button', { name: T.create.submit }).click()
+    await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
+    expect(mock.created[0]).toMatchObject({ scope: 'LOCATION_SUBTREE', rootLocationId: 'a01' })
+    expect(flow.errors).toEqual([])
+  })
+
+  test('search narrows the list; an unknown term shows the empty state', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openPicker(page, TREE)
+    const search = page.getByPlaceholder(T.create.rootSearch)
+    await search.fill('a02')
+    await expect(page.getByRole('option')).toHaveCount(2)
+    await expect(page.getByRole('option').last()).toContainText('WH-VIE-01-A02')
+    await attach(page, testInfo, 'inventory-count-root-search-de-1280')
+
+    await search.fill('zzz')
+    await expect(page.getByText(T.create.rootEmpty)).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-root-empty-de-1280')
+  })
+
+  test('375 px: the picker has no horizontal overflow and 44 px rows', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openPicker(page, TREE)
+    await expect(page.getByRole('option')).toHaveCount(6)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    for (const box of await Promise.all((await page.getByRole('option').all()).map((option) => option.boundingBox()))) {
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+    }
+    await attach(page, testInfo, 'inventory-count-root-tree-de-375')
   })
 })
 
