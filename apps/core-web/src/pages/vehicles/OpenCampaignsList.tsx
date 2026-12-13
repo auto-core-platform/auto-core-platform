@@ -9,7 +9,11 @@ import { DataTableFetchError } from '@/components/data-table/data-table-states'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions } from '@/features/actions/vehicle-notice-actions'
+import {
+  createOpenCampaignsPagerActions,
+  createOpenCampaignsPlanningActions,
+  createOpenCampaignsResetAction,
+} from '@/features/actions/vehicle-notice-actions'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -330,6 +334,7 @@ function CampaignsStatus({
   const { t } = useTranslation('vehicles')
   const { t: tCommon } = useTranslation('common')
   const scope = useEmptyScope(f)
+  const reset = createOpenCampaignsResetAction(t)
   const filtered = isFiltered(f)
   if (isError) return <DataTableFetchError message={t('openCampaigns.loadFailed')} onRetry={onRetry} />
   if (isLoading) {
@@ -350,8 +355,13 @@ function CampaignsStatus({
   return (
     <Empty>
       <EmptyDescription>{scope ? t('openCampaigns.emptyFor', { scope }) : t('openCampaigns.emptyState')}</EmptyDescription>
-      <Button variant='outline' className='min-h-11' onClick={f.onReset}>
-        {t('openCampaigns.resetFilters')}
+      <Button
+        variant='outline'
+        className='min-h-11'
+        data-action-id={reset.id}
+        onClick={() => void reset.run(null, { onReset: f.onReset })}
+      >
+        {reset.label}
       </Button>
     </Empty>
   )

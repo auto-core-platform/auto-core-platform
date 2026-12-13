@@ -194,6 +194,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
   test('375px: "Offene Aktionen" names the filter in the empty state and resets it', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
+    await mockPageChrome(page)
     await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
       const hasCode = new URL(route.request().url()).searchParams.has('external_ref')
