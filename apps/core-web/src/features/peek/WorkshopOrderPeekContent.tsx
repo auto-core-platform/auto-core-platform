@@ -1,11 +1,13 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { TFunction } from 'i18next'
 
-import type { WorkshopOrder } from '@/api/types'
+import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
-import { formatDate } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
+import { EstimateStateBadge } from '@/components/workshop/EstimateStateBadge'
+import type { ReactNode } from 'react'
 
 export function workshopOrderToListRow(order: WorkshopOrder): WorkshopOrderListRow {
   return {
@@ -23,33 +25,113 @@ export function workshopOrderToListRow(order: WorkshopOrder): WorkshopOrderListR
   }
 }
 
+/** Net sum of all task lines of the order. */
+export function workshopOrderPeekTotal(order: WorkshopOrder): number {
+  return (order.tasks ?? []).reduce(
+    (sum, task) =>
+      sum + (task.lineItems ?? []).reduce((acc, line) => acc + line.qty * line.unitPrice, 0),
+    0,
+  )
+}
+
+/** Phone of the customer, else the callback number of the order; digits and `+` only for `tel:`. */
+export function workshopOrderPeekPhone(order: WorkshopOrder): { label: string; href: string } | null {
+  const label = (order.customer?.phone ?? order.callback_phone ?? '').trim()
+  if (!label) return null
+  return { label, href: `tel:${label.replace(/[^\d+]/g, '')}` }
+}
+
+function taskStatusLabel(t: TFunction<'workshop'>, status: WorkshopTask['status']): string {
+  const labels: Record<WorkshopTask['status'], string> = {
+    NOT_STARTED: t('orderCard.taskStatus.NOT_STARTED'),
+    IN_PROGRESS: t('orderCard.taskStatus.IN_PROGRESS'),
+    WAITING_PARTS: t('orderCard.taskStatus.WAITING_PARTS'),
+    WAITING_CUSTOMER: t('orderCard.taskStatus.WAITING_CUSTOMER'),
+    PAUSED: t('orderCard.taskStatus.PAUSED'),
+    DONE: t('orderCard.taskStatus.DONE'),
+  }
+  return labels[status]
+}
+
+function PeekField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  )
+}
+
+function PeekPhone({ order }: { order: WorkshopOrder }) {
+  const phone = workshopOrderPeekPhone(order)
+  if (!phone) return null
+  return (
+    <a
+      href={phone.href}
+      data-testid="peek-order-phone"
+      className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline"
+    >
+      {phone.label}
+    </a>
+  )
+}
+
 export function WorkshopOrderPeekContent({
+  order,
   listRow,
   t,
 }: {
+  order: WorkshopOrder
   listRow: WorkshopOrderListRow
   t: TFunction<'workshop'>
 }) {
+  const notice = order.ready_email_notice
+  const tasks = order.tasks ?? []
   return (
-    <dl className="grid gap-4 text-sm sm:grid-cols-2">
-      <div>
-        <dt className="text-muted-foreground">{t('orders.list.columns.customer')}</dt>
-        <dd className="font-medium">{listRow.customer}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">{t('orders.list.columns.vehicle')}</dt>
-        <dd className="font-medium">{listRow.vehicle}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">{t('orders.list.columns.opened')}</dt>
-        <dd>{listRow.openedAt}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">{t('orders.list.columns.status')}</dt>
-        <dd>
+    <div className="grid gap-4 text-sm">
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <PeekField label={t('orders.peek.plate')}>{order.vehicle?.plate || '–'}</PeekField>
+        <PeekField label={t('orders.list.columns.status')}>
           <StatusBadge status={listRow.status} />
-        </dd>
-      </div>
-    </dl>
+        </PeekField>
+        <PeekField label={t('orders.list.columns.customer')}>
+          <span className="block">{listRow.customer}</span>
+          <PeekPhone order={order} />
+        </PeekField>
+        <PeekField label={t('orders.peek.mechanic')}>{order.mechanic_name || '–'}</PeekField>
+        <PeekField label={t('orders.peek.appointment')}>
+          {formatDateTime(listRow.scheduledStartAt)}
+        </PeekField>
+        <PeekField label={t('orders.peek.pickup')}>{formatDateTime(order.pickup_promised_at)}</PeekField>
+        <PeekField label={t('orders.peek.estimate')}>
+          {order.estimateState ? <EstimateStateBadge state={order.estimateState} orderId={order.id} /> : '–'}
+        </PeekField>
+        <PeekField label={t('orders.peek.total')}>
+          {formatCurrency(workshopOrderPeekTotal(order))}
+        </PeekField>
+        {notice && notice.code !== 'NOT_APPLICABLE' ? (
+          <PeekField label={t('orders.peek.readyNotice')}>{notice.message}</PeekField>
+        ) : null}
+      </dl>
+      <section aria-labelledby="peek-order-tasks">
+        <h3 id="peek-order-tasks" className="text-muted-foreground">
+          {t('orders.peek.tasks')}
+        </h3>
+        {tasks.length === 0 ? (
+          <p data-testid="peek-order-tasks-empty">{t('orders.peek.tasksEmpty')}</p>
+        ) : (
+          <ul className="mt-1 grid gap-2" data-testid="peek-order-tasks">
+            {tasks.map((task) => (
+              <li key={task.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 break-words font-medium">{task.title}</span>
+                <span className="shrink-0 text-muted-foreground">
+                  {taskStatusLabel(t, task.status)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   )
 }

@@ -46855,7 +46855,7 @@
               "DEVIATES"
             ],
             "nullable": true,
-            "description": "KVA state of the newest estimate version; only set on list rows (AUT-1927)."
+            "description": "KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035)."
           },
           "customer_id": {
             "type": "string",
@@ -46899,7 +46899,7 @@
           "mechanic_name": {
             "type": "string",
             "nullable": true,
-            "description": "Assigned mechanic name; only set on list rows (AUT-2049)."
+            "description": "Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035)."
           },
           "scheduled_start_at": {
             "type": "string",
