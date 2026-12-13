@@ -160,7 +160,7 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="inventory-count-description">{t('inventory:inventoryCounts.create.description')}</Label>
+            <Label htmlFor="inventory-count-description">{t('inventory:inventoryCounts.create.designation')}</Label>
             <Input
               id="inventory-count-description"
               value={draft.description}

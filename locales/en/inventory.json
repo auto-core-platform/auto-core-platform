@@ -371,7 +371,7 @@
     },
     "create": {
       "title": "New stocktake",
-      "description": "Description",
+      "designation": "Description",
       "scope": "Scope",
       "location": "Location",
       "pickLocation": "Pick a location",

@@ -371,7 +371,7 @@
     },
     "create": {
       "title": "Inventur anlegen",
-      "description": "Bezeichnung",
+      "designation": "Bezeichnung",
       "scope": "Umfang",
       "location": "Lagerplatz",
       "pickLocation": "Lagerplatz wählen",

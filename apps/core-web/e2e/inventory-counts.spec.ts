@@ -1194,7 +1194,7 @@ test.describe('Inventory counts: Bezeichnung and Lagerplatz (AUT-2128)', () => {
     await page.goto('/inventory-counts')
     await page.getByRole('button', { name: T.list.newCount }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel(T.create.description).fill('  Jahresinventur Regal A ')
+    await dialog.getByLabel(T.create.designation).fill('  Jahresinventur Regal A ')
     await attach(page, testInfo, 'inventory-count-create-description-de-1280')
     await dialog.getByRole('button', { name: T.create.submit }).click()
 
@@ -1211,7 +1211,7 @@ test.describe('Inventory counts: Bezeichnung and Lagerplatz (AUT-2128)', () => {
     const mock = await mockCounts(page, null)
     await page.goto('/inventory-counts')
     await page.getByRole('button', { name: T.list.newCount }).click()
-    await page.getByRole('dialog').getByLabel(T.create.description).fill('   ')
+    await page.getByRole('dialog').getByLabel(T.create.designation).fill('   ')
     await page.getByRole('dialog').getByRole('button', { name: T.create.submit }).click()
 
     await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
@@ -1231,10 +1231,10 @@ test.describe('Inventory counts: Bezeichnung and Lagerplatz (AUT-2128)', () => {
     await page.goto('/inventory-counts')
     await page.getByRole('button', { name: T.list.newCount }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel(T.create.description).fill('Stichprobe Bremsen')
+    await dialog.getByLabel(T.create.designation).fill('Stichprobe Bremsen')
     await dialog.getByRole('button', { name: T.create.submit }).click()
 
-    await expect(dialog.getByLabel(T.create.description)).toHaveValue('Stichprobe Bremsen')
+    await expect(dialog.getByLabel(T.create.designation)).toHaveValue('Stichprobe Bremsen')
     await expect(page).toHaveURL(/\/inventory-counts$/)
     await attach(page, testInfo, 'inventory-count-create-error-de-1280')
   })
