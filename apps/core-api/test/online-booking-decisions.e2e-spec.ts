@@ -321,6 +321,27 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     });
     expect(stored.status).toBe('ACCEPTED');
     expect(stored.decided_at).not.toBeNull();
+    const salesUser = await prisma.user.findFirstOrThrow({
+      where: {
+        firebaseUid: `e2e-sales-${tenantId}`,
+        active_tenant_id: tenantId,
+      },
+    });
+    expect(stored.decided_by_user_id).toBe(salesUser.id);
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'WorkshopBookingRequest',
+        entity_id: id,
+      },
+    });
+    expect(audit).toMatchObject({
+      action: 'UPDATE',
+      after: expect.objectContaining({
+        status: 'ACCEPTED',
+        decided_by_user_id: salesUser.id,
+      }),
+    });
     expect(await slotIsFree(window)).toBe(false);
     expect(notifier.accepted.map((n) => n.requestId)).toContain(id);
 

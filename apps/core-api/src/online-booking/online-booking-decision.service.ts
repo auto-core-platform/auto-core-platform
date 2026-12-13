@@ -823,7 +823,12 @@ export class OnlineBookingDecisionService {
         entityType: 'WorkshopBookingRequest',
         entityId: request.id,
         action: AuditLogAction.UPDATE,
-        actorUserId: decider?.firebaseUid ?? null,
+        // An API key is no person; otherwise the audit service falls back to the signed-in user.
+        actorUserId: isApiKeyPrincipal(
+          this.tenantContext.getAuthenticatedUser(),
+        )
+          ? null
+          : undefined,
         before: { status: WorkshopBookingRequestStatus.HELD },
         after: {
           status: next.status,
@@ -843,14 +848,14 @@ export class OnlineBookingDecisionService {
   private async resolveDecider(
     tx: Prisma.TransactionClient,
     tenantId: string,
-  ): Promise<{ id: string; firebaseUid: string } | null> {
+  ): Promise<{ id: string } | null> {
     const user = this.tenantContext.getAuthenticatedUser();
     if (!user || isApiKeyPrincipal(user)) return null;
     const row = await tx.user.findFirst({
       where: { firebaseUid: user.userId, active_tenant_id: tenantId },
       select: { id: true },
     });
-    return row ? { id: row.id, firebaseUid: user.userId } : null;
+    return row;
   }
 
   private async createOrder(
