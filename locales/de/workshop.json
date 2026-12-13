@@ -655,6 +655,7 @@
       "conflict": "Außerhalb der Zeiten",
       "customerNotInformed": "Nicht informiert",
       "customerNotInformedTitle": "Kunde noch nicht informiert",
+      "lockedRunning": "Läuft bereits – Ende verlängern",
       "bayKind": {
         "LIFT": "Hebebühne",
         "ALIGNMENT": "Achsmessstand",
@@ -915,6 +916,7 @@
       "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
+      "printSlip": "Zettel drucken",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen",
@@ -2401,6 +2403,23 @@
     "status": "Status:",
     "preview": "Vorschau",
     "apply": "Übernehmen"
+  },
+  "toteSlip": {
+    "loading": "Zettel wird geladen…",
+    "notFound": "Auftrag nicht gefunden.",
+    "back": "Zurück",
+    "print": "Drucken",
+    "title": "Behälterzettel",
+    "tote": "Behälter",
+    "order": "Auftrag",
+    "plate": "Kennzeichen",
+    "mechanic": "Mechaniker",
+    "parts": "Teile",
+    "itemNo": "Artikel",
+    "partName": "Bezeichnung",
+    "qty": "Menge",
+    "noParts": "Keine bereitgestellten Teile.",
+    "emDash": "–"
   },
   "loanerPrint": {
     "loading": "Protokoll wird geladen…",

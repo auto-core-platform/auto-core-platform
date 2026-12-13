@@ -84,7 +84,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
-async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean; failRecount?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
+async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean; failRecount?: boolean; failFinish?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
   const mock: Mock = {
     count: initial ?? countIn('DRAFT'),
     calls: [],
@@ -134,6 +134,10 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
       mock.recounts.push(ids)
       if (options.failRecount) return route.fulfill(json({ code: 'INTERNAL_ERROR' }, 500))
       mock.count = countIn('COUNTING', { lines: mock.count.lines.map((l) => ({ ...l, recountRequested: ids.includes(l.id) })), finishedCounterIds: [] })
+    }
+    else if (key === `POST /${COUNT_ID}/finish`) {
+      if (options.failFinish) return route.fulfill(json({ code: 'INTERNAL_ERROR' }, 500))
+      mock.count = { ...mock.count, finishedCounterIds: [...new Set([...mock.count.finishedCounterIds, 'u2'])] }
     }
     else if (key === `POST /${COUNT_ID}/post`) {
       if (mock.blockPost) {
@@ -606,7 +610,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
   test('AUT-2114 scenario 4: a fully counted count completes at once without a prompt', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const lines = countIn('COUNTING').lines.map((l) => ({ ...l, countedQty: '10' }))
-    const mock = await mockCounts(page, countIn('COUNTING', { lines, countedLineCount: 2 }))
+    const mock = await mockCounts(page, countIn('COUNTING', { lines, countedLineCount: 2, finishedCounterIds: ['u1', 'u2'] }))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
 
@@ -619,7 +623,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
   test('AUT-2114 error state: a 409 from the server (lines uncounted meanwhile) shows the localized message and the count stays open', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const lines = countIn('COUNTING').lines.map((l) => ({ ...l, countedQty: '10' }))
-    const mock = await mockCounts(page, countIn('COUNTING', { lines, countedLineCount: 2 }))
+    const mock = await mockCounts(page, countIn('COUNTING', { lines, countedLineCount: 2, finishedCounterIds: ['u1', 'u2'] }))
     mock.forceUncounted = true
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
@@ -1257,5 +1261,147 @@ test.describe('Inventory counts (AUT-2130): location picker for a location-subtr
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5)
     }
     await attach(page, testInfo, 'inventory-count-root-tree-de-375')
+  })
+})
+
+const FINISH = T.finish
+const allCounted = (lines: MockCount['lines']) => lines.map((line) => ({ ...line, countedQty: '9', entries: ENTRIES }))
+
+test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
+  test('scenario 1: a web counter reports done without open lines and the progress shows "Fertig"', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    const counted = allCounted(countIn('COUNTING').lines)
+    const mock = await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const ben = page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })
+    await expect(ben).not.toContainText(T.detail.counterFinished)
+
+    await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
+
+    await expect(ben).toContainText(T.detail.counterFinished)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    expect(flow.errors).toEqual([])
+    await attach(page, testInfo, 'inventory-count-finish-progress-fertig-de-1280')
+  })
+
+  test('scenario 2: uncounted lines in the current view ask first; confirming reports done', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: FINISH.title })).toBeVisible()
+    await expect(dialog.getByTestId('inventory-count-finish-uncounted')).toHaveText(FINISH.uncounted_one.replace('{{count}}', '1'))
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/finish`)
+    await attach(page, testInfo, 'inventory-count-finish-uncounted-prompt-de-1280')
+
+    await dialog.getByRole('button', { name: FINISH.confirm, exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+  })
+
+  test('scenario 2b: the prompt is on 375 px usable and "Zurück zum Zählen" changes nothing', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('inventory-count-finish-uncounted')).toBeVisible()
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await attach(page, testInfo, 'inventory-count-finish-uncounted-prompt-de-375')
+
+    await dialog.getByRole('button', { name: T.complete.back, exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/finish`)
+  })
+
+  test('scenario 3: a filtered view without uncounted lines needs no prompt', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.filter, { exact: true }).click()
+    await page.getByRole('option', { name: T.detail.filters.differences, exact: true }).click()
+    await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await attach(page, testInfo, 'inventory-count-finish-filtered-view-no-prompt-de-1280')
+  })
+
+  test('error state: a refused report shows an error and the counter stays open', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const counted = allCounted(countIn('COUNTING').lines)
+    await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }), { failFinish: true })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.finish, exact: true }).click()
+
+    await expect(page.getByText(T.errors.finishFailed).first()).toBeVisible()
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText(T.detail.counterFinished)
+    await attach(page, testInfo, 'inventory-count-finish-failed-de-1280')
+  })
+
+  test('scenario 4: completing names the counters who are not done yet', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const counted = allCounted(countIn('COUNTING').lines)
+    const mock = await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+
+    const dialog = page.getByRole('dialog')
+    const unfinished = dialog.getByTestId('inventory-count-complete-unfinished')
+    await expect(unfinished).toContainText(T.complete.unfinished_one.replace('{{count}}', '1'))
+    await expect(unfinished).toContainText('Ben Berger')
+    await expect(unfinished).not.toContainText('Ana Admin')
+    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toHaveCount(0)
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
+    await attach(page, testInfo, 'inventory-count-complete-unfinished-counters-de-1280')
+
+    await dialog.getByRole('button', { name: T.complete.confirmAnyway, exact: true }).click()
+    await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    expect(mock.completeBodies).toEqual([null])
+  })
+
+  test('anti-criterion: when every counter is done, completing needs no prompt', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const counted = allCounted(countIn('COUNTING').lines)
+    await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2, finishedCounterIds: ['u1', 'u2'] }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+
+    await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-complete-all-done-no-prompt-de-1280')
+  })
+
+  test('role matrix: a role without stock.count sees no "Meine Zählung fertig" button', async ({ page }, testInfo) => {
+    await setRole(page, 'ACCOUNTING')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await expect(page.getByRole('button', { name: T.actions.finish, exact: true })).toHaveCount(0)
+    expect(mock.calls.filter((call) => call.startsWith('POST'))).toEqual([])
+    await attach(page, testInfo, 'inventory-count-finish-hidden-accounting-de-1280')
+  })
+
+  test('Cmd+K offers "Meine Zählung fertig" on the count detail', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const counted = allCounted(countIn('COUNTING').lines)
+    const mock = await mockCounts(page, countIn('COUNTING', { lines: counted, countedLineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    const item = page.getByRole('option', { name: new RegExp(T.actions.finish) })
+    await expect(item).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-finish-palette-de-1280')
+    await item.click()
+    await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).toContainText(T.detail.counterFinished)
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 })

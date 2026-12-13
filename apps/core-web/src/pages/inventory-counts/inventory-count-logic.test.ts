@@ -6,6 +6,8 @@ import {
   overdueDays,
   canEnterCounts,
   counterProgress,
+  unfinishedCounters,
+  uncountedInView,
   defaultLineFilter,
   filterLines,
   LINES_PAGE_SIZE,
@@ -107,13 +109,36 @@ describe('counterProgress', () => {
       ],
     }
     expect(counterProgress(count)).toEqual([
-      { key: 'u1', name: 'Ana', lineCount: 2, entryCount: 3, finished: true },
-      { key: 'u2', name: 'Ben', lineCount: 1, entryCount: 1, finished: false },
+      { key: 'u1', name: 'Ana', lineCount: 2, entryCount: 3, finished: true, userId: 'u1' },
+      { key: 'u2', name: 'Ben', lineCount: 1, entryCount: 1, finished: false, userId: 'u2' },
     ])
   })
 
   it('is empty before the first entry', () => {
     expect(counterProgress({ finishedCounterIds: [], lines: [line()] })).toEqual([])
+  })
+
+  it('AUT-2120: unfinishedCounters names counters with a user who have not reported finished, not scanner installations', () => {
+    const count = {
+      finishedCounterIds: ['u1'],
+      lines: [line({ id: 'a', entries: [entry('e1', 'u1', 'Ana'), entry('e2', 'u2', 'Ben'), entry('e3', null, null, 'scanner-1')] })],
+    }
+    expect(unfinishedCounters(count).map((counter) => counter.name)).toEqual(['Ben'])
+  })
+
+  it('AUT-2120: unfinishedCounters is empty when everybody reported finished or nobody counted', () => {
+    expect(unfinishedCounters({ finishedCounterIds: ['u1'], lines: [line({ entries: [entry('e1', 'u1', 'Ana')] })] })).toEqual([])
+    expect(unfinishedCounters({ finishedCounterIds: [], lines: [line()] })).toEqual([])
+  })
+})
+
+describe('uncountedInView (AUT-2120)', () => {
+  const lines = [line({ id: 'a', countedQty: '3' }), line({ id: 'b', countedQty: null }), line({ id: 'c', countedQty: null, recountRequested: true })]
+  it('counts uncounted lines of the chosen filter only', () => {
+    expect(uncountedInView(lines, 'all')).toBe(2)
+    expect(uncountedInView(lines, 'uncounted')).toBe(2)
+    expect(uncountedInView(lines, 'recount')).toBe(1)
+    expect(uncountedInView(lines.slice(0, 1), 'all')).toBe(0)
   })
 })
 
