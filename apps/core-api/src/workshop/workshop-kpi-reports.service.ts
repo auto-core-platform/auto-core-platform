@@ -452,6 +452,7 @@ function addAvailableMinutes(
   >,
   dates: string[],
   attendance: KpiAttendanceIndex | null,
+  lastClockedDates: ReadonlyMap<string, string> = new Map(),
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -460,9 +461,13 @@ function addAvailableMinutes(
   );
   const employeesMissingSite = new Set<string>();
   for (const employee of data.employees) {
-    // Inactive mechanics have no target hours; they appear only via bookings/revenue.
-    if (!employee.is_active) continue;
+    // Inactive mechanics keep target hours only up to their last clocked day, so target and booked hours cover the same days.
+    const lastClocked = employee.is_active
+      ? null
+      : lastClockedDates.get(employee.id);
+    if (!employee.is_active && !lastClocked) continue;
     for (const date of dates) {
+      if (lastClocked && date > lastClocked) break;
       const schedule = resolveSchedule(data.schedules, employee.id, date);
       if (!schedule || !schedule.site_id) {
         employeesMissingSite.add(employee.id);
@@ -527,6 +532,26 @@ function clockedSplits(
     ];
   }
   return splitLaborIntervalByPeriod(start, end, buckets.timezone, unit);
+}
+
+/** Last local day with clocked time in the range per employee (booked hours cut off at range bounds). */
+function lastClockedDatesByEmployee(
+  entries: ClosedLaborEntry[],
+  rangeStart: Date,
+  rangeEnd: Date,
+  timezone: string,
+): Map<string, string> {
+  const last = new Map<string, string>();
+  for (const entry of entries) {
+    if (!entry.ended_at) continue;
+    const start = Math.max(entry.started_at.getTime(), rangeStart.getTime());
+    const end = Math.min(entry.ended_at.getTime(), rangeEnd.getTime());
+    if (end <= start) continue;
+    const date = localDateForInstant(new Date(end - 1), timezone);
+    const known = last.get(entry.employee_id);
+    if (!known || date > known) last.set(entry.employee_id, date);
+  }
+  return last;
 }
 
 function addClockedHours(
@@ -1026,6 +1051,12 @@ export class WorkshopKpiReportsService {
       canReadAttendance
         ? buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date())
         : null,
+      lastClockedDatesByEmployee(
+        data.closedEntries as ClosedLaborEntry[],
+        rangeStart,
+        rangeEnd,
+        site.timezone,
+      ),
     );
     addClockedHours(
       buckets,
