@@ -653,6 +653,42 @@ test.describe('Reifenlager', () => {
     expect(failedResponses).toEqual([])
   })
 
+  test('WHEN Auslagern opens with an order of today THEN the odometer is prefilled from that order and stays editable (AUT-2098)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const flowErrors = trackFlowErrors(page)
+    const bodies: unknown[] = []
+    const order = { id: 'order-2098', order_number: 'WO-2026-0002', status: 'INTAKE', odometer: 112400, vehicle_id: 'veh-1', scheduledStartAt: new Date().toISOString(), createdAt: new Date().toISOString() }
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ json: createMockListResponse([order]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') { await route.continue(); return }
+      await route.fulfill({ json: mockTyreSet })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-out'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: mockTyreSet })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkOut }).click()
+    const odometer = page.getByLabel(DE_INVENTORY.tyreStorage.actionDialog.odometer)
+    await expect(page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })).toContainText('WO-2026-0002')
+    await expect(odometer).toHaveValue('112.400')
+    await testInfo.attach('aut-2098-auslagern-odometer-prefilled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await odometer.fill('112500')
+    await page.getByRole('dialog').getByRole('button', { name: DE_INVENTORY.actions.confirm }).click()
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ odometer: 112500, workshopOrderId: 'order-2098' })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+
   // AUT-1119 scenario 4: on a phone the tyre chips are one-tap targets that wrap instead of widening the page.
   test('WHEN the vehicle page shows tyre chips at 375px THEN each chip is at least 44px high, wraps and does not overflow', async ({ page }, testInfo) => {
     await mockVehiclePageWithTyreChips(page)

@@ -197,14 +197,14 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
       <Field id="einlagern-order" label={t('tyreStorage.einlagern.order')} invalid={false}>
         <WorkshopOrderPicker id="einlagern-order" ariaLabel={t('tyreStorage.einlagern.order')} vehicleId={vehicleId}
           customerId={customerId} value={draft.workshopOrderId} preselectToday
-          onChange={(workshopOrderId) => hydrate({ workshopOrderId })} />
+          onChange={(workshopOrderId, order) => hydrate(draft.odometerEdited ? { workshopOrderId } : { workshopOrderId, odometer: order?.odometer == null ? '' : String(order.odometer) })} />
       </Field>
       {feeCents != null && (
         <StorageFeeOption id="einlagern-fee" cents={feeCents} checked={draft.billStorageFee} onChange={(billStorageFee) => update({ billStorageFee })} />
       )}
       <Field id="einlagern-odometer" label={t('tyreStorage.einlagern.odometer')} invalid={false}>
         <Input id="einlagern-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="done" value={draft.odometer}
-          onChange={(event) => update({ odometer: event.target.value.replace(/\D/g, '') })} />
+          onChange={(event) => update({ odometer: event.target.value.replace(/\D/g, ''), odometerEdited: true })} />
       </Field>
     </>
   )
