@@ -205,7 +205,7 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
 }
 
 export default function PickerlDueList() {
-  const { t } = useTranslation('vehicles')
+  const { t, i18n } = useTranslation('vehicles')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
@@ -248,8 +248,8 @@ export default function PickerlDueList() {
   const hiddenView = queryParams.hidden === 'only'
 
   const rows = useMemo<PickerlDueRow[]>(
-    () => (responseData?.data ?? []).map((vehicle) => mapPickerlDueRow(vehicle, emDash)),
-    [emDash, responseData?.data],
+    () => (responseData?.data ?? []).map((vehicle) => mapPickerlDueRow(vehicle, emDash, i18n.language)),
+    [emDash, i18n.language, responseData?.data],
   )
 
 

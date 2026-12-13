@@ -40,6 +40,15 @@ describe('Pickerl date formats (AUT-1816)', () => {
     expect(row.dueMonth).toBe('08/2026')
   })
 
+  it('formats last inspection in English as DD/MM/YYYY', () => {
+    const row = mapPickerlDueRow(
+      { ...baseVehicle, pickerl_due: { last_inspected_on: '2018-03-05' } } as components['schemas']['VehicleResponseDto'],
+      '—',
+      'en',
+    )
+    expect(row.lastInspection).toBe('05/03/2018')
+  })
+
   it('shows the placeholder without data', () => {
     const row = rowWith({ status: 'UNKNOWN', due_month: null, last_inspected_on: null })
     expect(row.lastInspection).toBeNull()

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { InfoHint } from '@/components/ui/info-hint'
 import { PickerlStatusBadge } from './PickerlStatusBadge'
-import { formatIsoDateOnly, formatIsoMonth } from '@/lib/format/display'
+import { formatIsoDateOnly, formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format/display'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -153,6 +153,7 @@ function mapHiddenInfo(
 export function mapPickerlDueRow(
   vehicle: components['schemas']['VehicleResponseDto'],
   emDash: string,
+  language = 'de',
 ): PickerlDueRow {
   const pickerlDue = (vehicle.pickerl_due ?? {}) as Record<string, unknown>
   const lastInspectedOn = pickerlDue.last_inspected_on as string | null | undefined
@@ -169,7 +170,7 @@ export function mapPickerlDueRow(
     status: (pickerlDue.status as string) || 'UNKNOWN',
     latestValidUntil: latestValidUntil ?? null,
     daysRemaining: daysRemaining ?? null,
-    lastInspection: lastInspectedOn ? formatIsoDateOnly(lastInspectedOn) : null,
+    lastInspection: lastInspectedOn ? formatIsoDateOnlyLocalized(lastInspectedOn, language) : null,
     ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
@@ -261,7 +262,9 @@ export function buildPickerlDueColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.dueMonth')} />
       ),
-      cell: ({ row }) => <span className={dim(row.original)}>{row.original.dueMonth}</span>,
+      cell: ({ row }) => (
+        <span className={cn('whitespace-nowrap tabular-nums', dim(row.original))}>{row.original.dueMonth}</span>
+      ),
     },
     {
       accessorKey: 'latestValidUntil',
