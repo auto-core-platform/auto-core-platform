@@ -133,13 +133,49 @@ function DragGrip({
   )
 }
 
-function TaskMechanicsLine({ orderId, names }: { orderId: string; names: string[] }) {
+function TaskMechanicsLine({ orderId, names = [] }: { orderId: string; names?: string[] }) {
   const { t } = useTranslation('workshop')
   if (names.length === 0) return null
   return (
     <p data-testid={`order-card-task-mechanics-${orderId}`} className="text-xs text-muted-foreground break-words mt-1">
       {t('orderCard.taskMechanics', { names: names.join(', ') })}
     </p>
+  )
+}
+
+function OrderCustomerVehicle({ order }: { order: BoardOrder }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
+        {getCustomerName(order, t('orderCard.dealerStock'))}
+      </p>
+      <p className="text-xs text-muted-foreground break-words mt-0.5">
+        {formatVehicleLabel(order.vehicle)}
+        {order.vehicle.plate && (
+          <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
+        )}
+      </p>
+    </>
+  )
+}
+
+function OrderAssignmentNotes({
+  order,
+  targets,
+  hintKind,
+  taskMechanicNames,
+}: {
+  order: BoardOrder
+  targets?: BoardAssignmentTarget[]
+  hintKind?: BoardAssignmentTarget['kind'] | null
+  taskMechanicNames?: string[]
+}) {
+  return (
+    <>
+      <OtherAssignmentHint order={order} targets={targets} kind={hintKind} />
+      <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
+    </>
   )
 }
 
@@ -213,11 +249,11 @@ function isCurrentAssignment(target: BoardAssignmentTarget, current: CurrentAssi
 /** Small hint with the assignment that is not the board's column axis. */
 function OtherAssignmentHint({
   order,
-  targets,
+  targets = [],
   kind,
 }: {
   order: BoardOrder
-  targets: BoardAssignmentTarget[]
+  targets?: BoardAssignmentTarget[]
   kind: BoardAssignmentTarget['kind'] | null | undefined
 }) {
   const { t } = useTranslation('workshop')
@@ -320,13 +356,15 @@ function QuickAssignMenu({
 
 function OrderBadgesRow({
   order,
-  targets,
+  targets = [],
+  readOnly,
   isMoving,
   onQuickAssign,
   onQuickUnassign,
 }: {
   order: BoardOrder
-  targets: BoardAssignmentTarget[]
+  targets?: BoardAssignmentTarget[]
+  readOnly: boolean
   isMoving: boolean
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
@@ -340,7 +378,7 @@ function OrderBadgesRow({
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
-        targets={targets}
+        targets={readOnly ? [] : targets}
         isMoving={isMoving}
         currentIds={order}
         onQuickAssign={onQuickAssign}
@@ -356,9 +394,9 @@ export function WorkshopOrderCardContent({
   readOnly = false,
   isPlaceholder = false,
   isMoving = false,
-  quickAssignTargets = [],
-  assignmentHintKind = null,
-  taskMechanicNames = [],
+  quickAssignTargets,
+  assignmentHintKind,
+  taskMechanicNames,
   onQuickAssign,
   onQuickUnassign,
   setNodeRef,
@@ -366,7 +404,6 @@ export function WorkshopOrderCardContent({
   dragAttributes,
   dragListeners,
 }: WorkshopOrderCardContentProps) {
-  const { t } = useTranslation('workshop')
   const borderColor = partsStatusBorder[order.partsStatus]
 
   return (
@@ -403,24 +440,16 @@ export function WorkshopOrderCardContent({
         </Link>
       </p>
 
-      {/* Customer */}
-      <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
-        {getCustomerName(order, t('orderCard.dealerStock'))}
-      </p>
-
-      {/* Vehicle */}
-      <p className="text-xs text-muted-foreground break-words mt-0.5">
-        {formatVehicleLabel(order.vehicle)}
-        {order.vehicle.plate && (
-          <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
-        )}
-      </p>
+      <OrderCustomerVehicle order={order} />
 
       <OrderLaborHours order={order} />
 
-      <OtherAssignmentHint order={order} targets={quickAssignTargets} kind={assignmentHintKind} />
-
-      <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
+      <OrderAssignmentNotes
+        order={order}
+        targets={quickAssignTargets}
+        hintKind={assignmentHintKind}
+        taskMechanicNames={taskMechanicNames}
+      />
 
       <OrderSchedule order={order} />
 
@@ -428,7 +457,8 @@ export function WorkshopOrderCardContent({
 
       <OrderBadgesRow
         order={order}
-        targets={readOnly ? [] : quickAssignTargets}
+        targets={quickAssignTargets}
+        readOnly={readOnly}
         isMoving={isMoving}
         onQuickAssign={onQuickAssign}
         onQuickUnassign={onQuickUnassign}
