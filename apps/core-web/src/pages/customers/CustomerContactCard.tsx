@@ -5,6 +5,8 @@ import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field
 import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
+import { ClientValidationError } from '@/api/api-error'
+import { missingCustomerNameField } from '@/components/customers/customer-name-rules'
 import { FieldSaveFailures, useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
@@ -30,10 +32,28 @@ function useSaveCustomerField(customerId: string) {
   })
 }
 
+const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'company_name']
+
+/** Text at the field for a refused name edit; other refusals keep the toast and the marker. */
+function describeNameError(error: unknown) {
+  return error instanceof ClientValidationError ? error.userMessage : null
+}
+
 export function CustomerContactCard({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
-  const { saveField: handleSaveCustomerField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
+  const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
+  // The last name cannot be cleared: say so at the field before sending, as the create dialog does.
+  const handleSaveCustomerField = (field: CustomerField, value: string) => {
+    const missing = NAME_FIELDS.includes(field) ? missingCustomerNameField({ ...customer, [field]: value }) : null
+    if (missing) {
+      throw new ClientValidationError(
+        t(missing === 'company_name' ? 'dialog.errors.companyNameRequired' : 'dialog.errors.nameRequired'),
+        'name',
+      )
+    }
+    return saveField(field, value)
+  }
   const record = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
 
   return (
@@ -59,6 +79,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               <InlineEdit
                 value={customer.company_name}
                 onSave={(nextValue) => handleSaveCustomerField('company_name', nextValue)}
+                describeSaveError={describeNameError}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name}
                 placeholder={t('detail.placeholders.companyName')}
                 emptyText={t('detail.empty.companyName')}
@@ -71,6 +92,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.first_name}
                   onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
+                describeSaveError={describeNameError}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                   placeholder={t('detail.placeholders.firstName')}
                   emptyText={t('detail.empty.firstName')}
@@ -82,6 +104,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.last_name}
                   onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
+                describeSaveError={describeNameError}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                   placeholder={t('detail.placeholders.lastName')}
                   emptyText={t('detail.empty.lastName')}
@@ -97,6 +120,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               <InlineEdit
                 value={customer.first_name}
                 onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
+                describeSaveError={describeNameError}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                 placeholder={t('detail.placeholders.firstName')}
                 emptyText={t('detail.empty.firstName')}
@@ -108,6 +132,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               <InlineEdit
                 value={customer.last_name}
                 onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
+                describeSaveError={describeNameError}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                 placeholder={t('detail.placeholders.lastName')}
                 emptyText={t('detail.empty.lastName')}
