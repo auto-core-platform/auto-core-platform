@@ -1008,9 +1008,10 @@ export class TyreStorageService {
   private assertSwapDay(month: number, day: number, label: string): void {
     const probe = new Date(Date.UTC(2024, month - 1, day));
     if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
-      throw new UnprocessableEntityException(
-        `Invalid ${label} swap day for the given month.`,
-      );
+      throw new UnprocessableEntityException({
+        code: 'TYRE_SWAP_DAY_INVALID',
+        message: `Invalid ${label} swap day for the given month.`,
+      });
     }
   }
 

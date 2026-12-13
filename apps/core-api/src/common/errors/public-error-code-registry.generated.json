@@ -3457,6 +3457,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_SWAP_DAY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "TYRE_THRESHOLDS_INVALID": {
       "public": true,
       "params": [
