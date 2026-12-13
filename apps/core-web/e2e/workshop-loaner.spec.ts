@@ -353,7 +353,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
       await page.getByRole('button', { name: 'Übergabe' }).click()
       await page.getByLabel('Kilometerstand').fill('15000')
-      await page.getByLabel('Tankfüllung (%)').fill('80')
+      await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
       return bodies
     }

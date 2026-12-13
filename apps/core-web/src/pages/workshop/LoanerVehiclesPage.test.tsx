@@ -524,7 +524,7 @@ describe('LoanerVehiclesPage', () => {
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
       fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
-      fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
+      fireEvent.click(screen.getByRole('radio', { name: '¾' }))
       fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
     }
 
