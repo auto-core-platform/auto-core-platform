@@ -48,6 +48,10 @@ export interface PickerlDueBucketFilter {
   followUpDue?: boolean;
   /** Vehicle/due month pairs of those latest contacts; only read with `followUpDue`. */
   followUpDueMatches?: readonly PickerlOutcomeMatch[];
+  /** Phone consent filter: only vehicles of customers with (`yes`) or without (`no`) consent. */
+  phoneConsent?: 'yes' | 'no';
+  /** Customers of the tenant with active phone consent; only read with `phoneConsent`. */
+  phoneConsentCustomerIds?: readonly string[];
   /** Hides of the tenant; hidden vehicles are left out, or the only ones listed with `onlyHidden`. */
   hiddenVehicles?: readonly PickerlHiddenMatch[];
   onlyHidden?: boolean;
@@ -278,6 +282,19 @@ function followUpWhere(
   return matchPairsWhere(filter.followUpDueMatches, column, nullDue);
 }
 
+/** Phone consent filter: vehicles without a consenting customer count as "no". */
+function phoneConsentWhere(
+  filter: PickerlDueBucketFilter,
+): Prisma.VehicleWhereInput | null {
+  if (!filter.phoneConsent) {
+    return null;
+  }
+  const consenting = {
+    customer_id: { in: [...(filter.phoneConsentCustomerIds ?? [])] },
+  };
+  return filter.phoneConsent === 'yes' ? consenting : { NOT: consenting };
+}
+
 /** Hide, contact and follow-up clauses of one bucket. */
 function listFilterWhere(
   filter: PickerlDueBucketFilter,
@@ -287,6 +304,7 @@ function listFilterWhere(
   const optional = [
     contactWhere(filter, column, nullDue),
     followUpWhere(filter, column, nullDue),
+    phoneConsentWhere(filter),
   ].filter((clause): clause is Prisma.VehicleWhereInput => clause !== null);
   return [hiddenWhere(filter, column, nullDue), ...optional];
 }

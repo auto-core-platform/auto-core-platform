@@ -45,6 +45,12 @@ export const DE_VEHICLES = {
     statusDueSoon: vehiclesDe.pickerlDue.statusDueSoon,
     statusOverdue: vehiclesDe.pickerlDue.statusOverdue,
     graceEnd: vehiclesDe.pickerlDue.columns.graceEnd,
+    noConsentBadge: vehiclesDe.pickerlDue.noConsentBadge,
+    noPhoneConsentHint: vehiclesDe.pickerlDue.noPhoneConsentHint,
+    obtainConsentHint: vehiclesDe.pickerlDue.obtainConsentHint,
+    phoneConsentAria: vehiclesDe.pickerlDue.phoneConsentAria,
+    phoneConsentYes: vehiclesDe.pickerlDue.phoneConsentYes,
+    phoneConsentNo: vehiclesDe.pickerlDue.phoneConsentNo,
   },
   gewaehrleistungDue: {
     title: vehiclesDe.gewaehrleistungDue.title,

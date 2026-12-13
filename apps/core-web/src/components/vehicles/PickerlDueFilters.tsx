@@ -15,6 +15,7 @@ export const WINDOW_ALL = 'ALL'
 const STATUS_ALL = 'ALL'
 const CONTACTED_ALL = 'ALL'
 const FOLLOW_UP_ALL = 'ALL'
+const CONSENT_ALL = 'ALL'
 export const DEFAULT_OLDER_THAN_DAYS = 14
 
 function upsertFilter(
@@ -33,6 +34,7 @@ type PickerlDueFiltersProps = {
   contacted?: ContactedFilter
   contactedDays?: number
   followUp?: 'due'
+  phoneConsent?: 'yes' | 'no'
   hidden?: boolean
   setColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>>
   resetPage: () => void
@@ -44,6 +46,7 @@ export function PickerlDueFilters({
   contacted,
   contactedDays,
   followUp,
+  phoneConsent,
   hidden = false,
   setColumnFilters,
   resetPage,
@@ -142,6 +145,25 @@ export function PickerlDueFilters({
         <SelectContent>
           <SelectItem value={FOLLOW_UP_ALL}>{t('pickerlDue.followUpAll')}</SelectItem>
           <SelectItem value="due">{t('pickerlDue.followUpDue')}</SelectItem>
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={phoneConsent ?? CONSENT_ALL}
+        onValueChange={(value) => {
+          setColumnFilters((current) =>
+            upsertFilter(current, 'phoneConsent', value === CONSENT_ALL ? null : value),
+          )
+          resetPage()
+        }}
+      >
+        <SelectTrigger aria-label={t('pickerlDue.phoneConsentAria')} className="w-[220px] max-sm:min-h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={CONSENT_ALL}>{t('pickerlDue.phoneConsentAll')}</SelectItem>
+          <SelectItem value="yes">{t('pickerlDue.phoneConsentYes')}</SelectItem>
+          <SelectItem value="no">{t('pickerlDue.phoneConsentNo')}</SelectItem>
         </SelectContent>
       </Select>
 

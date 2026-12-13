@@ -8,6 +8,7 @@ describe('VehiclePickerlDueService', () => {
   let persistence: {
     findPickerlContactDueMonths: jest.Mock;
     findPickerlFollowUpDueMatches: jest.Mock;
+    findPhoneConsentCandidateIds: jest.Mock;
     findPickerlDueRankedPage: jest.Mock;
     findPickerlVehiclesByIds: jest.Mock;
     findOpenPickerlOrders: jest.Mock;
@@ -68,6 +69,7 @@ describe('VehiclePickerlDueService', () => {
     persistence = {
       findPickerlContactDueMonths: jest.fn().mockResolvedValue([]),
       findPickerlFollowUpDueMatches: jest.fn().mockResolvedValue([]),
+      findPhoneConsentCandidateIds: jest.fn().mockResolvedValue([]),
       findPickerlDueRankedPage: jest.fn(),
       findPickerlVehiclesByIds: jest.fn().mockResolvedValue([]),
       findOpenPickerlOrders: jest.fn(),
@@ -298,11 +300,46 @@ describe('VehiclePickerlDueService', () => {
         );
       });
 
+      it('passes only customers with active phone consent to the ranking (AUT-1819)', async () => {
+        persistence.findPhoneConsentCandidateIds.mockResolvedValue([
+          'c-1',
+          'c-2',
+        ]);
+        customerConsent.loadPhonePickerlConsentByCustomerIds.mockResolvedValue(
+          new Map([
+            ['c-1', true],
+            ['c-2', false],
+          ]),
+        );
+
+        await service.listDuePage({ phoneConsent: 'yes' }, scope, today, page);
+
+        expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
+          tenantId,
+          expect.objectContaining({
+            phoneConsent: 'yes',
+            phoneConsentCustomerIds: ['c-1'],
+          }),
+          page,
+        );
+      });
+
+      it('does not read consent candidates without the filter (AUT-1819)', async () => {
+        await service.listDuePage({}, scope, today, page);
+
+        expect(persistence.findPhoneConsentCandidateIds).not.toHaveBeenCalled();
+      });
+
       it('uses the Vienna day at the UTC midnight boundary', async () => {
         // 22:30 UTC on 13.10. is already 14.10. in Vienna (UTC+2).
         const lateEvening = new Date('2026-10-13T22:30:00.000Z');
 
-        await service.listDuePage({ followUp: 'due' }, scope, lateEvening, page);
+        await service.listDuePage(
+          { followUp: 'due' },
+          scope,
+          lateEvening,
+          page,
+        );
 
         expect(persistence.findPickerlFollowUpDueMatches).toHaveBeenCalledWith(
           tenantId,
@@ -623,7 +660,13 @@ describe('VehiclePickerlDueService', () => {
           site_id: 'site-vienna',
           site: { name: 'Wien' },
         },
-        { id: 'order-old', order_number: 'WO-1', vehicle_id: 'c', site_id: siteId, site: { name: 'Graz' } },
+        {
+          id: 'order-old',
+          order_number: 'WO-1',
+          vehicle_id: 'c',
+          site_id: siteId,
+          site: { name: 'Graz' },
+        },
       ]);
 
       const data = await service.attachOpenOrders(rows, {

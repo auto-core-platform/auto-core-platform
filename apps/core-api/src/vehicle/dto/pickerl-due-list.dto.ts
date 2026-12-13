@@ -69,6 +69,16 @@ export class PickerlDueListQueryDto {
 
   @ApiProperty({
     required: false,
+    enum: ['yes', 'no'],
+    description:
+      'Only customers with (yes) or without (no) active phone consent.',
+  })
+  @IsOptional()
+  @IsIn(['yes', 'no'])
+  phoneConsent?: 'yes' | 'no';
+
+  @ApiProperty({
+    required: false,
     maxLength: 100,
     description:
       'Searches all matches: plate (normalised), VIN, customer name, phone, email.',

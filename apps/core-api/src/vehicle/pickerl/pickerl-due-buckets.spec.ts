@@ -201,6 +201,22 @@ describe('pickerl due buckets (AUT-1820)', () => {
     );
   });
 
+  it('filters by phone consent of the customer (AUT-1819)', () => {
+    const base = {
+      today,
+      windowEndDate: null,
+      phoneConsentCustomerIds: ['c-1'],
+    };
+
+    expect(where('OK', { ...base, phoneConsent: 'yes' as const })).toContain(
+      '{"customer_id":{"in":["c-1"]}}',
+    );
+    expect(where('OK', { ...base, phoneConsent: 'no' as const })).toContain(
+      '{"NOT":{"customer_id":{"in":["c-1"]}}}',
+    );
+    expect(where('OK', base)).not.toContain('"c-1"');
+  });
+
   it('leaves vehicles with a still effective hide out and lists only them for hidden=only', () => {
     const base = {
       today,
