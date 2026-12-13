@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { DE_WORKSHOP } from './helpers/de-workshop';
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const ORDER_ID = 'WS-AUT-2269';
 const vehicle = { make: 'Skoda', model: 'Octavia' };
@@ -60,7 +61,7 @@ test.describe('Enter on single-field workshop entries (AUT-2269)', () => {
 
     await workshop.gotoOrder(ORDER_ID);
 
-    const quickAdd = page.getByPlaceholder(DE_WORKSHOP.taskList.newTaskPlaceholder);
+    const quickAdd = page.getByPlaceholder(deWorkshop.taskList.newTaskPlaceholder);
     await expect(quickAdd).toHaveAttribute('enterkeyhint', 'send');
     await quickAdd.fill('Bremsen prüfen');
     await quickAdd.press('Enter');
