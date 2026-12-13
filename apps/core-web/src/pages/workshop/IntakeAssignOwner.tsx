@@ -1,6 +1,8 @@
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { UserPlus } from 'lucide-react'
 import type { Customer } from '@/api/types'
 import { useQueryClient } from '@tanstack/react-query'
@@ -12,6 +14,12 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+
+/** Assigning needs the vehicle write and the customer search. */
+export function useCanAssignIntakeOwner(): boolean {
+  const access = useAccess()
+  return can(access, 'vehicle.update') && can(access, 'customer.read')
+}
 
 export type IntakeOwnerlessVehicle = { id: string, description: string }
 

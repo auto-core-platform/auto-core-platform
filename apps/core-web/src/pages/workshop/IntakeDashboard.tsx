@@ -10,7 +10,7 @@ import { IntakeTodayList } from './IntakeTodayList'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
-import { IntakePrefillNoOwner, useIntakeAssignOwner } from './IntakeAssignOwner'
+import { IntakePrefillNoOwner, useCanAssignIntakeOwner, useIntakeAssignOwner } from './IntakeAssignOwner'
 import { IntakeSearchCard } from './IntakeSearchCard'
 import { IntakeDashboardDialog } from './IntakeDashboardDialog'
 import { Plus } from 'lucide-react'
@@ -22,7 +22,7 @@ export function IntakeDashboard() {
   // The shared dialog registers the vehicle and creates the order, so both permissions are needed.
   const canRegister = can(access, 'workshop.order.register') && can(access, 'workshop.order.create')
   const canCreateOrder = can(access, 'workshop.order.create')
-  const canAssignOwner = can(access, 'vehicle.update') && can(access, 'customer.read')
+  const canAssignOwner = useCanAssignIntakeOwner()
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
