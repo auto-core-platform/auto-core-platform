@@ -44,6 +44,8 @@ function estimate(versions: ReturnType<typeof version>[]) {
 }
 
 async function mockOrder(page: Page, estimates: ReturnType<typeof estimate>[]) {
+  // Shell and side-panel reads this flow does not care about get an empty answer (registered first = lowest priority).
+  await page.route(/\/api\//, (route) => route.fulfill({ status: 200, json: { data: [] } }))
   for (const matcher of [
     /\/api\/workshop-orders\/inspection-device-sources/,
     /\/api\/workshop\/orders\/[^/]+\/mechanic-findings/,
