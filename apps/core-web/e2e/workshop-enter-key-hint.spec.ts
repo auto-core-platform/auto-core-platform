@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { WorkshopPOM } from './pom/WorkshopPOM';
-import { DE_WORKSHOP } from './helpers/de-workshop';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const ORDER_ID = 'WS-AUT-2269';
@@ -69,7 +68,7 @@ test.describe('Enter on single-field workshop entries (AUT-2269)', () => {
     await testInfo.attach('aut-2269-quick-add-enter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     await workshop.openTask('General Inspection');
-    const hours = page.getByLabel(DE_WORKSHOP.taskLineEditor.actualHoursAria);
+    const hours = page.getByLabel(deWorkshop.taskLineEditor.actualHoursAria);
     await expect(hours).toHaveAttribute('enterkeyhint', 'done');
     await hours.fill('1.75');
     await hours.press('Enter');
