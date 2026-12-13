@@ -73,11 +73,11 @@ function IntakeAssignOwnerDialog({ vehicle, onClose, onAssigned }: IntakeAssignO
     <Dialog open={vehicle !== null} onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('intakeDashboard.assignOwnerTitle')}</DialogTitle>
+          <DialogTitle id="intake-assign-owner-title">{t('intakeDashboard.assignOwnerTitle')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           {vehicle && <p className="text-sm text-muted-foreground">{vehicle.description}</p>}
-          <CustomerSearch value={selected} onChange={setSelected} />
+          <CustomerSearch value={selected} onChange={setSelected} labelledBy="intake-assign-owner-title" />
           <DialogFooter className="flex-row flex-wrap justify-end gap-2">
             <Button variant="outline" className="min-h-11" onClick={close}>{t('intakeDashboard.cancel')}</Button>
             <Button className="min-h-11" onClick={() => void save()} disabled={!selected || updateVehicle.isPending}>

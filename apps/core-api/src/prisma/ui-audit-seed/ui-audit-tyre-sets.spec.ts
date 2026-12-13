@@ -103,6 +103,7 @@ function buildSeed(run: Run) {
         ? { id: `set-${args.where.idempotency_key}`, status }
         : null;
     }),
+    update: jest.fn(async () => ({})),
   };
   const tyreStorageSettings = { upsert: jest.fn(async () => ({})) };
   const prisma = { storageLocation, tyreSet, tyreStorageSettings };
