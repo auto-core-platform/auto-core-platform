@@ -320,6 +320,11 @@ function LaborCategoriesSection() {
 }
 
 // ─── Main Settings Page ────────────────────────────────────────────────────
+/** AUT-1165: these sections deliberately render no explanatory paragraph under the shell title. */
+const SECTIONS_WITHOUT_SHELL_DESCRIPTION: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
+    'bays', 'employees', 'team', 'locations', 'revenue-groups', 'brands', 'notifications',
+])
+
 export default function SettingsPage() {
     const { t } = useTranslation(['settings', 'common'])
     React.useEffect(() => {
@@ -375,7 +380,7 @@ export default function SettingsPage() {
                     </Button>
                 }
                 title={sectionTitle}
-                description={t(SETTINGS_SECTION_META[activeSection].descriptionKey)}
+                description={SECTIONS_WITHOUT_SHELL_DESCRIPTION.has(activeSection) ? undefined : t(SETTINGS_SECTION_META[activeSection].descriptionKey)}
             />
 
             <SettingsScopeNote section={activeSection} />
