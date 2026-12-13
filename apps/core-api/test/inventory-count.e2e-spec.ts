@@ -848,7 +848,7 @@ describe('Inventory count (e2e)', () => {
   });
 
   it('AUT-2127: a Stichtag far in the future or past is refused with 400 and the range, nothing is created', async () => {
-    for (const effectiveDate of ['2099-12-31', '2019-01-01']) {
+    for (const effectiveDate of [isoDaysFromNow(30000), isoDaysFromNow(-30000)]) {
       const res = await http()
         .post('/api/inventory-counts')
         .set('Authorization', `Bearer ${adminToken}`)
@@ -865,7 +865,7 @@ describe('Inventory count (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     const dates = (list.body.data ?? list.body) as { effectiveDate: string }[];
-    expect(dates.some((c) => c.effectiveDate.startsWith('2099'))).toBe(false);
+    expect(dates.some((c) => c.effectiveDate === isoDaysFromNow(30000))).toBe(false);
   });
 
   it('AUT-2127: today and a Stichtag two months ahead are accepted', async () => {
