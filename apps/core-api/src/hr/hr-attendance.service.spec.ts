@@ -149,6 +149,7 @@ describe('HrAttendanceService', () => {
               tenant_id: 'tenant-1',
               employee_id: 'emp-1',
               ended_at: null,
+              started_at: { lte: expect.any(Date) },
             },
           }),
         );
@@ -418,7 +419,6 @@ describe('HrAttendanceService', () => {
             {
               id: 'le-1',
               workshop_task_id: 'task-1',
-              started_at: new Date('2026-08-22T09:00:00Z'),
             },
           ]);
 
@@ -435,6 +435,7 @@ describe('HrAttendanceService', () => {
                 tenant_id: 'tenant-1',
                 employee_id: 'emp-2',
                 ended_at: null,
+                started_at: { lte: expect.any(Date) },
               },
             }),
           );
@@ -464,15 +465,32 @@ describe('HrAttendanceService', () => {
         },
       );
 
-      it('never ends a labor entry before it started (backdated punch)', async () => {
-        windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+      it('backdated CLOCK_OUT with a later CLOCK_IN leaves running labor time untouched', async () => {
+        windowOf(
+          [AttendanceEventType.CLOCK_IN, '2026-08-21T08:00:00Z'],
+          [AttendanceEventType.PAUSE, '2026-08-21T12:00:00Z'],
+          [AttendanceEventType.CLOCK_IN, '2026-08-22T07:30:00Z'],
+        );
         prisma.laborEntry.findMany.mockResolvedValue([
-          {
-            id: 'le-1',
-            workshop_task_id: 'task-1',
-            started_at: new Date('2026-08-22T18:00:00Z'),
-          },
+          { id: 'le-1', workshop_task_id: 'task-1' },
         ]);
+
+        await service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_OUT,
+          occurredAt: '2026-08-21T17:00:00Z',
+          note: 'Backfill',
+        });
+
+        expect(prisma.laborEntry.findMany).not.toHaveBeenCalled();
+        expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+        expect(prisma.workshopTask.updateMany).not.toHaveBeenCalled();
+        expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
+      });
+
+      it('only selects labor entries started at or before the punch time', async () => {
+        windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+        prisma.laborEntry.findMany.mockResolvedValue([]);
 
         await service.punchEmployee({
           employeeId: 'emp-2',
@@ -481,9 +499,13 @@ describe('HrAttendanceService', () => {
           note: 'Manager close',
         });
 
-        expect(
-          prisma.laborEntry.updateMany.mock.calls[0][0].data.ended_at,
-        ).toEqual(new Date('2026-08-22T18:00:00Z'));
+        expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              started_at: { lte: new Date('2026-08-22T17:00:00Z') },
+            }),
+          }),
+        );
       });
 
       it('CLOCK_OUT without open labor entry writes no labor updates', async () => {
@@ -498,6 +520,7 @@ describe('HrAttendanceService', () => {
         });
 
         expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+        expect(prisma.workshopTask.updateMany).not.toHaveBeenCalled();
         expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
       });
 

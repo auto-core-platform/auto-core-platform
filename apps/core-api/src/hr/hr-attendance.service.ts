@@ -179,15 +179,20 @@ export class HrAttendanceService {
     endedAt: Date,
   ): Promise<string[]> {
     const openEntries = await tx.laborEntry.findMany({
-      where: { tenant_id: tenantId, employee_id: employeeId, ended_at: null },
-      select: { id: true, workshop_task_id: true, started_at: true },
+      where: {
+        tenant_id: tenantId,
+        employee_id: employeeId,
+        ended_at: null,
+        // a backdated punch must not stop entries that started after it
+        started_at: { lte: endedAt },
+      },
+      select: { id: true, workshop_task_id: true },
     });
     for (const entry of openEntries) {
       await tx.laborEntry.updateMany({
         where: { id: entry.id, tenant_id: tenantId, ended_at: null },
         data: {
-          // a backdated punch must never end an entry before it started
-          ended_at: entry.started_at > endedAt ? entry.started_at : endedAt,
+          ended_at: endedAt,
           pause_reason: LaborPauseReason.OTHER,
         },
       });
@@ -538,7 +543,10 @@ export class HrAttendanceService {
             throw sequenceInvalid(violation);
           }
 
-          if (STOPS_LABOR_TIME.includes(dto.type)) {
+          // A backdated event with a later effective event does not change
+          // the current state, so running labor time must stay untouched.
+          const isLatest = !window.some((e) => e.occurredAt > occurredAt);
+          if (isLatest && STOPS_LABOR_TIME.includes(dto.type)) {
             stoppedTaskIds = await this.closeOpenLaborEntries(
               tx,
               tenantId,
