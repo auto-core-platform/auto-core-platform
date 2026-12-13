@@ -40,5 +40,6 @@ test('WHEN every mechanic has a site THEN no footer, time zone or notice is show
   await expect(page.getByTestId('kpi-unassigned-mechanics')).toHaveCount(0)
   await expect(page.getByText(/Europe\/Vienna|Zeitzone|ohne Standort/)).toHaveCount(0)
   expect(errors, 'no console, page or API errors').toEqual([])
-  await testInfo.attach('kpi-no-unassigned-mechanics-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.getByRole('row', { name: /Summe|Gesamt/ }).last().scrollIntoViewIfNeeded()
+  await testInfo.attach('kpi-no-unassigned-mechanics-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })

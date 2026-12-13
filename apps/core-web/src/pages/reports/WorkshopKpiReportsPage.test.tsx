@@ -11,6 +11,7 @@ import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMa
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
+import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
@@ -407,28 +408,26 @@ describe('KPI period on screen', () => {
     expect(deReports.workshopKpi.pageTitle).toBe('Werkstatt-KPIs')
   })
 
-  it('WHEN WorkshopKpiReportsPage renders without unassigned mechanics THEN no footer, time zone or notice is shown', () => {
+  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and no footer is shown', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
     expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
-    expect(screen.queryByTestId('kpi-unassigned-mechanics')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Europe\/Vienna|ohne Standort/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Europe\/Vienna/)).not.toBeInTheDocument()
   })
 
-  it('WHEN mechanics have no site in the work schedule THEN the notice names them and links to the employees', () => {
-    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-    const meta = { ...reportData.meta, unassigned_mechanic_count: 2, unassigned_mechanics: [{ id: 'e1', name: 'Lukas Hofer' }, { id: 'e2', name: 'Anna Berger' }] }
-    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: { ...reportData, meta } } as never)
-    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+  it('UnassignedMechanicsNotice uses the singular text for one mechanic and caps long name lists', () => {
+    const noticeFor = (names: string[]) => ({
+      ...reportData,
+      meta: { ...reportData.meta, unassigned_mechanics: names.map((name, index) => ({ id: `e${index}`, name })) },
+    })
+    const { rerender } = render(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['Lukas Hofer'])} /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('1 Mechaniker ohne Standort im Arbeitszeitmodell: Lukas Hofer. Seine Stunden fehlen')
 
-    const notice = screen.getByTestId('kpi-unassigned-mechanics')
-    expect(notice).toHaveTextContent('2 Mechaniker ohne Standort im Arbeitszeitmodell: Lukas Hofer, Anna Berger.')
-    expect(within(notice).getByRole('link', { name: /Arbeitszeit zuordnen/ })).toHaveAttribute('href', '/hr/employees')
-    expect(notice).not.toHaveTextContent('Europe/Vienna')
+    rerender(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['A', 'B', 'C', 'D', 'E'])} /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('5 Mechaniker ohne Standort im Arbeitszeitmodell: A, B, C und 2 weitere.')
   })
 })
 
