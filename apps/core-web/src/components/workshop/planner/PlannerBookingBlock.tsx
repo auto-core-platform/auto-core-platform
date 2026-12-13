@@ -4,6 +4,7 @@ import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
 import { BellRing, TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
@@ -360,6 +361,17 @@ function isLockedRunning(booking: PlannerBooking, flags: { isDragging: boolean; 
   return booking.status === 'IN_PROGRESS' && !flags.noDrag && !flags.isDragging
 }
 
+/** Locked running cards: hover title plus a toast on press, so touch and keyboard users see the reason too. */
+function useLockedRunningReason(booking: PlannerBooking, flags: { isDragging: boolean; noDrag: boolean }) {
+  const { t } = useTranslation('workshop')
+  const locked = isLockedRunning(booking, flags)
+  const reason = t('planner.grid.lockedRunning')
+  return {
+    title: locked ? reason : undefined,
+    onPointerDown: locked ? () => toast.info(reason, { id: `planner-locked-${booking.orderId}` }) : undefined,
+  }
+}
+
 export function PlannerBookingBlock({
   booking,
   style,
@@ -377,7 +389,7 @@ export function PlannerBookingBlock({
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
   const reserveTrigger = shouldReserveTrigger(booking, { canExtend, week: !!week, isDragging })
-  const { t } = useTranslation('workshop')
+  const lockedReason = useLockedRunningReason(booking, { isDragging, noDrag })
   const isDraggable = canDragBooking(booking, { isMoving, isDragging, noDrag })
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
@@ -399,7 +411,8 @@ export function PlannerBookingBlock({
       data-order-id={booking.orderId}
       data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
-      title={isLockedRunning(booking, { isDragging, noDrag }) ? t('planner.grid.lockedRunning') : undefined}
+      title={lockedReason.title}
+      onPointerDown={lockedReason.onPointerDown}
       className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
