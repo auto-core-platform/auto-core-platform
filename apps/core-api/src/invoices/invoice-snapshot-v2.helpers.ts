@@ -877,11 +877,15 @@ export async function resolveInvoiceLineAllocations(
         : null,
     });
     if (!allocation) {
+      const taxRate = item.tax_rate.toFixed(2);
       throw new UnprocessableEntityException({
         code: 'ACCOUNTING_MAPPING_INCOMPLETE',
         message:
           'Accounting mapping is incomplete for one or more invoice lines.',
         missingFields: ['mapping_rules'],
+        lineId: item.id,
+        lineDescription: item.description,
+        taxRate,
       });
     }
     return {
