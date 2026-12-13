@@ -6,7 +6,7 @@ import { E2E_SCOPE_CONTEXT } from './utils/scope-context-handshake';
 import { DE_COMMON } from './helpers/de-common';
 
 /** AUT-1242: a failed scope handshake shows the list error state with retry instead of an endless skeleton. */
-async function openCustomersWithFailingHandshake(page: Page) {
+async function openCustomersWithFailingHandshake(page: Page, failureStatus = 503) {
   await mockCursorList(page, {
     path: '/api/customers',
     rows: [createMockCustomer({ id: 'cust-1', first_name: 'Klaus', last_name: 'Kombi' })],
@@ -15,7 +15,7 @@ async function openCustomersWithFailingHandshake(page: Page) {
   await page.unroute(/\/api\/auth\/scope-context(\?.*)?$/);
   await page.route(/\/api\/auth\/scope-context(\?.*)?$/, async (route) => {
     if (!state.healthy) {
-      await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+      await route.fulfill({ status: failureStatus, contentType: 'application/json', body: '{}' });
       return;
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(E2E_SCOPE_CONTEXT) });
@@ -56,6 +56,28 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+    });
+  });
+}
+
+/** AUT-2230: recovering from a failed handshake raises no console error (React setState-in-render warning). */
+for (const status of [401, 403, 500, 503]) {
+  test(`WHEN scope-context answers ${status} and retry succeeds THEN no console error is logged`, async ({ page }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    const state = await openCustomersWithFailingHandshake(page, status);
+    const alert = page.getByRole('alert').filter({ hasText: DE_COMMON.dataTable.loading.scopeFailed });
+    await expect(alert).toBeVisible({ timeout: 10_000 });
+
+    state.healthy = true;
+    await alert.getByRole('button', { name: DE_COMMON.dataTable.loading.retry }).click();
+    await expect(page.getByText('Kombi').first()).toBeVisible();
+    expect(consoleErrors.filter((text) => text.includes('Cannot update a component'))).toEqual([]);
+    await testInfo.attach(`scope-handshake-${status}-recovered-no-console-error`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     });
   });
 }
