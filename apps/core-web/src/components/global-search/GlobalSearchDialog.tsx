@@ -430,7 +430,6 @@ function SearchPalette({
     Boolean(authSession?.customFieldsEnabled),
     Boolean(authSession?.onlineBookingEnabled),
     Boolean(authSession?.tyrePrepareListEnabled),
-    Boolean(authSession?.publicApiWriteEnabled),
     paletteContext.location,
   )
   const savedViewManageSection = getSavedViewManageSection(

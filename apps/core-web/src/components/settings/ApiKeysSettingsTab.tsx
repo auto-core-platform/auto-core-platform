@@ -11,6 +11,7 @@ import {
   useRevokeTenantApiKey,
   useTenantApiKeys,
   grantableApiKeyScopeOptions,
+  platformLockedApiKeyScopeOptions,
 } from '@/api/api-keys'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
@@ -394,6 +395,21 @@ export function ApiKeysSettingsTab() {
                       <Label htmlFor={checkboxId}>{t(`apiKeys.scopes.${SCOPE_I18N_KEYS[option.value]}.label`)}</Label>
                       <p className='text-xs text-muted-foreground'>
                         {t(`apiKeys.scopes.${SCOPE_I18N_KEYS[option.value]}.description`)} <code>{option.value}</code>
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+              {platformLockedApiKeyScopeOptions(publicApiWriteEnabled).map((option) => {
+                const checkboxId = `api-key-scope-${option.value}`
+                const reasonId = `${checkboxId}-reason`
+                return (
+                  <div key={option.value} className='flex items-start gap-3 opacity-60'>
+                    <Checkbox id={checkboxId} checked={false} disabled aria-describedby={reasonId} />
+                    <div>
+                      <Label htmlFor={checkboxId}>{t(`apiKeys.scopes.${SCOPE_I18N_KEYS[option.value]}.label`)}</Label>
+                      <p id={reasonId} className='text-xs text-muted-foreground'>
+                        {t('apiKeys.createDialog.scopeLocked')}
                       </p>
                     </div>
                   </div>

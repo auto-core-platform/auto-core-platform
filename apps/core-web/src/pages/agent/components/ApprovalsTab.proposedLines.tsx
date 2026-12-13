@@ -7,7 +7,7 @@ import {
 } from '../agent-proposal-tax-basis'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
-interface ProposedLine {
+export interface ProposedLine {
   name: string | null
   type: 'PART' | 'LABOR' | 'FEE'
   quantity: number | null
@@ -25,7 +25,7 @@ const toFiniteOrNull = (value: number) => (Number.isFinite(value) ? value : null
  * 1, type defaults to PART, and the unit price is unit_price_cents, else
  * unit_price or unitPrice. Accepts the nested `line_item` and the flat form.
  */
-function getProposedLine(payload: Record<string, unknown>): ProposedLine {
+export function getProposedLine(payload: Record<string, unknown>): ProposedLine {
   const line = isRecord(payload.line_item) ? payload.line_item : payload
   const quantity = Number(line.quantity ?? 1)
   const unitPriceEur =
@@ -61,23 +61,79 @@ export function useFormatMoneyWithTaxBasis() {
   }
 }
 
-export function ProposedLinesTable({
+export function useLineTypeLabel() {
+  const { t } = useTranslation('agent')
+  return (type: ProposedLine['type']) =>
+    type === 'LABOR'
+      ? t('approvals.lineTypeLabor')
+      : type === 'FEE'
+        ? t('approvals.lineTypeFee')
+        : t('approvals.lineTypePart')
+}
+
+/** "Teil: Bremsscheiben vorne · € 179,80": names the position, so cards of one order group differ. */
+export function useProposedLineTitle() {
+  const { t } = useTranslation('agent')
+  const typeLabel = useLineTypeLabel()
+  return (payload: Record<string, unknown>) => {
+    const line = getProposedLine(payload)
+    return t('approvals.lineTitle', {
+      type: typeLabel(line.type),
+      name: line.name ?? t('approvals.unnamedLine'),
+      amount: line.amountEur === null ? '—' : formatCurrency(line.amountEur),
+    })
+  }
+}
+
+/** Quantity, unit price and amount as a list, for cards in an order group (no wide table on phones). */
+function ProposedLineList({
   proposal,
-  payload,
+  line,
 }: {
   proposal: AgentProposal
-  payload: Record<string, unknown>
+  line: ProposedLine
 }) {
   const { t } = useTranslation('agent')
   const formatMoney = useFormatMoneyWithTaxBasis()
-  const line = getProposedLine(payload)
   const basis = resolveLineAmountTaxBasis(proposal)
-  const lineTypeLabel =
-    line.type === 'LABOR'
-      ? t('approvals.lineTypeLabor')
-      : line.type === 'FEE'
-        ? t('approvals.lineTypeFee')
-        : t('approvals.lineTypePart')
+  // The title carries the amount; the unit price only adds information when quantity is not 1.
+  const rows: Array<[string, string]> = [
+    [t('approvals.lineQuantity'), line.quantity === null ? '—' : formatNumber(line.quantity)],
+    ...(line.quantity === 1
+      ? []
+      : [[t('approvals.lineUnitPrice'), formatMoney(line.unitPriceEur, basis)] as [string, string]]),
+  ]
+  return (
+    <dl
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs"
+      data-testid={`proposed-lines-${proposal.id}`}
+    >
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="break-words text-right font-mono text-foreground">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+export function ProposedLinesTable({
+  proposal,
+  payload,
+  compact = false,
+}: {
+  proposal: AgentProposal
+  payload: Record<string, unknown>
+  compact?: boolean
+}) {
+  const { t } = useTranslation('agent')
+  const formatMoney = useFormatMoneyWithTaxBasis()
+  const typeLabel = useLineTypeLabel()
+  const line = getProposedLine(payload)
+  if (compact) return <ProposedLineList proposal={proposal} line={line} />
+  const basis = resolveLineAmountTaxBasis(proposal)
+  const lineTypeLabel = typeLabel(line.type)
 
   return (
     <div className="space-y-2" data-testid={`proposed-lines-${proposal.id}`}>
