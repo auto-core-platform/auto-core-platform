@@ -17,7 +17,6 @@ import { useAuthSession } from '@/api/auth-session'
 import { ApiKeyRequestsDialog } from '@/components/settings/ApiKeyRequestsDialog'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,20 +43,19 @@ import { Label } from '@/components/ui/label'
 import { ApiKeyExpiryBanner } from './ApiKeyExpiryBanner'
 import { ApiKeyExpiryPicker } from './ApiKeyExpiryPicker'
 import { RenewApiKeyDialog } from './RenewApiKeyDialog'
+import { ApiKeyStatusCell } from './ApiKeyStatusCell'
+import { ApiKeyStatusFilterBar } from './ApiKeyStatusFilterBar'
+import {
+  DEFAULT_API_KEY_STATUS_FILTER,
+  SCOPE_I18N_KEYS,
+  filterApiKeysByStatus,
+  type ApiKeyStatusFilter,
+} from './api-key-view'
 import { DEFAULT_EXPIRY_CHOICE, expiryWarning, resolveExpiresAt, type ExpiryChoice } from './api-key-expiry'
 import { OneTimeSecretDialog, OneTimeSecretField } from './OneTimeSecretDialog'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
-
-const SCOPE_I18N_KEYS = {
-  'customers:read': 'customers_read',
-  'vehicles:read': 'vehicles_read',
-  'invoices:read': 'invoices_read',
-  'workshop-orders:read': 'workshop_orders_read',
-  'stock:read': 'stock_read',
-  'appointments:write': 'appointments_write',
-} as const satisfies Record<PublicApiScope, string>
 
 function formatDateTimeOrFallback(value: string | null | undefined, fallback: string) {
   return value ? formatDateTime(value) : fallback
@@ -111,18 +109,20 @@ export function ApiKeysSettingsTab() {
   const [revokeTarget, setRevokeTarget] = React.useState<TenantApiKey | null>(null)
   const [renewTarget, setRenewTarget] = React.useState<TenantApiKey | null>(null)
   const [requestsTarget, setRequestsTarget] = React.useState<TenantApiKey | null>(null)
+  const [statusFilter, setStatusFilter] = React.useState<ApiKeyStatusFilter>(DEFAULT_API_KEY_STATUS_FILTER)
 
   const keys = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
   const filteredKeys = React.useMemo(() => {
     const term = (queryParams.search ?? '').trim().toLowerCase()
-    if (!term) return keys
+    const byStatus = filterApiKeysByStatus(keys, statusFilter)
+    if (!term) return byStatus
 
-    return keys.filter((key) =>
+    return byStatus.filter((key) =>
       [key.name, key.keyPrefix, key.status, key.createdByEmail ?? '', ...key.scopes]
         .some((value) => value.toLowerCase().includes(term)),
     )
-  }, [keys, queryParams.search])
+  }, [keys, queryParams.search, statusFilter])
 
   const sortedKeys = React.useMemo(
     () => sortApiKeys(filteredKeys, queryParams.sortField, queryParams.sortDirection),
@@ -171,7 +171,7 @@ export function ApiKeysSettingsTab() {
           <div className='flex flex-wrap gap-1'>
             {row.original.scopes.map((scope) => (
               <Badge key={scope} variant='outline'>
-                {scope}
+                {t(`apiKeys.scopes.${SCOPE_I18N_KEYS[scope as PublicApiScope]}.label`)}
               </Badge>
             ))}
           </div>
@@ -181,12 +181,7 @@ export function ApiKeysSettingsTab() {
       {
         id: 'status',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.status')} />,
-        cell: ({ row }) => (
-          <div className='flex flex-wrap gap-1'>
-            <StatusBadge status={row.original.status} />
-            {row.original.replacedByKeyId ? <Badge variant='outline'>{t('apiKeys.replaced')}</Badge> : null}
-          </div>
-        ),
+        cell: ({ row }) => <ApiKeyStatusCell apiKey={row.original} />,
         meta: { mobile: 'status' },
       },
       {
@@ -328,13 +323,15 @@ export function ApiKeysSettingsTab() {
         </div>
       ) : null}
 
+      <ApiKeyStatusFilterBar value={statusFilter} onChange={setStatusFilter} />
+
       <DataTable
         columns={columns}
         data={pagedKeys}
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('apiKeys.searchPlaceholder')}
-        emptyStateMessage={t('apiKeys.emptyState')}
+        emptyStateMessage={keys.length === 0 ? t('apiKeys.emptyState') : t('apiKeys.filter.empty')}
         setPagination={setPagination}
         {...tableState}
       />

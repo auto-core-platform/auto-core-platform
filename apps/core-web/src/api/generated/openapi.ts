@@ -21311,6 +21311,11 @@ export interface components {
             /** Format: date-time */
             revokedAt?: string | null;
             /**
+             * Format: email
+             * @description Who revoked the key. Null while the key is not revoked or when the user no longer exists.
+             */
+            revokedByEmail?: string | null;
+            /**
              * Format: uuid
              * @description Set when the key was renewed: the id of its successor.
              */
@@ -21352,6 +21357,11 @@ export interface components {
             expiresAt?: string | null;
             /** Format: date-time */
             revokedAt?: string | null;
+            /**
+             * Format: email
+             * @description Who revoked the key. Null while the key is not revoked or when the user no longer exists.
+             */
+            revokedByEmail?: string | null;
             /**
              * Format: uuid
              * @description Set when the key was renewed: the id of its successor.

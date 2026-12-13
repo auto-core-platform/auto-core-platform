@@ -500,7 +500,7 @@
       "lastUsed": "Last used",
       "expires": "Expires"
     },
-    "revoke": "Revoke",
+    "revoke": "Revoke key…",
     "createDialog": {
       "title": "New API key",
       "description": "Choose a name and the read scopes this key may use.",
@@ -608,7 +608,16 @@
       "graceDays_other": "{{count}} days",
       "submit": "Renew",
       "renewing": "Renewing…"
-    }
+    },
+    "filter": {
+      "label": "Filter by status",
+      "ACTIVE": "Active",
+      "EXPIRED": "Expired",
+      "REVOKED": "Revoked",
+      "empty": "No keys in this view."
+    },
+    "revokedAt": "Revoked on {{date}}",
+    "revokedByAt": "Revoked on {{date}} by {{user}}"
   },
   "scanner": {
     "infoLabel": "Notes on autoscan",
