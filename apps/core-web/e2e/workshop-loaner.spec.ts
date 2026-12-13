@@ -621,6 +621,57 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(row.getByText('Verfügbar', { exact: true })).toBeVisible()
   })
 
+  test('AUT-2017: clicking a vehicle writes ?vehicle=, marks the row and survives reload and back (de, tablet 768)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 0)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+
+    const row = page.locator('[data-table-row="true"]', { hasText: 'Golf Ersatz' })
+    await expect(row).toHaveAttribute('aria-selected', 'false')
+    await row.click()
+    await expect(page).toHaveURL(/[?&]vehicle=loaner-1(&|$)/)
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    const card = page.getByRole('heading', { name: /Golf Ersatz/ }).last()
+    await expect(card).toBeInViewport()
+    await testInfo.attach('loaner-vehicle-selected-url-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.reload()
+    await expect(page).toHaveURL(/vehicle=loaner-1/)
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    await expect(card).toBeInViewport()
+    await testInfo.attach('loaner-vehicle-selected-reload-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await row.click()
+    await expect(page).not.toHaveURL(/vehicle=/)
+    await expect(row).toHaveAttribute('aria-selected', 'false')
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2017: back from another page restores the selected vehicle (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+    await page.locator('[data-table-row="true"]', { hasText: 'Golf Ersatz' }).getByRole('button').first().click()
+    await expect(page).toHaveURL(/vehicle=loaner-1/)
+    await page.goto('/')
+    await page.goBack()
+    await expect(page).toHaveURL(/vehicle=loaner-1/)
+    const row = page.locator('[data-table-row="true"]', { hasText: 'Golf Ersatz' })
+    await expect(row).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByRole('heading', { name: /Golf Ersatz/ }).last()).toBeInViewport()
+    await testInfo.attach('loaner-vehicle-selected-back-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-/
   const linkedBooking = {
     ...mockBookings.data[0],
