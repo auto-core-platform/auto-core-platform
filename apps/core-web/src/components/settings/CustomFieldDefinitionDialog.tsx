@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -31,6 +32,14 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
+
+const canSearchType = (type: CustomFieldType) => type === 'TEXT' || type === 'SELECT'
+
+/** AUT-2191: only TEXT and SELECT values can be searched. */
+const displayFlags = (type: CustomFieldType, searchable: boolean, showAsColumn: boolean) => ({
+  searchable: canSearchType(type) && searchable,
+  show_as_column: showAsColumn,
+})
 
 type CustomFieldDefinitionDialogProps = {
   open: boolean
@@ -55,6 +64,8 @@ export function CustomFieldDefinitionDialog({
   const [optionsText, setOptionsText] = React.useState('')
   const [purpose, setPurpose] = React.useState('')
   const [personalData, setPersonalData] = React.useState(true)
+  const [searchable, setSearchable] = React.useState(false)
+  const [showAsColumn, setShowAsColumn] = React.useState(false)
   const [needsArt9Confirm, setNeedsArt9Confirm] = React.useState(false)
   const [confirmNoArt9, setConfirmNoArt9] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
@@ -68,6 +79,8 @@ export function CustomFieldDefinitionDialog({
       setOptionsText((editing.options ?? []).join('\n'))
       setPurpose(editing.purpose)
       setPersonalData(editing.personal_data)
+      setSearchable(editing.searchable)
+      setShowAsColumn(editing.show_as_column)
     } else {
       setLabel('')
       setKey('')
@@ -75,12 +88,16 @@ export function CustomFieldDefinitionDialog({
       setOptionsText('')
       setPurpose('')
       setPersonalData(true)
+      setSearchable(false)
+      setShowAsColumn(false)
     }
     setNeedsArt9Confirm(false)
     setConfirmNoArt9(false)
     setErrorMessage(null)
   }, [open, editing])
 
+  const effectiveType = editing ? editing.type : type
+  const searchableAllowed = canSearchType(effectiveType)
   const isPending = createMutation.isPending || updateMutation.isPending
 
   const parseOptions = () =>
@@ -101,6 +118,7 @@ export function CustomFieldDefinitionDialog({
             label: label.trim(),
             purpose: purpose.trim(),
             personal_data: personalData,
+            ...displayFlags(effectiveType, searchable, showAsColumn),
             ...(editing.type === 'SELECT' ? { options: parseOptions() } : {}),
             ...(confirmNoArt9 ? { confirmNoArt9: true } : {}),
           },
@@ -115,6 +133,7 @@ export function CustomFieldDefinitionDialog({
           ...(type === 'SELECT' ? { options: parseOptions() } : {}),
           purpose: purpose.trim(),
           personal_data: personalData,
+          ...displayFlags(effectiveType, searchable, showAsColumn),
           retention_class: 'PARENT_OBJECT',
           ...(confirmNoArt9 ? { confirmNoArt9: true } : {}),
         })
@@ -230,6 +249,37 @@ export function CustomFieldDefinitionDialog({
                 </span>
               </div>
             )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-medium">{t('settings:customFields.dialog.display')}</span>
+              <InfoHint label={t('settings:customFields.dialog.displayInfoAria')}>
+                {t('settings:customFields.dialog.displayHint')}
+              </InfoHint>
+            </div>
+            {searchableAllowed && (
+              <div className="flex items-center gap-2 max-sm:min-h-11">
+                <Checkbox
+                  id="cf-searchable"
+                  checked={searchable}
+                  onCheckedChange={(checked) => setSearchable(checked === true)}
+                />
+                <Label htmlFor="cf-searchable" className="font-normal">
+                  {t('settings:customFields.dialog.searchable')}
+                </Label>
+              </div>
+            )}
+            <div className="flex items-center gap-2 max-sm:min-h-11">
+              <Checkbox
+                id="cf-show-as-column"
+                checked={showAsColumn}
+                onCheckedChange={(checked) => setShowAsColumn(checked === true)}
+              />
+              <Label htmlFor="cf-show-as-column" className="font-normal">
+                {t('settings:customFields.dialog.showAsColumn')}
+              </Label>
+            </div>
           </div>
 
           {needsArt9Confirm && (

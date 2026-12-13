@@ -31,9 +31,29 @@ export type DataImportSourceStepProps = {
   selectedVendorId: string
   onVendorChange: (vendorId: string) => void
   vendors: { id: string; name: string }[]
-  templateFields: string[]
+  templateFields?: TemplateField[]
   onDownloadTemplate: () => void
   onContinue: () => void
+}
+
+type TemplateField = { key: string; label_de?: string; required: boolean }
+
+function TemplateFieldsHint(props: { fields?: TemplateField[]; entityType: string }) {
+  const { t, i18n } = useTranslation('settings')
+  const fields = props.fields ?? []
+  if (fields.length === 0) return null
+  const name = (field: TemplateField) => (i18n.language.startsWith('de') && field.label_de ? field.label_de : field.key)
+  const required = fields.filter((field) => field.required).map(name)
+  return (
+    <InfoHint label={t('dataImport.source.templateFieldsInfo')}>
+      <p>{t('dataImport.source.templateFields', { fields: fields.map(name).join(', ') })}</p>
+      {required.length > 0 ? (
+        <p>{t('dataImport.source.templateRequired', { fields: required.join(', ') })}</p>
+      ) : null}
+      {props.entityType === 'CUSTOMER' ? <p>{t('dataImport.source.templateAllowedValues')}</p> : null}
+      <p>{t('dataImport.source.templateDateFormat')}</p>
+    </InfoHint>
+  )
 }
 
 /** Wizard step 1: entity, source system and vendor of the import. */
@@ -153,15 +173,7 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
             <Download className="mr-2 h-4 w-4" />
             {t('dataImport.source.downloadTemplate')}
           </Button>
-          {props.templateFields.length > 0 ? (
-            <InfoHint label={t('dataImport.source.templateFieldsInfo')}>
-                <p>
-                  {t('dataImport.source.templateFields', {
-                    fields: props.templateFields.join(', '),
-                  })}
-                </p>
-              </InfoHint>
-          ) : null}
+          <TemplateFieldsHint fields={props.templateFields} entityType={props.entityType} />
         </div>
         <Button
           type="button"

@@ -9064,6 +9064,14 @@
         "operationId": "BrandController_findAll",
         "parameters": [
           {
+            "name": "includeInactive",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "isPartManufacturer",
             "required": true,
             "in": "query",
@@ -9182,6 +9190,46 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "Brand"
+        ]
+      }
+    },
+    "/api/brands/{id}/merge": {
+      "post": {
+        "operationId": "BrandController_merge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeBrandDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -33215,6 +33263,9 @@
           "isPartManufacturer": {
             "type": "boolean"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "logoUrl": {
             "type": "string",
             "nullable": true
@@ -33233,6 +33284,7 @@
           "name",
           "isVehicleMake",
           "isPartManufacturer",
+          "isActive",
           "createdAt",
           "updatedAt"
         ]
@@ -40288,6 +40340,12 @@
           "archived": {
             "type": "boolean"
           },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
+          },
           "sort_order": {
             "type": "number"
           },
@@ -40310,6 +40368,8 @@
           "personal_data",
           "retention_class",
           "archived",
+          "searchable",
+          "show_as_column",
           "sort_order",
           "createdAt",
           "updatedAt"
@@ -40361,6 +40421,12 @@
             "maxLength": 64,
             "default": "PARENT_OBJECT"
           },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
+          },
           "confirmNoArt9": {
             "type": "boolean",
             "description": "Explicit confirmation that no GDPR Art. 9 special-category data will be stored."
@@ -40404,6 +40470,12 @@
           "sort_order": {
             "type": "number",
             "minimum": 0
+          },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
           },
           "confirmNoArt9": {
             "type": "boolean"
@@ -43143,10 +43215,25 @@
           "isPartManufacturer": {
             "type": "boolean"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "logoUrl": {
             "type": "string"
           }
         }
+      },
+      "MergeBrandDto": {
+        "type": "object",
+        "properties": {
+          "targetBrandId": {
+            "type": "number",
+            "description": "Brand that receives all links and the old name as alias"
+          }
+        },
+        "required": [
+          "targetBrandId"
+        ]
       },
       "CreateSalesOrderItemDto": {
         "type": "object",
@@ -70463,6 +70550,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "revokedByEmail": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "description": "Who revoked the key. Null while the key is not revoked or when the user no longer exists."
+          },
           "replacedByKeyId": {
             "type": "string",
             "format": "uuid",
@@ -70588,6 +70681,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "revokedByEmail": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "description": "Who revoked the key. Null while the key is not revoked or when the user no longer exists."
           },
           "replacedByKeyId": {
             "type": "string",

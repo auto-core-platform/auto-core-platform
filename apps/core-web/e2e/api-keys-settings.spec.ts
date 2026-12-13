@@ -27,6 +27,7 @@ type MockKey = {
   expiresAt: string | null;
   revokedAt: string | null;
   replacedByKeyId?: string | null;
+  revokedByEmail?: string | null;
 };
 
 const NEW_KEY_ID = "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601";
@@ -162,6 +163,7 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
 
     key.status = "REVOKED";
     key.revokedAt = new Date().toISOString();
+    key.revokedByEmail = "owner@example.com";
     await route.fulfill({
       status: 201,
       contentType: "application/json",
@@ -221,8 +223,9 @@ test.describe("Blueprint: API keys settings", () => {
     // The list shows the new key but never its token.
     const createdRow = rowFor(page, "Dashboard feed");
     await expect(createdRow).toBeVisible();
-    await expect(createdRow).toContainText("customers:read");
-    await expect(createdRow).toContainText("vehicles:read");
+    await expect(createdRow).toContainText(DE_SETTINGS.apiKeys.scopes.customers_read.label);
+    await expect(createdRow).toContainText(DE_SETTINGS.apiKeys.scopes.vehicles_read.label);
+    await expect(createdRow).not.toContainText("customers:read");
     await expect(page.getByText(NEW_KEY_TOKEN)).toHaveCount(0);
 
     const created = calls.find((call) => call.method === "POST");
@@ -234,8 +237,13 @@ test.describe("Blueprint: API keys settings", () => {
     await expect(revokeDialog).toBeVisible();
     await revokeDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.revokeDialog.confirm }).click();
 
-    await expect(rowFor(page, "Dashboard feed")).toContainText(DE_STATUS.REVOKED);
-    await expect(rowFor(page, "Dashboard feed").getByRole("button", { name: DE_SETTINGS.apiKeys.revoke })).toHaveCount(0);
+    // The default view lists active keys only, so the revoked key moves to the "Widerrufen" filter.
+    await expect(rowFor(page, "Dashboard feed")).toHaveCount(0);
+    await page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.REVOKED, exact: true }).click();
+    const revokedRow = rowFor(page, "Dashboard feed");
+    await expect(revokedRow).toContainText(DE_STATUS.REVOKED);
+    await expect(revokedRow.getByTestId("api-key-revoked-note")).toContainText("Widerrufen am");
+    await expect(revokedRow.getByRole("button", { name: DE_SETTINGS.apiKeys.revoke })).toHaveCount(0);
     expect(calls).toContainEqual({
       method: "POST",
       path: `/api/tenant-api-keys/${NEW_KEY_ID}/revoke`,
@@ -247,6 +255,87 @@ test.describe("Blueprint: API keys settings", () => {
     { name: "1280", width: 1280, height: 900 },
     { name: "375", width: 375, height: 812 },
   ]) {
+    test(`revoked keys show when and by whom, action and status differ, scopes are translated (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockSettingsBootstrap(page);
+      const revokedAt = "2026-12-06T09:30:00.000Z";
+      await mockApiKeys(page, [
+        seededKey,
+        {
+          ...seededKey,
+          id: "key-revoked",
+          name: "Partner Teilehandel",
+          status: "REVOKED",
+          revokedAt,
+          revokedByEmail: "admin@example.com",
+        },
+        { ...seededKey, id: "key-expired", name: "Old feed", status: "EXPIRED", expiresAt: "2026-09-01T00:00:00.000Z" },
+      ]);
+
+      await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+
+      // Default view: active keys only. Scopes are translated; the action reads differently from the status.
+      const active = rowFor(page, "Warehouse BI");
+      await expect(active).toBeVisible();
+      await expect(rowFor(page, "Partner Teilehandel")).toHaveCount(0);
+      await expect(active).toContainText(DE_SETTINGS.apiKeys.scopes.customers_read.label);
+      await expect(active).not.toContainText("customers:read");
+      await expect(active.getByRole("button", { name: DE_SETTINGS.apiKeys.revoke })).toBeVisible();
+      expect(DE_SETTINGS.apiKeys.revoke).not.toBe(DE_STATUS.REVOKED);
+      await testInfo.attach(`api-key-default-active-translated-scopes-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      const revokedFilter = page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.REVOKED, exact: true });
+      await revokedFilter.click();
+      await expect(revokedFilter).toHaveAttribute("aria-pressed", "true");
+      const revoked = rowFor(page, "Partner Teilehandel");
+      await expect(revoked).toBeVisible();
+      await expect(revoked).toContainText(DE_STATUS.REVOKED);
+      await expect(revoked.getByTestId("api-key-revoked-note")).toContainText("Widerrufen am");
+      await expect(revoked.getByTestId("api-key-revoked-note")).toContainText("admin@example.com");
+      // The name stays readable: no collapse into one or two letters per line on the phone card.
+      const nameBox = await revoked.getByText("Partner Teilehandel", { exact: true }).boundingBox();
+      expect(nameBox?.width ?? 0).toBeGreaterThanOrEqual(120);
+      expect(nameBox?.height ?? 0).toBeLessThan(60);
+      await revoked.getByTestId("api-key-revoked-note").scrollIntoViewIfNeeded();
+      await expect(revoked.getByRole("button", { name: DE_SETTINGS.apiKeys.revoke })).toHaveCount(0);
+      await expect(rowFor(page, "Warehouse BI")).toHaveCount(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      expect(overflow).toBe(false);
+      await testInfo.attach(`api-key-revoked-when-who-de-${viewport.name}`, {
+        body: await revoked.screenshot(),
+        contentType: "image/png",
+      });
+
+      const expiredFilter = page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.EXPIRED, exact: true });
+      await expiredFilter.click();
+      await expect(expiredFilter).toHaveAttribute("aria-pressed", "true");
+      await expect(rowFor(page, "Old feed")).toBeVisible();
+      await expect(rowFor(page, "Partner Teilehandel")).toHaveCount(0);
+      await testInfo.attach(`api-key-filter-expired-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+
+    test(`filter without matching keys shows the empty view (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockSettingsBootstrap(page);
+      await mockApiKeys(page, [seededKey]);
+
+      await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+      const revokedFilter = page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.REVOKED, exact: true });
+      await revokedFilter.click();
+      await expect(revokedFilter).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByText(DE_SETTINGS.apiKeys.filter.empty)).toBeVisible();
+      await testInfo.attach(`api-key-filter-empty-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+
     for (const writeEnabled of [true]) {
       test(`write-scope picker is ${writeEnabled ? "shown" : "hidden"} when public_api_write is ${writeEnabled ? "on" : "off"} (${viewport.name}px)`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -293,7 +382,7 @@ test.describe("Blueprint: API keys settings", () => {
           const tokenDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title });
           await tokenDialog.getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
           await expect(tokenDialog).toBeHidden();
-          await expect(rowFor(page, "Termin-Feed")).toContainText("appointments:write");
+          await expect(rowFor(page, "Termin-Feed")).toContainText(DE_SETTINGS.apiKeys.scopes.appointments_write.label);
           await testInfo.attach(`api-key-write-scope-listed-de-${viewport.name}`, {
             body: await page.screenshot(),
             contentType: "image/png",

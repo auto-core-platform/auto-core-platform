@@ -192,7 +192,7 @@ export type InstallApiMocksOptions = {
   rowsMeta?: { total: number; page: number; limit: number }
   rowsLoading?: boolean
   profiles?: ImportMappingProfile[]
-  templateFields?: { key: string; required: boolean }[]
+  templateFields?: { key: string; label_de?: string; required: boolean }[]
   vendors?: { id: string; name: string }[]
   sources?: ImportSource[]
   thresholdPercent?: number
@@ -234,7 +234,7 @@ export function installImportApiMocks(options: InstallApiMocksOptions = {}): Imp
     isLoading: false,
   })
   ;(importsApi.useImportTemplate as Mock).mockReturnValue({
-    data: { fields: options.templateFields ?? [{ key: 'external_id', required: true }] },
+    data: { fields: options.templateFields ?? [{ key: 'external_id', label_de: 'Kunden-Nr', required: true }] },
   })
   ;(importsApi.useImportEntityTypes as Mock).mockReturnValue({
     data: readImportEntityTypeRegistry(),

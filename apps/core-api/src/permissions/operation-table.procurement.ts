@@ -216,6 +216,7 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   'BrandController.findAll': op('brand.read', BACK_OFFICE_DEMO, 'tenant'),
   'BrandController.findOne': op('brand.read', BACK_OFFICE_DEMO, 'tenant'),
   'BrandController.update': op('brand.update', BACK_OFFICE, 'tenant'),
+  'BrandController.merge': op('brand.update', BACK_OFFICE, 'tenant'),
   'BrandController.remove': op('brand.delete', BACK_OFFICE, 'tenant', [
     'business_state',
   ]),

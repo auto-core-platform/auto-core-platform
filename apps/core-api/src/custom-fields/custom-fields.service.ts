@@ -20,6 +20,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { assertArt9FieldSafety } from './art9-guard.js';
+import { displayUpdateData, searchableFor } from './custom-field-search.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
   CUSTOM_FIELD_KEY_CONFLICT_CODE,
@@ -134,6 +135,8 @@ export class CustomFieldsService {
               dto.retention_class?.trim() ||
               DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
             archived: false,
+            searchable: searchableFor(dto.type, dto.searchable),
+            show_as_column: dto.show_as_column ?? false,
             sort_order: (maxSort._max.sort_order ?? -1) + 1,
           },
         });
@@ -230,6 +233,7 @@ export class CustomFieldsService {
               }
             : {}),
           ...(dto.archived !== undefined ? { archived: dto.archived } : {}),
+          ...displayUpdateData(existing.type, dto),
           ...(dto.sort_order !== undefined
             ? { sort_order: dto.sort_order }
             : {}),
@@ -419,7 +423,13 @@ export class CustomFieldsService {
 
     return this.prisma.customFieldDefinition.findMany({
       where: { tenant_id: tenantId, entity, archived: false },
-      select: { key: true, type: true, options: true, archived: true },
+      select: {
+        key: true,
+        type: true,
+        options: true,
+        archived: true,
+        searchable: true,
+      },
     });
   }
 
