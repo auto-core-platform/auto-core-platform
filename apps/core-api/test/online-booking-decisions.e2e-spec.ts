@@ -1315,10 +1315,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       const rejected = await heldRequest();
       await post(salesToken, `${accepted.id}/accept`).expect(200);
       await post(salesToken, `${rejected.id}/reject`, {
-        reason: 'OTHER',
+        reason: 'CONTACT_US',
       }).expect(200);
       await post(salesToken, `${rejected.id}/reject`, {
-        reason: 'OTHER',
+        reason: 'CONTACT_US',
       }).expect(409);
       const events = emit.mock.calls.filter(
         ([, input]) =>
