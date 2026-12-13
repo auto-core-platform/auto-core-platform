@@ -150,7 +150,7 @@ test.describe("AUT-2158 Feiertag-Dialog", () => {
 
   test("WHEN the date is today or later THEN it saves without a question", async ({
     page,
-  }) => {
+  }, testInfo) => {
     const posts = await mockHours(page, () => ({ status: 201, body: {} }));
     await openDialog(page, 1280);
     await fillHoliday(page, "Heiligabend", "24.12.2026");
@@ -159,5 +159,6 @@ test.describe("AUT-2158 Feiertag-Dialog", () => {
       .click();
     await expect.poll(() => posts.length).toBe(1);
     await expect(page.locator("#holiday-date-past")).toHaveCount(0);
+    await attach(page, testInfo, 'holiday-future-saved-de-1280');
   });
 });
