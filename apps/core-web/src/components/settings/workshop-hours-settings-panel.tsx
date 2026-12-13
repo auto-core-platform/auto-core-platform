@@ -505,7 +505,10 @@ export function WorkshopHoursSettingsPanel() {
           <Checkbox
             id='workshop-holidays-show-past'
             checked={showPastHolidays}
-            onCheckedChange={(value) => setShowPastHolidays(value === true)}
+            onCheckedChange={(value) => {
+              setShowPastHolidays(value === true)
+              setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+            }}
             className='h-5 w-5'
           />
           <Label htmlFor='workshop-holidays-show-past'>{t('workshopHours.holidays.showPast')}</Label>
