@@ -32,6 +32,7 @@ export type DataImportSourceStepProps = {
   onVendorChange: (vendorId: string) => void
   vendors: { id: string; name: string }[]
   templateFields: string[]
+  requiredTemplateFields: string[]
   onDownloadTemplate: () => void
   onContinue: () => void
 }
@@ -160,6 +161,14 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
                     fields: props.templateFields.join(', '),
                   })}
                 </p>
+                {props.requiredTemplateFields.length > 0 ? (
+                  <p>
+                    {t('dataImport.source.templateRequired', {
+                      fields: props.requiredTemplateFields.join(', '),
+                    })}
+                  </p>
+                ) : null}
+                <p>{t('dataImport.source.templateAllowedValues')}</p>
               </InfoHint>
           ) : null}
         </div>
