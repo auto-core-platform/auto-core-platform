@@ -367,13 +367,14 @@
     "createButton": "Margin rule",
     "priceJump": {
       "title": "Price jump threshold",
+      "description": "Warning in the price list import when the selling price changes by more than this value.",
       "label": "Threshold (%)",
       "save": "Save threshold",
       "toastUpdated": "Price jump threshold updated",
       "toastSaveFailed": "Could not save threshold"
     },
     "activeRules": {
-      "title": "Active rules",
+      "title": "Rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
       "infoAria": "Show evaluation rule",
       "appliesTo": "Applies to: price list import, creating/editing items, stock receipt."

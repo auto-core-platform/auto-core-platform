@@ -95,6 +95,7 @@ describe('MarginRulesTab', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.innerWidth = 1440
     ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({
       data: mockRules,
       isLoading: false,
@@ -395,5 +396,47 @@ describe('MarginRulesTab', () => {
 
     fireEvent.click(infoBtn)
     expect(screen.getByText(deSettings.marginRules.activeRules.description)).toBeInTheDocument()
+  })
+
+  it('explains the price jump threshold and titles the list "Regeln"', () => {
+    renderTab()
+    expect(screen.getByTestId('price-jump-description')).toHaveTextContent(deSettings.marginRules.priceJump.description)
+    expect(screen.getByText(deSettings.marginRules.activeRules.title)).toBeInTheDocument()
+    expect(deSettings.marginRules.activeRules.title).toBe('Regeln')
+  })
+
+  describe('below 1280px', () => {
+    beforeEach(() => {
+      window.innerWidth = 390
+    })
+
+    it('shows cards instead of the table', () => {
+      renderTab()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      const card = within(screen.getByTestId('margin-rule-card'))
+      expect(card.getByText('Bosch Verschleißteile')).toBeInTheDocument()
+      expect(card.getByText('35 %')).toBeInTheDocument()
+      expect(card.getByText('Bosch')).toBeInTheDocument()
+    })
+
+    it('opens the edit dialog and the delete confirmation from the card', () => {
+      renderTab()
+      const card = within(screen.getByTestId('margin-rule-card'))
+      fireEvent.click(card.getByRole('button', { name: /^Bearbeiten Bosch/ }))
+      expect(screen.getByText(deSettings.marginRules.dialog.editTitle)).toBeInTheDocument()
+    })
+
+    it('asks for confirmation before deleting from the card', () => {
+      renderTab()
+      fireEvent.click(within(screen.getByTestId('margin-rule-card')).getByRole('button', { name: /^Löschen Bosch/ }))
+      expect(screen.getByText(deSettings.marginRules.delete.title)).toBeInTheDocument()
+    })
+
+    it('shows the empty state without cards', () => {
+      ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({ data: [], isLoading: false })
+      renderTab()
+      expect(screen.getByText(deSettings.marginRules.empty)).toBeInTheDocument()
+      expect(screen.queryByTestId('margin-rule-card')).not.toBeInTheDocument()
+    })
   })
 });

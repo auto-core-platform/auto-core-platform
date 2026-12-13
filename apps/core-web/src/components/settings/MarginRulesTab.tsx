@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
-import { AlertCircle, ArrowDown, ArrowUp, Edit2, Loader2, Plus, Trash2 } from 'lucide-react'
+import { AlertCircle, Loader2, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -21,7 +21,7 @@ import {
 import { useBrands } from '@/api/brands'
 import { useRevenueGroups } from '@/api/useFinance'
 import { selectableRevenueGroups } from './selectable-revenue-groups'
-import { StatusBadge } from '@/components/status/StatusBadge'
+import { MarginRuleList } from '@/components/settings/MarginRuleList'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -52,16 +52,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency, formatPercent } from '@/lib/format'
+import { formatCurrency } from '@/lib/format'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { MarginRulePreviewCard } from '@/components/settings/MarginRulePreviewCard'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
@@ -129,34 +121,6 @@ function EvaluationRuleInfo() {
   )
 }
 
-function RuleConflictNotes({
-  rule,
-  shadowedRules,
-  duplicatePriorities,
-}: {
-  rule: MarginRule
-  shadowedRules: ReadonlyMap<string, MarginRule>
-  duplicatePriorities: ReadonlySet<number>
-}) {
-  const { t } = useTranslation('settings')
-  const shadowedBy = shadowedRules.get(rule.id)?.name
-  const sharedPriority = duplicatePriorities.has(rule.priority)
-  return (
-    <>
-      {shadowedBy !== undefined && (
-        <p className="text-xs font-normal text-destructive" data-testid="margin-rule-shadowed">
-          {t('marginRules.conflict.shadowed', { name: shadowedBy })}
-        </p>
-      )}
-      {sharedPriority && (
-        <p className="text-xs font-normal text-warning" data-testid="margin-rule-shared-priority">
-          {t('marginRules.conflict.sharedPriority')}
-        </p>
-      )}
-    </>
-  )
-}
-
 const describedBy = (show: boolean, id: string) => (show ? id : undefined)
 
 function PriorityTakenError({ show, priority }: { show: boolean; priority: number }) {
@@ -183,6 +147,7 @@ export function MarginRulesTab() {
 
   const [thresholdInput, setThresholdInput] = React.useState<number>(20)
   const [prioritySortOrder, setPrioritySortOrder] = React.useState<'asc' | 'desc'>('asc')
+  const togglePrioritySort = () => setPrioritySortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editingRule, setEditingRule] = React.useState<MarginRule | null>(null)
   const [formData, setFormData] = React.useState<RuleFormData>(DEFAULT_FORM_DATA)
@@ -363,6 +328,9 @@ export function MarginRulesTab() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base font-medium">{t('marginRules.priceJump.title')}</CardTitle>
+          <p className="text-sm text-muted-foreground" data-testid="price-jump-description">
+            {t('marginRules.priceJump.description')}
+          </p>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end max-w-md">
@@ -403,88 +371,16 @@ export function MarginRulesTab() {
           {isLoadingRules || sortedRules.length === 0 ? (
             <MarginRulesPlaceholder loading={isLoadingRules} />
           ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-20">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 font-medium hover:text-foreground transition-colors"
-                      onClick={() =>
-                        setPrioritySortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-                      }
-                      aria-label={t('marginRules.columns.sortPriorityAria')}
-                    >
-                      <span>{t('marginRules.columns.priority')}</span>
-                      {prioritySortOrder === 'asc' ? (
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </TableHead>
-                  <TableHead>{t('marginRules.columns.name')}</TableHead>
-                  <TableHead>{t('marginRules.columns.brand')}</TableHead>
-                  <TableHead>{t('marginRules.columns.revenueGroup')}</TableHead>
-                  <TableHead>{t('marginRules.columns.costRange')}</TableHead>
-                  <TableHead>{t('marginRules.columns.markup')}</TableHead>
-                  <TableHead>{t('marginRules.columns.useRrp')}</TableHead>
-                  <TableHead>{t('marginRules.columns.rounding')}</TableHead>
-                  <TableHead>{t('marginRules.columns.status')}</TableHead>
-                  <TableHead className="text-right">{t('marginRules.columns.actions')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedRules.map((rule) => (
-                    <TableRow key={rule.id}>
-                      <TableCell className="font-mono font-medium">{rule.priority}</TableCell>
-                      <TableCell className="font-medium">
-                        {rule.name}
-                        <RuleConflictNotes
-                          rule={rule}
-                          shadowedRules={shadowedRules}
-                          duplicatePriorities={duplicatePriorities}
-                        />
-                      </TableCell>
-                      <TableCell>{rule.brand?.name || '—'}</TableCell>
-                      <TableCell>{rule.revenue_group?.name || '—'}</TableCell>
-                      <TableCell>{formatCostRange(rule.cost_min, rule.cost_max)}</TableCell>
-                      <TableCell>{rule.markup_percent != null ? formatPercent(Number(rule.markup_percent), { maximumFractionDigits: 2 }) : '—'}</TableCell>
-                      <TableCell>{rule.use_supplier_rrp ? t('marginRules.yes') : t('marginRules.no')}</TableCell>
-                      <TableCell>{t(`marginRules.roundingShort.${rule.rounding}`, { defaultValue: rule.rounding })}</TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          status={rule.is_active ? 'ACTIVE' : 'INACTIVE'}
-                          label={rule.is_active ? t('marginRules.status.active') : t('marginRules.status.inactive')}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(rule)}
-                            aria-label={t('marginRules.editAria', { name: rule.name })}
-                          >
-                            <Edit2 className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive/80 hover:bg-destructive/10"
-                            onClick={() => setDeleteCandidate(rule)}
-                            aria-label={t('marginRules.deleteAria', { name: rule.name })}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+            <MarginRuleList
+              rules={sortedRules}
+              shadowedRules={shadowedRules}
+              duplicatePriorities={duplicatePriorities}
+              costRangeLabel={formatCostRange}
+              prioritySortOrder={prioritySortOrder}
+              onToggleSort={togglePrioritySort}
+              onEdit={openEditDialog}
+              onDelete={setDeleteCandidate}
+            />
           )}
         </CardContent>
       </Card>
