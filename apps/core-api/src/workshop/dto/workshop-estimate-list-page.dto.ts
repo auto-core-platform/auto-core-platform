@@ -42,6 +42,10 @@ export class WorkshopEstimateListRowDto {
   @ApiProperty({ type: String, nullable: true })
   vehicle_plate!: string | null;
 
+  /** When the version was created ("angelegt am"). */
+  @ApiProperty({ type: String, format: 'date-time' })
+  created_at!: string;
+
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   sent_at!: string | null;
 
@@ -66,6 +70,14 @@ export class WorkshopEstimateListRowDto {
   /** True when the order is over the overrun threshold and the customer was not told the current total. */
   @ApiProperty()
   deviates!: boolean;
+
+  /** Gross total of the order now; only for a draft, whose own total is not fixed until it is sent (AUT-1933). */
+  @ApiProperty({ type: String, nullable: true })
+  draft_preview_total_gross!: string | null;
+
+  /** Number of estimate lines of a draft; 0 is an empty draft. Null for any other status. */
+  @ApiProperty({ type: Number, nullable: true })
+  draft_line_count!: number | null;
 
   /** Phone of the customer of the order (AUT-1929); null without customer or number. */
   @ApiProperty({ type: String, nullable: true })

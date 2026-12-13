@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDate, formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
+import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
 import type { KpiPeriodMode } from './workshop-kpi-matrix'
@@ -314,14 +315,7 @@ export function LaborPerformanceCard({
             {t('workshopKpi.laborPerformance.missingNote', { count: totals.missing_attendance_days })}
           </p>
         )}
-        {report && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {t('workshopKpi.laborPerformance.metaFooter', {
-              timezone: report.meta.timezone,
-              count: report.meta.unassigned_mechanic_count,
-            })}
-          </p>
-        )}
+        {report && <UnassignedMechanicsNotice report={report} />}
       </CardContent>
     </Card>
   )

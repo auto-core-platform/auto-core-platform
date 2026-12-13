@@ -263,7 +263,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await page.getByRole('button', { name: 'Rückgabe' }).click()
     await page.getByLabel('Kilometerstand').fill('15100')
-    await page.getByLabel('Tankfüllung (%)').fill('20')
+    await page.getByRole('radio', { name: '¼' }).click()
     await expect(page.getByTestId('loaner-cost-breakdown')).toBeVisible()
     return handedOver
   }
@@ -275,14 +275,14 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
     })
     await expect(page.getByLabel('Betrag (€)')).toHaveValue('117.00')
-    await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 20 %')
+    await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 25 %')
     await testInfo.attach('loaner-return-cost-proposal-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect.poll(() => returnBody?.odometerIn).toBe(15100)
-    expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 20 })
+    expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 25 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
   })
@@ -360,7 +360,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('button', { name: 'Übergabe' }).click()
     await expect(page.getByTestId('loaner-damage-known')).toContainText('Kratzer Stoßstange hinten rechts')
     await page.getByLabel('Kilometerstand').fill('15000')
-    await page.getByLabel('Tankfüllung (%)').fill('80')
+    await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect(page.getByText('Bekannte Schäden bestätigen')).toBeVisible()
@@ -374,6 +374,77 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect.poll(() => handOverBody?.odometerOut).toBe(15000)
     expect(problems).toEqual([])
+  })
+
+  test('AUT-2013: hand-over fuel is picked by tap in eighths with 44px targets (de, tablet touch)', async ({ browser }, testInfo) => {
+    const context = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+    const page = await context.newPage()
+    const problems = trackBrowserErrors(page, 400)
+    let handOverBody: Record<string, unknown> | undefined
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+      handOverBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], status: 'HANDED_OVER' }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).tap()
+    await page.getByLabel('Kilometerstand').fill('15000')
+    const radios = page.getByRole('radiogroup', { name: 'Tankfüllung' }).getByRole('radio')
+    await expect(radios).toHaveCount(9)
+    for (const box of await Promise.all((await radios.all()).map((radio) => radio.boundingBox()))) {
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    await page.getByRole('radio', { name: '¾' }).tap()
+    await expect(page.getByRole('radio', { name: '¾' })).toBeChecked()
+    await expect(page.getByText('75 %')).toBeVisible()
+    await testInfo.attach('loaner-handover-fuel-three-quarters-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).tap()
+    await expect.poll(() => handOverBody?.fuelOut).toBe(75)
+    expect(problems).toEqual([])
+    await context.close()
+  })
+
+  test('AUT-2013: hand-over without a fuel pick shows the error (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    await page.getByRole('radiogroup', { name: 'Tankfüllung' }).scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-handover-fuel-missing-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2013: return prefills the hand-over fuel (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const handedOver = { ...mockBookings.data[0], status: 'HANDED_OVER', odometerOut: 15000, fuelOut: 75, driverLicenceChecked: true }
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return-cost-preview'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...costPreview, fuelOut: 75 }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await expect(page.getByRole('radio', { name: '¾' }).last()).toBeChecked()
+    await page.getByRole('radiogroup', { name: 'Tankfüllung' }).scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-fuel-prefilled-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('AUT-2014: hand-over of a vehicle without known damage shows the empty state (de, 375px)', async ({ page }, testInfo) => {
@@ -486,7 +557,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       vehicleId: 'veh-loaner-1',
       customerId: 'cust-pilot',
       odometer: 15100,
-      fuelLevel: 20,
+      fuelLevel: 25,
       reportedIssue: 'Hinten rechts: Kratzer Stoßstange',
     })
     await expect(page).toHaveURL(/\/workshop\/orders\/order-77$/)
@@ -518,7 +589,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(summary).toContainText('15.000 km · 80 % · keine Schäden')
     await expect(page.getByTestId('loaner-return-diff')).toContainText('Gefahren: 100 km')
     await expect(page.getByTestId('loaner-return-diff')).toContainText('Verspätung: 1 Tag(e)')
-    await expect(page.getByText('Tank 60 % weniger')).toBeVisible()
+    await expect(page.getByText('Tank 55 % weniger')).toBeVisible()
     await page.getByLabel('Schäden / Notizen (Rückgabe)').fill('Kratzer Stoßstange')
     await expect(page.getByText('Neuer Schaden: Text weicht von der Ausgabe ab')).toBeVisible()
     await summary.scrollIntoViewIfNeeded()
@@ -667,6 +738,57 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(row.getByText('Verfügbar', { exact: true })).toBeVisible()
   })
 
+  test('AUT-2017: clicking a vehicle writes ?vehicle=, marks the row and survives reload and back (de, tablet 768)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 0)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+
+    const row = page.locator('[data-table-row="true"]', { hasText: 'Golf Ersatz' })
+    await expect(row).toHaveAttribute('aria-selected', 'false')
+    await row.click()
+    await expect(page).toHaveURL(/[?&]vehicle=loaner-1(&|$)/)
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    const card = page.getByRole('heading', { name: /Golf Ersatz/ }).last()
+    await expect(card).toBeInViewport()
+    await testInfo.attach('loaner-vehicle-selected-url-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.reload()
+    await expect(page).toHaveURL(/vehicle=loaner-1/)
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+    await expect(card).toBeInViewport()
+    await testInfo.attach('loaner-vehicle-selected-reload-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await row.click()
+    await expect(page).not.toHaveURL(/vehicle=/)
+    await expect(row).toHaveAttribute('aria-selected', 'false')
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2017: back from another page restores the selected vehicle (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+    await page.locator('[data-table-row="true"]', { hasText: 'Golf Ersatz' }).getByRole('button').first().click()
+    await expect(page).toHaveURL(/vehicle=loaner-1/)
+    await page.goto('/')
+    await page.goBack()
+    await expect(page).toHaveURL(/vehicle=loaner-1/)
+    const row = page.locator('[data-table-row="true"]', { hasText: 'Golf Ersatz' })
+    await expect(row).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByRole('heading', { name: /Golf Ersatz/ }).last()).toBeInViewport()
+    await testInfo.attach('loaner-vehicle-selected-back-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-/
   const linkedBooking = {
     ...mockBookings.data[0],
@@ -791,7 +913,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test('return with empty km and fuel shows field errors', async ({ page }, testInfo) => {
     let requests = 0
     const problems = trackErrors(page)
-    const handedOver = { ...mockBookings.data[0], status: 'HANDED_OVER', odometerOut: 15000, fuelOut: 80, driverLicenceChecked: true }
+    const handedOver = { ...mockBookings.data[0], status: 'HANDED_OVER', odometerOut: 15000, fuelOut: null, driverLicenceChecked: true }
     await setupLoanerRoutes(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
       if (route.request().method() !== 'GET') {
@@ -1094,7 +1216,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await page.getByRole('button', { name: 'Übergabe' }).click()
     await page.getByLabel('Kilometerstand').fill('15000')
-    await page.getByLabel('Tankfüllung (%)').fill('80')
+    await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
 
@@ -1136,7 +1258,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         contentType: 'image/png',
       })
 
-      await page.getByLabel('Tankfüllung (%)').fill('80')
+      await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
       await odometer.fill('1871')
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
@@ -1198,7 +1320,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await page.getByRole('button', { name: 'Übergabe' }).click()
     await page.getByLabel('Kilometerstand').fill('15000')
-    await page.getByLabel('Tankfüllung (%)').fill('80')
+    await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     const toast = await expectMountedToast(page, 'mindestens 18712 sein')
@@ -1247,7 +1369,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await page.getByRole('button', { name: 'Rückgabe' }).click()
     await page.getByLabel('Kilometerstand').fill('18000')
-    await page.getByLabel('Tankfüllung (%)').fill('70')
+    await page.getByRole('radio', { name: '¾' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
 
     const toast = await expectMountedToast(page, 'mindestens 18450 sein')

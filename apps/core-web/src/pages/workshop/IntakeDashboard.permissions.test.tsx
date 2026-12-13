@@ -26,7 +26,9 @@ const withOrder = (order: unknown) => ({
 const mocks = vi.hoisted(() => ({ role: 'SALES' as string, result: null as unknown }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
-vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: () => undefined }))
+vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: () => ({ ownerlessVehicle: null }) }))
+vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal<typeof import('@tanstack/react-query')>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
+vi.mock('@/api/vehicles', () => ({ useUpdateVehicle: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/workshop', () => ({
   useWorkshopSearch: () => ({ isLoading: false, data: { data: mocks.result } }),
 }))
@@ -99,6 +101,18 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
       expect(screen.queryByTestId('intake-active-order')).toBeNull()
       expect(screen.getByRole('button', { name: /Service starten/ })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Service' })).toBeInTheDocument()
+    })
+
+    it('shows the order link for a vehicle without holder but not an idle start (AUT-1963)', () => {
+      const ownerless = (order: unknown) => ({ vehicles: [{ ...WITH_CUSTOMER.vehicles[0], customer: null, active_order: order }], customers: [] })
+      mocks.result = ownerless(activeOrder('IN_PROGRESS'))
+      const { unmount } = renderWithRouter()
+      expect(screen.getByRole('link', { name: 'Auftrag öffnen' })).toBeInTheDocument()
+      unmount()
+      mocks.result = ownerless(null)
+      renderWithRouter()
+      expect(screen.getByText('Kein Halter hinterlegt')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Service starten/ })).toBeNull()
     })
 
     it('lets a read-only role open the order but not accept an appointment', () => {

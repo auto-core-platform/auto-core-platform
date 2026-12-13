@@ -1531,7 +1531,14 @@
         "overdue": "Overdue",
         "accepted": "Accepted"
       }
-    }
+    },
+    "noOwner": "No owner on file",
+    "assignOwner": "Assign customer",
+    "assignOwnerTitle": "Assign customer",
+    "assignAndStart": "Assign",
+    "cancel": "Cancel",
+    "ownerAssigned": "Owner assigned",
+    "ownerAssignFailed": "Could not assign owner"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
@@ -1570,7 +1577,7 @@
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
-    "reopenTask": "Reopen task",
+    "reopenTask": "Edit items",
     "taskDiscount": "Discount whole task (%)",
     "noDiscount": "No discount",
     "discountNone": "None",
@@ -1902,7 +1909,18 @@
     "odometerLast": "Last {{km}} km",
     "odometerLastOn": "Last {{km}} km on {{date}}",
     "odometerJumpConfirm": "Over 1,000 km more than last time – reading is correct",
-    "fuel": "Fuel level (%)",
+    "fuel": "Fuel level",
+    "fuelStep": {
+      "empty": "Empty",
+      "eighth": "⅛",
+      "quarter": "¼",
+      "threeEighths": "⅜",
+      "half": "½",
+      "fiveEighths": "⅝",
+      "threeQuarters": "¾",
+      "sevenEighths": "⅞",
+      "full": "Full"
+    },
     "licenceChecked": "Driver licence checked",
     "damageOut": "Damage / notes (out)",
     "damageIn": "Damage / notes (return)",
@@ -2656,6 +2674,11 @@
       "followUp": "Follow-up",
       "total": "Gross",
       "deviation": "Current / deviation"
+    },
+    "draft": {
+      "preview": "Preview",
+      "empty": "No lines",
+      "createdOn": "Created {{date}}"
     },
     "filters": {
       "statusAria": "Status",

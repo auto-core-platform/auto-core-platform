@@ -307,6 +307,42 @@ test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => 
   });
 });
 
+test.describe('Parts pick queue — read-only role (AUT-2055, mocked)', () => {
+  async function openAs(page: Page, permissions: string[]) {
+    await mockPickQueueBaseRoutes(page)
+    await page.addInitScript((p) => {
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p))
+    }, permissions)
+    const errors = collectWorkshopFlowErrors(page)
+    await page.goto('/workshop/pick-list')
+    await expect(page.getByText('WO-2026-0099', { exact: true }).first()).toBeVisible()
+    return errors
+  }
+
+  test('ACCOUNTING sees the queue, rows do nothing and no pick drawer opens', async ({ page }, testInfo) => {
+    const errors = await openAs(page, ['workshop.order.read'])
+    const row = page.locator('[data-table-row="true"]').first()
+    await row.click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(row).not.toHaveAttribute('tabindex', '0')
+    expect(errors).toEqual([])
+    await testInfo.attach('pick-queue-read-only-no-drawer-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('a role with workshop.task.update still opens the pick drawer', async ({ page }, testInfo) => {
+    await openAs(page, ['workshop.order.read', 'workshop.task.update'])
+    await page.locator('[data-table-row="true"]').first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await testInfo.attach('pick-queue-writer-drawer-open-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Parts pick queue — Menu and Cmd+K (AUT-2053, mocked)', () => {
   test('marks its own menu entry active and is found by Kommission and Teile bereitstellen', async ({
     page,

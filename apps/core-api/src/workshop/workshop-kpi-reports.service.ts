@@ -500,6 +500,16 @@ function addAvailableMinutes(
   return employeesMissingSite;
 }
 
+function unassignedMechanics(
+  employees: ReadonlyArray<{ id: string; name: string }>,
+  missingIds: ReadonlySet<string>,
+): Array<{ id: string; name: string }> {
+  return employees
+    .filter((employee) => missingIds.has(employee.id))
+    .map((employee) => ({ id: employee.id, name: employee.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
 function clockedSplits(
   buckets: ReportBuckets,
   start: Date,
@@ -1072,6 +1082,10 @@ export class WorkshopKpiReportsService {
           ? { period: periodUnit(query) as string }
           : {}),
         unassigned_mechanic_count: employeesMissingSite.size,
+        unassigned_mechanics: unassignedMechanics(
+          data.employees,
+          employeesMissingSite,
+        ),
         unassigned_orders: [...buckets.unassignedOrders.entries()].map(
           ([id, orderNumber]) => ({ id, order_number: orderNumber }),
         ),

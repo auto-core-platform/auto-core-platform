@@ -16,6 +16,7 @@ export const ESTIMATE_VERSION_SITE_LIST_SELECT = {
   id: true,
   version: true,
   status: true,
+  createdAt: true,
   sent_at: true,
   valid_until: true,
   total_net: true,
@@ -67,6 +68,7 @@ export function mapEstimateVersionListRow(
   return {
     id: row.id,
     version: row.version,
+    created_at: row.createdAt,
     valid_until: row.valid_until,
     status: effectiveEstimateStatus(row, now),
     sent_at: row.sent_at,

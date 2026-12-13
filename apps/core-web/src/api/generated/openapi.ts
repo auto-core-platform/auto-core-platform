@@ -14588,6 +14588,10 @@ export interface components {
             revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
+        WorkshopKpiUnassignedMechanicDto: {
+            id: string;
+            name: string;
+        };
         WorkshopKpiUnassignedOrderDto: {
             id: string;
             order_number: string;
@@ -14608,6 +14612,8 @@ export interface components {
             /** @enum {string} */
             period?: "range" | "week" | "month";
             unassigned_mechanic_count: number;
+            /** @description Active mechanics without a site in their work schedule: their hours are missing from available hours. */
+            unassigned_mechanics: components["schemas"]["WorkshopKpiUnassignedMechanicDto"][];
             /** @description Invoiced orders without a mechanic (mechanic grouping): shown as the "unassigned" row. */
             unassigned_orders: components["schemas"]["WorkshopKpiUnassignedOrderDto"][];
         };
@@ -14971,6 +14977,8 @@ export interface components {
             customer_name: string | null;
             vehicle_plate: string | null;
             /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
             sent_at: string | null;
             /** Format: date-time */
             valid_until: string | null;
@@ -14980,6 +14988,8 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            draft_preview_total_gross: string | null;
+            draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
