@@ -848,6 +848,38 @@ test.describe('Reifenlager', () => {
     })
   })
 
+  // AUT-2109: one label per wheel with axle position and dimension.
+  for (const qr of [false, true]) {
+    test(`WHEN print media is emulated for a four-wheel set${qr ? ' with QR-Scan' : ''} THEN four labels show VL/VR/HL/HR and the dimension on each without console or network errors`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await page.addInitScript((value) => {
+        window.localStorage.setItem('e2e-tyre-qr-scan-enabled', String(value))
+      }, qr)
+      for (const path of ['/api/saved-views', '/api/tyre-sets/tyre-set-1/tyre-measurements/media']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
+      const tag = await openTyreSetForPrint(page, { ...mockTyreSet, latestMeasurement: measurement })
+      await page.emulateMedia({ media: 'print' })
+      await expect(tag).toBeVisible()
+
+      const labels = tag.locator('.tyre-set-print-label')
+      await expect(labels).toHaveCount(4)
+      await expect(labels.getByTestId('tyre-label-wheel')).toHaveText(['VL', 'VR', 'HL', 'HR'])
+      for (const label of await labels.all()) {
+        await expect(label).toContainText('225/45 R18')
+        await expect(label).toContainText('Nr.: TS-')
+      }
+      await expect(labels.getByTestId('tyre-label-code')).toHaveCount(qr ? 4 : 0)
+      expect(errors).toEqual([])
+      const screenshot = await page.screenshot({ fullPage: true })
+      if (qr) {
+        await testInfo.attach('aut-2109-print-four-labels-qr-de-1280', { body: screenshot, contentType: 'image/png' })
+      } else {
+        await testInfo.attach('aut-2109-print-four-labels-de-1280', { body: screenshot, contentType: 'image/png' })
+      }
+    })
+  }
+
   // AUT-1121 scenario 4: print media shows only the A6 label; @page removes the browser margins.
   test('WHEN print media is emulated THEN only the tyre label is visible and an @page rule sets A6 without margins', async ({ page }, testInfo) => {
     const tag = await openTyreSetForPrint(page, { ...mockTyreSet, latestMeasurement: measurement })
