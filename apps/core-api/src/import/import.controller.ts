@@ -270,7 +270,8 @@ export class ImportController {
       'Content-Disposition',
       `attachment; filename="${entityType.toLowerCase()}-import-template.csv"`,
     );
-    res.send(template.csv);
+    // UTF-8 BOM so Excel (de-AT) opens umlauts correctly instead of Windows-1252.
+    res.send(`\uFEFF${template.csv}`);
   }
 
   @Get('entity-types')

@@ -182,6 +182,30 @@ describe('ImportController', () => {
     });
   });
 
+  describe('downloadTemplateCsv', () => {
+    it.each([
+      ImportEntityType.CUSTOMER,
+      ImportEntityType.VEHICLE,
+      ImportEntityType.PART,
+      ImportEntityType.VENDOR,
+    ])('prefixes the %s template with a UTF-8 BOM', (entityType) => {
+      mockImportService.getTemplate.mockReturnValue({
+        entity_type: entityType,
+        fields: [],
+        csv: 'Kunden-Nr;Straße\n',
+      });
+      const res = { setHeader: jest.fn(), send: jest.fn() };
+
+      controller.downloadTemplateCsv(entityType, res as unknown as Response);
+
+      const sent = res.send.mock.calls[0][0] as string;
+      expect(Buffer.from(sent, 'utf8').subarray(0, 3)).toEqual(
+        Buffer.from([0xef, 0xbb, 0xbf]),
+      );
+      expect(sent.slice(1)).toBe('Kunden-Nr;Straße\n');
+    });
+  });
+
   describe('getTemplate', () => {
     it('supports SUPPLIER_PRICE_LIST template', async () => {
       mockImportService.getTemplate.mockReturnValue({

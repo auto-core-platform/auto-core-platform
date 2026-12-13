@@ -1988,6 +1988,9 @@
       "continue": "Continue",
       "templateFields": "Template fields: {{fields}}",
       "noSources": "Create a source above under \"Import sources\" first.",
+      "templateRequired": "Required fields: {{fields}}",
+      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },
     "sources": {
