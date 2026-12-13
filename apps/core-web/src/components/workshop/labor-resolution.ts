@@ -62,3 +62,16 @@ export function isStagedLaborLoading(
   if (draft.isResolving) return true
   return draft.type === 'LABOR' && !!draft.laborOperationId && isFetchingOperation
 }
+
+/**
+ * Standard time of a labor line in hours. Internal operations bill `standardAw` as hours; catalog lines
+ * (no labor operation) keep the provider's raw AW there and carry the converted hours in `qty`.
+ */
+export function laborStandardHours(item: {
+  laborOperationId?: string | null
+  standardAw?: number | null
+  qty: number
+}): number | null {
+  if (item.standardAw == null) return null
+  return item.laborOperationId ? item.standardAw : item.qty
+}

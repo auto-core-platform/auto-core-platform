@@ -6,6 +6,7 @@ import type {
   WorkshopTaskLineItem,
 } from '@/api/types'
 import type { Invoice } from '@/api/types'
+import { laborStandardHours as lineStandardHours } from '@/components/workshop/labor-resolution'
 import {
   buildBillableCheckoutLineRows,
   computeCheckoutInvoiceTaxTotal,
@@ -92,7 +93,7 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
   const labor = laborLines.reduce((sum, li) => sum + li.qty * li.unitPrice, 0)
 
   const laborStandardHours = laborLines.reduce(
-    (sum, li) => sum + (li.standardAw ?? 0),
+    (sum, li) => sum + (lineStandardHours(li) ?? 0),
     0,
   )
   const laborActualHours = laborLines.reduce(

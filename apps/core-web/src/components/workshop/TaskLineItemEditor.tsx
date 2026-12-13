@@ -5,7 +5,7 @@ import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { isStagedLaborLoading, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
+import { isStagedLaborLoading, laborStandardHours, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
 import {
   buildLaborMetadata,
   mergeLineItem,
@@ -479,8 +479,9 @@ export function TaskLineItemEditor({
                 </TableRow>
               )}
               {lineItems.map((item) => {
+                const standardHours = laborStandardHours(item)
                 const efficiencyRatio = calculateEfficiencyRatio(
-                  item.standardAw,
+                  standardHours,
                   item.actualHours,
                 )
 
@@ -508,7 +509,7 @@ export function TaskLineItemEditor({
                         {item.type === 'LABOR' && (
                           <div className='flex flex-wrap items-center gap-2'>
                             <Badge variant='outline' className='text-xs'>
-                              {tw('taskLineEditor.standardAw', { hours: formatHours(item.standardAw) })}
+                              {tw('taskLineEditor.standardAw', { hours: formatHours(standardHours) })}
                             </Badge>
                             {readOnly ? (
                               <Badge variant='outline' className='text-xs'>

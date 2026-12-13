@@ -2099,7 +2099,7 @@
     "internalNotesAria": "Interne Werkstattnotizen",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
-    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Teile {{partsTotal}}{{feesSegment}} · Arbeit {{laborTotal}} · Soll {{stdHours}}h · Ist {{actualHours}}h",
+    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Teile {{partsTotal}}{{feesSegment}} · Arbeit {{laborTotal}} · Soll {{stdHours}} Std. · Ist {{actualHours}} Std.",
     "parts_one": "{{count}} Teil",
     "parts_other": "{{count}} Teile",
     "fees_one": "{{count}} Gebühr",

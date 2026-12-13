@@ -2146,7 +2146,7 @@
       "LABOR": "Labor",
       "FEE": "Fee"
     },
-    "standardAw": "Std. {{hours}} h",
+    "standardAw": "Planned {{hours}} h",
     "laborHours": "{{hours}} h",
     "actualHours": "Actual Hours",
     "actualHoursAria": "Actual Hours",

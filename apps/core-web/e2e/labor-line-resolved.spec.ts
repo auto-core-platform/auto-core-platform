@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_WORKSHOP } from './helpers/de-workshop';
+import { trackErrors } from './utils/track-errors';
 
 const WORKSHOP_ORDER_ID = 'WS-LABOR-RESOLVE-001';
 const LABOR_ID = '6f1c1f0e-3f5a-4c1e-9d63-5a3c1f0e3f5a';
@@ -19,6 +20,7 @@ for (const viewport of viewports) {
     test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({
       page,
     }, testInfo) => {
+      const errors = trackErrors(page);
       const workshop = new WorkshopPOM(page);
       const vehicle = { make: 'Skoda', model: 'Octavia' };
       const savedLineItems: unknown[] = [];
@@ -123,6 +125,8 @@ for (const viewport of viewports) {
         }),
       ]);
       await expect(page.getByText(tle.resolvedHint.both)).toHaveCount(0);
+      await expect(page.getByText(/Soll 1,50 Std\./).first()).toBeVisible();
+      expect(errors).toEqual([]);
       await testInfo.attach(`labor-line-resolved-added-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

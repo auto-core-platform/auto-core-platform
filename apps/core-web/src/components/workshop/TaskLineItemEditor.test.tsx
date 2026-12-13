@@ -139,6 +139,34 @@ describe('TaskLineItemEditor labor metadata', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows catalog labor lines (12 AW, 1.2 h) as hours, not raw AW', () => {
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          {
+            id: 'li-cat',
+            type: 'LABOR',
+            itemNo: 'CAT-1',
+            description: 'Catalog labor',
+            qty: 1.2,
+            unitPrice: 100,
+            laborOperationId: null,
+            standardAw: 12,
+            actualHours: null,
+          },
+        ]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    const hours = formatNumber(1.2, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    expect(
+      screen.getByText(i18n.t('taskLineEditor.standardAw', { ns: 'workshop', hours })),
+    ).toBeInTheDocument()
+  })
+
   it('stages a searched part with its stock item and marks lines without one as free text', async () => {
     vi.useFakeTimers()
     await changeUiLanguage('de')

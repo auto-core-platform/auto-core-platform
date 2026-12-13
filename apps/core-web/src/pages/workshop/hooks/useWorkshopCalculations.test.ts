@@ -167,6 +167,16 @@ describe("useWorkshopCalculations — rawTaskTotals", () => {
     expect(totals.total).toBe(55);
   });
 
+  it("sums the Soll header in hours for internal and catalog labor lines", () => {
+    const internal = { ...laborLine, id: "l-int", qty: 1.5, standardAw: 1.5, laborOperationId: "op-1" };
+    const catalog = { ...laborLine, id: "l-cat", qty: 1.2, standardAw: 12, laborOperationId: null };
+    const task: WorkshopTask = { ...singleTask, lineItems: [internal, catalog] };
+    const { result } = renderHook(() =>
+      useWorkshopCalculations({ ...defaultInput, orderTasks: [task] }),
+    );
+    expect(result.current.rawTaskTotals.get("task-1")!.laborStandardHours).toBeCloseTo(2.7);
+  });
+
   it("returns zero totals for tasks with no line items", () => {
     const emptyTask: WorkshopTask = {
       id: "empty",
