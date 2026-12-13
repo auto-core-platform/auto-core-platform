@@ -242,14 +242,36 @@ describe('DataImportSettingsTab characterization', () => {
     })
 
 
+    it('keeps source management out of the wizard and opens it from the source step link', async () => {
+      renderImportSettingsTab()
+
+      expect(screen.queryByLabelText(di.sources.keyLabel)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: di.source.manageSources }))
+
+      const sourcesPanel = await screen.findByRole('region', { name: di.sources.title })
+      expect(within(sourcesPanel).getByLabelText(di.sources.keyLabel)).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.source.title })).not.toBeInTheDocument()
+    })
+
+    it('shows the failed source load with retry inside the source management view', async () => {
+      const refetch = failMockImportSources()
+
+      renderImportSettingsTab()
+      fireEvent.click(screen.getByRole('button', { name: di.source.manageSources }))
+
+      const sourcesPanel = await screen.findByRole('region', { name: di.sources.title })
+      expect(within(sourcesPanel).getByText(di.sources.loadFailed)).toBeInTheDocument()
+      fireEvent.click(within(sourcesPanel).getByRole('button', { name: deCommon.actions.retry }))
+      expect(refetch).toHaveBeenCalledTimes(1)
+    })
+
     it('reports a failed source load with a retry instead of no-sources guidance', () => {
       const refetch = failMockImportSources()
 
       renderImportSettingsTab()
 
-      const sourcesPanel = screen.getByRole('region', { name: di.sources.title })
-      expect(within(sourcesPanel).getByText(di.sources.loadFailed)).toBeInTheDocument()
-      expect(within(sourcesPanel).queryByText(di.sources.empty)).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: di.sources.title })).not.toBeInTheDocument()
 
       const sourceStep = screen.getByRole('region', { name: di.source.title })
       expect(within(sourceStep).getByText(di.sources.loadFailed)).toBeInTheDocument()

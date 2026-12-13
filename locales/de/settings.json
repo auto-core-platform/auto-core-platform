@@ -1946,7 +1946,8 @@
       "downloadTemplate": "CSV-Vorlage herunterladen",
       "continue": "Weiter",
       "templateFields": "Vorlagenfelder: {{fields}}",
-      "noSources": "Legen Sie zuerst oben unter „Importquellen“ eine Quelle an.",
+      "noSources": "Legen Sie zuerst unter „Quellsysteme“ eine Quelle an.",
+      "manageSources": "Quellsysteme verwalten",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
     },
     "sources": {
@@ -2135,7 +2136,8 @@
     },
     "view": {
       "wizard": "Import",
-      "history": "Verlauf"
+      "history": "Verlauf",
+      "sources": "Quellsysteme"
     },
     "history": {
       "title": "Importverlauf",
