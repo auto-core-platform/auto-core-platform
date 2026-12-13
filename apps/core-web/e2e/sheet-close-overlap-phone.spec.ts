@@ -61,7 +61,7 @@ test.describe('Sheet close button (AUT-808)', () => {
 
       await page.getByRole('button', { name: '+ Werkstattauftrag' }).click()
       await expect(page.getByRole('heading', { name: 'Werkstattauftrag planen' })).toBeVisible()
-      await expect(page.getByText('Hebebühne-Slot buchen', { exact: false })).toBeVisible()
+      await expect(page.getByText('Arbeitsplatz-Slot buchen', { exact: false })).toBeVisible()
 
       expect(await textUnderCloseButton(page), 'text under the close button').toEqual([])
       await expectNoPageScroll(page)

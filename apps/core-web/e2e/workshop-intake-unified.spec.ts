@@ -102,3 +102,50 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     expect(problems.filter((problem) => !/wo-block/.test(problem)), 'console, page and network errors').toEqual([])
   })
 })
+
+test.describe('AUT-1965: Tastaturfluss der Annahme', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+  const second = { ...SEARCH_RESULT.data.vehicles[0], id: 'veh-2', vin: 'TMBJJ7NE0L0000002', plate: 'W-22222CD' }
+
+  test('search field is focused on open and Enter on one hit opens Service starten', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await openIntake(page, SEARCH_RESULT)
+    await expect(page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder)).toBeFocused()
+    await testInfo.attach('intake-search-focused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.keyboard.type('W-1961')
+    await expect(page.getByRole('button', { name: deWorkshop.intakeDashboard.startService })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: deWorkshop.orderIntake.title })).toBeVisible()
+    expect(problems, 'console, page and network errors').toEqual([])
+    await testInfo.attach('intake-enter-one-hit-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('arrow keys pick among several hits and Enter opens the picked one', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await openIntake(page, { data: { vehicles: [SEARCH_RESULT.data.vehicles[0], second], customers: [] } })
+    await mockJson(page, '/api/vehicles/veh-2', second)
+    await mockJson(page, '/api/vehicles/veh-2/notices', { data: [], open_count: 0 })
+    await page.keyboard.type('Skoda')
+    await expect(page.getByRole('button', { name: deWorkshop.intakeDashboard.startService })).toHaveCount(2)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('[aria-current="true"]')).toContainText('W-22222CD')
+    await testInfo.attach('intake-arrow-second-hit-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: deWorkshop.orderIntake.title })).toBeVisible()
+    expect(problems, 'console, page and network errors').toEqual([])
+  })
+
+  test('Enter on the settled empty state opens no dialog', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await openIntake(page, { data: { vehicles: [], customers: [] } })
+    await page.keyboard.type('zzzz')
+    await expect(page.getByText(deWorkshop.intakeDashboard.noResults)).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(problems, 'console, page and network errors').toEqual([])
+    await testInfo.attach('intake-enter-no-hit-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

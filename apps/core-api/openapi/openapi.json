@@ -44895,6 +44895,23 @@
           "updated_at"
         ]
       },
+      "WorkshopSearchLastVisitDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "odometer"
+        ]
+      },
       "WorkshopSearchVehicleDto": {
         "type": "object",
         "properties": {
@@ -45129,6 +45146,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45137,7 +45163,8 @@
           "model",
           "year",
           "customer",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerVehicleDto": {
@@ -45374,6 +45401,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45381,7 +45417,8 @@
           "make",
           "model",
           "year",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerDto": {
@@ -47870,6 +47907,18 @@
           "period": {
             "type": "string"
           },
+          "period_start": {
+            "type": "string",
+            "description": "First day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_end": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_partial": {
+            "type": "boolean",
+            "description": "True when the report range cuts the week or month short."
+          },
           "available_hours": {
             "type": "string"
           },
@@ -47938,6 +47987,9 @@
           "mechanic_name",
           "mechanic_inactive",
           "period",
+          "period_start",
+          "period_end",
+          "period_partial",
           "available_hours",
           "attended_hours",
           "clocked_hours",
@@ -48133,6 +48185,18 @@
           "period": {
             "type": "string"
           },
+          "period_start": {
+            "type": "string",
+            "description": "First day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_end": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_partial": {
+            "type": "boolean",
+            "description": "True when the report range cuts the week or month short."
+          },
           "completed_orders": {
             "type": "number",
             "description": "Orders whose last labor entry ended in the period."
@@ -48150,6 +48214,9 @@
         },
         "required": [
           "period",
+          "period_start",
+          "period_end",
+          "period_partial",
           "completed_orders",
           "avg_lead_time_hours",
           "avg_ready_to_invoice_days"

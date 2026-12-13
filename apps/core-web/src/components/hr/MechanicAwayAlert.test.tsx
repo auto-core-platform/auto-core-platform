@@ -64,6 +64,6 @@ describe('MechanicAwayAlert', () => {
     render(<MechanicAwayAlert employeeAway={awayRecord} />)
 
     expect(screen.getByRole('alert')).toHaveTextContent('nur informativ')
-    expect(screen.getByRole('alert')).toHaveTextContent('Hebebühnen können weiter gebucht werden')
+    expect(screen.getByRole('alert')).toHaveTextContent('Arbeitsplätze können weiter gebucht werden')
   })
 })

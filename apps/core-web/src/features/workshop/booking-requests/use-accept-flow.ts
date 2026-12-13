@@ -5,16 +5,24 @@ import { toast } from 'sonner'
 
 import { useAcceptBookingRequest, type AcceptBookingRequestPayload, type BookingRequestItem } from '@/api/online-booking'
 import { orderHref } from '@/components/workshop/BookingRequestOpenOrder'
-import { getErrorBody, getErrorCode, getErrorMessage, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
+import {
+  getErrorBody,
+  getErrorCode,
+  getErrorMessage,
+  ONLINE_BOOKING_REQUEST_ACCEPTED_CODE,
+  VEHICLE_HAS_ACTIVE_ORDER_CODE,
+} from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { withSlot, type RescheduleSlot } from './reschedule-slot'
 
 type OpenOrder = NonNullable<BookingRequestItem['openOrder']>
 
-/** A 409 for a vehicle with a live order keeps the order one click away. */
-function activeOrderToastOptions(error: unknown, label: string, navigate: (to: string) => void) {
+const ORDER_LINK_CODES: readonly string[] = [VEHICLE_HAS_ACTIVE_ORDER_CODE, ONLINE_BOOKING_REQUEST_ACCEPTED_CODE]
+
+/** A 409 that names an order (live order of the vehicle, or the order a colleague made) keeps it one click away. */
+export function activeOrderToastOptions(error: unknown, label: string, navigate: (to: string) => void) {
   const orderId = getErrorBody(error)?.orderId
-  if (getErrorCode(error) !== VEHICLE_HAS_ACTIVE_ORDER_CODE || !orderId) return undefined
+  if (!ORDER_LINK_CODES.includes(getErrorCode(error) ?? '') || !orderId) return undefined
   return { action: { label, onClick: () => navigate(orderHref(orderId)) } }
 }
 

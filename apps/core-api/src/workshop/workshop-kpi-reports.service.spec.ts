@@ -1130,6 +1130,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         {
           key: '2026-W05',
           period: '2026-W05',
+          period_start: '2026-01-29',
+          period_end: '2026-02-01',
+          period_partial: true,
           mechanic_id: null,
           mechanic_name: null,
           mechanic_inactive: false,
@@ -1153,6 +1156,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         {
           key: '2026-W06',
           period: '2026-W06',
+          period_start: '2026-02-02',
+          period_end: '2026-02-03',
+          period_partial: true,
           mechanic_id: null,
           mechanic_name: null,
           mechanic_inactive: false,
@@ -1190,6 +1196,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       totals: {
         key: 'total',
         period: '2026-01-29–2026-02-03',
+        period_start: '2026-01-29',
+        period_end: '2026-02-03',
+        period_partial: false,
         mechanic_id: null,
         mechanic_name: null,
         mechanic_inactive: false,
@@ -1647,6 +1656,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         {
           key: 'm1',
           period: '2026-03-02–2026-03-02',
+          period_start: '2026-03-02',
+          period_end: '2026-03-02',
+          period_partial: false,
           mechanic_id: 'm1',
           mechanic_name: 'Mechanic One',
           mechanic_inactive: false,
@@ -1670,6 +1682,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         {
           key: 'm2',
           period: '2026-03-02–2026-03-02',
+          period_start: '2026-03-02',
+          period_end: '2026-03-02',
+          period_partial: false,
           mechanic_id: 'm2',
           mechanic_name: 'Mechanic Two',
           mechanic_inactive: false,
@@ -1693,6 +1708,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         {
           key: 'm3',
           period: '2026-03-02–2026-03-02',
+          period_start: '2026-03-02',
+          period_end: '2026-03-02',
+          period_partial: false,
           mechanic_id: 'm3',
           mechanic_name: 'Other site',
           mechanic_inactive: false,
@@ -1716,6 +1734,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         {
           key: 'm4',
           period: '2026-03-02–2026-03-02',
+          period_start: '2026-03-02',
+          period_end: '2026-03-02',
+          period_partial: false,
           mechanic_id: 'm4',
           mechanic_name: 'Clock only',
           mechanic_inactive: false,
@@ -1753,6 +1774,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       totals: {
         key: 'total',
         period: '2026-03-02–2026-03-02',
+        period_start: '2026-03-02',
+        period_end: '2026-03-02',
+        period_partial: false,
         mechanic_id: null,
         mechanic_name: null,
         mechanic_inactive: false,
@@ -1844,6 +1868,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       {
         key: 'm1',
         period: '2026-03-02–2026-03-02',
+        period_start: '2026-03-02',
+        period_end: '2026-03-02',
+        period_partial: false,
         mechanic_id: 'm1',
         mechanic_name: 'Mechanic One',
         mechanic_inactive: false,
@@ -1867,6 +1894,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       {
         key: 't1',
         period: '2026-03-02–2026-03-02',
+        period_start: '2026-03-02',
+        period_end: '2026-03-02',
+        period_partial: false,
         mechanic_id: 't1',
         mechanic_name: 'Task only',
         mechanic_inactive: false,
@@ -1890,6 +1920,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       {
         key: 'o1',
         period: '2026-03-02–2026-03-02',
+        period_start: '2026-03-02',
+        period_end: '2026-03-02',
+        period_partial: false,
         mechanic_id: 'o1',
         mechanic_name: 'Open only',
         mechanic_inactive: false,
@@ -2721,12 +2754,18 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
     expect(report.throughput.periods).toEqual([
       {
         period: '2026-W10',
+        period_start: '2026-03-02',
+        period_end: '2026-03-08',
+        period_partial: false,
         completed_orders: 2,
         avg_lead_time_hours: '36.00',
         avg_ready_to_invoice_days: '0.00',
       },
       {
         period: '2026-W11',
+        period_start: '2026-03-09',
+        period_end: '2026-03-15',
+        period_partial: false,
         completed_orders: 1,
         avg_lead_time_hours: '72.00',
         avg_ready_to_invoice_days: '1.00',
@@ -2816,6 +2855,9 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
       periods: [],
       totals: {
         period: '2026-03-02–2026-03-15',
+        period_start: '2026-03-02',
+        period_end: '2026-03-15',
+        period_partial: false,
         completed_orders: 0,
         avg_lead_time_hours: null,
         avg_ready_to_invoice_days: null,

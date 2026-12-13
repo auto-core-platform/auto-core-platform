@@ -1120,7 +1120,12 @@
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
     "loanerExtend": "Extend",
-    "loanerReturn": "Return"
+    "loanerReturn": "Return",
+    "estimateBadge": {
+      "plain": "Estimate v{{version}} · {{status}}",
+      "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
+      "jump": "Go to card: {{number}} · {{label}}"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -1495,7 +1500,12 @@
     "searchTitle": "Intake search",
     "searchPlaceholder": "VIN, plate, customer",
     "searching": "Searching...",
-    "vehicleMeta": "VIN: {{vin}} | Plate: {{plate}}",
+    "vin": "VIN: {{vin}}",
+    "noPlate": "No plate",
+    "lastVisit": "Last visit: {{date}}",
+    "lastVisitKm": "Last visit: {{date}} · {{km}}",
+    "vehicleCount_one": "{{count}} vehicle",
+    "vehicleCount_other": "{{count}} vehicles",
     "vehicles": "Vehicles",
     "owner": "Owner: {{name}}",
     "startService": "Start service",
@@ -2132,6 +2142,8 @@
     },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",
+    "noLines": "Add work or parts first",
+    "noLinesAction": "Go to tasks",
     "sendDisabledTitle": "Customer send is not available right now",
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
@@ -2842,6 +2854,8 @@
     "slot": "Slot",
     "bay": "Bay",
     "holdUntil": "Held until",
+    "expired": "Expired",
+    "expiresIn": "Expires in {{duration}}",
     "accept": "Accept",
     "reschedule": "Other time",
     "rescheduleTitle": "Accept with another time?",

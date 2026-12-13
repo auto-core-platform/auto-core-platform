@@ -20,7 +20,7 @@ vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 const reportsT = i18n.getFixedT('de', 'reports')
 
 const row: WorkshopKpiReportRow = {
-  key: 'm1', period: '2026-01', mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
+  key: 'm1', period: '2026-01', period_start: '2026-01-01', period_end: '2026-01-31', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
   available_hours: '10.00', attended_hours: '12.50', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
   utilisation_percent: '75.00', productivity_percent: '80.00', presence_utilisation_percent: '60.00', missing_attendance_days: 3, closed_orders: 2,
   average_net_revenue_per_order: '125.50', effective_hourly_rate: '16.67', revenue_per_clocked_hour: '13.33', open_labor_entry_count: 0,
@@ -30,7 +30,7 @@ const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
   meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_mechanics: [], unassigned_orders: [] },
-  throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
+  throughput: { periods: [], totals: { period: 'x', period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false, completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
@@ -401,7 +401,29 @@ describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
 describe('KPI period on screen', () => {
   it('shows ISO dates as dd.MM.yyyy and leaves other period labels alone', () => {
     expect(formatKpiPeriod('2026-10-01 – 2026-10-27')).toBe('01.10.2026 – 27.10.2026')
-    expect(formatKpiPeriod('2026-01')).toBe('2026-01')
+  })
+
+  it('WHEN a week or month key is shown THEN it reads as KW with date range or as month name', () => {
+    expect(formatKpiPeriod('2026-W47')).toBe('KW 47 · 16.–22.11.')
+    expect(formatKpiPeriod('2026-W48', { period_start: '2026-11-23', period_end: '2026-11-29', period_partial: false })).toBe('KW 48 · 23.–29.11.')
+    expect(formatKpiPeriod('2026-W44')).toBe('KW 44 · 26.10.–1.11.')
+    expect(formatKpiPeriod('2026-11')).toBe('November 2026')
+    expect(formatKpiPeriod('2026-11', { period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false })).toBe('November 2026')
+  })
+
+  it('WHEN the range cuts a week or month short THEN the label names the real days', () => {
+    expect(formatKpiPeriod('2026-W44', { period_start: '2026-11-01', period_end: '2026-11-01', period_partial: true })).toBe('KW 44 · nur 1.11.')
+    expect(formatKpiPeriod('2026-W49', { period_start: '2026-11-30', period_end: '2026-11-30', period_partial: true })).toBe('KW 49 · nur 30.11.')
+    expect(formatKpiPeriod('2026-W45', { period_start: '2026-11-02', period_end: '2026-11-04', period_partial: true })).toBe('KW 45 · nur 2.–4.11.')
+    expect(formatKpiPeriod('2026-11', { period_start: '2026-11-05', period_end: '2026-11-20', period_partial: true })).toBe('November 2026 · nur 5.–20.11.')
+  })
+
+  it('WHEN the CSV is built THEN each row carries period start and end as ISO dates next to the raw key', () => {
+    const cut = { ...row, period: '2026-W44', period_start: '2026-11-01', period_end: '2026-11-01', period_partial: true }
+    const csv = serializeWorkshopKpiCsv({ ...reportData, data: [cut, { ...row, period: '2026-W45', period_start: '2026-11-02', period_end: '2026-11-08' }] }, reportsT)
+    expect(csv).toContain(`${deReports.workshopKpi.csv.headers.period};${deReports.workshopKpi.csv.headers.periodStart};${deReports.workshopKpi.csv.headers.periodEnd}`)
+    expect(csv).toContain('Müller;2026-W44;2026-11-01;2026-11-01;')
+    expect(csv).toContain('Müller;2026-W45;2026-11-02;2026-11-08;')
   })
 
   it('titles the page in German as Werkstatt-KPIs', () => {
@@ -536,8 +558,8 @@ describe('ThroughputCard (AUT-1982)', () => {
       data: {
         ...reportData,
         throughput: {
-          periods: [{ period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null }],
-          totals: { period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null },
+          periods: [{ period: '2026-W48', period_start: '2026-11-23', period_end: '2026-11-29', period_partial: false, completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null }],
+          totals: { period: '2026-W48', period_start: '2026-11-23', period_end: '2026-11-29', period_partial: false, completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null },
           longest_orders: [{ workshop_order_id: 'o1', order_number: 'WO-1', vehicle_label: 'W-1 · VW Golf', intake_at: '2026-11-30T07:30:00.000Z', completed_at: '2026-12-02T07:30:00.000Z', lead_time_hours: '48.00' }],
         },
       },
@@ -548,6 +570,28 @@ describe('ThroughputCard (AUT-1982)', () => {
     expect(within(card).getByRole('link', { name: 'WO-1' })).toHaveAttribute('href', '/workshop/orders/o1')
   })
 
+  it('WHEN the range cuts a week short THEN the lead-time row names the same real days as the KPI table', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    const cut = (period: string, start: string, end: string, partial: boolean) => ({ period, period_start: start, period_end: end, period_partial: partial, completed_orders: 1, avg_lead_time_hours: '10.00', avg_ready_to_invoice_days: null })
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        ...reportData,
+        throughput: {
+          periods: [cut('2026-W44', '2026-11-01', '2026-11-01', true), cut('2026-W47', '2026-11-16', '2026-11-22', false), cut('2026-W49', '2026-11-30', '2026-11-30', true)],
+          totals: cut('2026-11-01–2026-11-30', '2026-11-01', '2026-11-30', false),
+          longest_orders: [],
+        },
+      },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const card = screen.getByTestId('kpi-throughput-card')
+    expect(within(card).getByText('KW 44 · nur 1.11.')).toBeInTheDocument()
+    expect(within(card).getByText('KW 47 · 16.–22.11.')).toBeInTheDocument()
+    expect(within(card).getByText('KW 49 · nur 30.11.')).toBeInTheDocument()
+  })
+
   it('shows the empty state without completed orders', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
@@ -555,7 +599,7 @@ describe('ThroughputCard (AUT-1982)', () => {
       isLoading: false, isError: false,
       data: {
         ...reportData,
-        throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
+        throughput: { periods: [], totals: { period: 'x', period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false, completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
       },
     } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)

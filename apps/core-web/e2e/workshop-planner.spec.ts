@@ -1702,7 +1702,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await page.getByRole('button', { name: P.page.createOrder }).click()
 
       const alert = page.getByTestId('planner-held-bay-alert')
-      await expect(alert).toContainText('Diese Bühne ist durch eine Online-Anfrage von Klaus Kombi reserviert.')
+      await expect(alert).toContainText('Dieser Arbeitsplatz ist durch eine Online-Anfrage von Klaus Kombi reserviert.')
       await expect(page.getByText('Bay is already held by an online booking request')).toHaveCount(0)
       const open = alert.getByRole('link', { name: P.onlineRequest.open })
       await expect(open).toBeInViewport()
@@ -2001,7 +2001,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
 
       const list = page.getByTestId('planner-unassigned')
-      await expect(list.getByRole('heading', { name: 'Ohne Bühne (1)' })).toBeVisible()
+      await expect(list.getByRole('heading', { name: 'Ohne Arbeitsplatz (1)' })).toBeVisible()
       await expect(list).toContainText('WO-2026-0009')
       await expect(list).toContainText('Lukas Hofer')
       const link = list.getByRole('link', { name: 'WO-2026-0009' })

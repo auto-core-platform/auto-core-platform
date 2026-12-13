@@ -150,7 +150,7 @@ function AttendanceCells({ row, report, missing }: { row: LaborRow; report: Work
 function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report }: { row: LaborRow; previous: PreviousRow; missing: string; periodGrouped: boolean; isTotal?: boolean; report: WorkshopKpiReport }) {
   const { t } = useTranslation(['reports', 'common'])
   const delta = (metric: KpiDeltaMetric) => <KpiDelta metric={metric} diff={deltaValue(metric, row, previous)} />
-  const period = formatKpiPeriod(row.period)
+  const period = formatKpiPeriod(row.period, row)
   const label = isTotal ? t('workshopKpi.totalPeriod') : row.mechanic_name
   const first = periodGrouped ? (isTotal ? `${label} · ${period}` : period) : label
   const FirstCell = isTotal ? TableHead : TableCell
