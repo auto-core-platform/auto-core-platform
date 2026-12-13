@@ -512,7 +512,7 @@
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": "Die Reservierung beginnt erst am {{plannedFrom}}. Bitte bestätigen, dass der Beginn auf jetzt gesetzt wird.",
     "LOANER_FEE_REASON_REQUIRED": "Für geänderte oder nicht an den Kunden verrechnete Leihkosten ist ein Grund erforderlich.",
     "LOANER_FLEET_DELETE_BLOCKED": "Wagen hat Buchungen. Bitte „Außer Dienst“ statt löschen.",
-    "LOANER_FLEET_NOT_BOOKABLE": "Wagen ist inaktiv, in Wartung oder ausgemustert.",
+    "LOANER_FLEET_NOT_BOOKABLE": "Wagen ist inaktiv, in Wartung, in Aufbereitung oder ausgemustert.",
     "LOANER_FORBIDDEN_WRITE": "Ihre Rolle darf Ersatzfahrzeuge und Buchungen nicht ändern.",
     "LOANER_INVALID_HANDOVER_STATE": "Nur reservierte Buchungen können übergeben oder geändert werden.",
     "LOANER_NOT_PERMITTED": "Ihre Rolle darf keinen Leihwagen reservieren.",

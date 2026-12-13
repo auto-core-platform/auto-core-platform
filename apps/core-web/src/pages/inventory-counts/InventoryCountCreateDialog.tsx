@@ -24,6 +24,7 @@ const SCOPES: readonly InventoryCountScope[] = ['SITE', 'WAREHOUSE', 'LOCATION_S
 type PickedItem = { id: string; sku: string; name: string }
 
 type Draft = {
+  description: string
   scope: InventoryCountScope
   rootLocationId: string
   items: PickedItem[]
@@ -33,6 +34,7 @@ type Draft = {
 
 function initialDraft(): Draft {
   return {
+    description: '',
     scope: 'SITE',
     rootLocationId: '',
     items: [],
@@ -43,8 +45,10 @@ function initialDraft(): Draft {
 
 function toPayload(draft: Draft): CreateInventoryCountPayload {
   const needsRoot = draft.scope === 'WAREHOUSE' || draft.scope === 'LOCATION_SUBTREE'
+  const description = draft.description.trim()
   return {
     scope: draft.scope,
+    ...(description ? { description } : {}),
     effectiveDate: draft.effectiveDate,
     blindCount: draft.blindCount,
     ...(needsRoot ? { rootLocationId: draft.rootLocationId } : {}),
@@ -163,6 +167,15 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
           <DialogTitle>{t('inventory:inventoryCounts.create.title')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="inventory-count-description">{t('inventory:inventoryCounts.create.designation')}</Label>
+            <Input
+              id="inventory-count-description"
+              value={draft.description}
+              maxLength={500}
+              onChange={(event) => patch({ description: event.target.value })}
+            />
+          </div>
           <div className="space-y-2">
             <Label htmlFor="inventory-count-scope">{t('inventory:inventoryCounts.create.scope')}</Label>
             <Select value={draft.scope} onValueChange={(scope) => patch({ scope: scope as InventoryCountScope, rootLocationId: '', items: [] })}>

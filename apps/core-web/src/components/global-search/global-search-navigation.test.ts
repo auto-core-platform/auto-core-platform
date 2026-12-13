@@ -150,6 +150,12 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(techItems).not.toContain(href)
   })
 
+  it('WHEN the user types "Inventur" THEN the page Inventuren is offered for roles with stock.count.read (AUT-2132)', async () => {
+    await ensureNamespaceLoaded('nav')
+    const found = getPaletteSections(context('OWNER'), 'Inventur').flatMap((section) => hrefs(section))
+    expect(found).toContain('/inventory-counts')
+  })
+
   it.each([
     ['Neuer Kundenauftrag', '/sales-orders/new'],
     ['Auftrag anlegen', '/sales-orders/new'],

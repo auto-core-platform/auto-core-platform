@@ -121,9 +121,11 @@ export function toPurchaseOrderItemCreateData(
   tenantId: string,
   item: { catalogItemId: string; quantity: number; unitCost: number },
   orderId: string,
+  lineNo: number,
 ): Prisma.PurchaseOrderItemUncheckedCreateInput {
   return {
     tenant_id: tenantId,
+    line_no: lineNo,
     purchase_order_id: orderId,
     catalog_item_id: item.catalogItemId,
     quantity: item.quantity,
@@ -135,9 +137,11 @@ export function toPurchaseOrderItemCreateData(
 export function toPurchaseOrderItemNestedCreateData(
   tenantId: string,
   item: { catalogItemId: string; quantity: number; unitCost: number },
+  lineNo: number,
 ): Prisma.PurchaseOrderItemUncheckedCreateWithoutPurchase_orderInput {
   return {
     tenant_id: tenantId,
+    line_no: lineNo,
     catalog_item_id: item.catalogItemId,
     quantity: item.quantity,
     unit_cost: item.unitCost,

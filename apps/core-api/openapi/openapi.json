@@ -46746,6 +46746,16 @@
           "vehiclePlate": {
             "type": "string",
             "nullable": true
+          },
+          "loanerVehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ]
           }
         },
         "required": [
@@ -46757,7 +46767,8 @@
           "displayName",
           "vehicleMake",
           "vehicleModel",
-          "vehiclePlate"
+          "vehiclePlate",
+          "loanerVehicleStatus"
         ]
       },
       "WorkshopLaborSummaryLineDto": {
@@ -50974,7 +50985,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -50986,6 +50998,9 @@
             "nullable": true
           },
           "active": {
+            "type": "boolean"
+          },
+          "prepareAfterReturn": {
             "type": "boolean"
           },
           "createdAt": {
@@ -51006,6 +51021,7 @@
           "dailyRateCents",
           "insuranceNote",
           "active",
+          "prepareAfterReturn",
           "createdAt",
           "updatedAt"
         ]
@@ -51167,7 +51183,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51197,7 +51214,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -51210,6 +51228,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "prepareAfterReturn": {
+            "type": "boolean",
+            "description": "After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE."
           }
         }
       },
@@ -51506,6 +51528,17 @@
           "newDamageCount": {
             "type": "number",
             "description": "Set on return: number of new damages recorded."
+          },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ],
+            "description": "Set on return: status of the vehicle after the return."
           },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
@@ -62628,6 +62661,10 @@
             "type": "string",
             "nullable": true
           },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
           "itemIds": {
             "type": "array",
             "items": {
@@ -67690,6 +67727,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",
@@ -67776,6 +67814,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",
