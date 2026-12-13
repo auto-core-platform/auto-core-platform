@@ -964,6 +964,7 @@
       "import": "Gesetzliche Feiertage importieren",
       "importing": "Import läuft…",
       "createButton": "+ Feiertag",
+      "showPast": "Vergangene anzeigen",
       "searchPlaceholder": "Feiertage suchen…",
       "columns": {
         "name": "Name",

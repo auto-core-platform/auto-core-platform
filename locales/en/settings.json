@@ -964,6 +964,7 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
       "columns": {
         "name": "Name",
