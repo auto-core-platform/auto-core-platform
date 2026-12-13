@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { ensureMeta } from './ensure-meta'
 import { PageLoader } from '@/components/ui/PageLoader'
@@ -199,6 +200,49 @@ function RecordedDecision({ decision }: { decision: PublicEstimateDecisionResult
   )
 }
 
+interface ConfirmRowProps {
+  id: string
+  checked: boolean
+  disabled: boolean
+  label: string
+  onChange: (checked: boolean) => void
+}
+
+/** The whole row (box + text) is the tap target, at least 44px high. */
+function ConfirmRow({ id, checked, disabled, label, onChange }: ConfirmRowProps) {
+  return (
+    <Label
+      htmlFor={id}
+      className='flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 font-normal leading-snug'
+    >
+      <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(value) => onChange(value === true)} />
+      <span>{label}</span>
+    </Label>
+  )
+}
+
+function missingItems(
+  t: TFunction<'workshop'>,
+  state: { legalAccepted: boolean; b2cAccepted: boolean; nameLength: number },
+): string[] {
+  const items: string[] = []
+  if (!state.legalAccepted) items.push(t('publicEstimateApproval.missingLegal'))
+  if (!state.b2cAccepted) items.push(t('publicEstimateApproval.missingB2c'))
+  if (state.nameLength < MIN_NAME_LENGTH) items.push(t('publicEstimateApproval.missingName'))
+  return items
+}
+
+/** Tells the customer what keeps "accept" disabled; renders nothing once nothing is missing. */
+function MissingHint({ items }: { items: string[] }) {
+  const { t } = useTranslation('workshop')
+  if (items.length === 0) return null
+  return (
+    <p id='approval-missing' className='text-sm text-muted-foreground' data-testid='approval-missing'>
+      {t('publicEstimateApproval.missing', { items: items.join(', ') })}
+    </p>
+  )
+}
+
 interface DecisionFormProps {
   token: string
   paragraphs: string[]
@@ -218,6 +262,8 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
   const trimmedName = name.trim()
   // Draft wording, pending lawyer sign-off (ADR-0025 §7): the confirmation labels and button text may change.
   const canApprove = legalAccepted && b2cAccepted && trimmedName.length >= MIN_NAME_LENGTH && !submitting
+
+  const missing = missingItems(t, { legalAccepted, b2cAccepted, nameLength: trimmedName.length })
 
   const submit = async (decision: 'APPROVE' | 'DECLINE') => {
     setError(null)
@@ -264,28 +310,20 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
       </div>
 
       <div className='space-y-3'>
-        <div className='flex items-start gap-2'>
-          <Checkbox
-            id='approval-legal'
-            checked={legalAccepted}
-            disabled={submitting}
-            onCheckedChange={(checked) => setLegalAccepted(checked === true)}
-          />
-          <Label htmlFor='approval-legal' className='font-normal leading-snug'>
-            {t('publicEstimateApproval.legalAccepted')}
-          </Label>
-        </div>
-        <div className='flex items-start gap-2'>
-          <Checkbox
-            id='approval-b2c'
-            checked={b2cAccepted}
-            disabled={submitting}
-            onCheckedChange={(checked) => setB2cAccepted(checked === true)}
-          />
-          <Label htmlFor='approval-b2c' className='font-normal leading-snug'>
-            {t('publicEstimateApproval.b2cAccepted')}
-          </Label>
-        </div>
+        <ConfirmRow
+          id='approval-legal'
+          checked={legalAccepted}
+          disabled={submitting}
+          onChange={setLegalAccepted}
+          label={t('publicEstimateApproval.legalAccepted')}
+        />
+        <ConfirmRow
+          id='approval-b2c'
+          checked={b2cAccepted}
+          disabled={submitting}
+          onChange={setB2cAccepted}
+          label={t('publicEstimateApproval.b2cAccepted')}
+        />
         <div className='space-y-1.5'>
           <Label htmlFor='approval-name'>{t('publicEstimateApproval.fullName')}</Label>
           <Input
@@ -306,7 +344,13 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
       )}
 
       <div className='flex flex-col gap-2'>
-        <Button className='w-full' disabled={!canApprove} onClick={() => void submit('APPROVE')}>
+        <MissingHint items={missing} />
+        <Button
+          className='w-full'
+          disabled={!canApprove}
+          aria-describedby={missing.length > 0 ? 'approval-missing' : undefined}
+          onClick={() => void submit('APPROVE')}
+        >
           {submitting && !confirmingDecline ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
           {t('publicEstimateApproval.approve')}
         </Button>

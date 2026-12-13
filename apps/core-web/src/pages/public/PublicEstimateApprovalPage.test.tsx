@@ -213,6 +213,19 @@ describe('PublicEstimateApprovalPage', () => {
     expect(screen.getByLabelText('Vollständiger Name').getAttribute('maxlength')).toBe('120')
   })
 
+  it('names what is still missing for approval and drops each item once done', async () => {
+    await renderLoaded()
+    const hint = () => screen.queryByTestId('approval-missing')?.textContent
+    expect(hint()).toBe('Noch nötig: Hinweise bestätigen, Erklärung bestätigen, Namen eintragen')
+    expect(screen.getByRole('button', { name: APPROVE_LABEL }).getAttribute('aria-describedby')).toBe('approval-missing')
+
+    fireEvent.click(screen.getByText('Ich habe die oben stehenden Hinweise gelesen.'))
+    expect(hint()).toBe('Noch nötig: Erklärung bestätigen, Namen eintragen')
+    fireEvent.click(screen.getByRole('checkbox', { name: /KSchG/ }))
+    fireEvent.change(screen.getByLabelText('Vollständiger Name'), { target: { value: 'Er' } })
+    expect(hint()).toBeUndefined()
+  })
+
   it('approves with the confirmations and the typed name, then shows the confirmation without refetching', async () => {
     await renderLoaded()
     asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue({
