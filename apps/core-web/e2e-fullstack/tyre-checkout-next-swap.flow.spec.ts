@@ -50,6 +50,8 @@ test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
     await gotoWithReadySession(page, `/workshop/tyre-storage/${created.id}`)
     const planned = page.getByText(/Geplanter Wechsel:/)
     await expect(planned).toHaveText(`Geplanter Wechsel: ${germanDate(checkedOut.plannedSwapOn!)}`)
+    await planned.scrollIntoViewIfNeeded()
+    await expect(planned).toBeInViewport({ ratio: 1 })
     await testInfo.attach('tyre-checkout-next-swap-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
