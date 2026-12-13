@@ -375,6 +375,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'customer',
         'customer_id',
         'follow_up',
+        'garantie_months',
         'gewaehrleistung_ends_on',
         'gewaehrleistung_rule_version',
         'handed_over_at',
@@ -395,6 +396,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'id',
         'last_name',
         'phone',
+        'type',
       ].sort(),
     );
 

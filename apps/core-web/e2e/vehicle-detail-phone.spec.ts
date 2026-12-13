@@ -113,7 +113,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       const entry = page.getByTestId('pickerl-record')
       await expect(entry).toContainText('Prüfstelle Autohaus Mustermann Wien Nord GmbH')
       await expect(entry).toContainText(deVehicles.pickerlSection.sourceEbv)
-      await expect(entry).toContainText('2026-03-01')
+      await expect(entry).toContainText('01.03.2026')
       await expect(entry).toContainText('03/2027')
       expect(await entry.evaluate((node) => [...node.querySelectorAll<HTMLElement>('*')].filter((n) => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
       const box = (await entry.boundingBox())!

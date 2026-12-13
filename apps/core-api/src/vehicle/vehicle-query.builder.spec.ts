@@ -117,6 +117,24 @@ describe('VehicleQueryBuilder', () => {
     });
   });
 
+  describe('buildWhere wildcard input (AUT-1800)', () => {
+    it.each(['%', '_', 'W-PK_0', 'Muster%ann'])(
+      'matches %s literally in every contains filter',
+      (search) => {
+        const json = JSON.stringify(
+          VehicleQueryBuilder.buildWhere(tenantId, search),
+        );
+        const escaped = JSON.stringify(search.replace(/[\\%_]/g, '\\$&')).slice(
+          1,
+          -1,
+        );
+
+        expect(json).toContain(`"contains":"${escaped}"`);
+        expect(json).not.toContain(`"contains":"${search}"`);
+      },
+    );
+  });
+
   describe('buildWhere plate and VIN normalisation (AUT-1743)', () => {
     it.each(['W 12345AB', 'w12345ab', 'W12345AB', 'W-12345AB', 'w.12345 ab'])(
       'searches plate_normalized with W12345AB for %s, scoped to the tenant',

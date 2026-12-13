@@ -2,11 +2,20 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { InfoHint } from '@/components/ui/info-hint'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
 import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import type { DueRow } from './gewaehrleistung-due-rows'
 import { buildFollowUpColumns } from './gewaehrleistung-follow-up'
+
+/** Voluntary dealer guarantee, kept apart from the legal Gewährleistung columns: end date, duration without handover, or none. */
+function GarantieCell({ row }: { row: DueRow }) {
+  const { t } = useTranslation('vehicles')
+  if (!row.garantieMonths) return <>{t('gewaehrleistungDue.columns.garantieNone')}</>
+  if (!row.garantieEnds) return <>{t('gewaehrleistungDue.columns.garantieMonths', { count: row.garantieMonths })}</>
+  return <>{t('gewaehrleistungDue.columns.garantieUntil', { date: row.garantieEndsLabel })}</>
+}
 
 /** Columns of the warranty-due table: the dates of the case, with the follow-up stand and button right after the customer, so they are visible without scrolling sideways. */
 export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void): ColumnDef<DueRow>[] {
@@ -75,7 +84,12 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
     {
       accessorKey: 'warrantyEnds',
       meta: { mobile: 'details' },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.warrantyEnds')} />,
+      header: ({ column }) => (
+        <div className="flex items-center gap-1">
+          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.warrantyEnds')} />
+          <InfoHint label={t('gewaehrleistungDue.warrantyEndsInfoAria')}>{t('gewaehrleistungDue.warrantyEndsInfo')}</InfoHint>
+        </div>
+      ),
       cell: ({ row }) => row.original.warrantyEndsLabel,
     },
     {
@@ -86,10 +100,21 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       cell: ({ row }) => <RemainingDaysCell endsOn={row.original.warrantyEnds} />,
     },
     {
+      accessorKey: 'garantieSortKey',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.garantie')} />,
+      cell: ({ row }) => <GarantieCell row={row.original} />,
+    },
+    {
       accessorKey: 'presumptionEnds',
       meta: { mobile: 'trailing' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.presumptionEnds')} />
+        <div className="flex items-center gap-1">
+          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.presumptionEnds')} />
+          <InfoHint label={t('gewaehrleistungDue.presumptionEndsInfoAria')}>
+            {t('gewaehrleistungDue.presumptionEndsInfo')}
+          </InfoHint>
+        </div>
       ),
       cell: ({ row }) =>
         row.original.presumptionEnds ? (

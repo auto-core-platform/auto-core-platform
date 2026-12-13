@@ -176,7 +176,7 @@ describe('VehicleStockReportsService MCP scope', () => {
       skip: 10,
       take: 5,
     });
-    expect(prisma.vehicleSale.findMany.mock.calls[1][0]).toMatchObject({
+    expect(prisma.vehicleSale.findMany.mock.calls[2][0]).toMatchObject({
       skip: 10,
       take: 5,
     });

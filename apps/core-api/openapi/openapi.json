@@ -14809,6 +14809,16 @@
             }
           },
           {
+            "name": "sellerEmployeeId",
+            "required": false,
+            "in": "query",
+            "description": "Only sales of this salesperson (employee).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -20321,6 +20331,15 @@
             "description": "Make key from the open-makes list; accent-insensitive.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "ownership",
+            "required": false,
+            "in": "query",
+            "description": "CUSTOMER = customer vehicles, STOCK = dealer stock (new, used, demo). Omitted = both.",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeOwnership"
             }
           },
           {
@@ -51646,6 +51665,12 @@
           "customer_id": {
             "type": "string"
           },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson."
+          },
           "sale_price": {
             "type": "number"
           },
@@ -51707,6 +51732,12 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Null clears it."
           },
           "contract_concluded_at": {
             "type": "string",
@@ -51914,6 +51945,13 @@
           "id": {
             "type": "string"
           },
+          "type": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "PRIVATE"
+            ]
+          },
           "first_name": {
             "type": "string",
             "nullable": true
@@ -51937,6 +51975,7 @@
         },
         "required": [
           "id",
+          "type",
           "first_name",
           "last_name",
           "company_name",
@@ -52006,6 +52045,11 @@
             "type": "string",
             "nullable": true
           },
+          "garantie_months": {
+            "type": "number",
+            "nullable": true,
+            "description": "Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none."
+          },
           "vehicle": {
             "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
           },
@@ -52044,6 +52088,7 @@
           "gewaehrleistung_ends_on",
           "presumption_ends_on",
           "gewaehrleistung_rule_version",
+          "garantie_months",
           "vehicle",
           "customer",
           "follow_up",
@@ -52382,6 +52427,14 @@
           "site_id": {
             "type": "string",
             "nullable": true
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -52402,7 +52455,42 @@
           "gross_margin_percent",
           "days_to_sell",
           "margin_taxed",
-          "site_id"
+          "site_id",
+          "seller_employee_id",
+          "seller_name"
+        ]
+      },
+      "VehicleStockMarginSellerTotalsDto": {
+        "type": "object",
+        "properties": {
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "gross_margin_known_count": {
+            "type": "number"
+          },
+          "gross_margin_total": {
+            "type": "string"
+          },
+          "sale_price_total": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_employee_id",
+          "seller_name",
+          "count",
+          "gross_margin_known_count",
+          "gross_margin_total",
+          "sale_price_total"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {
@@ -52451,6 +52539,12 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/VehicleStockMarginRoleTotalsDto"
             }
+          },
+          "by_seller": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockMarginSellerTotalsDto"
+            }
           }
         },
         "required": [
@@ -52465,7 +52559,8 @@
           "cost_basis_total",
           "cost_basis_average",
           "days_to_sell_average",
-          "by_inventory_role"
+          "by_inventory_role",
+          "by_seller"
         ]
       },
       "VehicleStockMarginReportResponseDto": {
@@ -58054,6 +58149,13 @@
           "RECALL"
         ]
       },
+      "OpenVehicleNoticeOwnership": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "STOCK"
+        ]
+      },
       "OpenVehicleNoticeState": {
         "type": "string",
         "enum": [
@@ -58082,6 +58184,15 @@
         ],
         "description": "Why the notice was closed without a workshop order."
       },
+      "VehicleInventoryRole": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "USED",
+          "NEW",
+          "DEMO"
+        ]
+      },
       "OpenVehicleNoticeVehicleDto": {
         "type": "object",
         "properties": {
@@ -58101,6 +58212,17 @@
           "vin": {
             "type": "string",
             "nullable": true
+          },
+          "inventory_role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleInventoryRole"
+              }
+            ]
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -58108,7 +58230,9 @@
           "make",
           "model",
           "plate",
-          "vin"
+          "vin",
+          "inventory_role",
+          "customer_id"
         ]
       },
       "OpenVehicleNoticeOrderDto": {

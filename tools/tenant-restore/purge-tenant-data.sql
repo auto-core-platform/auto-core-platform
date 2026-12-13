@@ -786,6 +786,7 @@ VALUES
   ('vehicle_purchases', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_purchases', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_sales', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_sales', 'employees', 'tenant_id,seller_employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicle_purchases', 'tenant_id,trade_in_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),

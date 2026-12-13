@@ -19,7 +19,7 @@ import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
 
 /**
  * Cursor list and capped count of the Gewährleistung-due list (ADR-0035), both behind the Scope Context
- * (ADR-0038). The unpaged list stays in {@link VehicleStockQueryService.listGewaehrleistungDue}.
+ * (ADR-0038). The unpaged list lives in {@link GewaehrleistungDueListReadService}.
  */
 @Injectable()
 export class GewaehrleistungDueCursorListService {

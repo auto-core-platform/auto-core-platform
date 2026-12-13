@@ -273,7 +273,11 @@
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
-    "description": "Vehicle sales with warranty periods ending soon.",
+    "description": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
+    "warrantyEndsInfoAria": "Explain base period",
+    "warrantyEndsInfo": "Base period: statutory warranty period from handover. Until then the customer can report defects.",
+    "presumptionEndsInfoAria": "Explain presumption period",
+    "presumptionEndsInfo": "Presumption period: until then a defect is presumed to have existed at handover. Offer a check and document defects before it ends.",
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
@@ -290,7 +294,12 @@
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
       "presumptionEnds": "Presumption period ends",
-      "remaining": "Time left"
+      "remaining": "Time left",
+      "garantie": "Dealer guarantee until",
+      "garantieUntil": "Guarantee until {{date}}",
+      "garantieNone": "No guarantee",
+      "garantieMonths_one": "Guarantee {{count}} month",
+      "garantieMonths_other": "Guarantee {{count}} months"
     }
   },
   "novaPreview": {
@@ -536,7 +545,14 @@
       "code": "Campaign code",
       "make": "Make",
       "allMakes": "All makes",
-      "state": "Status"
+      "state": "Status",
+      "ownership": "Vehicle type"
+    },
+    "typeFilter": {
+      "label": "Type",
+      "ALL": "All",
+      "RECALL": "Recalls",
+      "CAMPAIGN": "Campaigns"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",
@@ -598,6 +614,15 @@
       "today": "Due today",
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
+    },
+    "ownership": {
+      "all": "All",
+      "CUSTOMER": "Customer vehicles",
+      "STOCK": "Stock",
+      "NEW": "Stock · New",
+      "USED": "Stock · Used",
+      "DEMO": "Stock · Demo",
+      "noCustomer": "No customer"
     }
   },
   "plateConflict": {
