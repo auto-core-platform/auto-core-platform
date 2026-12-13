@@ -657,7 +657,7 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
   RECEIPT_GENERAL_BIN_CONFLICT:
-    'The code of the general bin is already used by another location. Please rename that location or choose another warehouse.',
+    'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_COMPLETED_READ_ONLY:

@@ -286,6 +286,11 @@ export class PurchaseReceiptService {
       tx.storageLocation.findFirst({
         where: { tenant_id: tenantId, site_id: warehouse.site_id, code },
       });
+    const conflict = () =>
+      new ConflictException({
+        code: PURCHASE_ERROR_CODES.RECEIPT_GENERAL_BIN_CONFLICT,
+        message: `Location code ${code} is already used by another location.`,
+      });
     const usable = (bin: StorageLocation | null): StorageLocation | null => {
       if (!bin) return null;
       if (
@@ -293,19 +298,18 @@ export class PurchaseReceiptService {
         bin.parent_id !== warehouse.id ||
         bin.deletedAt
       ) {
-        throw new ConflictException({
-          code: PURCHASE_ERROR_CODES.RECEIPT_GENERAL_BIN_CONFLICT,
-          message: `Location code ${code} is already used by another location.`,
-        });
+        throw conflict();
       }
       return bin;
     };
 
     const existing = usable(await lookup());
     if (existing) return existing;
-    try {
-      return await tx.storageLocation.create({
-        data: {
+    // skipDuplicates = ON CONFLICT DO NOTHING: a lost race must not abort the
+    // surrounding PostgreSQL transaction, so we can look the winner up again.
+    await tx.storageLocation.createMany({
+      data: [
+        {
           tenant_id: tenantId,
           site_id: warehouse.site_id,
           name: 'General Bin',
@@ -313,21 +317,14 @@ export class PurchaseReceiptService {
           type: 'bin',
           parent_id: warehouse.id,
         },
-      });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const raced = usable(await lookup());
-        if (raced) return raced;
-        throw new ConflictException({
-          code: PURCHASE_ERROR_CODES.RECEIPT_GENERAL_BIN_CONFLICT,
-          message: `Location code ${code} is already used by another location.`,
-        });
-      }
-      throw error;
+      ],
+      skipDuplicates: true,
+    });
+    const created = usable(await lookup());
+    if (!created) {
+      throw conflict();
     }
+    return created;
   }
 
   /**

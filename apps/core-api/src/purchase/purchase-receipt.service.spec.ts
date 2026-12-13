@@ -45,6 +45,7 @@ describe('PurchaseReceiptService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
+      createMany: jest.fn(),
     },
     purchaseReceipt: {
       create: jest.fn(),
@@ -188,7 +189,8 @@ describe('PurchaseReceiptService', () => {
     mockPrismaService.purchaseOrder.findFirst.mockImplementation(
       async (args: { include?: unknown }) => {
         const include = args?.include as
-          { items?: { include?: unknown } } | undefined;
+          | { items?: { include?: unknown } }
+          | undefined;
         // The relation load nests `include`; the final status fetch only orders the items.
         if (include?.items?.include) {
           return relationOrder;
@@ -231,12 +233,18 @@ describe('PurchaseReceiptService', () => {
 
     it('creates warehouse and general bin if the site has none', async () => {
       const createdWarehouse = { ...warehouse, id: 'wh-created' };
-      const createdBin = { ...generalBin, id: 'bin-created' };
+      const createdBin = {
+        ...generalBin,
+        id: 'bin-created',
+        parent_id: 'wh-created',
+      };
       mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([]);
-      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(null);
-      mockPrismaService.storageLocation.create
-        .mockResolvedValueOnce(createdWarehouse)
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(createdBin);
+      mockPrismaService.storageLocation.create.mockResolvedValueOnce(
+        createdWarehouse,
+      );
 
       const result = await service.resolveWarehouseAndGeneralBin(
         mockPrismaService as any,
@@ -248,7 +256,12 @@ describe('PurchaseReceiptService', () => {
         warehouse: createdWarehouse,
         generalBin: createdBin,
       });
-      expect(mockPrismaService.storageLocation.create).toHaveBeenCalledTimes(2);
+      expect(mockPrismaService.storageLocation.create).toHaveBeenCalledTimes(1);
+      expect(
+        mockPrismaService.storageLocation.createMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ skipDuplicates: true }),
+      );
       expect(
         mockPrismaService.storageLocation.create.mock.calls[0][0].data.site_id,
       ).toBe('site-b');
@@ -270,14 +283,18 @@ describe('PurchaseReceiptService', () => {
       );
 
       expect(result.generalBin).toBe(renamed);
-      expect(mockPrismaService.storageLocation.findFirst).toHaveBeenCalledWith({
+      expect(
+        mockPrismaService.storageLocation.findFirst,
+      ).toHaveBeenCalledWith({
         where: {
           tenant_id: 'tenant-1',
           site_id: warehouse.site_id,
           code: `${warehouse.code}-GEN`,
         },
       });
-      expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
+      expect(
+        mockPrismaService.storageLocation.createMany,
+      ).not.toHaveBeenCalled();
     });
 
     it('answers RECEIPT_GENERAL_BIN_CONFLICT when the code belongs to another location', async () => {
@@ -299,7 +316,52 @@ describe('PurchaseReceiptService', () => {
         response: { code: 'RECEIPT_GENERAL_BIN_CONFLICT' },
         status: 409,
       });
-      expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
+      expect(
+        mockPrismaService.storageLocation.createMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('uses the winner when a concurrent receipt created the bin first (duplicate skipped)', async () => {
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        warehouse,
+      ]);
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(generalBin);
+      mockPrismaService.storageLocation.createMany.mockResolvedValueOnce({
+        count: 0,
+      });
+
+      const result = await service.resolveWarehouseAndGeneralBin(
+        mockPrismaService as any,
+        'tenant-1',
+        'site-b',
+      );
+
+      expect(result.generalBin).toBe(generalBin);
+    });
+
+    it('answers RECEIPT_GENERAL_BIN_CONFLICT when the skipped duplicate is a foreign location', async () => {
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        warehouse,
+      ]);
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ ...generalBin, type: 'zone' });
+      mockPrismaService.storageLocation.createMany.mockResolvedValueOnce({
+        count: 0,
+      });
+
+      await expect(
+        service.resolveWarehouseAndGeneralBin(
+          mockPrismaService as any,
+          'tenant-1',
+          'site-b',
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'RECEIPT_GENERAL_BIN_CONFLICT' },
+        status: 409,
+      });
     });
 
     it('rejects two warehouses at one site without a choice and never guesses', async () => {
@@ -667,20 +729,20 @@ describe('PurchaseReceiptService', () => {
         { itemId: 'poi-1', quantity: 6, overDelivery: 'ACCEPT' },
       ]);
 
-      expect(
-        mockPrismaService.purchaseOrderItem.updateMany,
-      ).toHaveBeenCalledWith({
-        where: {
-          id: 'poi-1',
-          tenant_id: 'tenant-1',
-          quantity_received: new Decimal(0),
+      expect(mockPrismaService.purchaseOrderItem.updateMany).toHaveBeenCalledWith(
+        {
+          where: {
+            id: 'poi-1',
+            tenant_id: 'tenant-1',
+            quantity_received: new Decimal(0),
+          },
+          data: {
+            quantity_received: { increment: new Decimal(6) },
+            quantity: { increment: new Decimal(2) },
+            quantity_over_accepted: { increment: new Decimal(2) },
+          },
         },
-        data: {
-          quantity_received: { increment: new Decimal(6) },
-          quantity: { increment: new Decimal(2) },
-          quantity_over_accepted: { increment: new Decimal(2) },
-        },
-      });
+      );
       expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
         [expect.objectContaining({ quantity: new Decimal(6) })],
         mockPrismaService,
@@ -694,9 +756,7 @@ describe('PurchaseReceiptService', () => {
         { itemId: 'poi-1', quantity: 6, overDelivery: 'REJECT' },
       ]);
 
-      expect(
-        mockPrismaService.purchaseOrderItem.updateMany,
-      ).toHaveBeenCalledWith(
+      expect(mockPrismaService.purchaseOrderItem.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: {
             quantity_received: { increment: new Decimal(4) },
@@ -718,9 +778,7 @@ describe('PurchaseReceiptService', () => {
       ).rejects.toMatchObject({
         response: { code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING' },
       });
-      expect(
-        mockPrismaService.purchaseOrderItem.updateMany,
-      ).not.toHaveBeenCalled();
+      expect(mockPrismaService.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
     });
 
     it('refuses to ACCEPT an over-delivery on a line linked to a reservation', async () => {
@@ -733,9 +791,7 @@ describe('PurchaseReceiptService', () => {
       ).rejects.toMatchObject({
         response: { code: 'PURCHASE_RECEIPT_ACCEPT_RESERVED' },
       });
-      expect(
-        mockPrismaService.purchaseOrderItem.updateMany,
-      ).not.toHaveBeenCalled();
+      expect(mockPrismaService.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
     });
 
     it('throws ConflictException when the purchase order item was updated concurrently', async () => {
