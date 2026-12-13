@@ -1,8 +1,14 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
-import { getLoanerBookingCustomerLabel, type LoanerBooking, type LoanerVehicle } from '@/api/loaner-vehicles'
+import {
+  getLoanerBookingCustomerLabel,
+  useLoanerBookingHistory,
+  type LoanerBooking,
+  type LoanerVehicle,
+} from '@/api/loaner-vehicles'
+import { LoadMoreButton } from '@/components/list/LoadMoreButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -28,11 +34,26 @@ function BookingOrderLink({ booking }: { booking: LoanerBooking }) {
   )
 }
 
+/** Current bookings first; "load older" switches to the vehicle's full history, a page at a time. */
+function useVehicleTimeline(vehicleId: string, currentBookings: LoanerBooking[]) {
+  const [historyRequested, setHistoryRequested] = useState(false)
+  const history = useLoanerBookingHistory(vehicleId, { enabled: historyRequested })
+  const historyBookings = history.data?.pages.flatMap((page) => page.data) ?? []
+  const showHistory = historyRequested && historyBookings.length > 0
+  return {
+    bookings: showHistory ? historyBookings : currentBookings,
+    canLoadMore: !historyRequested || Boolean(history.hasNextPage) || history.isError,
+    loading: history.isFetching,
+    failed: history.isError,
+    loadMore: () => (historyRequested ? void history.fetchNextPage() : setHistoryRequested(true)),
+  }
+}
+
 /** The timeline of the selected loaner vehicle: its bookings with order link, note and actions. */
 export function LoanerVehicleBookingsCard({
   vehicle,
   vehicleLabel,
-  bookings,
+  bookings: currentBookings,
   bookAction,
   buttonProps,
 }: {
@@ -43,6 +64,8 @@ export function LoanerVehicleBookingsCard({
   buttonProps: (booking: LoanerBooking) => LoanerBookingButtonProps
 }) {
   const { t } = useTranslation('workshop')
+  const timeline = useVehicleTimeline(vehicle.id, currentBookings)
+  const bookings = timeline.bookings
   return (
     <Card>
       <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-3 space-y-0'>
@@ -81,6 +104,16 @@ export function LoanerVehicleBookingsCard({
             ))}
           </ol>
         )}
+        {timeline.failed ? (
+          <p role='alert' className='mt-4 text-sm text-destructive'>
+            {t('loaner.bookingHistoryFailed')}
+          </p>
+        ) : null}
+        {timeline.canLoadMore ? (
+          <div className='mt-4'>
+            <LoadMoreButton isLoading={timeline.loading} onLoadMore={timeline.loadMore} />
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   )

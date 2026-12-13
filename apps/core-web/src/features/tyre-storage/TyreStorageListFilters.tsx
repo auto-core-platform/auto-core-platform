@@ -129,8 +129,8 @@ function CollapsibleFilterFields({
   return (
     <div id={panelId} className={containerClass}>
       <div className={`col-span-2 min-w-0 space-y-1 xl:col-span-1 xl:min-w-[16rem] ${customerLockClass}`}>
-        <Label>{t('tyreStorage.list.filters.customer')}</Label>
-        <CustomerSearch value={customerFilter} onChange={onCustomerFilterChange} />
+        <Label id="tyre-filter-customer-label">{t('tyreStorage.list.filters.customer')}</Label>
+        <CustomerSearch value={customerFilter} onChange={onCustomerFilterChange} labelledBy="tyre-filter-customer-label" />
       </div>
       <div className="space-y-1">
         <Label>{t('tyreStorage.list.filters.season')}</Label>

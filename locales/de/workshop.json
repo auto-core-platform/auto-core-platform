@@ -1825,6 +1825,7 @@
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
     "noBookings": "Keine Buchungen für dieses Fahrzeug.",
+    "bookingHistoryFailed": "Ältere Buchungen konnten nicht geladen werden.",
     "workshopOrderLabel": "Werkstattauftrag:",
     "workshopOrderOpen": "Auftrag öffnen",
     "handOver": "Übergabe",
