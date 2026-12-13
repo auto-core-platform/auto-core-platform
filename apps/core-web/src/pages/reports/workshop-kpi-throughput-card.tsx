@@ -39,7 +39,7 @@ function PeriodRows({
       <TableCell>
         {showTotals && index === throughput.periods.length
           ? row.period
-          : formatKpiPeriod(row.period)}
+          : formatKpiPeriod(row.period, row)}
       </TableCell>
       <TableCell>{row.completed_orders}</TableCell>
       <TableCell>{number(row.avg_lead_time_hours, " h", missing)}</TableCell>

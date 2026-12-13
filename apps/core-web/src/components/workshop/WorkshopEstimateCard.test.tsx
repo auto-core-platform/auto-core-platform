@@ -353,6 +353,40 @@ describe('WorkshopEstimateCard', () => {
     ).toBeTruthy()
   })
 
+  it('disables sending a draft without lines, says why and jumps to task capture (AUT-1932)', () => {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    syncStore()
+    asMock(estimateApi.useWorkshopEstimateVersion).mockReturnValue({
+      data: { draft_preview: { lines: [], totals: { total_gross: '0.00' } } },
+      isLoading: false,
+    })
+    render(withClient(card('IN_PROGRESS', false)))
+
+    expect((screen.getByRole('button', { name: 'An Kunden senden' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Zuerst Arbeit oder Teile erfassen')).toBeTruthy()
+    const input = document.createElement('input')
+    input.id = 'order-new-task-input'
+    document.body.appendChild(input)
+    fireEvent.click(screen.getByRole('button', { name: 'Zur Erfassung' }))
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+
+  it('keeps sending enabled once the draft has a line', () => {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    syncStore()
+    asMock(estimateApi.useWorkshopEstimateVersion).mockReturnValue({
+      data: { draft_preview: { lines: [{ id: 'l1' }], totals: { total_gross: '10.00' } } },
+      isLoading: false,
+    })
+    render(withClient(card('IN_PROGRESS', false)))
+
+    expect((screen.getByRole('button', { name: 'An Kunden senden' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByTestId('estimate-no-lines-hint')).toBeNull()
+  })
+
   it('blocks customer send when zero-price or claimed-fitment lines are present', () => {
     store.versions = [DRAFT_V1]
     store.sendEnabled = true

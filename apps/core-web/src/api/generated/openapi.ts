@@ -13675,6 +13675,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        WorkshopSearchLastVisitDto: {
+            /** Format: date-time */
+            date: string;
+            odometer: number | null;
+        };
         WorkshopSearchVehicleDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -13743,6 +13748,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerVehicleDto: {
             /**
@@ -13812,6 +13818,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerDto: {
             /**
@@ -14222,7 +14229,7 @@ export interface components {
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
             /**
-             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @description KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
@@ -14236,7 +14243,7 @@ export interface components {
             notes?: string | null;
             pickup_promised_at?: string | null;
             mechanic_id?: string | null;
-            /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
+            /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
@@ -14553,6 +14560,12 @@ export interface components {
             mechanic_name: string | null;
             mechanic_inactive: boolean;
             period: string;
+            /** @description First day (YYYY-MM-DD) of the period inside the report range. */
+            period_start: string;
+            /** @description Last day (YYYY-MM-DD) of the period inside the report range. */
+            period_end: string;
+            /** @description True when the report range cuts the week or month short. */
+            period_partial: boolean;
             available_hours: string;
             /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read. */
             attended_hours: string | null;
@@ -14575,6 +14588,10 @@ export interface components {
             revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
+        WorkshopKpiUnassignedMechanicDto: {
+            id: string;
+            name: string;
+        };
         WorkshopKpiUnassignedOrderDto: {
             id: string;
             order_number: string;
@@ -14595,6 +14612,8 @@ export interface components {
             /** @enum {string} */
             period?: "range" | "week" | "month";
             unassigned_mechanic_count: number;
+            /** @description Active mechanics without a site in their work schedule: their hours are missing from available hours. */
+            unassigned_mechanics: components["schemas"]["WorkshopKpiUnassignedMechanicDto"][];
             /** @description Invoiced orders without a mechanic (mechanic grouping): shown as the "unassigned" row. */
             unassigned_orders: components["schemas"]["WorkshopKpiUnassignedOrderDto"][];
         };
@@ -14618,6 +14637,12 @@ export interface components {
         };
         WorkshopKpiThroughputPeriodDto: {
             period: string;
+            /** @description First day (YYYY-MM-DD) of the period inside the report range. */
+            period_start: string;
+            /** @description Last day (YYYY-MM-DD) of the period inside the report range. */
+            period_end: string;
+            /** @description True when the report range cuts the week or month short. */
+            period_partial: boolean;
             /** @description Orders whose last labor entry ended in the period. */
             completed_orders: number;
             /** @description Average hours from completed check-in to last labor entry. */
@@ -14821,6 +14846,8 @@ export interface components {
             decision: "APPROVED" | "DECLINED" | null;
             /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
+            /** @description Name the customer typed on the device at the counter. Set for an in-person approval only. */
+            customer_name?: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -14950,6 +14977,8 @@ export interface components {
             customer_name: string | null;
             vehicle_plate: string | null;
             /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
             sent_at: string | null;
             /** Format: date-time */
             valid_until: string | null;
@@ -14959,6 +14988,8 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            draft_preview_total_gross: string | null;
+            draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
@@ -15001,7 +15032,12 @@ export interface components {
              * @example 192.00
              */
             amount_quoted_gross: string;
-            note: string;
+            /** @description Required unless the customer confirmed in person on the device (customer_name and customer_confirmed). */
+            note?: string;
+            /** @description Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed. */
+            customer_name?: string;
+            /** @description The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name. */
+            customer_confirmed?: boolean;
             /** @enum {string} */
             customer_reaction?: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             /**
@@ -15478,6 +15514,8 @@ export interface components {
         };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];
+            /** @description Cursor of the next page; null on the last page. */
+            nextCursor?: string | null;
         };
         CreateLoanerBookingDto: {
             loanerVehicleId: string;
@@ -29778,7 +29816,20 @@ export interface operations {
     };
     LoanerBookingsController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description nextCursor of the previous page. */
+                cursor?: string;
+                /** @description Only bookings that end at or after this time. */
+                from?: string;
+                /** @description Page size; without it the whole matching list is returned. */
+                limit?: number;
+                /** @description Only bookings of this loaner vehicle. */
+                loanerVehicleId?: string;
+                /** @description Comma separated statuses. */
+                status?: ("RESERVED" | "HANDED_OVER" | "RETURNED" | "CANCELLED" | "NO_SHOW")[];
+                /** @description Only bookings that start at or before this time. */
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -806,6 +806,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_CUSTOMER_PROOF_CHANNEL": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_CUSTOMER_REQUIRED": {
       "public": true,
       "params": []
@@ -827,6 +835,10 @@
       "params": []
     },
     "ESTIMATE_EMAIL_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_NOTE_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2402,6 +2414,17 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_ACCEPTED": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
+    },
+    "ONLINE_BOOKING_REQUEST_EXPIRED": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_REQUEST_GONE": {
       "public": true,
       "params": []
@@ -3426,11 +3449,19 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_LABEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_NOT_FOUND": {
       "public": true,
       "params": []
     },
     "TYRE_SET_STATE_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_SWAP_DATE_PAST": {
       "public": true,
       "params": []
     },

@@ -122,6 +122,14 @@ describe('work order estimate registry actions', () => {
     }
   })
 
+  it('hides sendEstimate while the open draft has no lines (AUT-1932)', () => {
+    const record = makeRecord({
+      estimate: makeEstimate([makeVersion({ status: 'DRAFT' })]),
+      draftHasNoLines: true,
+    })
+    expect(visibleIds('SALES', record)).not.toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+  })
+
   it('offers sendEstimate for an open draft when send is enabled, and downloadEstimatePdf for sent versions', () => {
     const draftRecord = makeRecord({
       estimate: makeEstimate([makeVersion({ status: 'DRAFT' })]),

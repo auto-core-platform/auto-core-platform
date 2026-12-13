@@ -70,7 +70,7 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
   })
 
   it.each([
-    ['bay', 'mechanic', 'Hebebühnenzuweisung entfernt', { orderId: 'o1', bayId: null }],
+    ['bay', 'mechanic', 'Arbeitsplatzzuweisung entfernt', { orderId: 'o1', bayId: null }],
     ['mechanic', 'bay', 'Mechanikerzuweisung entfernt', { orderId: 'o1', mechanicId: null }],
   ] as const)('removing the %s in the %s view keeps the removal text instead of a wrong target', async (clearKind, view, text, payload) => {
     const { result } = setup(view)

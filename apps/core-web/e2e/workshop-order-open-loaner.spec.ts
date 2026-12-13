@@ -106,7 +106,7 @@ async function openOrder(
 
 async function fillReturn(page: Page) {
   await page.getByLabel('Kilometerstand').fill('15100')
-  await page.getByLabel('Tankfüllung (%)').fill('20')
+  await page.getByRole('radio', { name: '¼' }).click()
 }
 
 test.describe('Workshop order with open loaner (AUT-2002)', () => {

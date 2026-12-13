@@ -38,6 +38,7 @@ export function initialDraft(existing: TyreSet | null | undefined, vehicleId: st
     binLabel: existing?.binLabel ?? '',
     workshopOrderId: '',
     odometer: '',
+    odometerEdited: false,
     billStorageFee: true,
     duplicateConfirmed: false,
   }

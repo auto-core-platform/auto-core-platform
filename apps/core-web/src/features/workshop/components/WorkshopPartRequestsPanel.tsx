@@ -14,6 +14,7 @@ import { publishSelectionPaletteSection } from '@/features/actions/selection-pal
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/format'
+import { PART_REQUESTS_SECTION_ID } from './PickQueueHeaderActions'
 
 const AssignDialog = lazy(() =>
   import('./WorkshopPartRequestAssignDialog').then((m) => ({ default: m.WorkshopPartRequestAssignDialog })),
@@ -55,7 +56,7 @@ export function WorkshopPartRequestsPanel() {
   if (requests.length === 0) return null
 
   return (
-    <section className='space-y-3 rounded-lg border p-4' aria-labelledby='part-requests-heading'>
+    <section id={PART_REQUESTS_SECTION_ID} className='scroll-mt-4 space-y-3 rounded-lg border p-4' aria-labelledby='part-requests-heading'>
       <div className='flex items-center gap-2'>
         <h2 id='part-requests-heading' className='text-lg font-semibold'>
           {t('pick.requests.title')}

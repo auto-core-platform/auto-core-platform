@@ -8,6 +8,7 @@ export {
   formatIsoMonth,
   formatDateLabel,
   formatDateTime,
+  formatSlotRange,
   formatDateShort,
   formatDateUtcMedium,
   formatIsoDateTimeInZone,

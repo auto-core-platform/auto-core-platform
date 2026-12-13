@@ -42,6 +42,7 @@ import {
   localDateStartUtc,
   localDateForInstant,
   toIsoDate,
+  reportPeriodBounds,
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
@@ -145,7 +146,11 @@ function hourlyRates(
   return { effective: rate(soldHours), perClocked: rate(clockedHours) };
 }
 
-function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
+function rowFromAccumulator(
+  value: MetricAccumulator,
+  query: WorkshopKpiReportQueryDto,
+): WorkshopKpiReportRowDto {
+  const bounds = reportPeriodBounds(value.period, query.from, query.to);
   const availableHours = roundHours(value.availableMinutes);
   const attendedHours = roundHours(value.attendedMinutes);
   const avgRevenue =
@@ -158,6 +163,9 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   return {
     key: value.key,
     period: value.period,
+    period_start: bounds.start,
+    period_end: bounds.end,
+    period_partial: bounds.partial,
     mechanic_id: value.mechanicId,
     mechanic_name: value.mechanicName,
     mechanic_inactive: value.mechanicInactive,
@@ -490,6 +498,16 @@ function addAvailableMinutes(
     }
   }
   return employeesMissingSite;
+}
+
+function unassignedMechanics(
+  employees: ReadonlyArray<{ id: string; name: string }>,
+  missingIds: ReadonlySet<string>,
+): Array<{ id: string; name: string }> {
+  return employees
+    .filter((employee) => missingIds.has(employee.id))
+    .map((employee) => ({ id: employee.id, name: employee.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
 function clockedSplits(
@@ -949,7 +967,7 @@ function totalRow(
     totals.clockedHours,
   );
   return {
-    ...rowFromAccumulator(totals),
+    ...rowFromAccumulator(totals, query),
     closed_orders: orderCount,
     sold_hours: invoiceTotals.soldHours.toFixed(2),
     productivity_percent:
@@ -1049,7 +1067,10 @@ export class WorkshopKpiReportsService {
 
     return {
       data: entries.map((entry) =>
-        withAttendanceAccess(rowFromAccumulator(entry), canReadAttendance),
+        withAttendanceAccess(
+          rowFromAccumulator(entry, query),
+          canReadAttendance,
+        ),
       ),
       meta: {
         from: query.from,
@@ -1061,6 +1082,10 @@ export class WorkshopKpiReportsService {
           ? { period: periodUnit(query) as string }
           : {}),
         unassigned_mechanic_count: employeesMissingSite.size,
+        unassigned_mechanics: unassignedMechanics(
+          data.employees,
+          employeesMissingSite,
+        ),
         unassigned_orders: [...buckets.unassignedOrders.entries()].map(
           ([id, orderNumber]) => ({ id, order_number: orderNumber }),
         ),
