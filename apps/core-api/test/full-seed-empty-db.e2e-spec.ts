@@ -88,7 +88,7 @@ describe('Full seed on an empty database (e2e)', () => {
       `SELECT 1 FROM vehicles WHERE tenant_id = $1 AND plate LIKE 'DEMO-GW-%'`,
       [id],
     );
-    expect(gw.rowCount).toBe(3);
+    expect(gw.rowCount).toBe(8);
     const tradeIn = await db.query(
       `SELECT 1 FROM vehicle_sales WHERE tenant_id = $1 AND sale_number = 'AUT443-TRADE-IN-DEMO' AND trade_in_purchase_id IS NOT NULL`,
       [id],

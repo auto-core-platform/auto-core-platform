@@ -86,6 +86,7 @@ describe('projectCustomerDetail', () => {
               make: 'Synthetic',
               model: 'Van',
               plate: 'S-1',
+              vin: 'WAUZZZF40JUA00003',
             },
           },
         ],
@@ -109,6 +110,7 @@ describe('projectCustomerDetail', () => {
         valid_from: null,
         valid_to: '2021-01-01',
         is_active: false,
+        vehicle: expect.objectContaining({ vin: 'WAUZZZF40JUA00003' }),
       }),
     ]);
   });

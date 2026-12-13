@@ -8,7 +8,7 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type VehicleStockReportTab = 'age' | 'margin'
 
-export const VEHICLE_STOCK_REPORT_AGE_BUCKETS = ['0_30', '31_60', '61_90', '91_180', 'over_180', 'over_90'] as const
+export const VEHICLE_STOCK_REPORT_AGE_BUCKETS = ['over_90', '0_30', '31_60', '61_90', '91_180', 'over_180', 'missing_date'] as const
 
 export type VehicleStockReportsActionRecord = {
   tab: VehicleStockReportTab
@@ -25,6 +25,8 @@ export type VehicleStockReportsActionContext = {
   /** `ALL` or an age bucket key. */
   setBucket: (bucket: string) => void
   changePage: (delta: -1 | 1) => void
+  /** Clears the age filters and search, or returns the margin period to year-to-date. */
+  resetFilters: () => void
 }
 
 type ReportsAction = EntityActionDefinition<VehicleStockReportsActionRecord, VehicleStockReportsActionContext>
@@ -37,6 +39,7 @@ const BUCKET_ACTION_IDS: Record<string, string> = {
   '91_180': ENTITY_ACTION_IDS.vehicleStockReportsBucket91180,
   over_180: ENTITY_ACTION_IDS.vehicleStockReportsBucketOver180,
   over_90: ENTITY_ACTION_IDS.vehicleStockReportsBucketOver90,
+  missing_date: ENTITY_ACTION_IDS.vehicleStockReportsBucketMissingDate,
 }
 
 export function vehicleStockReportsBucketActionId(bucket: string): string {
@@ -102,6 +105,12 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     isEnabled: (record) => record.page < record.pageCount && !record.rangeInvalid,
     run: (_record, { changePage }) => changePage(1),
   })
+  const resetFilters = reportsAction({
+    id: ENTITY_ACTION_IDS.vehicleStockReportsResetFilters,
+    kind: 'run',
+    label: t('reports.resetFilters'),
+    run: (_record, { resetFilters: run }) => run(),
+  })
   const bucketAction = (bucket: string, label: string) =>
     reportsAction({
       id: vehicleStockReportsBucketActionId(bucket),
@@ -115,7 +124,7 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     bucketAction(bucket, t(`reports.ageBuckets.${bucket}`)),
   )
 
-  return { stock, exportCsv, showAge, showMargin, previousPage, nextPage, bucketAll, buckets }
+  return { stock, exportCsv, showAge, showMargin, previousPage, nextPage, resetFilters, bucketAll, buckets }
 }
 
 export function listVehicleStockReportsActions(t: TFunction<'vehicleStock'>): ReportsAction[] {

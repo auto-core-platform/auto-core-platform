@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { trackErrors } from './utils/track-errors';
-import { mockPurchaseBase } from './utils/vehicle-purchase-mocks';
+import { mockPurchaseBase, pickPurchaseVendor } from './utils/vehicle-purchase-mocks';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 
@@ -46,7 +46,7 @@ function recordPosts(page: Page) {
 
 async function openNewAndFill(page: Page, values: { vin: string; make: string; model: string; year: string }) {
   await new AutoCorePage(page, p.title).navigate('/vehicle-stock/purchases/new');
-  await page.locator('select').filter({ hasText: p.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
+  await pickPurchaseVendor(page, 'Synthetic Vendor');
   await page.getByLabel(p.vin).fill(values.vin);
   await page.getByLabel(p.make).fill(values.make);
   await page.getByLabel(p.model).fill(values.model);

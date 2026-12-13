@@ -1,3 +1,5 @@
+import { useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { GewaehrleistungDueWindow } from '@/api/vehicle-stock'
@@ -7,8 +9,31 @@ import type { DueRow } from './gewaehrleistung-due-rows'
 export const DUE_WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
 export type DueWindow = GewaehrleistungDueWindow
 
-function parseWindow(value: string): DueWindow {
-  return value === 'expired' ? 'expired' : (Number(value) as 30 | 60 | 90)
+const DEFAULT_WINDOW: DueWindow = 30
+
+/** Unknown or hand-edited values (`?days=45`) fall back to the default window instead of reaching the API. */
+function parseWindow(value: string | null): DueWindow {
+  return DUE_WINDOWS.find((window) => String(window) === value) ?? DEFAULT_WINDOW
+}
+
+/** Due window kept in `?days=`, so Back, reload and shared links keep it. The default stays out of the URL. */
+export function useDueWindowParam(): [DueWindow, (value: DueWindow) => void] {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const windowDays = parseWindow(searchParams.get('days'))
+  const setWindowDays = useCallback(
+    (value: DueWindow) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (value === DEFAULT_WINDOW) next.delete('days')
+          else next.set('days', String(value))
+          return next
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  )
+  return [windowDays, setWindowDays]
 }
 
 function windowOptionLabel(t: TFunction<'vehicles'>, window: DueWindow) {
