@@ -2912,6 +2912,7 @@
       "EXPIRED": "Expired"
     },
     "decidedAt": "Decided",
+    "decidedBy": "by {{name}}",
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",
