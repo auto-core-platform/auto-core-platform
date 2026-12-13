@@ -91,6 +91,37 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       expect(problems).toEqual([])
     })
 
+    test('created toast opens the vendor or starts an order with it (AUT-1851)', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockVendors(page, [createMockVendor({ id: 'vendor-1', name: 'Alt Lieferant', account_number: 'K-1' })])
+      await mockJson(page, '/api/vendors/vendor-new', createMockVendor({ id: 'vendor-new', name: 'Autoteile Berger GmbH' }))
+      await new AutoCorePage(page, 'Lieferanten').navigate('/vendors')
+      await expect(page.getByText('Alt Lieferant').first()).toBeVisible()
+
+      await page.getByRole('button', { name: 'Lieferant', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.locator('#name').fill('Autoteile Berger GmbH')
+      await dialog.getByRole('button', { name: 'Lieferant speichern' }).click()
+
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant angelegt' })
+      await expect(toast.getByRole('button', { name: 'Öffnen' })).toBeVisible()
+      await expect(toast.getByRole('button', { name: 'Bestellung anlegen' })).toBeVisible()
+      await testInfo.attach(`vendor-created-toast-actions-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await toast.getByRole('button', { name: 'Bestellung anlegen' }).click()
+      await expect(page).toHaveURL(/\/purchase-orders\/new\?vendorId=vendor-new$/)
+      await testInfo.attach(`vendor-created-toast-order-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.goBack()
+      await page.getByRole('button', { name: 'Lieferant', exact: true }).click()
+      await page.getByRole('dialog').locator('#name').fill('Zweiter Lieferant')
+      await page.getByRole('dialog').getByRole('button', { name: 'Lieferant speichern' }).click()
+      await page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant angelegt' }).getByRole('button', { name: 'Öffnen' }).click()
+      await expect(page).toHaveURL(/\/vendors\/vendor-new$/)
+      await testInfo.attach(`vendor-created-toast-open-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
     test('deleted vendor disappears at once', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       await mockVendors(page, [

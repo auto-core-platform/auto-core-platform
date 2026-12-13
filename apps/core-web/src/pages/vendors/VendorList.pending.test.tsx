@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -42,6 +42,11 @@ const activatedSkeleton = () => document.querySelector('tbody .animate-pulse')
 /** A non-cursor sort keeps the paged offset list whose refetch lifecycle these tests cover (AUT-961). */
 const OFFSET_LIST = '/vendors?sortField=email&sortDirection=asc'
 
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{location.pathname + location.search}</output>
+}
+
 function renderList(initialEntry = OFFSET_LIST) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
@@ -50,6 +55,7 @@ function renderList(initialEntry = OFFSET_LIST) {
         <DashboardWidgetsProvider userKey="test-user">
           <MemoryRouter initialEntries={[initialEntry]}>
             <VendorList />
+            <LocationProbe />
           </MemoryRouter>
         </DashboardWidgetsProvider>
       </SavedViewsProvider>
@@ -127,6 +133,22 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     expect(rows()[0]).toHaveTextContent('K-88')
     expect(screen.queryByLabelText(deCommon.dataTable.loading.pendingRow)).not.toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers Open and Create order on the created toast and passes the new vendor id (AUT-1851)', async () => {
+    post = http(201, { id: 'vendor-9' })
+    renderList()
+    await submitVendor()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] as [string, { action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } }]
+    expect(message).toBe(copy.dialog.created)
+    expect(options.action.label).toBe(copy.dialog.openCreated)
+    expect(options.cancel.label).toBe(copy.dialog.orderForCreated)
+
+    act(() => options.cancel.onClick())
+    expect(screen.getByTestId('location')).toHaveTextContent('/purchase-orders/new?vendorId=vendor-9')
+    act(() => options.action.onClick())
+    expect(screen.getByTestId('location')).toHaveTextContent('/vendors/vendor-9')
   })
 
   it('creates a vendor with the name only and sends no email or creditor number', async () => {

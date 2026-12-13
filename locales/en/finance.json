@@ -877,6 +877,8 @@
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
+      "openCreated": "Open",
+      "orderForCreated": "Create order",
       "createFailed": "Failed to create vendor",
       "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
       "errors": {
