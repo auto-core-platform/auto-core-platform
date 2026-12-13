@@ -44283,6 +44283,26 @@
             "type": "string",
             "nullable": true
           },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "VW Golf"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "taskTitles": {
+            "description": "Task titles of the order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
@@ -44324,6 +44344,10 @@
           "orderNumber",
           "status",
           "occupancyKind",
+          "vehicleLabel",
+          "customerName",
+          "mechanicName",
+          "taskTitles",
           "plannedLaborHours",
           "plannedHoursSource",
           "dayIndex",

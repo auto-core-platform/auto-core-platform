@@ -21,6 +21,10 @@ function order(id: string, startAt: string | null, hours: number, extra: Partial
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: startAt,
+    vehicleLabel: null,
+    customerName: null,
+    mechanicName: null,
+    taskTitles: [],
     carriedOverFrom: null,
     ...extra,
   } as WorkshopCapacityOrder
