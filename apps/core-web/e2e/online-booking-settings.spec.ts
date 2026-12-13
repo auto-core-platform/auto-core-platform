@@ -179,8 +179,12 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await toggle.click()
       await expect(page.getByTestId('online-booking-link-value')).toContainText(`/book/${SLUG}`)
       await expect(page.getByText('§57a-Begutachtung')).toBeVisible()
+      const openLink = page.getByRole('link', { name: 'Buchungsseite öffnen' })
+      await expect(openLink).toHaveAttribute('href', new RegExp(`/book/${SLUG}$`))
+      await expect(openLink).toHaveAttribute('target', '_blank')
       await expectNoOverflow(page)
       if (width === 375) {
+        await expectTapTarget(openLink)
         await expectTapTarget(page.getByRole('button', { name: 'Link kopieren' }))
         await expectTapTarget(page.getByRole('button', { name: 'Terminart', exact: true }))
         await expectTapTarget(page.getByRole('button', { name: 'Terminart bearbeiten' }))

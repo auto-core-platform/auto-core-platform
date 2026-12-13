@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Pencil, Plus } from 'lucide-react'
+import { Copy, ExternalLink, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -107,6 +107,12 @@ function BookingLinkCard({
         <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={handleCopy}>
           <Copy className="mr-2 h-4 w-4" />
           {t('settings:onlineBooking.link.copy')}
+        </Button>
+        <Button type="button" variant="outline" className="max-sm:min-h-11" asChild>
+          <a href={link} target="_blank" rel="noopener noreferrer" data-testid="online-booking-link-open">
+            <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('settings:onlineBooking.link.open')}
+          </a>
         </Button>
       </div>
       )}
