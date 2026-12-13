@@ -55,6 +55,8 @@ export type CounterProgress = {
   lineCount: number
   entryCount: number
   finished: boolean
+  /** Only a counter with a user can report finished; scanner installations without one never can. */
+  userId: string | null
 }
 
 /** One row per counter (user, or scanner installation without a user): lines touched, entries written, session finished. */
@@ -80,7 +82,18 @@ export function counterProgress(count: Pick<InventoryCount, 'lines' | 'finishedC
     lineCount: row.lines.size,
     entryCount: row.entries,
     finished: row.userId !== null && count.finishedCounterIds.includes(row.userId),
+    userId: row.userId,
   }))
+}
+
+/** Counters who wrote entries, have a user to report with, and have not reported finished yet. */
+export function unfinishedCounters(count: Pick<InventoryCount, 'lines' | 'finishedCounterIds'>): CounterProgress[] {
+  return counterProgress(count).filter((counter) => counter.userId !== null && !counter.finished)
+}
+
+/** Lines still without a quantity in the list the user currently looks at (filter only, the search box is not part of it). */
+export function uncountedInView(lines: readonly InventoryCountLine[], filter: LineFilter): number {
+  return uncountedLineCount(filterLines(lines, '', filter))
 }
 
 /** Blocked lines of a refused posting: the server names them as `SKU @ BIN; SKU @ BIN`. */
